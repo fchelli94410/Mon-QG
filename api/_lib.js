@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 
 const NOTION_VERSION = '2026-03-11';
 const DEFAULT_DATA_SOURCE = '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f'; // base « Planning par date »
+export const DEFAULT_JOURNAL = 'ba478c2b-63da-4a70-a112-1507bc910e8a'; // tableau « Journal Mon QG » (écran d'accueil)
 
 // Noms exacts des colonnes Notion (ne pas renommer dans Notion, ou les changer ici).
 export const P = {

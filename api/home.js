@@ -1,8 +1,7 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
 // bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément. Lecture seule.
-import { guard, send, notion, notionErrorMessage } from './_lib.js';
+import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 
-const DEFAULT_JOURNAL = 'ba478c2b-63da-4a70-a112-1507bc910e8a'; // data source « Journal Mon QG »
 const TZ = 'Europe/Paris';
 
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
@@ -39,14 +38,14 @@ export default async function handler(req, res) {
         ]
       }
     });
-    const rows = (d.results || []).map((r) => r.properties || {});
+    const rows = (d.results || []).map((r) => Object.assign(r.properties || {}, { __id: r.id }));
     const home = { maj: rows.length ? true : null, mails: { liste: [] }, activite: [], routines: {}, bilan: {}, objectif: {} };
     for (const p of rows) {
       const type = sel(p.Type);
       const quand = date(p.Quand);
       if (type === 'Mail' && home.mails.liste.length < 8) {
         home.mails.liste.push({
-          de: txt(p.De), heure: hourParis(quand), sujet: txt(p.Titre), question: txt(p.Question) || null,
+          rowId: p.__id, de: txt(p.De), heure: hourParis(quand), sujet: txt(p.Titre), question: txt(p.Question) || null,
           etiquettes: txt(p['Étiquettes']).split(',').map((s) => s.trim()).filter(Boolean),
           brouillon: (p.Brouillon && p.Brouillon.url) || null
         });

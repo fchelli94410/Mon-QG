@@ -721,3 +721,6 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .rout.ko .rout-txt span { color: var(--late); }
 .rout-txt small { font-size: 12px; font-weight: 600; color: var(--faint); }
 .rout .btn-soft { min-height: 36px; padding: 0 12px; font-size: 12px; }
+
+.btn-done { gap: 6px; }
+.btn-done svg { width: 14px; height: 14px; }

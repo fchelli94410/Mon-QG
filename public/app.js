@@ -549,7 +549,8 @@ function tagClass(txt) {
 }
 function mailsHTML() {
   const m = H().mails || {};
-  const list = Array.isArray(m.liste) ? m.liste.filter((x) => x && typeof x === 'object') : [];
+  const done = S.mailsDone || (S.mailsDone = new Set());
+  const list = Array.isArray(m.liste) ? m.liste.filter((x) => x && typeof x === 'object' && !done.has(x.rowId)) : [];
   const todo = list.filter((x) => x.question).length;
   const items = list.map((x) => {
     const draft = safeUrl(x.brouillon);
@@ -559,10 +560,11 @@ function mailsHTML() {
       ${x.sujet ? `<span class="mail-subj">${esc(x.sujet)}</span>` : ''}
       ${x.question ? `<div class="mail-q">Claude : ${esc(x.question)}</div>` : ''}
       ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
-      ${draft || x.question ? `<div class="mail-btns">
+      <div class="mail-btns">
         ${draft ? `<a class="btn-blue" href="${esc(draft)}" target="_blank" rel="noopener">Voir le brouillon</a>` : ''}
-        ${x.question ? `<button class="btn-soft" type="button" data-a="voice">Répondre avec Claude</button>` : ''}
-      </div>` : ''}
+        <button class="btn-soft" type="button" data-a="voice">Répondre avec Claude</button>
+        ${x.rowId ? `<button class="btn-soft btn-done" type="button" data-a="maildone" data-id="${esc(x.rowId)}">${ICON.check} Traité</button>` : ''}
+      </div>
     </article>`;
   }).join('');
   return `<section class="block mails" aria-labelledby="mails-title">
@@ -1672,6 +1674,20 @@ document.addEventListener('click', (e) => {
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'allact': S.allActivity = !S.allActivity; render(); break;
+    case 'maildone': {
+      // le mail disparaît tout de suite ; Notion suit (Statut « Traité ») ; « Annuler » le remet
+      const setStatut = (statut) => api('/api/journal?id=' + encodeURIComponent(id), { method: 'PATCH', body: { statut } });
+      (S.mailsDone || (S.mailsDone = new Set())).add(id);
+      render();
+      setStatut('Traité').then(() => toast('Mail traité', {
+        undo: () => { S.mailsDone.delete(id); render(); return setStatut('À valider'); }
+      })).catch((e) => {
+        S.mailsDone.delete(id);
+        render();
+        if (e.message !== 'login') toast('Pas enregistré : ' + e.message, { err: true });
+      });
+      break;
+    }
     case 'hideroutine': {
       const h = hiddenRoutines();
       h[el.dataset.name] = Date.now();
