@@ -683,7 +683,8 @@ function openVoice() {
   claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${sx},top=${screen.availTop || 0}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
   // Partie de Mon QG cachée par Claude = de son bord gauche jusqu'au bord droit de Claude.
-  const space = () => Math.min(window.innerWidth - 360, sx + cw - window.screenX);
+  // (si le lanceur Windows a déjà rangé les fenêtres côte à côte, il ne reste rien à décaler)
+  const space = () => { const v = Math.min(window.innerWidth - 360, sx + cw - window.screenX); return v < 60 ? 0 : v; };
   setClaudeSpace(space());
   const watch = setInterval(() => {
     if (!claudeWin || claudeWin.closed) { clearInterval(watch); claudeWin = null; setClaudeSpace(0); return; }
