@@ -137,6 +137,7 @@ const byId = (id) => S.items.find((i) => i.id === id);
 // Rendez-vous Outlook masqués : retenus sur cet appareil seulement (rien n'est changé dans Outlook).
 const HIDDEN_KEY = 'qg_hidden_ms';
 const isMs = (it) => it && it.source === 'outlook';
+const msOn = () => S.outlook === 'ok' || S.outlook === 'error'; // Outlook connecté sur cet appareil
 function hiddenSet() {
   try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch { return new Set(); }
 }
@@ -224,36 +225,38 @@ async function api(path, opts = {}) {
 }
 
 async function load(silent) {
-  if (S.syncing) return;
+  // pendant un enregistrement (ou un chargement déjà en cours), on recharge juste après : sinon l'écran
+  // pourrait réafficher l'ancienne version d'une fiche qu'on vient de changer
+  if (S.syncing || S.pending) { S.reloadAfter = true; return; }
   S.syncing = true;
   if (!silent) render();
   try {
-    const msToken = localStorage.getItem('ms_token');
-    const msRef = localStorage.getItem('ms_refresh');
-    const q = new URLSearchParams();
-    if (msToken) q.set('ms_token', msToken);
-    if (msRef) q.set('ms_refresh', msRef);
-    const path = q.toString() ? `/api/items?${q}` : '/api/items';
     loadHome();
-    const d = await api(path);
-    S.items = applyHidden(d.items, !!(msToken || msRef) && !d.ms_expired);
-    try {
-      if (d.ms_tokens) {
-        localStorage.setItem('ms_token', d.ms_tokens.accessToken);
-        if (d.ms_tokens.refreshToken) localStorage.setItem('ms_refresh', d.ms_tokens.refreshToken);
-      }
-      if (d.ms_expired) { localStorage.removeItem('ms_token'); localStorage.removeItem('ms_refresh'); toast('Outlook déconnecté, reconnecte-le dans Réglages', { err: true }); }
-    } catch { /* rien */ }
+    const d = await api('/api/items');
+    if (S.pending) { S.reloadAfter = true; return; } // une modification est partie entre-temps
+    S.outlook = d.outlook || 'off';
+    S.items = applyHidden(d.items, S.outlook === 'ok');
+    if (d.outlook === 'expired') toast('Outlook déconnecté, reconnecte-le dans Réglages', { err: true });
     S.error = null;
     S.syncedAt = new Date();
     S.needLogin = false;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items: d.items, at: d.at })); } catch { /* plein */ }
   } catch (e) {
     if (e.message !== 'login') S.error = navigator.onLine === false ? 'Pas de connexion internet.' : e.message;
+  } finally {
+    S.loading = false;
+    S.syncing = false;
+    render();
+    if (S.reloadAfter && !S.pending) { S.reloadAfter = false; setTimeout(() => load(true), 300); }
   }
-  S.loading = false;
-  S.syncing = false;
-  render();
+}
+
+// Compte les enregistrements en cours ; une fois tous finis, recharge si un chargement a été repoussé
+// (petite pause : Notion met quelques secondes à renvoyer la nouvelle version).
+function writeStart() { S.pending = (S.pending || 0) + 1; }
+function writeEnd() {
+  S.pending = Math.max(0, (S.pending || 0) - 1);
+  if (!S.pending && S.reloadAfter) { S.reloadAfter = false; setTimeout(() => load(true), 3000); }
 }
 
 // Infos écrites par Claude dans Notion à chaque passage. En cas de souci, on garde la dernière version.
@@ -291,6 +294,7 @@ async function update(id, patch) {
   Object.assign(it, patch);
   if ('parent' in patch) relinkLocally(id, oldParent, patch.parent || null);
   render();
+  writeStart();
   try {
     const d = await api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: patch });
     Object.assign(it, d.item, { linked: d.item.linked.length ? d.item.linked : it.linked });
@@ -304,16 +308,19 @@ async function update(id, patch) {
     render();
     toast('Pas enregistré : ' + e.message, { err: true });
     throw e;
+  } finally {
+    writeEnd();
   }
 }
 
 // Plusieurs fiches d'un coup (nouvel ordre d'une liste) : écran tout de suite, Notion en arrière-plan.
 async function updateMany(changes, okText) {
-  const list = changes.filter((c) => byId(c.id) && c.patch && Object.keys(c.patch).length);
+  const list = changes.filter((c) => byId(c.id) && !isMs(byId(c.id)) && c.patch && Object.keys(c.patch).length);
   if (!list.length) { render(); return; }
   const before = list.map((c) => { const it = byId(c.id); return [it, { ...it, linked: [...it.linked] }]; });
   list.forEach((c) => Object.assign(byId(c.id), c.patch));
   render();
+  writeStart();
   try {
     const d = list.length === 1
       ? { items: [(await api('/api/item?id=' + encodeURIComponent(list[0].id), { method: 'PATCH', body: list[0].patch })).item] }
@@ -334,12 +341,14 @@ async function updateMany(changes, okText) {
     before.forEach(([it, b]) => Object.assign(it, b));
     render();
     toast('Pas enregistré : ' + e.message, { err: true });
+  } finally {
+    writeEnd();
   }
 }
 
 // Calcule le nouvel ordre d'une liste après un déplacement (le moins de fiches possible à modifier).
 function orderPatches(ids, movedId) {
-  const items = ids.map(byId).filter(Boolean);
+  const items = ids.map(byId).filter((i) => i && !isMs(i)); // les rendez-vous Outlook n'ont pas d'ordre
   const idx = items.findIndex((i) => i.id === movedId);
   const others = items.filter((_, i) => i !== idx);
   const sorted = others.every((it, i) => hasOrder(it) && (i === 0 || it.order > others[i - 1].order));
@@ -1231,9 +1240,9 @@ function settingsSheetHTML() {
       <button class="link-btn" type="button" data-a="sync">${S.syncing ? ICON.sync.replace('<svg', '<svg class="spin"') : ICON.sync} Actualiser maintenant</button>
     </div>
     <div class="field"><span>Outlook</span>
-      <p class="note">${localStorage.getItem('ms_token') ? '✓ Connecté' : 'Non connecté'}.</p>
-      <button class="link-btn" type="button" data-a="ms_login">Connecter Outlook</button>
-      ${localStorage.getItem('ms_token') ? '<button class="link-btn" type="button" data-a="ms_logout">Déconnecter</button>' : ''}
+      <p class="note">${S.outlook === 'ok' ? '✓ Connecté sur cet appareil' : S.outlook === 'error' ? 'Connecté, mais Outlook ne répond pas pour le moment' : 'Non connecté sur cet appareil'}.</p>
+      <button class="link-btn" type="button" data-a="ms_login">${msOn() ? 'Reconnecter Outlook' : 'Connecter Outlook'}</button>
+      ${msOn() ? '<button class="link-btn" type="button" data-a="ms_logout">Déconnecter</button>' : ''}
     </div>
     <button class="link-btn" type="button" data-a="logout">Se déconnecter</button>
   </section>`;
@@ -1264,18 +1273,15 @@ async function submitForm() {
   const invites = f.type === 'Agenda' ? String(f.invite || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean) : [];
   const bad = invites.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
   if (bad) { toast(`Adresse e-mail incorrecte : ${bad}`, { err: true }); return; }
-  if (invites.length && !(localStorage.getItem('ms_token') || localStorage.getItem('ms_refresh'))) { toast('Pour inviter, connecte d’abord Outlook dans Réglages', { err: true }); return; }
+  if (invites.length && !msOn()) { toast('Pour inviter, connecte d’abord Outlook dans Réglages', { err: true }); return; }
   const btn = document.querySelector('#sheet-form .primary');
   if (btn) btn.disabled = true;
 
   // Un rendez-vous ajouté ici va directement dans l'agenda Outlook (si Outlook est connecté).
-  if (sh.kind === 'add' && f.type === 'Agenda' && date && (localStorage.getItem('ms_token') || localStorage.getItem('ms_refresh'))) {
+  if (sh.kind === 'add' && f.type === 'Agenda' && date && msOn()) {
     const end = f.duration && isDateTime(date.start) ? toLocalISO(new Date(new Date(date.start).getTime() + f.duration * 60000)) : null;
     try {
-      const d = await api('/api/event', { method: 'POST', body: { title, start: date.start, end, invites, ms_token: localStorage.getItem('ms_token'), ms_refresh: localStorage.getItem('ms_refresh') } });
-      if (d.ms_tokens) {
-        try { localStorage.setItem('ms_token', d.ms_tokens.accessToken); if (d.ms_tokens.refreshToken) localStorage.setItem('ms_refresh', d.ms_tokens.refreshToken); } catch { /* rien */ }
-      }
+      await api('/api/event', { method: 'POST', body: { title, start: date.start, end, invites } });
       closeSheet();
       toast(invites.length ? `Rendez-vous ajouté dans Outlook, invitation envoyée à ${invites.join(', ')}` : 'Rendez-vous ajouté dans Outlook');
       load(true);
@@ -1476,7 +1482,7 @@ function bindDnd() {
     const family = list.dataset.family || group;
     const accept = (list.dataset.accept || family).split(',');
     const lock = list.dataset.lock === '1';
-    const items = [...list.children].filter((el) => el.dataset.id);
+    const items = [...list.children].filter((el) => el.dataset.id && !isMs(byId(el.dataset.id))); // Outlook : non déplaçable
     items.forEach((el, index) => {
       el.classList.add('drag-item');
       const type = el.dataset.dtype || family;
@@ -1766,9 +1772,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'ms_logout': {
-      try { localStorage.removeItem('ms_token'); localStorage.removeItem('ms_refresh'); } catch { /* rien */ }
-      renderSheet();
-      toast('Outlook déconnecté');
+      api('/api/auth/login', { method: 'DELETE' }).then(() => {
+        S.outlook = 'off';
+        S.items = S.items.filter((i) => !isMs(i));
+        renderSheet();
+        render();
+        toast('Outlook déconnecté sur cet appareil');
+      }).catch((e) => { if (e.message !== 'login') toast('Pas déconnecté : ' + e.message, { err: true }); });
       break;
     }
     case 'add': openSheet({ kind: 'add', form: defaultsForAdd({ date: el.dataset.date, type: el.dataset.type }) }); break;
@@ -1842,7 +1852,7 @@ document.addEventListener('click', (e) => {
       const fn = S.undo;
       document.getElementById('toast-root').innerHTML = '';
       S.undo = null;
-      if (fn) Promise.resolve(fn()).catch(() => {});
+      if (fn) Promise.resolve(fn()).catch((e) => { if (e && e.message !== 'login') toast('Annulation pas enregistrée : ' + e.message, { err: true }); });
       break;
     }
     case 'fset': {
@@ -1943,24 +1953,13 @@ document.addEventListener('submit', async (e) => {
 /* =========================================================
    10. Démarrage
    ========================================================= */
-// Extraire le token Outlook de l'URL
+// Retour de la connexion Outlook (les codes d'accès restent sur le serveur, jamais dans l'adresse)
 const urlParams = new URLSearchParams(window.location.search);
-const msToken = urlParams.get('ms_token');
-const msRefresh = urlParams.get('ms_refresh');
-if (msToken) {
-  try { localStorage.setItem('ms_token', msToken); } catch { /* rien */ }
-  if (msRefresh) {
-    try { localStorage.setItem('ms_refresh', msRefresh); } catch { /* rien */ }
-  }
-  // Nettoyer l'URL
-  window.history.replaceState({}, document.title, window.location.pathname);
-  toast('✓ Outlook connecté');
-}
-const error = urlParams.get('error');
-if (error) {
-  toast('Erreur Outlook: ' + error, { err: true });
-  window.history.replaceState({}, document.title, window.location.pathname);
-}
+try { localStorage.removeItem('ms_token'); localStorage.removeItem('ms_refresh'); } catch { /* anciens codes : plus utilisés */ }
+if (urlParams.get('outlook') === 'ok') toast('✓ Outlook connecté sur cet appareil');
+const msError = urlParams.get('outlook_error');
+if (msError) toast('Connexion Outlook ratée (' + msError + '). Réessaie dans Réglages.', { err: true });
+if (urlParams.has('outlook') || msError || urlParams.has('ms_token') || urlParams.has('error')) window.history.replaceState({}, document.title, window.location.pathname);
 
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light'); } catch { applyTheme('light'); }
 render();

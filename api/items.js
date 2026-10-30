@@ -1,7 +1,7 @@
-// GET  /api/items  -> toutes les fiches de la base (projets, tâches, idées, agenda, à trier) + Outlook
+// GET  /api/items  -> toutes les fiches de la base (projets, tâches, idées, agenda, à trier) + Outlook (si connecté sur cet appareil)
 // POST /api/items  -> crée une nouvelle fiche
 import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties } from './_lib.js';
-import { getMsEventsAuto } from './_ms.js';
+import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
@@ -23,23 +23,20 @@ export default async function handler(req, res) {
         cursor = page.has_more ? page.next_cursor : null;
       } while (cursor && ++guardLoops < 50);
 
-      // Ajouter les événements Outlook si le token est fourni
-      const msToken = req.query.ms_token || null;
-      const msRefresh = req.query.ms_refresh || null;
-      let ms = null;
-      if (msToken || msRefresh) {
-        const now = new Date();
-        const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 jours
-        ms = await getMsEventsAuto(msToken, msRefresh, now.toISOString(), end.toISOString());
-        items.push(...ms.events);
+      // Rendez-vous Outlook : de 8 jours avant (semaine en cours, rendez-vous déjà passés) à 30 jours après
+      const ck = readMsCookies(req);
+      let outlook = 'off';
+      if (ck.access || ck.refresh) {
+        const day = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+        const ms = await getMsEventsAuto(ck.access, ck.refresh, new Date(now - 8 * day).toISOString(), new Date(now + 30 * day).toISOString());
+        if (ms.tokens) saveMsCookies(res, ms.tokens);
+        if (ms.expired) { clearMsCookies(res); outlook = 'expired'; }
+        else if (ms.error) outlook = 'error';
+        else { outlook = 'ok'; items.push(...ms.events); }
       }
 
-      return send(res, 200, {
-        items,
-        at: new Date().toISOString(),
-        ...(ms?.tokens ? { ms_tokens: ms.tokens } : {}),
-        ...(ms?.expired ? { ms_expired: true } : {})
-      });
+      return send(res, 200, { items, at: new Date().toISOString(), outlook });
     }
 
     if (req.method === 'POST') {
@@ -51,7 +48,9 @@ export default async function handler(req, res) {
         ...(body.date ? { date: body.date } : {}),
         ...(body.parent ? { parent: body.parent } : {}),
         ...(body.type === 'Projet' ? { projState: body.projState || 'À lancer' } : {}),
-        ...(body.case ? { case: body.case } : {})
+        ...(body.case ? { case: body.case } : {}),
+        ...(body.duration ? { duration: body.duration } : {}),
+        ...(typeof body.order === 'number' ? { order: body.order } : {})
       };
       const created = await notion('pages', 'POST', {
         parent: { type: 'data_source_id', data_source_id: dataSource },

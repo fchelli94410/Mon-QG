@@ -1,7 +1,7 @@
-// POST /api/event { ms_token, ms_refresh, title, start, end, invites }
+// POST /api/event { title, start, end, invites } (connexion Outlook lue dans les cookies de l'appareil)
 // -> crée le rendez-vous directement dans l'agenda Outlook de Franck (rien dans Notion).
 import { guard, send, readBody } from './_lib.js';
-import { getMsToken, createMsEvent } from './_ms.js';
+import { getMsToken, createMsEvent, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
@@ -20,14 +20,16 @@ export default async function handler(req, res) {
   if (bad) return send(res, 400, { error: 'input', message: `Adresse e-mail incorrecte : ${bad}` });
   const ev = { title, start, end: b.end ? String(b.end) : null, invites };
 
-  let tokens = null;
-  let r = b.ms_token ? await createMsEvent(String(b.ms_token), ev) : { expired: true };
-  if (r.expired && b.ms_refresh) {
-    tokens = await getMsToken(String(b.ms_refresh));
-    if (tokens) r = await createMsEvent(tokens.accessToken, ev);
+  const ck = readMsCookies(req);
+  let r = ck.access ? await createMsEvent(ck.access, ev) : { expired: true };
+  if (r.expired && ck.refresh) {
+    const t = await getMsToken(ck.refresh);
+    if (!t) return send(res, 502, { error: 'outlook', message: 'Outlook injoignable pour le moment.' });
+    if (t.invalid) clearMsCookies(res);
+    else { saveMsCookies(res, t); r = await createMsEvent(t.accessToken, ev); }
   }
   if (r.expired) return send(res, 401, { error: 'outlook', message: 'Outlook n’est pas connecté.' });
   if (r.forbidden) return send(res, 403, { error: 'outlook', message: 'Outlook n’autorise pas encore l’écriture : reconnecte Outlook dans Réglages.' });
   if (r.error) return send(res, 502, { error: 'outlook', message: r.error });
-  return send(res, 201, { id: r.id, ...(tokens ? { ms_tokens: tokens } : {}) });
+  return send(res, 201, { id: r.id });
 }

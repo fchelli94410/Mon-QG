@@ -1,9 +1,14 @@
 // Microsoft Graph - authentification et calendrier
+// Les codes d'accès Outlook restent sur le serveur, dans des cookies protégés (jamais dans une adresse web
+// ni lisibles par la page). Chaque appareil (PC, iPhone) a sa propre connexion.
+
+import crypto from 'node:crypto';
 
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
 
 // Lit et nettoie la config ; renvoie { error } si une valeur est mal saisie
 export function msConfig() {
@@ -16,6 +21,60 @@ export function msConfig() {
   return { clientId, secret, tenant };
 }
 
+// ---------- Cookies Outlook ----------
+const C_ACCESS = 'qg_ms_a';
+const C_REFRESH = 'qg_ms_r';
+const C_STATE = 'qg_ms_state';
+
+export function readCookie(req, name) {
+  const raw = (req.headers && req.headers.cookie) || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i > -1 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return '';
+}
+
+function cookie(name, value, maxAge, path = '/api') {
+  return `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function addCookies(res, list) {
+  const prev = res.getHeader && res.getHeader('Set-Cookie');
+  const old = prev ? (Array.isArray(prev) ? prev : [prev]) : [];
+  res.setHeader('Set-Cookie', [...old, ...list]);
+}
+
+export function readMsCookies(req) {
+  return { access: readCookie(req, C_ACCESS) || null, refresh: readCookie(req, C_REFRESH) || null };
+}
+
+export function saveMsCookies(res, t) {
+  const list = [cookie(C_ACCESS, t.accessToken, 3000)];
+  if (t.refreshToken) list.push(cookie(C_REFRESH, t.refreshToken, 60 * 60 * 24 * 90));
+  addCookies(res, list);
+}
+
+export function clearMsCookies(res) {
+  addCookies(res, [cookie(C_ACCESS, '', 0), cookie(C_REFRESH, '', 0)]);
+}
+
+// Jeton anti-usurpation pour la connexion (vérifié au retour de Microsoft)
+export function newMsState(res) {
+  const state = crypto.randomBytes(16).toString('hex');
+  addCookies(res, [cookie(C_STATE, state, 600, '/api/auth')]);
+  return state;
+}
+
+export function checkMsState(req, res, state) {
+  const want = readCookie(req, C_STATE);
+  addCookies(res, [cookie(C_STATE, '', 0, '/api/auth')]);
+  return !!state && !!want && state.length === want.length && crypto.timingSafeEqual(Buffer.from(state), Buffer.from(want));
+}
+
+// ---------- Jetons ----------
+// Renvoie { accessToken, refreshToken } ; { invalid: true } si Microsoft refuse la connexion (à refaire) ;
+// null en cas de souci passager (réseau, Microsoft indisponible) : on garde la connexion.
 export async function getMsToken(refreshToken) {
   const c = msConfig();
   if (c.error || !c.secret) return null;
@@ -31,68 +90,82 @@ export async function getMsToken(refreshToken) {
 
   try {
     let r = await fetch(tokenUrl, { method: 'POST', body });
-    let data = await r.json();
-    if (!data.access_token) {
+    let data = await r.json().catch(() => ({}));
+    if (!data.access_token && data.error === 'invalid_scope') {
       // ancienne connexion (lecture seule) : on garde au moins la lecture de l'agenda
       body.set('scope', 'Calendars.Read offline_access');
       r = await fetch(tokenUrl, { method: 'POST', body });
-      data = await r.json();
+      data = await r.json().catch(() => ({}));
     }
-    if (!data.access_token) return null;
-    return { accessToken: data.access_token, refreshToken: data.refresh_token || refreshToken };
+    if (data.access_token) return { accessToken: data.access_token, refreshToken: data.refresh_token || refreshToken };
+    if (['invalid_grant', 'invalid_scope', 'interaction_required'].includes(data.error)) return { invalid: true };
+    return null;
   } catch { return null; }
 }
 
 // Graph renvoie l'heure en UTC sans « Z » : on l'ajoute pour un affichage à l'heure locale
 const utc = (d) => (d.dateTime && d.timeZone === 'UTC' && !/[Z+]/.test(d.dateTime.slice(19)) ? d.dateTime.replace(/\.\d+$/, '') + 'Z' : d.dateTime || d.date);
+const dayBefore = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
+function toEvent(e) {
+  let date;
+  if (e.isAllDay) {
+    // journée entière : on garde le jour (sans heure) ; Outlook met la fin au lendemain minuit
+    const s = String(e.start.dateTime).slice(0, 10);
+    const f = e.end ? dayBefore(String(e.end.dateTime).slice(0, 10)) : s;
+    date = { start: s, end: f > s ? f : null };
+  } else {
+    date = { start: utc(e.start), end: e.end ? utc(e.end) : null };
+  }
+  return { id: `ms_${e.id}`, title: e.subject || 'Sans titre', type: 'Agenda', domain: '', date, archived: false, duration: null, source: 'outlook' };
+}
+
+// Renvoie { events } ; { expired: true } si le jeton d'accès est périmé ; { error } si Outlook répond mal.
 export async function getMsEvents(accessToken, startDate, endDate) {
-  if (!accessToken) return null;
-
+  if (!accessToken) return { expired: true };
   const start = typeof startDate === 'string' ? startDate : startDate.toISOString();
   const end = typeof endDate === 'string' ? endDate : endDate.toISOString();
-
+  let url = `https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`
+    + '&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,isCancelled';
+  const events = [];
   try {
-    const r = await fetch(
-      `https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${start}&endDateTime=${end}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-    if (r.status === 401) return null; // jeton expiré
-    const data = await r.json();
-    return (data.value || []).map(e => ({
-      id: `ms_${e.id}`,
-      title: e.subject || 'Sans titre',
-      type: 'Agenda',
-      domain: '',
-      date: { start: utc(e.start), end: e.end ? utc(e.end) : null },
-      archived: false,
-      duration: null, // calculée depuis début/fin
-      source: 'outlook'
-    }));
-  } catch { return []; }
+    for (let page = 0; url && page < 10; page++) {
+      const r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' } });
+      if (r.status === 401) return { expired: true };
+      if (!r.ok) return { error: `Outlook ne répond pas (${r.status})` };
+      const data = await r.json();
+      for (const e of data.value || []) if (!e.isCancelled) events.push(toEvent(e));
+      url = data['@odata.nextLink'] || null;
+    }
+    return { events };
+  } catch { return { error: 'Outlook injoignable' }; }
 }
 
-// Récupère les rendez-vous, en renouvelant le jeton si besoin
+// Récupère les rendez-vous, en renouvelant le jeton si besoin.
+// Renvoie { events, tokens?, expired?, error? } : expired = connexion à refaire ; error = souci passager.
 export async function getMsEventsAuto(accessToken, refreshToken, startDate, endDate) {
-  let events = accessToken ? await getMsEvents(accessToken, startDate, endDate) : null;
-  if (events) return { events };
+  let r = accessToken ? await getMsEvents(accessToken, startDate, endDate) : { expired: true };
+  if (!r.expired) return r.error ? { events: [], error: r.error } : { events: r.events };
   if (!refreshToken) return { events: [], expired: true };
   const t = await getMsToken(refreshToken);
-  if (!t) return { events: [], expired: true };
-  events = await getMsEvents(t.accessToken, startDate, endDate);
-  return { events: events || [], tokens: t };
+  if (!t) return { events: [], error: 'Outlook injoignable' };
+  if (t.invalid) return { events: [], expired: true };
+  r = await getMsEvents(t.accessToken, startDate, endDate);
+  if (r.events) return { events: r.events, tokens: t };
+  return { events: [], tokens: t, error: r.error || 'Outlook injoignable' };
 }
 
-export async function getMsAuthUrl() {
+export async function getMsAuthUrl(state) {
   const c = msConfig();
   if (c.error) return { error: c.error };
 
   const params = new URLSearchParams({
     client_id: c.clientId,
     response_type: 'code',
-    redirect_uri: 'https://mon-qg.vercel.app/api/auth/callback',
+    redirect_uri: REDIRECT,
     scope: MS_SCOPE,
-    response_mode: 'query'
+    response_mode: 'query',
+    state
   });
 
   return { url: `https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/authorize?${params}` };
@@ -107,7 +180,7 @@ export async function exchangeCodeForToken(code) {
     client_id: c.clientId,
     client_secret: c.secret,
     code,
-    redirect_uri: 'https://mon-qg.vercel.app/api/auth/callback',
+    redirect_uri: REDIRECT,
     grant_type: 'authorization_code',
     scope: MS_SCOPE
   });
@@ -115,6 +188,7 @@ export async function exchangeCodeForToken(code) {
   try {
     const r = await fetch(tokenUrl, { method: 'POST', body });
     const data = await r.json();
+    if (!data.access_token) return null;
     return { accessToken: data.access_token, refreshToken: data.refresh_token };
   } catch { return null; }
 }

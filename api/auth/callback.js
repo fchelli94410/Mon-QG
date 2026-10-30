@@ -1,15 +1,20 @@
-import { exchangeCodeForToken } from '../_ms.js';
+// Retour de Microsoft après la connexion Outlook : les codes d'accès sont rangés dans des cookies protégés,
+// puis on revient sur l'appli (aucun code dans l'adresse).
+import { isLoggedIn } from '../_lib.js';
+import { exchangeCodeForToken, checkMsState, saveMsCookies } from '../_ms.js';
 
 export default async function handler(req, res) {
-  const code = req.query.code;
-  const error = req.query.error;
+  const back = (q) => res.redirect(302, '/?' + q);
+  if (!isLoggedIn(req)) return back('outlook_error=login');
+  const { code, error, state } = req.query;
 
-  if (error) return res.redirect(302, `/?error=${encodeURIComponent(error)}`);
-  if (!code) return res.redirect(302, '/?error=no_code');
+  if (!checkMsState(req, res, state)) return back('outlook_error=state');
+  if (error) return back('outlook_error=' + encodeURIComponent(error));
+  if (!code) return back('outlook_error=no_code');
 
   const tokens = await exchangeCodeForToken(code);
-  if (!tokens) return res.redirect(302, '/?error=token_failed');
+  if (!tokens) return back('outlook_error=token_failed');
 
-  // Rediriger vers la page d'accueil avec le token
-  res.redirect(302, `/?ms_token=${encodeURIComponent(tokens.accessToken)}&ms_refresh=${encodeURIComponent(tokens.refreshToken)}`);
+  saveMsCookies(res, tokens);
+  return back('outlook=ok');
 }
