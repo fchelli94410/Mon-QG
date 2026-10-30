@@ -133,7 +133,8 @@ const S = {
   loading: true, error: null, syncedAt: null, needLogin: false, syncing: false,
   sessionDone: new Set(), dragging: false, justDragged: 0, scrollWeek: true,
   sheet: null, toastTimer: null,
-  home: null, mic: null, reading: false
+  home: null, mic: null, reading: false,
+  voix: false, talk: null // talk = conversation à voix haute avec Claude (programme « Voix Mon QG » sur le PC)
 };
 const byId = (id) => S.items.find((i) => i.id === id);
 // Rendez-vous Outlook masqués : retenus sur cet appareil seulement (rien n'est changé dans Outlook).
@@ -510,9 +511,23 @@ const claudeUrl = (q) => 'https://claude.ai/new' + (q ? '?q=' + encodeURICompone
 const H = () => (S.home && typeof S.home === 'object' ? S.home : {});
 const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</div>`;
 
+function talkHTML() {
+  const t = S.talk;
+  const status = { ecoute: 'Je t’écoute…', reflechit: 'Claude réfléchit…', parle: 'Claude te répond… (appuie pour couper)' }[t.phase] || 'En pause';
+  const log = t.log.slice(-6).map((m) => `<div class="tbubble ${m.me ? 'me' : ''}">${esc(m.txt)}</div>`).join('');
+  return `<section class="mic is-talk phase-${t.phase}" aria-label="Conversation avec Claude">
+    <button class="mic-btn" type="button" data-a="voice" aria-pressed="true" aria-label="Arrêter la conversation">${ICON.mic}</button>
+    <div class="mic-txt"><strong>${status}</strong><span class="mic-live">${t.phase === 'ecoute' && t.live ? esc(t.live) : 'Appuie sur le micro pour arrêter.'}</span></div>
+    ${log ? `<div class="talk-log" aria-live="polite">${log}</div>` : ''}
+    <div class="mic-btns"><button class="mic-write" type="button" data-a="talknew">Nouvelle conversation</button></div>
+  </section>`;
+}
+
 function micHTML() {
+  if (S.talk) return talkHTML();
   const on = !!S.mic;
-  const hint = 'Claude s’ouvre : clique sur l’onde sonore en bas à droite, parle, il te répond à voix haute.';
+  const hint = S.voix ? 'Parle, Claude te répond à voix haute, ici même.'
+    : 'Claude s’ouvre : clique sur l’onde sonore en bas à droite, parle, il te répond à voix haute.';
   return `<section class="mic ${on ? 'is-on' : ''}" aria-label="Parler à Claude">
     <button class="mic-btn" type="button" data-a="${on ? 'mic' : 'voice'}" aria-pressed="${on}" aria-label="${on ? 'Arrêter et relire' : 'Parler avec Claude à voix haute'}">${ICON.mic}</button>
     <div class="mic-txt"><strong>${on ? 'Je t’écoute… appuie pour finir' : 'Appuie et parle avec Claude'}</strong><span class="mic-live">${on ? esc(S.mic.text || '…') : hint}</span></div>
@@ -677,6 +692,7 @@ const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 function startMic(prefix = '') {
   if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } return; }
   stopReading();
+  talkStop();
   if (!SpeechRec) { openWrite(prefix, true); return; }
   const rec = new SpeechRec();
   rec.lang = 'fr-FR';
@@ -729,6 +745,143 @@ function sendToClaude(text) {
   window.open(claudeUrl(t), '_blank', 'noopener');
 }
 
+/* ---------- Conversation à voix haute avec Claude (sur le PC) ----------
+   Le programme « Voix Mon QG » tourne sur le PC et passe les phrases à Claude (abonnement, sans coût en plus).
+   Ici : le navigateur écoute (gratuit), envoie, puis lit la réponse (gratuit), et réécoute. */
+const VOIX_URL = 'http://127.0.0.1:8789';
+async function checkVoix() {
+  try {
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 1500);
+    const r = await fetch(VOIX_URL + '/ping', { signal: ctrl.signal });
+    S.voix = r.ok;
+  } catch { S.voix = false; }
+  return S.voix;
+}
+
+// Voix française la plus naturelle disponible.
+function frVoice() {
+  const v = speechSynthesis.getVoices().filter((x) => x.lang && x.lang.toLowerCase().startsWith('fr'));
+  return v.find((x) => /natural|online|google/i.test(x.name)) || v[0] || null;
+}
+// Lit un texte phrase par phrase (Chrome coupe les textes trop longs), puis appelle done().
+function speakText(text, done) {
+  const parts = String(text).split(/(?<=[.!?…])\s+/).filter(Boolean);
+  const voice = frVoice();
+  let i = 0;
+  const next = () => {
+    if (!S.talk || S.talk.phase !== 'parle') return;
+    if (i >= parts.length) { done(); return; }
+    const u = new SpeechSynthesisUtterance(parts[i++]);
+    u.lang = 'fr-FR';
+    if (voice) u.voice = voice;
+    u.onend = next;
+    u.onerror = next;
+    speechSynthesis.speak(u);
+  };
+  speechSynthesis.cancel();
+  next();
+}
+
+function talkPhase(phase) {
+  if (!S.talk) return;
+  S.talk.phase = phase;
+  render();
+}
+function talkListen() {
+  const t = S.talk;
+  if (!t || !SpeechRec) return;
+  const rec = new SpeechRec();
+  rec.lang = 'fr-FR';
+  rec.interimResults = true;
+  rec.continuous = false;
+  t.rec = rec;
+  t.live = '';
+  let heard = '';
+  rec.onresult = (e) => {
+    let txt = '';
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+    heard = txt.trim();
+    t.live = heard;
+    const el = document.querySelector('#app .mic-live');
+    if (el) el.textContent = heard || '…';
+  };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Autorise le micro pour Mon QG dans le navigateur', { err: true }); talkStop(); }
+  };
+  rec.onend = () => {
+    if (S.talk !== t || t.rec !== rec) return;
+    t.rec = null;
+    if (!heard) {
+      t.silence = (t.silence || 0) + 1;
+      if (t.silence >= 2) { talkStop(); toast('Conversation en pause : appuie sur le micro pour reprendre'); return; }
+      talkListen();
+      return;
+    }
+    t.silence = 0;
+    talkSend(heard);
+  };
+  try { rec.start(); } catch { talkStop(); return; }
+  talkPhase('ecoute');
+}
+async function talkSend(text) {
+  const t = S.talk;
+  t.log.push({ me: true, txt: text });
+  talkPhase('reflechit');
+  let answer = '';
+  try {
+    const r = await fetch(VOIX_URL + '/parler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: text }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Erreur');
+    answer = d.reponse || '';
+  } catch (e) {
+    if (S.talk !== t) return;
+    S.voix = false;
+    talkStop();
+    toast('Le programme « Voix Mon QG » ne répond plus. Relance-le sur ton PC.', { err: true });
+    return;
+  }
+  if (S.talk !== t) return;
+  t.log.push({ me: false, txt: answer });
+  talkPhase('parle');
+  speakText(answer, () => { if (S.talk === t) talkListen(); });
+}
+function talkStart() {
+  stopReading();
+  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } }
+  S.talk = { phase: 'ecoute', log: [], live: '', rec: null, silence: 0 };
+  talkListen();
+}
+function talkStop() {
+  const t = S.talk;
+  if (!t) return;
+  S.talk = null;
+  if (t.rec) { try { t.rec.abort(); } catch { /* rien */ } }
+  try { speechSynthesis.cancel(); } catch { /* rien */ }
+  render();
+}
+async function talkNew() {
+  if (S.talk && S.talk.rec) { try { S.talk.rec.abort(); } catch { /* rien */ } }
+  try { speechSynthesis.cancel(); } catch { /* rien */ }
+  try { await fetch(VOIX_URL + '/nouvelle', { method: 'POST' }); } catch { /* rien */ }
+  if (S.talk) { S.talk.log = []; talkListen(); }
+  toast('Nouvelle conversation');
+}
+function onVoice() {
+  if (S.talk) {
+    // pendant que Claude parle : on coupe et on réécoute ; sinon on arrête
+    if (S.talk.phase === 'parle') { speechSynthesis.cancel(); talkListen(); return; }
+    talkStop();
+    return;
+  }
+  if (SpeechRec && S.voix) { talkStart(); return; }
+  // Pas de programme voix (iPhone, ou PC sans le programme) : conversation dans Claude.
+  stopReading();
+  window.open(claudeUrl(''), '_blank', 'noopener');
+  toast('Dans Claude : clique sur l’onde sonore en bas à droite pour parler');
+  checkVoix().then((ok) => { if (ok) render(); });
+}
+
 /* ---------- Lis-moi mon brief : synthèse vocale gratuite du navigateur ---------- */
 const sayTime = (hm) => { const [h, m] = hm.split(':'); return `${Number(h)} heures${m !== '00' ? ' ' + Number(m) : ''}`; };
 function briefText() {
@@ -758,6 +911,7 @@ function briefText() {
 }
 function readBrief() {
   if (S.reading) { stopReading(); return; }
+  talkStop();
   if (!('speechSynthesis' in window)) { toast('La lecture à voix haute ne marche pas dans ce navigateur', { err: true }); return; }
   if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } }
   const u = new SpeechSynthesisUtterance(briefText());
@@ -1650,13 +1804,8 @@ document.addEventListener('click', (e) => {
       startMic(el.dataset.prefix || '');
       break;
     }
-    case 'voice': {
-      // Conversation à voix haute = mode vocal de Claude (inclus dans l'abonnement) : on ouvre Claude.
-      stopReading();
-      window.open(claudeUrl(''), '_blank', 'noopener');
-      toast('Dans Claude : clique sur l’onde sonore en bas à droite pour parler');
-      break;
-    }
+    case 'voice': onVoice(); break;
+    case 'talknew': talkNew(); break;
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'sync': load(); break;
@@ -1878,6 +2027,11 @@ if (error) {
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light'); } catch { applyTheme('light'); }
 render();
 load(true);
+checkVoix().then((ok) => { if (ok && S.view === 'jour') render(); });
+// Le programme voix peut être lancé après l'appli : on revérifie de temps en temps.
+setInterval(() => {
+  if (document.visibilityState === 'visible' && !S.voix && !S.talk) checkVoix().then((ok) => { if (ok && S.view === 'jour') render(); });
+}, 30000);
 
 // Se met à jour quand on revient sur l'appli, et toutes les 2 minutes.
 document.addEventListener('visibilitychange', () => {
