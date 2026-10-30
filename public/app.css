@@ -732,3 +732,4 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .bilan-card span { font-size: 14px; font-weight: 600; color: #6B3FA0; }
 :root[data-theme="dark"] .bilan-card { background: #2A1D3A; }
 :root[data-theme="dark"] .bilan-card strong, :root[data-theme="dark"] .bilan-card span { color: #E5D2FB; }
+.rout.new > i { background: var(--line-strong); }

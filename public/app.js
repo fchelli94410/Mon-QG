@@ -638,7 +638,7 @@ function routineList() {
     const last = v.dernier ? new Date(v.dernier).getTime() : NaN;
     const next = v.prochain ? new Date(v.prochain).getTime() : NaN;
     const late = !isNaN(next) && now > next + 30 * 60000;
-    const state = v.ok === false ? 'ko' : late ? 'late' : 'ok';
+    const state = v.ok === false ? 'ko' : late ? 'late' : isNaN(last) ? 'new' : 'ok';
     const lastSeen = Math.max(isNaN(last) ? 0 : last, isNaN(next) ? 0 : next);
     return { name, v, last, next, state, gone: !lastSeen || now - lastSeen > WEEK };
   }).filter((x) => !x.gone && !(hidden[x.name] && hidden[x.name] >= (x.last || 0)))
@@ -659,7 +659,7 @@ function routinesHTML() {
     <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2><span class="block-sub">Les tâches planifiées de Claude</span></div>
     ${list.length ? `<ul class="routs">${list.map((x) => `<li class="rout ${x.state}">
       <i aria-hidden="true"></i>
-      <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
+      <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${isNaN(x.last) && x.state !== 'late' ? 'Pas encore lancée' : `${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}`}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
       <button class="btn-soft" type="button" data-a="hideroutine" data-name="${esc(x.name)}">Retirer</button>
     </li>`).join('')}</ul>`
       : '<div class="empty-card">Tes tâches automatiques s’afficheront ici après leur prochain passage.</div>'}
