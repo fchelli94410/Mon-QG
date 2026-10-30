@@ -673,10 +673,12 @@ function openVoice() {
     return;
   }
   if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
-  const w = Math.round(screen.availWidth / 2);
+  // Claude : fenêtre étroite à droite (son menu se replie, on ne voit que la conversation) ; Mon QG : le reste à gauche.
+  const cw = Math.max(480, Math.min(720, Math.round(screen.availWidth * 0.36)));
+  const w = screen.availWidth - cw;
   const left = (screen.availLeft || 0) + w;
   const top = screen.availTop || 0;
-  claudeWin = window.open(url, 'claude-qg', `popup,width=${w},height=${screen.availHeight},left=${left},top=${top}`);
+  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${left},top=${top}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
   // Mon QG se range sur la moitié gauche (possible quand Mon QG est installé comme appli ; sinon, raccourci Windows).
   try { window.moveTo(screen.availLeft || 0, top); window.resizeTo(w, screen.availHeight); } catch { /* refusé par le navigateur */ }
