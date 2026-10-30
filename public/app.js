@@ -1004,9 +1004,8 @@ function tabbar() {
   const tab = (v, icon, label, n) => `<button class="tab" type="button" data-a="tab" data-v="${v}" ${S.view === v ? 'aria-current="page"' : ''}${n ? ` aria-label="${label} (${n})"` : ''}><span class="tab-ic">${icon}${n ? `<span class="badge">${n}</span>` : ''}</span>${label}</button>`;
   const inbox = S.items.filter((i) => i.type === 'À trier' && active(i)).length;
   return `<nav class="tabbar" aria-label="Navigation"><div class="tabbar-in">
-    ${tab('jour', ICON.sun, 'Jour')}${tab('semaine', ICON.week, 'Semaine')}${tab('plustard', ICON.cal, 'Plus tard')}${tab('projets', ICON.flag, 'Projets')}${tab('idees', ICON.bulb, 'Idées')}${tab('atrier', ICON.inbox, 'À trier', inbox)}
-  </div></nav>
-  <button class="fab" type="button" data-a="add" aria-label="Créer un élément">${ICON.plus}</button>`;
+    ${tab('jour', ICON.sun, 'Jour')}${tab('semaine', ICON.week, 'Semaine')}${tab('plustard', ICON.cal, 'Plus tard')}<button class="tab tab-add" type="button" data-a="add"><span class="tab-ic">${ICON.plusSm}</span>Ajouter</button>${tab('projets', ICON.flag, 'Projets')}${tab('idees', ICON.bulb, 'Idées')}${tab('atrier', ICON.inbox, 'À trier', inbox)}
+  </div></nav>`;
 }
 
 function viewLogin() {
