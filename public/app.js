@@ -673,19 +673,19 @@ function openVoice() {
     return;
   }
   if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
-  // Claude : fenêtre étroite à droite (son menu se replie, on ne voit que la conversation) ; Mon QG : le reste à gauche.
-  const cw = Math.max(480, Math.min(720, Math.round(screen.availWidth * 0.36)));
-  const w = screen.availWidth - cw;
-  const left = (screen.availLeft || 0) + w;
+  // Claude : un tiers de l'écran à gauche (son menu se replie, on ne voit que la conversation) ; Mon QG : le reste à droite.
+  const sx = screen.availLeft || 0;
   const top = screen.availTop || 0;
-  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${left},top=${top}`);
+  const cw = Math.max(480, Math.min(680, Math.round(screen.availWidth / 3)));
+  const w = screen.availWidth - cw;
+  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${sx},top=${top}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  // Mon QG se range sur la moitié gauche (possible quand Mon QG est installé comme appli ; sinon, raccourci Windows).
-  try { window.moveTo(screen.availLeft || 0, top); window.resizeTo(w, screen.availHeight); } catch { /* refusé par le navigateur */ }
+  // Mon QG se range à droite (marche quand Mon QG est installé comme appli ; sinon, raccourci Windows).
+  try { window.moveTo(sx + cw, top); window.resizeTo(w, screen.availHeight); } catch { /* refusé par le navigateur */ }
   setTimeout(() => {
     toast(window.outerWidth > w + 40
-      ? 'Claude est à droite. Appuie sur Windows + ← pour mettre Mon QG à gauche.'
-      : 'Claude est à droite : touche l’onde sonore pour parler.');
+      ? 'Claude est à gauche. Appuie sur Windows + → pour mettre Mon QG à droite.'
+      : 'Claude est à gauche : touche l’onde sonore pour parler.');
   }, 300);
 }
 
