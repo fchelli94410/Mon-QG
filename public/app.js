@@ -20,6 +20,7 @@ const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de 
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
 const VIEWS = ['jour', 'semaine', 'plustard', 'projets', 'idees', 'atrier'];
 const CACHE_KEY = 'qg_cache_v1';
+const HOME_KEY = 'qg_home_v1'; // ce que Claude écrit pour l'accueil (mails, bilan…)
 
 const ICON = {
   sun: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
@@ -37,6 +38,17 @@ const ICON = {
   right: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   sync: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>',
   ext: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  mic: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  speaker: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  kbd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1M11 10h1M15 10h2M7 14h10"/></svg>',
+  target: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>',
+  pen: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>',
+  moon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+  mail: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+  file: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
+  ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  redo: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>',
+  logo: '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="8" width="24" height="18" rx="7" fill="#FFFFFF"/><circle cx="13" cy="17" r="2.6" fill="#17181C"/><circle cx="21" cy="17" r="2.6" fill="#17181C"/><path d="M17 3v5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="3" r="2" fill="#EE8A2A"/></svg>',
   calSm: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg>'
 };
 
@@ -120,7 +132,8 @@ const S = {
   projFilter: 'En cours', openIdea: null, openTri: null,
   loading: true, error: null, syncedAt: null, needLogin: false, syncing: false,
   sessionDone: new Set(), dragging: false, justDragged: 0, scrollWeek: true,
-  sheet: null, toastTimer: null
+  sheet: null, toastTimer: null,
+  home: null, mic: null, reading: false
 };
 const byId = (id) => S.items.find((i) => i.id === id);
 // Rendez-vous Outlook masqués : retenus sur cet appareil seulement (rien n'est changé dans Outlook).
@@ -184,6 +197,7 @@ const dayListSort = byOrder((a, b) => {
 });
 const todayListSort = (a, b) => (a.archived - b.archived) || byOrder(doneLast)(a, b);
 
+try { S.home = JSON.parse(localStorage.getItem(HOME_KEY) || 'null'); } catch { /* rien */ }
 try {
   const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
   if (c && Array.isArray(c.items)) { S.items = applyHidden(c.items); S.loading = false; }
@@ -222,6 +236,7 @@ async function load(silent) {
     if (msToken) q.set('ms_token', msToken);
     if (msRef) q.set('ms_refresh', msRef);
     const path = q.toString() ? `/api/items?${q}` : '/api/items';
+    loadHome();
     const d = await api(path);
     S.items = applyHidden(d.items, !!(msToken || msRef) && !d.ms_expired);
     try {
@@ -241,6 +256,16 @@ async function load(silent) {
   S.loading = false;
   S.syncing = false;
   render();
+}
+
+// Infos écrites par Claude dans Notion à chaque passage. En cas de souci, on garde la dernière version.
+async function loadHome() {
+  try {
+    const d = await api('/api/home');
+    S.home = d.home || null;
+    try { localStorage.setItem(HOME_KEY, JSON.stringify(S.home)); } catch { /* plein */ }
+    if (S.view === 'jour') render();
+  } catch { /* on garde l'ancienne version */ }
 }
 
 function saveCache() {
@@ -449,50 +474,312 @@ function ringHTML(done, total) {
     <text x="28" y="33" text-anchor="middle">${done}/${total}</text></svg>`;
 }
 
-function viewJour() {
+// Tout ce qu'il faut pour « Ta journée » (aussi utilisé par « Lis-moi mon brief »).
+function dayData() {
   const t = todayKey();
   const tasks = S.items.filter((i) => i.type === 'Tâche');
   const late = tasks.filter((i) => itemDay(i) && itemDay(i) < t && (active(i) || S.sessionDone.has(i.id))).sort(byDayThenTime);
   const today = tasks.filter((i) => itemDay(i) === t);
   const rdv = S.items.filter((i) => i.type === 'Agenda' && active(i) && itemDay(i) === t).sort(byDayThenTime);
   const all = [...late, ...today];
-  const total = all.length;
   const done = all.filter((i) => i.archived).length;
-  const totalDur = today.reduce((sum, i) => sum + (durOf(i) || 0), 0);
   // le soir, les tâches faites s'effacent (sauf celle qu'on vient de cocher, pour pouvoir annuler)
   const shown = all.filter((i) => !i.archived || !isEvening() || S.sessionDone.has(i.id)).sort(todayListSort);
-  const lateIds = new Set(late.map((i) => i.id));
-  const card = (i) => cardHTML(i, {
-    late: lateIds.has(i.id) && !i.archived,
-    extra: lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
-  });
-  const loose = shown.filter((i) => !i.case);
-  const left = total - done;
-  const say = !total ? 'Rien de prévu aujourd’hui'
-    : !left ? 'Tout est fait, bravo !'
-    : `Encore ${left} tâche${left > 1 ? 's' : ''}${totalDur ? ` · ${fmtDuration(totalDur)} prévues` : ''}`;
+  return {
+    t, late, today, rdv, all, done, shown, total: all.length,
+    lateIds: new Set(late.map((i) => i.id)),
+    totalDur: today.reduce((sum, i) => sum + (durOf(i) || 0), 0)
+  };
+}
 
-  return `<main class="screen jour">
-    ${header(cap(fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })), "Aujourd'hui", inboxBtn() + settingsBtn())}
-    ${banner()}
-    <section class="day" aria-labelledby="day-title">
-      <div class="day-h">
-        ${ringHTML(done, total)}
-        <div class="day-txt"><h2 id="day-title">Ta journée</h2><span>${esc(say)}</span></div>
-      </div>
-      ${rdv.length ? `<div class="day-rdv">${rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : ''}
+// Passages automatiques de Claude dans la journée.
+const PASSAGES = [{ h: 7.5, label: '7 h 30' }, { h: 12, label: '12 h' }, { h: 17, label: '17 h' }, { h: 21, label: '21 h bilan' }];
+function nextPassage() {
+  const now = new Date();
+  const h = now.getHours() + now.getMinutes() / 60;
+  const i = PASSAGES.findIndex((p) => p.h > h);
+  return i < 0 ? PASSAGES.length : i;
+}
+function passagesHTML() {
+  const n = nextPassage();
+  return `<div class="passes"><span class="passes-l">Claude passe à</span>${PASSAGES.map((p, i) => `<span class="pass ${i < n ? 'done' : i === n ? 'next' : ''}"><i aria-hidden="true"></i>${p.label}</span>`).join('')}</div>`;
+}
+function nextPassHTML() {
+  const next = PASSAGES[nextPassage()];
+  return `<div class="next-pass"><i aria-hidden="true"></i>${next ? `Prochain passage de Claude : <strong>${next.label}</strong>` : 'Claude repasse demain à <strong>7 h 30</strong>'}</div>`;
+}
+
+const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : null);
+const claudeUrl = (q) => 'https://claude.ai/new' + (q ? '?q=' + encodeURIComponent(q) : '');
+const H = () => (S.home && typeof S.home === 'object' ? S.home : {});
+const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</div>`;
+
+function micHTML() {
+  const on = !!S.mic;
+  const hint = '« Nouvel objectif : trouve-moi une villa à Samui » · « Réponds au syndic » · « Quand finit mon assurance à Arles ? »';
+  return `<section class="mic ${on ? 'is-on' : ''}" aria-label="Parler à Claude">
+    <button class="mic-btn" type="button" data-a="mic" aria-pressed="${on}" aria-label="${on ? 'Arrêter et relire' : 'Parler à Claude'}">${ICON.mic}</button>
+    <div class="mic-txt"><strong>${on ? 'Je t’écoute… appuie pour finir' : 'Appuie et parle'}</strong><span class="mic-live">${on ? esc(S.mic.text || '…') : hint}</span></div>
+    <div class="mic-btns">
+      <button class="mic-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
+      <button class="mic-write" type="button" data-a="write">${ICON.kbd}Passer à l’écrit</button>
+    </div>
+  </section>`;
+}
+
+function shortcutsHTML() {
+  const list = [
+    ['s-goal', ICON.target, 'Nouvel objectif', 'Une mission, je m’en occupe', 'Nouvel objectif : '],
+    ['s-mail', ICON.pen, 'Écrire un mail', 'Dans ton style, prêt à envoyer', 'Écris un mail : '],
+    ['s-eve', ICON.moon, 'Bilan du soir', isEvening() ? 'C’est l’heure · 3 minutes' : 'Ce soir à 21 h · 3 minutes', 'Bilan du soir : ']
+  ];
+  return `<div class="shorts">${list.map(([c, ic, t, sub, pre]) => `<button class="short ${c}" type="button" data-a="mic" data-prefix="${esc(pre)}"><span class="short-ic">${ic}</span><span class="short-t"><strong>${t}</strong><span>${sub}</span></span></button>`).join('')}</div>`;
+}
+
+function daySectionHTML(D) {
+  const card = (i) => cardHTML(i, {
+    late: D.lateIds.has(i.id) && !i.archived,
+    extra: D.lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
+  });
+  const loose = D.shown.filter((i) => !i.case);
+  return `<section class="block day" aria-labelledby="day-title">
+      <div class="block-h"><div class="block-t"><span class="num n1">1</span><h2 id="day-title">Ta journée</h2></div><span class="block-sub">Rendez-vous : Outlook · Tâches : Notion</span></div>
+      ${D.rdv.length ? `<div class="day-rdv">${D.rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : '<div class="empty-line">Aucun rendez-vous aujourd’hui</div>'}
       <div class="cases">
         ${CASES.map((c) => `<div class="case ${c.cls}" data-drop>
           <h3><span class="case-n">${c.n}</span>${esc(c.label)}</h3>
-          <div class="sortlist" data-sort="case:${c.n}" data-family="cases" data-empty="Rien ici">${shown.filter((i) => i.case === c.n).map(card).join('')}</div>
+          <div class="sortlist" data-sort="case:${c.n}" data-family="cases" data-empty="Rien ici">${D.shown.filter((i) => i.case === c.n).map(card).join('')}</div>
         </div>`).join('')}
       </div>
       ${loose.length ? `<div class="case c0" data-drop>
         <h3>Pas encore rangées <small>glisse-les dans une case</small></h3>
         <div class="sortlist" data-sort="case:0" data-family="cases">${loose.map(card).join('')}</div>
       </div>` : ''}
-    </section>
+    </section>`;
+}
+
+function tagClass(txt) {
+  const t = String(txt).toLowerCase();
+  if (t.includes('tâche') || t.includes('projet')) return 'tag-green';
+  if (t.includes('pdf') || t.includes('onedrive') || t.includes('pièce')) return 'tag-orange';
+  return '';
+}
+function mailsHTML() {
+  const m = H().mails || {};
+  const list = Array.isArray(m.liste) ? m.liste.filter((x) => x && typeof x === 'object') : [];
+  const todo = list.filter((x) => x.question).length;
+  const items = list.map((x) => {
+    const draft = safeUrl(x.brouillon);
+    const tags = Array.isArray(x.etiquettes) ? x.etiquettes : [];
+    return `<article class="mail">
+      <div class="mail-top"><strong>${esc(x.de || 'Mail')}</strong>${x.heure ? `<span>${esc(x.heure)}</span>` : ''}</div>
+      ${x.sujet ? `<span class="mail-subj">${esc(x.sujet)}</span>` : ''}
+      ${x.question ? `<div class="mail-q">Claude : ${esc(x.question)}</div>` : ''}
+      ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${draft || x.question ? `<div class="mail-btns">
+        ${draft ? `<a class="btn-blue" href="${esc(draft)}" target="_blank" rel="noopener">Voir le brouillon</a>` : ''}
+        ${x.question ? `<button class="btn-soft" type="button" data-a="mic" data-prefix="${esc(`Réponse au mail de ${x.de || ''}${x.sujet ? ` (${x.sujet})` : ''} : `)}">Répondre à l’oral</button>` : ''}
+      </div>` : ''}
+    </article>`;
+  }).join('');
+  return `<section class="block mails" aria-labelledby="mails-title">
+    <div class="block-h"><div class="block-t"><span class="num n-mail">${ICON.mail}</span><h2 id="mails-title">Mes mails</h2></div>${todo ? `<span class="badge-red">${todo} à valider</span>` : ''}</div>
+    ${items || `<div class="empty-card">${H().maj ? 'Rien de nouveau depuis le dernier passage de Claude.' : 'Claude n’a pas encore trié tes mails : ils arriveront ici à son prochain passage.'}</div>`}
+    ${m.resume ? `<div class="mail-sum">${esc(m.resume)}</div>` : ''}
+  </section>`;
+}
+
+function homeProjectsHTML() {
+  const links = H().projets && typeof H().projets === 'object' ? H().projets : {};
+  const list = projects().filter((p) => active(p) && p.projState === 'En cours')
+    .sort(byOrder((a, b) => a.title.localeCompare(b.title, 'fr')));
+  const cards = list.map((p) => {
+    const st = projectStats(p);
+    const url = safeUrl(links[p.title]) || claudeUrl(`Projet « ${p.title} » : `);
+    return `<a class="hproj" href="${esc(url)}" target="_blank" rel="noopener" style="--c:${domColor(p.domain)}">
+      <span class="hproj-t"><i aria-hidden="true"></i><strong>${esc(p.title)}</strong></span>
+      <span class="hbar"><i style="width:${Math.max(st.pct, 3)}%"></i></span>
+      <span class="hproj-next">${st.next ? `Prochaine étape : ${esc(st.next.title)}` : st.tasks.length ? 'Toutes les tâches sont faites' : 'Aucune tâche liée'}</span>
+    </a>`;
+  }).join('');
+  return `<section class="block" aria-labelledby="proj-title">
+    <div class="block-h"><h2 id="proj-title">Mes projets</h2><span class="block-sub">Clic = ouvrir Claude dans ce projet</span></div>
+    <div class="hprojs">${cards}
+      <a class="hproj other" href="${claudeUrl('')}" target="_blank" rel="noopener"><strong>Autre sujet</strong><span>Nouvelle discussion</span></a>
+    </div>
+    ${list.length ? '' : '<div class="empty-line">Aucun projet « En cours » dans Notion.</div>'}
+  </section>`;
+}
+
+function followHTML() {
+  const h = H();
+  const c = h.cerveau || {};
+  const b = h.bilan || {};
+  const st = h.style || {};
+  const o = h.objectif || {};
+  const steps = Array.isArray(o.etapes) && o.etapes.length ? o.etapes : ['Recherche', 'Rédaction', 'Relecture', 'Vérification'];
+  const cur = Number(o.etape) || 0;
+  const lines = Array.isArray(st.lignes) ? st.lignes : [];
+  const canaux = Array.isArray(st.canaux) ? st.canaux : [];
+  const card = (n, cls, title, mini, body) => `<section class="block follow" aria-labelledby="f${n}">
+      <div class="block-t"><span class="num ${cls}">${n}</span><h2 id="f${n}">${title}</h2></div>
+      <p class="follow-mini">${mini}</p>
+      <div class="follow-full">${body}</div>
+    </section>`;
+  return `<div class="follows">
+    ${card(2, 'n2', 'Second cerveau',
+      c.question ? `Dernière question : ${esc(c.question)}` : 'Pose une question sur tes papiers, à l’oral',
+      `<span class="block-sub">Ton OneDrive + ce que je sais de toi</span>
+      ${c.question ? bubble(c.question, true) + `<div class="bubble">${esc(c.reponse || '…')}${c.fichier ? `<span class="file">${ICON.file}${esc(c.fichier)}</span>` : ''}</div>`
+        : `<button class="btn-soft" type="button" data-a="mic" data-prefix="Second cerveau : ">Poser une question</button>`}`)}
+    ${card(3, 'n3', 'Bilan d’hier',
+      b.pour_aujourdhui ? `Pour aujourd’hui : ${esc(b.pour_aujourdhui)}` : 'Premier bilan ce soir à 21 h',
+      `${b.question ? bubble(b.question) : ''}${b.reponse ? bubble(b.reponse, true) : ''}
+      ${b.pour_aujourdhui ? `<div class="today-note"><span>Pour aujourd’hui</span><strong>${esc(b.pour_aujourdhui)}</strong></div>` : '<div class="empty-card">Premier bilan ce soir à 21 h : 3 questions, 3 minutes.</div>'}`)}
+    ${card(4, 'n4', 'Ton style',
+      st.derniere ? `Dernière correction : « ${esc(st.derniere)} »` : 'Se remplit à chaque correction',
+      `<span class="block-sub">S’affine à chaque correction</span>
+      ${lines.length || st.derniere ? `<div class="style-box">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}${st.derniere ? `<span>Dernière correction : « ${esc(st.derniere)} »</span>` : ''}</div>` : '<div class="empty-card">Ta fiche de style se remplira au fil de tes corrections de mails.</div>'}
+      ${canaux.length ? `<div class="tags">${canaux.map((x) => `<span class="tag ${x && x.actif ? 'tag-green' : ''}">${esc((x && x.nom) || '')} · ${x && x.actif ? 'actif' : 'plus tard'}</span>`).join('')}</div>` : ''}`)}
+    ${card(5, 'n5', 'Objectif en cours',
+      o.titre ? `${esc(o.titre)}${cur ? ` · ${esc(String(steps[cur - 1] || '').toLowerCase())}${o.tour ? `, tour ${esc(o.tour)} / 3` : ''}` : ''}` : 'Aucun objectif en cours',
+      o.titre ? `<div class="goal">${esc(o.titre)}</div>
+      ${steps.map((x, i) => `<div class="step ${i + 1 < cur ? 'done' : i + 1 === cur ? 'now' : ''}"><span>${i + 1 < cur ? ICON.ok : i + 1 === cur ? ICON.redo : ''}</span>${esc(x)}${i + 1 === cur && o.tour ? `<em>Tour ${esc(o.tour)} / 3</em>` : ''}</div>`).join('')}
+      ${o.note ? `<span class="block-sub">${esc(o.note)}</span>` : ''}`
+        : `<div class="empty-card">Dis « Nouvel objectif : … » : l’équipe d’IA cherche, rédige, relit et vérifie.</div>`)}
+  </div>`;
+}
+
+function viewJour() {
+  const D = dayData();
+  const left = D.total - D.done;
+  const say = !D.total ? 'Rien de prévu aujourd’hui'
+    : !left ? 'Tout est fait, bravo !'
+    : `Encore ${left} tâche${left > 1 ? 's' : ''}${D.totalDur ? ` · ${fmtDuration(D.totalDur)} prévues` : ''}`;
+  const streak = Number((H().bilan || {}).affilee) || 0;
+  return `<main class="screen home">
+    <header class="home-h">
+      <div class="home-id"><span class="logo">${ICON.logo}</span><div class="hdr-txt"><span class="eyebrow">${esc(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}</span><h1>Salut Franck</h1></div></div>
+      <div class="home-side">
+        ${passagesHTML()}
+        <div class="ring-card">${ringHTML(D.done, D.total)}<div class="ring-txt"><strong>Tâches faites</strong><span>${esc(streak ? `${streak} bilan${streak > 1 ? 's' : ''} d’affilée · ${say}` : say)}</span></div></div>
+        <div class="hdr-btns">${inboxBtn()}${settingsBtn()}</div>
+      </div>
+    </header>
+    ${nextPassHTML()}
+    ${banner()}
+    ${micHTML()}
+    ${shortcutsHTML()}
+    <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
+    ${homeProjectsHTML()}
+    ${followHTML()}
   </main>`;
+}
+
+/* ---------- Parler à Claude : dictée gratuite du navigateur ---------- */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function startMic(prefix = '') {
+  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } return; }
+  stopReading();
+  if (!SpeechRec) { openWrite(prefix, true); return; }
+  const rec = new SpeechRec();
+  rec.lang = 'fr-FR';
+  rec.interimResults = true;
+  rec.continuous = true;
+  S.mic = { text: '', prefix, rec };
+  rec.onresult = (e) => {
+    let t = '';
+    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+    if (!S.mic) return;
+    S.mic.text = t.trim();
+    const el = document.querySelector('#app .mic-live');
+    if (el) el.textContent = S.mic.text || '…';
+  };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Autorise le micro pour Mon QG dans le navigateur', { err: true });
+  };
+  rec.onend = () => {
+    const m = S.mic;
+    S.mic = null;
+    render();
+    if (m && m.text) openWrite(m.prefix + m.text);
+    else if (m && m.prefix) openWrite(m.prefix);
+  };
+  try { rec.start(); } catch { S.mic = null; openWrite(prefix, true); return; }
+  if (navigator.vibrate) navigator.vibrate(10);
+  render();
+}
+
+function openWrite(text = '', noMic = false) {
+  openSheet({ kind: 'write', text, noMic });
+}
+function writeSheetHTML() {
+  const sh = S.sheet;
+  return `<div class="backdrop" data-a="close"></div>
+  <form class="sheet" id="write-form" role="dialog" aria-modal="true" aria-label="Ta demande à Claude" autocomplete="off">
+    <span class="grip" aria-hidden="true"></span><button class="icon-btn sm sheet-x" type="button" data-a="close" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>Ta demande à Claude</h2>
+    ${sh.noMic ? '<p class="note">La dictée ne marche pas dans ce navigateur : appuie sur le micro du clavier pour parler.</p>' : ''}
+    <label class="sr" for="w-text">Ta demande</label>
+    <textarea id="w-text" class="write-box" data-keep="write" rows="5" placeholder="Écris ou dicte ta demande…" data-autofocus>${esc(sh.text)}</textarea>
+    <button class="primary" type="submit">Envoyer à Claude</button>
+    <div class="secondary-row"><button class="link-btn" type="button" data-a="mic" data-prefix="" data-close="1">${ICON.mic.replace('width="48" height="48"', 'width="16" height="16"')} Recommencer à l’oral</button></div>
+    <p class="note">Claude s’ouvre avec ta demande déjà écrite. Elle est aussi copiée : si elle n’apparaît pas, colle-la.</p>
+  </form>`;
+}
+function sendToClaude(text) {
+  const t = String(text || '').trim();
+  try { if (navigator.clipboard && t) navigator.clipboard.writeText(t).catch(() => {}); } catch { /* rien */ }
+  window.open(claudeUrl(t), '_blank', 'noopener');
+}
+
+/* ---------- Lis-moi mon brief : synthèse vocale gratuite du navigateur ---------- */
+const sayTime = (hm) => { const [h, m] = hm.split(':'); return `${Number(h)} heures${m !== '00' ? ' ' + Number(m) : ''}`; };
+function briefText() {
+  const D = dayData();
+  const h = H();
+  const out = [`Bonjour Franck. Nous sommes ${fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })}.`];
+  if (D.rdv.length) out.push(`Tu as ${D.rdv.length} rendez-vous : ${D.rdv.map((i) => (itemTime(i) ? `à ${sayTime(itemTime(i))}, ` : '') + i.title).join(' ; ')}.`);
+  else out.push('Pas de rendez-vous aujourd’hui.');
+  const open = D.shown.filter(active);
+  if (!open.length) out.push('Aucune tâche à faire, profite.');
+  else {
+    out.push(`Il te reste ${open.length} tâche${open.length > 1 ? 's' : ''}.`);
+    CASES.forEach((c) => {
+      const l = open.filter((i) => i.case === c.n);
+      if (l.length) out.push(`${c.label} : ${l.map((i) => i.title).join(' ; ')}.`);
+    });
+    const loose = open.filter((i) => !i.case);
+    if (loose.length) out.push(`Pas encore rangées : ${loose.map((i) => i.title).join(' ; ')}.`);
+  }
+  const lateN = D.late.filter(active).length;
+  if (lateN) out.push(`Dont ${lateN} en retard.`);
+  const mails = ((h.mails || {}).liste || []).filter((x) => x && x.question);
+  if (mails.length) out.push(`${mails.length} mail${mails.length > 1 ? 's attendent' : ' attend'} ta réponse : ${mails.map((x) => x.de).join(', ')}.`);
+  if (h.bilan && h.bilan.pour_aujourdhui) out.push(`Pour aujourd’hui, d’après ton bilan d’hier : ${String(h.bilan.pour_aujourdhui).replace(/[.\s]+$/, '')}.`);
+  out.push('Bonne journée !');
+  return out.join(' ');
+}
+function readBrief() {
+  if (S.reading) { stopReading(); return; }
+  if (!('speechSynthesis' in window)) { toast('La lecture à voix haute ne marche pas dans ce navigateur', { err: true }); return; }
+  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } }
+  const u = new SpeechSynthesisUtterance(briefText());
+  u.lang = 'fr-FR';
+  const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('fr'));
+  if (v) u.voice = v;
+  u.onend = () => { S.reading = false; render(); };
+  u.onerror = u.onend;
+  speechSynthesis.cancel();
+  S.reading = true;
+  speechSynthesis.speak(u);
+  render();
+}
+function stopReading() {
+  if (!S.reading) return;
+  S.reading = false;
+  try { speechSynthesis.cancel(); } catch { /* rien */ }
+  render();
 }
 
 function weekCardHTML(it, t) {
@@ -772,7 +1059,7 @@ function openSheet(sheet) {
   renderSheet();
   setTimeout(() => {
     const f = document.querySelector('#sheet-root [data-autofocus]');
-    if (f && sheet.kind === 'add') f.focus();
+    if (f && (sheet.kind === 'add' || sheet.kind === 'write')) { f.focus(); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); }
   }, 60);
 }
 function closeSheet() {
@@ -926,7 +1213,7 @@ function renderSheet() {
   if (!S.sheet) { root.innerHTML = ''; return; }
   const k = S.sheet.kind;
   keep(root, () => {
-    root.innerHTML = k === 'project' ? projectSheetHTML() : k === 'plan' ? planSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : formSheetHTML();
+    root.innerHTML = k === 'project' ? projectSheetHTML() : k === 'plan' ? planSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
   });
   if (!root.innerHTML.trim()) closeSheet();
   bindDnd();
@@ -1361,6 +1648,13 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id;
   switch (a) {
     case 'tab': setView(el.dataset.v); break;
+    case 'mic': {
+      if (el.dataset.close) closeSheet();
+      startMic(el.dataset.prefix || '');
+      break;
+    }
+    case 'write': stopReading(); openWrite(''); break;
+    case 'readbrief': readBrief(); break;
     case 'sync': load(); break;
     case 'settings': openSheet({ kind: 'settings' }); break;
     case 'theme': applyTheme(el.dataset.v); renderSheet(); break;
@@ -1545,6 +1839,13 @@ document.addEventListener('submit', async (e) => {
     try { await create({ title, type: 'Tâche', parent: p.id, domain: p.domain || undefined }); toast('Tâche ajoutée au projet'); } catch (er) { input.value = title; if (er.message !== 'login') toast('Pas enregistré : ' + er.message, { err: true }); }
     return;
   }
+  if (form.id === 'write-form') {
+    const text = form.querySelector('textarea').value;
+    if (!text.trim()) { toast('Dis ou écris d’abord ta demande', { err: true }); return; }
+    sendToClaude(text);
+    closeSheet();
+    return;
+  }
   if (form.id === 'sheet-form') submitForm();
 });
 
@@ -1585,8 +1886,12 @@ setInterval(() => {
 // À 21 h, les tâches faites s'effacent de « Ta journée » : on redessine aussi.
 let lastDay = todayKey();
 let lastEvening = isEvening();
+let lastPass = nextPassage();
 setInterval(() => {
-  if (todayKey() !== lastDay || isEvening() !== lastEvening) { lastDay = todayKey(); lastEvening = isEvening(); render(); }
+  if (todayKey() !== lastDay || isEvening() !== lastEvening || nextPassage() !== lastPass) {
+    lastDay = todayKey(); lastEvening = isEvening(); lastPass = nextPassage();
+    if (!S.mic) render();
+  }
 }, 60000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
