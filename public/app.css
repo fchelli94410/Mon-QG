@@ -682,3 +682,8 @@ body.dragging .week { scroll-snap-type: none; }
    ce qui évite que la liste « saute » quand une petite carte passe une grande. */
 body.dragging .tri.open > :not(.tri-top),
 body.dragging .idea.open > .grid2 { display: none; }
+
+/* ---------- Claude ouvert à gauche de l'écran : le contenu se décale pour ne rien cacher ---------- */
+body.with-claude { padding-left: var(--claude-space); transition: padding-left .25s ease; }
+body.with-claude .tabbar, body.with-claude .sheet, body.with-claude .backdrop { left: var(--claude-space); }
+body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
