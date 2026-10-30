@@ -534,6 +534,10 @@ function bilanCardHTML() {
   </section>`;
 }
 
+// Bouton « Agenda » : sur iPhone le Calendrier de l'iPhone (synchronisé avec Outlook), sinon l'agenda Outlook web.
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const agendaUrl = () => (isIOS() ? 'calshow://' : 'https://outlook.office.com/calendar/view/day');
+
 function daySectionHTML(D) {
   const card = (i) => cardHTML(i, {
     late: D.lateIds.has(i.id) && !i.archived,
@@ -541,7 +545,7 @@ function daySectionHTML(D) {
   });
   const loose = D.shown.filter((i) => !i.case);
   return `<section class="block day" aria-labelledby="day-title">
-      <div class="block-h"><div class="block-t"><span class="num n1">1</span><h2 id="day-title">Ta journée</h2></div><span class="block-sub">Rendez-vous : Outlook · Tâches : Notion</span></div>
+      <div class="block-h"><div class="block-t"><span class="num n1">1</span><h2 id="day-title">Ta journée</h2></div><a class="btn-soft agenda-btn" href="${agendaUrl()}" ${isIOS() ? '' : 'target="_blank" rel="noopener"'}>${ICON.calSm} Agenda</a></div>
       ${(H().bilan || {}).pour_aujourdhui ? `<div class="today-note"><span>Pour aujourd’hui · ton bilan d’hier</span><strong>${esc(H().bilan.pour_aujourdhui)}</strong></div>` : ''}
       ${D.rdv.length ? `<div class="day-rdv">${D.rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : '<div class="empty-line">Aucun rendez-vous aujourd’hui</div>'}
       <div class="cases">
