@@ -659,9 +659,10 @@ function viewJour() {
 
 /* ---------- Parler à Claude : son mode vocal (fluide, coupable, recherche Internet, connecteurs) ----------
    Inclus dans l'abonnement. Claude devine seul si c'est un objectif, une tâche ou un mail. */
+const CLAUDE_PROJECT = 'https://claude.ai/project/01a15a8c-6148-72d6-9616-685bd7b17c43'; // projet Claude « QG » de Franck
 function openVoice() {
   stopReading();
-  window.open(safeUrl(H().lien_claude) || claudeUrl(''), '_blank', 'noopener');
+  window.open(safeUrl(H().lien_claude) || CLAUDE_PROJECT, '_blank', 'noopener');
   toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
 }
 
