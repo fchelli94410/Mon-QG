@@ -572,28 +572,6 @@ function mailsHTML() {
   </section>`;
 }
 
-function homeProjectsHTML() {
-  const links = H().projets && typeof H().projets === 'object' ? H().projets : {};
-  const list = projects().filter((p) => active(p) && p.projState === 'En cours')
-    .sort(byOrder((a, b) => a.title.localeCompare(b.title, 'fr')));
-  const cards = list.map((p) => {
-    const st = projectStats(p);
-    const url = safeUrl(links[p.title]) || claudeUrl(`Projet « ${p.title} » : `);
-    return `<a class="hproj" href="${esc(url)}" target="_blank" rel="noopener" style="--c:${domColor(p.domain)}">
-      <span class="hproj-t"><i aria-hidden="true"></i><strong>${esc(p.title)}</strong></span>
-      <span class="hbar"><i style="width:${Math.max(st.pct, 3)}%"></i></span>
-      <span class="hproj-next">${st.next ? `Prochaine étape : ${esc(st.next.title)}` : st.tasks.length ? 'Toutes les tâches sont faites' : 'Aucune tâche liée'}</span>
-    </a>`;
-  }).join('');
-  return `<section class="block" aria-labelledby="proj-title">
-    <div class="block-h"><h2 id="proj-title">Mes projets</h2><span class="block-sub">Clic = ouvrir Claude dans ce projet</span></div>
-    <div class="hprojs">${cards}
-      <a class="hproj other" href="${claudeUrl('')}" target="_blank" rel="noopener"><strong>Autre sujet</strong><span>Nouvelle discussion</span></a>
-    </div>
-    ${list.length ? '' : '<div class="empty-line">Aucun projet « En cours » dans Notion.</div>'}
-  </section>`;
-}
-
 // Activité du jour : ce qu'a fait Claude (lignes « activite » de la fiche Notion de l'accueil)
 // + ce qui s'est passé dans l'appli (fiches ajoutées, tâches cochées aujourd'hui), les plus récentes d'abord.
 const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -661,7 +639,6 @@ function viewJour() {
     ${banner()}
     ${micHTML()}
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
-    ${homeProjectsHTML()}
     ${goalHTML()}
     ${activityHTML()}
   </main>`;
@@ -679,9 +656,9 @@ function setClaudeSpace(px) {
   document.documentElement.style.setProperty('--claude-space', Math.max(0, Math.round(px)) + 'px');
   document.body.classList.toggle('with-claude', px > 0);
 }
-function openVoice() {
+function openVoice(target) {
   stopReading();
-  const url = safeUrl(H().lien_claude) || CLAUDE_PROJECT;
+  const url = safeUrl(target) || safeUrl(H().lien_claude) || CLAUDE_PROJECT;
   if (!isDesktop()) {
     window.open(url, '_blank', 'noopener');
     toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
@@ -1143,6 +1120,7 @@ function projectSheetHTML() {
     <div class="secondary-row">
       <button class="link-btn" type="button" data-a="edit" data-id="${p.id}">Modifier</button>
       <a class="link-btn" href="${esc(p.url)}" target="_blank" rel="noopener">Notion ${ICON.ext}</a>
+      <button class="link-btn" type="button" data-a="claudeproj" data-id="${p.id}">${ICON.chat.replace('width="48" height="48"', 'width="16" height="16"')} Ouvrir dans Claude</button>
     </div>
   </section>`;
 }
@@ -1639,6 +1617,14 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': setView(el.dataset.v); break;
     case 'voice': openVoice(); break;
+    case 'claudeproj': {
+      // projet Claude dédié s'il est noté dans la fiche Notion de l'accueil (« projets »), sinon le projet QG
+      const p = byId(id);
+      const links = H().projets && typeof H().projets === 'object' ? H().projets : {};
+      closeSheet();
+      openVoice(p ? links[p.title] : null);
+      break;
+    }
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'allact': S.allActivity = !S.allActivity; render(); break;
