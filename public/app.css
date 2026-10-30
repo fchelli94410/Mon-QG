@@ -707,3 +707,17 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .tab-add { color: var(--text); }
 .tab-add .tab-ic { width: 34px; height: 26px; border-radius: 13px; background: var(--inverse-bg); color: var(--inverse-fg); align-items: center; justify-content: center; }
 .tab-add .tab-ic svg { width: 18px; height: 18px; }
+
+/* mes tâches automatiques */
+.routs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rout { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.rout:first-child { border-top: 0; }
+.rout > i { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--ok); }
+.rout.ko > i { background: var(--late); }
+.rout.late > i { background: #EE8A2A; }
+.rout-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rout-txt strong { font-size: 15px; }
+.rout-txt span { font-size: 13px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.rout.ko .rout-txt span { color: var(--late); }
+.rout-txt small { font-size: 12px; font-weight: 600; color: var(--faint); }
+.rout .btn-soft { min-height: 36px; padding: 0 12px; font-size: 12px; }

@@ -605,6 +605,49 @@ function activityHTML() {
   </section>`;
 }
 
+// Mes tâches automatiques : chaque tâche planifiée de Claude note son dernier passage dans « routines »
+// (fiche Notion de l'accueil). Vert = a marché, rouge = a raté, orange = passage prévu dépassé (appli fermée ?).
+// Une tâche sans nouvelles depuis 7 jours disparaît ; « Retirer » la cache tout de suite (elle revient si elle retourne).
+const HIDDEN_ROUTINES = 'qg_hidden_routines';
+function hiddenRoutines() { try { return JSON.parse(localStorage.getItem(HIDDEN_ROUTINES) || '{}'); } catch { return {}; } }
+function routineList() {
+  const r = H().routines && typeof H().routines === 'object' ? H().routines : {};
+  const hidden = hiddenRoutines();
+  const now = Date.now();
+  const WEEK = 7 * 86400000;
+  return Object.entries(r).map(([name, v]) => {
+    v = v && typeof v === 'object' ? v : {};
+    const last = v.dernier ? new Date(v.dernier).getTime() : NaN;
+    const next = v.prochain ? new Date(v.prochain).getTime() : NaN;
+    const late = !isNaN(next) && now > next + 30 * 60000;
+    const state = v.ok === false ? 'ko' : late ? 'late' : 'ok';
+    const lastSeen = Math.max(isNaN(last) ? 0 : last, isNaN(next) ? 0 : next);
+    return { name, v, last, next, state, gone: !lastSeen || now - lastSeen > WEEK };
+  }).filter((x) => !x.gone && !(hidden[x.name] && hidden[x.name] >= (x.last || 0)))
+    .sort((a, b) => (b.last || 0) - (a.last || 0));
+}
+function whenText(ms) {
+  if (isNaN(ms)) return '';
+  const d = new Date(ms);
+  const k = keyOf(d);
+  const t = todayKey();
+  const day = k === t ? 'aujourd’hui' : k === addDays(t, -1) ? 'hier' : k === addDays(t, 1) ? 'demain' : fmt(k, { weekday: 'short', day: 'numeric' });
+  return `${day} ${hm(d)}`;
+}
+function routinesHTML() {
+  const list = routineList();
+  const label = { ok: 'A marché', ko: 'A raté', late: 'En retard' };
+  return `<section class="block" aria-labelledby="rout-title">
+    <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2><span class="block-sub">Les tâches planifiées de Claude</span></div>
+    ${list.length ? `<ul class="routs">${list.map((x) => `<li class="rout ${x.state}">
+      <i aria-hidden="true"></i>
+      <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
+      <button class="btn-soft" type="button" data-a="hideroutine" data-name="${esc(x.name)}">Retirer</button>
+    </li>`).join('')}</ul>`
+      : '<div class="empty-card">Tes tâches automatiques s’afficheront ici après leur prochain passage.</div>'}
+  </section>`;
+}
+
 // Objectif en cours : n'apparaît que quand Claude travaille sur une mission.
 function goalHTML() {
   const o = H().objectif || {};
@@ -641,6 +684,7 @@ function viewJour() {
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${goalHTML()}
     ${activityHTML()}
+    ${routinesHTML()}
   </main>`;
 }
 
@@ -1628,6 +1672,14 @@ document.addEventListener('click', (e) => {
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'allact': S.allActivity = !S.allActivity; render(); break;
+    case 'hideroutine': {
+      const h = hiddenRoutines();
+      h[el.dataset.name] = Date.now();
+      try { localStorage.setItem(HIDDEN_ROUTINES, JSON.stringify(h)); } catch { /* rien */ }
+      render();
+      toast('Retirée. Elle reviendra si elle tourne à nouveau.');
+      break;
+    }
     case 'sync': load(); break;
     case 'settings': openSheet({ kind: 'settings' }); break;
     case 'theme': applyTheme(el.dataset.v); renderSheet(); break;
