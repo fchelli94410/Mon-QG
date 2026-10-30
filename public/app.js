@@ -1264,6 +1264,24 @@ async function submitForm() {
   const btn = document.querySelector('#sheet-form .primary');
   if (btn) btn.disabled = true;
 
+  // Un rendez-vous ajouté ici va directement dans l'agenda Outlook (si Outlook est connecté).
+  if (sh.kind === 'add' && f.type === 'Agenda' && date && (localStorage.getItem('ms_token') || localStorage.getItem('ms_refresh'))) {
+    const end = f.duration && isDateTime(date.start) ? toLocalISO(new Date(new Date(date.start).getTime() + f.duration * 60000)) : null;
+    try {
+      const d = await api('/api/event', { method: 'POST', body: { title, start: date.start, end, ms_token: localStorage.getItem('ms_token'), ms_refresh: localStorage.getItem('ms_refresh') } });
+      if (d.ms_tokens) {
+        try { localStorage.setItem('ms_token', d.ms_tokens.accessToken); if (d.ms_tokens.refreshToken) localStorage.setItem('ms_refresh', d.ms_tokens.refreshToken); } catch { /* rien */ }
+      }
+      closeSheet();
+      toast('Rendez-vous ajouté dans Outlook');
+      load(true);
+      return;
+    } catch (e) {
+      if (e.message === 'login') return;
+      toast('Outlook : ' + e.message + ' Enregistré dans Notion à la place.', { err: true });
+    }
+  }
+
   if (sh.kind === 'add') {
     const input = { title, type: f.type, domain: f.domain || undefined, date: date || undefined };
     if (f.type === 'Projet') input.projState = f.projState;

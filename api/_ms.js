@@ -1,5 +1,8 @@
 // Microsoft Graph - authentification et calendrier
 
+// Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
+export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Lit et nettoie la config ; renvoie { error } si une valeur est mal saisie
@@ -23,12 +26,18 @@ export async function getMsToken(refreshToken) {
     client_secret: c.secret,
     refresh_token: refreshToken,
     grant_type: 'refresh_token',
-    scope: 'Calendars.Read offline_access'
+    scope: MS_SCOPE
   });
 
   try {
-    const r = await fetch(tokenUrl, { method: 'POST', body });
-    const data = await r.json();
+    let r = await fetch(tokenUrl, { method: 'POST', body });
+    let data = await r.json();
+    if (!data.access_token) {
+      // ancienne connexion (lecture seule) : on garde au moins la lecture de l'agenda
+      body.set('scope', 'Calendars.Read offline_access');
+      r = await fetch(tokenUrl, { method: 'POST', body });
+      data = await r.json();
+    }
     if (!data.access_token) return null;
     return { accessToken: data.access_token, refreshToken: data.refresh_token || refreshToken };
   } catch { return null; }
@@ -82,7 +91,7 @@ export async function getMsAuthUrl() {
     client_id: c.clientId,
     response_type: 'code',
     redirect_uri: 'https://mon-qg.vercel.app/api/auth/callback',
-    scope: 'Calendars.Read offline_access',
+    scope: MS_SCOPE,
     response_mode: 'query'
   });
 
@@ -100,7 +109,7 @@ export async function exchangeCodeForToken(code) {
     code,
     redirect_uri: 'https://mon-qg.vercel.app/api/auth/callback',
     grant_type: 'authorization_code',
-    scope: 'Calendars.Read offline_access'
+    scope: MS_SCOPE
   });
 
   try {
@@ -108,4 +117,35 @@ export async function exchangeCodeForToken(code) {
     const data = await r.json();
     return { accessToken: data.access_token, refreshToken: data.refresh_token };
   } catch { return null; }
+}
+
+// Crée un rendez-vous dans l'agenda Outlook. start/end : "AAAA-MM-JJ" (journée) ou ISO avec heure.
+export async function createMsEvent(accessToken, { title, start, end }) {
+  const allDay = String(start).length <= 10;
+  const tz = 'Europe/Paris';
+  const local = (iso) => {
+    // « 2026-11-02T10:00:00+01:00 » -> heure locale de Paris sans décalage, comme l'attend Graph avec timeZone
+    const d = new Date(iso);
+    const p = new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d);
+    return p.replace(' ', 'T');
+  };
+  let body;
+  if (allDay) {
+    const s = String(start).slice(0, 10);
+    const e = new Date(s + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 1);
+    body = { subject: title, isAllDay: true, start: { dateTime: s + 'T00:00:00', timeZone: tz }, end: { dateTime: e.toISOString().slice(0, 10) + 'T00:00:00', timeZone: tz } };
+  } else {
+    const fin = end || new Date(new Date(start).getTime() + 60 * 60000).toISOString();
+    body = { subject: title, start: { dateTime: local(start), timeZone: tz }, end: { dateTime: local(fin), timeZone: tz } };
+  }
+  const r = await fetch('https://graph.microsoft.com/v1.0/me/events', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (r.status === 401) return { expired: true };
+  if (r.status === 403) return { forbidden: true };
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.id) return { error: (data.error && data.error.message) || 'Outlook a refusé le rendez-vous.' };
+  return { id: data.id };
 }
