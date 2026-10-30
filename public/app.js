@@ -38,6 +38,7 @@ const ICON = {
   right: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   sync: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>',
   ext: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  chat: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>',
   mic: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   speaker: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
   kbd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1M11 10h1M15 10h2M7 14h10"/></svg>',
@@ -508,12 +509,11 @@ const H = () => (S.home && typeof S.home === 'object' ? S.home : {});
 const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</div>`;
 
 function micHTML() {
-  return `<section class="mic" aria-label="Parler à Claude">
-    <button class="mic-btn" type="button" data-a="voice" aria-label="Parler à Claude">${ICON.mic}</button>
-    <div class="mic-txt"><strong>Appuie et parle à Claude</strong><span class="mic-live">Objectif, tâche, mail, question : dis-le, il s’en occupe. Touche l’onde sonore pour parler.</span></div>
+  return `<section class="mic" aria-label="Ton assistant IA">
+    <button class="mic-btn" type="button" data-a="voice" aria-label="Ouvrir ton assistant IA">${ICON.chat}</button>
+    <div class="mic-txt"><strong>Ton assistant IA</strong><span class="mic-live">Clique pour l’ouvrir à côté. Parle-lui ou écris-lui : objectif, tâche, mail, question, il s’en occupe.</span></div>
     <div class="mic-btns">
       <button class="mic-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
-      <button class="mic-write" type="button" data-a="write">${ICON.kbd}Passer à l’écrit</button>
     </div>
   </section>`;
 }

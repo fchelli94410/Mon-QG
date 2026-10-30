@@ -260,7 +260,7 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 .mic-txt strong { font-size: 22px; }
 .mic-live { font-size: 14px; color: #C9CBD0; }
 .mic.is-on .mic-live { color: #FFFFFF; font-weight: 700; }
-.mic-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.mic-btns { display: flex; justify-content: center; gap: 10px; width: 100%; }
 .mic-btns button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; font-size: 14px; font-weight: 800; }
 .mic-btns svg { flex: none; }
 .mic-read { border: 0; background: #FFFFFF; color: #17181C; }
