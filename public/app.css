@@ -267,29 +267,6 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 .mic-read[aria-pressed="true"] { background: #FFD27A; }
 .mic-write { border: 2px solid #4A5060; background: transparent; color: #FFFFFF; }
 
-/* conversation à voix haute avec Claude */
-.mic.is-talk .mic-live { color: #FFFFFF; font-weight: 700; }
-.phase-ecoute .mic-btn { background: #C62F2F; border-color: #5A2A2A; animation: micPulse 1.4s ease-in-out infinite; }
-.phase-reflechit .mic-btn { background: #4A5060; border-color: #2A2F3A; animation: none; }
-.phase-reflechit .mic-btn svg { animation: think .8s ease-in-out infinite alternate; }
-@keyframes think { from { opacity: .35; } to { opacity: 1; } }
-.phase-parle .mic-btn { background: #1E9E6A; border-color: #1C4A38; animation: micPulse 1.8s ease-in-out infinite; }
-.talk-log { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-.tbubble { align-self: flex-start; max-width: 88%; background: #2A2F3A; color: #FFFFFF; border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 15px; font-weight: 600; line-height: 1.4; }
-.tbubble.me { align-self: flex-end; background: #2F6FEB; border-radius: 16px 16px 4px 16px; font-weight: 700; }
-
-/* raccourcis */
-.shorts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.short { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px; border-radius: 18px; border: 0; background: var(--card); color: var(--text); box-shadow: var(--shadow); text-align: center; }
-.short-ic { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex: none; }
-.short-ic svg { width: 22px; height: 22px; }
-.short-t { display: flex; flex-direction: column; gap: 2px; }
-.short-t strong { font-size: 13px; }
-.short-t span { display: none; font-size: 14px; color: var(--muted); }
-.s-goal .short-ic { background: #EE8A2A; color: #17181C; }
-.s-mail .short-ic { background: #E4F4EC; color: #127A52; }
-.s-eve .short-ic { background: #F1E8FC; color: #7A35C4; }
-
 /* blocs blancs */
 .block { background: var(--card); box-shadow: var(--shadow); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .block h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.01em; }
@@ -382,12 +359,6 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
   .mic-live { font-size: 16px; }
   .mic-btns { display: flex; flex-wrap: wrap; justify-content: center; width: auto; gap: 12px; }
   .mic-btns button { padding: 0 20px; font-size: 15px; }
-  .shorts { display: flex; flex-wrap: wrap; gap: 16px; }
-  .short { flex: 1 1 260px; flex-direction: row; gap: 16px; padding: 18px 22px; border-radius: 22px; text-align: left; }
-  .short-ic { width: 52px; height: 52px; border-radius: 16px; }
-  .short-ic svg { width: 26px; height: 26px; }
-  .short-t strong { font-size: 19px; }
-  .short-t span { display: block; }
   .block { border-radius: 24px; padding: 28px; gap: 18px; }
   .block h2 { font-size: 24px; }
   .num { width: 36px; height: 36px; border-radius: 12px; font-size: 18px; }

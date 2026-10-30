@@ -41,9 +41,6 @@ const ICON = {
   mic: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   speaker: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
   kbd: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1M11 10h1M15 10h2M7 14h10"/></svg>',
-  target: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>',
-  pen: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>',
-  moon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
   mail: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
   file: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
   ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
@@ -133,8 +130,7 @@ const S = {
   loading: true, error: null, syncedAt: null, needLogin: false, syncing: false,
   sessionDone: new Set(), dragging: false, justDragged: 0, scrollWeek: true,
   sheet: null, toastTimer: null,
-  home: null, mic: null, reading: false,
-  voix: false, talk: null // talk = conversation à voix haute avec Claude (programme « Voix Mon QG » sur le PC)
+  home: null, reading: false
 };
 const byId = (id) => S.items.find((i) => i.id === id);
 // Rendez-vous Outlook masqués : retenus sur cet appareil seulement (rien n'est changé dans Outlook).
@@ -511,40 +507,15 @@ const claudeUrl = (q) => 'https://claude.ai/new' + (q ? '?q=' + encodeURICompone
 const H = () => (S.home && typeof S.home === 'object' ? S.home : {});
 const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</div>`;
 
-function talkHTML() {
-  const t = S.talk;
-  const status = { ecoute: 'Je t’écoute…', reflechit: 'Claude réfléchit…', parle: 'Claude te répond… (appuie pour couper)' }[t.phase] || 'En pause';
-  const log = t.log.slice(-6).map((m) => `<div class="tbubble ${m.me ? 'me' : ''}">${esc(m.txt)}</div>`).join('');
-  return `<section class="mic is-talk phase-${t.phase}" aria-label="Conversation avec Claude">
-    <button class="mic-btn" type="button" data-a="voice" aria-pressed="true" aria-label="Arrêter la conversation">${ICON.mic}</button>
-    <div class="mic-txt"><strong>${status}</strong><span class="mic-live">${t.phase === 'ecoute' && t.live ? esc(t.live) : 'Appuie sur le micro pour arrêter.'}</span></div>
-    ${log ? `<div class="talk-log" aria-live="polite">${log}</div>` : ''}
-    <div class="mic-btns"><button class="mic-write" type="button" data-a="talknew">Nouvelle conversation</button></div>
-  </section>`;
-}
-
 function micHTML() {
-  if (S.talk) return talkHTML();
-  const on = !!S.mic;
-  const hint = S.voix ? 'Parle, Claude te répond à voix haute, ici même.'
-    : 'Claude s’ouvre : clique sur l’onde sonore en bas à droite, parle, il te répond à voix haute.';
-  return `<section class="mic ${on ? 'is-on' : ''}" aria-label="Parler à Claude">
-    <button class="mic-btn" type="button" data-a="${on ? 'mic' : 'voice'}" aria-pressed="${on}" aria-label="${on ? 'Arrêter et relire' : 'Parler avec Claude à voix haute'}">${ICON.mic}</button>
-    <div class="mic-txt"><strong>${on ? 'Je t’écoute… appuie pour finir' : 'Appuie et parle avec Claude'}</strong><span class="mic-live">${on ? esc(S.mic.text || '…') : hint}</span></div>
+  return `<section class="mic" aria-label="Parler à Claude">
+    <button class="mic-btn" type="button" data-a="voice" aria-label="Parler à Claude">${ICON.mic}</button>
+    <div class="mic-txt"><strong>Appuie et parle à Claude</strong><span class="mic-live">Objectif, tâche, mail, question : dis-le, il s’en occupe. Touche l’onde sonore pour parler.</span></div>
     <div class="mic-btns">
       <button class="mic-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
       <button class="mic-write" type="button" data-a="write">${ICON.kbd}Passer à l’écrit</button>
     </div>
   </section>`;
-}
-
-function shortcutsHTML() {
-  const list = [
-    ['s-goal', ICON.target, 'Nouvel objectif', 'Une mission, je m’en occupe', 'Nouvel objectif : '],
-    ['s-mail', ICON.pen, 'Écrire un mail', 'Dans ton style, prêt à envoyer', 'Écris un mail : '],
-    ['s-eve', ICON.moon, 'Bilan du soir', isEvening() ? 'C’est l’heure · 3 minutes' : 'Ce soir à 21 h · 3 minutes', 'Bilan du soir : ']
-  ];
-  return `<div class="shorts">${list.map(([c, ic, t, sub, pre]) => `<button class="short ${c}" type="button" data-a="mic" data-prefix="${esc(pre)}"><span class="short-ic">${ic}</span><span class="short-t"><strong>${t}</strong><span>${sub}</span></span></button>`).join('')}</div>`;
 }
 
 function daySectionHTML(D) {
@@ -589,7 +560,7 @@ function mailsHTML() {
       ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
       ${draft || x.question ? `<div class="mail-btns">
         ${draft ? `<a class="btn-blue" href="${esc(draft)}" target="_blank" rel="noopener">Voir le brouillon</a>` : ''}
-        ${x.question ? `<button class="btn-soft" type="button" data-a="mic" data-prefix="${esc(`Réponse au mail de ${x.de || ''}${x.sujet ? ` (${x.sujet})` : ''} : `)}">Répondre à l’oral</button>` : ''}
+        ${x.question ? `<button class="btn-soft" type="button" data-a="voice">Répondre à l’oral</button>` : ''}
       </div>` : ''}
     </article>`;
   }).join('');
@@ -642,7 +613,7 @@ function followHTML() {
       c.question ? `Dernière question : ${esc(c.question)}` : 'Pose une question sur tes papiers, à l’oral',
       `<span class="block-sub">Ton OneDrive + ce que je sais de toi</span>
       ${c.question ? bubble(c.question, true) + `<div class="bubble">${esc(c.reponse || '…')}${c.fichier ? `<span class="file">${ICON.file}${esc(c.fichier)}</span>` : ''}</div>`
-        : `<button class="btn-soft" type="button" data-a="mic" data-prefix="Second cerveau : ">Poser une question</button>`}`)}
+        : `<button class="btn-soft" type="button" data-a="voice">Poser une question</button>`}`)}
     ${card(3, 'n3', 'Bilan d’hier',
       b.pour_aujourdhui ? `Pour aujourd’hui : ${esc(b.pour_aujourdhui)}` : 'Premier bilan ce soir à 21 h',
       `${b.question ? bubble(b.question) : ''}${b.reponse ? bubble(b.reponse, true) : ''}
@@ -680,50 +651,22 @@ function viewJour() {
     ${nextPassHTML()}
     ${banner()}
     ${micHTML()}
-    ${shortcutsHTML()}
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${homeProjectsHTML()}
     ${followHTML()}
   </main>`;
 }
 
-/* ---------- Parler à Claude : dictée gratuite du navigateur ---------- */
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-function startMic(prefix = '') {
-  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } return; }
+/* ---------- Parler à Claude : son mode vocal (fluide, coupable, recherche Internet, connecteurs) ----------
+   Inclus dans l'abonnement. Claude devine seul si c'est un objectif, une tâche ou un mail. */
+function openVoice() {
   stopReading();
-  talkStop();
-  if (!SpeechRec) { openWrite(prefix, true); return; }
-  const rec = new SpeechRec();
-  rec.lang = 'fr-FR';
-  rec.interimResults = true;
-  rec.continuous = true;
-  S.mic = { text: '', prefix, rec };
-  rec.onresult = (e) => {
-    let t = '';
-    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-    if (!S.mic) return;
-    S.mic.text = t.trim();
-    const el = document.querySelector('#app .mic-live');
-    if (el) el.textContent = S.mic.text || '…';
-  };
-  rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Autorise le micro pour Mon QG dans le navigateur', { err: true });
-  };
-  rec.onend = () => {
-    const m = S.mic;
-    S.mic = null;
-    render();
-    if (m && m.text) openWrite(m.prefix + m.text);
-    else if (m && m.prefix) openWrite(m.prefix);
-  };
-  try { rec.start(); } catch { S.mic = null; openWrite(prefix, true); return; }
-  if (navigator.vibrate) navigator.vibrate(10);
-  render();
+  window.open(safeUrl(H().lien_claude) || claudeUrl(''), '_blank', 'noopener');
+  toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
 }
 
-function openWrite(text = '', noMic = false) {
-  openSheet({ kind: 'write', text, noMic });
+function openWrite(text = '') {
+  openSheet({ kind: 'write', text });
 }
 function writeSheetHTML() {
   const sh = S.sheet;
@@ -731,11 +674,9 @@ function writeSheetHTML() {
   <form class="sheet" id="write-form" role="dialog" aria-modal="true" aria-label="Ta demande à Claude" autocomplete="off">
     <span class="grip" aria-hidden="true"></span><button class="icon-btn sm sheet-x" type="button" data-a="close" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2>Ta demande à Claude</h2>
-    ${sh.noMic ? '<p class="note">La dictée ne marche pas dans ce navigateur : appuie sur le micro du clavier pour parler.</p>' : ''}
     <label class="sr" for="w-text">Ta demande</label>
     <textarea id="w-text" class="write-box" data-keep="write" rows="5" placeholder="Écris ou dicte ta demande…" data-autofocus>${esc(sh.text)}</textarea>
     <button class="primary" type="submit">Envoyer à Claude</button>
-    <div class="secondary-row"><button class="link-btn" type="button" data-a="mic" data-prefix="" data-close="1">${ICON.mic.replace('width="48" height="48"', 'width="16" height="16"')} Recommencer à l’oral</button></div>
     <p class="note">Claude s’ouvre avec ta demande déjà écrite. Elle est aussi copiée : si elle n’apparaît pas, colle-la.</p>
   </form>`;
 }
@@ -743,176 +684,6 @@ function sendToClaude(text) {
   const t = String(text || '').trim();
   try { if (navigator.clipboard && t) navigator.clipboard.writeText(t).catch(() => {}); } catch { /* rien */ }
   window.open(claudeUrl(t), '_blank', 'noopener');
-}
-
-/* ---------- Conversation à voix haute avec Claude (sur le PC) ----------
-   Le programme « Voix Mon QG » tourne sur le PC et passe les phrases à Claude (abonnement, sans coût en plus).
-   Ici : le navigateur écoute (gratuit), envoie, puis lit la réponse (gratuit), et réécoute. */
-const VOIX_URL = 'http://127.0.0.1:8789';
-async function checkVoix() {
-  try {
-    const ctrl = new AbortController();
-    setTimeout(() => ctrl.abort(), 1500);
-    const r = await fetch(VOIX_URL + '/ping', { signal: ctrl.signal });
-    S.voix = r.ok;
-  } catch { S.voix = false; }
-  return S.voix;
-}
-
-// Voix française la plus naturelle disponible.
-function frVoice() {
-  const v = speechSynthesis.getVoices().filter((x) => x.lang && x.lang.toLowerCase().startsWith('fr'));
-  return v.find((x) => /natural|online|google/i.test(x.name)) || v[0] || null;
-}
-// File de lecture : chaque phrase de Claude est lue dès qu'elle arrive, à la suite des précédentes.
-function makeSpeaker(t, turn, done) {
-  const voice = frVoice();
-  const sp = { queue: [], busy: false, ended: false };
-  const alive = () => S.talk === t && t.turn === turn;
-  const next = () => {
-    if (!alive()) return;
-    if (!sp.queue.length) {
-      sp.busy = false;
-      if (sp.ended) done();
-      return;
-    }
-    sp.busy = true;
-    const u = new SpeechSynthesisUtterance(sp.queue.shift());
-    u.lang = 'fr-FR';
-    if (voice) u.voice = voice;
-    u.onend = next;
-    u.onerror = next;
-    speechSynthesis.speak(u);
-  };
-  sp.push = (phrase) => { sp.queue.push(phrase); if (!sp.busy) next(); };
-  sp.end = () => { sp.ended = true; if (!sp.busy) next(); };
-  return sp;
-}
-
-function talkPhase(phase) {
-  if (!S.talk) return;
-  S.talk.phase = phase;
-  render();
-}
-function talkListen() {
-  const t = S.talk;
-  if (!t || !SpeechRec) return;
-  const rec = new SpeechRec();
-  rec.lang = 'fr-FR';
-  rec.interimResults = true;
-  rec.continuous = false;
-  t.rec = rec;
-  t.live = '';
-  let heard = '';
-  rec.onresult = (e) => {
-    let txt = '';
-    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
-    heard = txt.trim();
-    t.live = heard;
-    const el = document.querySelector('#app .mic-live');
-    if (el) el.textContent = heard || '…';
-  };
-  rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Autorise le micro pour Mon QG dans le navigateur', { err: true }); talkStop(); }
-  };
-  rec.onend = () => {
-    if (S.talk !== t || t.rec !== rec) return;
-    t.rec = null;
-    if (!heard) {
-      t.silence = (t.silence || 0) + 1;
-      if (t.silence >= 2) { talkStop(); toast('Conversation en pause : appuie sur le micro pour reprendre'); return; }
-      talkListen();
-      return;
-    }
-    t.silence = 0;
-    talkSend(heard);
-  };
-  try { rec.start(); } catch { talkStop(); return; }
-  talkPhase('ecoute');
-}
-async function talkSend(text) {
-  const t = S.talk;
-  const turn = (t.turn = (t.turn || 0) + 1);
-  t.log.push({ me: true, txt: text });
-  talkPhase('reflechit');
-  const said = { me: false, txt: '' };
-  speechSynthesis.cancel();
-  const sp = makeSpeaker(t, turn, () => { if (S.talk === t && t.turn === turn) talkListen(); });
-  const onPhrase = (phrase) => {
-    if (S.talk !== t || t.turn !== turn) return;
-    if (!said.txt) { t.log.push(said); talkPhase('parle'); }
-    said.txt += (said.txt ? ' ' : '') + phrase;
-    const bubbles = document.querySelectorAll('#app .tbubble');
-    const last = bubbles[bubbles.length - 1];
-    if (last && !last.classList.contains('me')) last.textContent = said.txt;
-    sp.push(phrase);
-  };
-  try {
-    const r = await fetch(VOIX_URL + '/parler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: text }) });
-    if (!r.ok || !r.body) throw new Error('Erreur');
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf('\n')) > -1) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (!line) continue;
-        let m;
-        try { m = JSON.parse(line); } catch { continue; }
-        if (m.error) throw new Error(m.error);
-        if (m.phrase) onPhrase(m.phrase);
-      }
-    }
-  } catch (e) {
-    if (S.talk !== t || t.turn !== turn) return;
-    S.voix = false;
-    talkStop();
-    toast('Le programme « Voix Mon QG » ne répond plus. Relance-le sur ton PC.', { err: true });
-    return;
-  }
-  if (S.talk !== t || t.turn !== turn) return;
-  if (!said.txt) { talkListen(); return; }
-  sp.end();
-}
-function talkStart() {
-  stopReading();
-  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } }
-  S.talk = { phase: 'ecoute', log: [], live: '', rec: null, silence: 0 };
-  talkListen();
-}
-function talkStop() {
-  const t = S.talk;
-  if (!t) return;
-  S.talk = null;
-  if (t.rec) { try { t.rec.abort(); } catch { /* rien */ } }
-  try { speechSynthesis.cancel(); } catch { /* rien */ }
-  render();
-}
-async function talkNew() {
-  if (S.talk && S.talk.rec) { try { S.talk.rec.abort(); } catch { /* rien */ } }
-  try { speechSynthesis.cancel(); } catch { /* rien */ }
-  try { await fetch(VOIX_URL + '/nouvelle', { method: 'POST' }); } catch { /* rien */ }
-  if (S.talk) { S.talk.turn = (S.talk.turn || 0) + 1; S.talk.log = []; talkListen(); }
-  toast('Nouvelle conversation');
-}
-function onVoice() {
-  if (S.talk) {
-    // pendant que Claude parle : on coupe et on réécoute ; sinon on arrête
-    if (S.talk.phase === 'parle') { S.talk.turn = (S.talk.turn || 0) + 1; speechSynthesis.cancel(); talkListen(); return; }
-    talkStop();
-    return;
-  }
-  if (SpeechRec && S.voix) { talkStart(); return; }
-  // Pas de programme voix (iPhone, ou PC sans le programme) : conversation dans Claude.
-  stopReading();
-  window.open(claudeUrl(''), '_blank', 'noopener');
-  toast('Dans Claude : clique sur l’onde sonore en bas à droite pour parler');
-  checkVoix().then((ok) => { if (ok) render(); });
 }
 
 /* ---------- Lis-moi mon brief : synthèse vocale gratuite du navigateur ---------- */
@@ -944,9 +715,7 @@ function briefText() {
 }
 function readBrief() {
   if (S.reading) { stopReading(); return; }
-  talkStop();
   if (!('speechSynthesis' in window)) { toast('La lecture à voix haute ne marche pas dans ce navigateur', { err: true }); return; }
-  if (S.mic) { try { S.mic.rec.stop(); } catch { /* rien */ } }
   const u = new SpeechSynthesisUtterance(briefText());
   u.lang = 'fr-FR';
   const v = speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith('fr'));
@@ -1832,13 +1601,7 @@ document.addEventListener('click', (e) => {
   const id = el.dataset.id;
   switch (a) {
     case 'tab': setView(el.dataset.v); break;
-    case 'mic': {
-      if (el.dataset.close) closeSheet();
-      startMic(el.dataset.prefix || '');
-      break;
-    }
-    case 'voice': onVoice(); break;
-    case 'talknew': talkNew(); break;
+    case 'voice': openVoice(); break;
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'sync': load(); break;
@@ -2060,12 +1823,6 @@ if (error) {
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light'); } catch { applyTheme('light'); }
 render();
 load(true);
-checkVoix().then((ok) => { if (ok && S.view === 'jour') render(); });
-// Le programme voix peut être lancé après l'appli : on revérifie de temps en temps.
-setInterval(() => {
-  if (document.visibilityState === 'visible' && !S.voix && !S.talk) checkVoix().then((ok) => { if (ok && S.view === 'jour') render(); });
-}, 30000);
-
 // Se met à jour quand on revient sur l'appli, et toutes les 2 minutes.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && (!S.syncedAt || Date.now() - S.syncedAt > 20000)) load(true);
@@ -2081,7 +1838,7 @@ let lastPass = nextPassage();
 setInterval(() => {
   if (todayKey() !== lastDay || isEvening() !== lastEvening || nextPassage() !== lastPass) {
     lastDay = todayKey(); lastEvening = isEvening(); lastPass = nextPassage();
-    if (!S.mic) render();
+    render();
   }
 }, 60000);
 
