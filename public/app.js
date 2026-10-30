@@ -408,10 +408,6 @@ function toast(text, opts = {}) {
 // catégorie = petit point coloré + nom en gris
 const cat = (label, c) => `<span class="cat" style="--c:${c}"><i aria-hidden="true"></i>${esc(label)}</span>`;
 
-function inboxBtn() {
-  const n = S.items.filter((i) => i.type === 'À trier' && active(i)).length;
-  return `<button class="icon-btn" type="button" data-a="tab" data-v="atrier" aria-label="À trier (${n})">${ICON.inbox}${n ? `<span class="badge">${n}</span>` : ''}</button>`;
-}
 function syncBtn() {
   return `<button class="icon-btn sm" type="button" data-a="sync" aria-label="Actualiser">${S.syncing ? ICON.sync.replace('<svg', '<svg class="spin"') : ICON.sync}</button>`;
 }
@@ -663,7 +659,7 @@ function viewJour() {
       <div class="home-side">
         ${passagesHTML()}
         <div class="ring-card">${ringHTML(D.done, D.total)}<div class="ring-txt"><strong>Tâches faites</strong><span>${esc(streak ? `${streak} bilan${streak > 1 ? 's' : ''} d’affilée · ${say}` : say)}</span></div></div>
-        <div class="hdr-btns">${inboxBtn()}${settingsBtn()}</div>
+        <div class="hdr-btns">${settingsBtn()}</div>
       </div>
     </header>
     ${nextPassHTML()}
@@ -859,7 +855,7 @@ function viewPlusTard() {
   const todo = S.items.filter((i) => i.type === 'Tâche' && active(i) && !i.date).sort(byOrder(newestFirst));
 
   return `<main class="screen">
-    ${header('Vue mois', 'Plus tard', inboxBtn() + settingsBtn())}
+    ${header('Vue mois', 'Plus tard', settingsBtn())}
     ${banner()}
     <section class="month" aria-label="Calendrier">
       <div class="month-h">
@@ -927,7 +923,7 @@ function viewProjets() {
   }).join('');
 
   return `<main class="screen">
-    ${header(`${all.length} projets · ${counts['En cours']} en cours`, 'Projets', inboxBtn() + settingsBtn())}
+    ${header(`${all.length} projets · ${counts['En cours']} en cours`, 'Projets', settingsBtn())}
     ${banner()}
     <div class="filters" role="group" aria-label="Filtrer par état">
       ${['En cours', 'À lancer', 'En attente', 'Tous'].map((k) => `<button class="pill" type="button" data-a="pfilter" data-v="${k}" aria-pressed="${f === k}">${k}<small>${counts[k]}</small></button>`).join('')}
@@ -957,7 +953,7 @@ function viewIdees() {
   const biz = S.items.filter((i) => i.type === 'Idée business' && active(i)).sort(sort);
   const other = S.items.filter((i) => i.type === 'Idée' && active(i)).sort(sort);
   return `<main class="screen">
-    ${header(`${biz.length + other.length} idées en réserve`, 'Idées', inboxBtn() + settingsBtn())}
+    ${header(`${biz.length + other.length} idées en réserve`, 'Idées', settingsBtn())}
     ${banner()}
     <section class="zone" data-drop aria-label="Idées business">
       <div class="zone-h"><h2>Idées business</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée business">${ICON.plusSm} Idée</button></div>
@@ -1011,9 +1007,10 @@ function viewATrier() {
 }
 
 function tabbar() {
-  const tab = (v, icon, label) => `<button class="tab" type="button" data-a="tab" data-v="${v}" ${S.view === v ? 'aria-current="page"' : ''}>${icon}${label}</button>`;
+  const tab = (v, icon, label, n) => `<button class="tab" type="button" data-a="tab" data-v="${v}" ${S.view === v ? 'aria-current="page"' : ''}${n ? ` aria-label="${label} (${n})"` : ''}><span class="tab-ic">${icon}${n ? `<span class="badge">${n}</span>` : ''}</span>${label}</button>`;
+  const inbox = S.items.filter((i) => i.type === 'À trier' && active(i)).length;
   return `<nav class="tabbar" aria-label="Navigation"><div class="tabbar-in">
-    ${tab('jour', ICON.sun, 'Jour')}${tab('semaine', ICON.week, 'Semaine')}${tab('plustard', ICON.cal, 'Plus tard')}${tab('projets', ICON.flag, 'Projets')}${tab('idees', ICON.bulb, 'Idées')}
+    ${tab('jour', ICON.sun, 'Jour')}${tab('semaine', ICON.week, 'Semaine')}${tab('plustard', ICON.cal, 'Plus tard')}${tab('projets', ICON.flag, 'Projets')}${tab('idees', ICON.bulb, 'Idées')}${tab('atrier', ICON.inbox, 'À trier', inbox)}
   </div></nav>
   <button class="fab" type="button" data-a="add" aria-label="Créer un élément">${ICON.plus}</button>`;
 }
