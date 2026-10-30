@@ -678,7 +678,13 @@ function openVoice() {
   const top = screen.availTop || 0;
   claudeWin = window.open(url, 'claude-qg', `popup,width=${w},height=${screen.availHeight},left=${left},top=${top}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  toast('Claude est à droite : touche l’onde sonore pour parler. Windows + ← pour caler Mon QG à gauche.');
+  // Mon QG se range sur la moitié gauche (possible quand Mon QG est installé comme appli ; sinon, raccourci Windows).
+  try { window.moveTo(screen.availLeft || 0, top); window.resizeTo(w, screen.availHeight); } catch { /* refusé par le navigateur */ }
+  setTimeout(() => {
+    toast(window.outerWidth > w + 40
+      ? 'Claude est à droite. Appuie sur Windows + ← pour mettre Mon QG à gauche.'
+      : 'Claude est à droite : touche l’onde sonore pour parler.');
+  }, 300);
 }
 
 function openWrite(text = '') {
