@@ -660,31 +660,38 @@ function viewJour() {
 /* ---------- Parler à Claude : son mode vocal (fluide, coupable, recherche Internet, connecteurs) ----------
    Inclus dans l'abonnement. Claude devine seul si c'est un objectif, une tâche ou un mail. */
 const CLAUDE_PROJECT = 'https://claude.ai/project/01a15a8c-6148-72d6-9616-685bd7b17c43'; // projet Claude « QG » de Franck
-// Sur ordinateur : Claude s'ouvre dans une fenêtre sur la moitié droite de l'écran, Mon QG reste visible à gauche.
-// Un 2e appui ramène la même fenêtre au lieu d'en ouvrir une autre.
+// Sur ordinateur : Claude s'ouvre dans une fenêtre étroite à gauche, Mon QG se réduit à droite.
+// Quand Claude est fermé, Mon QG reprend tout l'écran. Un 2e appui ramène la même fenêtre Claude.
+// (Mon QG ne peut changer sa propre taille que s'il est ouvert en fenêtre d'appli : icône « Mon QG » du Bureau.)
 let claudeWin = null;
+const isDesktop = () => window.matchMedia('(pointer: fine)').matches && screen.availWidth >= 1000;
+const isAppWindow = () => !window.menubar.visible || window.matchMedia('(display-mode: standalone)').matches;
+function placeWindow(x, w) {
+  try { window.moveTo(x, screen.availTop || 0); window.resizeTo(w, screen.availHeight); } catch { /* refusé */ }
+}
+function fullScreenQG() { placeWindow(screen.availLeft || 0, screen.availWidth); }
 function openVoice() {
   stopReading();
   const url = safeUrl(H().lien_claude) || CLAUDE_PROJECT;
-  const desktop = window.matchMedia('(pointer: fine)').matches && screen.availWidth >= 1000;
-  if (!desktop) {
+  if (!isDesktop()) {
     window.open(url, '_blank', 'noopener');
     toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
     return;
   }
   if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
-  // Claude : un tiers de l'écran à gauche (son menu se replie, on ne voit que la conversation) ; Mon QG : le reste à droite.
   const sx = screen.availLeft || 0;
-  const top = screen.availTop || 0;
-  const cw = Math.max(480, Math.min(680, Math.round(screen.availWidth / 3)));
+  const cw = Math.max(440, Math.min(520, Math.round(screen.availWidth * 0.26)));
   const w = screen.availWidth - cw;
-  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${sx},top=${top}`);
+  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${sx},top=${screen.availTop || 0}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  // Mon QG se range à droite (marche quand Mon QG est installé comme appli ; sinon, raccourci Windows).
-  try { window.moveTo(sx + cw, top); window.resizeTo(w, screen.availHeight); } catch { /* refusé par le navigateur */ }
+  placeWindow(sx + cw, w);
+  // Claude fermé : Mon QG reprend tout l'écran.
+  const watch = setInterval(() => {
+    if (!claudeWin || claudeWin.closed) { clearInterval(watch); claudeWin = null; fullScreenQG(); }
+  }, 800);
   setTimeout(() => {
     toast(window.outerWidth > w + 40
-      ? 'Claude est à gauche. Appuie sur Windows + → pour mettre Mon QG à droite.'
+      ? 'Claude est à gauche. Pour que Mon QG se range tout seul, ouvre-le avec l’icône « Mon QG » du Bureau.'
       : 'Claude est à gauche : touche l’onde sonore pour parler.');
   }, 300);
 }
@@ -1847,6 +1854,8 @@ if (error) {
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light'); } catch { applyTheme('light'); }
 render();
 load(true);
+// En fenêtre d'appli sur ordinateur : Mon QG s'ouvre en grand.
+if (isDesktop() && isAppWindow()) fullScreenQG();
 // Se met à jour quand on revient sur l'appli, et toutes les 2 minutes.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && (!S.syncedAt || Date.now() - S.syncedAt > 20000)) load(true);
