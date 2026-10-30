@@ -591,7 +591,7 @@ function activityList() {
     const c = i.created ? new Date(i.created) : null;
     if (c && keyOf(c) === t) out.push({ at: c.getTime(), heure: hm(c), texte: `Ajouté : ${i.title}`, who: 'app' });
     const e = i.edited ? new Date(i.edited) : null;
-    if (i.archived && i.type === 'Tâche' && e && keyOf(e) === t) out.push({ at: e.getTime(), heure: hm(e), texte: `Fait : ${i.title}`, who: 'app' });
+    if (i.archived && i.type === 'Tâche' && e && keyOf(e) === t) out.push({ at: e.getTime(), heure: hm(e), texte: `Traité : ${i.title}`, who: 'app' });
   });
   return out.sort((a, b) => b.at - a.at || b.heure.localeCompare(a.heure));
 }
