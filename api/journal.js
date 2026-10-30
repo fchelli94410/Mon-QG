@@ -1,8 +1,8 @@
 // PATCH /api/journal?id=...  { statut }  -> change le Statut d'une ligne du « Journal Mon QG »
-// (ex. un mail passé à « Traité » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
+// (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 
-const STATUTS = ['À valider', 'Traité'];
+const STATUTS = ['À valider', 'Traité', 'Masquée', 'OK', 'Raté'];
 const clean = (id) => String(id || '').replace(/-/g, '').toLowerCase();
 
 export default async function handler(req, res) {

@@ -625,12 +625,11 @@ function activityHTML() {
 
 // Mes tâches automatiques : chaque tâche planifiée de Claude note son dernier passage dans « routines »
 // (fiche Notion de l'accueil). Vert = a marché, rouge = a raté, orange = passage prévu dépassé (appli fermée ?).
-// Une tâche sans nouvelles depuis 7 jours disparaît ; « Retirer » la cache tout de suite (elle revient si elle retourne).
-const HIDDEN_ROUTINES = 'qg_hidden_routines';
-function hiddenRoutines() { try { return JSON.parse(localStorage.getItem(HIDDEN_ROUTINES) || '{}'); } catch { return {}; } }
+// Une tâche sans nouvelles depuis 7 jours disparaît ; « Retirer » la cache sur tous les appareils
+// (Statut « Masquée » dans Notion) jusqu'à son prochain passage.
 function routineList() {
   const r = H().routines && typeof H().routines === 'object' ? H().routines : {};
-  const hidden = hiddenRoutines();
+  const hidden = S.routinesHidden || new Set();
   const now = Date.now();
   const WEEK = 7 * 86400000;
   return Object.entries(r).map(([name, v]) => {
@@ -641,7 +640,7 @@ function routineList() {
     const state = v.ok === false ? 'ko' : late ? 'late' : isNaN(last) ? 'new' : 'ok';
     const lastSeen = Math.max(isNaN(last) ? 0 : last, isNaN(next) ? 0 : next);
     return { name, v, last, next, state, gone: !lastSeen || now - lastSeen > WEEK };
-  }).filter((x) => !x.gone && !(hidden[x.name] && hidden[x.name] >= (x.last || 0)))
+  }).filter((x) => !x.gone && !x.v.masquee && !hidden.has(x.name))
     .sort((a, b) => (b.last || 0) - (a.last || 0));
 }
 function whenText(ms) {
@@ -660,7 +659,7 @@ function routinesHTML() {
     ${list.length ? `<ul class="routs">${list.map((x) => `<li class="rout ${x.state}">
       <i aria-hidden="true"></i>
       <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${isNaN(x.last) && x.state !== 'late' ? 'Pas encore lancée' : `${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}`}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
-      <button class="btn-soft" type="button" data-a="hideroutine" data-name="${esc(x.name)}">Retirer</button>
+      <button class="btn-soft" type="button" data-a="hideroutine" data-name="${esc(x.name)}" data-id="${esc(x.v.rowId || '')}" data-ok="${x.v.ok === false ? '0' : '1'}">Retirer</button>
     </li>`).join('')}</ul>`
       : '<div class="empty-card">Tes tâches automatiques s’afficheront ici après leur prochain passage.</div>'}
   </section>`;
@@ -1730,11 +1729,21 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'hideroutine': {
-      const h = hiddenRoutines();
-      h[el.dataset.name] = Date.now();
-      try { localStorage.setItem(HIDDEN_ROUTINES, JSON.stringify(h)); } catch { /* rien */ }
+      // cachée tout de suite ; Notion suit (Statut « Masquée », PC et iPhone) ; « Annuler » la remet
+      const name = el.dataset.name;
+      const back = el.dataset.ok === '0' ? 'Raté' : 'OK';
+      const hidden = S.routinesHidden || (S.routinesHidden = new Set());
+      hidden.add(name);
       render();
-      toast('Retirée. Elle reviendra si elle tourne à nouveau.');
+      if (!id) { toast('Retirée de cet écran.'); break; }
+      const setStatut = (statut) => api('/api/journal?id=' + encodeURIComponent(id), { method: 'PATCH', body: { statut } });
+      setStatut('Masquée').then(() => toast('Retirée. Elle reviendra à son prochain passage.', {
+        undo: () => { hidden.delete(name); if (H().routines && H().routines[name]) H().routines[name].masquee = false; render(); return setStatut(back); }
+      })).catch((e) => {
+        hidden.delete(name);
+        render();
+        if (e.message !== 'login') toast('Pas enregistré : ' + e.message, { err: true });
+      });
       break;
     }
     case 'sync': load(); break;

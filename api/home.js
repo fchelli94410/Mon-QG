@@ -53,7 +53,7 @@ export default async function handler(req, res) {
         home.activite.push({ quand, texte: txt(p.Titre) });
       } else if (type === 'Tâche auto') {
         const nom = txt(p.Titre);
-        if (nom && !home.routines[nom]) home.routines[nom] = { dernier: quand, ok: sel(p.Statut) !== 'Raté', resume: txt(p['Résumé']), prochain: date(p.Prochain) };
+        if (nom && !home.routines[nom]) home.routines[nom] = { rowId: p.__id, dernier: quand, ok: sel(p.Statut) !== 'Raté', masquee: sel(p.Statut) === 'Masquée', resume: txt(p['Résumé']), prochain: date(p.Prochain) };
       } else if (type === 'Bilan' && !home.bilan.pour_aujourdhui && quand && quand.slice(0, 10) <= today) {
         // le bilan d'hier soir s'affiche aujourd'hui (Quand = jour d'affichage)
         if (quand.slice(0, 10) === today) home.bilan = { pour_aujourdhui: txt(p.Titre), reponse: txt(p['Résumé']), affilee: num(p['Série']) };
