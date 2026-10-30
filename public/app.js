@@ -561,7 +561,7 @@ function mailsHTML() {
       ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
       ${draft || x.question ? `<div class="mail-btns">
         ${draft ? `<a class="btn-blue" href="${esc(draft)}" target="_blank" rel="noopener">Voir le brouillon</a>` : ''}
-        ${x.question ? `<button class="btn-soft" type="button" data-a="voice">Répondre à l’oral</button>` : ''}
+        ${x.question ? `<button class="btn-soft" type="button" data-a="voice">Répondre avec Claude</button>` : ''}
       </div>` : ''}
     </article>`;
   }).join('');

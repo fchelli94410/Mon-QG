@@ -1,8 +1,18 @@
-// GET /api/home -> les infos que Claude écrit à chaque passage (mails, bilan, second cerveau, style, objectif).
-// Elles sont dans le bloc de code de la fiche Notion « Données de l'écran d'accueil (Claude) ». Lecture seule.
+// GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
+// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément. Lecture seule.
 import { guard, send, notion, notionErrorMessage } from './_lib.js';
 
-const DEFAULT_HOME_PAGE = '4095061e-c9b2-8107-8da3-d93903caeee8';
+const DEFAULT_JOURNAL = 'ba478c2b-63da-4a70-a112-1507bc910e8a'; // data source « Journal Mon QG »
+const TZ = 'Europe/Paris';
+
+const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
+const sel = (p) => (p && p.select && p.select.name) || '';
+const date = (p) => (p && p.date && p.date.start) || null;
+const num = (p) => (p && typeof p.number === 'number' ? p.number : null);
+const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const hourParis = (iso) => (iso && iso.length > 10
+  ? new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+  : '');
 
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
@@ -10,17 +20,49 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'method' });
   }
-  const page = (process.env.NOTION_HOME_PAGE_ID || DEFAULT_HOME_PAGE).trim();
+  const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+  const now = new Date();
+  const today = dayParis(now);
+  const since = dayParis(new Date(now.getTime() - 8 * 86400000));
+  const is = (type) => ({ property: 'Type', select: { equals: type } });
   try {
-    const d = await notion(`blocks/${page}/children?page_size=50`);
-    const code = (d.results || []).find((b) => b.type === 'code');
-    if (!code) return send(res, 200, { home: null });
-    const text = (code.code.rich_text || []).map((t) => t.plain_text || '').join('');
-    try {
-      return send(res, 200, { home: JSON.parse(text) });
-    } catch {
-      return send(res, 200, { home: null, message: 'Le bloc de données Notion est mal écrit.' });
+    const d = await notion(`data_sources/${ds}/query`, 'POST', {
+      page_size: 100,
+      sorts: [{ property: 'Quand', direction: 'descending' }],
+      filter: {
+        or: [
+          { and: [is('Mail'), { property: 'Statut', select: { equals: 'À valider' } }] },
+          is('Tâche auto'),
+          { and: [is('Objectif'), { property: 'Statut', select: { equals: 'En cours' } }] },
+          { and: [is('Bilan'), { property: 'Quand', date: { on_or_after: since } }] },
+          { and: [is('Activité'), { property: 'Quand', date: { on_or_after: since } }] }
+        ]
+      }
+    });
+    const rows = (d.results || []).map((r) => r.properties || {});
+    const home = { maj: rows.length ? true : null, mails: { liste: [] }, activite: [], routines: {}, bilan: {}, objectif: {} };
+    for (const p of rows) {
+      const type = sel(p.Type);
+      const quand = date(p.Quand);
+      if (type === 'Mail' && home.mails.liste.length < 8) {
+        home.mails.liste.push({
+          de: txt(p.De), heure: hourParis(quand), sujet: txt(p.Titre), question: txt(p.Question) || null,
+          etiquettes: txt(p['Étiquettes']).split(',').map((s) => s.trim()).filter(Boolean),
+          brouillon: (p.Brouillon && p.Brouillon.url) || null
+        });
+      } else if (type === 'Activité') {
+        home.activite.push({ quand, texte: txt(p.Titre) });
+      } else if (type === 'Tâche auto') {
+        const nom = txt(p.Titre);
+        if (nom && !home.routines[nom]) home.routines[nom] = { dernier: quand, ok: sel(p.Statut) !== 'Raté', resume: txt(p['Résumé']), prochain: date(p.Prochain) };
+      } else if (type === 'Bilan' && !home.bilan.pour_aujourdhui && quand && quand.slice(0, 10) <= today) {
+        // le bilan d'hier soir s'affiche aujourd'hui (Quand = jour d'affichage)
+        if (quand.slice(0, 10) === today) home.bilan = { pour_aujourdhui: txt(p.Titre), reponse: txt(p['Résumé']), affilee: num(p['Série']) };
+      } else if (type === 'Objectif' && !home.objectif.titre) {
+        home.objectif = { titre: txt(p.Titre), etape: num(p['Étape']), tour: num(p.Tour), note: txt(p['Résumé']) };
+      }
     }
+    return send(res, 200, { home });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });
   }
