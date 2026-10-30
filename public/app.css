@@ -692,3 +692,13 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .goal-block .follow-full, .goal-block .follow-mini { display: none; }
 .steps { display: flex; flex-direction: column; gap: 10px; }
 @media (min-width: 620px) { .steps { flex-direction: row; flex-wrap: wrap; gap: 12px 28px; } }
+
+/* activité du jour */
+.acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.act { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.act:first-child { border-top: 0; }
+.act b { min-width: 44px; font-weight: 800; color: var(--muted); }
+.act i { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-pro); flex: none; }
+.act.claude i { background: #EE8A2A; }
+.act span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.act em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--faint); }

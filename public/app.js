@@ -594,6 +594,39 @@ function homeProjectsHTML() {
   </section>`;
 }
 
+// Activité du jour : ce qu'a fait Claude (lignes « activite » de la fiche Notion de l'accueil)
+// + ce qui s'est passé dans l'appli (fiches ajoutées, tâches cochées aujourd'hui), les plus récentes d'abord.
+const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function activityList() {
+  const t = todayKey();
+  const out = [];
+  const claude = Array.isArray(H().activite) ? H().activite : [];
+  claude.forEach((a) => {
+    if (!a || !a.texte) return;
+    const when = a.quand ? new Date(a.quand) : null;
+    if (when && !isNaN(when) && keyOf(when) !== t) return;
+    if (!when && a.date && a.date !== t) return;
+    out.push({ at: when && !isNaN(when) ? when.getTime() : 0, heure: a.heure || (when && !isNaN(when) ? hm(when) : ''), texte: a.texte, who: 'claude' });
+  });
+  S.items.forEach((i) => {
+    if (isMs(i)) return;
+    const c = i.created ? new Date(i.created) : null;
+    if (c && keyOf(c) === t) out.push({ at: c.getTime(), heure: hm(c), texte: `Ajouté : ${i.title}`, who: 'app' });
+    const e = i.edited ? new Date(i.edited) : null;
+    if (i.archived && i.type === 'Tâche' && e && keyOf(e) === t) out.push({ at: e.getTime(), heure: hm(e), texte: `Fait : ${i.title}`, who: 'app' });
+  });
+  return out.sort((a, b) => b.at - a.at || b.heure.localeCompare(a.heure));
+}
+function activityHTML() {
+  const list = activityList();
+  const shown = S.allActivity ? list : list.slice(0, 5);
+  return `<section class="block" aria-labelledby="act-title">
+    <div class="block-h"><h2 id="act-title">Activité du jour</h2>${list.length > 5 ? `<button class="btn-soft" type="button" data-a="allact">${S.allActivity ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : ''}</div>
+    ${shown.length ? `<ul class="acts">${shown.map((a) => `<li class="act ${a.who}"><b>${esc(a.heure)}</b><i aria-hidden="true"></i><span>${esc(a.texte)}</span><em>${a.who === 'claude' ? 'Claude' : 'Mon QG'}</em></li>`).join('')}</ul>`
+      : '<div class="empty-card">Rien encore aujourd’hui. Les passages de Claude et tes actions s’afficheront ici.</div>'}
+  </section>`;
+}
+
 // Objectif en cours : n'apparaît que quand Claude travaille sur une mission.
 function goalHTML() {
   const o = H().objectif || {};
@@ -630,6 +663,7 @@ function viewJour() {
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${homeProjectsHTML()}
     ${goalHTML()}
+    ${activityHTML()}
   </main>`;
 }
 
@@ -1608,6 +1642,7 @@ document.addEventListener('click', (e) => {
     case 'voice': openVoice(); break;
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
+    case 'allact': S.allActivity = !S.allActivity; render(); break;
     case 'sync': load(); break;
     case 'settings': openSheet({ kind: 'settings' }); break;
     case 'theme': applyTheme(el.dataset.v); renderSheet(); break;
