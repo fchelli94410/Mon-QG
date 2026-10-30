@@ -660,10 +660,25 @@ function viewJour() {
 /* ---------- Parler à Claude : son mode vocal (fluide, coupable, recherche Internet, connecteurs) ----------
    Inclus dans l'abonnement. Claude devine seul si c'est un objectif, une tâche ou un mail. */
 const CLAUDE_PROJECT = 'https://claude.ai/project/01a15a8c-6148-72d6-9616-685bd7b17c43'; // projet Claude « QG » de Franck
+// Sur ordinateur : Claude s'ouvre dans une fenêtre sur la moitié droite de l'écran, Mon QG reste visible à gauche.
+// Un 2e appui ramène la même fenêtre au lieu d'en ouvrir une autre.
+let claudeWin = null;
 function openVoice() {
   stopReading();
-  window.open(safeUrl(H().lien_claude) || CLAUDE_PROJECT, '_blank', 'noopener');
-  toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
+  const url = safeUrl(H().lien_claude) || CLAUDE_PROJECT;
+  const desktop = window.matchMedia('(pointer: fine)').matches && screen.availWidth >= 1000;
+  if (!desktop) {
+    window.open(url, '_blank', 'noopener');
+    toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
+    return;
+  }
+  if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
+  const w = Math.round(screen.availWidth / 2);
+  const left = (screen.availLeft || 0) + w;
+  const top = screen.availTop || 0;
+  claudeWin = window.open(url, 'claude-qg', `popup,width=${w},height=${screen.availHeight},left=${left},top=${top}`);
+  if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
+  toast('Claude est à droite : touche l’onde sonore pour parler. Windows + ← pour caler Mon QG à gauche.');
 }
 
 function openWrite(text = '') {
