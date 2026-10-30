@@ -120,7 +120,7 @@ export async function exchangeCodeForToken(code) {
 }
 
 // Crée un rendez-vous dans l'agenda Outlook. start/end : "AAAA-MM-JJ" (journée) ou ISO avec heure.
-export async function createMsEvent(accessToken, { title, start, end }) {
+export async function createMsEvent(accessToken, { title, start, end, invites = [] }) {
   const allDay = String(start).length <= 10;
   const tz = 'Europe/Paris';
   const local = (iso) => {
@@ -138,6 +138,8 @@ export async function createMsEvent(accessToken, { title, start, end }) {
     const fin = end || new Date(new Date(start).getTime() + 60 * 60000).toISOString();
     body = { subject: title, start: { dateTime: local(start), timeZone: tz }, end: { dateTime: local(fin), timeZone: tz } };
   }
+  // Avec des invités, Outlook envoie lui-même l'invitation à chacun.
+  if (invites.length) body.attendees = invites.map((address) => ({ emailAddress: { address }, type: 'required' }));
   const r = await fetch('https://graph.microsoft.com/v1.0/me/events', {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },

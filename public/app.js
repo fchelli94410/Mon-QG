@@ -1073,7 +1073,7 @@ function formFromItem(it) {
 function defaultsForAdd(extra = {}) {
   const t = todayKey();
   const v = S.view;
-  const base = { title: '', type: 'Tâche', domain: '', day: t, time: '', parent: '', projState: 'À lancer', duration: null, case: null };
+  const base = { title: '', type: 'Tâche', domain: '', day: t, time: '', parent: '', projState: 'À lancer', duration: null, case: null, invite: '' };
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
   if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
@@ -1126,6 +1126,7 @@ function formSheetHTML() {
       </div>
     </div>
     ${f.type === 'Tâche' || f.type === 'Agenda' ? `<div class="field"><span>Durée</span><div class="pills">${[30, 60, 90, 120, 150, 180, 240, 300, 480].map((v) => `<button class="pill" type="button" data-a="fset" data-k="duration" data-v="${v}" aria-pressed="${f.duration === v}">${fmtDuration(v)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="duration" data-v="" aria-pressed="${!f.duration}">Aucune</button></div></div>` : ''}
+    ${f.type === 'Agenda' && S.sheet && S.sheet.kind === 'add' ? `<div class="field"><label for="f-invite">Inviter (facultatif)</label><input id="f-invite" type="text" inputmode="email" autocomplete="email" data-f="invite" value="${esc(f.invite || '')}" placeholder="adresse e-mail, une virgule entre chaque"></div>` : ''}
     ${f.type === 'Tâche' ? `<div class="field"><span>Case du jour</span><div class="pills">${CASES.map((c) => `<button class="pill" type="button" data-a="fset" data-k="case" data-v="${c.n}" aria-pressed="${f.case === c.n}">${c.n} · ${esc(c.label)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="case" data-v="" aria-pressed="${!f.case}">Aucune</button></div></div>` : ''}
     ${f.type === 'Projet'
       ? `<div class="field"><span>État du projet</span><div class="pills">${pills(['À lancer', 'En cours', 'En attente'], 'projState', f.projState)}</div></div>`
@@ -1261,6 +1262,10 @@ async function submitForm() {
     if (f.time) { const [h, mi] = f.time.split(':').map(Number); const d = parseKey(f.day); d.setHours(h, mi, 0, 0); date = { start: toLocalISO(d), end: null }; }
     else date = { start: f.day, end: null };
   }
+  const invites = f.type === 'Agenda' ? String(f.invite || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean) : [];
+  const bad = invites.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (bad) { toast(`Adresse e-mail incorrecte : ${bad}`, { err: true }); return; }
+  if (invites.length && !(localStorage.getItem('ms_token') || localStorage.getItem('ms_refresh'))) { toast('Pour inviter, connecte d’abord Outlook dans Réglages', { err: true }); return; }
   const btn = document.querySelector('#sheet-form .primary');
   if (btn) btn.disabled = true;
 
@@ -1268,16 +1273,17 @@ async function submitForm() {
   if (sh.kind === 'add' && f.type === 'Agenda' && date && (localStorage.getItem('ms_token') || localStorage.getItem('ms_refresh'))) {
     const end = f.duration && isDateTime(date.start) ? toLocalISO(new Date(new Date(date.start).getTime() + f.duration * 60000)) : null;
     try {
-      const d = await api('/api/event', { method: 'POST', body: { title, start: date.start, end, ms_token: localStorage.getItem('ms_token'), ms_refresh: localStorage.getItem('ms_refresh') } });
+      const d = await api('/api/event', { method: 'POST', body: { title, start: date.start, end, invites, ms_token: localStorage.getItem('ms_token'), ms_refresh: localStorage.getItem('ms_refresh') } });
       if (d.ms_tokens) {
         try { localStorage.setItem('ms_token', d.ms_tokens.accessToken); if (d.ms_tokens.refreshToken) localStorage.setItem('ms_refresh', d.ms_tokens.refreshToken); } catch { /* rien */ }
       }
       closeSheet();
-      toast('Rendez-vous ajouté dans Outlook');
+      toast(invites.length ? `Rendez-vous ajouté dans Outlook, invitation envoyée à ${invites.join(', ')}` : 'Rendez-vous ajouté dans Outlook');
       load(true);
       return;
     } catch (e) {
       if (e.message === 'login') return;
+      if (invites.length) { toast('Outlook : ' + e.message + ' Invitation non envoyée.', { err: true }); if (btn) btn.disabled = false; return; }
       toast('Outlook : ' + e.message + ' Enregistré dans Notion à la place.', { err: true });
     }
   }

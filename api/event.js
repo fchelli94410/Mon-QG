@@ -1,4 +1,4 @@
-// POST /api/event { ms_token, ms_refresh, title, start, end }
+// POST /api/event { ms_token, ms_refresh, title, start, end, invites }
 // -> crée le rendez-vous directement dans l'agenda Outlook de Franck (rien dans Notion).
 import { guard, send, readBody } from './_lib.js';
 import { getMsToken, createMsEvent } from './_ms.js';
@@ -14,7 +14,11 @@ export default async function handler(req, res) {
   const start = String(b.start || '');
   if (!title) return send(res, 400, { error: 'input', message: 'Donne un titre.' });
   if (!/^\d{4}-\d{2}-\d{2}/.test(start)) return send(res, 400, { error: 'input', message: 'Choisis une date.' });
-  const ev = { title, start, end: b.end ? String(b.end) : null };
+  const invites = (Array.isArray(b.invites) ? b.invites : []).map((x) => String(x).trim()).filter(Boolean);
+  if (invites.length > 20) return send(res, 400, { error: 'input', message: '20 invités maximum.' });
+  const bad = invites.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  if (bad) return send(res, 400, { error: 'input', message: `Adresse e-mail incorrecte : ${bad}` });
+  const ev = { title, start, end: b.end ? String(b.end) : null, invites };
 
   let tokens = null;
   let r = b.ms_token ? await createMsEvent(String(b.ms_token), ev) : { expired: true };
