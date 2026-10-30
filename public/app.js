@@ -527,7 +527,9 @@ function bilanCardHTML() {
   const fait = (Array.isArray(H().activite) ? H().activite : []).some((a) => a && /bilan fait avec franck/i.test(a.texte || '') && a.quand && keyOf(new Date(a.quand)) === t);
   if (fait) return '';
   return `<section class="bilan-card" aria-label="Bilan du soir">
-    <div><strong>C’est l’heure de ton bilan</strong><span>3 questions, 3 minutes. Dis « bilan » à ton assistant.</span></div>
+    ${new Date().getDay() === 5
+      ? '<div><strong>C’est l’heure du bilan de la semaine</strong><span>Tes projets, ce qui traîne, tes objectifs de la semaine prochaine. Dis « bilan de la semaine » à ton assistant.</span></div>'
+      : '<div><strong>C’est l’heure de ton bilan</strong><span>3 questions, 3 minutes. Dis « bilan » à ton assistant.</span></div>'}
     <button class="btn-blue" type="button" data-a="voice">Faire mon bilan</button>
   </section>`;
 }
