@@ -764,23 +764,29 @@ function frVoice() {
   const v = speechSynthesis.getVoices().filter((x) => x.lang && x.lang.toLowerCase().startsWith('fr'));
   return v.find((x) => /natural|online|google/i.test(x.name)) || v[0] || null;
 }
-// Lit un texte phrase par phrase (Chrome coupe les textes trop longs), puis appelle done().
-function speakText(text, done) {
-  const parts = String(text).split(/(?<=[.!?…])\s+/).filter(Boolean);
+// File de lecture : chaque phrase de Claude est lue dès qu'elle arrive, à la suite des précédentes.
+function makeSpeaker(t, turn, done) {
   const voice = frVoice();
-  let i = 0;
+  const sp = { queue: [], busy: false, ended: false };
+  const alive = () => S.talk === t && t.turn === turn;
   const next = () => {
-    if (!S.talk || S.talk.phase !== 'parle') return;
-    if (i >= parts.length) { done(); return; }
-    const u = new SpeechSynthesisUtterance(parts[i++]);
+    if (!alive()) return;
+    if (!sp.queue.length) {
+      sp.busy = false;
+      if (sp.ended) done();
+      return;
+    }
+    sp.busy = true;
+    const u = new SpeechSynthesisUtterance(sp.queue.shift());
     u.lang = 'fr-FR';
     if (voice) u.voice = voice;
     u.onend = next;
     u.onerror = next;
     speechSynthesis.speak(u);
   };
-  speechSynthesis.cancel();
-  next();
+  sp.push = (phrase) => { sp.queue.push(phrase); if (!sp.busy) next(); };
+  sp.end = () => { sp.ended = true; if (!sp.busy) next(); };
+  return sp;
 }
 
 function talkPhase(phase) {
@@ -826,25 +832,52 @@ function talkListen() {
 }
 async function talkSend(text) {
   const t = S.talk;
+  const turn = (t.turn = (t.turn || 0) + 1);
   t.log.push({ me: true, txt: text });
   talkPhase('reflechit');
-  let answer = '';
+  const said = { me: false, txt: '' };
+  speechSynthesis.cancel();
+  const sp = makeSpeaker(t, turn, () => { if (S.talk === t && t.turn === turn) talkListen(); });
+  const onPhrase = (phrase) => {
+    if (S.talk !== t || t.turn !== turn) return;
+    if (!said.txt) { t.log.push(said); talkPhase('parle'); }
+    said.txt += (said.txt ? ' ' : '') + phrase;
+    const bubbles = document.querySelectorAll('#app .tbubble');
+    const last = bubbles[bubbles.length - 1];
+    if (last && !last.classList.contains('me')) last.textContent = said.txt;
+    sp.push(phrase);
+  };
   try {
     const r = await fetch(VOIX_URL + '/parler', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: text }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || 'Erreur');
-    answer = d.reponse || '';
+    if (!r.ok || !r.body) throw new Error('Erreur');
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) > -1) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        let m;
+        try { m = JSON.parse(line); } catch { continue; }
+        if (m.error) throw new Error(m.error);
+        if (m.phrase) onPhrase(m.phrase);
+      }
+    }
   } catch (e) {
-    if (S.talk !== t) return;
+    if (S.talk !== t || t.turn !== turn) return;
     S.voix = false;
     talkStop();
     toast('Le programme « Voix Mon QG » ne répond plus. Relance-le sur ton PC.', { err: true });
     return;
   }
-  if (S.talk !== t) return;
-  t.log.push({ me: false, txt: answer });
-  talkPhase('parle');
-  speakText(answer, () => { if (S.talk === t) talkListen(); });
+  if (S.talk !== t || t.turn !== turn) return;
+  if (!said.txt) { talkListen(); return; }
+  sp.end();
 }
 function talkStart() {
   stopReading();
@@ -864,13 +897,13 @@ async function talkNew() {
   if (S.talk && S.talk.rec) { try { S.talk.rec.abort(); } catch { /* rien */ } }
   try { speechSynthesis.cancel(); } catch { /* rien */ }
   try { await fetch(VOIX_URL + '/nouvelle', { method: 'POST' }); } catch { /* rien */ }
-  if (S.talk) { S.talk.log = []; talkListen(); }
+  if (S.talk) { S.talk.turn = (S.talk.turn || 0) + 1; S.talk.log = []; talkListen(); }
   toast('Nouvelle conversation');
 }
 function onVoice() {
   if (S.talk) {
     // pendant que Claude parle : on coupe et on réécoute ; sinon on arrête
-    if (S.talk.phase === 'parle') { speechSynthesis.cancel(); talkListen(); return; }
+    if (S.talk.phase === 'parle') { S.talk.turn = (S.talk.turn || 0) + 1; speechSynthesis.cancel(); talkListen(); return; }
     talkStop();
     return;
   }
