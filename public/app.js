@@ -512,10 +512,10 @@ const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</
 
 function micHTML() {
   const on = !!S.mic;
-  const hint = '« Nouvel objectif : trouve-moi une villa à Samui » · « Réponds au syndic » · « Quand finit mon assurance à Arles ? »';
+  const hint = 'Claude s’ouvre : clique sur l’onde sonore en bas à droite, parle, il te répond à voix haute.';
   return `<section class="mic ${on ? 'is-on' : ''}" aria-label="Parler à Claude">
-    <button class="mic-btn" type="button" data-a="mic" aria-pressed="${on}" aria-label="${on ? 'Arrêter et relire' : 'Parler à Claude'}">${ICON.mic}</button>
-    <div class="mic-txt"><strong>${on ? 'Je t’écoute… appuie pour finir' : 'Appuie et parle'}</strong><span class="mic-live">${on ? esc(S.mic.text || '…') : hint}</span></div>
+    <button class="mic-btn" type="button" data-a="${on ? 'mic' : 'voice'}" aria-pressed="${on}" aria-label="${on ? 'Arrêter et relire' : 'Parler avec Claude à voix haute'}">${ICON.mic}</button>
+    <div class="mic-txt"><strong>${on ? 'Je t’écoute… appuie pour finir' : 'Appuie et parle avec Claude'}</strong><span class="mic-live">${on ? esc(S.mic.text || '…') : hint}</span></div>
     <div class="mic-btns">
       <button class="mic-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
       <button class="mic-write" type="button" data-a="write">${ICON.kbd}Passer à l’écrit</button>
@@ -1648,6 +1648,13 @@ document.addEventListener('click', (e) => {
     case 'mic': {
       if (el.dataset.close) closeSheet();
       startMic(el.dataset.prefix || '');
+      break;
+    }
+    case 'voice': {
+      // Conversation à voix haute = mode vocal de Claude (inclus dans l'abonnement) : on ouvre Claude.
+      stopReading();
+      window.open(claudeUrl(''), '_blank', 'noopener');
+      toast('Dans Claude : clique sur l’onde sonore en bas à droite pour parler');
       break;
     }
     case 'write': stopReading(); openWrite(''); break;

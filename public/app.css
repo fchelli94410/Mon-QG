@@ -258,8 +258,8 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 8px rgba(198,47,47,.25); } 50% { box-shadow: 0 0 0 20px rgba(198,47,47,.10); } }
 .mic-txt { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
 .mic-txt strong { font-size: 22px; }
-.mic-live { display: none; font-size: 16px; color: #C9CBD0; }
-.mic.is-on .mic-live { display: block; color: #FFFFFF; font-weight: 700; }
+.mic-live { font-size: 14px; color: #C9CBD0; }
+.mic.is-on .mic-live { color: #FFFFFF; font-weight: 700; }
 .mic-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .mic-btns button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; font-size: 14px; font-weight: 800; }
 .mic-btns svg { flex: none; }
@@ -368,7 +368,7 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
   .mic-btn { width: 128px; height: 128px; border-width: 10px; }
   .mic-btn svg { width: 54px; height: 54px; }
   .mic-txt strong { font-size: 26px; }
-  .mic-live { display: block; }
+  .mic-live { font-size: 16px; }
   .mic-btns { display: flex; flex-wrap: wrap; justify-content: center; width: auto; gap: 12px; }
   .mic-btns button { padding: 0 20px; font-size: 15px; }
   .shorts { display: flex; flex-wrap: wrap; gap: 16px; }
