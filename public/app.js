@@ -526,6 +526,7 @@ function daySectionHTML(D) {
   const loose = D.shown.filter((i) => !i.case);
   return `<section class="block day" aria-labelledby="day-title">
       <div class="block-h"><div class="block-t"><span class="num n1">1</span><h2 id="day-title">Ta journée</h2></div><span class="block-sub">Rendez-vous : Outlook · Tâches : Notion</span></div>
+      ${(H().bilan || {}).pour_aujourdhui ? `<div class="today-note"><span>Pour aujourd’hui · ton bilan d’hier</span><strong>${esc(H().bilan.pour_aujourdhui)}</strong></div>` : ''}
       ${D.rdv.length ? `<div class="day-rdv">${D.rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : '<div class="empty-line">Aucun rendez-vous aujourd’hui</div>'}
       <div class="cases">
         ${CASES.map((c) => `<div class="case ${c.cls}" data-drop>
@@ -593,43 +594,18 @@ function homeProjectsHTML() {
   </section>`;
 }
 
-function followHTML() {
-  const h = H();
-  const c = h.cerveau || {};
-  const b = h.bilan || {};
-  const st = h.style || {};
-  const o = h.objectif || {};
+// Objectif en cours : n'apparaît que quand Claude travaille sur une mission.
+function goalHTML() {
+  const o = H().objectif || {};
+  if (!o.titre) return '';
   const steps = Array.isArray(o.etapes) && o.etapes.length ? o.etapes : ['Recherche', 'Rédaction', 'Relecture', 'Vérification'];
   const cur = Number(o.etape) || 0;
-  const lines = Array.isArray(st.lignes) ? st.lignes : [];
-  const canaux = Array.isArray(st.canaux) ? st.canaux : [];
-  const card = (n, cls, title, mini, body) => `<section class="block follow" aria-labelledby="f${n}">
-      <div class="block-t"><span class="num ${cls}">${n}</span><h2 id="f${n}">${title}</h2></div>
-      <p class="follow-mini">${mini}</p>
-      <div class="follow-full">${body}</div>
-    </section>`;
-  return `<div class="follows">
-    ${card(2, 'n2', 'Second cerveau',
-      c.question ? `Dernière question : ${esc(c.question)}` : 'Pose une question sur tes papiers, à l’oral',
-      `<span class="block-sub">Ton OneDrive + ce que je sais de toi</span>
-      ${c.question ? bubble(c.question, true) + `<div class="bubble">${esc(c.reponse || '…')}${c.fichier ? `<span class="file">${ICON.file}${esc(c.fichier)}</span>` : ''}</div>`
-        : `<button class="btn-soft" type="button" data-a="voice">Poser une question</button>`}`)}
-    ${card(3, 'n3', 'Bilan d’hier',
-      b.pour_aujourdhui ? `Pour aujourd’hui : ${esc(b.pour_aujourdhui)}` : 'Premier bilan ce soir à 21 h',
-      `${b.question ? bubble(b.question) : ''}${b.reponse ? bubble(b.reponse, true) : ''}
-      ${b.pour_aujourdhui ? `<div class="today-note"><span>Pour aujourd’hui</span><strong>${esc(b.pour_aujourdhui)}</strong></div>` : '<div class="empty-card">Premier bilan ce soir à 21 h : 3 questions, 3 minutes.</div>'}`)}
-    ${card(4, 'n4', 'Ton style',
-      st.derniere ? `Dernière correction : « ${esc(st.derniere)} »` : 'Se remplit à chaque correction',
-      `<span class="block-sub">S’affine à chaque correction</span>
-      ${lines.length || st.derniere ? `<div class="style-box">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}${st.derniere ? `<span>Dernière correction : « ${esc(st.derniere)} »</span>` : ''}</div>` : '<div class="empty-card">Ta fiche de style se remplira au fil de tes corrections de mails.</div>'}
-      ${canaux.length ? `<div class="tags">${canaux.map((x) => `<span class="tag ${x && x.actif ? 'tag-green' : ''}">${esc((x && x.nom) || '')} · ${x && x.actif ? 'actif' : 'plus tard'}</span>`).join('')}</div>` : ''}`)}
-    ${card(5, 'n5', 'Objectif en cours',
-      o.titre ? `${esc(o.titre)}${cur ? ` · ${esc(String(steps[cur - 1] || '').toLowerCase())}${o.tour ? `, tour ${esc(o.tour)} / 3` : ''}` : ''}` : 'Aucun objectif en cours',
-      o.titre ? `<div class="goal">${esc(o.titre)}</div>
-      ${steps.map((x, i) => `<div class="step ${i + 1 < cur ? 'done' : i + 1 === cur ? 'now' : ''}"><span>${i + 1 < cur ? ICON.ok : i + 1 === cur ? ICON.redo : ''}</span>${esc(x)}${i + 1 === cur && o.tour ? `<em>Tour ${esc(o.tour)} / 3</em>` : ''}</div>`).join('')}
-      ${o.note ? `<span class="block-sub">${esc(o.note)}</span>` : ''}`
-        : `<div class="empty-card">Dis « Nouvel objectif : … » : l’équipe d’IA cherche, rédige, relit et vérifie.</div>`)}
-  </div>`;
+  return `<section class="block follow goal-block" aria-labelledby="goal-title">
+    <div class="block-t"><span class="num n5">${ICON.flag.replace('width="24" height="24"', 'width="18" height="18"')}</span><h2 id="goal-title">Objectif en cours</h2></div>
+    <div class="goal">${esc(o.titre)}</div>
+    <div class="steps">${steps.map((x, i) => `<div class="step ${i + 1 < cur ? 'done' : i + 1 === cur ? 'now' : ''}"><span>${i + 1 < cur ? ICON.ok : i + 1 === cur ? ICON.redo : ''}</span>${esc(x)}${i + 1 === cur && o.tour ? `<em>Tour ${esc(o.tour)} / 3</em>` : ''}</div>`).join('')}</div>
+    ${o.note ? `<span class="block-sub">${esc(o.note)}</span>` : ''}
+  </section>`;
 }
 
 function viewJour() {
@@ -653,7 +629,7 @@ function viewJour() {
     ${micHTML()}
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${homeProjectsHTML()}
-    ${followHTML()}
+    ${goalHTML()}
   </main>`;
 }
 

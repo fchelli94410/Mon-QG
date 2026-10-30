@@ -328,7 +328,7 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 .bubble { align-self: flex-start; max-width: 90%; background: var(--card-2); border-radius: 16px 16px 16px 4px; padding: 12px 14px; font-size: 15px; font-weight: 600; display: flex; flex-direction: column; gap: 8px; }
 .bubble.me { align-self: flex-end; background: #2F6FEB; color: #FFFFFF; border-radius: 16px 16px 4px 16px; font-weight: 700; }
 .file { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #A34A06; }
-.today-note { margin-top: auto; border: 2px dashed #A35BEA; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.today-note { border: 2px dashed #A35BEA; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .today-note span { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #7A35C4; }
 :root[data-theme="dark"] .today-note span { color: #C084FC; }
 .style-box { background: var(--card-2); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
@@ -687,3 +687,8 @@ body.dragging .idea.open > .grid2 { display: none; }
 body.with-claude { padding-left: var(--claude-space); transition: padding-left .25s ease; }
 body.with-claude .tabbar, body.with-claude .sheet, body.with-claude .backdrop { left: var(--claude-space); }
 body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
+
+/* objectif en cours : sur toute la largeur, étapes côte à côte sur ordinateur */
+.goal-block .follow-full, .goal-block .follow-mini { display: none; }
+.steps { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 620px) { .steps { flex-direction: row; flex-wrap: wrap; gap: 12px 28px; } }
