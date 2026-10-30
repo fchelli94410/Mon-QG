@@ -9,6 +9,15 @@ const DOM_COLOR = { Professionnel: 'var(--dot-pro)', Immobilier: 'var(--dot-immo
 const ADD_TYPES = ['Tâche', 'Agenda', 'Projet', 'Idée business', 'Idée', 'À trier'];
 const PROJ_STATES = ['En cours', 'À lancer', 'En attente'];
 const STATE_COLOR = { 'En cours': 'var(--dot-pro)', 'À lancer': 'var(--dot-none)', 'En attente': 'var(--dot-immo)' };
+// Les 4 cases du bloc « Ta journée » (colonne Notion « Case »).
+const CASES = [
+  { n: 1, label: 'Tout de suite', cls: 'c1' },
+  { n: 2, label: 'Important, pas pressé', cls: 'c2' },
+  { n: 3, label: 'Vite fait', cls: 'c3' },
+  { n: 4, label: 'Peut attendre', cls: 'c4' }
+];
+const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de « Ta journée »
+const isEvening = () => new Date().getHours() >= EVENING_HOUR;
 const VIEWS = ['jour', 'semaine', 'plustard', 'projets', 'idees', 'atrier'];
 const CACHE_KEY = 'qg_cache_v1';
 
@@ -430,33 +439,59 @@ function rdvHTML(it) {
 /* =========================================================
    6. Les écrans
    ========================================================= */
+// Anneau d'avancement : « 3/7 » au centre, le vert monte à chaque tâche cochée.
+const RING_C = 2 * Math.PI * 23;
+function ringHTML(done, total) {
+  const len = total ? (done / total) * RING_C : 0;
+  return `<svg class="ring" width="64" height="64" viewBox="0 0 56 56" role="img" aria-label="${done} tâche${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''} sur ${total}">
+    <circle cx="28" cy="28" r="23" fill="none" class="ring-bg" stroke-width="7"/>
+    <circle cx="28" cy="28" r="23" fill="none" class="ring-fg" stroke-width="7" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${(RING_C + 10).toFixed(1)}" data-len="${len.toFixed(1)}" transform="rotate(-90 28 28)" ${done ? '' : 'opacity="0"'}/>
+    <text x="28" y="33" text-anchor="middle">${done}/${total}</text></svg>`;
+}
+
 function viewJour() {
   const t = todayKey();
   const tasks = S.items.filter((i) => i.type === 'Tâche');
   const late = tasks.filter((i) => itemDay(i) && itemDay(i) < t && (active(i) || S.sessionDone.has(i.id))).sort(byDayThenTime);
-  const today = tasks.filter((i) => itemDay(i) === t).sort(todayListSort);
+  const today = tasks.filter((i) => itemDay(i) === t);
   const rdv = S.items.filter((i) => i.type === 'Agenda' && active(i) && itemDay(i) === t).sort(byDayThenTime);
-  const total = late.length + today.length;
-  const done = late.filter((i) => i.archived).length + today.filter((i) => i.archived).length;
-  const lateOpen = late.filter(active).length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
+  const all = [...late, ...today];
+  const total = all.length;
+  const done = all.filter((i) => i.archived).length;
   const totalDur = today.reduce((sum, i) => sum + (durOf(i) || 0), 0);
-  const durStr = totalDur ? ` · ${fmtDuration(totalDur)} prévues` : '';
+  // le soir, les tâches faites s'effacent (sauf celle qu'on vient de cocher, pour pouvoir annuler)
+  const shown = all.filter((i) => !i.archived || !isEvening() || S.sessionDone.has(i.id)).sort(todayListSort);
+  const lateIds = new Set(late.map((i) => i.id));
+  const card = (i) => cardHTML(i, {
+    late: lateIds.has(i.id) && !i.archived,
+    extra: lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
+  });
+  const loose = shown.filter((i) => !i.case);
+  const left = total - done;
+  const say = !total ? 'Rien de prévu aujourd’hui'
+    : !left ? 'Tout est fait, bravo !'
+    : `Encore ${left} tâche${left > 1 ? 's' : ''}${totalDur ? ` · ${fmtDuration(totalDur)} prévues` : ''}`;
 
-  return `<main class="screen">
+  return `<main class="screen jour">
     ${header(cap(fmt(t, { weekday: 'long', day: 'numeric', month: 'long' })), "Aujourd'hui", inboxBtn() + settingsBtn())}
     ${banner()}
-    <section class="today-box" aria-label="Avancement du jour">
-      <div class="today-top"><span>Ta journée</span><strong>${done} / ${total} faite${done > 1 ? 's' : ''}${durStr}</strong></div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="today-stats"><span class="l">${lateOpen} en retard</span><span>${today.filter(active).length} tâche${today.filter(active).length > 1 ? 's' : ''}</span><span>${rdv.length} rendez-vous</span></div>
+    <section class="day" aria-labelledby="day-title">
+      <div class="day-h">
+        ${ringHTML(done, total)}
+        <div class="day-txt"><h2 id="day-title">Ta journée</h2><span>${esc(say)}</span></div>
+      </div>
+      ${rdv.length ? `<div class="day-rdv">${rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : ''}
+      <div class="cases">
+        ${CASES.map((c) => `<div class="case ${c.cls}" data-drop>
+          <h3><span class="case-n">${c.n}</span>${esc(c.label)}</h3>
+          <div class="sortlist" data-sort="case:${c.n}" data-family="cases" data-empty="Rien ici">${shown.filter((i) => i.case === c.n).map(card).join('')}</div>
+        </div>`).join('')}
+      </div>
+      ${loose.length ? `<div class="case c0" data-drop>
+        <h3>Pas encore rangées <small>glisse-les dans une case</small></h3>
+        <div class="sortlist" data-sort="case:0" data-family="cases">${loose.map(card).join('')}</div>
+      </div>` : ''}
     </section>
-    ${late.length ? `<section class="sec"><h2 class="late">En retard</h2>
-      <div class="sortlist" data-sort="late" data-family="jour" data-lock="1">${late.map((i) => cardHTML(i, { late: !i.archived, extra: i.archived ? '' : `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` })).join('')}</div></section>` : ''}
-    <section class="sec"><h2>Rendez-vous</h2>
-      ${rdv.length ? rdv.map(rdvHTML).join('') : '<div class="empty">Aucun rendez-vous aujourd’hui</div>'}</section>
-    <section class="sec"><div class="sec-h"><h2>Tâches du jour</h2></div>
-      <div class="sortlist" data-sort="today" data-family="jour" data-empty="Rien de prévu aujourd’hui">${today.map((i) => cardHTML(i)).join('')}</div></section>
   </main>`;
 }
 
@@ -715,13 +750,13 @@ function formFromItem(it) {
   const day = itemDay(it);
   return {
     title: it.title, type: it.type || 'Tâche', domain: it.domain || '',
-    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null
+    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null, case: it.case || null
   };
 }
 function defaultsForAdd(extra = {}) {
   const t = todayKey();
   const v = S.view;
-  const base = { title: '', type: 'Tâche', domain: '', day: t, time: '', parent: '', projState: 'À lancer', duration: null };
+  const base = { title: '', type: 'Tâche', domain: '', day: t, time: '', parent: '', projState: 'À lancer', duration: null, case: null };
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
   if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
@@ -774,6 +809,7 @@ function formSheetHTML() {
       </div>
     </div>
     ${f.type === 'Tâche' || f.type === 'Agenda' ? `<div class="field"><span>Durée</span><div class="pills">${[30, 60, 90, 120, 150, 180, 240, 300, 480].map((v) => `<button class="pill" type="button" data-a="fset" data-k="duration" data-v="${v}" aria-pressed="${f.duration === v}">${fmtDuration(v)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="duration" data-v="" aria-pressed="${!f.duration}">Aucune</button></div></div>` : ''}
+    ${f.type === 'Tâche' ? `<div class="field"><span>Case du jour</span><div class="pills">${CASES.map((c) => `<button class="pill" type="button" data-a="fset" data-k="case" data-v="${c.n}" aria-pressed="${f.case === c.n}">${c.n} · ${esc(c.label)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="case" data-v="" aria-pressed="${!f.case}">Aucune</button></div></div>` : ''}
     ${f.type === 'Projet'
       ? `<div class="field"><span>État du projet</span><div class="pills">${pills(['À lancer', 'En cours', 'En attente'], 'projState', f.projState)}</div></div>`
       : `<div class="field"><label for="f-parent">Projet</label><select id="f-parent" data-f="parent"><option value="">Aucun projet</option>${projOptions}</select></div>`}
@@ -915,6 +951,7 @@ async function submitForm() {
     if (f.type === 'Projet') input.projState = f.projState;
     else if (f.parent) input.parent = f.parent;
     if (f.duration) input.duration = f.duration;
+    if (f.type === 'Tâche' && f.case) input.case = f.case;
     try {
       await create(input);
       closeSheet();
@@ -945,6 +982,7 @@ async function submitForm() {
   if (f.type === 'Projet' && f.projState !== o.projState) patch.projState = f.projState;
   if (f.type !== 'Projet' && f.parent !== o.parent) patch.parent = f.parent || null;
   if (f.duration !== o.duration) patch.duration = f.duration || null;
+  if (f.case !== o.case) patch.case = f.case || null;
   if (!Object.keys(patch).length) { closeSheet(); return; }
   closeSheet();
   try { await update(it.id, patch); toast('Enregistré'); } catch { /* message déjà affiché */ }
@@ -983,9 +1021,27 @@ function render() {
   S.lastView = S.view;
   app.classList.toggle('no-anim', !fresh);
   keep(app, () => { app.innerHTML = v() + tabbar(); });
+  animateRing();
   if (S.view === 'semaine') setupWeek(keepScrollX);
   if (S.sheet && ['project', 'plan', 'settings'].includes(S.sheet.kind)) renderSheet();
   bindDnd();
+}
+
+// Le vert de l'anneau glisse de l'ancienne valeur à la nouvelle.
+function animateRing() {
+  const fg = document.querySelector('#app .ring-fg');
+  if (!fg) return;
+  const len = Number(fg.dataset.len);
+  const from = typeof S.ringLen === 'number' ? S.ringLen : len;
+  S.ringLen = len;
+  if (from === len) return;
+  const rest = (RING_C + 10).toFixed(1);
+  fg.removeAttribute('opacity');
+  fg.style.transition = 'none';
+  fg.setAttribute('stroke-dasharray', `${from} ${rest}`);
+  fg.getBoundingClientRect();
+  fg.style.transition = '';
+  requestAnimationFrame(() => fg.setAttribute('stroke-dasharray', `${len} ${rest}`));
 }
 
 function setupWeek(scrollX) {
@@ -1220,6 +1276,10 @@ function dropChanges(p) {
     } else if (p.toG === 'todo') {
       add(it.id, { date: null });
       text = 'Rangé dans « À planifier »';
+    } else if (kind === 'case') {
+      const n = Number(val) || null;
+      add(it.id, { case: n });
+      text = n ? 'Rangée en case ' + n + ' · ' + CASES[n - 1].label : 'Retirée des cases';
     } else if (kind === 'ideas') {
       add(it.id, { type: val === 'biz' ? 'Idée business' : 'Idée' });
       text = val === 'biz' ? 'Rangée dans Idées business' : 'Rangée dans Autres idées';
@@ -1405,7 +1465,7 @@ document.addEventListener('click', (e) => {
       if (!f) return;
       const k = el.dataset.k;
       const v = el.dataset.v;
-      if (k === 'duration') {
+      if (k === 'duration' || k === 'case') {
         f[k] = v ? Number(v) : null;
       } else {
         f[k] = k === 'domain' && f.domain === v ? '' : v;
@@ -1522,8 +1582,12 @@ setInterval(() => {
   if (document.visibilityState === 'visible' && !S.sheet && !S.dragging) load(true);
 }, 120000);
 // Le jour change à minuit : on redessine.
+// À 21 h, les tâches faites s'effacent de « Ta journée » : on redessine aussi.
 let lastDay = todayKey();
-setInterval(() => { if (todayKey() !== lastDay) { lastDay = todayKey(); render(); } }, 60000);
+let lastEvening = isEvening();
+setInterval(() => {
+  if (todayKey() !== lastDay || isEvening() !== lastEvening) { lastDay = todayKey(); lastEvening = isEvening(); render(); }
+}, 60000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

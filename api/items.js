@@ -50,7 +50,8 @@ export default async function handler(req, res) {
         ...(body.domain ? { domain: body.domain } : {}),
         ...(body.date ? { date: body.date } : {}),
         ...(body.parent ? { parent: body.parent } : {}),
-        ...(body.type === 'Projet' ? { projState: body.projState || 'À lancer' } : {})
+        ...(body.type === 'Projet' ? { projState: body.projState || 'À lancer' } : {}),
+        ...(body.case ? { case: body.case } : {})
       };
       const created = await notion('pages', 'POST', {
         parent: { type: 'data_source_id', data_source_id: dataSource },

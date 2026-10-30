@@ -17,12 +17,15 @@ export const P = {
   parent: 'Projet parent',
   linked: 'Éléments liés',
   order: 'Ordre', // position dans les listes de l'appli (nombre)
-  duration: 'Durée (min)' // durée estimée en minutes
+  duration: 'Durée (min)', // durée estimée en minutes
+  case: 'Case' // case du jour (1 à 4) dans le bloc « Ta journée »
 };
 
 export const TYPES = ['Tâche', 'À trier', 'Agenda', 'Projet', 'Idée business', 'Idée'];
 export const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 export const PROJ_STATES = ['À lancer', 'En cours', 'En attente'];
+// Cases du jour : le chiffre en tête sert de numéro (1 à 4).
+export const CASES = ['1 Tout de suite', '2 Important pas pressé', '3 Vite fait', '4 Peut attendre'];
 
 export function config() {
   return {
@@ -135,6 +138,8 @@ export function notionErrorMessage(e) {
 // ---------- Traduction fiche Notion <-> objet simple ----------
 const plain = (rich) => (rich || []).map((t) => t.plain_text || '').join('');
 
+const caseNum = (name) => { const n = parseInt(String(name || ''), 10); return n >= 1 && n <= 4 ? n : null; };
+
 export function toItem(page) {
   const p = page.properties || {};
   const date = p[P.date] && p[P.date].date;
@@ -152,6 +157,7 @@ export function toItem(page) {
     linked: rel(P.linked),
     order: (p[P.order] && typeof p[P.order].number === 'number') ? p[P.order].number : null,
     duration: (p[P.duration] && typeof p[P.duration].number === 'number') ? p[P.duration].number : null,
+    case: caseNum(p[P.case] && p[P.case].select && p[P.case].select.name),
     created: page.created_time,
     edited: page.last_edited_time
   };
@@ -199,11 +205,16 @@ export function toProperties(input) {
     if (n !== null && (!Number.isFinite(n) || n < 0)) throw Object.assign(new Error('Durée invalide.'), { status: 400 });
     props[P.duration] = { number: n === null ? null : n };
   }
+  if ('case' in input) {
+    const n = input.case;
+    if (n !== null && !CASES[n - 1]) throw Object.assign(new Error('Case inconnue.'), { status: 400 });
+    props[P.case] = { select: n === null ? null : { name: CASES[n - 1] } };
+  }
   return props;
 }
 
 // ---------- Modifier une fiche (avec contrôle : uniquement la base du QG) ----------
-export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration'];
+export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case'];
 const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
 
 export async function patchItem(id, body) {
