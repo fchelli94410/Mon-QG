@@ -518,6 +518,20 @@ function micHTML() {
   </section>`;
 }
 
+// Le soir (à partir de 21 h), carte « Faire mon bilan » : ouvre l'assistant, qui pose 3 questions.
+// Elle disparaît une fois le bilan fait avec Claude (ligne d'activité « Bilan fait avec Franck » du jour).
+function bilanCardHTML() {
+  const h = new Date().getHours();
+  if (h < 21) return '';
+  const t = todayKey();
+  const fait = (Array.isArray(H().activite) ? H().activite : []).some((a) => a && /bilan fait avec franck/i.test(a.texte || '') && a.quand && keyOf(new Date(a.quand)) === t);
+  if (fait) return '';
+  return `<section class="bilan-card" aria-label="Bilan du soir">
+    <div><strong>C’est l’heure de ton bilan</strong><span>3 questions, 3 minutes. Dis « bilan » à ton assistant.</span></div>
+    <button class="btn-blue" type="button" data-a="voice">Faire mon bilan</button>
+  </section>`;
+}
+
 function daySectionHTML(D) {
   const card = (i) => cardHTML(i, {
     late: D.lateIds.has(i.id) && !i.archived,
@@ -683,6 +697,7 @@ function viewJour() {
     ${nextPassHTML()}
     ${banner()}
     ${micHTML()}
+    ${bilanCardHTML()}
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${goalHTML()}
     ${activityHTML()}

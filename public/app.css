@@ -724,3 +724,11 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 
 .btn-done { gap: 6px; }
 .btn-done svg { width: 14px; height: 14px; }
+
+/* carte du bilan du soir */
+.bilan-card { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 20px; background: #F1E8FC; border: 2px solid #A35BEA; }
+.bilan-card div { display: flex; flex-direction: column; gap: 2px; }
+.bilan-card strong { font-size: 17px; color: #4B1F7A; }
+.bilan-card span { font-size: 14px; font-weight: 600; color: #6B3FA0; }
+:root[data-theme="dark"] .bilan-card { background: #2A1D3A; }
+:root[data-theme="dark"] .bilan-card strong, :root[data-theme="dark"] .bilan-card span { color: #E5D2FB; }
