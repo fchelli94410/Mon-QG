@@ -527,6 +527,38 @@ function micHTML() {
   </section>`;
 }
 
+/* ---------- Ton coach : une casquette d'expert + ta question, ouvert dans le projet Claude « QG » ---------- */
+const COACH_HATS = [
+  { k: 'auto', label: 'Il choisit', say: 'prends la casquette la plus adaptée' },
+  { k: 'vie', label: 'Coach de vie', say: 'casquette coach de vie' },
+  { k: 'affaire', label: 'Juger une affaire', say: 'casquette investisseur : aide-moi à juger cette affaire, pose-moi tes questions une à une' },
+  { k: 'finances', label: 'Finances & immo', say: 'casquette finances et immobilier (cadre français)' },
+  { k: 'vente', label: 'Vente & négo', say: 'casquette vente et négociation' },
+  { k: 'expression', label: 'Expression', say: 'casquette expression et charisme' },
+  { k: 'organisation', label: 'Organisation', say: 'casquette méthodes de travail' }
+];
+function coachHTML() {
+  const cur = S.coachHat || 'auto';
+  return `<section class="coach block" aria-labelledby="coach-title">
+    <div class="block-h"><div class="block-t"><span class="coach-ico" aria-hidden="true">🧭</span><h2 id="coach-title">Ton coach</h2></div><span class="block-sub">Une question ? Il met la bonne casquette.</span></div>
+    <div class="coach-hats" role="group" aria-label="Casquette du coach">${COACH_HATS.map((h) => `<button class="pill" type="button" data-a="coachhat" data-v="${h.k}" aria-pressed="${cur === h.k}">${esc(h.label)}</button>`).join('')}</div>
+    <form id="coach-form" class="coach-form" autocomplete="off">
+      <label class="sr" for="coach-q">Ta question au coach</label>
+      <input id="coach-q" data-keep="coach" type="text" placeholder="${cur === 'affaire' ? 'Ex. : on me propose de reprendre un restaurant à Arles…' : 'Écris ou dicte ta question…'}" value="${esc(S.coachText || '')}">
+      <button class="btn-blue" type="submit">Demander</button>
+    </form>
+  </section>`;
+}
+function askCoach(text) {
+  const hat = COACH_HATS.find((h) => h.k === (S.coachHat || 'auto')) || COACH_HATS[0];
+  const t = String(text || '').trim();
+  const msg = `Coach (${hat.say}) : ${t || 'je veux faire le point avec toi.'}`;
+  try { if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {}); } catch { /* rien */ }
+  S.coachText = '';
+  openVoice();
+  setTimeout(() => toast('Ta question est copiée : colle-la dans Claude (Ctrl+V ou appui long)'), 900);
+}
+
 // Le soir (à partir de 21 h), carte « Faire mon bilan » : ouvre l'assistant, qui pose 3 questions.
 // Elle disparaît une fois le bilan fait avec Claude (ligne d'activité « Bilan fait avec Franck » du jour).
 function bilanCardHTML() {
@@ -707,6 +739,7 @@ function viewJour() {
     ${nextPassHTML()}
     ${banner()}
     ${micHTML()}
+    ${coachHTML()}
     ${bilanCardHTML()}
     <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
     ${goalHTML()}
@@ -1719,6 +1752,7 @@ document.addEventListener('click', (e) => {
     }
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
+    case 'coachhat': { const q = document.getElementById('coach-q'); if (q) S.coachText = q.value; S.coachHat = el.dataset.v; render(); break; }
     case 'allact': S.allActivity = !S.allActivity; render(); break;
     case 'maildone': {
       // le mail disparaît tout de suite ; Notion suit (Statut « Traité ») ; « Annuler » le remet
@@ -1938,6 +1972,11 @@ document.addEventListener('submit', async (e) => {
     const p = byId(form.dataset.id);
     input.value = '';
     try { await create({ title, type: 'Tâche', parent: p.id, domain: p.domain || undefined }); toast('Tâche ajoutée au projet'); } catch (er) { input.value = title; if (er.message !== 'login') toast('Pas enregistré : ' + er.message, { err: true }); }
+    return;
+  }
+  if (form.id === 'coach-form') {
+    askCoach(form.querySelector('input').value);
+    form.querySelector('input').value = '';
     return;
   }
   if (form.id === 'write-form') {
