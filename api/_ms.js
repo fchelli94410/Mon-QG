@@ -6,8 +6,8 @@ import crypto from 'node:crypto';
 
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
-// À la connexion, on demande aussi la lecture des mails (pour que la voix puisse les lire).
-export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.Read offline_access';
+// À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.Read Files.Read.All offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
@@ -262,4 +262,63 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
     piece_jointe: !!m.hasAttachments,
     apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 300)
   }));
+}
+
+
+// ---------- Documents OneDrive (lecture seule, pour la voix) ----------
+// Même principe que les mails : si le droit manque (connexion d'avant le 01/11 après-midi), { reconnect: true }.
+export async function getFilesToken(refreshToken) {
+  const c = msConfig();
+  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
+  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Files.Read.All offline_access' });
+  try {
+    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
+    const data = await r.json().catch(() => ({}));
+    if (data.access_token) return { accessToken: data.access_token };
+    return data.error ? { reconnect: true } : null;
+  } catch { return null; }
+}
+
+const TEXT_EXT = /\.(md|txt|csv|tsv|json|html?|xml|log)$/i;
+const fmtDay = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric' });
+
+// Cherche dans OneDrive (nom ET contenu des fichiers) : nom, dossier, date, extrait du passage trouvé.
+export async function searchDocs(accessToken, recherche, top = 8) {
+  const r = await fetch('https://graph.microsoft.com/v1.0/search/query', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests: [{ entityTypes: ['driveItem'], query: { queryString: String(recherche).slice(0, 200) }, from: 0, size: Math.min(15, Math.max(1, top)) }] })
+  });
+  if (r.status === 401 || r.status === 403) return { reconnect: true };
+  if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+  const d = await r.json();
+  const hits = (((d.value || [])[0] || {}).hitsContainers || []).flatMap((h) => h.hits || []);
+  return {
+    documents: hits.map((h) => {
+      const it = h.resource || {};
+      const path = decodeURIComponent(((it.parentReference || {}).path || '').replace(/^.*root:/, '')) || '/';
+      return {
+        id: it.id && (it.parentReference || {}).driveId ? `${it.parentReference.driveId}!${it.id}` : it.id,
+        nom: it.name, dossier: path,
+        modifie: it.lastModifiedDateTime ? fmtDay.format(new Date(it.lastModifiedDateTime)) : '',
+        extrait: String(h.summary || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').slice(0, 400),
+        lisible_en_entier: TEXT_EXT.test(it.name || '')
+      };
+    })
+  };
+}
+
+// Lit un document texte (md, txt, csv…) en entier (début seulement si très long).
+export async function readDoc(accessToken, id) {
+  const [driveId, itemId] = String(id).includes('!') && String(id).split('!').length >= 2 ? [String(id).split('!')[0], String(id).split('!').slice(1).join('!')] : [null, String(id)];
+  const base = driveId ? `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}` : `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(itemId)}`;
+  const meta = await fetch(base + '?$select=name,size,webUrl', { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (meta.status === 401 || meta.status === 403) return { reconnect: true };
+  if (!meta.ok) throw new Error('Document introuvable (' + meta.status + ')');
+  const m = await meta.json();
+  if (!TEXT_EXT.test(m.name || '')) return { nom: m.name, texte: null, note: "Ce type de document (Word, PDF, Excel…) ne se lit pas en entier par la voix : utilise l'extrait de la recherche, ou dis à Franck que Claude peut le lire en détail." };
+  const r = await fetch(base + '/content', { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!r.ok) throw new Error('Lecture impossible (' + r.status + ')');
+  const t = await r.text();
+  return { nom: m.name, texte: t.slice(0, 12000), coupe: t.length > 12000 };
 }

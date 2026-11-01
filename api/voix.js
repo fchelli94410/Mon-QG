@@ -4,8 +4,8 @@
 // POST {action:'memoriser', lignes}  -> résumé de la conversation écrit dans le Journal (mémoire de la voix).
 // Protégé par le mot de passe de l'appli. La clé Google (GEMINI_API_KEY) ne quitte jamais le serveur.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
-import { TOOLS } from './mcp.js';
-import { readMsCookies, getMailToken, getInboxMails } from './_ms.js';
+import { TOOLS, parisDate } from './mcp.js';
+import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
 import { memoireVoix, noterConversation } from './_memoire.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
@@ -54,6 +54,60 @@ async function searchTool(a) {
   } finally { clearTimeout(timer); }
 }
 
+// Agenda Outlook : lire et ajouter des rendez-vous (jamais d'invités : une invitation part toute seule, c'est un envoi).
+const AGENDA_TOOLS = [
+  { name: 'mon_agenda', description: "Rendez-vous de l'agenda Outlook de Franck sur une période (par défaut : aujourd'hui et les 6 jours suivants). Pour savoir s'il est libre avant de placer un rendez-vous.", parameters: { type: 'OBJECT', properties: { du: { type: 'STRING', description: 'AAAA-MM-JJ' }, au: { type: 'STRING', description: 'AAAA-MM-JJ (inclus)' } } } },
+  { name: 'ajouter_rdv_outlook', description: "Crée un rendez-vous dans l'agenda Outlook de Franck (sans invité). Heure de Paris. Avant de créer, répète-lui en une phrase le titre, le jour et l'heure ; crée seulement après son accord.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, debut: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM (heure de Paris), ou AAAA-MM-JJ pour toute la journée.' }, fin: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM ; par défaut 1 h après le début.' }, lieu: { type: 'STRING' } }, required: ['titre', 'debut'] } }
+];
+// Documents OneDrive (second cerveau) : chercher (nom + contenu) puis lire un document texte.
+const DOC_TOOLS = [
+  { name: 'mes_documents', description: "Cherche dans les documents OneDrive de Franck (son second cerveau : contrats, factures, notes, dossiers de ses biens et sociétés). Cherche dans les noms ET le contenu ; renvoie nom, dossier, date et un extrait. Cite le nom du document quand tu réponds.", parameters: { type: 'OBJECT', properties: { recherche: { type: 'STRING', description: 'Mots-clés précis (nom, sujet, bien, société, année).' } }, required: ['recherche'] } },
+  { name: 'lire_document', description: "Lit en entier un document texte trouvé avec mes_documents (lisible_en_entier = true : notes .md, .txt, .csv). Donne son id.", parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'] } }
+];
+
+const RECONNECT = "Il faut reconnecter Outlook une fois pour me donner ce droit : Réglages, puis « Reconnecter Outlook », et accepte. Dis-le à Franck simplement.";
+const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+async function agendaTool(req, res, name, a) {
+  const ck = readMsCookies(req);
+  if (!ck.refresh && !ck.access) return { error: "Outlook n'est pas connecté sur cet appareil. " + RECONNECT };
+  if (name === 'mon_agenda') {
+    const du = /^\d{4}-\d{2}-\d{2}$/.test(a.du || '') ? a.du : dayParis(new Date());
+    let au = /^\d{4}-\d{2}-\d{2}$/.test(a.au || '') ? a.au : null;
+    if (!au) { const d = new Date(du + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 6); au = d.toISOString().slice(0, 10); }
+    const fin = new Date(au + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() + 1);
+    const r = await getMsEventsAuto(ck.access, ck.refresh, parisDate(du + 'T00:00'), parisDate(fin.toISOString().slice(0, 10) + 'T00:00'));
+    if (r.tokens) saveMsCookies(res, r.tokens);
+    if (r.expired) return { error: RECONNECT };
+    if (r.error) return { error: 'Outlook : ' + r.error };
+    const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    return { result: { du, au, rendez_vous: r.events.map((e) => ({ titre: e.title, debut: String(e.date.start).length <= 10 ? e.date.start + ' (journée)' : fmt.format(new Date(e.date.start)), fin: e.date.end && String(e.date.end).length > 10 ? fmt.format(new Date(e.date.end)) : null })) } };
+  }
+  // ajouter_rdv_outlook
+  const titre = String(a.titre || '').trim().slice(0, 300);
+  if (!titre) return { error: 'Il faut un titre.' };
+  const start = parisDate(a.debut);
+  const ev = { title: a.lieu ? `${titre} — ${String(a.lieu).slice(0, 120)}` : titre, start, end: a.fin ? parisDate(a.fin) : null, invites: [] };
+  let r = ck.access ? await createMsEvent(ck.access, ev) : { expired: true };
+  if (r.expired && ck.refresh) {
+    const t = await getMsToken(ck.refresh);
+    if (t && !t.invalid) { saveMsCookies(res, t); r = await createMsEvent(t.accessToken, ev); }
+  }
+  if (r.expired || r.forbidden) return { error: RECONNECT };
+  if (r.error) return { error: 'Outlook : ' + r.error };
+  return { result: { cree: true, titre: ev.title, debut: start, fin: ev.end } };
+}
+
+async function docTool(req, name, a) {
+  const ck = readMsCookies(req);
+  const t = await getFilesToken(ck.refresh);
+  if (!t) return { error: 'OneDrive ne répond pas pour le moment.' };
+  if (t.reconnect) return { error: RECONNECT };
+  const r = name === 'mes_documents' ? await searchDocs(t.accessToken, a.recherche || '') : await readDoc(t.accessToken, a.id || '');
+  if (r.reconnect) return { error: RECONNECT };
+  return { result: r };
+}
+
 const SCREEN_TOOLS = [
   { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
   { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
@@ -87,7 +141,7 @@ function instructions(memoire) {
     "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
     "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
     "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
-    "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour répondre à un mail, préparer un brouillon, l'agenda Outlook ou les documents, dis-lui que Claude s'en occupe dans l'appli Claude.",
+    "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour l'agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités : s'il veut inviter quelqu'un, dis que Claude prépare l'invitation). Pour ses documents (contrats, factures, notes, dossiers), mes_documents puis lire_document ; cite le nom du document. Pour répondre à un mail ou préparer un brouillon, dis-lui que Claude s'en occupe dans l'appli Claude.",
     "Après une action, confirme en une phrase.",
     "Tu as de la mémoire : ce qui suit vient de ses notes et de vos conversations précédentes. Sers-t'en naturellement (reprends là où vous en étiez, rappelle-toi ses priorités, fais des liens), sans lui réciter et sans dire « d'après mes notes ». Ne dis jamais que tu oublies tout. Ce qu'il te dit maintenant passe avant.",
     memoire || ''
@@ -131,7 +185,7 @@ export default async function handler(req, res) {
         voice: VOICE_NAME,
         memoire: mem.sources,
         instructions: instructions(mem.texte),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([MAIL_TOOL, SEARCH_TOOL], SCREEN_TOOLS)
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
       });
     }
     if (body.action === 'memoriser') {
@@ -140,6 +194,14 @@ export default async function handler(req, res) {
     }
     if (body.action === 'outil' && SEARCH_NAMES.includes(body.name)) {
       return send(res, 200, await searchTool(body.args || {}));
+    }
+    if (body.action === 'outil' && AGENDA_TOOLS.some((t) => t.name === body.name)) {
+      try { return send(res, 200, await agendaTool(req, res, body.name, body.args || {})); }
+      catch (e) { return send(res, 200, { error: 'Agenda : ' + e.message }); }
+    }
+    if (body.action === 'outil' && DOC_TOOLS.some((t) => t.name === body.name)) {
+      try { return send(res, 200, await docTool(req, body.name, body.args || {})); }
+      catch (e) { return send(res, 200, { error: 'OneDrive : ' + e.message }); }
     }
     if (body.action === 'outil' && body.name === 'mes_mails') {
       try { return send(res, 200, await mailTool(req, body.args || {})); }
