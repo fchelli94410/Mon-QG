@@ -929,11 +929,11 @@ function activityList() {
   });
   return out.sort((a, b) => b.at - a.at || b.heure.localeCompare(a.heure));
 }
-function activityHTML() {
+function activityHTML(full) {
   const list = activityList();
-  const shown = S.allActivity ? list : list.slice(0, 3);
+  const shown = S.allActivity || full ? list : list.slice(0, 3);
   return `<section class="block" aria-labelledby="act-title">
-    <div class="block-h"><h2 id="act-title">Activité du jour</h2>${list.length > 3 ? `<button class="btn-soft" type="button" data-a="allact">${S.allActivity ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : ''}</div>
+    <div class="block-h"><h2 id="act-title">Activité du jour</h2>${list.length > 3 && !full ? `<button class="btn-soft" type="button" data-a="allact">${S.allActivity ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : ''}</div>
     ${shown.length ? `<ul class="acts">${shown.map((a) => `<li class="act ${a.who}"><b>${esc(a.heure)}</b><i aria-hidden="true"></i><span>${esc(a.texte)}</span><em>${a.who === 'claude' ? 'Claude' : 'Mon QG'}</em></li>`).join('')}</ul>`
       : '<div class="empty-card">Rien encore aujourd’hui. Les passages de Claude et tes actions s’afficheront ici.</div>'}
   </section>`;
@@ -967,12 +967,12 @@ function whenText(ms) {
   const day = k === t ? 'aujourd’hui' : k === addDays(t, -1) ? 'hier' : k === addDays(t, 1) ? 'demain' : fmt(k, { weekday: 'short', day: 'numeric' });
   return `${day} ${hm(d)}`;
 }
-function routinesHTML() {
+function routinesHTML(full) {
   const list = routineList();
   const label = { ok: 'A marché', ko: 'A raté', late: 'En retard' };
-  const shown = S.allRoutines ? list : list.slice(0, 3);
+  const shown = S.allRoutines || full ? list : list.slice(0, 3);
   return `<section class="block" aria-labelledby="rout-title">
-    <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2>${list.length > 3 ? `<button class="btn-soft" type="button" data-a="allrout">${S.allRoutines ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : '<span class="block-sub">Les tâches planifiées de Claude</span>'}</div>
+    <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2>${list.length > 3 && !full ? `<button class="btn-soft" type="button" data-a="allrout">${S.allRoutines ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : '<span class="block-sub">Les tâches planifiées de Claude</span>'}</div>
     ${list.length ? `<ul class="routs">${shown.map((x) => `<li class="rout ${x.state}">
       <i aria-hidden="true"></i>
       <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${isNaN(x.last) && x.state !== 'late' ? 'Pas encore lancée' : `${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}`}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
@@ -1026,22 +1026,34 @@ function viewJour() {
 }
 
 // « Plus » : tout ce qui n'a pas besoin d'être sous les yeux en permanence.
+// « Plus » : une grille de 4 tuiles ; une tuile ouvre son sujet seul, en plein écran (S.plusSub), avec un retour.
+function plusTiles() {
+  const mails = mailsTodo();
+  const o = H().objectif || {};
+  const acts = activityList().length;
+  const rout = routineList();
+  const ko = rout.filter((x) => x.state === 'ko' || x.state === 'late').length;
+  return [
+    { k: 'mails', ic: ICON.mail, t: 'Mails', sub: mails ? `${mails} à valider` : 'rien à valider', warn: mails > 0 },
+    { k: 'objectif', ic: ICON.flag, t: 'Objectif', sub: o.titre ? `étape ${Number(o.etape) || 1} sur ${(Array.isArray(o.etapes) && o.etapes.length) || 4}` : 'aucun en cours' },
+    { k: 'activite', ic: ICON.sync, t: 'Activité du jour', sub: acts ? `${acts} aujourd’hui` : 'rien encore' },
+    { k: 'auto', ic: ICON.gear, t: 'Tâches automatiques', sub: ko ? `${ko} a raté` : rout.length ? 'tout va bien' : 'aucune', warn: ko > 0 }
+  ];
+}
 function viewPlus() {
-  const D = dayData();
+  const sub = S.plusSub;
+  const T = plusTiles().find((x) => x.k === sub);
+  if (T) {
+    const body = sub === 'mails' ? mailsHTML() : sub === 'objectif' ? (goalHTML() || '<div class="empty-card">Aucun objectif en cours. Dis au gros micro « nouvel objectif » pour en lancer un.</div>')
+      : sub === 'activite' ? activityHTML(true) : routinesHTML(true);
+    return `<main class="screen home plus">
+      <header class="home-h"><div class="hdr-txt"><button class="plus-back" type="button" data-a="plussub" data-v="">${ICON.back} Plus</button><h1>${esc(T.t)}</h1></div><div class="home-side">${settingsBtn()}</div></header>
+      <div class="plus-one">${body}</div>
+    </main>`;
+  }
   return `<main class="screen home plus">
     <header class="home-h"><div class="hdr-txt"><span class="eyebrow">Mon QG</span><h1>Plus</h1></div><div class="home-side">${settingsBtn()}</div></header>
-    <div class="home-grid">
-      <div class="home-a">
-        <div class="o2">${mailsHTML()}</div>
-        <div class="o3">${relancesHTML()}</div>
-      </div>
-      <div class="home-b">
-        <div class="o4">${goalHTML()}</div>
-        <div class="o5">${projectsHomeHTML()}</div>
-        <div class="o6">${activityHTML()}</div>
-        <div class="o7">${routinesHTML()}</div>
-      </div>
-    </div>
+    <div class="plus-grid">${plusTiles().map((x) => `<button class="plus-tile ${x.warn ? 'warn' : ''}" type="button" data-a="plussub" data-v="${x.k}"><span class="plus-ic">${x.ic}</span><strong>${esc(x.t)}</strong><small>${esc(x.sub)}</small></button>`).join('')}</div>
   </main>`;
 }
 
@@ -2227,7 +2239,7 @@ document.addEventListener('click', (e) => {
   const a = el.dataset.a;
   const id = el.dataset.id;
   switch (a) {
-    case 'tab': setView(el.dataset.v); break;
+    case 'tab': if (el.dataset.v === 'plus') S.plusSub = null; setView(el.dataset.v); break;
     case 'voice': openVoice(); break;
     case 'vxnom': try { localStorage.setItem('qg_vx_nom', el.dataset.v); } catch { /* rien */ } renderSheet(); toast('Voix : ' + el.dataset.v); break;
     case 'vxdebit': try { localStorage.setItem('qg_vx_debit', el.dataset.v); } catch { /* rien */ } renderSheet(); toast(el.dataset.v === 'naturel' ? 'Débit : rapide naturel' : 'Débit : accéléré'); break;
@@ -2378,7 +2390,10 @@ document.addEventListener('click', (e) => {
     case 'pfilter': S.projFilter = el.dataset.v; render(); break;
     case 'proj': openProject(id); break;
     case 'back': setView(S.prevView && S.prevView !== 'projet' ? S.prevView : 'projets'); break;
+    case 'plussub': S.plusSub = el.dataset.v || null; render(); window.scrollTo(0, 0); break;
     case 'goto': {
+      if (el.dataset.target === 'rel-title') { setView('relances'); break; }
+      if (el.dataset.target === 'mails-title') { S.plusSub = 'mails'; setView('plus'); break; }
       if (!document.getElementById(el.dataset.target) && S.view !== 'plus') setView('plus');
       const t = document.getElementById(el.dataset.target);
       if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }

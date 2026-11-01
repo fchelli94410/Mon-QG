@@ -982,3 +982,18 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .tl-prog { display: flex; align-items: center; gap: 12px; }
 .tl-prog .pbar-lg { flex: 1; }
 .tl-prog span { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+/* ---------- Plus : grille de tuiles, un sujet à la fois ---------- */
+.plus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.plus-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 132px; padding: 18px; border: 0; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); color: var(--text); text-align: left; }
+.plus-tile strong { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.plus-tile small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.plus-tile.warn small { color: var(--late); }
+.plus-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--card-2); color: var(--accent); margin-bottom: 6px; }
+.plus-ic svg { width: 22px; height: 22px; }
+.plus-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 6px 0; color: var(--accent); font: inherit; font-size: 15px; font-weight: 800; }
+.plus-back svg { width: 18px; height: 18px; }
+.plus-one > * { margin: 0; }
+@media (min-width: 900px) { .plus-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .plus-one { max-width: 760px; } }
+.plus-one .block > .block-h > h2, .plus-one .block-t h2 { display: none; }
+.plus-one .block > .block-h:not(:has(button, a)) { display: none; }
