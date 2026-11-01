@@ -7,7 +7,7 @@ import { TOOLS } from './mcp.js';
 import { readMsCookies, getMailToken, getInboxMails } from './_ms.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
-export const VOICE_NAME = 'Charon'; // voix d'homme, grave et posée
+export const VOICE_NAME = 'Fenrir'; // voix d'homme, énergique et enthousiaste
 
 // Actions jouées dans le navigateur (l'écran de Franck), pas sur le serveur.
 const MAIL_TOOL = { name: 'mes_mails', description: "Lit les mails de Franck dans Outlook (boîte de réception) : expéditeur, sujet, heure, lu ou non, début du texte. Par défaut les 10 derniers ; nonLus pour seulement les non lus ; recherche pour trouver un mail (nom, sujet, mot).", parameters: { type: 'OBJECT', properties: { nonLus: { type: 'BOOLEAN' }, recherche: { type: 'STRING' }, nombre: { type: 'INTEGER' } } } };
@@ -44,7 +44,7 @@ function instructions() {
   return [
     "Tu es l'assistant personnel de Franck, dans son appli Mon QG. Tu parles français, à l'oral.",
     `Nous sommes le ${now} (heure de Paris).`,
-    "Ton de coach : voix posée, rassurante, professionnelle. Parle vite, avec un débit rapide et dynamique, sans pauses ni hésitations.",
+    "Ton de coach sportif : enthousiaste, plein d’énergie, souriant, motivant, mais rassurant. Parle vite, avec un débit rapide et dynamique, une voix vivante et expressive, jamais monotone, sans pauses ni hésitations.",
     'Réponds en 1 à 3 phrases courtes, simples, chaleureuses, sans jargon, sans liste. Une seule question à la fois.',
     "Franck voit son tableau de bord pendant que vous parlez. S'il parle de « ce mail », « cette tâche » ou de ce qu'il voit, appelle ce_que_je_vois. Quand tu parles d'un élément précis, appelle montrer pour le surligner.",
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
