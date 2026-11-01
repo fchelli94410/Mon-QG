@@ -620,9 +620,9 @@ function rdvBlockHTML(D) {
 
 // « Ma journée heure par heure » : rendez-vous (fixes) + tâches calées sur un créneau (taille = durée).
 // Les créneaux libres se touchent pour y placer une tâche ; « Remplir » cale tout seul les tâches
-// dans l'ordre des cases (1 → 4), avec 15 min de battement. Une tâche calée = date avec heure dans Notion.
+// dans l'ordre des cases (1 → 4). Une tâche calée = date avec heure dans Notion.
 const TL_PX = 44; // hauteur d'une heure
-const TL_GAP = 15; // battement entre deux blocs (min)
+const TL_GAP = 0; // pas de battement entre deux blocs (choix de Franck, 02/11)
 const TL_DEF = 30; // durée par défaut d'une tâche sans durée (min)
 const minOfDay = (iso) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
 // Après 20 h, l'agenda montre demain (on prépare sa journée la veille au soir).
@@ -691,7 +691,7 @@ function timelineHTML(D) {
     const now = T.nowMin >= b.a && T.nowMin < b.b;
     const k = b.kind === 'rdv' ? 'rdv' : 'k' + (it.case || 0);
     const ic = b.kind === 'rdv' ? TL_ICON.rdv : (TL_ICON[it.domain] || TL_ICON.autre);
-    rows.push(`<li class="fl-it ${k} ${now ? 'now' : ''}">
+    rows.push(`<li class="fl-it ${k} ${now ? 'now' : ''}"${b.kind === 'task' ? ` data-id="${it.id}"` : ''}>
       <span class="fl-rail" aria-hidden="true"><span class="fl-dot">${ic}</span></span>
       <button class="fl-body" type="button" data-a="edit" data-id="${it.id}"><b>${esc(it.title)}</b><span>${now ? `En cours · encore ${fmtDuration(b.b - T.nowMin)}` : `${hhmm(b.a)} – ${hhmm(b.b)} · ${fmtDuration(b.b - b.a)}`}</span></button>
       ${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${it.id}" aria-label="Retirer de l’horaire : ${esc(it.title)}">×</button>` : ''}
@@ -699,7 +699,7 @@ function timelineHTML(D) {
   });
   free.forEach(gap);
   const st = tlStyle();
-  const body = st === 2 ? tlBar(T) : st === 3 ? tlNow(T) : (rows.length ? `<ul class="fl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>');
+  const body = st === 2 ? tlBar(T) : st === 3 ? tlNow(T) : (rows.length ? `<ul class="fl" data-sort="tl" data-family="tl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>');
   return `<section class="block tl" aria-labelledby="tl-title">
     <div class="block-h"><h2 id="tl-title">${T.tomorrow ? 'Demain' : 'Ma journée'}</h2>${T.loose.length && T.free.length ? `<button class="btn-soft" type="button" data-a="fillday">Remplir ${T.tomorrow ? 'demain' : 'ma journée'}</button>` : ''}</div>
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
@@ -710,7 +710,7 @@ function timelineHTML(D) {
 // Style de l'agenda choisi (1 fil, 2 barre, 3 maintenant / ensuite), gardé sur l'appareil.
 function tlStyle() { try { return Number(localStorage.getItem('qg_tlstyle')) || 1; } catch { return 1; } }
 const tlColor = (b) => (b.kind === 'rdv' ? 'rdv' : 'k' + (b.it.case || 0));
-const tlLine = (b, T) => `<li class="tl-li ${tlColor(b)}"><i aria-hidden="true"></i><button type="button" data-a="edit" data-id="${b.it.id}"><b>${hhmm(b.a)}</b><span>${esc(b.it.title)}</span><em>${fmtDuration(b.b - b.a)}</em></button>${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${b.it.id}" aria-label="Retirer de l’horaire : ${esc(b.it.title)}">×</button>` : ''}</li>`;
+const tlLine = (b, T) => `<li class="tl-li ${tlColor(b)}"${b.kind === 'task' ? ` data-id="${b.it.id}"` : ''}><i aria-hidden="true"></i><button type="button" data-a="edit" data-id="${b.it.id}"><b>${hhmm(b.a)}</b><span>${esc(b.it.title)}</span><em>${fmtDuration(b.b - b.a)}</em></button>${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${b.it.id}" aria-label="Retirer de l’horaire : ${esc(b.it.title)}">×</button>` : ''}</li>`;
 const tlFreeLine = (f, T) => `<li class="tl-li libre"><i aria-hidden="true"></i><button type="button" data-drop-slot="${f.a}" data-a="slot" data-m="${f.a}" data-end="${f.b}"><b>${hhmm(f.a)}</b><span>${fmtDuration(f.b - f.a)} libre${T.loose.length ? ' · <u>placer une tâche</u>' : ''}</span></button></li>`;
 function tlMerged(T) {
   const out = [];
@@ -729,7 +729,7 @@ function tlBar(T) {
   for (let k = T.startH; k <= T.endH; k += 4) ticks.push(`<span style="left:${pc(k * 60)}%">${k} h</span>`);
   const items = tlMerged(T).map((x) => (x.b ? tlLine(x.b, T) : tlFreeLine(x.f, T))).join('');
   return `<div class="tlb" aria-hidden="true">${segs}${nowM}</div><div class="tlb-ticks">${ticks.join('')}</div>
-    ${items ? `<ul class="tl-ul">${items}</ul>` : '<p class="empty-line">Rien de prévu</p>'}`;
+    ${items ? `<ul class="tl-ul" data-sort="tl" data-family="tl">${items}</ul>` : '<p class="empty-line">Rien de prévu</p>'}`;
 }
 // Style 3 : ce que tu fais maintenant (gros), puis ce qui vient ensuite.
 function tlNow(T) {
@@ -748,9 +748,35 @@ function tlNow(T) {
   }
   const shownId = cur ? cur.it.id : null;
   const next = all.filter((x) => (x.b ? x.b.it.id !== shownId && x.b.b > Math.max(T.nowMin, 0) : x.f !== curFree)).slice(0, 4);
-  return `${card}${next.length ? `<p class="tln-h">Ensuite</p><ul class="tl-ul">${next.map((x) => (x.b ? tlLine(x.b, T) : tlFreeLine(x.f, T))).join('')}</ul>` : ''}`;
+  return `${card}${next.length ? `<p class="tln-h">Ensuite</p><ul class="tl-ul" data-sort="tl" data-family="tl">${next.map((x) => (x.b ? tlLine(x.b, T) : tlFreeLine(x.f, T))).join('')}</ul>` : ''}`;
 }
 
+// Glisser une tâche dans « Ma journée » : elle prend la place juste après l'élément au-dessus d'elle,
+// puis les tâches suivantes se décalent si besoin (selon leur durée, sans battement) ;
+// les rendez-vous ne bougent jamais : une tâche qui tomberait dessus passe juste après.
+function tlReflow(ids, movedId) {
+  const T = tlData(dayData());
+  const tasks = new Map(T.blocks.filter((b) => b.kind === 'task').map((b) => [b.it.id, b]));
+  const rdvs = T.blocks.filter((b) => b.kind === 'rdv');
+  const order = ids.filter((id) => tasks.has(id));
+  const k = order.indexOf(movedId);
+  if (k < 0) return [];
+  const floor = Math.max(T.startH * 60, T.nowMin < 0 ? 0 : Math.ceil(T.nowMin / 15) * 15);
+  const prev = k > 0 ? tasks.get(order[k - 1]) : null;
+  const next = order[k + 1] ? tasks.get(order[k + 1]) : null;
+  let cursor = prev ? prev.b + TL_GAP : Math.max(floor, Math.min(next ? next.a : floor, tasks.get(movedId).a));
+  const fit = (a, len) => { let x = a; for (let guard = 0; guard < 20; guard++) { const hit = rdvs.find((r) => x < r.b + TL_GAP && r.a < x + len + TL_GAP); if (!hit) return x; x = hit.b + TL_GAP; } return x; };
+  const changes = [];
+  for (let i = k; i < order.length; i++) {
+    const b = tasks.get(order[i]);
+    const len = b.b - b.a;
+    let a = i === k ? cursor : Math.max(b.a, cursor);
+    a = fit(a, len);
+    if (a !== b.a) changes.push({ id: b.it.id, patch: slotPatch(b.it, a) });
+    cursor = a + len + TL_GAP;
+  }
+  return changes;
+}
 // Cale une tâche à une heure du jour (minutes depuis minuit).
 function slotPatch(it, m) {
   const d = parseKey(tlDay());
@@ -1970,7 +1996,7 @@ function bindDnd() {
   // Ma journée : un temps libre accepte une carte des 4 cases → la tâche est calée à cette heure
   document.querySelectorAll('#app [data-drop-slot]').forEach((el) => {
     DND.entities.push(new K.Droppable({
-      id: 'slot:' + el.dataset.dropSlot, element: el, accept: ['cases'], collisionPriority: 4,
+      id: 'slot:' + el.dataset.dropSlot, element: el, accept: ['cases', 'tl'], collisionPriority: 4,
       data: { group: 'slot:' + el.dataset.dropSlot, family: 'cases', kind: 'slot', m: Number(el.dataset.dropSlot) }, collisionDetector: K.pointerIntersection
     }, m));
   });
@@ -2119,7 +2145,10 @@ function finishDrop() {
   const p = DND.pending;
   DND.pending = null;
   if (DND.overlay) DND.overlay.replaceChildren();
-  if (p && p.slot != null) {
+  if (p && p.toG === 'tl' && p.fromG === 'tl') {
+    const ch = tlReflow(p.ids, p.id);
+    if (ch.length) updateMany(ch, ch.length > 1 ? `Déplacé · ${ch.length - 1} tâche${ch.length > 2 ? 's' : ''} décalée${ch.length > 2 ? 's' : ''}` : 'Déplacé'); else render();
+  } else if (p && p.slot != null) {
     const it = byId(p.id);
     if (it) update(p.id, slotPatch(it, p.slot)).then(() => toast('Calé à ' + hhmm(p.slot))).catch(() => {});
     else render();
