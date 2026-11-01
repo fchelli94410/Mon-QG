@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
+import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -14,7 +15,9 @@ const sel = (p) => (p && p.select && p.select.name) || '';
 const num = (p) => (p && typeof p.number === 'number' ? p.number : null);
 const CASE_NAMES = { 1: 'Tout de suite', 2: 'Important pas pressé', 3: 'Vite fait', 4: 'Peut attendre' };
 
+// Accès : jeton de connexion (bouton « Connecter » de Claude, voir _oauth.js) ou clé dans l'adresse.
 function keyOk(req) {
+  if (bearerOk(req)) return true;
   const want = (process.env.MCP_KEY || '').trim();
   if (want.length < 20) return false;
   const url = new URL(req.url, 'http://x');
@@ -424,7 +427,9 @@ async function handle(msg) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!keyOk(req)) { res.statusCode = 401; return res.end('Clé manquante ou incorrecte.'); }
+  const op = new URL(req.url, 'http://x').searchParams.get('op');
+  if (op) return oauth(req, res, op);
+  if (!keyOk(req)) { res.statusCode = 401; res.setHeader('WWW-Authenticate', WWW_AUTH); return res.end('Clé manquante ou incorrecte.'); }
   if (req.method !== 'POST') { res.statusCode = 405; res.setHeader('Allow', 'POST'); return res.end(); }
   if (!config().token) { res.statusCode = 500; return res.end('NOTION_TOKEN manquant sur Vercel.'); }
   const body = await readBody(req);
