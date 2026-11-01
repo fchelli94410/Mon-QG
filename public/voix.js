@@ -186,8 +186,86 @@ function showTool(args) {
 }
 const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
 
+// ---------- Claude au fil de l'eau ----------
+// La voix (Gemini) ne fait que lire : dès que Claude a écrit une phrase, on la lui envoie à lire mot pour mot,
+// pendant que Claude continue d'écrire la suite. Premier mot entendu en quelques secondes au lieu d'attendre la fin.
+const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
+function claudeFlux(question) {
+  if (!S) return;
+  const st = { buf: '', parts: [], done: false, sent: 0, err: null };
+  S.claude = st;
+  setState('reflechit', 'Claude réfléchit…');
+  // Découpe : la 1re phrase seule (pour parler vite), ensuite par paquets de 2 phrases.
+  // Une phrase n'est finie que si la ponctuation est suivie d'un espace (évite de couper « 3.200 »).
+  const cut = (final) => {
+    for (;;) {
+      const want = st.sent === 0 ? 1 : 2;
+      const re = final ? /[^.!?…]*[.!?…]+["»)]?(?:\s+|$)/g : /[^.!?…]*[.!?…]+["»)]?\s+/g;
+      let m, n = 0, end = 0;
+      while (n < want && (m = re.exec(st.buf)) && m[0]) { n++; end = re.lastIndex; }
+      if (n < want) {
+        if (final && st.buf.trim()) { st.parts.push(st.buf.trim()); st.buf = ''; st.sent++; }
+        return;
+      }
+      const chunk = st.buf.slice(0, end).trim();
+      st.buf = st.buf.slice(end);
+      if (chunk) { st.parts.push(chunk); st.sent++; }
+    }
+  };
+  const pump = () => {
+    if (!S || S.claude !== st) return;
+    if (S.busy || !S.ws || S.ws.readyState !== 1) return;
+    const next = st.parts.shift();
+    if (next) {
+      S.busy = true;
+      S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + next }] }], turnComplete: true } }));
+      return;
+    }
+    if (st.done) {
+      S.claude = null;
+      if (st.err) {
+        S.busy = true;
+        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: st.sent ? "Dis seulement : « Claude a été coupé, repose-moi la question si besoin. »" : "Claude n'est pas joignable (PC éteint ou trop long). Dis-le en une phrase, puis réponds toi-même à la question en précisant que ce n'est pas Claude : " + question }] }], turnComplete: true } }));
+      }
+    }
+  };
+  st.pump = pump;
+  (async () => {
+    try {
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
+      if (!r.ok || !r.body) throw new Error('injoignable');
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let line = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        line += dec.decode(value, { stream: true });
+        let k;
+        while ((k = line.indexOf('\n')) >= 0) {
+          const l = line.slice(0, k); line = line.slice(k + 1);
+          let m; try { m = JSON.parse(l); } catch { continue; }
+          if (m.t) { st.buf += m.t; cut(false); pump(); }
+          if (m.erreur) st.err = m.erreur;
+        }
+      }
+    } catch (e) { st.err = e.message || 'injoignable'; }
+    cut(true);
+    st.done = true;
+    pump();
+  })();
+}
+
 async function runTools(calls) {
-  setState('reflechit', calls.some((c) => c.name === 'demander_a_claude') ? 'Claude réfléchit…' : 'Je regarde…');
+  // Claude : réponse immédiate à la voix, puis lecture au fil de l'eau (voir claudeFlux).
+  const viaClaude = calls.filter((c) => c.name === 'demander_a_claude');
+  if (viaClaude.length) {
+    if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: viaClaude.map((c) => ({ id: c.id, name: c.name, response: { result: { statut: "Claude est en train de répondre. Ne dis RIEN maintenant : sa réponse va t'arriver morceau par morceau, et tu la liras mot pour mot." } } })) } }));
+    claudeFlux(String((viaClaude[0].args || {}).question || ''));
+    calls = calls.filter((c) => c.name !== 'demander_a_claude');
+    if (!calls.length) return;
+  }
+  setState('reflechit', 'Je regarde…');
   const responses = await Promise.all(calls.map(async (fc) => {
     let response;
     if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
@@ -217,13 +295,21 @@ function onMessage(raw) {
   if (m.toolCall && m.toolCall.functionCalls) { runTools(m.toolCall.functionCalls); return; }
   const sc = m.serverContent;
   if (!sc) return;
-  if (sc.interrupted) { stopPlayback(); setState('ecoute', 'Je t’écoute…'); }
+  if (sc.modelTurn) S.busy = true;
+  if (sc.interrupted) {
+    stopPlayback(); setState('ecoute', 'Je t’écoute…');
+    if (S.claude) { S.claude.parts = []; S.claude.pump = null; S.claude = null; } // Franck a coupé la parole : on arrête de lire Claude
+  }
   if (sc.inputTranscription && sc.inputTranscription.text) addLine('moi', sc.inputTranscription.text);
   if (sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
   if (sc.modelTurn && sc.modelTurn.parts) {
     for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) play(unb64(p.inlineData.data));
   }
-  if (sc.turnComplete) closeLine();
+  if (sc.turnComplete) {
+    closeLine();
+    S.busy = false;
+    if (S.claude && S.claude.pump) S.claude.pump();
+  }
 }
 
 // Fin de conversation : le serveur en fait un petit résumé dans le Journal (la voix s'en souviendra la prochaine fois).

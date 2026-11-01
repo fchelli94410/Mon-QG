@@ -1,6 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
-import { startVoice } from './voix.js?v=60';
+import { startVoice } from './voix.js?v=61';
 
 /* =========================================================
    1. Réglages et petites aides

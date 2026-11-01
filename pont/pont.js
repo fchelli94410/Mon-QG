@@ -28,7 +28,7 @@ const CONSIGNES = [
   "Tu es Claude. Tu réponds à Franck à travers la voix de son appli Mon QG : ta réponse sera lue à voix haute par une autre voix.",
   "Français parlé, simple, chaleureux, sans jargon. Pas de markdown, pas de liste, pas de titre, pas de lien, pas d'emoji, pas de tableau.",
   "Va droit au but : 2 à 5 phrases courtes. Plus long seulement si la question l'exige vraiment.",
-  "VITESSE D'ABORD : Franck attend ta réponse à l'oral. Réponds directement avec ce que tu sais. N'utilise un outil que si la réponse en dépend vraiment (info du jour, prix, horaire, ou donnée personnelle de Franck : ses tâches, ses mails, ses documents). Dans ce cas, UNE seule recherche, la plus ciblée possible, jamais plusieurs à la suite. Ne cherche pas à vérifier ce que tu sais déjà bien.",
+  "VITESSE D'ABORD : Franck attend ta réponse à l'oral. Réponds directement avec ce que tu sais. N'utilise un outil que si la réponse en dépend vraiment (info du jour, prix, horaire, ou donnée personnelle de Franck : ses tâches, ses mails, ses documents). Dans ce cas, UNE seule recherche, la plus ciblée possible, jamais plusieurs à la suite. Ne cherche pas à vérifier ce que tu sais déjà bien, mais si un délai, un prix, une règle ou un chiffre précis compte vraiment, vérifie-le. Avant d'utiliser un outil, dis d'abord en une phrase courte ce que tu vas vérifier (ta phrase est lue tout de suite à Franck pendant que tu cherches).",
   "Règles : ne supprime rien, n'envoie jamais de mail ni d'invitation (brouillon Outlook seulement), ne paie rien, ne change aucun réglage.",
   "Pour une info financière ou juridique : donne les faits utiles et précise en quelques mots que tu n'es ni conseiller financier ni juriste.",
   "Si tu n'es pas sûr, dis-le en une phrase."
@@ -52,7 +52,8 @@ let C = null; // session Claude en cours
 let queue = Promise.resolve();
 
 function startClaude() {
-  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+    '--settings', '{"alwaysThinkingEnabled":false}',
     '--append-system-prompt', CONSIGNES,
     '--allowedTools', ALLOWED.join(','), '--disallowedTools', DENIED.join(',')];
   const p = spawn('claude.exe', args, { cwd: DIR, windowsHide: true });
@@ -63,6 +64,13 @@ function startClaude() {
     while ((k = s.buf.indexOf('\n')) >= 0) {
       const line = s.buf.slice(0, k); s.buf = s.buf.slice(k + 1);
       let m; try { m = JSON.parse(line); } catch { continue; }
+      if (m.type === 'stream_event' && m.event && m.event.type === 'content_block_delta' && m.event.delta && m.event.delta.text && s.waiting && s.waiting.onText) {
+        try { s.waiting.onText(m.event.delta.text); } catch { /* rien */ }
+      }
+      if (m.type === 'stream_event' && m.event && m.event.type === 'content_block_start' && s.waiting && s.waiting.onText && s.waiting.sawText) {
+        // nouveau bloc de texte après un outil : on sépare par un espace
+        try { s.waiting.onText(' '); } catch { /* rien */ }
+      }
       if (m.type === 'assistant' && m.message && Array.isArray(m.message.content)) {
         for (const c of m.message.content) if (c.type === 'tool_use') log('  outil utilisé :', c.name, JSON.stringify(c.input || {}).slice(0, 120));
       }
@@ -83,9 +91,9 @@ function startClaude() {
   return s;
 }
 
-function sendTurn(s, text, ms) {
+function sendTurn(s, text, ms, onText) {
   return new Promise((resolve, reject) => {
-    s.waiting = { resolve, reject };
+    s.waiting = { resolve, reject, onText: onText ? (t) => { s.waiting && (s.waiting.sawText = true); onText(t); } : null };
     s.turns++;
     s.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
     setTimeout(() => { if (s.waiting && s.waiting.resolve === resolve) { s.waiting = null; reject(new Error('trop long')); } }, ms);
@@ -93,11 +101,11 @@ function sendTurn(s, text, ms) {
 }
 
 // Une question à la fois. Nouvelle session après 3 h ou 40 questions (garde Claude rapide).
-function ask(question) {
+function ask(question, onText) {
   const run = async () => {
     if (C && (Date.now() - C.started > 3 * 3600e3 || C.turns > 40)) { try { C.p.stdin.end(); C.p.kill(); } catch { /* rien */ } C = null; }
     if (!C) C = startClaude();
-    return sendTurn(C, question, 58000);
+    return sendTurn(C, question, 58000, onText);
   };
   const r = queue.then(run, run);
   queue = r.catch(() => {});
@@ -112,7 +120,8 @@ const server = http.createServer((req, res) => {
   const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
   if (req.headers['x-pont-key'] !== KEY) return out(401, { error: 'clé' });
   if (req.method === 'GET' && req.url === '/sante') return out(200, { ok: true, session: !!C });
-  if (req.method !== 'POST' || req.url !== '/ask') return out(404, { error: 'introuvable' });
+  if (req.method !== 'POST' || (req.url !== '/ask' && req.url !== '/flux')) return out(404, { error: 'introuvable' });
+  const flux = req.url === '/flux';
   let body = '';
   req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
   req.on('end', async () => {
@@ -120,6 +129,20 @@ const server = http.createServer((req, res) => {
     try { q = String(JSON.parse(body).question || '').trim(); } catch { /* rien */ }
     if (!q) return out(400, { error: 'question vide' });
     const t0 = Date.now();
+    if (flux) {
+      // Réponse au fil de l'eau : une ligne JSON par morceau de texte, puis {fin:true}.
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
+      let first = 0;
+      try {
+        await ask(q, (t) => { if (!first) first = Date.now() - t0; res.write(JSON.stringify({ t }) + '\n'); });
+        log(`flux OK : 1er mot ${first} ms, fin ${Date.now() - t0} ms`);
+        res.end(JSON.stringify({ fin: true, ms: Date.now() - t0 }) + '\n');
+      } catch (e) {
+        log('flux raté :', e.message);
+        res.end(JSON.stringify({ erreur: e.message }) + '\n');
+      }
+      return;
+    }
     try {
       const reponse = await ask(q);
       log(`question OK en ${Date.now() - t0} ms`);

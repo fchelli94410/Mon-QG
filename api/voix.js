@@ -138,7 +138,7 @@ async function pontEnregistrer(url) {
   await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
   PONT = { at: Date.now(), url, seen: Date.now() };
 }
-const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck, qui tourne sur son PC avec ses outils (Internet, Notion, Outlook, OneDrive) et sa mémoire. À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Réponse en 2 à 30 secondes ; lis-la ensuite fidèlement.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck, qui tourne sur son PC avec ses outils (Internet, Notion, Outlook, OneDrive) et sa mémoire. À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’'appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
 
 async function claudeTool(a) {
   const q = String(a.question || '').trim().slice(0, 4000);
@@ -253,6 +253,27 @@ export default async function handler(req, res) {
     if (body.action === 'memoriser') {
       try { return send(res, 200, await noterConversation(body.lignes)); }
       catch (e) { console.warn('voix : résumé non noté', e.message); return send(res, 200, { ok: false, message: e.message }); }
+    }
+    if (body.action === 'claude_flux') {
+      // Relais au fil de l'eau : Claude (PC) -> navigateur, morceau par morceau.
+      const q = String(body.question || '').trim().slice(0, 4000);
+      let p; try { p = await pontUrl(); } catch { p = { url: null }; }
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      if (!q || !p.url || Date.now() - p.seen > 15 * 60000) { res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 58000);
+      try {
+        const r = await fetch(p.url + '/flux', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
+        if (!r.ok || !r.body) { PONT.at = 0; res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
+        res.statusCode = 200;
+        const reader = r.body.getReader();
+        for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
+        return res.end();
+      } catch (e) {
+        PONT.at = 0;
+        return res.end(JSON.stringify({ erreur: e.name === 'AbortError' ? 'trop long' : 'injoignable' }) + '\n');
+      } finally { clearTimeout(timer); }
     }
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
       return send(res, 200, await claudeTool(body.args || {}));
