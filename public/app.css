@@ -225,6 +225,7 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 .home-h h1 { grid-area: 2 / 1; font-size: 28px; }
 .home-h .phone-only { grid-area: 2 / 2; }
 .home-h .icon-btn { grid-area: 1 / 2; justify-self: end; width: 40px; height: 40px; }
+.home-h .qadd-btn { margin-right: 48px; }
 .home-side { display: flex; align-items: center; gap: 8px; flex: none; }
 @media (max-width: 380px) { .home-h h1 { font-size: 25px; } .streak { font-size: 13px; padding: 0 10px; } }
 .logo { display: flex; width: 40px; height: 40px; border-radius: 12px; background: #17181C; align-items: center; justify-content: center; flex: none; }
@@ -1027,3 +1028,10 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
   .sidenav .side-sub.warn .tab-ic { color: #c2410c; }
   .plus .plus-back, .more-btn { display: none; }
 }
+
+/* Menu « + » (téléphone) */
+.quick-list { display: grid; gap: 8px; margin-top: 8px; }
+.quick-pick { display: grid; gap: 2px; text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line, #ddd); background: var(--card, #fff); color: inherit; font: inherit; cursor: pointer; }
+.quick-pick:first-child { border-color: var(--accent); }
+.quick-pick small { opacity: .65; }
+@media (min-width: 1000px) { .qadd-btn, .tasks-add { display: none; } }

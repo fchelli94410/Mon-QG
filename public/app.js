@@ -7,7 +7,7 @@ import { startVoice } from './voix.js?v=75';
    ========================================================= */
 const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 const DOM_COLOR = { Professionnel: 'var(--dot-pro)', Immobilier: 'var(--dot-immo)', Personnel: 'var(--dot-perso)', Formation: 'var(--dot-form)' };
-const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée business', 'Idée', 'À trier'];
+const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée', 'À trier'];
 const PROJ_STATES = ['En cours', 'À lancer', 'En attente'];
 const STATE_COLOR = { 'En cours': 'var(--dot-pro)', 'À lancer': 'var(--dot-none)', 'En attente': 'var(--dot-immo)' };
 // Les 4 cases du bloc « Ta journée » (colonne Notion « Case »).
@@ -432,7 +432,7 @@ function syncBtn() {
   return `<button class="icon-btn sm" type="button" data-a="sync" aria-label="Actualiser">${S.syncing ? ICON.sync.replace('<svg', '<svg class="spin"') : ICON.sync}</button>`;
 }
 function settingsBtn() {
-  return `<button class="icon-btn" type="button" data-a="settings" aria-label="Réglages">${ICON.gear}</button>`;
+  return `<button class="icon-btn qadd-btn" type="button" data-a="quickadd" aria-label="Ajouter">${ICON.plusSm}</button><button class="icon-btn" type="button" data-a="settings" aria-label="Réglages">${ICON.gear}</button>`;
 }
 function banner() {
   if (!S.error) return '';
@@ -818,6 +818,16 @@ function fillDay() {
   });
   if (!changes.length) { toast('Plus de créneau libre'); return; }
   updateMany(changes, `${changes.length} tâche${changes.length > 1 ? 's' : ''} calée${changes.length > 1 ? 's' : ''}${left ? ` · ${left} ne rentre${left > 1 ? 'nt' : ''} pas` : ''}`);
+}
+// Menu « + » (téléphone) : choisir quoi ajouter. « À trier » en premier pour noter vite sans réfléchir.
+const QUICK = [['À trier', 'Note rapide', 'Je classerai plus tard'], ['Tâche', 'Tâche', 'Une chose à faire'], ['Agenda', 'Rendez-vous', 'Avec une date et une heure'], ['Habitude', 'Habitude', 'À refaire chaque jour ou chaque semaine'], ['Idée', 'Idée', 'Pour ta boîte à idées']];
+function quickSheetHTML() {
+  return `<div class="backdrop" data-a="close"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter">
+    <span class="grip" aria-hidden="true"></span><button class="icon-btn sm sheet-x" type="button" data-a="close" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>Ajouter</h2>
+    <div class="quick-list">${QUICK.map(([t, l, d]) => `<button class="quick-pick" type="button" data-a="add" data-type="${t}"><strong>${l}</strong><small>${d}</small></button>`).join('')}</div>
+  </section>`;
 }
 function slotSheetHTML() {
   const T = tlData(dayData());
@@ -1419,20 +1429,15 @@ function ideaHTML(it) {
   </article>`;
 }
 
+const isIdea = (i) => i.type === 'Idée' || i.type === 'Idée business';
 function viewIdees() {
-  const sort = byOrder(newestFirst);
-  const biz = S.items.filter((i) => i.type === 'Idée business' && active(i)).sort(sort);
-  const other = S.items.filter((i) => i.type === 'Idée' && active(i)).sort(sort);
+  const list = S.items.filter((i) => isIdea(i) && active(i)).sort(byOrder(newestFirst));
   return `<main class="screen">
-    ${tasksHeader(`${biz.length + other.length} idée${biz.length + other.length > 1 ? 's' : ''} en réserve`)}
+    ${tasksHeader(`${list.length} idée${list.length > 1 ? 's' : ''} en réserve`)}
     ${banner()}
-    <section class="zone" data-drop aria-label="Idées business">
-      <div class="zone-h"><h2>Idées business</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée business">${ICON.plusSm} Idée</button></div>
-      <div class="sortlist" data-sort="ideas:biz" data-family="ideas" data-empty="Aucune idée business">${biz.map(ideaHTML).join('')}</div>
-    </section>
-    <section class="zone" data-drop aria-label="Autres idées">
-      <div class="zone-h"><h2>Autres idées</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
-      <div class="sortlist" data-sort="ideas:other" data-family="ideas" data-empty="Cadeaux, sorties, voyages, envies… Rien pour l’instant.">${other.map(ideaHTML).join('')}</div>
+    <section class="zone" data-drop aria-label="Mes idées">
+      <div class="zone-h"><h2>Ma boîte à idées</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
+      <div class="sortlist" data-sort="ideas:all" data-family="ideas" data-empty="Tout ce qui te passe par la tête : business, cadeaux, sorties, envies…">${list.map(ideaHTML).join('')}</div>
     </section>
   </main>`;
 }
@@ -1454,8 +1459,8 @@ function viewATrier() {
       <div class="grid2">
         <button class="big light" type="button" data-a="sort" data-to="Tâche" data-id="${i.id}">Tâche</button>
         <button class="big" type="button" data-a="sort" data-to="Projet" data-id="${i.id}">Projet</button>
-        <button class="big" type="button" data-a="sort" data-to="Idée business" data-id="${i.id}">Idée business</button>
-        <button class="big" type="button" data-a="sort" data-to="Idée" data-id="${i.id}">Autre idée</button>
+        <button class="big" type="button" data-a="sort" data-to="Idée" data-id="${i.id}">Idée</button>
+        <button class="big" type="button" data-a="sort" data-to="Habitude" data-id="${i.id}">Habitude</button>
         <button class="big full" type="button" data-a="sort" data-to="Agenda" data-id="${i.id}">Agenda (choisir date et heure)</button>
       </div>
       <div class="secondary-row"><button class="btn-sm btn-ghost" type="button" data-a="edit" data-id="${i.id}">Modifier</button><button class="btn-sm btn-ghost" type="button" data-a="archive" data-id="${i.id}">Archiver</button></div>` : ''}
@@ -1485,7 +1490,7 @@ function taskChips() {
 }
 function tasksHeader(sub, extra = '') {
   return `<header class="hdr tasks-h"><div class="hdr-txt">${sub ? `<span class="eyebrow">${esc(sub)}</span>` : ''}<h1>Tâches</h1></div>
-    <div class="hdr-btns">${extra}<button class="add-btn" type="button" data-a="add">${ICON.plusSm} Ajouter</button></div></header>
+    <div class="hdr-btns">${extra}<button class="add-btn tasks-add" type="button" data-a="quickadd">${ICON.plusSm} Ajouter</button></div></header>
     ${taskChips()}`;
 }
 function viewTaches() {
@@ -1681,10 +1686,10 @@ function defaultsForAdd(extra = {}) {
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
   if (v === 'projet' && byId(S.projId)) Object.assign(base, { parent: S.projId, domain: byId(S.projId).domain || '', day: '' });
-  if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
+  if (v === 'idees') Object.assign(base, { type: 'Idée', day: '' });
   if (v === 'atrier') Object.assign(base, { type: 'À trier', day: '' });
   if (extra.date) base.day = extra.date;
-  if (extra.type) { base.type = extra.type; if (extra.type.startsWith('Idée')) base.day = ''; }
+  if (extra.type) { base.type = extra.type; if (['Idée', 'À trier', 'Objectif', 'Projet'].includes(extra.type)) base.day = ''; }
   return base;
 }
 
@@ -1830,7 +1835,7 @@ function renderSheet() {
   if (!S.sheet) { root.innerHTML = ''; return; }
   const k = S.sheet.kind;
   keep(root, () => {
-    root.innerHTML = k === 'plan' ? planSheetHTML() : k === 'slot' ? slotSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
+    root.innerHTML = k === 'plan' ? planSheetHTML() : k === 'slot' ? slotSheetHTML() : k === 'quick' ? quickSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
   });
   if (!root.innerHTML.trim()) closeSheet();
   bindDnd();
@@ -2218,8 +2223,8 @@ function dropChanges(p) {
       add(it.id, { case: n });
       text = n ? 'Rangée en case ' + n + ' · ' + CASES[n - 1].label : 'Retirée des cases';
     } else if (kind === 'ideas') {
-      add(it.id, { type: val === 'biz' ? 'Idée business' : 'Idée' });
-      text = val === 'biz' ? 'Rangée dans Idées business' : 'Rangée dans Autres idées';
+      if (it.type !== 'Idée') add(it.id, { type: 'Idée' });
+      text = 'Rangée dans ta boîte à idées';
     }
   }
   orderPatches(p.ids, p.id).forEach((o) => add(o.id, { order: o.order }));
@@ -2298,9 +2303,10 @@ async function sortItem(id, to) {
   }
   const patch = { type: to };
   if (to === 'Projet') patch.projState = it.projState || 'À lancer';
+  if (to === 'Habitude') patch.frequence = it.frequence || 'Chaque jour';
   try {
     await update(id, patch);
-    const where = to === 'Tâche' ? (it.date ? 'tâche' : 'tâche (Plus tard › À planifier)') : to === 'Projet' ? 'projet' : to === 'Idée business' ? 'idée business' : 'idée';
+    const where = to === 'Tâche' ? (it.date ? 'tâche' : 'tâche (Plus tard › À planifier)') : to === 'Projet' ? 'projet' : to === 'Habitude' ? 'habitude' : 'idée';
     toast('Rangé en ' + where, { undo: () => update(id, { type: 'À trier' }).catch(() => {}) });
   } catch { /* déjà signalé */ }
 }
@@ -2411,6 +2417,7 @@ document.addEventListener('click', (e) => {
       }).catch((e) => { if (e.message !== 'login') toast('Pas déconnecté : ' + e.message, { err: true }); });
       break;
     }
+    case 'quickadd': openSheet({ kind: 'quick' }); break;
     case 'add': openSheet({ kind: 'add', form: defaultsForAdd({ date: el.dataset.date, type: el.dataset.type }) }); break;
     case 'edit': {
       if (Date.now() - S.justDragged < 450) return;
