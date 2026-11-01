@@ -161,48 +161,73 @@ function screenTool() {
 // dès que Claude a écrit une phrase, on l'envoie à Gemini à lire mot pour mot, pendant que Claude écrit la suite.
 // Le son de Gemini n'est joué que lorsqu'il lit (S.lecture) : s'il se met à répondre de lui-même, on ne l'entend pas.
 const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
-const ATTENTE = 'Je regarde.';
 const DEICTIQUE = /\b(ce|cet|cette|ces|ici|ecran|vois|voit|celui|celle|celui ci|celle ci)\b/;
 
+// « Je regarde. » enregistré une fois avec la même voix (/je-regarde.pcm) : joué à l'instant où Franck a fini de parler.
+let CLIP = null;
+function loadClip() { if (!CLIP) CLIP = fetch('/je-regarde.pcm?v=1').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); return CLIP; }
+async function playClip() {
+  const buf = await loadClip();
+  if (buf && S) play(buf.slice(0));
+}
+
 // Envoie à Claude ce que Franck vient de dire (une seule fois par prise de parole).
-// intro : la voix dit d'abord « Je regarde. » (sinon c'est déjà fait par la réponse à l'outil).
-function demander(fromGemini, intro) {
+function demander(fromGemini) {
   if (!S || S.asked) return false;
   S.asked = true;
   const heard = S.heard.trim();
   const g = String(fromGemini || '').trim();
   let q = heard || g;
   if (!q) return false;
+  playClip();
   if (heard && g && norm(g) !== norm(heard)) q += ` (la voix a compris : « ${g} »)`;
   if (DEICTIQUE.test(norm(heard || g))) {
     const sc = screenTool();
     q += `\n[Écran de Franck : ${sc.ecran} — ${sc.elements.filter((e) => e.a_l_ecran).slice(0, 10).map((e) => e.texte).join(' | ')}]`;
   }
-  claudeFlux(q, intro);
+  claudeFlux(q);
   return true;
 }
 
-function claudeFlux(question, intro) {
+// Réponse de Claude au fil de l'eau : en direct depuis le pont (passe signé par Mon QG), sinon via /api/voix.
+async function ouvrirFlux(question) {
+  const p = S && S.pont;
+  if (p) {
+    try {
+      const r = await fetch(p.url + '/flux', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pont-passe': p.passe }, body: JSON.stringify({ question }) });
+      if (r.ok && r.body) return r;
+    } catch { /* on passe par Mon QG */ }
+  }
+  const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
+  if (!r.ok || !r.body) throw new Error('injoignable');
+  return r;
+}
+
+function claudeFlux(question) {
   if (!S) return;
-  const st = { buf: '', parts: intro ? [ATTENTE] : [], done: false, sent: 0, err: null };
+  const st = { buf: '', parts: [], done: false, sent: 0, err: null };
   S.claude = st;
   setState('reflechit', 'Je regarde…');
-  // Découpe : la 1re phrase seule (pour parler vite), ensuite par paquets de 2 phrases.
+  // Découpe : la 1re phrase seule (pour parler vite), ensuite tout ce qui est prêt d'un coup
+  // (chaque morceau coûte un temps de démarrage à la voix : moins de morceaux = moins de blancs).
   // Une phrase n'est finie que si la ponctuation est suivie d'un espace (évite de couper « 3.200 »).
+  const take = (end) => {
+    const c = st.buf.slice(0, end).trim();
+    st.buf = st.buf.slice(end);
+    if (!c) return;
+    if (st.sent && st.parts.length) st.parts[st.parts.length - 1] += ' ' + c; else st.parts.push(c);
+    st.sent++;
+  };
   const cut = (final) => {
-    for (;;) {
-      const want = st.sent === 0 ? 1 : 2;
-      const re = final ? /[^.!?…]*[.!?…]+["»)]?(?:\s+|$)/g : /[^.!?…]*[.!?…]+["»)]?\s+/g;
-      let m, n = 0, end = 0;
-      while (n < want && (m = re.exec(st.buf)) && m[0]) { n++; end = re.lastIndex; }
-      if (n < want) {
-        if (final && st.buf.trim()) { st.parts.push(st.buf.trim()); st.buf = ''; st.sent++; }
-        return;
-      }
-      const chunk = st.buf.slice(0, end).trim();
-      st.buf = st.buf.slice(end);
-      if (chunk) { st.parts.push(chunk); st.sent++; }
+    if (!st.sent) {
+      const m = /^[^.!?…]*[.!?…]+["»)]?\s+/.exec(st.buf);
+      if (m) take(m[0].length); else { if (final) take(st.buf.length); return; }
     }
+    if (final) return take(st.buf.length);
+    const re = /[^.!?…]*[.!?…]+["»)]?\s+/g;
+    let m, end = 0;
+    while ((m = re.exec(st.buf)) && m[0]) end = re.lastIndex;
+    if (end) take(end);
   };
   const pump = () => {
     if (!S || S.claude !== st) return;
@@ -226,8 +251,7 @@ function claudeFlux(question, intro) {
   st.pump = pump;
   (async () => {
     try {
-      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
-      if (!r.ok || !r.body) throw new Error('injoignable');
+      const r = await ouvrirFlux(question);
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let line = '';
@@ -250,13 +274,12 @@ function claudeFlux(question, intro) {
   })();
 }
 
-// Gemini transmet la question : on répond tout de suite à l'outil par « Je regarde. » à lire, puis Claude suit.
+// Gemini transmet la question : on lui dit de se taire (« Je regarde. » est déjà joué), Claude suit.
 function runTools(calls) {
   if (!S || !S.ws || S.ws.readyState !== 1) return;
   const c = calls.find((x) => x.name === 'demander_a_claude');
-  const fresh = c ? demander((c.args || {}).question, false) : false;
-  S.lecture = fresh; // ce que Gemini dit juste après = « Je regarde. »
-  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: x === c && fresh ? LIRE + ATTENTE : 'Déjà transmis à Claude. Ne dis rien.' } })) } }));
+  if (c) demander((c.args || {}).question);
+  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' } })) } }));
 }
 
 function onMessage(raw) {
@@ -292,7 +315,7 @@ function onMessage(raw) {
     const lisait = S.lecture;
     S.busy = false; S.lecture = false;
     // Gemini a répondu de lui-même au lieu de transmettre (son coupé) : on pose nous-mêmes la question à Claude.
-    if (!lisait && !S.asked && S.heard.trim()) demander('', true);
+    if (!lisait && !S.asked && S.heard.trim()) demander('');
     if (S.claude && S.claude.pump) S.claude.pump();
   }
 }
@@ -332,6 +355,10 @@ export function startVoice({ onFail, onChange } = {}) {
   Promise.all([micP, tokP]).then(async ([stream, cfg]) => {
     if (!S) { releaseMic(); return; }
     S.stream = stream;
+    S.pont = cfg.pont || null;
+    // réchauffe la connexion au pont pendant que Franck parle (gagne les poignées de main réseau)
+    if (S.pont) fetch(S.pont.url + '/sante', { headers: { 'x-pont-passe': S.pont.passe } }).catch(() => { S && (S.pont = null); });
+    loadClip();
     const url = URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' }));
     await inp.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -349,6 +376,8 @@ export function startVoice({ onFail, onChange } = {}) {
           },
           systemInstruction: { parts: [{ text: cfg.instructions }] },
           tools: [{ functionDeclarations: cfg.tools }],
+          // fin de phrase détectée plus vite (500 ms de silence)
+          realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500 } },
           inputAudioTranscription: {},
           outputAudioTranscription: {}
         }

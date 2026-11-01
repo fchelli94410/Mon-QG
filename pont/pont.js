@@ -5,6 +5,7 @@
 // 3) Quand la voix de Mon QG pose une question, Claude répond ici et la réponse repart vers la voix.
 // Sécurité : clé secrète (cle.txt) exigée à chaque appel ; Claude ne peut rien supprimer, envoyer ni payer.
 const http = require('http');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -143,9 +144,25 @@ function ask(question, onText) {
 function warm() { ask("Réponds seulement : prêt.").then(() => log('Claude prêt')).catch((e) => log('réveil raté :', e.message)); }
 
 // ---------- Petit serveur local ----------
+// L'appli (navigateur de Franck) appelle le pont en direct, sans détour par Vercel, avec un passe
+// signé par Mon QG (« fin.signature », valable 35 min) : la clé du pont ne quitte jamais le serveur.
+function passeOk(t) {
+  const [fin, sig] = String(t || '').split('.');
+  if (!fin || !sig || Number(fin) < Date.now()) return false;
+  const want = crypto.createHmac('sha256', KEY).update('flux.' + fin).digest('hex');
+  return want.length === sig.length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig));
+}
+const ORIGINS = ['https://mon-qg.vercel.app'];
 const server = http.createServer((req, res) => {
+  const origin = req.headers.origin;
+  if (ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-pont-passe');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  }
   const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
-  if (req.headers['x-pont-key'] !== KEY) return out(401, { error: 'clé' });
+  if (req.headers['x-pont-key'] !== KEY && !passeOk(req.headers['x-pont-passe'])) return out(401, { error: 'clé' });
   if (req.method === 'GET' && req.url === '/sante') return out(200, { ok: true, session: !!C });
   if (req.method !== 'POST' || (req.url !== '/ask' && req.url !== '/flux')) return out(404, { error: 'introuvable' });
   const flux = req.url === '/flux';

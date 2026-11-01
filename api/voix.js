@@ -193,6 +193,18 @@ async function relaisClaude(res, question) {
   } finally { clearTimeout(timer); }
 }
 
+// Réglages d'une conversation vocale : jeton Google + adresse du pont et passe signé (35 min) pour que
+// le navigateur parle au pont en direct (un aller-retour de moins qu'en passant par Vercel).
+async function reglagesVoix() {
+  const [token, p] = await Promise.all([makeToken(), pontUrl().catch(() => ({ url: null }))]);
+  let pont = null;
+  if (p.url && Date.now() - p.seen < 15 * 60000 && pontKey().length >= 20) {
+    const fin = Date.now() + 35 * 60000;
+    pont = { url: p.url, passe: fin + '.' + crypto.createHmac('sha256', pontKey()).update('flux.' + fin).digest('hex') };
+  }
+  return { token, model: VOICE_MODEL, voice: VOICE_NAME, instructions: instructions(), tools: [CLAUDE_TOOL], pont };
+}
+
 async function makeToken() {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) throw Object.assign(new Error('GEMINI_API_KEY manquant sur Vercel.'), { code: 500 });
@@ -221,7 +233,7 @@ export default async function handler(req, res) {
     if (!pontKeyOk(req)) return send(res, 401, { error: 'cle' });
     const b = await readBody(req);
     // banc de mesure du PC (pont/banc.js) : mêmes réponses que pour l'appli
-    if (b.action === 'token') return send(res, 200, { token: await makeToken(), model: VOICE_MODEL, voice: VOICE_NAME, instructions: instructions(), tools: [CLAUDE_TOOL] });
+    if (b.action === 'token') return send(res, 200, await reglagesVoix());
     if (b.action === 'claude_flux') return relaisClaude(res, b.question);
     if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
     try { await pontEnregistrer(b.url); return send(res, 200, { ok: true }); }
@@ -233,7 +245,7 @@ export default async function handler(req, res) {
   try {
     if (body.action === 'token') {
       // Un seul outil : tout passe par Claude (il a la mémoire et les outils de Franck sur le PC).
-      return send(res, 200, { token: await makeToken(), model: VOICE_MODEL, voice: VOICE_NAME, instructions: instructions(), tools: [CLAUDE_TOOL] });
+      return send(res, 200, await reglagesVoix());
     }
     if (body.action === 'memoriser') {
       try { return send(res, 200, await noterConversation(body.lignes)); }
