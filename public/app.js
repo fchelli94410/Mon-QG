@@ -572,13 +572,13 @@ function coachData(D) {
   const rank = (i) => i.case || 5;
   const open = D.today.filter(active).sort((a, b) => rank(a) - rank(b) || byOrder(doneLast)(a, b));
   const late = D.late.filter(active);
-  const pri = [...open, ...late].slice(0, 3);
+  const pri = [...open, ...late].sort((a, b) => rank(a) - rank(b)).slice(0, 3);
   const fromBilan = (H().bilan || {}).pour_aujourdhui;
   let msg = fromBilan;
   if (!msg) {
     const urgent = open.find((i) => i.case === 1);
     if (urgent) msg = `Ta vraie urgence aujourd’hui : « ${urgent.title} ». Commence par là.`;
-    else if (late.length) msg = `${late.length} tâche${late.length > 1 ? 's' : ''} en retard à rattraper. Une à la fois.`;
+    else if (late.length) msg = late.length > 3 ? `${late.length} tâches en retard. Commence par ces 3, une à la fois.` : `${late.length} tâche${late.length > 1 ? 's' : ''} en retard à rattraper. Une à la fois.`;
     else if (open.length) msg = `Rien d’urgent aujourd’hui. ${open.length} tâche${open.length > 1 ? 's' : ''} au programme, à ton rythme.`;
     else msg = 'Rien d’urgent aujourd’hui. Profite, ou avance sur un projet.';
   }
