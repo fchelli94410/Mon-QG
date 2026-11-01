@@ -665,34 +665,46 @@ function tlData(D) {
   return { t, tomorrow, blocks, startH, endH, nowMin, free, busy, freeMin, loose, looseMin };
 }
 const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+// Style « fil de la journée » (façon Structured) : une pastille par moment, les trous = « libre ».
+const SV = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const TL_ICON = {
+  rdv: SV('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>'),
+  Immobilier: SV('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>'),
+  Professionnel: SV('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),
+  Formation: SV('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>'),
+  Personnel: SV('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+  autre: SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')
+};
 function timelineHTML(D) {
   const T = tlData(D);
-  const top = (m) => ((m - T.startH * 60) / 60) * TL_PX;
-  const h = (T.endH - T.startH) * TL_PX;
   const over = T.looseMin > T.freeMin;
   const sub = T.loose.length
     ? `${T.loose.length} tâche${T.loose.length > 1 ? 's' : ''} à caler (${fmtDuration(T.looseMin)}) · ${fmtDuration(T.freeMin) || '0 min'} de libre${over ? ' · journée trop chargée' : ''}`
     : T.blocks.length ? 'Tout est calé' : 'Rien de prévu';
-  const hours = [];
-  for (let k = T.startH; k <= T.endH; k++) hours.push(`<div class="tl-h" style="top:${(k - T.startH) * TL_PX}px"><span>${pad(k)}:00</span></div>`);
-  const blocks = T.blocks.map((b) => {
+  const rows = [];
+  const gap = (f) => rows.push(`<li class="fl-gap"><span class="fl-rail" aria-hidden="true"></span><button type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}">${fmtDuration(f.b - f.a)} libre · ${hhmm(f.a)} – ${hhmm(f.b)}${T.loose.length ? ' <b>+ placer</b>' : ''}</button></li>`);
+  const free = [...T.free];
+  const list = [...T.blocks].sort((x, y) => x.a - y.a);
+  list.forEach((b) => {
+    while (free.length && free[0].a <= b.a) gap(free.shift());
     const it = b.it;
-    const c = b.kind === 'rdv' ? (it.domain ? domColor(it.domain) : 'var(--accent)') : '';
-    const left = b.lanes > 1 ? (b.lane ? 'calc(50% + 2px)' : '0') : '0';
-    const w = b.lanes > 1 ? 'calc(50% - 2px)' : '100%';
-    return `<div class="tl-b ${b.kind} ${b.b - b.a < 45 ? 'short' : ''} ${b.kind === 'task' && it.case ? 'k' + it.case : ''}" style="top:${top(b.a)}px;height:${Math.max(26, ((b.b - b.a) / 60) * TL_PX - 3)}px;left:${left};width:${w};${c ? `--c:${c}` : ''}">
-      <button type="button" data-a="edit" data-id="${it.id}"><b>${hhmm(b.a)}${b.b - b.a >= 45 ? ` – ${hhmm(b.b)}` : ''}</b><span>${esc(it.title)}</span></button>
+    const now = T.nowMin >= b.a && T.nowMin < b.b;
+    const k = b.kind === 'rdv' ? 'rdv' : 'k' + (it.case || 0);
+    const ic = b.kind === 'rdv' ? TL_ICON.rdv : (TL_ICON[it.domain] || TL_ICON.autre);
+    rows.push(`<li class="fl-it ${k} ${now ? 'now' : ''}">
+      <span class="fl-rail" aria-hidden="true"><span class="fl-dot">${ic}</span></span>
+      <button class="fl-body" type="button" data-a="edit" data-id="${it.id}"><b>${esc(it.title)}</b><span>${now ? `En cours · encore ${fmtDuration(b.b - T.nowMin)}` : `${hhmm(b.a)} – ${hhmm(b.b)} · ${fmtDuration(b.b - b.a)}`}</span></button>
       ${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${it.id}" aria-label="Retirer de l’horaire : ${esc(it.title)}">×</button>` : ''}
-    </div>`;
-  }).join('');
-  const free = T.free.map((f) => `<button class="tl-free" type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}" style="top:${top(f.a) + 2}px;height:${Math.max(26, ((f.b - f.a) / 60) * TL_PX - 6)}px"><span>+ Libre ${hhmm(f.a)} – ${hhmm(f.b)} · ${fmtDuration(f.b - f.a)}</span></button>`).join('');
-  const nowLine = T.nowMin >= T.startH * 60 && T.nowMin <= T.endH * 60 ? `<div class="tl-now" style="top:${top(T.nowMin)}px" aria-hidden="true"></div>` : '';
+    </li>`);
+  });
+  free.forEach(gap);
   return `<section class="block tl" aria-labelledby="tl-title">
     <div class="block-h"><h2 id="tl-title">${T.tomorrow ? 'Demain' : 'Ma journée'}</h2>${T.loose.length && T.free.length ? `<button class="btn-soft" type="button" data-a="fillday">Remplir ${T.tomorrow ? 'demain' : 'ma journée'}</button>` : ''}</div>
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
-    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${free}${blocks}${nowLine}</div></div>
+    ${rows.length ? `<ul class="fl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>'}
   </section>`;
 }
+
 // Cale une tâche à une heure du jour (minutes depuis minuit).
 function slotPatch(it, m) {
   const d = parseKey(tlDay());

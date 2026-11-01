@@ -920,3 +920,25 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .tl-b.short > button:first-child { flex-direction: row; align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
 .tl-b.short span { -webkit-line-clamp: 1; white-space: nowrap; display: block; }
 .more-btn { display: block; width: 100%; margin-top: 16px; min-height: 52px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); color: var(--accent-text, var(--accent)); font-size: 16px; font-weight: 700; text-align: center; padding: 12px 16px; }
+
+/* ---------- Ma journée : le fil (pastilles) ---------- */
+.fl { list-style: none; margin: 0; padding: 0; }
+.fl li { display: flex; align-items: stretch; gap: 12px; }
+.fl-rail { width: 40px; flex: none; display: flex; flex-direction: column; align-items: center; position: relative; }
+.fl-rail::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--line); }
+.fl li:first-child .fl-rail::before { top: 20px; }
+.fl li:last-child .fl-rail::before { bottom: calc(100% - 20px); }
+.fl-dot { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fc-bg, var(--card-2)); color: var(--fc, var(--muted)); margin: 4px 0; }
+.fl-it.rdv { --fc-bg: #EAF1FE; --fc: #2459C7; }
+.fl-it.k1 { --fc-bg: #FDECEC; --fc: #A52525; } .fl-it.k2 { --fc-bg: #E3F4EC; --fc: #0F6E56; }
+.fl-it.k3 { --fc-bg: #FDF1E4; --fc: #A34A06; } .fl-it.k4 { --fc-bg: #F1F0EC; --fc: #5F636B; }
+:root[data-theme="dark"] .fl-it.rdv { --fc-bg: #16213A; --fc: #8DB9FF; } :root[data-theme="dark"] .fl-it.k1 { --fc-bg: #2A1719; --fc: #FF9C9C; }
+:root[data-theme="dark"] .fl-it.k2 { --fc-bg: #12291F; --fc: #7FD6B0; } :root[data-theme="dark"] .fl-it.k3 { --fc-bg: #2B1F12; --fc: #FFB873; } :root[data-theme="dark"] .fl-it.k4 { --fc-bg: #22262F; --fc: #A2A8B3; }
+.fl-it.now .fl-dot { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--fc); }
+.fl-body { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); text-align: left; padding: 8px 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.fl-body b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.fl-body span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.fl-it.now .fl-body span { color: var(--fc); }
+.fl-it .tl-x { align-self: center; }
+.fl-gap button { margin: 4px 0; border: 1.5px dashed var(--line-strong); border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; padding: 6px 12px; min-height: 36px; text-align: left; }
+.fl-gap button b { color: var(--accent); font-weight: 800; }
