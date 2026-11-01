@@ -1,10 +1,12 @@
 // /api/voix — voix directe dans Mon QG (Gemini Live, offre gratuite de Google).
 // POST {action:'token'}            -> jeton à usage unique (30 min) + réglages de la conversation vocale.
 // POST {action:'outil', name, args} -> exécute une action Mon QG (mêmes actions que le connecteur Claude).
+// POST {action:'memoriser', lignes}  -> résumé de la conversation écrit dans le Journal (mémoire de la voix).
 // Protégé par le mot de passe de l'appli. La clé Google (GEMINI_API_KEY) ne quitte jamais le serveur.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
 import { TOOLS } from './mcp.js';
 import { readMsCookies, getMailToken, getInboxMails } from './_ms.js';
+import { memoireVoix, noterConversation } from './_memoire.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
@@ -39,7 +41,7 @@ function toGemini(schema) {
   return out;
 }
 
-function instructions() {
+function instructions(memoire) {
   const now = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
   return [
     "Tu es l'assistant personnel de Franck, dans son appli Mon QG. Tu parles français, à l'oral.",
@@ -51,7 +53,9 @@ function instructions() {
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
     "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour répondre à un mail, préparer un brouillon, l'agenda Outlook ou les documents, dis-lui que Claude s'en occupe dans l'appli Claude.",
-    "Après une action, confirme en une phrase."
+    "Après une action, confirme en une phrase.",
+    "Tu as de la mémoire : ce qui suit vient de ses notes et de vos conversations précédentes. Sers-t'en naturellement (reprends là où vous en étiez, rappelle-toi ses priorités, fais des liens), sans lui réciter et sans dire « d'après mes notes ». Ne dis jamais que tu oublies tout. Ce qu'il te dit maintenant passe avant.",
+    memoire || ''
   ].join('\n');
 }
 
@@ -83,14 +87,21 @@ export default async function handler(req, res) {
   const body = await readBody(req);
   try {
     if (body.action === 'token') {
-      const token = await makeToken();
+      const t0 = Date.now();
+      const [token, mem] = await Promise.all([makeToken(), memoireVoix(TOOLS)]);
+      console.log('voix : mémoire', mem.texte.length, 'car.', JSON.stringify(mem.sources), (Date.now() - t0) + ' ms');
       return send(res, 200, {
         token,
         model: VOICE_MODEL,
         voice: VOICE_NAME,
-        instructions: instructions(),
+        memoire: mem.sources,
+        instructions: instructions(mem.texte),
         tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([MAIL_TOOL], SCREEN_TOOLS)
       });
+    }
+    if (body.action === 'memoriser') {
+      try { return send(res, 200, await noterConversation(body.lignes)); }
+      catch (e) { console.warn('voix : résumé non noté', e.message); return send(res, 200, { ok: false, message: e.message }); }
     }
     if (body.action === 'outil' && body.name === 'mes_mails') {
       try { return send(res, 200, await mailTool(req, body.args || {})); }

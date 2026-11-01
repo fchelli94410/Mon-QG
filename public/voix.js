@@ -101,8 +101,17 @@ function addLine(who, text) {
   }
   last.textContent += text;
   log.scrollTop = log.scrollHeight;
+  // mémoire : on garde tout le fil de la conversation (pas seulement les 2 lignes affichées)
+  if (S) {
+    const fil = S.fil;
+    const l = fil[fil.length - 1];
+    if (l && l.qui === who && !l.fini) l.texte += text; else fil.push({ qui: who, texte: text });
+  }
 }
-function closeLine() { const last = document.querySelector('#voix .vx-log p:last-child'); if (last) last.dataset.done = '1'; }
+function closeLine() {
+  const last = document.querySelector('#voix .vx-log p:last-child'); if (last) last.dataset.done = '1';
+  if (S && S.fil.length) S.fil[S.fil.length - 1].fini = true;
+}
 
 function stopPlayback() {
   if (!S) return;
@@ -214,6 +223,16 @@ function onMessage(raw) {
   if (sc.turnComplete) closeLine();
 }
 
+// Fin de conversation : le serveur en fait un petit résumé dans le Journal (la voix s'en souviendra la prochaine fois).
+// Envoyé en arrière-plan (keepalive) : Franck ne l'attend pas, même s'il ferme l'appli.
+function memoriser(fil) {
+  const lignes = (fil || []).map((l) => ({ qui: l.qui, texte: String(l.texte || '').trim().slice(0, 600) })).filter((l) => l.texte);
+  if (!lignes.some((l) => l.qui === 'moi')) return;
+  let body = JSON.stringify({ action: 'memoriser', lignes });
+  while (body.length > 60000 && lignes.length > 2) { lignes.shift(); body = JSON.stringify({ action: 'memoriser', lignes }); }
+  try { fetch('/api/voix', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body }).catch(() => {}); } catch { /* rien */ }
+}
+
 export function voiceActive() { return !!S; }
 
 // Démarre la conversation. Doit être appelée directement depuis le geste (appui sur le gros micro).
@@ -227,7 +246,7 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, playing: [], playAt: 0, ready: false, onChange };
+  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [] };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
@@ -288,6 +307,7 @@ export function stopVoice() {
   releaseMic();
   for (const src of s.playing) { try { src.stop(); } catch { /* rien */ } }
   try { s.inp.close(); s.out.close(); } catch { /* rien */ }
+  memoriser(s.fil);
   const el = document.getElementById('voix');
   if (el) el.remove();
   document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null;
