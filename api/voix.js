@@ -138,7 +138,7 @@ async function pontEnregistrer(url) {
   await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
   PONT = { at: Date.now(), url, seen: Date.now() };
 }
-const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Transmet à Claude ce que Franck vient de dire. À appeler à CHAQUE fois que Franck parle, quoi qu'il dise. Claude répond ; sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'Les mots exacts de Franck.' } }, required: ['question'] } };
+const CLAUDE_TOOL = { name: 'demander_a_claude', behavior: 'NON_BLOCKING', description: "Transmet à Claude ce que Franck vient de dire. À appeler à CHAQUE fois que Franck parle, quoi qu'il dise. Claude répond ; sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'Les mots exacts de Franck.' } }, required: ['question'] } };
 
 async function claudeTool(a) {
   const q = String(a.question || '').trim().slice(0, 4000);

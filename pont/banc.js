@@ -53,7 +53,7 @@ function run(file) {
     const pump = () => {
       if (S.busy || ws.readyState !== 1) return;
       const next = S.parts.shift();
-      if (next) { S.busy = true; S.lecture = true; S.reading = next; ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + next }] }], turnComplete: true } })); return; }
+      if (next) { (T.envois = T.envois || []).push((Date.now() - t0) + 'ms:' + next.length + 'car'); S.busy = true; S.lecture = true; S.reading = next; ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + next }] }], turnComplete: true } })); return; }
       if (S.done) { at('fin'); setTimeout(finish, 300); }
     };
     const demander = (g, intro) => {
@@ -62,11 +62,11 @@ function run(file) {
       let buf = '', sent = 0;
       const take = (end) => { const c = buf.slice(0, end).trim(); buf = buf.slice(end); if (!c) return; if (sent && S.parts.length) S.parts[S.parts.length - 1] += ' ' + c; else S.parts.push(c); sent++; };
       const cut = (final) => {
-        if (!sent) { const m = /^[^.!?…]*[.!?…]+["»)]?s+/.exec(buf); if (m) take(m[0].length); else { if (final) take(buf.length); return; } }
+        if (!sent) { const m = /^[^.!?…]*[.!?…]+["»)]?\s+/.exec(buf); if (m) take(m[0].length); else { if (final) take(buf.length); return; } }
         if (final) return take(buf.length);
-        const re = /[^.!?…]*[.!?…]+["»)]?s+/g; let m, end = 0; while ((m = re.exec(buf)) && m[0]) end = re.lastIndex; if (end) take(end);
+        const re = /[^.!?…]*[.!?…]+["»)]?\s+/g; let m, end = 0; while ((m = re.exec(buf)) && m[0]) end = re.lastIndex; if (end) take(end);
       };
-      flux(q, (t) => { at('texte'); S.claudeTxt += t; buf += t; cut(false); pump(); }).catch((e) => { T.erreur = e.message; }).finally(() => { cut(true); S.done = true; pump(); });
+      flux(q, (t) => { at('texte'); (T.morceaux = T.morceaux || []).length < 12 && T.morceaux.push((Date.now() - t0) + ':' + JSON.stringify(t)); S.claudeTxt += t; buf += t; cut(false); pump(); }).catch((e) => { T.erreur = e.message; }).finally(() => { cut(true); S.done = true; pump(); });
       return true;
     };
     ws.onopen = () => ws.send(JSON.stringify({ setup: { model: cfg.model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: { languageCode: 'fr-FR', voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } } }, systemInstruction: { parts: [{ text: cfg.instructions }] }, tools: [{ functionDeclarations: cfg.tools }], realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500 } }, inputAudioTranscription: {}, outputAudioTranscription: {} } }));
@@ -87,7 +87,7 @@ function run(file) {
         at('outil');
         const c = m.toolCall.functionCalls.find((x) => x.name === 'demander_a_claude');
         if (c) demander((c.args || {}).question);
-        ws.send(JSON.stringify({ toolResponse: { functionResponses: m.toolCall.functionCalls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' } })) } }));
+        ws.send(JSON.stringify({ toolResponse: { functionResponses: m.toolCall.functionCalls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' }, scheduling: 'SILENT' })) } }));
         return;
       }
       const sc = m.serverContent; if (!sc) return;

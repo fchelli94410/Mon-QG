@@ -279,7 +279,7 @@ function runTools(calls) {
   if (!S || !S.ws || S.ws.readyState !== 1) return;
   const c = calls.find((x) => x.name === 'demander_a_claude');
   if (c) demander((c.args || {}).question);
-  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' } })) } }));
+  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' }, scheduling: 'SILENT' })) } }));
 }
 
 function onMessage(raw) {
