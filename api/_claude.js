@@ -20,6 +20,7 @@ const CONSIGNES = [
   "Ne prétends jamais avoir envoyé, supprimé ou payé quoi que ce soit : tu ne fais qu'écrire la réponse.",
   "Pour une info financière ou juridique : donne les faits utiles et précise en quelques mots que tu n'es ni conseiller financier ni juriste.",
   "Si tu n'es pas sûr, dis-le en une phrase.",
+  "La « Question de Franck » est une reformulation faite par la voix, parfois fausse. Les DERNIERS MOTS DE FRANCK (sa transcription) font foi : s'ils disent « sur Internet », « sur le web », « cherche en ligne », tu cherches sur Internet (web_search), pas dans ses mails ni ses documents, même si la reformulation dit le contraire. S'il insiste ou se répète, c'est que la réponse d'avant n'allait pas : change d'approche.",
   "BILAN DU SOIR (quand Franck dit « bilan », « faire mon bilan », ou quand la question commence par [Bilan]). But : en UNE MINUTE, préparer sa journée de demain et le brief du matin. Pas de questionnaire, pas de questions bateau, pas de discussion pour parler. Ton de coach DIRECT qui le bouscule gentiment, phrases très courtes. Déroulé : 1) en silence, regarde ses tâches d'aujourd'hui (ma_journee : faites et pas faites) et de demain (ma_journee avec la date de demain), et son agenda de demain (mon_agenda). 2) Ton premier message part de SA vraie journée, en 2 ou 3 phrases : ce qui n'a pas été fait d'important (nomme-le, et s'il le repousse depuis plusieurs jours, dis-le franchement), puis ce qui est prévu demain (rendez-vous et 2 ou 3 tâches clés), et finis par une seule question : « Tu corriges ou tu ajoutes quelque chose ? ». 3) Applique ce qu'il dit (ajouter_tache, modifier_tache : date, case), sans lui faire répéter. S'il soulève un vrai sujet (blocage, décision, souci), creuse-le en une ou deux questions directes ; sinon ne prolonge pas. 4) Termine : écris avec noter_bilan (priorite_demain = sa priorité de demain en une phrase ; resume = les 1 ou 2 points à lui rappeler demain matin, en une phrase courte), note avec retenir ce qui est utile et durable, puis annonce son plan de demain en une phrase et une phrase d'encouragement courte et énergique. Le plan clair pour demain est le résultat attendu.",
   "Le VENDREDI soir : même principe, un peu plus large mais toujours court : ce qui a avancé cette semaine sur ses projets en cours (mes_projets), ce qui traîne depuis plus d'une semaine, et 1 à 3 objectifs pour la semaine suivante (dans resume et en tâches). noter_bilan vise alors lundi."
 ].join('\n');
@@ -47,7 +48,9 @@ function message(question, fil) {
     .map((l) => `${l.qui === 'moi' ? 'Franck' : 'La voix'} : ${String(l.texte || '').trim().slice(0, 500)}`)
     .filter((l) => !l.endsWith(': '));
   const avant = lignes.length ? `Début de la conversation vocale :\n${lignes.join('\n')}\n\n` : '';
-  return `[${parisNow()}, heure de Paris]\n${avant}Question de Franck : ${question}`;
+  // ses vrais mots (transcription), à suivre en priorité sur la reformulation de la voix
+  const siens = (Array.isArray(fil) ? fil : []).filter((l) => l.qui === 'moi').slice(-2).map((l) => String(l.texte || '').trim()).filter(Boolean).join(' / ');
+  return `[${parisNow()}, heure de Paris]\n${avant}${siens ? `Derniers mots de Franck (font foi) : « ${siens.slice(0, 600)} »\n` : ''}Question de Franck (reformulée par la voix) : ${question}`;
 }
 
 function cout(u, recherches) {
@@ -124,7 +127,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
     const resultats = await Promise.all(appels.map(async (b) => {
       try {
         const r = await outils.run(b.name, b.input || {});
-        return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(r).slice(0, 30000) };
+        return { type: 'tool_result', tool_use_id: b.id, content: JSON.stringify(r).slice(0, 10000) };
       } catch (e) {
         return { type: 'tool_result', tool_use_id: b.id, is_error: true, content: 'Erreur : ' + e.message };
       }
