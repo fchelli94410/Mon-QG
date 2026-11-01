@@ -877,8 +877,12 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
   .talk-t strong { font-size: 16px; }
   .talk-t small { font-size: 13px; font-weight: 600; color: #DCE7FD; }
   .home-side { gap: 16px; }
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
   .home-a, .home-b { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  /* les deux colonnes finissent à la même hauteur : le dernier bloc de chaque colonne s'étire */
+  .home-a > div:last-child, .home-b > div:last-child { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .home-a > div:last-child > section, .home-b > div:last-child > section { flex: 1 1 auto; }
+  .home-b .tl .tl-style { margin-top: auto; }
   .block { padding: 22px; gap: 14px; }
   .block h2 { font-size: 20px; }
   .coach-main { padding: 22px 22px 14px; }
