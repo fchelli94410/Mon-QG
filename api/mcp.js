@@ -424,6 +424,8 @@ async function handle(msg) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // diagnostic temporaire (connecteur Claude) : méthode, présence de la clé, agent
+  console.log('mcp :', req.method, req.url.replace(/key=[^&]*/, 'key=***'), 'clé ok=' + keyOk(req), String(req.headers['user-agent'] || '').slice(0, 60));
   if (!keyOk(req)) { res.statusCode = 401; return res.end('Clé manquante ou incorrecte.'); }
   if (req.method !== 'POST') { res.statusCode = 405; res.setHeader('Allow', 'POST'); return res.end(); }
   if (!config().token) { res.statusCode = 500; return res.end('NOTION_TOKEN manquant sur Vercel.'); }
