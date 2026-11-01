@@ -118,6 +118,41 @@ function stopPlayback() {
   for (const src of S.playing) { try { src.stop(); } catch { /* déjà fini */ } }
   S.playing = [];
   S.playAt = 0;
+  if (S.tts) { try { speechSynthesis.cancel(); } catch { /* rien */ } S.muet = false; }
+}
+
+// ---------- Lecture par la voix de l'appareil (iPhone, PC) ----------
+// Démarre aussitôt (pas d'aller-retour vers Google) : environ 1 s de gagnée par réponse.
+// Pendant qu'elle parle, le micro n'est pas envoyé (sinon Gemini l'entendrait) ; appuyer sur la bulle la coupe.
+// Retour à la voix Gemini : localStorage « qg-lecture » = « gemini ».
+const RATE_APPAREIL = 1.15;
+if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } // liste chargée d'avance
+function voixAppareil() {
+  try { if (localStorage.getItem('qg-lecture') === 'gemini') return null; } catch { /* rien */ }
+  if (!('speechSynthesis' in window)) return null;
+  const score = (v) => {
+    const n = v.name.toLowerCase();
+    let s = 0;
+    if (/natural|neural|online/.test(n)) s += 10;
+    if (/henri|thomas|paul|r[ée]my|antoine|nicolas|daniel|jean|claude|g[ée]rard|eloi|denis|vincent|j[ée]r[ôo]me|fabrice|yves/.test(n)) s += 4;
+    if (/enhanced|premium|am[ée]lior/.test(n)) s += 3;
+    if (/^fr[-_]fr/i.test(v.lang)) s += 1;
+    return s;
+  };
+  const fr = speechSynthesis.getVoices().filter((v) => /^fr/i.test(v.lang));
+  if (!fr.length) return null;
+  return fr.sort((a, b) => score(b) - score(a))[0];
+}
+function dire(texte) {
+  const u = new SpeechSynthesisUtterance(texte);
+  u.voice = S.tts; u.lang = S.tts.lang || 'fr-FR'; u.rate = RATE_APPAREIL;
+  u.onstart = () => { if (!S) return; S.muet = true; setState('parle', 'Je te réponds…'); addLine('qg', texte + ' '); };
+  u.onend = u.onerror = () => {
+    if (!S || speechSynthesis.speaking || speechSynthesis.pending) return;
+    S.muet = false; closeLine();
+    if (!S.claude) setState('ecoute', 'Je t’écoute…');
+  };
+  speechSynthesis.speak(u);
 }
 
 function play(buf) {
@@ -231,6 +266,16 @@ function claudeFlux(question) {
   };
   const pump = () => {
     if (!S || S.claude !== st) return;
+    if (S.tts) {
+      // voix de l'appareil : chaque morceau est lu dès qu'il arrive (l'appareil les enchaîne lui-même)
+      while (st.parts.length) dire(st.parts.shift());
+      if (st.done) {
+        S.claude = null;
+        if (typeof S.onChange === 'function') S.onChange();
+        if (st.err) dire(st.sent ? 'Claude a été coupé, repose-moi la question si besoin.' : (st.err === 'trop long' ? 'Claude met trop de temps, repose-moi la question.' : "Claude n'est pas joignable, ton PC est sans doute éteint."));
+      }
+      return;
+    }
     if (S.busy || !S.ws || S.ws.readyState !== 1) return;
     const next = st.parts.shift();
     if (next) {
@@ -343,7 +388,9 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [], heard: '', asked: false, lecture: false };
+  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [], heard: '', asked: false, lecture: false, tts: voixAppareil(), muet: false };
+  // iPhone : la voix de l'appareil doit être « débloquée » pendant l'appui sur le micro
+  if (S.tts) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { S.tts = null; } }
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
@@ -385,7 +432,7 @@ export function startVoice({ onFail, onChange } = {}) {
       const src = inp.createMediaStreamSource(stream);
       const node = new AudioWorkletNode(inp, 'cap', { processorOptions: { rate: inp.sampleRate } });
       node.port.onmessage = (e) => {
-        if (S && S.ready && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }));
+        if (S && S.ready && !S.muet && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }));
       };
       src.connect(node);
       S.node = node; S.src = src;
@@ -409,6 +456,7 @@ export function stopVoice() {
   try { s.src && s.src.disconnect(); } catch { /* rien */ }
   releaseMic();
   for (const src of s.playing) { try { src.stop(); } catch { /* rien */ } }
+  if (s.tts) { try { speechSynthesis.cancel(); } catch { /* rien */ } }
   try { s.inp.close(); s.out.close(); } catch { /* rien */ }
   memoriser(s.fil);
   const el = document.getElementById('voix');
