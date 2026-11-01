@@ -606,7 +606,7 @@ function tilesHTML() {
   const r = relData();
   return `<div class="tiles">
     <button class="tile" type="button" data-a="goto" data-target="mails-title"><b>${mails}</b><strong>Mails importants</strong><small>${mails ? 'à valider aujourd’hui' : 'rien à valider'}</small></button>
-    <button class="tile tile-rel ${r.nb ? '' : 'calm'}" type="button" data-a="goto" data-target="rel-title"><b>${r.nb}</b><strong>Relance${r.nb > 1 ? 's' : ''} due${r.nb > 1 ? 's' : ''}</strong><small>${esc(r.sub)}</small></button>
+    <button class="tile tile-rel ${r.nb ? '' : 'calm'}" type="button" data-a="goto" data-target="rel-title"><b>${r.nb}</b><strong>Relance${r.nb > 1 ? 's' : ''} à faire</strong><small>${esc(r.sub)}</small></button>
   </div>`;
 }
 
@@ -871,7 +871,7 @@ function relancesHTML() {
   const { dues, nb, sub } = r;
   return `<section class="block rels" aria-labelledby="rel-title">
     <div class="block-h"><div class="block-t"><span class="num n-rel">${ICON.redo.replace('width="14" height="14"', 'width="18" height="18"')}</span><h2 id="rel-title">Mes relances</h2></div></div>
-    <div class="rel-count ${nb ? '' : 'calm'}"><b>${nb}</b><span><strong>Relance${nb > 1 ? 's' : ''} due${nb > 1 ? 's' : ''}</strong><small>${esc(sub)}</small></span></div>
+    <div class="rel-count ${nb ? '' : 'calm'}"><b>${nb}</b><span><strong>Relance${nb > 1 ? 's' : ''} à faire</strong><small>${esc(sub)}</small></span></div>
     ${relItemsHTML(dues)}
     ${nb > dues.length ? `<div class="empty-line">Et ${nb - dues.length} autre${nb - dues.length > 1 ? 's' : ''} : demande-les à ton assistant.</div>` : ''}
     ${!nb ? '<div class="empty-line">Pour en suivre une, dis à ton assistant : « suis cette relance ».</div>' : ''}
