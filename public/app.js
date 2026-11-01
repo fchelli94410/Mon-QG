@@ -22,8 +22,8 @@ const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de 
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
 const VIEWS = ['jour', 'plus', 'taches', 'toutes', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
 // L'écran « Tâches » regroupe plusieurs vues, choisies par les filtres en haut de l'écran.
-const TASK_VIEWS = ['taches', 'toutes', 'semaine', 'plustard', 'relances', 'atrier'];
-const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' || v === 'idees' ? 'projets' : v);
+const TASK_VIEWS = ['taches', 'toutes', 'semaine', 'plustard', 'relances'];
+const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' || v === 'idees' ? 'projets' : v === 'atrier' ? 'jour' : v);
 const CACHE_KEY = 'qg_cache_v1';
 const HOME_KEY = 'qg_home_v1'; // ce que Claude écrit pour l'accueil (mails, bilan…)
 
@@ -1486,7 +1486,8 @@ function viewATrier() {
   }).join('');
 
   return `<main class="screen">
-    ${tasksHeader(`${list.length} élément${list.length > 1 ? 's' : ''} à classer`)}
+    <header class="hdr"><div class="hdr-txt"><span class="eyebrow">${list.length} note${list.length > 1 ? 's' : ''} à trier</span><h1>Notes rapides</h1></div>
+      <div class="hdr-btns"><button class="add-btn" type="button" data-a="tab" data-v="jour">← Accueil</button></div></header>
     ${banner()}
     <form class="inbox-input" id="inbox-form" autocomplete="off">
       <label class="sr" for="inbox-text">Note en vrac</label>
@@ -1503,7 +1504,7 @@ function taskChips() {
   const v = S.view;
   const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
   return `<div class="chips" role="group" aria-label="Filtrer les tâches">
-    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('atrier', 'Notes rapides', inboxCount())}
+    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}
   </div>`;
 }
 function tasksHeader(sub, extra = '') {
@@ -1649,7 +1650,7 @@ function viewBilan() {
 // Le pouce du bas (téléphone) : Accueil, Tâches, gros micro, Projets, Bilan.
 // Sur ordinateur (≥ 1000 px), la même navigation devient une colonne à gauche.
 function inboxCount() { return S.items.filter((i) => i.type === 'À trier' && active(i)).length; }
-function tasksBadge() { return inboxCount() + relData().nb; }
+function tasksBadge() { return relData().nb; }
 function navTab(v, icon, label, n) {
   const cur = tabOf(S.view) === v;
   return `<button class="tab" type="button" data-a="tab" data-v="${v}" ${cur ? 'aria-current="page"' : ''}${n ? ` aria-label="${label} (${n} à voir)"` : ''}><span class="tab-ic">${icon}${n ? `<span class="badge">${n}</span>` : ''}</span><span class="tab-l">${label}</span></button>`;
