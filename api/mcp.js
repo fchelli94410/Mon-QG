@@ -71,7 +71,7 @@ function nextWeekday(day) {
 }
 
 // ---------- Les outils ----------
-const TOOLS = [
+export const TOOLS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',

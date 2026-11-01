@@ -1,5 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
+import { startVoice } from './voix.js?v=50';
 
 /* =========================================================
    1. Réglages et petites aides
@@ -845,8 +846,22 @@ function setClaudeSpace(px) {
   document.documentElement.style.setProperty('--claude-space', Math.max(0, Math.round(px)) + 'px');
   document.body.classList.toggle('with-claude', px > 0);
 }
+// Gros micro : on parle directement dans Mon QG (voix Gemini). Si ça ne démarre pas, on passe par Claude.
 function openVoice(target) {
   stopReading();
+  if (!target) {
+    startVoice({
+      onFail: (why) => {
+        toast(why === 'micro' ? 'Autorise le micro pour Mon QG, puis réessaie.' : 'La voix ne répond pas : j’ouvre Claude.');
+        if (why !== 'micro') openClaude();
+      },
+      onChange: () => { load(true); loadHome(); }
+    });
+    return;
+  }
+  openClaude(target);
+}
+function openClaude(target) {
   const url = safeUrl(target) || safeUrl(H().lien_claude) || CLAUDE_PROJECT;
   if (!isDesktop()) {
     // Téléphone : ouvrir l'APPLI Claude (déjà connectée) plutôt que le navigateur.
