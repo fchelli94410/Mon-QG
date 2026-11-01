@@ -1,7 +1,7 @@
 // Voix directe dans Mon QG : on parle normalement, la réponse revient à voix haute, sans quitter l'appli.
 // Moteur : Gemini Live (Google, offre gratuite). Les actions (tâches, projets, journal, relances)
 // passent par /api/voix, qui réutilise exactement celles du connecteur Claude.
-const RATE = 1.05; // débit de la voix (1 = normal)
+const RATE = 1.15; // débit de la voix (1 = normal)
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 
 let S = null; // session en cours

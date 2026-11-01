@@ -7,7 +7,7 @@ import { TOOLS } from './mcp.js';
 import { readMsCookies, getMailToken, getInboxMails } from './_ms.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
-export const VOICE_NAME = 'Puck'; // voix d'homme, enjouée et dynamique
+export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
 
 // Actions jouées dans le navigateur (l'écran de Franck), pas sur le serveur.
 const MAIL_TOOL = { name: 'mes_mails', description: "Lit les mails de Franck dans Outlook (boîte de réception) : expéditeur, sujet, heure, lu ou non, début du texte. Par défaut les 10 derniers ; nonLus pour seulement les non lus ; recherche pour trouver un mail (nom, sujet, mot).", parameters: { type: 'OBJECT', properties: { nonLus: { type: 'BOOLEAN' }, recherche: { type: 'STRING' }, nombre: { type: 'INTEGER' } } } };
