@@ -14,17 +14,14 @@ const sel = (p) => (p && p.select && p.select.name) || '';
 const num = (p) => (p && typeof p.number === 'number' ? p.number : null);
 const CASE_NAMES = { 1: 'Tout de suite', 2: 'Important pas pressé', 3: 'Vite fait', 4: 'Peut attendre' };
 
-function same(got, want) {
+function keyOk(req) {
+  const want = (process.env.MCP_KEY || '').trim();
   if (want.length < 20) return false;
-  const a = crypto.createHash('sha256').update(String(got || '')).digest();
+  const url = new URL(req.url, 'http://x');
+  const got = url.searchParams.get('key') || '';
+  const a = crypto.createHash('sha256').update(got).digest();
   const b = crypto.createHash('sha256').update(want).digest();
   return crypto.timingSafeEqual(a, b);
-}
-// Clé du connecteur dans l'adresse, ou clé du pont Claude (PC de Franck) dans l'en-tête x-pont-key.
-function keyOk(req) {
-  const url = new URL(req.url, 'http://x');
-  if (same(url.searchParams.get('key'), (process.env.MCP_KEY || '').trim())) return true;
-  return !!req.headers['x-pont-key'] && same(req.headers['x-pont-key'], (process.env.PONT_KEY || '').trim());
 }
 
 async function allItems() {

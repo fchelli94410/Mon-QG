@@ -118,41 +118,6 @@ function stopPlayback() {
   for (const src of S.playing) { try { src.stop(); } catch { /* déjà fini */ } }
   S.playing = [];
   S.playAt = 0;
-  if (S.tts) { try { speechSynthesis.cancel(); } catch { /* rien */ } S.muet = false; }
-}
-
-// ---------- Lecture par la voix de l'appareil (iPhone, PC) ----------
-// Démarre aussitôt (pas d'aller-retour vers Google) : environ 1 s de gagnée par réponse.
-// Pendant qu'elle parle, le micro n'est pas envoyé (sinon Gemini l'entendrait) ; appuyer sur la bulle la coupe.
-// Retour à la voix Gemini : localStorage « qg-lecture » = « gemini ».
-const RATE_APPAREIL = 1.15;
-if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } // liste chargée d'avance
-function voixAppareil() {
-  try { if (localStorage.getItem('qg-lecture') === 'gemini') return null; } catch { /* rien */ }
-  if (!('speechSynthesis' in window)) return null;
-  const score = (v) => {
-    const n = v.name.toLowerCase();
-    let s = 0;
-    if (/natural|neural|online/.test(n)) s += 10;
-    if (/henri|thomas|paul|r[ée]my|antoine|nicolas|daniel|jean|claude|g[ée]rard|eloi|denis|vincent|j[ée]r[ôo]me|fabrice|yves/.test(n)) s += 4;
-    if (/enhanced|premium|am[ée]lior/.test(n)) s += 3;
-    if (/^fr[-_]fr/i.test(v.lang)) s += 1;
-    return s;
-  };
-  const fr = speechSynthesis.getVoices().filter((v) => /^fr/i.test(v.lang));
-  if (!fr.length) return null;
-  return fr.sort((a, b) => score(b) - score(a))[0];
-}
-function dire(texte) {
-  const u = new SpeechSynthesisUtterance(texte);
-  u.voice = S.tts; u.lang = S.tts.lang || 'fr-FR'; u.rate = RATE_APPAREIL;
-  u.onstart = () => { if (!S) return; S.muet = true; setState('parle', 'Je te réponds…'); addLine('qg', texte + ' '); };
-  u.onend = u.onerror = () => {
-    if (!S || speechSynthesis.speaking || speechSynthesis.pending) return;
-    S.muet = false; closeLine();
-    if (!S.claude) setState('ecoute', 'Je t’écoute…');
-  };
-  speechSynthesis.speak(u);
 }
 
 function play(buf) {
@@ -180,6 +145,7 @@ function play(buf) {
 // --- Ce que Franck voit à l'écran ---
 const SEL = '.card, .wcard, .rdv-row, .hproj, .proj, .pstep, .idea, .tri, article.mail, article.rel-item';
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const label = (el) => norm(el.innerText || el.textContent).slice(0, 160);
 function visibleItems() {
   const h = window.innerHeight;
   return [...document.querySelectorAll(SEL)].filter((el) => el.offsetParent && !el.closest('#voix'))
@@ -191,112 +157,83 @@ function screenTool() {
   const list = items.sort((a, b) => b.vu - a.vu).slice(0, 30).map((x) => ({ bloc: zone(x.el), texte: x.txt, a_l_ecran: x.vu }));
   return { ecran: (document.querySelector('h1') || {}).textContent || 'Mon QG', elements: list };
 }
-// ---------- Claude au fil de l'eau ----------
-// Gemini n'est que la voix : il ne répond jamais lui-même. Tout ce que dit Franck part chez Claude ;
-// dès que Claude a écrit une phrase, on l'envoie à Gemini à lire mot pour mot, pendant que Claude écrit la suite.
-// Le son de Gemini n'est joué que lorsqu'il lit (S.lecture) : s'il se met à répondre de lui-même, on ne l'entend pas.
-const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
-const DEICTIQUE = /\b(ce|cet|cette|ces|ici|ecran|vois|voit|celui|celle|celui ci|celle ci)\b/;
-
-// « Je regarde. » enregistré une fois avec la même voix (/je-regarde.pcm) : joué à l'instant où Franck a fini de parler.
-let CLIP = null;
-function loadClip() { if (!CLIP) CLIP = fetch('/je-regarde.pcm?v=1').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); return CLIP; }
-async function playClip() {
-  const buf = await loadClip();
-  if (buf && S) play(buf.slice(0));
-}
-
-// Envoie à Claude ce que Franck vient de dire (une seule fois par prise de parole).
-function demander(fromGemini) {
-  if (!S || S.asked) return false;
-  S.asked = true;
-  const heard = S.heard.trim();
-  const g = String(fromGemini || '').trim();
-  let q = heard || g;
-  if (!q) return false;
-  playClip();
-  if (heard && g && norm(g) !== norm(heard)) q += ` (la voix a compris : « ${g} »)`;
-  if (DEICTIQUE.test(norm(heard || g))) {
-    const sc = screenTool();
-    q += `\n[Écran de Franck : ${sc.ecran} — ${sc.elements.filter((e) => e.a_l_ecran).slice(0, 10).map((e) => e.texte).join(' | ')}]`;
+let HL = null;
+function applyHL() {
+  if (!HL || Date.now() > HL.until) { HL = null; return; }
+  const want = norm(HL.texte).split(' ').filter((w) => w.length > 2);
+  if (!want.length) return;
+  let best = null, score = 0;
+  for (const { el } of visibleItems()) {
+    const t = label(el);
+    const sc = want.filter((w) => t.includes(w)).length / want.length;
+    if (sc > score) { score = sc; best = el; }
   }
-  claudeFlux(q);
+  document.querySelectorAll('.vx-hl').forEach((e) => e !== best && e.classList.remove('vx-hl'));
+  if (!best || score < 0.5) return false;
+  if (!best.classList.contains('vx-hl')) {
+    best.classList.add('vx-hl');
+    if (!HL.scrolled) { HL.scrolled = true; best.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
   return true;
 }
-
-// Réponse de Claude au fil de l'eau : en direct depuis le pont (passe signé par Mon QG), sinon via /api/voix.
-async function ouvrirFlux(question) {
-  const p = S && S.pont;
-  if (p) {
-    try {
-      const r = await fetch(p.url + '/flux', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pont-passe': p.passe }, body: JSON.stringify({ question }) });
-      if (r.ok && r.body) return r;
-    } catch { /* on passe par Mon QG */ }
-  }
-  const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
-  if (!r.ok || !r.body) throw new Error('injoignable');
-  return r;
+let OBS = null;
+function showTool(args) {
+  HL = { texte: args.texte || '', until: Date.now() + 9000, scrolled: false };
+  const ok = applyHL();
+  if (!OBS) { OBS = new MutationObserver(() => { if (HL) applyHL(); }); OBS.observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
+  setTimeout(() => { if (HL && Date.now() > HL.until) { document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null; } }, 9200);
+  return ok === false ? { result: 'Pas trouvé à l’écran.' } : { result: 'Surligné.' };
 }
+const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
 
+// ---------- Claude au fil de l'eau ----------
+// La voix (Gemini) ne fait que lire : dès que Claude a écrit une phrase, on la lui envoie à lire mot pour mot,
+// pendant que Claude continue d'écrire la suite. Premier mot entendu en quelques secondes au lieu d'attendre la fin.
+const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
 function claudeFlux(question) {
   if (!S) return;
   const st = { buf: '', parts: [], done: false, sent: 0, err: null };
   S.claude = st;
-  setState('reflechit', 'Je regarde…');
-  // Découpe : la 1re phrase seule (pour parler vite), ensuite tout ce qui est prêt d'un coup
-  // (chaque morceau coûte un temps de démarrage à la voix : moins de morceaux = moins de blancs).
+  setState('reflechit', 'Claude réfléchit…');
+  // Découpe : la 1re phrase seule (pour parler vite), ensuite par paquets de 2 phrases.
   // Une phrase n'est finie que si la ponctuation est suivie d'un espace (évite de couper « 3.200 »).
-  const take = (end) => {
-    const c = st.buf.slice(0, end).trim();
-    st.buf = st.buf.slice(end);
-    if (!c) return;
-    if (st.sent && st.parts.length) st.parts[st.parts.length - 1] += ' ' + c; else st.parts.push(c);
-    st.sent++;
-  };
   const cut = (final) => {
-    if (!st.sent) {
-      const m = /^[^.!?…]*[.!?…]+["»)]?\s+/.exec(st.buf);
-      if (m) take(m[0].length); else { if (final) take(st.buf.length); return; }
+    for (;;) {
+      const want = st.sent === 0 ? 1 : 2;
+      const re = final ? /[^.!?…]*[.!?…]+["»)]?(?:\s+|$)/g : /[^.!?…]*[.!?…]+["»)]?\s+/g;
+      let m, n = 0, end = 0;
+      while (n < want && (m = re.exec(st.buf)) && m[0]) { n++; end = re.lastIndex; }
+      if (n < want) {
+        if (final && st.buf.trim()) { st.parts.push(st.buf.trim()); st.buf = ''; st.sent++; }
+        return;
+      }
+      const chunk = st.buf.slice(0, end).trim();
+      st.buf = st.buf.slice(end);
+      if (chunk) { st.parts.push(chunk); st.sent++; }
     }
-    if (final) return take(st.buf.length);
-    const re = /[^.!?…]*[.!?…]+["»)]?\s+/g;
-    let m, end = 0;
-    while ((m = re.exec(st.buf)) && m[0]) end = re.lastIndex;
-    if (end) take(end);
   };
   const pump = () => {
     if (!S || S.claude !== st) return;
-    if (S.tts) {
-      // voix de l'appareil : chaque morceau est lu dès qu'il arrive (l'appareil les enchaîne lui-même)
-      while (st.parts.length) dire(st.parts.shift());
-      if (st.done) {
-        S.claude = null;
-        if (typeof S.onChange === 'function') S.onChange();
-        if (st.err) dire(st.sent ? 'Claude a été coupé, repose-moi la question si besoin.' : (st.err === 'trop long' ? 'Claude met trop de temps, repose-moi la question.' : "Claude n'est pas joignable, ton PC est sans doute éteint."));
-      }
-      return;
-    }
     if (S.busy || !S.ws || S.ws.readyState !== 1) return;
     const next = st.parts.shift();
     if (next) {
-      S.busy = true; S.lecture = true;
+      S.busy = true;
       S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + next }] }], turnComplete: true } }));
       return;
     }
     if (st.done) {
       S.claude = null;
-      if (typeof S.onChange === 'function') S.onChange(); // Claude a pu changer une tâche : on rafraîchit l'écran
       if (st.err) {
-        S.busy = true; S.lecture = true;
-        const msg = st.sent ? 'Claude a été coupé, repose-moi la question si besoin.' : (st.err === 'trop long' ? 'Claude met trop de temps, repose-moi la question.' : "Claude n'est pas joignable, ton PC est sans doute éteint.");
-        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + msg }] }], turnComplete: true } }));
+        S.busy = true;
+        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: st.sent ? "Dis seulement : « Claude a été coupé, repose-moi la question si besoin. »" : "Claude n'est pas joignable (PC éteint ou trop long). Dis-le en une phrase, puis réponds toi-même à la question en précisant que ce n'est pas Claude : " + question }] }], turnComplete: true } }));
       }
     }
   };
   st.pump = pump;
   (async () => {
     try {
-      const r = await ouvrirFlux(question);
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
+      if (!r.ok || !r.body) throw new Error('injoignable');
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let line = '';
@@ -319,12 +256,31 @@ function claudeFlux(question) {
   })();
 }
 
-// Gemini transmet la question : on lui dit de se taire (« Je regarde. » est déjà joué), Claude suit.
-function runTools(calls) {
-  if (!S || !S.ws || S.ws.readyState !== 1) return;
-  const c = calls.find((x) => x.name === 'demander_a_claude');
-  if (c) demander((c.args || {}).question);
-  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: 'Transmis à Claude. Ne dis rien.' }, scheduling: 'SILENT' })) } }));
+async function runTools(calls) {
+  // Claude : réponse immédiate à la voix, puis lecture au fil de l'eau (voir claudeFlux).
+  const viaClaude = calls.filter((c) => c.name === 'demander_a_claude');
+  if (viaClaude.length) {
+    if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: viaClaude.map((c) => ({ id: c.id, name: c.name, response: { result: { statut: "Claude est en train de répondre. Ne dis RIEN maintenant : sa réponse va t'arriver morceau par morceau, et tu la liras mot pour mot." } } })) } }));
+    claudeFlux(String((viaClaude[0].args || {}).question || ''));
+    calls = calls.filter((c) => c.name !== 'demander_a_claude');
+    if (!calls.length) return;
+  }
+  setState('reflechit', 'Je regarde…');
+  const responses = await Promise.all(calls.map(async (fc) => {
+    let response;
+    if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
+    try {
+      // jamais d'attente sans fin : au bout de 25 s, on rend la main à la voix avec un message d'erreur
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), fc.name === 'demander_a_claude' ? 62000 : 25000);
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) }).finally(() => clearTimeout(timer));
+      const d = await r.json();
+      response = d.error ? { error: d.message || d.error } : { result: d.result };
+    } catch (e) { response = { error: e && e.name === 'AbortError' ? 'Trop long, pas de réponse : dis-le à Franck.' : 'Mon QG ne répond pas.' }; }
+    return { id: fc.id, name: fc.name, response };
+  }));
+  if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+  if (S && typeof S.onChange === 'function' && calls.some((c) => !LOCAL[c.name])) S.onChange();
 }
 
 function onMessage(raw) {
@@ -342,25 +298,16 @@ function onMessage(raw) {
   if (sc.modelTurn) S.busy = true;
   if (sc.interrupted) {
     stopPlayback(); setState('ecoute', 'Je t’écoute…');
-    S.lecture = false;
     if (S.claude) { S.claude.parts = []; S.claude.pump = null; S.claude = null; } // Franck a coupé la parole : on arrête de lire Claude
   }
-  if (sc.inputTranscription && sc.inputTranscription.text) {
-    if (S.asked) { S.asked = false; S.heard = ''; } // nouvelle prise de parole
-    S.heard += sc.inputTranscription.text;
-    addLine('moi', sc.inputTranscription.text);
-  }
-  // Gemini n'est entendu que lorsqu'il lit (« Je regarde. » ou la réponse de Claude), jamais quand il répond de lui-même.
-  if (S.lecture && sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
-  if (S.lecture && sc.modelTurn && sc.modelTurn.parts) {
+  if (sc.inputTranscription && sc.inputTranscription.text) addLine('moi', sc.inputTranscription.text);
+  if (sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
+  if (sc.modelTurn && sc.modelTurn.parts) {
     for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) play(unb64(p.inlineData.data));
   }
   if (sc.turnComplete) {
     closeLine();
-    const lisait = S.lecture;
-    S.busy = false; S.lecture = false;
-    // Gemini a répondu de lui-même au lieu de transmettre (son coupé) : on pose nous-mêmes la question à Claude.
-    if (!lisait && !S.asked && S.heard.trim()) demander('');
+    S.busy = false;
     if (S.claude && S.claude.pump) S.claude.pump();
   }
 }
@@ -388,9 +335,7 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [], heard: '', asked: false, lecture: false, tts: voixAppareil(), muet: false };
-  // iPhone : la voix de l'appareil doit être « débloquée » pendant l'appui sur le micro
-  if (S.tts) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { S.tts = null; } }
+  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [] };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
@@ -402,10 +347,6 @@ export function startVoice({ onFail, onChange } = {}) {
   Promise.all([micP, tokP]).then(async ([stream, cfg]) => {
     if (!S) { releaseMic(); return; }
     S.stream = stream;
-    S.pont = cfg.pont || null;
-    // réchauffe la connexion au pont pendant que Franck parle (gagne les poignées de main réseau)
-    if (S.pont) fetch(S.pont.url + '/sante', { headers: { 'x-pont-passe': S.pont.passe } }).catch(() => { S && (S.pont = null); });
-    loadClip();
     const url = URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' }));
     await inp.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
@@ -423,8 +364,6 @@ export function startVoice({ onFail, onChange } = {}) {
           },
           systemInstruction: { parts: [{ text: cfg.instructions }] },
           tools: [{ functionDeclarations: cfg.tools }],
-          // fin de phrase détectée plus vite (500 ms de silence)
-          realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', silenceDurationMs: 500 } },
           inputAudioTranscription: {},
           outputAudioTranscription: {}
         }
@@ -432,7 +371,7 @@ export function startVoice({ onFail, onChange } = {}) {
       const src = inp.createMediaStreamSource(stream);
       const node = new AudioWorkletNode(inp, 'cap', { processorOptions: { rate: inp.sampleRate } });
       node.port.onmessage = (e) => {
-        if (S && S.ready && !S.muet && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }));
+        if (S && S.ready && ws.readyState === 1) ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }));
       };
       src.connect(node);
       S.node = node; S.src = src;
@@ -456,10 +395,10 @@ export function stopVoice() {
   try { s.src && s.src.disconnect(); } catch { /* rien */ }
   releaseMic();
   for (const src of s.playing) { try { src.stop(); } catch { /* rien */ } }
-  if (s.tts) { try { speechSynthesis.cancel(); } catch { /* rien */ } }
   try { s.inp.close(); s.out.close(); } catch { /* rien */ }
   memoriser(s.fil);
   const el = document.getElementById('voix');
   if (el) el.remove();
+  document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null;
   if (typeof s.onChange === 'function') s.onChange();
 }
