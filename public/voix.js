@@ -63,7 +63,7 @@ function ui() {
 #voix .vx-bar{display:flex;align-items:center;gap:12px}
 #voix .vx-orb{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--accent);box-shadow:0 0 0 0 var(--accent-soft);cursor:pointer;display:grid;place-items:center}
 #voix .vx-orb span{width:16px;height:16px;border-radius:50%;background:#fff;opacity:.9}
-#voix[data-s=ecoute] .vx-orb{animation:vxp 1.6s ease-in-out infinite}
+#voix .vx-orb{transition:transform 80ms linear,box-shadow 80ms linear}
 #voix[data-s=parle] .vx-orb{animation:vxt .5s ease-in-out infinite alternate}
 #voix[data-s=reflechit] .vx-orb{opacity:.6}
 @keyframes vxp{0%{box-shadow:0 0 0 0 var(--accent-soft)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
@@ -112,6 +112,29 @@ function addLine(who, text) {
 function closeLine() {
   const last = document.querySelector('#voix .vx-log p:last-child'); if (last) last.dataset.done = '1';
   if (S && S.fil.length) S.fil[S.fil.length - 1].fini = true;
+}
+
+// Le rond du micro suit la voix de Franck : il grossit quand il parle, plus il parle fort, plus il grossit.
+function vumetre(ctx, src) {
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  src.connect(an);
+  const data = new Float32Array(an.fftSize);
+  let lvl = 0;
+  const tick = () => {
+    const el = document.getElementById('voix');
+    const orb = el && el.querySelector('.vx-orb');
+    if (!S || S.src !== src || !orb) return;
+    an.getFloatTimeDomainData(data);
+    let s = 0;
+    for (let i = 0; i < data.length; i++) s += data[i] * data[i];
+    const v = Math.min(1, Math.sqrt(s / data.length) * 10);
+    lvl = v > lvl ? lvl * 0.4 + v * 0.6 : lvl * 0.85; // monte vite, redescend en douceur
+    if (el.dataset.s === 'parle') { orb.style.transform = ''; orb.style.boxShadow = ''; }
+    else { orb.style.transform = `scale(${(1 + lvl * 0.5).toFixed(3)})`; orb.style.boxShadow = `0 0 0 ${Math.round(lvl * 18)}px var(--accent-soft)`; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 function stopPlayback() {
@@ -383,6 +406,7 @@ export function startVoice({ onFail, onChange } = {}) {
       };
       src.connect(node);
       S.node = node; S.src = src;
+      vumetre(inp, src);
     };
     ws.onmessage = (e) => onMessage(e.data);
     ws.onerror = () => {};
