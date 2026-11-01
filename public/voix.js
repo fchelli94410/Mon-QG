@@ -145,7 +145,6 @@ function play(buf) {
 // --- Ce que Franck voit à l'écran ---
 const SEL = '.card, .wcard, .rdv-row, .hproj, .proj, .pstep, .idea, .tri, article.mail, article.rel-item';
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-const label = (el) => norm(el.innerText || el.textContent).slice(0, 160);
 function visibleItems() {
   const h = window.innerHeight;
   return [...document.querySelectorAll(SEL)].filter((el) => el.offsetParent && !el.closest('#voix'))
@@ -157,44 +156,37 @@ function screenTool() {
   const list = items.sort((a, b) => b.vu - a.vu).slice(0, 30).map((x) => ({ bloc: zone(x.el), texte: x.txt, a_l_ecran: x.vu }));
   return { ecran: (document.querySelector('h1') || {}).textContent || 'Mon QG', elements: list };
 }
-let HL = null;
-function applyHL() {
-  if (!HL || Date.now() > HL.until) { HL = null; return; }
-  const want = norm(HL.texte).split(' ').filter((w) => w.length > 2);
-  if (!want.length) return;
-  let best = null, score = 0;
-  for (const { el } of visibleItems()) {
-    const t = label(el);
-    const sc = want.filter((w) => t.includes(w)).length / want.length;
-    if (sc > score) { score = sc; best = el; }
+// ---------- Claude au fil de l'eau ----------
+// Gemini n'est que la voix : il ne répond jamais lui-même. Tout ce que dit Franck part chez Claude ;
+// dès que Claude a écrit une phrase, on l'envoie à Gemini à lire mot pour mot, pendant que Claude écrit la suite.
+// Le son de Gemini n'est joué que lorsqu'il lit (S.lecture) : s'il se met à répondre de lui-même, on ne l'entend pas.
+const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
+const ATTENTE = 'Je regarde.';
+const DEICTIQUE = /\b(ce|cet|cette|ces|ici|ecran|vois|voit|celui|celle|celui ci|celle ci)\b/;
+
+// Envoie à Claude ce que Franck vient de dire (une seule fois par prise de parole).
+// intro : la voix dit d'abord « Je regarde. » (sinon c'est déjà fait par la réponse à l'outil).
+function demander(fromGemini, intro) {
+  if (!S || S.asked) return false;
+  S.asked = true;
+  const heard = S.heard.trim();
+  const g = String(fromGemini || '').trim();
+  let q = heard || g;
+  if (!q) return false;
+  if (heard && g && norm(g) !== norm(heard)) q += ` (la voix a compris : « ${g} »)`;
+  if (DEICTIQUE.test(norm(heard || g))) {
+    const sc = screenTool();
+    q += `\n[Écran de Franck : ${sc.ecran} — ${sc.elements.filter((e) => e.a_l_ecran).slice(0, 10).map((e) => e.texte).join(' | ')}]`;
   }
-  document.querySelectorAll('.vx-hl').forEach((e) => e !== best && e.classList.remove('vx-hl'));
-  if (!best || score < 0.5) return false;
-  if (!best.classList.contains('vx-hl')) {
-    best.classList.add('vx-hl');
-    if (!HL.scrolled) { HL.scrolled = true; best.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  }
+  claudeFlux(q, intro);
   return true;
 }
-let OBS = null;
-function showTool(args) {
-  HL = { texte: args.texte || '', until: Date.now() + 9000, scrolled: false };
-  const ok = applyHL();
-  if (!OBS) { OBS = new MutationObserver(() => { if (HL) applyHL(); }); OBS.observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
-  setTimeout(() => { if (HL && Date.now() > HL.until) { document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null; } }, 9200);
-  return ok === false ? { result: 'Pas trouvé à l’écran.' } : { result: 'Surligné.' };
-}
-const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
 
-// ---------- Claude au fil de l'eau ----------
-// La voix (Gemini) ne fait que lire : dès que Claude a écrit une phrase, on la lui envoie à lire mot pour mot,
-// pendant que Claude continue d'écrire la suite. Premier mot entendu en quelques secondes au lieu d'attendre la fin.
-const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
-function claudeFlux(question) {
+function claudeFlux(question, intro) {
   if (!S) return;
-  const st = { buf: '', parts: [], done: false, sent: 0, err: null };
+  const st = { buf: '', parts: intro ? [ATTENTE] : [], done: false, sent: 0, err: null };
   S.claude = st;
-  setState('reflechit', 'Claude réfléchit…');
+  setState('reflechit', 'Je regarde…');
   // Découpe : la 1re phrase seule (pour parler vite), ensuite par paquets de 2 phrases.
   // Une phrase n'est finie que si la ponctuation est suivie d'un espace (évite de couper « 3.200 »).
   const cut = (final) => {
@@ -217,15 +209,17 @@ function claudeFlux(question) {
     if (S.busy || !S.ws || S.ws.readyState !== 1) return;
     const next = st.parts.shift();
     if (next) {
-      S.busy = true;
+      S.busy = true; S.lecture = true;
       S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + next }] }], turnComplete: true } }));
       return;
     }
     if (st.done) {
       S.claude = null;
+      if (typeof S.onChange === 'function') S.onChange(); // Claude a pu changer une tâche : on rafraîchit l'écran
       if (st.err) {
-        S.busy = true;
-        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: st.sent ? "Dis seulement : « Claude a été coupé, repose-moi la question si besoin. »" : "Claude n'est pas joignable (PC éteint ou trop long). Dis-le en une phrase, puis réponds toi-même à la question en précisant que ce n'est pas Claude : " + question }] }], turnComplete: true } }));
+        S.busy = true; S.lecture = true;
+        const msg = st.sent ? 'Claude a été coupé, repose-moi la question si besoin.' : (st.err === 'trop long' ? 'Claude met trop de temps, repose-moi la question.' : "Claude n'est pas joignable, ton PC est sans doute éteint.");
+        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: LIRE + msg }] }], turnComplete: true } }));
       }
     }
   };
@@ -256,31 +250,13 @@ function claudeFlux(question) {
   })();
 }
 
-async function runTools(calls) {
-  // Claude : réponse immédiate à la voix, puis lecture au fil de l'eau (voir claudeFlux).
-  const viaClaude = calls.filter((c) => c.name === 'demander_a_claude');
-  if (viaClaude.length) {
-    if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: viaClaude.map((c) => ({ id: c.id, name: c.name, response: { result: { statut: "Claude est en train de répondre. Ne dis RIEN maintenant : sa réponse va t'arriver morceau par morceau, et tu la liras mot pour mot." } } })) } }));
-    claudeFlux(String((viaClaude[0].args || {}).question || ''));
-    calls = calls.filter((c) => c.name !== 'demander_a_claude');
-    if (!calls.length) return;
-  }
-  setState('reflechit', 'Je regarde…');
-  const responses = await Promise.all(calls.map(async (fc) => {
-    let response;
-    if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
-    try {
-      // jamais d'attente sans fin : au bout de 25 s, on rend la main à la voix avec un message d'erreur
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), fc.name === 'demander_a_claude' ? 62000 : 25000);
-      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) }).finally(() => clearTimeout(timer));
-      const d = await r.json();
-      response = d.error ? { error: d.message || d.error } : { result: d.result };
-    } catch (e) { response = { error: e && e.name === 'AbortError' ? 'Trop long, pas de réponse : dis-le à Franck.' : 'Mon QG ne répond pas.' }; }
-    return { id: fc.id, name: fc.name, response };
-  }));
-  if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-  if (S && typeof S.onChange === 'function' && calls.some((c) => !LOCAL[c.name])) S.onChange();
+// Gemini transmet la question : on répond tout de suite à l'outil par « Je regarde. » à lire, puis Claude suit.
+function runTools(calls) {
+  if (!S || !S.ws || S.ws.readyState !== 1) return;
+  const c = calls.find((x) => x.name === 'demander_a_claude');
+  const fresh = c ? demander((c.args || {}).question, false) : false;
+  S.lecture = fresh; // ce que Gemini dit juste après = « Je regarde. »
+  S.ws.send(JSON.stringify({ toolResponse: { functionResponses: calls.map((x) => ({ id: x.id, name: x.name, response: { result: x === c && fresh ? LIRE + ATTENTE : 'Déjà transmis à Claude. Ne dis rien.' } })) } }));
 }
 
 function onMessage(raw) {
@@ -298,16 +274,25 @@ function onMessage(raw) {
   if (sc.modelTurn) S.busy = true;
   if (sc.interrupted) {
     stopPlayback(); setState('ecoute', 'Je t’écoute…');
+    S.lecture = false;
     if (S.claude) { S.claude.parts = []; S.claude.pump = null; S.claude = null; } // Franck a coupé la parole : on arrête de lire Claude
   }
-  if (sc.inputTranscription && sc.inputTranscription.text) addLine('moi', sc.inputTranscription.text);
-  if (sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
-  if (sc.modelTurn && sc.modelTurn.parts) {
+  if (sc.inputTranscription && sc.inputTranscription.text) {
+    if (S.asked) { S.asked = false; S.heard = ''; } // nouvelle prise de parole
+    S.heard += sc.inputTranscription.text;
+    addLine('moi', sc.inputTranscription.text);
+  }
+  // Gemini n'est entendu que lorsqu'il lit (« Je regarde. » ou la réponse de Claude), jamais quand il répond de lui-même.
+  if (S.lecture && sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
+  if (S.lecture && sc.modelTurn && sc.modelTurn.parts) {
     for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) play(unb64(p.inlineData.data));
   }
   if (sc.turnComplete) {
     closeLine();
-    S.busy = false;
+    const lisait = S.lecture;
+    S.busy = false; S.lecture = false;
+    // Gemini a répondu de lui-même au lieu de transmettre (son coupé) : on pose nous-mêmes la question à Claude.
+    if (!lisait && !S.asked && S.heard.trim()) demander('', true);
     if (S.claude && S.claude.pump) S.claude.pump();
   }
 }
@@ -335,7 +320,7 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [] };
+  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [], heard: '', asked: false, lecture: false };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
@@ -399,6 +384,5 @@ export function stopVoice() {
   memoriser(s.fil);
   const el = document.getElementById('voix');
   if (el) el.remove();
-  document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null;
   if (typeof s.onChange === 'function') s.onChange();
 }

@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './_lib.js';
 import { TOOLS, parisDate } from './mcp.js';
 import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
-import { memoireVoix, noterConversation } from './_memoire.js';
+import { noterConversation } from './_memoire.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
@@ -138,14 +138,14 @@ async function pontEnregistrer(url) {
   await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
   PONT = { at: Date.now(), url, seen: Date.now() };
 }
-const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck, qui tourne sur son PC avec ses outils (Internet, Notion, Outlook, OneDrive) et sa mémoire. À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Transmet à Claude ce que Franck vient de dire. À appeler à CHAQUE fois que Franck parle, quoi qu'il dise. Claude répond ; sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'Les mots exacts de Franck.' } }, required: ['question'] } };
 
 async function claudeTool(a) {
   const q = String(a.question || '').trim().slice(0, 4000);
   if (!q) return { error: 'Question vide.' };
   let p;
   try { p = await pontUrl(); } catch { p = { url: null }; }
-  const off = "Claude n'est pas joignable : le PC de Franck est éteint ou le pont n'est pas lancé. Dis-le en une phrase, puis réponds toi-même au mieux en précisant que ce n'est pas Claude.";
+  const off = "Claude n'est pas joignable : le PC de Franck est éteint ou le pont n'est pas lancé. Dis seulement : « Claude n'est pas joignable, ton PC est sans doute éteint. »";
   if (!p.url || Date.now() - p.seen > 15 * 60000) return { error: off };
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 55000);
@@ -160,45 +160,14 @@ async function claudeTool(a) {
   } finally { clearTimeout(timer); }
 }
 
-const SCREEN_TOOLS = [
-  { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
-  { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
-];
-
-// Schéma des actions au format Gemini (types en majuscules, champs non gérés retirés).
-function toGemini(schema) {
-  if (!schema || typeof schema !== 'object') return schema;
-  const out = {};
-  for (const [k, v] of Object.entries(schema)) {
-    if (k === 'type') out.type = String(v).toUpperCase();
-    else if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([n, s]) => [n, toGemini(s)]));
-    else if (k === 'items') out.items = toGemini(v);
-    else if (['description', 'enum', 'required', 'format', 'nullable'].includes(k)) out[k] = v;
-  }
-  if (out.type === 'OBJECT' && out.properties && !Object.keys(out.properties).length) delete out.properties;
-  return out;
-}
-
-function instructions(memoire) {
-  const now = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+// Gemini n'est que la voix : il ne répond jamais lui-même. Tout part chez Claude (pont), et Gemini lit sa réponse.
+// (Le navigateur coupe de toute façon le son de Gemini quand il ne lit pas une réponse de Claude.)
+function instructions() {
   return [
-    "Tu es l'assistant personnel de Franck, dans son appli Mon QG. Tu parles français, à l'oral.",
-    `Nous sommes le ${now} (heure de Paris).`,
-    "Ton de coach sportif : enthousiaste, plein d’énergie, souriant, motivant, mais rassurant. Parle vite, avec un débit rapide et dynamique, une voix vivante et expressive, jamais monotone, sans pauses ni hésitations.",
-    'Réponds en 1 à 3 phrases courtes, simples, chaleureuses, sans jargon, sans liste (sauf quand tu lis une réponse de Claude : là, lis-la en entier). Une seule question à la fois.',
-    "Franck voit son tableau de bord pendant que vous parlez. S'il parle de « ce mail », « cette tâche » ou de ce qu'il voit, appelle ce_que_je_vois. Quand tu parles d'un élément précis, appelle montrer pour le surligner.",
-    "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
-    "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
-    "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
-    "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), dis seulement « je demande à Claude » puis appelle demander_a_claude avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que le rapide : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran.",
-    "Si Claude n'est pas joignable, dis-le en une phrase, puis réponds au mieux en précisant que ce n'est pas Claude.",
-    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), passe par demander_a_claude ; seulement si Claude n'est pas joignable, appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
-    "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
-    "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
-    "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour l'agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités : s'il veut inviter quelqu'un, dis que Claude prépare l'invitation). Pour ses documents (contrats, factures, notes, dossiers), mes_documents puis lire_document ; cite le nom du document. Pour répondre à un mail ou préparer un brouillon, dis-lui que Claude s'en occupe dans l'appli Claude.",
-    "Après une action, confirme en une phrase.",
-    "Tu as de la mémoire : ce qui suit vient de ses notes et de vos conversations précédentes. Sers-t'en naturellement (reprends là où vous en étiez, rappelle-toi ses priorités, fais des liens), sans lui réciter et sans dire « d'après mes notes ». Ne dis jamais que tu oublies tout. Ce qu'il te dit maintenant passe avant.",
-    memoire || ''
+    "Tu es seulement la VOIX de l'appli Mon QG de Franck, en français. Tu n'es pas un assistant : tu ne réponds JAMAIS toi-même, à rien, même pas à « bonjour », même si tu connais la réponse.",
+    "Dès que Franck a parlé, appelle demander_a_claude avec ses mots exacts, sans rien dire avant ni après.",
+    "Ensuite tu recevras des messages qui commencent par « Lis ceci à voix haute ». Lis le texte qui suit, mot pour mot et en entier : n'ajoute rien, ne retire rien, ne résume pas, ne commente pas, ne pose pas de question.",
+    "Voix : homme enthousiaste et dynamique, débit rapide, vivante, sans pauses ni hésitations."
   ].join('\n');
 }
 
@@ -238,17 +207,8 @@ export default async function handler(req, res) {
   const body = await readBody(req);
   try {
     if (body.action === 'token') {
-      const t0 = Date.now();
-      const [token, mem] = await Promise.all([makeToken(), memoireVoix(TOOLS)]);
-      console.log('voix : mémoire', mem.texte.length, 'car.', JSON.stringify(mem.sources), (Date.now() - t0) + ' ms');
-      return send(res, 200, {
-        token,
-        model: VOICE_MODEL,
-        voice: VOICE_NAME,
-        memoire: mem.sources,
-        instructions: instructions(mem.texte),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([CLAUDE_TOOL, MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
-      });
+      // Un seul outil : tout passe par Claude (il a la mémoire et les outils de Franck sur le PC).
+      return send(res, 200, { token: await makeToken(), model: VOICE_MODEL, voice: VOICE_NAME, instructions: instructions(), tools: [CLAUDE_TOOL] });
     }
     if (body.action === 'memoriser') {
       try { return send(res, 200, await noterConversation(body.lignes)); }
