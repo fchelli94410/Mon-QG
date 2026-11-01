@@ -370,6 +370,7 @@ export default async function handler(req, res) {
       const lancer = outils.run;
       outils.run = (nom, a) => { if (ECRITURES.has(nom)) modif = true; return lancer(nom, a); };
       const stop = { coupe: false };
+      req.on('error', () => { stop.coupe = true; }); // « aborted » : Franck a coupé (supportsCancellation dans vercel.json)
       res.on('close', () => { if (!res.writableFinished) stop.coupe = true; });
       try {
         await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outils, await memoireClaude(), stop);

@@ -32,7 +32,8 @@
   ],
   "functions": {
     "api/voix.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "supportsCancellation": true
     }
   },
   "rewrites": [
