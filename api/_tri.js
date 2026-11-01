@@ -126,7 +126,7 @@ async function jetonMail(rt) {
 }
 
 const gget = async (at, url) => {
-  const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
+  const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
   if (!r.ok) { const e = new Error('Outlook ' + r.status); e.status = r.status; throw e; }
   return r.json();
 };
@@ -134,7 +134,7 @@ const gget = async (at, url) => {
 async function deplacer(at, moves) {
   let ok = 0;
   for (let i = 0; i < moves.length; i += 20) {
-    const requests = moves.slice(i, i + 20).map((m, k) => ({ id: String(k), method: 'POST', url: `/me/messages/${m.id}/move`, headers: { 'Content-Type': 'application/json' }, body: { destinationId: m.vers } }));
+    const requests = moves.slice(i, i + 20).map((m, k) => ({ id: String(k), method: 'POST', url: `/me/messages/${m.id}/move`, headers: { 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: { destinationId: m.vers } }));
     const r = await fetch(G + '/$batch', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ requests }) });
     const d = await r.json().catch(() => ({}));
     ok += (d.responses || []).filter((x) => x.status >= 200 && x.status < 300).length;
@@ -237,7 +237,9 @@ export async function trierMails({ force = false } = {}) {
 
   // Nouveaux mails non lus depuis le dernier tri réussi (au plus 25 par passage)
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
-  const nouveaux = inbox.filter((m) => !m.fait && !m.isRead && new Date(m.receivedDateTime) > depuis).slice(0, 25).reverse();
+  // lus ou non : un mail lu peut aussi demander une action (il sera rangé, mais signalé sur l'accueil)
+  const moi = (m) => /fchelli@altedis\.com/i.test(((m.from || {}).emailAddress || {}).address || '');
+  const nouveaux = inbox.filter((m) => !estPub(m) && !moi(m) && new Date(m.receivedDateTime) > depuis).slice(0, 25).reverse();
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
   let actions = 0, gemini = '—', pubsIA = 0;
   if (nouveaux.length) {
@@ -248,7 +250,7 @@ export async function trierMails({ force = false } = {}) {
       for (const x of c.out) {
         const m = nouveaux.find((n) => n.k === String(x && x.id));
         if (!m) continue;
-        if (x.type === 'pub') { moves.push({ id: m.id, vers: 'deleteditems' }); pubsIA++; continue; }
+        if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); moves.push({ id: m.id, vers: 'deleteditems' }); pubsIA++; continue; }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           await nouvelleLigneMail(m, x.question); actions++;
         }
