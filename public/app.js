@@ -7,8 +7,8 @@ import { startVoice } from './voix.js?v=75';
    ========================================================= */
 const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 const DOM_COLOR = { Professionnel: 'var(--dot-pro)', Immobilier: 'var(--dot-immo)', Personnel: 'var(--dot-perso)', Formation: 'var(--dot-form)' };
-const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée business', 'À trier'];
-const TYPE_LABEL = { 'À trier': 'Note rapide' };
+const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée', 'À trier'];
+const TYPE_LABEL = { 'À trier': 'Note rapide', 'Idée': 'Idée business' };
 const PROJ_STATES = ['En cours', 'À lancer', 'En attente'];
 const STATE_COLOR = { 'En cours': 'var(--dot-pro)', 'À lancer': 'var(--dot-none)', 'En attente': 'var(--dot-immo)' };
 // Les 4 cases du bloc « Ta journée » (colonne Notion « Case »).
@@ -833,7 +833,7 @@ function fillDay() {
   updateMany(changes, `${changes.length} tâche${changes.length > 1 ? 's' : ''} calée${changes.length > 1 ? 's' : ''}${left ? ` · ${left} ne rentre${left > 1 ? 'nt' : ''} pas` : ''}`);
 }
 // Menu « + » (téléphone) : choisir quoi ajouter. « À trier » en premier pour noter vite sans réfléchir.
-const QUICK = [['À trier', 'Note rapide', 'Je classerai plus tard'], ['Tâche', 'Tâche', 'Une chose à faire'], ['Agenda', 'Rendez-vous', 'Avec une date et une heure'], ['Habitude', 'Habitude', 'À refaire chaque jour ou chaque semaine'], ['Idée business', 'Idée business', 'Pour ta boîte à idées']];
+const QUICK = [['À trier', 'Note rapide', 'Je classerai plus tard'], ['Tâche', 'Tâche', 'Une chose à faire'], ['Agenda', 'Rendez-vous', 'Avec une date et une heure'], ['Habitude', 'Habitude', 'À refaire chaque jour ou chaque semaine'], ['Idée', 'Idée business', 'Une idée qui peut devenir un projet']];
 function quickSheetHTML() {
   return `<div class="backdrop" data-a="close"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter">
@@ -1454,7 +1454,7 @@ const isIdea = (i) => i.type === 'Idée' || i.type === 'Idée business';
 function ideasZoneHTML() {
   const list = S.items.filter((i) => isIdea(i) && active(i)).sort(byOrder(newestFirst));
   return `<section class="zone ideas-zone" data-drop aria-label="Mes idées">
-      <div class="zone-h"><h2>Mes idées business <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée business">${ICON.plusSm} Idée</button></div>
+      <div class="zone-h"><h2>Mes idées business <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
       <div class="sortlist" data-sort="ideas:all" data-family="ideas" data-empty="Tout ce qui te passe par la tête : business, cadeaux, sorties, envies…">${list.map(ideaHTML).join('')}</div>
     </section>`;
 }
@@ -1477,7 +1477,7 @@ function viewATrier() {
       <div class="grid2">
         <button class="big light" type="button" data-a="sort" data-to="Tâche" data-id="${i.id}">Tâche</button>
         <button class="big" type="button" data-a="sort" data-to="Projet" data-id="${i.id}">Projet</button>
-        <button class="big" type="button" data-a="sort" data-to="Idée business" data-id="${i.id}">Idée business</button>
+        <button class="big" type="button" data-a="sort" data-to="Idée" data-id="${i.id}">Idée business</button>
         <button class="big" type="button" data-a="sort" data-to="Habitude" data-id="${i.id}">Habitude</button>
         <button class="big full" type="button" data-a="sort" data-to="Agenda" data-id="${i.id}">Agenda (choisir date et heure)</button>
       </div>
@@ -1705,7 +1705,7 @@ function defaultsForAdd(extra = {}) {
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
   if (v === 'projet' && byId(S.projId)) Object.assign(base, { parent: S.projId, domain: byId(S.projId).domain || '', day: '' });
-  if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
+  if (v === 'idees') Object.assign(base, { type: 'Idée', day: '' });
   if (v === 'atrier') Object.assign(base, { type: 'À trier', day: '' });
   if (extra.date) base.day = extra.date;
   if (extra.type) { base.type = extra.type; if (['Idée', 'Idée business', 'À trier', 'Objectif', 'Projet'].includes(extra.type)) base.day = ''; }
@@ -2242,7 +2242,7 @@ function dropChanges(p) {
       add(it.id, { case: n });
       text = n ? 'Rangée en case ' + n + ' · ' + CASES[n - 1].label : 'Retirée des cases';
     } else if (kind === 'ideas') {
-      if (!isIdea(it)) add(it.id, { type: 'Idée business' });
+      if (!isIdea(it)) add(it.id, { type: 'Idée' });
       text = 'Rangée dans ta boîte à idées';
     }
   }
