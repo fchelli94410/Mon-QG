@@ -25,6 +25,18 @@ const CONSIGNES = [
 let client = null;
 const claude = () => (client ||= new Anthropic());
 
+// Ce que la voix dit pendant que Claude cherche (Franck n'attend pas dans le silence).
+const COMMENTAIRES = {
+  chercher_mails: 'Je regarde tes mails.', lire_mail: 'Je regarde tes mails.',
+  mon_agenda: 'Je regarde ton agenda.', ajouter_rdv_outlook: "J'ajoute le rendez-vous.",
+  mes_documents: 'Je regarde tes documents.', lire_document: 'Je regarde tes documents.',
+  chercher_notion: 'Je regarde dans ton Notion.', lire_notion: 'Je regarde dans ton Notion.',
+  web_search: 'Je cherche sur Internet.', web_fetch: 'Je cherche sur Internet.',
+  brouillon_mail: 'Je prépare le brouillon.',
+  ma_journee: 'Je regarde tes tâches.', mes_projets: 'Je regarde tes projets.', mon_journal: 'Je regarde ton journal.', mes_relances: 'Je regarde tes relances.',
+  ajouter_tache: "J'ajoute la tâche.", modifier_tache: 'Je mets à jour la tâche.', ajouter_relance: "J'ajoute la relance.", modifier_relance: 'Je mets à jour la relance.'
+};
+
 const parisNow = () => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
 
 // La question, avec l'heure et le fil récent de la conversation vocale (Claude ne garde rien d'une question à l'autre).
@@ -50,6 +62,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
   const t0 = Date.now();
   const messages = [{ role: 'user', content: message(question, fil) }];
   let texte = '', recherches = 0, premier = 0;
+  const dits = new Set(); // petits mots déjà dits pendant cette réponse
   const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const web = { type: 'web_search_20260209', name: 'web_search', max_uses: 2, user_location: { type: 'approximate', country: 'FR', timezone: 'Europe/Paris' } };
   const lirePage = { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2 };
@@ -69,6 +82,16 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
       fallbacks: 'default'
     });
     stream.on('text', (t) => { if (!premier) premier = Date.now() - t0; texte += t; onText && onText(t); });
+    // petit mot pendant une recherche (« Je regarde tes mails. »), une seule fois par sorte de recherche
+    stream.on('streamEvent', (ev) => {
+      const b = ev.type === 'content_block_start' && ev.content_block;
+      if (!b || (b.type !== 'tool_use' && b.type !== 'server_tool_use')) return;
+      const mot = COMMENTAIRES[b.name];
+      if (!mot || dits.has(mot)) return;
+      dits.add(mot);
+      const t = (texte && !/\s$/.test(texte) ? ' ' : '') + mot + ' ';
+      texte += t; onText && onText(t);
+    });
     const m = await stream.finalMessage();
     for (const k of Object.keys(usage)) usage[k] += (m.usage && m.usage[k]) || 0;
     recherches += (m.usage && m.usage.server_tool_use && m.usage.server_tool_use.web_search_requests) || 0;
