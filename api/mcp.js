@@ -432,6 +432,7 @@ export default async function handler(req, res) {
   const body = await readBody(req);
   const batch = Array.isArray(body);
   const out = (await Promise.all((batch ? body : [body]).map(handle))).filter(Boolean);
+  console.log('mcp : méthode', JSON.stringify((batch ? body : [body]).map((b) => b && b.method)), 'accept=' + req.headers.accept, '->', JSON.stringify(out).slice(0, 200));
   if (!out.length) { res.statusCode = 202; return res.end(); }
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
