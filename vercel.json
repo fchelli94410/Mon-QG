@@ -34,9 +34,16 @@
     "api/voix.js": {
       "maxDuration": 60,
       "supportsCancellation": true
+    },
+    "api/home.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
+    {
+      "source": "/api/tri",
+      "destination": "/api/home?op=tri"
+    },
     {
       "source": "/.well-known/oauth-protected-resource/:path*",
       "destination": "/api/mcp?op=prm"
@@ -68,6 +75,12 @@
     {
       "source": "/oauth/token",
       "destination": "/api/mcp?op=token"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/tri",
+      "schedule": "17 5 * * *"
     }
   ]
 }

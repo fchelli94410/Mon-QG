@@ -274,7 +274,16 @@ function writeEnd() {
 }
 
 // Infos écrites par Claude dans Notion à chaque passage. En cas de souci, on garde la dernière version.
+// Tri des mails : lancé en arrière-plan à l'ouverture (le serveur ne le refait pas plus d'une fois toutes les 20 min).
+// Ne bloque rien ; s'il a trié quelque chose, l'accueil est relu ensuite.
+let triLance = 0;
+function lancerTri() {
+  if (Date.now() - triLance < 10 * 60 * 1000) return;
+  triLance = Date.now();
+  fetch('/api/tri', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => { if (d && d.fait) loadHome(); }).catch(() => {});
+}
 async function loadHome() {
+  lancerTri();
   try {
     const d = await api('/api/home');
     S.home = d.home || null;

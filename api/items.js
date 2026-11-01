@@ -2,6 +2,7 @@
 // POST /api/items  -> crée une nouvelle fiche
 import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties } from './_lib.js';
 import { rangerTaches } from './_ranger.js';
+import { garderConnexion } from './_tri.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -35,6 +36,9 @@ export default async function handler(req, res) {
         const now = Date.now();
         const ms = await getMsEventsAuto(ck.access, ck.refresh, new Date(now - 8 * day).toISOString(), new Date(now + 30 * day).toISOString());
         if (ms.tokens) saveMsCookies(res, ms.tokens);
+        // connexion gardée pour le tri automatique des mails (au plus une fois par jour, sans bloquer si Notion est lent)
+        const rt = (ms.tokens && ms.tokens.refreshToken) || ck.refresh;
+        if (rt && !ms.expired) await Promise.race([garderConnexion(rt).catch((e) => console.warn('tri connexion :', e.message)), new Promise((r) => setTimeout(r, 2500))]);
         if (ms.expired) { clearMsCookies(res); outlook = 'expired'; }
         else if (ms.error) outlook = 'error';
         else { outlook = 'ok'; items.push(...ms.events); }

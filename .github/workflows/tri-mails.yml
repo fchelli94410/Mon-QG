@@ -1,0 +1,13 @@
+# Tri des mails de Mon QG toutes les 30 minutes (gratuit). Le serveur ignore un appel trop rapproché.
+name: Tri des mails
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+jobs:
+  tri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Lancer le tri
+        run: curl -sS --max-time 90 --retry 2 --retry-delay 20 https://mon-qg.vercel.app/api/tri

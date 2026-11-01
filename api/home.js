@@ -3,6 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
+import { trierMails } from './_tri.js';
 
 const TZ = 'Europe/Paris';
 
@@ -16,6 +17,18 @@ const hourParis = (iso) => (iso && iso.length > 10
   : '');
 
 export default async function handler(req, res) {
+  // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
+  // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
+  const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
+  if (op === 'tri') {
+    try {
+      const r = await trierMails();
+      return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
+    } catch (e) {
+      console.warn('tri :', e.message);
+      return send(res, 500, { ok: false, message: 'Tri impossible pour le moment.' });
+    }
+  }
   if (!guard(req, res)) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
