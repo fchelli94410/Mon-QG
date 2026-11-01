@@ -735,9 +735,9 @@ function activityList() {
 }
 function activityHTML() {
   const list = activityList();
-  const shown = S.allActivity ? list : list.slice(0, 5);
+  const shown = S.allActivity ? list : list.slice(0, 3);
   return `<section class="block" aria-labelledby="act-title">
-    <div class="block-h"><h2 id="act-title">Activité du jour</h2>${list.length > 5 ? `<button class="btn-soft" type="button" data-a="allact">${S.allActivity ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : ''}</div>
+    <div class="block-h"><h2 id="act-title">Activité du jour</h2>${list.length > 3 ? `<button class="btn-soft" type="button" data-a="allact">${S.allActivity ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : ''}</div>
     ${shown.length ? `<ul class="acts">${shown.map((a) => `<li class="act ${a.who}"><b>${esc(a.heure)}</b><i aria-hidden="true"></i><span>${esc(a.texte)}</span><em>${a.who === 'claude' ? 'Claude' : 'Mon QG'}</em></li>`).join('')}</ul>`
       : '<div class="empty-card">Rien encore aujourd’hui. Les passages de Claude et tes actions s’afficheront ici.</div>'}
   </section>`;
