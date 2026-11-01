@@ -14,14 +14,18 @@ export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
 
 // Actions jouées dans le navigateur (l'écran de Franck), pas sur le serveur.
-const MAIL_TOOL = { name: 'mes_mails', description: "Lit les mails de Franck dans Outlook (boîte de réception) : expéditeur, sujet, heure, lu ou non, début du texte. Par défaut les 10 derniers ; nonLus pour seulement les non lus ; recherche pour trouver un mail (nom, sujet, mot).", parameters: { type: 'OBJECT', properties: { nonLus: { type: 'BOOLEAN' }, recherche: { type: 'STRING' }, nombre: { type: 'INTEGER' } } } };
+const MAIL_TOOL = { name: 'mes_mails', description: "Mails de Franck dans Outlook. Sans recherche : les 10 derniers de la boîte de réception (nonLus pour seulement les non lus). Avec recherche (nom de personne, société, sujet, mot) : cherche dans TOUTE la boîte, tous dossiers et toutes années, reçus et envoyés ; du/au (AAAA-MM-JJ) pour une période, ex. « en 2025 » = du 2025-01-01 au 2025-12-31.", parameters: { type: 'OBJECT', properties: { nonLus: { type: 'BOOLEAN' }, recherche: { type: 'STRING' }, du: { type: 'STRING' }, au: { type: 'STRING' }, nombre: { type: 'INTEGER' } } } };
 
 async function mailTool(req, a) {
   const ck = readMsCookies(req);
   const t = await getMailToken(ck.refresh);
   if (!t) return { error: 'Outlook ne répond pas pour le moment.' };
   if (t.reconnect) return { error: "Pour que je lise tes mails, il faut reconnecter Outlook une fois : Réglages, puis « Reconnecter Outlook »." };
-  return { result: { mails: await getInboxMails(t.accessToken, { top: Number(a.nombre) || 10, nonLus: !!a.nonLus, recherche: a.recherche || '' }) } };
+  if (a.recherche) {
+    const mails = await searchMails(t.accessToken, { recherche: a.recherche, du: a.du || '', au: a.au || '', top: Number(a.nombre) || 15 });
+    return { result: { mails, note: mails.length ? `${mails.length} mail(s) trouvé(s) dans toute la boîte.` : 'Aucun mail trouvé dans toute la boîte, même en essayant chaque mot du nom séparément.' } };
+  }
+  return { result: { mails: await getInboxMails(t.accessToken, { top: Number(a.nombre) || 10, nonLus: !!a.nonLus, recherche: '' }) } };
 }
 
 // Recherche sur Internet : la voix pose sa question, le serveur cherche avec Tavily (gratuit, sans compte :

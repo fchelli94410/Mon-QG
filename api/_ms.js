@@ -269,26 +269,32 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
 // Recherche dans toute la boîte (reçus ET envoyés) : mot, personne, période. Pour Claude derrière la voix.
 const nomAdr = (e) => (e && e.emailAddress ? (e.emailAddress.name ? `${e.emailAddress.name} <${e.emailAddress.address}>` : e.emailAddress.address) : '');
 export async function searchMails(accessToken, { recherche = '', du = '', au = '', top = 15 } = {}) {
-  const kql = [];
-  if (recherche) kql.push(String(recherche).replace(/"/g, ''));
-  if (/^\d{4}-\d{2}-\d{2}$/.test(du)) kql.push(`received>=${du}`);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(au)) kql.push(`received<=${au}`);
-  if (!kql.length) return [];
+  // Recherche dans TOUTE la boîte (tous dossiers). Les dates sont filtrées ici (plus fiable que dans la recherche Outlook).
+  // Si rien n'est trouvé, on réessaie mot par mot, sans accents : la voix écrit parfois mal un nom (« Stéphie Gambie »).
+  const mots = String(recherche || '').replace(/"/g, ' ').trim();
+  if (!mots) return [];
+  du = /^\d{4}-\d{2}-\d{2}$/.test(du) ? du : '';
+  au = /^\d{4}-\d{2}-\d{2}$/.test(au) ? au : '';
   const sel = '$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,hasAttachments';
-  const url = `https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=${Math.min(25, Math.max(1, top))}&$search=${encodeURIComponent('"' + kql.join(' AND ') + '"')}`;
-  let r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="Europe/Paris"' } });
-  let filtreDates = false;
-  if (r.status === 400 && recherche && kql.length > 1) {
-    // si Outlook refuse les dates dans la recherche : on cherche le mot seul et on trie les dates nous-mêmes
-    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=50&$search=${encodeURIComponent('"' + kql[0] + '"')}`, { headers: { Authorization: `Bearer ${accessToken}` } });
-    filtreDates = true;
+  const n = du || au ? 100 : Math.min(25, Math.max(1, top));
+  const chercher = async (q) => {
+    const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=${n}&$search=${encodeURIComponent('"' + q + '"')}`, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="Europe/Paris"' } });
+    if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
+    const d = await r.json();
+    return (d.value || []).filter((m) => { const k = String(m.receivedDateTime || '').slice(0, 10); return (!du || k >= du) && (!au || k <= au); });
+  };
+  let found = await chercher(mots);
+  if (!found.length) {
+    const sansAccents = mots.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const essais = [...new Set([sansAccents, ...sansAccents.split(/\s+/).filter((w) => w.length >= 4).sort((a, b) => b.length - a.length)])].filter((q) => q !== mots).slice(0, 3);
+    for (const q of essais) { found = await chercher(q); if (found.length) break; }
   }
-  if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
-  const d = await r.json();
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
-  return (d.value || [])
-    .filter((m) => !filtreDates || ((!du || String(m.receivedDateTime) >= du) && (!au || String(m.receivedDateTime).slice(0, 10) <= au)))
+  const seen = new Set();
+  return found
     .sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))
+    .filter((m) => { const k = (m.subject || '') + '|' + String(m.receivedDateTime).slice(0, 16); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, Math.min(25, Math.max(1, top)))
     .map((m) => ({
       id: m.id,
       date: m.receivedDateTime ? fmt.format(new Date(m.receivedDateTime)) : '',
