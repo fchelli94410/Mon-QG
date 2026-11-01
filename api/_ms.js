@@ -286,7 +286,10 @@ export async function searchMails(accessToken, { recherche = '', du = '', au = '
   let found = await chercher(mots);
   if (!found.length) {
     const sansAccents = mots.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const essais = [...new Set([sansAccents, ...sansAccents.split(/\s+/).filter((w) => w.length >= 4).sort((a, b) => b.length - a.length)])].filter((q) => q !== mots).slice(0, 3);
+    const longs = sansAccents.split(/\s+/).filter((w) => w.length >= 4).sort((a, b) => b.length - a.length);
+    // puis le début des mots (« Gambi » → « Gamb* ») : retrouve « Gamby » même si la fin a été mal entendue
+    const debuts = longs.map((w) => w.slice(0, Math.max(4, w.length - 2)) + '*');
+    const essais = [...new Set([sansAccents, ...longs, ...debuts])].filter((q) => q !== mots).slice(0, 6);
     for (const q of essais) { found = await chercher(q); if (found.length) break; }
   }
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });

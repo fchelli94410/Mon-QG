@@ -34,9 +34,40 @@ async function mailTool(req, a) {
 const SEARCH_NAMES = ['chercher_sur_internet', 'google_search', 'googleSearch'];
 const SEARCH_TOOL = { name: 'chercher_sur_internet', description: "Cherche sur Internet une information à jour : trajets et transports, horaires, météo, actualité, prix, adresses, numéros, ouvertures, résultats… Donne une requête précise (lieux, date). Renvoie une réponse courte et quelques résultats, à résumer à l'oral.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La recherche, précise, en français.' }, actualite: { type: 'BOOLEAN', description: "true pour l'actualité récente." } }, required: ['question'] } };
 
+// Serper = les vrais résultats Google (réglage Vercel SERPER_API_KEY, 2 500 recherches offertes puis ≈ 1 $ les 1 000).
+// Si la clé manque ou si le crédit est épuisé, on repasse tout seul sur Tavily gratuit et on prévient Franck.
+async function serperSearch(q, actu) {
+  const key = (process.env.SERPER_API_KEY || '').trim();
+  if (!key) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch('https://google.serper.dev/' + (actu ? 'news' : 'search'), {
+      method: 'POST', signal: ctl.signal, headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q, gl: 'fr', hl: 'fr', num: 6 })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { console.warn('serper :', r.status, JSON.stringify(d).slice(0, 200)); return { epuise: r.status === 400 || r.status === 401 || r.status === 402 || r.status === 403 }; }
+    const site = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    const box = d.answerBox ? (d.answerBox.answer || d.answerBox.snippet || '') : '';
+    const kg = d.knowledgeGraph ? [d.knowledgeGraph.title, d.knowledgeGraph.description].filter(Boolean).join(' : ') : '';
+    const list = (d.organic || d.news || []).slice(0, 5).map((x) => ({ titre: x.title, site: site(x.link), extrait: String(x.snippet || '').slice(0, 400), ...(x.date ? { date: x.date } : {}) }));
+    return { result: { reponse: box || kg || null, resultats: list, source: 'Google', consigne: "Résume à l'oral en 2 à 4 phrases, l'essentiel d'abord, avec les chiffres utiles. Si les résultats ne répondent pas, dis-le." } };
+  } catch (e) { console.warn('serper :', e.message); return null; } finally { clearTimeout(timer); }
+}
+
 async function searchTool(a) {
   const q = String(a.question || a.q || a.query || '').trim().slice(0, 380);
   if (!q) return { error: 'Question vide.' };
+  const g = await serperSearch(q, !!a.actualite);
+  if (g && g.result) return g;
+  const prevenir = g && g.epuise ? "Avant de répondre, dis en une phrase à Franck que les recherches Google gratuites sont épuisées et que tu passes sur le moteur de secours. " : '';
+  const t = await tavilySearch(q, a);
+  if (prevenir && t.result) t.result.consigne = prevenir + t.result.consigne;
+  return t;
+}
+
+async function tavilySearch(q, a) {
   const key = (process.env.TAVILY_API_KEY || '').trim();
   const headers = { 'Content-Type': 'application/json' };
   if (key) headers.Authorization = 'Bearer ' + key; else headers['X-Tavily-Access-Mode'] = 'keyless';
@@ -297,10 +328,10 @@ function instructions(memoire) {
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
     "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), dis seulement « je demande à Claude » puis appelle demander_a_claude avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que les actions sur ses données : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran. Tu ne donnes JAMAIS ton avis ni tes propres connaissances : tout le reste passe par Claude. Pour rédiger un mail : lis d'abord le mail concerné avec mes_mails, puis donne-le à Claude dans la question.",
     "Si Claude ne répond pas, dis-le en une phrase et propose de reposer la question ; ne réponds pas à sa place.",
-    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), passe par demander_a_claude ; seulement si Claude n'est pas joignable, appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
+    "Recherches simples sur Internet (météo, horaire, adresse, numéro, ouverture, prix, actualité, durée approximative d'un trajet) : appelle toi-même chercher_sur_internet avec une requête précise, annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral. Dès qu'il faut juger, comparer ou conseiller (meilleure solution pour rentrer de Roissy, quel choix faire…), passe par demander_a_claude.",
     "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
     "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
-    "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour l'agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités : s'il veut inviter quelqu'un, dis que Claude prépare l'invitation). Pour ses documents (contrats, factures, notes, dossiers), mes_documents puis lire_document ; cite le nom du document. Pour répondre à un mail ou préparer un brouillon, dis-lui que Claude s'en occupe dans l'appli Claude.",
+    "Mails : mes_mails SANS recherche seulement pour lire ses derniers mails ou ses non lus (résume : qui, quoi, ce qui demande une action). Pour CHERCHER quoi que ce soit dans ses mails (une personne, un sujet, un mail ancien, une année), dans ses documents OneDrive ou dans Notion : dis « je demande à Claude » et appelle demander_a_claude avec la demande exacte (Claude cherche dans toute la boîte, tous dossiers, toutes années, et sait corriger un nom mal entendu). Tu n'utilises mes_mails avec recherche et mes_documents que si Claude n'est pas joignable. Pour l'agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités : s'il veut inviter quelqu'un, passe par Claude). Pour répondre à un mail ou préparer un brouillon : passe par demander_a_claude.",
     "Après une action, confirme en une phrase.",
     "Tu as de la mémoire : ce qui suit vient de ses notes et de vos conversations précédentes. Sers-t'en naturellement (reprends là où vous en étiez, rappelle-toi ses priorités, fais des liens), sans lui réciter et sans dire « d'après mes notes ». Ne dis jamais que tu oublies tout. Ce qu'il te dit maintenant passe avant.",
     memoire || ''
