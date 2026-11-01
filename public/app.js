@@ -1418,13 +1418,13 @@ function viewProjets() {
     <header class="hdr"><div class="hdr-txt"><span class="eyebrow">${all.length} projets · ${counts['En cours']} en cours</span><h1>Projets</h1></div>
       <div class="hdr-btns"><button class="add-btn" type="button" data-a="add" data-type="Projet">${ICON.plusSm} Nouveau projet</button></div></header>
     ${banner()}
-    ${objectivesHTML()}
     <div class="filters" role="group" aria-label="Filtrer par état">
       ${['En cours', 'À lancer', 'En attente', 'Tous'].map((k) => `<button class="pill" type="button" data-a="pfilter" data-v="${k}" aria-pressed="${f === k}">${k}<small>${counts[k]}</small></button>`).join('')}
     </div>
     ${f === 'Tous'
       ? (cards || '<div class="empty">Aucun projet</div>')
       : `<div class="sortlist" data-sort="projects" data-family="projects" data-empty="Aucun projet « ${esc(f)} »">${cards}</div>`}
+    <div class="objs-after">${objectivesHTML()}</div>
     ${ideasZoneHTML()}
   </main>`;
 }
