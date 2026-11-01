@@ -19,9 +19,9 @@ const CASES = [
 ];
 const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de « Ta journée »
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
-const VIEWS = ['jour', 'plus', 'taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
+const VIEWS = ['jour', 'plus', 'taches', 'toutes', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
 // L'écran « Tâches » regroupe plusieurs vues, choisies par les filtres en haut de l'écran.
-const TASK_VIEWS = ['taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier'];
+const TASK_VIEWS = ['taches', 'toutes', 'semaine', 'plustard', 'relances', 'idees', 'atrier'];
 const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' ? 'projets' : v);
 const CACHE_KEY = 'qg_cache_v1';
 const HOME_KEY = 'qg_home_v1'; // ce que Claude écrit pour l'accueil (mails, bilan…)
@@ -1480,7 +1480,7 @@ function taskChips() {
   const v = S.view;
   const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
   return `<div class="chips" role="group" aria-label="Filtrer les tâches">
-    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('relances', 'Relances', relData().nb)}${chip('idees', 'Idées')}${chip('atrier', 'À trier', inboxCount())}
+    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('idees', 'Idées')}${chip('atrier', 'À trier', inboxCount())}
   </div>`;
 }
 function tasksHeader(sub, extra = '') {
@@ -1504,6 +1504,27 @@ function viewTaches() {
       <div class="sortlist" data-sort="case:${g.n}" data-family="cases">${g.items.map(card).join('')}</div>
     </section>`).join('')}
     ${!groups.length ? `<div class="empty-big"><b>Journée libre</b><span>Ajoute une tâche avec « + Ajouter », ou dis-la à ton assistant.</span></div>` : ''}
+  </main>`;
+}
+// « Toutes » : toutes les tâches ouvertes en une seule liste, par échéance.
+function viewToutes() {
+  const t = todayKey();
+  const wEnd = addDays(weekStart(t), 6);
+  const all = S.items.filter((i) => i.type === 'Tâche' && (!i.archived || S.sessionDone.has(i.id)));
+  const when = (i) => { const d = itemDay(i); return !d ? 4 : d < t ? 0 : d === t ? 1 : d <= wEnd ? 2 : 3; };
+  const labels = ['En retard', 'Aujourd’hui', 'Cette semaine', 'Plus tard', 'Sans date'];
+  const dots = ['var(--late)', 'var(--accent)', 'var(--ok)', 'var(--dot-none)', 'var(--line-strong)'];
+  const groups = labels.map((label, k) => ({ label, k, items: all.filter((i) => when(i) === k).sort(byOrder((a, b) => (itemDay(a) || '').localeCompare(itemDay(b) || '') || (a.case || 5) - (b.case || 5))) })).filter((g) => g.items.length);
+  const n = all.filter((i) => !i.archived).length;
+  return `<main class="screen">
+    ${tasksHeader(`${n} tâche${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`)}
+    ${banner()}
+    <p class="summary">Toutes tes tâches, de la plus urgente à la plus lointaine</p>
+    ${groups.map((g) => `<section class="tgroup" aria-label="${esc(g.label)}">
+      <h2><i style="background:${dots[g.k]}" aria-hidden="true"></i>${esc(g.label)}<small>${g.items.length}</small></h2>
+      <div class="mini-list">${g.items.map((i) => cardHTML(i, { showProj: true, showDay: true })).join('')}</div>
+    </section>`).join('')}
+    ${!groups.length ? '<div class="empty-big"><b>Aucune tâche ouverte</b><span>Tout est fait.</span></div>' : ''}
   </main>`;
 }
 function viewRelances() {
@@ -1919,7 +1940,7 @@ function render() {
     app.innerHTML = `<div class="loading">${ICON.sync.replace('<svg', '<svg class="spin"')} Chargement de Notion…</div>`;
     return;
   }
-  const v = { jour: viewJour, plus: viewPlus, taches: viewTaches, semaine: viewSemaine, plustard: viewPlusTard, relances: viewRelances, projets: viewProjets, projet: viewProjet, bilan: viewBilan, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
+  const v = { jour: viewJour, plus: viewPlus, taches: viewTaches, toutes: viewToutes, semaine: viewSemaine, plustard: viewPlusTard, relances: viewRelances, projets: viewProjets, projet: viewProjet, bilan: viewBilan, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
   const weekScroll = document.getElementById('week');
   const keepScrollX = weekScroll && S.view === 'semaine' && !S.scrollWeek ? weekScroll.scrollLeft : null;
   const fresh = S.lastView !== S.view;
