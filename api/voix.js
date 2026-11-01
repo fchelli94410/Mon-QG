@@ -6,6 +6,13 @@ import { guard, send, readBody, notionErrorMessage } from './_lib.js';
 import { TOOLS } from './mcp.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
+export const VOICE_NAME = 'Charon'; // voix d'homme, grave et posée
+
+// Actions jouées dans le navigateur (l'écran de Franck), pas sur le serveur.
+const SCREEN_TOOLS = [
+  { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
+  { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
+];
 
 // Schéma des actions au format Gemini (types en majuscules, champs non gérés retirés).
 function toGemini(schema) {
@@ -26,7 +33,9 @@ function instructions() {
   return [
     "Tu es l'assistant personnel de Franck, dans son appli Mon QG. Tu parles français, à l'oral.",
     `Nous sommes le ${now} (heure de Paris).`,
+    "Ton de coach : voix posée, rassurante, professionnelle. Parle avec un débit un peu rapide et dynamique, sans traîner.",
     'Réponds en 1 à 3 phrases courtes, simples, chaleureuses, sans jargon, sans liste. Une seule question à la fois.',
+    "Franck voit son tableau de bord pendant que vous parlez. S'il parle de « ce mail », « cette tâche » ou de ce qu'il voit, appelle ce_que_je_vois. Quand tu parles d'un élément précis, appelle montrer pour le surligner.",
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
@@ -67,8 +76,9 @@ export default async function handler(req, res) {
       return send(res, 200, {
         token,
         model: VOICE_MODEL,
+        voice: VOICE_NAME,
         instructions: instructions(),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) }))
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat(SCREEN_TOOLS)
       });
     }
     if (body.action === 'outil') {

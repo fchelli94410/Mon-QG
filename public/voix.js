@@ -1,6 +1,7 @@
 // Voix directe dans Mon QG : on parle normalement, la réponse revient à voix haute, sans quitter l'appli.
 // Moteur : Gemini Live (Google, offre gratuite). Les actions (tâches, projets, journal, relances)
 // passent par /api/voix, qui réutilise exactement celles du connecteur Claude.
+const RATE = 1.07; // débit de la voix (1 = normal)
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 
 let S = null; // session en cours
@@ -20,12 +21,12 @@ function ui() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Parler à Mon QG');
   el.innerHTML = `<div class="vx-box">
-    <button class="vx-orb" type="button" aria-label="Couper la parole"><span></span></button>
-    <p class="vx-state">Connexion…</p>
-    <div class="vx-log" aria-live="polite"></div>
-    <div class="vx-row">
+    <div class="vx-bar">
+      <button class="vx-orb" type="button" aria-label="Couper la parole"><span></span></button>
+      <p class="vx-state">Connexion…</p>
       <button class="vx-end" type="button">Terminer</button>
     </div>
+    <div class="vx-log" aria-live="polite"></div>
   </div>`;
   document.body.appendChild(el);
   el.querySelector('.vx-end').addEventListener('click', () => stopVoice());
@@ -33,22 +34,26 @@ function ui() {
   if (!document.getElementById('voix-css')) {
     const st = document.createElement('style');
     st.id = 'voix-css';
-    st.textContent = `#voix{position:fixed;inset:0;z-index:999;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
-#voix .vx-box{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:18px}
-#voix .vx-orb{width:150px;height:150px;border-radius:50%;border:0;background:var(--accent);box-shadow:0 0 0 0 var(--accent-soft);cursor:pointer;display:grid;place-items:center;transition:transform .2s}
-#voix .vx-orb span{width:46px;height:46px;border-radius:50%;background:#fff;opacity:.9}
+    st.textContent = `#voix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:999;width:min(440px,calc(100% - 32px));pointer-events:none}
+@media (min-width:900px){#voix{left:auto;right:24px;transform:none;bottom:24px;width:380px}}
+#voix .vx-box{pointer-events:auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:22px;background:var(--card);color:var(--text);box-shadow:0 10px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent)}
+#voix .vx-bar{display:flex;align-items:center;gap:12px}
+#voix .vx-orb{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--accent);box-shadow:0 0 0 0 var(--accent-soft);cursor:pointer;display:grid;place-items:center}
+#voix .vx-orb span{width:16px;height:16px;border-radius:50%;background:#fff;opacity:.9}
 #voix[data-s=ecoute] .vx-orb{animation:vxp 1.6s ease-in-out infinite}
 #voix[data-s=parle] .vx-orb{animation:vxt .5s ease-in-out infinite alternate}
 #voix[data-s=reflechit] .vx-orb{opacity:.6}
-@keyframes vxp{0%{box-shadow:0 0 0 0 var(--accent-soft)}70%{box-shadow:0 0 0 28px transparent}100%{box-shadow:0 0 0 0 transparent}}
-@keyframes vxt{from{transform:scale(1)}to{transform:scale(1.07)}}
-#voix .vx-state{margin:0;font-weight:800;font-size:20px;color:var(--text)}
-#voix .vx-log{width:100%;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
-#voix .vx-log p{margin:0;padding:10px 12px;border-radius:14px;background:var(--card);color:var(--text)}
-#voix .vx-log p.moi{align-self:flex-end;background:var(--accent-soft)}
-#voix .vx-row{display:flex;gap:10px}
-#voix .vx-end{border:0;border-radius:999px;padding:14px 28px;font:inherit;font-weight:800;font-size:16px;background:var(--text);color:var(--bg);cursor:pointer}
-@media (prefers-reduced-motion:reduce){#voix .vx-orb{animation:none!important}}`;
+@keyframes vxp{0%{box-shadow:0 0 0 0 var(--accent-soft)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes vxt{from{transform:scale(1)}to{transform:scale(1.1)}}
+#voix .vx-state{flex:1;margin:0;font-weight:800;font-size:16px}
+#voix .vx-log{max-height:84px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
+#voix .vx-log:empty{display:none}
+#voix .vx-log p{margin:0;color:var(--text)}
+#voix .vx-log p.moi{opacity:.6}
+#voix .vx-end{flex:none;border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;font-size:14px;background:var(--text);color:var(--bg);cursor:pointer}
+.vx-hl{position:relative;z-index:2;outline:3px solid var(--accent)!important;outline-offset:3px;border-radius:14px;animation:vxhl 1.2s ease-in-out 3}
+@keyframes vxhl{0%,100%{outline-color:var(--accent)}50%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){#voix .vx-orb,.vx-hl{animation:none!important}}`;
     document.head.appendChild(st);
   }
   return el;
@@ -70,7 +75,7 @@ function addLine(who, text) {
     last.dataset.who = who;
     if (who === 'moi') last.className = 'moi';
     log.appendChild(last);
-    while (log.children.length > 6) log.firstElementChild.remove();
+    while (log.children.length > 2) log.firstElementChild.remove();
   }
   last.textContent += text;
   log.scrollTop = log.scrollHeight;
@@ -92,10 +97,11 @@ function play(buf) {
   for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
   const src = ctx.createBufferSource();
   src.buffer = ab;
+  src.playbackRate.value = RATE;
   src.connect(ctx.destination);
   const at = Math.max(ctx.currentTime + 0.03, S.playAt || 0);
   src.start(at);
-  S.playAt = at + ab.duration;
+  S.playAt = at + ab.duration / RATE;
   S.playing.push(src);
   src.onended = () => {
     if (!S) return;
@@ -105,10 +111,55 @@ function play(buf) {
   setState('parle', 'Je te réponds…');
 }
 
+// --- Ce que Franck voit à l'écran ---
+const SEL = '.card, .wcard, .rdv-row, .hproj, .proj, .pstep, .idea, .tri, article.mail, article.rel-item';
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const label = (el) => norm(el.innerText || el.textContent).slice(0, 160);
+function visibleItems() {
+  const h = window.innerHeight;
+  return [...document.querySelectorAll(SEL)].filter((el) => el.offsetParent && !el.closest('#voix'))
+    .map((el) => { const r = el.getBoundingClientRect(); return { el, txt: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 140), vu: r.bottom > 0 && r.top < h }; });
+}
+function screenTool() {
+  const items = visibleItems();
+  const zone = (el) => { const sec = el.closest('section, .block'); const t = sec && sec.querySelector('h1, h2'); return t ? t.textContent.trim() : ''; };
+  const list = items.sort((a, b) => b.vu - a.vu).slice(0, 30).map((x) => ({ bloc: zone(x.el), texte: x.txt, a_l_ecran: x.vu }));
+  return { ecran: (document.querySelector('h1') || {}).textContent || 'Mon QG', elements: list };
+}
+let HL = null;
+function applyHL() {
+  if (!HL || Date.now() > HL.until) { HL = null; return; }
+  const want = norm(HL.texte).split(' ').filter((w) => w.length > 2);
+  if (!want.length) return;
+  let best = null, score = 0;
+  for (const { el } of visibleItems()) {
+    const t = label(el);
+    const sc = want.filter((w) => t.includes(w)).length / want.length;
+    if (sc > score) { score = sc; best = el; }
+  }
+  document.querySelectorAll('.vx-hl').forEach((e) => e !== best && e.classList.remove('vx-hl'));
+  if (!best || score < 0.5) return false;
+  if (!best.classList.contains('vx-hl')) {
+    best.classList.add('vx-hl');
+    if (!HL.scrolled) { HL.scrolled = true; best.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+  return true;
+}
+let OBS = null;
+function showTool(args) {
+  HL = { texte: args.texte || '', until: Date.now() + 9000, scrolled: false };
+  const ok = applyHL();
+  if (!OBS) { OBS = new MutationObserver(() => { if (HL) applyHL(); }); OBS.observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
+  setTimeout(() => { if (HL && Date.now() > HL.until) { document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null; } }, 9200);
+  return ok === false ? { result: 'Pas trouvé à l’écran.' } : { result: 'Surligné.' };
+}
+const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
+
 async function runTools(calls) {
   setState('reflechit', 'Je regarde…');
   const responses = await Promise.all(calls.map(async (fc) => {
     let response;
+    if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
     try {
       const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) });
       const d = await r.json();
@@ -117,7 +168,7 @@ async function runTools(calls) {
     return { id: fc.id, name: fc.name, response };
   }));
   if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-  if (S && typeof S.onChange === 'function') S.onChange();
+  if (S && typeof S.onChange === 'function' && calls.some((c) => !LOCAL[c.name])) S.onChange();
 }
 
 function onMessage(raw) {
@@ -179,7 +230,7 @@ export function startVoice({ onFail, onChange } = {}) {
           model: cfg.model,
           generationConfig: {
             responseModalities: ['AUDIO'],
-            speechConfig: { languageCode: 'fr-FR', voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } }
+            speechConfig: { languageCode: 'fr-FR', voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice || 'Charon' } } }
           },
           systemInstruction: { parts: [{ text: cfg.instructions }] },
           tools: [{ functionDeclarations: cfg.tools }],
@@ -216,5 +267,6 @@ export function stopVoice() {
   try { s.inp.close(); s.out.close(); } catch { /* rien */ }
   const el = document.getElementById('voix');
   if (el) el.remove();
+  document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null;
   if (typeof s.onChange === 'function') s.onChange();
 }
