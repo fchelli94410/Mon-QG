@@ -849,7 +849,21 @@ function openVoice(target) {
   stopReading();
   const url = safeUrl(target) || safeUrl(H().lien_claude) || CLAUDE_PROJECT;
   if (!isDesktop()) {
-    window.open(url, '_blank', 'noopener');
+    // Téléphone : ouvrir l'APPLI Claude (déjà connectée) plutôt que le navigateur.
+    // Si l'appli ne répond pas (pas installée), on retombe sur le site après 1,5 s.
+    const appUrl = /^https:\/\/claude\.ai\//.test(url) ? url.replace(/^https:\/\//, 'claude://') : null;
+    if (appUrl) {
+      let left = false;
+      const onHide = () => { if (document.hidden) left = true; };
+      document.addEventListener('visibilitychange', onHide);
+      window.location.href = appUrl;
+      setTimeout(() => {
+        document.removeEventListener('visibilitychange', onHide);
+        if (!left && !document.hidden) window.open(url, '_blank', 'noopener');
+      }, 1500);
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
     toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
     return;
   }
