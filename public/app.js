@@ -682,7 +682,7 @@ function timelineHTML(D) {
     ? `${T.loose.length} tâche${T.loose.length > 1 ? 's' : ''} à caler (${fmtDuration(T.looseMin)}) · ${fmtDuration(T.freeMin) || '0 min'} de libre${over ? ' · journée trop chargée' : ''}`
     : T.blocks.length ? 'Tout est calé' : 'Rien de prévu';
   const rows = [];
-  const gap = (f) => rows.push(`<li class="fl-gap"><span class="fl-rail" aria-hidden="true"></span><button type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}">${fmtDuration(f.b - f.a)} libre · ${hhmm(f.a)} – ${hhmm(f.b)}${T.loose.length ? ' <b>+ placer</b>' : ''}</button></li>`);
+  const gap = (f) => rows.push(`<li class="fl-gap"><span class="fl-rail" aria-hidden="true"></span><button type="button" data-drop-slot="${f.a}" data-a="slot" data-m="${f.a}" data-end="${f.b}">${fmtDuration(f.b - f.a)} libre · ${hhmm(f.a)} – ${hhmm(f.b)}${T.loose.length ? ' <b>+ placer</b>' : ''}</button></li>`);
   const free = [...T.free];
   const list = [...T.blocks].sort((x, y) => x.a - y.a);
   list.forEach((b) => {
@@ -711,7 +711,7 @@ function timelineHTML(D) {
 function tlStyle() { try { return Number(localStorage.getItem('qg_tlstyle')) || 1; } catch { return 1; } }
 const tlColor = (b) => (b.kind === 'rdv' ? 'rdv' : 'k' + (b.it.case || 0));
 const tlLine = (b, T) => `<li class="tl-li ${tlColor(b)}"><i aria-hidden="true"></i><button type="button" data-a="edit" data-id="${b.it.id}"><b>${hhmm(b.a)}</b><span>${esc(b.it.title)}</span><em>${fmtDuration(b.b - b.a)}</em></button>${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${b.it.id}" aria-label="Retirer de l’horaire : ${esc(b.it.title)}">×</button>` : ''}</li>`;
-const tlFreeLine = (f, T) => `<li class="tl-li libre"><i aria-hidden="true"></i><button type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}"><b>${hhmm(f.a)}</b><span>${fmtDuration(f.b - f.a)} libre${T.loose.length ? ' · <u>placer une tâche</u>' : ''}</span></button></li>`;
+const tlFreeLine = (f, T) => `<li class="tl-li libre"><i aria-hidden="true"></i><button type="button" data-drop-slot="${f.a}" data-a="slot" data-m="${f.a}" data-end="${f.b}"><b>${hhmm(f.a)}</b><span>${fmtDuration(f.b - f.a)} libre${T.loose.length ? ' · <u>placer une tâche</u>' : ''}</span></button></li>`;
 function tlMerged(T) {
   const out = [];
   const free = [...T.free];
@@ -741,7 +741,7 @@ function tlNow(T) {
     const pct = Math.round(((T.nowMin - cur.a) / (cur.b - cur.a)) * 100);
     card = `<button class="tln ${tlColor(cur)}" type="button" data-a="edit" data-id="${cur.it.id}"><small>Maintenant · encore ${fmtDuration(cur.b - T.nowMin)}</small><strong>${esc(cur.it.title)}</strong><span class="tln-bar"><i style="width:${pct}%"></i></span></button>`;
   } else if (curFree) {
-    card = `<button class="tln libre" type="button" data-a="slot" data-m="${Math.max(curFree.a, T.nowMin < 0 ? curFree.a : Math.ceil(T.nowMin / 15) * 15)}" data-end="${curFree.b}"><small>Maintenant</small><strong>Temps libre jusqu’à ${hhmm(curFree.b)}</strong><span class="tln-sub">${T.loose.length ? 'Touche pour placer une tâche' : 'Profite'}</span></button>`;
+    card = `<button class="tln libre" type="button" data-drop-slot="${Math.max(curFree.a, T.nowMin < 0 ? curFree.a : Math.ceil(T.nowMin / 15) * 15)}" data-a="slot" data-m="${Math.max(curFree.a, T.nowMin < 0 ? curFree.a : Math.ceil(T.nowMin / 15) * 15)}" data-end="${curFree.b}"><small>Maintenant</small><strong>Temps libre jusqu’à ${hhmm(curFree.b)}</strong><span class="tln-sub">${T.loose.length ? 'Touche pour placer une tâche' : 'Profite'}</span></button>`;
   } else {
     const nx = T.blocks.find((b) => b.a >= T.nowMin);
     card = nx ? `<button class="tln ${tlColor(nx)}" type="button" data-a="edit" data-id="${nx.it.id}"><small>${T.nowMin < 0 ? 'Pour commencer' : `Dans ${fmtDuration(nx.a - T.nowMin)}`} · ${hhmm(nx.a)}</small><strong>${esc(nx.it.title)}</strong></button>` : '<p class="empty-line">Rien de prévu</p>';
@@ -1945,6 +1945,13 @@ function bindDnd() {
       }, m));
     }
   });
+  // Ma journée : un temps libre accepte une carte des 4 cases → la tâche est calée à cette heure
+  document.querySelectorAll('#app [data-drop-slot]').forEach((el) => {
+    DND.entities.push(new K.Droppable({
+      id: 'slot:' + el.dataset.dropSlot, element: el, accept: ['cases'], collisionPriority: 4,
+      data: { group: 'slot:' + el.dataset.dropSlot, family: 'cases', kind: 'slot', m: Number(el.dataset.dropSlot) }, collisionDetector: K.pointerIntersection
+    }, m));
+  });
   // Semaine : les pastilles des jours acceptent aussi une carte (pour un jour hors de l'écran)
   document.querySelectorAll('#app .strip button[data-day]').forEach((el) => {
     DND.entities.push(new K.Droppable({
@@ -1983,7 +1990,8 @@ function lightUp(group) {
   DND.lit = [];
   if (!group || group === DND.fromGroup) return;
   const box = dropBox(listEl(group));
-  const pill = group.startsWith('day:') ? document.querySelector(`#app .strip button[data-day="${group.slice(4)}"]`) : null;
+  const pill = group.startsWith('day:') ? document.querySelector(`#app .strip button[data-day="${group.slice(4)}"]`)
+    : group.startsWith('slot:') ? document.querySelector(`#app [data-drop-slot="${group.slice(5)}"]`) : null;
   [box, pill].forEach((el) => { if (el) { el.classList.add('drop-target'); DND.lit.push(el); } });
 }
 
@@ -2028,7 +2036,11 @@ function onDndEnd(e) {
     const fromG = src.sortable.initialGroup;
     let toG = src.sortable.group;
     const moved = toG !== fromG || src.sortable.index !== src.sortable.initialIndex;
-    if (tgt && tgt.data && tgt.data.kind === 'pill' && tgt.data.group !== fromG) {
+    if (tgt && tgt.data && tgt.data.kind === 'slot') {
+      // déposée sur un temps libre de « Ma journée » : la carte revient à sa place, la tâche est calée à cette heure
+      src.element.classList.remove('is-source');
+      DND.pending = { id, slot: tgt.data.m };
+    } else if (tgt && tgt.data && tgt.data.kind === 'pill' && tgt.data.group !== fromG) {
       // déposée sur une pastille de jour : la carte va à la fin de ce jour
       toG = tgt.data.group;
       const list = listEl(toG);
@@ -2085,7 +2097,11 @@ function finishDrop() {
   const p = DND.pending;
   DND.pending = null;
   if (DND.overlay) DND.overlay.replaceChildren();
-  if (p) {
+  if (p && p.slot != null) {
+    const it = byId(p.id);
+    if (it) update(p.id, slotPatch(it, p.slot)).then(() => toast('Calé à ' + hhmm(p.slot))).catch(() => {});
+    else render();
+  } else if (p) {
     S.justDropped = p.id;
     const { changes, text } = dropChanges(p);
     updateMany(changes, text);

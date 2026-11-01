@@ -974,3 +974,4 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .tln-bar { display: block; height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--fc) 18%, transparent); margin-top: 6px; overflow: hidden; }
 .tln-bar i { display: block; height: 100%; background: var(--fc); border-radius: 8px; }
 .tln-h { margin: 6px 0 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.drop-target[data-drop-slot] { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: var(--accent) !important; }
