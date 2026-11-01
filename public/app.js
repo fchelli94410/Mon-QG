@@ -640,8 +640,7 @@ function tlData(D) {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   // les heures déjà passées disparaissent (on garde l'heure en cours) : la journée raccourcit au fil des heures
   const endH = Math.max(20, ...blocks.map((b) => Math.ceil(b.b / 60)));
-  const startH = Math.min(Math.max(8, now.getHours()), endH - 1, ...blocks.filter((b) => b.b > nowMin).map((b) => Math.floor(b.a / 60)));
-  for (let k = blocks.length - 1; k >= 0; k--) if (blocks[k].b <= startH * 60) blocks.splice(k, 1);
+  const startH = Math.min(8, ...blocks.map((b) => Math.floor(b.a / 60)));
   // créneaux libres (à partir de maintenant, arrondi au quart d'heure suivant)
   const from = Math.max(startH * 60, Math.ceil(nowMin / 15) * 15);
   const free = [];
@@ -664,8 +663,9 @@ function timelineHTML(D) {
   const T = tlData(D);
   const top = (m) => ((m - T.startH * 60) / 60) * TL_PX;
   const h = (T.endH - T.startH) * TL_PX;
-  const over = T.looseMin > T.freeMin;
-  const sub = T.loose.length
+  const over = T.looseMin > T.freeMin && T.nowMin < T.endH * 60;
+  const ended = T.nowMin >= T.endH * 60;
+  const sub = ended ? 'Journée terminée' : T.loose.length
     ? `${T.loose.length} tâche${T.loose.length > 1 ? 's' : ''} à caler (${fmtDuration(T.looseMin)}) · ${fmtDuration(T.freeMin) || '0 min'} de libre${over ? ' · journée trop chargée' : ''}`
     : T.blocks.length ? 'Tout est calé' : 'Rien de prévu';
   const hours = [];
@@ -681,11 +681,12 @@ function timelineHTML(D) {
     </div>`;
   }).join('');
   const free = T.free.map((f) => `<button class="tl-free" type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}" style="top:${top(f.a) + 2}px;height:${Math.max(26, ((f.b - f.a) / 60) * TL_PX - 6)}px"><span>+ Libre ${hhmm(f.a)} – ${hhmm(f.b)} · ${fmtDuration(f.b - f.a)}</span></button>`).join('');
+  const past = T.nowMin > T.startH * 60 ? `<div class="tl-past" style="height:${Math.min(h, top(T.nowMin))}px" aria-hidden="true"></div>` : '';
   const nowLine = T.nowMin >= T.startH * 60 && T.nowMin <= T.endH * 60 ? `<div class="tl-now" style="top:${top(T.nowMin)}px" aria-hidden="true"></div>` : '';
   return `<section class="block tl" aria-labelledby="tl-title">
     <div class="block-h"><h2 id="tl-title">Ma journée</h2>${T.loose.length && T.free.length ? '<button class="btn-soft" type="button" data-a="fillday">Remplir ma journée</button>' : ''}</div>
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
-    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${free}${blocks}${nowLine}</div></div>
+    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${past}${free}${blocks}${nowLine}</div></div>
   </section>`;
 }
 // Cale une tâche à une heure du jour (minutes depuis minuit).
