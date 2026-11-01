@@ -618,6 +618,109 @@ function rdvBlockHTML(D) {
   </section>`;
 }
 
+// « Ma journée heure par heure » : rendez-vous (fixes) + tâches calées sur un créneau (taille = durée).
+// Les créneaux libres se touchent pour y placer une tâche ; « Remplir » cale tout seul les tâches
+// dans l'ordre des cases (1 → 4), avec 15 min de battement. Une tâche calée = date avec heure dans Notion.
+const TL_PX = 56; // hauteur d'une heure
+const TL_GAP = 15; // battement entre deux blocs (min)
+const TL_DEF = 30; // durée par défaut d'une tâche sans durée (min)
+const minOfDay = (iso) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+function tlData(D) {
+  const t = D.t;
+  const timed = (i) => itemDay(i) === t && isDateTime(i.date.start);
+  const blocks = [];
+  D.rdv.filter(timed).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'rdv', a, b: a + (durOf(i) || 60) }); });
+  S.items.filter((i) => i.type === 'Tâche' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'task', a, b: a + (durOf(i) || TL_DEF) }); });
+  blocks.sort((x, y) => x.a - y.a || y.b - x.b);
+  // deux colonnes quand deux blocs se chevauchent
+  const ends = [];
+  blocks.forEach((b) => { let l = ends.findIndex((e) => e <= b.a); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = b.b; b.lane = l; });
+  blocks.forEach((b) => { b.lanes = blocks.some((o) => o !== b && o.a < b.b && b.a < o.b) ? 2 : 1; if (b.lane > 1) b.lane = 1; });
+  const startH = Math.min(8, ...blocks.map((b) => Math.floor(b.a / 60)));
+  const endH = Math.max(20, ...blocks.map((b) => Math.ceil(b.b / 60)));
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  // créneaux libres (à partir de maintenant, arrondi au quart d'heure suivant)
+  const from = Math.max(startH * 60, Math.ceil(nowMin / 15) * 15);
+  const free = [];
+  let cur = from;
+  [...blocks].sort((x, y) => x.a - y.a).forEach((b) => {
+    if (b.a - TL_GAP - cur >= 30) free.push({ a: cur, b: b.a - TL_GAP });
+    cur = Math.max(cur, b.b + (b.b > cur ? TL_GAP : 0));
+  });
+  if (endH * 60 - cur >= 30) free.push({ a: cur, b: endH * 60 });
+  const busy = blocks.reduce((s, b) => s + (b.b - b.a), 0);
+  const freeMin = free.reduce((s, f) => s + (f.b - f.a), 0);
+  // tâches du jour (et en retard) pas encore calées sur une heure, dans l'ordre des cases
+  const loose = D.shown.filter((i) => active(i) && !(itemDay(i) === t && isDateTime(i.date && i.date.start)))
+    .sort((a, b) => (a.case || 5) - (b.case || 5) || byOrder(doneLast)(a, b));
+  const looseMin = loose.reduce((s, i) => s + (durOf(i) || TL_DEF), 0);
+  return { blocks, startH, endH, nowMin, free, busy, freeMin, loose, looseMin };
+}
+const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+function timelineHTML(D) {
+  const T = tlData(D);
+  const top = (m) => ((m - T.startH * 60) / 60) * TL_PX;
+  const h = (T.endH - T.startH) * TL_PX;
+  const over = T.looseMin > T.freeMin;
+  const sub = T.loose.length
+    ? `${T.loose.length} tâche${T.loose.length > 1 ? 's' : ''} à caler (${fmtDuration(T.looseMin)}) · ${fmtDuration(T.freeMin) || '0 min'} de libre${over ? ' · journée trop chargée' : ''}`
+    : T.blocks.length ? 'Tout est calé' : 'Rien de prévu';
+  const hours = [];
+  for (let k = T.startH; k <= T.endH; k++) hours.push(`<div class="tl-h" style="top:${(k - T.startH) * TL_PX}px"><span>${pad(k)}:00</span></div>`);
+  const blocks = T.blocks.map((b) => {
+    const it = b.it;
+    const c = b.kind === 'rdv' ? (it.domain ? domColor(it.domain) : 'var(--accent)') : '';
+    const left = b.lanes > 1 ? (b.lane ? 'calc(50% + 2px)' : '0') : '0';
+    const w = b.lanes > 1 ? 'calc(50% - 2px)' : '100%';
+    return `<div class="tl-b ${b.kind} ${b.b - b.a < 45 ? 'short' : ''} ${b.kind === 'task' && it.case ? 'k' + it.case : ''}" style="top:${top(b.a)}px;height:${Math.max(26, ((b.b - b.a) / 60) * TL_PX - 3)}px;left:${left};width:${w};${c ? `--c:${c}` : ''}">
+      <button type="button" data-a="edit" data-id="${it.id}"><b>${hhmm(b.a)}${b.b - b.a >= 45 ? ` – ${hhmm(b.b)}` : ''}</b><span>${esc(it.title)}</span></button>
+      ${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${it.id}" aria-label="Retirer de l’horaire : ${esc(it.title)}">×</button>` : ''}
+    </div>`;
+  }).join('');
+  const free = T.free.map((f) => `<button class="tl-free" type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}" style="top:${top(f.a) + 2}px;height:${Math.max(26, ((f.b - f.a) / 60) * TL_PX - 6)}px"><span>+ Libre ${hhmm(f.a)} – ${hhmm(f.b)} · ${fmtDuration(f.b - f.a)}</span></button>`).join('');
+  const nowLine = T.nowMin >= T.startH * 60 && T.nowMin <= T.endH * 60 ? `<div class="tl-now" style="top:${top(T.nowMin)}px" aria-hidden="true"></div>` : '';
+  return `<section class="block tl" aria-labelledby="tl-title">
+    <div class="block-h"><h2 id="tl-title">Ma journée</h2>${T.loose.length && T.free.length ? '<button class="btn-soft" type="button" data-a="fillday">Remplir ma journée</button>' : ''}</div>
+    <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
+    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${free}${blocks}${nowLine}</div></div>
+  </section>`;
+}
+// Cale une tâche à une heure du jour (minutes depuis minuit).
+function slotPatch(it, m) {
+  const d = parseKey(todayKey());
+  d.setHours(Math.floor(m / 60), m % 60, 0, 0);
+  const e = new Date(d.getTime() + (durOf(it) || TL_DEF) * 60000);
+  return { date: { start: toLocalISO(d), end: toLocalISO(e) }, ...(it.duration ? {} : { duration: TL_DEF }) };
+}
+function fillDay() {
+  const T = tlData(dayData());
+  const free = T.free.map((f) => ({ ...f }));
+  const changes = [];
+  let left = 0;
+  T.loose.forEach((it) => {
+    const need = durOf(it) || TL_DEF;
+    const f = free.find((x) => x.b - x.a >= need);
+    if (!f) { left++; return; }
+    changes.push({ id: it.id, patch: slotPatch(it, f.a) });
+    f.a += need + TL_GAP;
+  });
+  if (!changes.length) { toast('Plus de créneau libre aujourd’hui'); return; }
+  updateMany(changes, `${changes.length} tâche${changes.length > 1 ? 's' : ''} calée${changes.length > 1 ? 's' : ''}${left ? ` · ${left} ne rentre${left > 1 ? 'nt' : ''} pas` : ''}`);
+}
+function slotSheetHTML() {
+  const T = tlData(dayData());
+  const m = S.sheet.m;
+  const room = S.sheet.end - m;
+  return `<div class="backdrop" data-a="close"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="Placer une tâche">
+    <span class="grip" aria-hidden="true"></span><button class="icon-btn sm sheet-x" type="button" data-a="close" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>Que fais-tu à ${hhmm(m)} ?</h2>
+    ${T.loose.length ? `<div class="slot-list">${T.loose.map((i) => { const d = durOf(i) || TL_DEF; return `<button class="slot-pick" type="button" data-a="slotto" data-id="${i.id}" data-m="${m}"><span class="case-dot k${i.case || 0}">${i.case || '–'}</span><span>${esc(i.title)}</span><small>${esc(fmtDuration(d))}${d > room ? ' · déborde' : ''}</small></button>`; }).join('')}</div>`
+      : '<p class="empty-line">Toutes tes tâches du jour sont déjà calées.</p>'}
+  </section>`;
+}
+
 const projSort = (a, b) => byOrder((x, y) => (itemDay(x) || '9999').localeCompare(itemDay(y) || '9999') || x.title.localeCompare(y.title, 'fr'))(a, b);
 function projectsHomeHTML() {
   const list = projects().filter(active).filter((p) => (p.projState || 'À lancer') === 'En cours').sort(projSort).slice(0, 6);
@@ -824,7 +927,7 @@ function viewJour() {
       <div class="home-b">
         <div class="o1">${journeeHTML(D, pill)}</div>
         <div class="o3">${tilesHTML()}</div>
-        <div class="o4">${rdvBlockHTML(D)}</div>
+        <div class="o4">${timelineHTML(D)}</div>
         <div class="o7">${relancesHTML()}</div>
         <div class="o8">${goalHTML()}</div>
         <div class="o9">${projectsHomeHTML()}</div>
@@ -1515,7 +1618,7 @@ function renderSheet() {
   if (!S.sheet) { root.innerHTML = ''; return; }
   const k = S.sheet.kind;
   keep(root, () => {
-    root.innerHTML = k === 'plan' ? planSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
+    root.innerHTML = k === 'plan' ? planSheetHTML() : k === 'slot' ? slotSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
   });
   if (!root.innerHTML.trim()) closeSheet();
   bindDnd();
@@ -2107,6 +2210,10 @@ document.addEventListener('click', (e) => {
     case 'month': S.monthOffset += Number(el.dataset.n); S.selDay = null; render(); break;
     case 'selday': S.selDay = el.dataset.day; render(); break;
     case 'plan': openSheet({ kind: 'plan', id }); break;
+    case 'slot': openSheet({ kind: 'slot', m: Number(el.dataset.m), end: Number(el.dataset.end) }); break;
+    case 'slotto': { const it = byId(id); closeSheet(); if (it) update(id, slotPatch(it, Number(el.dataset.m))).then(() => toast('Calé à ' + hhmm(Number(el.dataset.m)))).catch(() => {}); break; }
+    case 'unslot': update(id, { date: { start: todayKey(), end: null } }).then(() => toast('Retiré de l’horaire')).catch(() => {}); break;
+    case 'fillday': fillDay(); break;
     case 'planto': closeSheet(); update(id, { date: { start: el.dataset.day, end: null } }).then(() => toast('Planifié le ' + fmtShort(el.dataset.day))).catch(() => {}); break;
     case 'planpick': {
       const v = (document.getElementById('plan-date') || {}).value;
