@@ -1619,7 +1619,9 @@ function tabbar() {
   </div></nav>
   <nav class="sidenav" aria-label="Navigation principale (ordinateur)">
     <span class="side-logo"><span class="logo">${ICON.logo}</span>Mon QG</span>
-    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}${navTab('plus', ICON.list || ICON.tasks, 'Plus')}${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan du soir')}
+    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan du soir')}
+    <span class="side-sep">Plus</span>
+    ${plusTiles().map((x) => { const cur = S.view === 'plus' && S.plusSub === x.k; return `<button class="tab side-sub ${x.warn ? 'warn' : ''}" type="button" data-a="sidesub" data-v="${x.k}" ${cur ? 'aria-current="page"' : ''}><span class="tab-ic">${x.ic}</span><span class="tab-l">${esc(x.t)}</span></button>`; }).join('')}
     <button class="side-add" type="button" data-a="add">${ICON.plusSm} Ajouter</button>
     <button class="tab side-set" type="button" data-a="settings"><span class="tab-ic">${ICON.gear}</span><span class="tab-l">Réglages</span></button>
   </nav>`;
@@ -2442,6 +2444,7 @@ document.addEventListener('click', (e) => {
     case 'proj': openProject(id); break;
     case 'back': setView(S.prevView && S.prevView !== 'projet' ? S.prevView : 'projets'); break;
     case 'plussub': S.plusSub = el.dataset.v || null; render(); window.scrollTo(0, 0); break;
+    case 'sidesub': S.plusSub = el.dataset.v; if (S.view === 'plus') { render(); window.scrollTo(0, 0); } else setView('plus'); break;
     case 'goto': {
       if (el.dataset.target === 'rel-title') { setView('relances'); break; }
       if (el.dataset.target === 'mails-title') { S.plusSub = 'mails'; setView('plus'); break; }

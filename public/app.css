@@ -1018,3 +1018,12 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .obj-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .obj-l button { all: unset; cursor: pointer; display: block; padding: 6px 0; min-height: 32px; }
 .obj-l small { display: inline-block; min-width: 64px; opacity: .6; }
+
+/* PC : les rubriques de « Plus » directement dans la colonne de gauche */
+.side-sep { display: none; }
+@media (min-width: 1000px) {
+  .side-sep { display: block; margin: 14px 12px 2px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; opacity: .5; }
+  .sidenav .side-sub { min-height: 40px; font-size: 14px; }
+  .sidenav .side-sub.warn .tab-ic { color: #c2410c; }
+  .plus .plus-back, .more-btn { display: none; }
+}
