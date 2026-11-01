@@ -19,7 +19,7 @@ const CASES = [
 ];
 const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de « Ta journée »
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
-const VIEWS = ['jour', 'taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
+const VIEWS = ['jour', 'plus', 'taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
 // L'écran « Tâches » regroupe plusieurs vues, choisies par les filtres en haut de l'écran.
 const TASK_VIEWS = ['taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier'];
 const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' ? 'projets' : v);
@@ -621,7 +621,7 @@ function rdvBlockHTML(D) {
 // « Ma journée heure par heure » : rendez-vous (fixes) + tâches calées sur un créneau (taille = durée).
 // Les créneaux libres se touchent pour y placer une tâche ; « Remplir » cale tout seul les tâches
 // dans l'ordre des cases (1 → 4), avec 15 min de battement. Une tâche calée = date avec heure dans Notion.
-const TL_PX = 56; // hauteur d'une heure
+const TL_PX = 44; // hauteur d'une heure
 const TL_GAP = 15; // battement entre deux blocs (min)
 const TL_DEF = 30; // durée par défaut d'une tâche sans durée (min)
 const minOfDay = (iso) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
@@ -636,10 +636,12 @@ function tlData(D) {
   const ends = [];
   blocks.forEach((b) => { let l = ends.findIndex((e) => e <= b.a); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = b.b; b.lane = l; });
   blocks.forEach((b) => { b.lanes = blocks.some((o) => o !== b && o.a < b.b && b.a < o.b) ? 2 : 1; if (b.lane > 1) b.lane = 1; });
-  const startH = Math.min(8, ...blocks.map((b) => Math.floor(b.a / 60)));
-  const endH = Math.max(20, ...blocks.map((b) => Math.ceil(b.b / 60)));
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
+  // les heures déjà passées disparaissent (on garde l'heure en cours) : la journée raccourcit au fil des heures
+  const endH = Math.max(20, ...blocks.map((b) => Math.ceil(b.b / 60)));
+  const startH = Math.min(Math.max(8, now.getHours()), endH - 1, ...blocks.filter((b) => b.b > nowMin).map((b) => Math.floor(b.a / 60)));
+  for (let k = blocks.length - 1; k >= 0; k--) if (blocks[k].b <= startH * 60) blocks.splice(k, 1);
   // créneaux libres (à partir de maintenant, arrondi au quart d'heure suivant)
   const from = Math.max(startH * 60, Math.ceil(nowMin / 15) * 15);
   const free = [];
@@ -914,27 +916,42 @@ function viewJour() {
   return `<main class="screen home">
     <header class="home-h">
       <div class="hdr-txt"><span class="eyebrow">${esc(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}</span><h1>Bonjour Franck</h1></div>
-      <div class="home-side"><span class="phone-only">${pill}</span>${talkPill()}${settingsBtn()}</div>
+      <div class="home-side">${pill}${talkPill()}${settingsBtn()}</div>
     </header>
     ${banner()}
     ${bilanCardHTML()}
     <div class="home-grid">
       <div class="home-a">
-        <div class="o2">${coachHTML(D)}</div>
-        <div class="o5">${daySectionHTML(D)}</div>
-        <div class="o6">${mailsHTML()}</div>
+        <div class="o1">${coachHTML(D)}</div>
+        <div class="o4">${daySectionHTML(D)}</div>
       </div>
       <div class="home-b">
-        <div class="o1">${journeeHTML(D, pill)}</div>
-        <div class="o3">${tilesHTML()}</div>
-        <div class="o4">${timelineHTML(D)}</div>
-        <div class="o7">${relancesHTML()}</div>
-        <div class="o8">${goalHTML()}</div>
-        <div class="o9">${projectsHomeHTML()}</div>
+        <div class="o2">${tilesHTML()}</div>
+        <div class="o3">${timelineHTML(D)}</div>
       </div>
     </div>
-    ${activityHTML()}
-    ${routinesHTML()}
+    <button class="more-btn" type="button" data-a="tab" data-v="plus">Plus : mails, relances, projets, activité ${ICON.chev || '›'}</button>
+  </main>`;
+}
+
+// « Plus » : tout ce qui n'a pas besoin d'être sous les yeux en permanence.
+function viewPlus() {
+  const D = dayData();
+  return `<main class="screen home plus">
+    <header class="home-h"><div class="hdr-txt"><span class="eyebrow">Mon QG</span><h1>Plus</h1></div><div class="home-side">${settingsBtn()}</div></header>
+    <div class="home-grid">
+      <div class="home-a">
+        <div class="o1">${journeeHTML(D, '')}</div>
+        <div class="o2">${mailsHTML()}</div>
+        <div class="o3">${relancesHTML()}</div>
+      </div>
+      <div class="home-b">
+        <div class="o4">${goalHTML()}</div>
+        <div class="o5">${projectsHomeHTML()}</div>
+        <div class="o6">${activityHTML()}</div>
+        <div class="o7">${routinesHTML()}</div>
+      </div>
+    </div>
   </main>`;
 }
 
@@ -1443,7 +1460,7 @@ function tabbar() {
   </div></nav>
   <nav class="sidenav" aria-label="Navigation principale (ordinateur)">
     <span class="side-logo"><span class="logo">${ICON.logo}</span>Mon QG</span>
-    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan du soir')}
+    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}${navTab('plus', ICON.list || ICON.tasks, 'Plus')}${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan du soir')}
     <button class="side-add" type="button" data-a="add">${ICON.plusSm} Ajouter</button>
     <button class="tab side-set" type="button" data-a="settings"><span class="tab-ic">${ICON.gear}</span><span class="tab-l">Réglages</span></button>
   </nav>`;
@@ -1726,7 +1743,7 @@ function render() {
     app.innerHTML = `<div class="loading">${ICON.sync.replace('<svg', '<svg class="spin"')} Chargement de Notion…</div>`;
     return;
   }
-  const v = { jour: viewJour, taches: viewTaches, semaine: viewSemaine, plustard: viewPlusTard, relances: viewRelances, projets: viewProjets, projet: viewProjet, bilan: viewBilan, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
+  const v = { jour: viewJour, plus: viewPlus, taches: viewTaches, semaine: viewSemaine, plustard: viewPlusTard, relances: viewRelances, projets: viewProjets, projet: viewProjet, bilan: viewBilan, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
   const weekScroll = document.getElementById('week');
   const keepScrollX = weekScroll && S.view === 'semaine' && !S.scrollWeek ? weekScroll.scrollLeft : null;
   const fresh = S.lastView !== S.view;
@@ -2226,6 +2243,7 @@ document.addEventListener('click', (e) => {
     case 'proj': openProject(id); break;
     case 'back': setView(S.prevView && S.prevView !== 'projet' ? S.prevView : 'projets'); break;
     case 'goto': {
+      if (!document.getElementById(el.dataset.target) && S.view !== 'plus') setView('plus');
       const t = document.getElementById(el.dataset.target);
       if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
       break;
