@@ -997,3 +997,24 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 @media (min-width: 900px) { .plus-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .plus-one { max-width: 760px; } }
 .plus-one .block > .block-h > h2, .plus-one .block-t h2 { display: none; }
 .plus-one .block > .block-h:not(:has(button, a)) { display: none; }
+
+/* Mes habitudes */
+.hab-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.hab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px 8px 10px; border-radius: 999px; border: 1px solid var(--line, #ddd); background: var(--card, #fff); color: inherit; font: inherit; cursor: pointer; }
+.hab i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #7c6bd6; color: #fff; }
+.hab i svg { width: 14px; height: 14px; }
+.hab.on i { background: #7c6bd6; }
+.hab.on span { opacity: .6; }
+.hab small { opacity: .6; font-size: .8em; }
+.fl-it.habx .fl-dot, .tl-li.habx i, .tlb i.habx { background: #7c6bd6; color: #fff; border-color: #7c6bd6; }
+.tln.habx { border-left: 4px solid #7c6bd6; }
+
+/* Mes objectifs */
+.obj-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.obj { border: 1px solid var(--line, #ddd); border-left: 4px solid var(--c); border-radius: 14px; padding: 12px 14px; background: var(--card, #fff); display: grid; gap: 6px; }
+.obj-h { all: unset; cursor: pointer; display: grid; gap: 2px; }
+.obj-h h3 { margin: 0; font-size: 1.05rem; }
+.obj-n { font-size: .85rem; opacity: .7; margin: 0; }
+.obj-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.obj-l button { all: unset; cursor: pointer; display: block; padding: 6px 0; min-height: 32px; }
+.obj-l small { display: inline-block; min-width: 64px; opacity: .6; }

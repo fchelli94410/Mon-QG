@@ -7,7 +7,7 @@ import { startVoice } from './voix.js?v=75';
    ========================================================= */
 const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 const DOM_COLOR = { Professionnel: 'var(--dot-pro)', Immobilier: 'var(--dot-immo)', Personnel: 'var(--dot-perso)', Formation: 'var(--dot-form)' };
-const ADD_TYPES = ['Tâche', 'Agenda', 'Projet', 'Idée business', 'Idée', 'À trier'];
+const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée business', 'Idée', 'À trier'];
 const PROJ_STATES = ['En cours', 'À lancer', 'En attente'];
 const STATE_COLOR = { 'En cours': 'var(--dot-pro)', 'À lancer': 'var(--dot-none)', 'En attente': 'var(--dot-immo)' };
 // Les 4 cases du bloc « Ta journée » (colonne Notion « Case »).
@@ -619,6 +619,22 @@ function rdvBlockHTML(D) {
   </section>`;
 }
 
+// Mes habitudes : à cocher chaque jour (ou une fois dans la semaine). « Fait le » = dernier jour fait.
+const habits = () => S.items.filter((i) => i.type === 'Habitude' && active(i));
+function habitDone(h) {
+  if (!h.faitLe) return false;
+  const t = todayKey();
+  return h.frequence === 'Chaque semaine' ? h.faitLe >= weekStart(t) : h.faitLe === t;
+}
+function habitsHTML() {
+  const list = habits().sort((a, b) => (itemTime(a) || '99').localeCompare(itemTime(b) || '99') || a.title.localeCompare(b.title, 'fr'));
+  if (!list.length) return '';
+  const done = list.filter(habitDone).length;
+  return `<section class="block habits" aria-labelledby="hab-title">
+    <div class="block-h"><h2 id="hab-title">Mes habitudes</h2><span class="block-sub">${done} sur ${list.length}</span></div>
+    <div class="hab-list">${list.map((h) => { const d = habitDone(h); return `<button class="hab ${d ? 'on' : ''}" type="button" data-a="habit" data-id="${h.id}" aria-pressed="${d}"><i aria-hidden="true">${d ? ICON.check : ''}</i><span>${esc(h.title)}</span>${h.frequence === 'Chaque semaine' ? '<small>semaine</small>' : itemTime(h) ? `<small>${itemTime(h)}</small>` : ''}</button>`; }).join('')}</div>
+  </section>`;
+}
 // « Ma journée heure par heure » : rendez-vous (fixes) + tâches calées sur un créneau (taille = durée).
 // Les créneaux libres se touchent pour y placer une tâche ; « Remplir » cale tout seul les tâches
 // dans l'ordre des cases (1 → 4). Une tâche calée = date avec heure dans Notion.
@@ -635,6 +651,7 @@ function tlData(D) {
   const timed = (i) => itemDay(i) === t && isDateTime(i.date.start);
   const blocks = [];
   S.items.filter((i) => i.type === 'Agenda' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'rdv', a, b: a + (durOf(i) || 60) }); });
+  habits().filter((h) => h.frequence !== 'Chaque semaine' && h.date && isDateTime(h.date.start)).forEach((h) => { const a = minOfDay(h.date.start); blocks.push({ it: h, kind: 'habit', a, b: a + (durOf(h) || 60) }); });
   S.items.filter((i) => i.type === 'Tâche' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'task', a, b: a + (durOf(i) || TL_DEF) }); });
   blocks.sort((x, y) => x.a - y.a || y.b - x.b);
   // deux colonnes quand deux blocs se chevauchent
@@ -674,6 +691,7 @@ const TL_ICON = {
   Professionnel: SV('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'),
   Formation: SV('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>'),
   Personnel: SV('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+  habit: SV('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>'),
   autre: SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')
 };
 function timelineHTML(D) {
@@ -690,8 +708,8 @@ function timelineHTML(D) {
     while (free.length && free[0].a <= b.a) gap(free.shift());
     const it = b.it;
     const now = T.nowMin >= b.a && T.nowMin < b.b;
-    const k = b.kind === 'rdv' ? 'rdv' : 'k' + (it.case || 0);
-    const ic = b.kind === 'rdv' ? TL_ICON.rdv : (TL_ICON[it.domain] || TL_ICON.autre);
+    const k = tlColor(b);
+    const ic = b.kind === 'rdv' ? TL_ICON.rdv : b.kind === 'habit' ? TL_ICON.habit : (TL_ICON[it.domain] || TL_ICON.autre);
     rows.push(`<li class="fl-it ${k} ${now ? 'now' : ''}"${b.kind === 'task' ? ` data-id="${it.id}"` : ''}>
       <span class="fl-rail" aria-hidden="true"><span class="fl-dot">${ic}</span></span>
       <button class="fl-body" type="button" data-a="edit" data-id="${it.id}"><b>${esc(it.title)}</b><span>${now ? `En cours · encore ${fmtDuration(b.b - T.nowMin)}` : `${hhmm(b.a)} – ${hhmm(b.b)} · ${fmtDuration(b.b - b.a)}`}</span></button>
@@ -711,7 +729,7 @@ function timelineHTML(D) {
 }
 // Style de l'agenda choisi (1 fil, 2 barre, 3 maintenant / ensuite), gardé sur l'appareil.
 function tlStyle() { try { return Number(localStorage.getItem('qg_tlstyle')) || 1; } catch { return 1; } }
-const tlColor = (b) => (b.kind === 'rdv' ? 'rdv' : 'k' + (b.it.case || 0));
+const tlColor = (b) => (b.kind === 'rdv' ? 'rdv' : b.kind === 'habit' ? 'habx' : 'k' + (b.it.case || 0));
 const tlLine = (b, T) => `<li class="tl-li ${tlColor(b)}"${b.kind === 'task' ? ` data-id="${b.it.id}"` : ''}><i aria-hidden="true"></i><button type="button" data-a="edit" data-id="${b.it.id}"><b>${hhmm(b.a)}</b><span>${esc(b.it.title)}</span><em>${fmtDuration(b.b - b.a)}</em></button>${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${b.it.id}" aria-label="Retirer de l’horaire : ${esc(b.it.title)}">×</button>` : ''}</li>`;
 const tlFreeLine = (f, T) => `<li class="tl-li libre"><i aria-hidden="true"></i><button type="button" data-drop-slot="${f.a}" data-a="slot" data-m="${f.a}" data-end="${f.b}"><b>${hhmm(f.a)}</b><span>${fmtDuration(f.b - f.a)} libre${T.loose.length ? ' · <u>placer une tâche</u>' : ''}</span></button></li>`;
 function tlMerged(T) {
@@ -759,7 +777,7 @@ function tlNow(T) {
 function tlReflow(ids, movedId) {
   const T = tlData(dayData());
   const tasks = new Map(T.blocks.filter((b) => b.kind === 'task').map((b) => [b.it.id, b]));
-  const rdvs = T.blocks.filter((b) => b.kind === 'rdv');
+  const rdvs = T.blocks.filter((b) => b.kind !== 'task');
   const order = ids.filter((id) => tasks.has(id));
   const k = order.indexOf(movedId);
   if (k < 0) return [];
@@ -1014,11 +1032,12 @@ function viewJour() {
     <div class="home-grid">
       <div class="home-a">
         <div class="o1">${coachHTML(D)}</div>
-        <div class="o4">${daySectionHTML(D)}</div>
+        <div class="o5">${daySectionHTML(D)}</div>
       </div>
       <div class="home-b">
         <div class="o2">${tilesHTML()}</div>
-        <div class="o3">${timelineHTML(D)}</div>
+        <div class="o3">${habitsHTML()}</div>
+        <div class="o4">${timelineHTML(D)}</div>
       </div>
     </div>
     <button class="more-btn" type="button" data-a="tab" data-v="plus">Plus : mails, relances, projets, activité ${ICON.chev || '›'}</button>
@@ -1323,6 +1342,32 @@ function projWhen(p) {
   return p.date.end ? `${fmtShort(s)} → ${fmtShort(p.date.end.slice(0, 10))}` : `échéance ${fmtShort(s)}`;
 }
 
+// Mes objectifs : le cap, ses paliers (objectifs rattachés), ses projets et habitudes.
+function objectivesHTML() {
+  const objs = S.items.filter((i) => i.type === 'Objectif' && active(i));
+  const top = objs.filter((o) => !o.parent || !objs.some((x) => x.id === o.parent));
+  if (!top.length) return '';
+  const kids = (o) => S.items.filter((i) => i.parent === o.id && !(i.type === 'Tâche' && i.archived));
+  const card = (o) => {
+    const k = kids(o);
+    const paliers = k.filter((i) => i.type === 'Objectif');
+    const projs = k.filter((i) => i.type === 'Projet');
+    const habs = k.filter((i) => i.type === 'Habitude' && active(i));
+    const all = S.items.filter((i) => i.parent === o.id && (i.type === 'Objectif' || i.type === 'Projet'));
+    const done = all.filter((i) => i.archived).length;
+    const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+    const line = (i, lab) => `<li><button type="button" data-a="${i.type === 'Projet' ? 'proj' : 'edit'}" data-id="${i.id}"><small>${lab}</small> ${esc(i.title)}${i.date ? ` · ${esc(fmtShort(itemDay(i)))}` : ''}</button></li>`;
+    return `<article class="obj" style="--c:${domColor(o.domain)}">
+      <button class="obj-h" type="button" data-a="edit" data-id="${o.id}"><span class="eyebrow">🎯 Objectif${o.date ? ' · ' + esc(fmtShort(itemDay(o))) : ''}</span><h3>${esc(o.title)}</h3></button>
+      ${all.length ? `<span class="pbar"><i style="width:${Math.max(pct, 2)}%"></i></span><span class="obj-n">${done} sur ${all.length} étape${all.length > 1 ? 's' : ''} franchie${all.length > 1 ? 's' : ''}</span>` : ''}
+      ${paliers.length + projs.length + habs.length ? `<ul class="obj-l">${paliers.filter(active).map((i) => line(i, 'Palier')).join('')}${projs.filter(active).map((i) => line(i, 'Projet')).join('')}${habs.map((i) => line(i, 'Habitude')).join('')}</ul>` : '<p class="obj-n">Rien de rattaché pour l’instant</p>'}
+    </article>`;
+  };
+  return `<section class="block objs" aria-labelledby="obj-title">
+    <div class="block-h"><h2 id="obj-title">Mes objectifs</h2><button class="btn-soft" type="button" data-a="add" data-type="Objectif">+ Objectif</button></div>
+    <div class="obj-grid">${top.map(card).join('')}</div>
+  </section>`;
+}
 function viewProjets() {
   const all = projects().filter(active);
   const stateOf = (p) => p.projState || 'À lancer';
@@ -1350,6 +1395,7 @@ function viewProjets() {
     <header class="hdr"><div class="hdr-txt"><span class="eyebrow">${all.length} projets · ${counts['En cours']} en cours</span><h1>Projets</h1></div>
       <div class="hdr-btns"><button class="add-btn" type="button" data-a="add" data-type="Projet">${ICON.plusSm} Nouveau projet</button></div></header>
     ${banner()}
+    ${objectivesHTML()}
     <div class="filters" role="group" aria-label="Filtrer par état">
       ${['En cours', 'À lancer', 'En attente', 'Tous'].map((k) => `<button class="pill" type="button" data-a="pfilter" data-v="${k}" aria-pressed="${f === k}">${k}<small>${counts[k]}</small></button>`).join('')}
     </div>
@@ -1602,7 +1648,7 @@ function formFromItem(it) {
   const day = itemDay(it);
   return {
     title: it.title, type: it.type || 'Tâche', domain: it.domain || '',
-    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null, case: it.case || null
+    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null, case: it.case || null, frequence: it.frequence || 'Chaque jour'
   };
 }
 function defaultsForAdd(extra = {}) {
@@ -1641,8 +1687,10 @@ function formSheetHTML() {
   const it = sh.id ? byId(sh.id) : null;
   const t = todayKey();
   const pills = (list, key, cur) => list.map((v) => `<button class="pill" type="button" data-a="fset" data-k="${key}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(v)}</button>`).join('');
-  const projOptions = projects().filter((p) => active(p) || p.id === f.parent).sort((a, b) => a.title.localeCompare(b.title, 'fr'))
-    .map((p) => `<option value="${p.id}" ${p.id === f.parent ? 'selected' : ''}>${esc(p.title)}</option>`).join('');
+  // rattachement : une tâche va dans un projet ou un objectif ; un projet ou une habitude dans un objectif
+  const parentPool = S.items.filter((p) => (p.type === 'Objectif' || (p.type === 'Projet' && !['Projet', 'Habitude', 'Objectif'].includes(f.type))) && (active(p) || p.id === f.parent) && p.id !== (S.sheet && S.sheet.id))
+    .sort((a, b) => (a.type === b.type ? 0 : a.type === 'Objectif' ? -1 : 1) || a.title.localeCompare(b.title, 'fr'));
+  const projOptions = parentPool.map((p) => `<option value="${p.id}" ${p.id === f.parent ? 'selected' : ''}>${p.type === 'Objectif' ? '🎯 ' : ''}${esc(p.title)}</option>`).join('');
   const quick = [['Aujourd’hui', t], ['Demain', addDays(t, 1)], ['Sans date', '']];
   return `<div class="backdrop" data-a="close"></div>
   <form class="sheet" id="sheet-form" role="dialog" aria-modal="true" aria-label="${sh.kind === 'add' ? 'Nouvel élément' : 'Modifier'}" autocomplete="off">
@@ -1664,9 +1712,9 @@ function formSheetHTML() {
     ${f.type === 'Tâche' || f.type === 'Agenda' ? `<div class="field"><span>Durée</span><div class="pills">${[30, 60, 90, 120, 150, 180, 240, 300, 480].map((v) => `<button class="pill" type="button" data-a="fset" data-k="duration" data-v="${v}" aria-pressed="${f.duration === v}">${fmtDuration(v)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="duration" data-v="" aria-pressed="${!f.duration}">Aucune</button></div></div>` : ''}
     ${f.type === 'Agenda' && S.sheet && S.sheet.kind === 'add' ? `<div class="field"><label for="f-invite">Inviter (facultatif)</label><input id="f-invite" type="text" inputmode="email" autocomplete="email" data-f="invite" value="${esc(f.invite || '')}" placeholder="adresse e-mail, une virgule entre chaque"></div>` : ''}
     ${f.type === 'Tâche' ? `<div class="field"><span>Case du jour</span><div class="pills">${CASES.map((c) => `<button class="pill" type="button" data-a="fset" data-k="case" data-v="${c.n}" aria-pressed="${f.case === c.n}">${c.n} · ${esc(c.label)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="case" data-v="" aria-pressed="${!f.case}">Aucune</button></div></div>` : ''}
-    ${f.type === 'Projet'
-      ? `<div class="field"><span>État du projet</span><div class="pills">${pills(['À lancer', 'En cours', 'En attente'], 'projState', f.projState)}</div></div>`
-      : `<div class="field"><label for="f-parent">Projet</label><select id="f-parent" data-f="parent"><option value="">Aucun projet</option>${projOptions}</select></div>`}
+    ${f.type === 'Projet' ? `<div class="field"><span>État du projet</span><div class="pills">${pills(['À lancer', 'En cours', 'En attente'], 'projState', f.projState)}</div></div>` : ''}
+    ${f.type === 'Habitude' ? `<div class="field"><span>Fréquence</span><div class="pills">${pills(['Chaque jour', 'Chaque semaine'], 'frequence', f.frequence || 'Chaque jour')}</div></div>` : ''}
+    <div class="field"><label for="f-parent">${['Projet', 'Habitude', 'Objectif'].includes(f.type) ? 'Objectif' : 'Projet ou objectif'}</label><select id="f-parent" data-f="parent"><option value="">Aucun</option>${projOptions}</select></div>
     <button class="primary" type="submit">${sh.kind === 'add' ? 'Ajouter' : 'Enregistrer'}</button>
     ${it ? `<div class="secondary-row">
       <button class="link-btn" type="button" data-a="done" data-id="${it.id}" data-close="1">${it.archived ? 'Rouvrir' : it.type === 'Tâche' ? 'Terminer' : 'Archiver'}</button>
@@ -1802,7 +1850,8 @@ async function submitForm() {
   if (sh.kind === 'add') {
     const input = { title, type: f.type, domain: f.domain || undefined, date: date || undefined };
     if (f.type === 'Projet') input.projState = f.projState;
-    else if (f.parent) input.parent = f.parent;
+    if (f.type === 'Habitude') input.frequence = f.frequence || 'Chaque jour';
+    if (f.parent) input.parent = f.parent;
     if (f.duration) input.duration = f.duration;
     if (f.type === 'Tâche' && f.case) input.case = f.case;
     try {
@@ -1833,7 +1882,8 @@ async function submitForm() {
     patch.date = date;
   }
   if (f.type === 'Projet' && f.projState !== o.projState) patch.projState = f.projState;
-  if (f.type !== 'Projet' && f.parent !== o.parent) patch.parent = f.parent || null;
+  if (f.parent !== o.parent) patch.parent = f.parent || null;
+  if (f.type === 'Habitude' && f.frequence !== o.frequence) patch.frequence = f.frequence;
   if (f.duration !== o.duration) patch.duration = f.duration || null;
   if (f.case !== o.case) patch.case = f.case || null;
   if (!Object.keys(patch).length) { closeSheet(); return; }
@@ -2378,6 +2428,7 @@ document.addEventListener('click', (e) => {
     case 'slotto': { const it = byId(id); closeSheet(); if (it) update(id, slotPatch(it, Number(el.dataset.m))).then(() => toast('Calé à ' + hhmm(Number(el.dataset.m)))).catch(() => {}); break; }
     case 'unslot': update(id, { date: { start: tlDay(), end: null } }).then(() => toast('Retiré de l’horaire')).catch(() => {}); break;
     case 'fillday': fillDay(); break;
+    case 'habit': { const h = byId(id); if (!h) break; const on = habitDone(h); update(id, { faitLe: on ? null : todayKey() }).then(() => { if (!on) toast('Habitude faite, bravo !'); }).catch(() => {}); break; }
     case 'tlstyle': try { localStorage.setItem('qg_tlstyle', el.dataset.n); } catch { /* rien */ } render(); break;
     case 'planto': closeSheet(); update(id, { date: { start: el.dataset.day, end: null } }).then(() => toast('Planifié le ' + fmtShort(el.dataset.day))).catch(() => {}); break;
     case 'planpick': {

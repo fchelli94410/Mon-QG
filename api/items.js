@@ -54,6 +54,7 @@ export default async function handler(req, res) {
         ...(body.type === 'Projet' ? { projState: body.projState || 'À lancer' } : {}),
         ...(body.case ? { case: body.case } : {}),
         ...(body.duration ? { duration: body.duration } : {}),
+        ...(body.frequence ? { frequence: body.frequence } : {}),
         ...(typeof body.order === 'number' ? { order: body.order } : {})
       };
       const created = await notion('pages', 'POST', {
