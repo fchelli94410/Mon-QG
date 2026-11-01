@@ -64,6 +64,7 @@ function cout(u, recherches) {
 const TOURS = 8;
 export async function demanderClaude(question, fil, onText, outils, memoire, stop) {
   const t0 = Date.now();
+  console.log('claude : question', String(question).slice(0, 120));
   const messages = [{ role: 'user', content: message(question, fil) }];
   let texte = '', recherches = 0, premier = 0;
   const dits = new Set(); // petits mots déjà dits pendant cette réponse
@@ -73,8 +74,13 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
   const tools = [...((outils && outils.defs) || []), web, lirePage];
   // Claude peut enchaîner plusieurs outils (chercher, puis lire un mail…) : 8 tours au plus.
   // Au dernier tour, plus d'outil : il doit répondre avec ce qu'il a trouvé.
+  // Délai : la fonction est coupée par Vercel à 60 s. Après 35 s, Claude doit répondre avec ce qu'il a ;
+  // un tour qui traîne est arrêté à 50 s, et Franck entend qu'il faut reposer la question (au lieu d'un silence).
+  const DERNIER = 35000, LIMITE = 50000;
+  let enRetard = false;
   for (let tour = 0; tour < TOURS; tour++) {
     if (stop && stop.coupe) break;
+    const fin = tour === TOURS - 1 || Date.now() - t0 > DERNIER;
     const stream = claude().beta.messages.stream({
       model: MODEL,
       max_tokens: 4000,
@@ -83,7 +89,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
         ? [{ type: 'text', text: CONSIGNES }, { type: 'text', text: 'Ce que tu sais déjà de Franck (ses notes, son dernier bilan, vos dernières conversations, ses tâches du jour) — sers-t\'en naturellement, sans le réciter :\n' + memoire, cache_control: { type: 'ephemeral' } }]
         : [{ type: 'text', text: CONSIGNES, cache_control: { type: 'ephemeral' } }],
       tools,
-      ...(tour === TOURS - 1 ? { tool_choice: { type: 'none' } } : {}),
+      ...(fin ? { tool_choice: { type: 'none' } } : {}),
       messages,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default'
@@ -102,13 +108,17 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
       const t = (texte && !/\s$/.test(texte) ? ' ' : '') + mot + ' ';
       texte += t; onText && onText(t);
     });
+    const minuteur = setTimeout(() => { enRetard = true; stream.abort(); }, Math.max(3000, LIMITE - (Date.now() - t0)));
     let m;
-    try { m = await stream.finalMessage(); } catch (e) { if (stop && stop.coupe) break; throw e; }
+    try { m = await stream.finalMessage(); } catch (e) {
+      if (enRetard) { const t = (texte ? ' ' : '') + "Je n'ai pas trouvé à temps. Redemande-moi en précisant un nom ou une date."; texte += t; onText && onText(t); break; }
+      if (stop && stop.coupe) break; throw e;
+    } finally { clearTimeout(minuteur); }
     for (const k of Object.keys(usage)) usage[k] += (m.usage && m.usage[k]) || 0;
     recherches += (m.usage && m.usage.server_tool_use && m.usage.server_tool_use.web_search_requests) || 0;
     if (m.stop_reason === 'refusal') { if (!texte) onText && onText("Je ne peux pas répondre à ça."); break; }
     if (m.stop_reason === 'pause_turn') { messages.push({ role: 'assistant', content: m.content }); continue; }
-    if (m.stop_reason !== 'tool_use' || !outils) break;
+    if (m.stop_reason !== 'tool_use' || !outils || fin) break;
     messages.push({ role: 'assistant', content: m.content });
     const appels = m.content.filter((b) => b.type === 'tool_use');
     const resultats = await Promise.all(appels.map(async (b) => {
@@ -124,7 +134,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
     if (texte && !/\s$/.test(texte)) { texte += ' '; onText && onText(' '); }
     messages.push({ role: 'user', content: resultats });
   }
-  console.log(`claude : ${stop && stop.coupe ? 'coupé, ' : ''}1er mot ${premier} ms, fin ${Date.now() - t0} ms, ${usage.input_tokens}+${usage.cache_read_input_tokens} lus / ${usage.output_tokens} écrits, ${recherches} recherche(s), ${cout(usage, recherches)} $`);
+  console.log(`claude : ${stop && stop.coupe ? 'coupé, ' : ''}${enRetard ? 'trop long, ' : ''}1er mot ${premier} ms, fin ${Date.now() - t0} ms, ${usage.input_tokens}+${usage.cache_read_input_tokens} lus / ${usage.output_tokens} écrits, ${recherches} recherche(s), ${cout(usage, recherches)} $`);
   return texte.trim();
 }
 
