@@ -1,6 +1,8 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
-// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément. Lecture seule.
+// bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément.
+// + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
+import { openRelances } from './_relances.js';
 
 const TZ = 'Europe/Paris';
 
@@ -24,6 +26,16 @@ export default async function handler(req, res) {
   const today = dayParis(now);
   const since = dayParis(new Date(now.getTime() - 8 * 86400000));
   const is = (type) => ({ property: 'Type', select: { equals: type } });
+  // les relances sont lues en même temps ; si la base ne répond pas, le reste de l'accueil s'affiche quand même
+  const relP = openRelances().then((all) => {
+    const dues = all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today);
+    return {
+      dues: dues.slice(0, 8).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, canal: r.canal, statut: r.statut,
+        envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances })),
+      nb_dues: dues.length,
+      attente: all.length - dues.length
+    };
+  }).catch(() => null);
   try {
     const d = await notion(`data_sources/${ds}/query`, 'POST', {
       page_size: 100,
@@ -61,6 +73,7 @@ export default async function handler(req, res) {
         home.objectif = { titre: txt(p.Titre), etape: num(p['Étape']), tour: num(p.Tour), note: txt(p['Résumé']) };
       }
     }
+    home.relances = await relP;
     return send(res, 200, { home });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });

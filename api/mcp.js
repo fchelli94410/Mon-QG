@@ -4,6 +4,7 @@
 // Accès protégé par une clé secrète (réglage Vercel MCP_KEY), passée dans l'adresse : /api/mcp?key=...
 import crypto from 'node:crypto';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
+import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -67,20 +68,6 @@ function nextWeekday(day) {
   const d = new Date(day + 'T12:00:00Z');
   do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
   return d.toISOString().slice(0, 10);
-}
-
-const DEFAULT_RELANCES = '6ec5c175-87f2-42dd-bfdb-7a022f097dec'; // base « Relances » (Notion > Mon QG 2026)
-const relancesDs = () => (process.env.NOTION_RELANCES_ID || DEFAULT_RELANCES).trim();
-const isDay = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ''));
-function addDays(day, n) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function relance(page) {
-  const p = page.properties || {};
-  return {
-    id: page.id, dossier: txt(p.Dossier), contact: txt(p.Contact) || null, statut: sel(p.Statut) || null, canal: sel(p.Canal) || null,
-    envoye_le: (p['Envoyé le'] && p['Envoyé le'].date && p['Envoyé le'].date.start) || null,
-    prochaine_relance: (p['Prochaine relance'] && p['Prochaine relance'].date && p['Prochaine relance'].date.start) || null,
-    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url
-  };
 }
 
 // ---------- Les outils ----------
@@ -320,11 +307,7 @@ const TOOLS = [
     annotations: { readOnlyHint: true },
     async run() {
       const today = dayParis(new Date());
-      const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', {
-        page_size: 100, sorts: [{ property: 'Prochaine relance', direction: 'ascending' }],
-        filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] }
-      }));
-      const all = (d.results || []).map(relance);
+      const all = await openRelances();
       return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
     }
   },
@@ -380,15 +363,11 @@ const TOOLS = [
     async run(a) {
       let row;
       if (a.id) {
-        const cur = await withRetry(() => notion('pages/' + a.id));
-        if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(relancesDs())) throw new Error('Cette fiche n’est pas dans la base Relances.');
-        row = relance(cur);
+        row = await getRelance(a.id);
       } else {
         const q = norm(a.recherche || '');
         if (!q) throw new Error('Il faut un id ou des mots du dossier.');
-        const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', { page_size: 100,
-          filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] } }));
-        const found = (d.results || []).map(relance).filter((r) => norm(r.dossier + ' ' + (r.contact || '')).includes(q));
+        const found = (await openRelances()).filter((r) => norm(r.dossier + ' ' + (r.contact || '')).includes(q));
         if (!found.length) return { modifie: false, raison: 'Aucune relance en cours ne correspond à « ' + a.recherche + ' ».' };
         if (found.length > 1) return { modifie: false, raison: 'Plusieurs relances correspondent, demande laquelle.', choix: found.slice(0, 8) };
         row = found[0];
@@ -396,10 +375,7 @@ const TOOLS = [
       const today = dayParis(new Date());
       const props = {};
       if (a.action === 'relance') {
-        props.Statut = { select: { name: 'Relancé' } };
-        props['Envoyé le'] = { date: { start: today } };
-        props['Nombre de relances'] = { number: (row.nombre_relances || 0) + 1 };
-        props['Prochaine relance'] = { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(today, 7) } };
+        Object.assign(props, relanceProps(row, today, a.prochaine_relance));
       } else if (a.action === 'repondu' || a.action === 'clos') {
         props.Statut = { select: { name: a.action === 'repondu' ? 'Répondu' : 'Clos' } };
       }

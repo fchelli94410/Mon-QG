@@ -599,6 +599,40 @@ function mailsHTML() {
   </section>`;
 }
 
+// Mes relances : dossiers où Franck attend une réponse (base Notion « Relances »), comme sur la maquette
+// (« Relances dues »). Ne montre que celles à relancer aujourd'hui ou en retard ; Claude les ajoute à l'oral.
+const relDays = (k) => (k && /^\d{4}-\d{2}-\d{2}/.test(k) ? Math.max(0, daysBetween(k.slice(0, 10), todayKey())) : null);
+function relancesHTML() {
+  const r = H().relances;
+  if (!r || typeof r !== 'object') return '';
+  const done = S.relDone || (S.relDone = new Set());
+  const dues = (Array.isArray(r.dues) ? r.dues : []).filter((x) => x && typeof x === 'object' && x.id && !done.has(x.id));
+  const nb = Math.max(0, (Number(r.nb_dues) || 0) - (Array.isArray(r.dues) ? r.dues.length - dues.length : 0));
+  const attente = (Number(r.attente) || 0) + (S.relPushed || 0);
+  const oldest = Math.max(0, ...dues.map((x) => relDays(x.envoye_le) || 0));
+  const sub = nb ? (oldest ? `sans réponse depuis ${oldest} j` : 'à relancer aujourd’hui')
+    : attente ? `${attente} dossier${attente > 1 ? 's' : ''} en attente de réponse` : 'aucun dossier en attente';
+  const items = dues.map((x) => {
+    const j = relDays(x.envoye_le);
+    const meta = [x.contact, x.canal, j != null ? (j ? `envoyé il y a ${j} j` : 'envoyé aujourd’hui') : '', x.nombre_relances ? `déjà relancé ${x.nombre_relances} fois` : ''].filter(Boolean).join(' · ');
+    return `<article class="rel-item">
+      <strong>${esc(x.dossier || 'Relance')}</strong>
+      ${meta ? `<span>${esc(meta)}</span>` : ''}
+      <div class="mail-btns">
+        <button class="btn-soft" type="button" data-a="relaction" data-act="relance" data-id="${esc(x.id)}">${ICON.redo} J’ai relancé</button>
+        <button class="btn-soft btn-done" type="button" data-a="relaction" data-act="repondu" data-id="${esc(x.id)}">${ICON.check} Répondu</button>
+      </div>
+    </article>`;
+  }).join('');
+  return `<section class="block rels" aria-labelledby="rel-title">
+    <div class="block-h"><div class="block-t"><span class="num n-rel">${ICON.redo.replace('width="14" height="14"', 'width="18" height="18"')}</span><h2 id="rel-title">Mes relances</h2></div></div>
+    <div class="rel-count ${nb ? '' : 'calm'}"><b>${nb}</b><span><strong>Relance${nb > 1 ? 's' : ''} due${nb > 1 ? 's' : ''}</strong><small>${esc(sub)}</small></span></div>
+    ${items}
+    ${nb > dues.length ? `<div class="empty-line">Et ${nb - dues.length} autre${nb - dues.length > 1 ? 's' : ''} : demande-les à ton assistant.</div>` : ''}
+    ${!nb ? '<div class="empty-line">Pour en suivre une, dis à ton assistant : « suis cette relance ».</div>' : ''}
+  </section>`;
+}
+
 // Activité du jour : ce qu'a fait Claude (lignes « activite » de la fiche Notion de l'accueil)
 // + ce qui s'est passé dans l'appli (fiches ajoutées, tâches cochées aujourd'hui), les plus récentes d'abord.
 const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -708,7 +742,7 @@ function viewJour() {
     ${banner()}
     ${micHTML()}
     ${bilanCardHTML()}
-    <div class="home-row">${daySectionHTML(D)}${mailsHTML()}</div>
+    <div class="home-row">${daySectionHTML(D)}<div class="home-col">${mailsHTML()}${relancesHTML()}</div></div>
     ${goalHTML()}
     ${activityHTML()}
     ${routinesHTML()}
@@ -1720,6 +1754,27 @@ document.addEventListener('click', (e) => {
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'allact': S.allActivity = !S.allActivity; render(); break;
+    case 'relaction': {
+      // la relance disparaît tout de suite ; Notion suit ; « Annuler » remet les valeurs d'avant
+      const act = el.dataset.act;
+      const r = H().relances || {};
+      const row = (Array.isArray(r.dues) ? r.dues : []).find((x) => x && x.id === id);
+      if (!row) break;
+      const avant = { statut: row.statut || 'En attente', envoye_le: row.envoye_le, prochaine_relance: row.prochaine_relance, nombre_relances: row.nombre_relances || 0 };
+      const call = (action) => api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: action === 'retour' ? { action, avant } : { action } });
+      const pushed = act === 'relance' ? 1 : 0;
+      (S.relDone || (S.relDone = new Set())).add(id);
+      S.relPushed = (S.relPushed || 0) + pushed;
+      render();
+      const back = () => { S.relDone.delete(id); S.relPushed = Math.max(0, (S.relPushed || 0) - pushed); render(); };
+      call(act).then(() => toast(act === 'relance' ? 'Noté : prochaine relance dans 7 jours' : 'Bravo, réponse reçue', {
+        undo: () => { back(); return call('retour'); }
+      })).catch((e) => {
+        back();
+        if (e.message !== 'login') toast('Pas enregistré : ' + e.message, { err: true });
+      });
+      break;
+    }
     case 'maildone': {
       // le mail disparaît tout de suite ; Notion suit (Statut « Traité ») ; « Annuler » le remet
       const setStatut = (statut) => api('/api/journal?id=' + encodeURIComponent(id), { method: 'PATCH', body: { statut } });
