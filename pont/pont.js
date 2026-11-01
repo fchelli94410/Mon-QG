@@ -138,7 +138,7 @@ async function inscrire() {
     if (!r.ok) log('inscription refusée', r.status, (await r.text()).slice(0, 200));
   } catch (e) { log('inscription ratée :', e.message); }
 }
-const CLOUDFLARED = ['C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe']
+const CLOUDFLARED = [path.join(DIR, 'cloudflared.exe'), 'C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe']
   .find((f) => fs.existsSync(f)) || 'cloudflared';
 function tunnel() {
   const t = spawn(CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + PORT], { windowsHide: true });
