@@ -69,6 +69,20 @@ function nextWeekday(day) {
   return d.toISOString().slice(0, 10);
 }
 
+const DEFAULT_RELANCES = '6ec5c175-87f2-42dd-bfdb-7a022f097dec'; // base « Relances » (Notion > Mon QG 2026)
+const relancesDs = () => (process.env.NOTION_RELANCES_ID || DEFAULT_RELANCES).trim();
+const isDay = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ''));
+function addDays(day, n) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function relance(page) {
+  const p = page.properties || {};
+  return {
+    id: page.id, dossier: txt(p.Dossier), contact: txt(p.Contact) || null, statut: sel(p.Statut) || null, canal: sel(p.Canal) || null,
+    envoye_le: (p['Envoyé le'] && p['Envoyé le'].date && p['Envoyé le'].date.start) || null,
+    prochaine_relance: (p['Prochaine relance'] && p['Prochaine relance'].date && p['Prochaine relance'].date.start) || null,
+    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url
+  };
+}
+
 // ---------- Les outils ----------
 const TOOLS = [
   {
@@ -297,6 +311,104 @@ const TOOLS = [
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
       return { ok: true, id: created.id, ligne: 'créée' };
     }
+  },
+  {
+    name: 'mes_relances',
+    title: 'Mes relances',
+    description: "Dossiers où Franck attend une réponse (base Relances) : ceux à relancer aujourd'hui ou en retard d'abord, puis les autres en attente. Lecture seule.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async run() {
+      const today = dayParis(new Date());
+      const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', {
+        page_size: 100, sorts: [{ property: 'Prochaine relance', direction: 'ascending' }],
+        filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] }
+      }));
+      const all = (d.results || []).map(relance);
+      return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
+    }
+  },
+  {
+    name: 'ajouter_relance',
+    title: 'Suivre une relance',
+    description: "Ajoute un dossier à suivre dans la base Relances (Franck attend une réponse de quelqu'un). Par défaut : envoyé aujourd'hui, prochaine relance dans 7 jours.",
+    inputSchema: {
+      type: 'object', required: ['dossier'],
+      properties: {
+        dossier: { type: 'string', description: 'Ce qu’on attend, court.' },
+        contact: { type: 'string' },
+        envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
+        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 7 jours.' },
+        canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
+        projet: { type: 'string' },
+        notes: { type: 'string' }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
+      const props = {
+        Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
+        'Envoyé le': { date: { start: envoye } },
+        'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(envoye, 7) } },
+        Statut: { select: { name: 'En attente' } },
+        'Nombre de relances': { number: 0 }
+      };
+      if (a.contact) props.Contact = { rich_text: [{ text: { content: clip(a.contact) } }] };
+      if (a.canal) props.Canal = { select: { name: a.canal } };
+      if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet) } }] };
+      if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
+      const c = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
+      return Object.assign({ cree: true }, relance(c));
+    }
+  },
+  {
+    name: 'modifier_relance',
+    title: 'Mettre à jour une relance',
+    description: "Met à jour un dossier de la base Relances : action « relance » (Franck vient de relancer : compteur +1, prochaine relance dans 7 jours sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        recherche: { type: 'string', description: 'Mots du dossier ou du contact, si pas d’id.' },
+        action: { type: 'string', enum: ['relance', 'repondu', 'clos', 'date'] },
+        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ' },
+        notes: { type: 'string' }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      let row;
+      if (a.id) {
+        const cur = await withRetry(() => notion('pages/' + a.id));
+        if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(relancesDs())) throw new Error('Cette fiche n’est pas dans la base Relances.');
+        row = relance(cur);
+      } else {
+        const q = norm(a.recherche || '');
+        if (!q) throw new Error('Il faut un id ou des mots du dossier.');
+        const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', { page_size: 100,
+          filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] } }));
+        const found = (d.results || []).map(relance).filter((r) => norm(r.dossier + ' ' + (r.contact || '')).includes(q));
+        if (!found.length) return { modifie: false, raison: 'Aucune relance en cours ne correspond à « ' + a.recherche + ' ».' };
+        if (found.length > 1) return { modifie: false, raison: 'Plusieurs relances correspondent, demande laquelle.', choix: found.slice(0, 8) };
+        row = found[0];
+      }
+      const today = dayParis(new Date());
+      const props = {};
+      if (a.action === 'relance') {
+        props.Statut = { select: { name: 'Relancé' } };
+        props['Envoyé le'] = { date: { start: today } };
+        props['Nombre de relances'] = { number: (row.nombre_relances || 0) + 1 };
+        props['Prochaine relance'] = { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(today, 7) } };
+      } else if (a.action === 'repondu' || a.action === 'clos') {
+        props.Statut = { select: { name: a.action === 'repondu' ? 'Répondu' : 'Clos' } };
+      }
+      if (a.action !== 'relance' && isDay(a.prochaine_relance)) props['Prochaine relance'] = { date: { start: a.prochaine_relance } };
+      if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(((row.notes ? row.notes + '\n' : '') + today + ' : ' + a.notes)) } }] };
+      if (!Object.keys(props).length) throw new Error('Rien à modifier.');
+      const u = await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: props }));
+      return Object.assign({ modifie: true }, relance(u));
+    }
   }
 ];
 
@@ -313,8 +425,8 @@ async function handle(msg) {
     return ok(id, {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
-      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.2.0' },
-      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). Réponses courtes en français. Tu peux ajouter, modifier et cocher des tâches, et écrire dans le Journal (bilan, objectif, activité). Jamais de suppression."
+      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.3.0' },
+      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). Réponses courtes en français. Tu peux ajouter, modifier et cocher des tâches, écrire dans le Journal (bilan, objectif, activité) et suivre les relances. Jamais de suppression."
     });
   }
   if (method === 'ping') return ok(id, {});
