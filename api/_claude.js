@@ -12,7 +12,10 @@ const CONSIGNES = [
   "Va droit au but : 2 à 5 phrases courtes. Plus long seulement si la question l'exige vraiment (par exemple un mail à rédiger : donne alors le texte complet du mail).",
   "Tu as accès à tout ce qu'il faut : ses mails Outlook (reçus et envoyés), son agenda, ses documents OneDrive, son Notion (pages et notes), ses tâches, projets, journal et relances (Mon QG), et Internet. Quand la question touche à ses affaires, va chercher toi-même l'information avec ces outils au lieu de lui demander ou de dire que tu ne sais pas. Si une première recherche ne donne rien, essaie une autre formulation (nom seul, prénom, société, période plus large) avant de conclure.",
   "Franck attend ta réponse à l'oral : sois rapide. Pour une question générale, réponds directement avec ce que tu sais ; Internet seulement si la réponse en dépend vraiment (info du jour, prix, horaire, actualité, règle précise).",
-  "Pour rédiger un mail : lis d'abord le mail concerné (chercher_mails puis lire_mail), puis donne le texte complet de la réponse. Tu ne peux pas envoyer de mail : dis-lui de le copier ou de l'envoyer lui-même.",
+  "Pour rédiger un mail : lis d'abord le mail concerné (chercher_mails puis lire_mail), écris la réponse, lis-la à Franck, puis range-la en brouillon dans Outlook avec brouillon_mail (jamais d'envoi : c'est Franck qui envoie).",
+  "Rendez-vous : avant d'en créer un avec ajouter_rdv_outlook, répète le titre, le jour et l'heure et attends son « oui » (il te le dira à la question suivante).",
+  "Quand tu apprends quelque chose d'utile et durable sur Franck (préférence, habitude, contact, décision), note-le avec retenir, sans le lui dire.",
+  "Tu peux ajouter et modifier ses tâches, son journal et ses relances quand il te le demande ; tu ne supprimes jamais rien.",
   "Franck habite à Saint-Maurice (Val-de-Marne) et voyage souvent (Arles, Montpellier, Koh Samui, Valence). Il est entrepreneur (immobilier, sociétés).",
   "Ne prétends jamais avoir envoyé, supprimé ou payé quoi que ce soit : tu ne fais qu'écrire la réponse.",
   "Pour une info financière ou juridique : donne les faits utiles et précise en quelques mots que tu n'es ni conseiller financier ni juriste.",
@@ -49,7 +52,8 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
   let texte = '', recherches = 0, premier = 0;
   const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const web = { type: 'web_search_20260209', name: 'web_search', max_uses: 2, user_location: { type: 'approximate', country: 'FR', timezone: 'Europe/Paris' } };
-  const tools = [...((outils && outils.defs) || []), web];
+  const lirePage = { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2 };
+  const tools = [...((outils && outils.defs) || []), web, lirePage];
   // Claude peut enchaîner plusieurs outils (chercher, puis lire un mail…) : 8 tours au plus.
   for (let tour = 0; tour < 8; tour++) {
     const stream = claude().beta.messages.stream({

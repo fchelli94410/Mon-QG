@@ -6,8 +6,8 @@
 import crypto from 'node:crypto';
 import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './_lib.js';
 import { TOOLS, parisDate } from './mcp.js';
-import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, searchMails, readMail, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
-import { memoireVoix, noterConversation } from './_memoire.js';
+import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, searchMails, readMail, getDraftToken, createDraft, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
+import { memoireVoix, noterConversation, APPREND_PAGE } from './_memoire.js';
 import { demanderClaude, claudeDispo } from './_claude.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
@@ -195,11 +195,26 @@ async function memoireClaude() {
   return MEMO.texte;
 }
 
+// Écrire : brouillon de mail (jamais envoyé) et « retenir » une chose sur Franck (sa mémoire, page Notion).
+const CLAUDE_PLUS = [
+  { name: 'brouillon_mail', description: "Prépare un brouillon dans Outlook (jamais envoyé : Franck l'envoie lui-même). Réponse à un mail : donne repondreA (id du mail trouvé avec chercher_mails) et texte. Nouveau mail : a (adresse), sujet, texte.", input_schema: { type: 'object', properties: { repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string' } }, required: ['texte'] } },
+  { name: 'retenir', description: "Note pour toujours une chose utile apprise sur Franck (préférence, habitude, contact, décision) dans sa mémoire « Ce que Claude apprend de Franck ». Une phrase courte.", input_schema: { type: 'object', properties: { fait: { type: 'string' } }, required: ['fait'] } }
+];
+async function retenir(fait) {
+  const t = String(fait || '').trim().slice(0, 500);
+  if (!t) return { erreur: 'Rien à retenir.' };
+  const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short' }).format(new Date());
+  await withRetry(() => notion(`blocks/${APPREND_PAGE}/children`, 'PATCH', { children: [{ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ type: 'text', text: { content: `${jour} — ${t}` } }] } }] }));
+  MEMO.at = 0; // la mémoire sera relue à la prochaine question
+  return { retenu: true };
+}
+
 const CLAUDE_DEFS = [
   ...TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.inputSchema) })),
   ...CLAUDE_MAILS,
   ...CLAUDE_NOTION,
-  ...AGENDA_TOOLS.filter((t) => t.name === 'mon_agenda').concat(DOC_TOOLS).map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.parameters) }))
+  ...CLAUDE_PLUS,
+  ...AGENDA_TOOLS.concat(DOC_TOOLS).map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.parameters) }))
 ];
 function outilsClaude(req) {
   const sansCookie = { setHeader() {}, getHeader() {} }; // la réponse part déjà au fil de l'eau : pas de nouveau cookie
@@ -213,7 +228,15 @@ function outilsClaude(req) {
       }
       if (nom === 'chercher_notion') return chercherNotion(a.recherche);
       if (nom === 'lire_notion') return lireNotion(String(a.id || '').replace(/[^a-f0-9-]/gi, ''));
-      if (nom === 'mon_agenda') return agendaTool(req, sansCookie, nom, a);
+      if (nom === 'brouillon_mail') {
+        const t = await getDraftToken(readMsCookies(req).refresh);
+        const recon = { erreur: "Pour les brouillons, Franck doit reconnecter Outlook une fois : Réglages, puis « Reconnecter Outlook »." };
+        if (!t || t.reconnect) return recon;
+        const r = await createDraft(t.accessToken, a);
+        return r.reconnect ? recon : r;
+      }
+      if (nom === 'retenir') return retenir(a.fait);
+      if (AGENDA_TOOLS.some((t) => t.name === nom)) return agendaTool(req, sansCookie, nom, a);
       if (DOC_TOOLS.some((t) => t.name === nom)) return docTool(req, nom, a);
       const tool = TOOLS.find((t) => t.name === nom);
       if (!tool) return { erreur: 'Outil inconnu : ' + nom };

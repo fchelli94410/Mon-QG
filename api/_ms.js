@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
-export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.Read Files.Read.All offline_access';
+// Mail.ReadWrite : pour les brouillons préparés par Claude (jamais d'envoi).
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Files.Read.All offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
@@ -306,6 +307,33 @@ export async function readMail(accessToken, id) {
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
   const m = await r.json();
   return { sujet: m.subject, de: nomAdr(m.from), a: (m.toRecipients || []).map(nomAdr).join(', '), copie: (m.ccRecipients || []).map(nomAdr).join(', '), date: m.receivedDateTime, texte: String((m.body && m.body.content) || '').replace(/\n{3,}/g, '\n\n').slice(0, 6000) };
+}
+
+// Brouillon dans Outlook (jamais envoyé) : réponse à un mail (id) ou nouveau mail. Droit Mail.ReadWrite.
+export async function getDraftToken(refreshToken) {
+  const c = msConfig();
+  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
+  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Mail.ReadWrite offline_access' });
+  try {
+    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
+    const data = await r.json().catch(() => ({}));
+    if (data.access_token) return { accessToken: data.access_token };
+    return data.error ? { reconnect: true } : null;
+  } catch { return null; }
+}
+export async function createDraft(accessToken, { repondreA = '', a = '', sujet = '', texte = '' }) {
+  const h = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  let r;
+  if (repondreA) {
+    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/createReply`, { method: 'POST', headers: h, body: JSON.stringify({ comment: texte }) });
+  } else {
+    const to = String(a).split(/[;,]/).map((x) => x.trim()).filter((x) => /@/.test(x)).map((address) => ({ emailAddress: { address } }));
+    r = await fetch('https://graph.microsoft.com/v1.0/me/messages', { method: 'POST', headers: h, body: JSON.stringify({ subject: sujet, body: { contentType: 'Text', content: texte }, toRecipients: to }) });
+  }
+  if (r.status === 401 || r.status === 403) return { reconnect: true };
+  if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
+  const m = await r.json();
+  return { brouillon_cree: true, sujet: m.subject, lien: m.webLink };
 }
 
 // ---------- Documents OneDrive (lecture seule, pour la voix) ----------
