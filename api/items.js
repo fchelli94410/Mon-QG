@@ -1,6 +1,7 @@
 // GET  /api/items  -> toutes les fiches de la base (projets, tâches, idées, agenda, à trier) + Outlook (si connecté sur cet appareil)
 // POST /api/items  -> crée une nouvelle fiche
 import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties } from './_lib.js';
+import { rangerTaches } from './_ranger.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -22,6 +23,9 @@ export default async function handler(req, res) {
         }
         cursor = page.has_more ? page.next_cursor : null;
       } while (cursor && ++guardLoops < 50);
+
+      // Tâches du jour sans case : rangées automatiquement (Franck peut les déplacer ensuite).
+      try { await rangerTaches(items); } catch (e) { console.warn('ranger :', e.message); }
 
       // Rendez-vous Outlook : de 8 jours avant (semaine en cours, rendez-vous déjà passés) à 30 jours après
       const ck = readMsCookies(req);
