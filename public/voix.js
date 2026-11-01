@@ -337,6 +337,11 @@ function onMessage(raw) {
   if (m.setupComplete) {
     S.ready = true;
     setState('ecoute', 'Je t’écoute…');
+    // démarrage avec une demande toute prête (ex. bouton « Faire mon bilan »)
+    if (S.debut && S.ws && S.ws.readyState === 1) {
+      S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: S.debut }] }], turnComplete: true } }));
+      addLine('moi', S.debut); S.debut = '';
+    }
     return;
   }
   if (m.toolCall && m.toolCall.functionCalls) { runTools(m.toolCall.functionCalls); return; }
@@ -374,7 +379,7 @@ export function voiceActive() { return !!S; }
 
 // Démarre la conversation. Doit être appelée directement depuis le geste (appui sur le gros micro).
 // onFail(raison) : appelée si la voix ne peut pas démarrer (on repasse alors par l'appli Claude).
-export function startVoice({ onFail, onChange } = {}) {
+export function startVoice({ onFail, onChange, debut } = {}) {
   if (S) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC || !navigator.mediaDevices || !window.WebSocket) { onFail && onFail('navigateur'); return; }
@@ -383,7 +388,7 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, etire: etireur(RATE), playing: [], playAt: 0, ready: false, onChange, fil: [] };
+  S = { out, inp, etire: etireur(RATE), playing: [], playAt: 0, ready: false, onChange, fil: [], debut: debut || '' };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };

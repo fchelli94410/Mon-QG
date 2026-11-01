@@ -1,6 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
-import { startVoice } from './voix.js?v=71';
+import { startVoice } from './voix.js?v=72';
 
 /* =========================================================
    1. Réglages et petites aides
@@ -525,7 +525,7 @@ function bilanCardHTML() {
     ${new Date().getDay() === 5
       ? '<div><strong>C’est l’heure du bilan de la semaine</strong><span>Tes projets, ce qui traîne, tes objectifs de la semaine prochaine. Dis « bilan de la semaine » à ton assistant.</span></div>'
       : '<div><strong>C’est l’heure de ton bilan</strong><span>3 questions, 3 minutes. Dis « bilan » à ton assistant.</span></div>'}
-    <button class="btn-blue" type="button" data-a="voice">Faire mon bilan</button>
+    <button class="btn-blue" type="button" data-a="bilanvoix">Faire mon bilan</button>
   </section>`;
 }
 
@@ -1031,10 +1031,11 @@ function setClaudeSpace(px) {
   document.body.classList.toggle('with-claude', px > 0);
 }
 // Gros micro : on parle directement dans Mon QG (voix Gemini). Si ça ne démarre pas, on passe par Claude.
-function openVoice(target) {
+function openVoice(target, debut) {
   stopReading();
   if (!target) {
     startVoice({
+      debut,
       onFail: (why) => {
         toast(why === 'micro' ? 'Autorise le micro pour Mon QG, puis réessaie.' : 'La voix ne répond pas : j’ouvre Claude.');
         if (why !== 'micro') openClaude();
@@ -1500,7 +1501,7 @@ function viewBilan() {
       <div class="bl-qs"><h2>Ce que ton assistant va te demander</h2>
         <ol>${BILAN_Q.map((q, i) => `<li><b>${i + 1}</b><span><strong>${esc(q[0])}</strong><small>${esc(q[1])}</small></span></li>`).join('')}</ol>
       </div>
-      <button class="bl-go" type="button" data-a="voice"><span class="bl-mic">${ICON.mic2}</span>Faire mon bilan</button>
+      <button class="bl-go" type="button" data-a="bilanvoix"><span class="bl-mic">${ICON.mic2}</span>Faire mon bilan</button>
       <p class="bl-hint">${friday ? 'Dis « bilan de la semaine » à ton assistant.' : 'Dis « bilan » à ton assistant : 4 questions, 3 minutes.'}</p>
     </section>
   </main>`;
@@ -2176,6 +2177,7 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': setView(el.dataset.v); break;
     case 'voice': openVoice(); break;
+    case 'bilanvoix': openVoice(null, 'Je veux faire mon bilan du soir.'); break;
     case 'claudeproj': {
       // projet Claude dédié s'il est noté dans la fiche Notion de l'accueil (« projets »), sinon le projet QG
       const p = byId(id);
