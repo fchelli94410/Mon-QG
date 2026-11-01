@@ -47,18 +47,24 @@ function ui() {
     <div class="vx-bar">
       <button class="vx-orb" type="button" aria-label="Couper la parole"><span></span></button>
       <p class="vx-state">Connexion…</p>
+      <button class="vx-size" type="button" aria-label="Réduire la bulle">–</button>
       <button class="vx-end" type="button">Terminer</button>
     </div>
     <div class="vx-log" aria-live="polite"></div>
   </div>`;
   document.body.appendChild(el);
   el.querySelector('.vx-end').addEventListener('click', () => stopVoice());
+  // grande bulle par défaut (lire un mail, valider) ; « – » la réduit à 2 lignes pour voir le tableau de bord, choix gardé
+  const setSize = (small) => { el.classList.toggle('vx-small', small); const b = el.querySelector('.vx-size'); b.textContent = small ? '+' : '–'; b.setAttribute('aria-label', small ? 'Agrandir la bulle' : 'Réduire la bulle'); try { localStorage.setItem('qg_vx_small', small ? '1' : ''); } catch { /* rien */ } const log = el.querySelector('.vx-log'); log.scrollTop = log.scrollHeight; };
+  let small0 = false; try { small0 = localStorage.getItem('qg_vx_small') === '1'; } catch { /* rien */ }
+  setSize(small0);
+  el.querySelector('.vx-size').addEventListener('click', () => setSize(!el.classList.contains('vx-small')));
   el.querySelector('.vx-orb').addEventListener('click', () => S && stopPlayback());
   if (!document.getElementById('voix-css')) {
     const st = document.createElement('style');
     st.id = 'voix-css';
     st.textContent = `#voix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:999;width:min(440px,calc(100% - 32px));pointer-events:none}
-@media (min-width:900px){#voix{left:auto;right:24px;transform:none;bottom:24px;width:380px}}
+@media (min-width:900px){#voix{left:auto;right:24px;transform:none;bottom:24px;width:460px}}
 #voix .vx-box{pointer-events:auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:22px;background:var(--card);color:var(--text);box-shadow:0 10px 32px rgba(0,0,0,.18),0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent)}
 #voix .vx-bar{display:flex;align-items:center;gap:12px}
 #voix .vx-orb{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--accent);box-shadow:0 0 0 0 var(--accent-soft);cursor:pointer;display:grid;place-items:center}
@@ -69,10 +75,15 @@ function ui() {
 @keyframes vxp{0%{box-shadow:0 0 0 0 var(--accent-soft)}70%{box-shadow:0 0 0 14px transparent}100%{box-shadow:0 0 0 0 transparent}}
 @keyframes vxt{from{transform:scale(1)}to{transform:scale(1.1)}}
 #voix .vx-state{flex:1;margin:0;font-weight:800;font-size:16px}
-#voix .vx-log{max-height:84px;overflow:auto;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35}
+#voix .vx-log{height:min(52vh,460px);overflow:auto;display:flex;flex-direction:column;gap:10px;font-size:17px;line-height:1.45;padding:2px 2px 4px;-webkit-overflow-scrolling:touch}
+@media (min-width:900px){#voix .vx-log{height:min(62vh,560px)}}
+#voix.vx-small .vx-log{height:auto;max-height:84px;font-size:15px;gap:4px}
+#voix .vx-size{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--card-2);color:var(--text);font:inherit;font-weight:800;font-size:20px;line-height:1;cursor:pointer}
 #voix .vx-log:empty{display:none}
-#voix .vx-log p{margin:0;color:var(--text)}
-#voix .vx-log p.moi{opacity:.6}
+#voix .vx-log p{margin:0;color:var(--text);max-width:88%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+#voix .vx-log p.moi{align-self:flex-end;background:var(--card-2);padding:8px 12px;border-radius:16px 16px 4px 16px;color:var(--muted)}
+#voix.vx-small .vx-log p{max-width:100%}
+#voix.vx-small .vx-log p.moi{background:none;padding:0}
 #voix .vx-end{flex:none;border:0;border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;font-size:14px;background:var(--text);color:var(--bg);cursor:pointer}
 .vx-hl{position:relative;z-index:2;outline:3px solid var(--accent)!important;outline-offset:3px;border-radius:14px;animation:vxhl 1.2s ease-in-out 3}
 @keyframes vxhl{0%,100%{outline-color:var(--accent)}50%{outline-color:transparent}}
@@ -98,7 +109,7 @@ function addLine(who, text) {
     last.dataset.who = who;
     if (who === 'moi') last.className = 'moi';
     log.appendChild(last);
-    while (log.children.length > 2) log.firstElementChild.remove();
+    while (log.children.length > 40) log.firstElementChild.remove();
   }
   last.textContent += text;
   log.scrollTop = log.scrollHeight;
