@@ -192,10 +192,13 @@ async function runTools(calls) {
     let response;
     if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
     try {
-      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) });
+      // jamais d'attente sans fin : au bout de 25 s, on rend la main à la voix avec un message d'erreur
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 25000);
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) }).finally(() => clearTimeout(timer));
       const d = await r.json();
       response = d.error ? { error: d.message || d.error } : { result: d.result };
-    } catch (e) { response = { error: 'Mon QG ne répond pas.' }; }
+    } catch (e) { response = { error: e && e.name === 'AbortError' ? 'Trop long, pas de réponse : dis-le à Franck.' : 'Mon QG ne répond pas.' }; }
     return { id: fc.id, name: fc.name, response };
   }));
   if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
