@@ -96,7 +96,8 @@ async function ligneEtat() {
   const bloc = (kids.results || []).find((b) => b.type === 'code');
   const etat = bloc ? dechiffre((bloc.code.rich_text || []).map((t) => t.plain_text || (t.text && t.text.content) || '').join('')) : null;
   const quand = row.properties && row.properties.Quand && row.properties.Quand.date && row.properties.Quand.date.start;
-  return { rowId: row.id, blocId: bloc && bloc.id, etat: etat || {}, dernier: quand ? new Date(quand) : null };
+  const statut = row.properties && row.properties.Statut && row.properties.Statut.select && row.properties.Statut.select.name;
+  return { rowId: row.id, blocId: bloc && bloc.id, etat: etat || {}, dernier: quand ? new Date(quand) : null, statut };
 }
 async function ecrireEtat(L, etat) {
   const code = { rich_text: morceaux(chiffre(etat)), language: 'plain text' };
@@ -208,7 +209,9 @@ async function refMail(rowId) {
 export async function trierMails({ force = false } = {}) {
   const debut = Date.now();
   const L = await ligneEtat();
-  if (!force && L.dernier && debut - L.dernier.getTime() < PAUSE_MIN * 60 * 1000) return { fait: false, raison: 'trop tôt', dernier: L.dernier };
+  // après un échec, on peut réessayer au bout de 2 min (ex. Outlook vient d'être relié)
+  const pause = (L.statut === 'Raté' ? 2 : PAUSE_MIN) * 60 * 1000;
+  if (!force && L.dernier && debut - L.dernier.getTime() < pause) return { fait: false, raison: 'trop tôt', dernier: L.dernier };
   const fin = async (statut, resume, extra = {}) => {
     const prochain = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     await withRetry(() => notion('pages/' + L.rowId, 'PATCH', { properties: {
