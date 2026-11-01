@@ -96,14 +96,14 @@ async function resumeGemini(dialogue) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   const prompt = "Voici une conversation à l'oral entre Franck et son assistant vocal. Résume-la en français, en 2 phrases maximum, au passé, du point de vue d'un assistant qui veut s'en souvenir : ce que Franck a dit, demandé ou décidé, ce qui a été fait, ce qui reste à faire. Pas de politesse, pas de détail inutile. Si rien d'important, réponds exactement RIEN.\n\n" + dialogue;
-  for (const model of [process.env.GEMINI_TEXT_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean)) {
+  for (const model of [process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'].filter(Boolean)) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 300 } })
       }), 8000);
-      if (!r || !r.ok) continue;
+      if (!r || !r.ok) { if (r) console.warn('résumé voix :', model, r.status); continue; }
       const d = await r.json();
       const out = (((d.candidates || [])[0] || {}).content || {}).parts;
       const s = (out || []).map((p) => p.text || '').join('').trim();

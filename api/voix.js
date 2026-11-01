@@ -33,7 +33,7 @@ async function searchTool(a) {
   if (!q) return { error: 'Question vide.' };
   const now = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
   const prompt = `Nous sommes le ${now} (heure de Paris). Cherche sur Internet et réponds en français, en 3 à 5 phrases courtes faites pour être dites à l'oral : l'essentiel d'abord, avec les chiffres utiles (durées, prix, horaires) et les options principales. Pas de liste à puces, pas de liens. Si l'info est incertaine, dis-le.\n\nQuestion : ${q}`;
-  for (const model of [process.env.GEMINI_SEARCH_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean)) {
+  for (const model of [process.env.GEMINI_SEARCH_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'].filter(Boolean)) {
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 15000);
