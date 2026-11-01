@@ -1058,3 +1058,9 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .sub-line { margin: -4px 0 8px; font-size: 13px; color: var(--muted, #6b6e78); }
 .today-tag { flex: none; align-self: center; margin-right: 8px; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 999px; padding: 3px 8px; }
 .objs-after { margin-top: 28px; }
+.obj-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.obj-tog { flex: none; min-width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--line, #ddd); background: none; color: inherit; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.idea-grp { display: flex; flex-direction: column; gap: 8px; }
+.idea-grp-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line, #ddd); background: var(--card, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.idea-grp-h small { color: var(--muted, #888); font-weight: 600; }
+.idea-grp-h span[aria-hidden] { margin-left: auto; font-size: 18px; opacity: .6; }

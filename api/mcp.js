@@ -214,7 +214,7 @@ export const TOOLS = [
         id = found[0].id;
       }
       const body = {};
-      if (typeof a.fait === 'boolean') body.archived = a.fait;
+      if (typeof a.fait === 'boolean') { body.archived = a.fait; body.faitLe = a.fait ? new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()) : null; }
       if (a.nouveau_titre) body.title = a.nouveau_titre;
       if (typeof a.date === 'string') body.date = a.date ? { start: parisDate(a.date) } : null;
       if (a.case) body.case = a.case;

@@ -249,7 +249,7 @@ async function load(silent) {
     const d = await api('/api/items');
     if (S.pending) { S.reloadAfter = true; return; } // une modification est partie entre-temps
     S.outlook = d.outlook || 'off';
-    S.items = applyHidden(d.items, S.outlook === 'ok');
+    S.items = applyRecentWrites(applyHidden(d.items, S.outlook === 'ok'));
     if (d.outlook === 'expired') toast('Outlook déconnecté, reconnecte-le dans Réglages', { err: true });
     S.error = null;
     S.syncedAt = new Date();
@@ -305,6 +305,19 @@ function relinkLocally(id, oldParent, newParent) {
 }
 
 // Modifie une fiche : l'écran change tout de suite, Notion suit en arrière-plan.
+// Notion met parfois quelques secondes à renvoyer une fiche qu'on vient de changer : pendant 90 s,
+// un rechargement ne doit pas réafficher l'ancienne version (ex. tâche passée « Sans date » qui revenait).
+const recentWrites = new Map();
+function rememberWrite(id, patch) { const old = recentWrites.get(id); recentWrites.set(id, { patch: { ...(old ? old.patch : {}), ...patch }, at: Date.now() }); }
+function applyRecentWrites(items) {
+  const now = Date.now();
+  for (const [id, w] of recentWrites) {
+    if (now - w.at > 90000) { recentWrites.delete(id); continue; }
+    const it = items.find((x) => x.id === id);
+    if (it) Object.assign(it, w.patch);
+  }
+  return items;
+}
 async function update(id, patch) {
   const it = byId(id);
   if (!it) return;
@@ -321,6 +334,7 @@ async function update(id, patch) {
   try {
     const d = await api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: patch });
     Object.assign(it, d.item, { linked: d.item.linked.length ? d.item.linked : it.linked });
+    rememberWrite(id, patch);
     saveCache();
     render();
     return it;
@@ -349,6 +363,7 @@ async function updateMany(changes, okText) {
       ? { items: [(await api('/api/item?id=' + encodeURIComponent(list[0].id), { method: 'PATCH', body: list[0].patch })).item] }
       : await api('/api/batch', { method: 'POST', body: { updates: list } });
     (d.items || []).forEach((n) => { const it = byId(n.id); if (it) Object.assign(it, n, { linked: n.linked.length ? n.linked : it.linked }); });
+    list.forEach((c) => rememberWrite(c.id, c.patch));
     if (d.failed && d.failed.length) {
       const bad = new Set(d.failed.map((f) => f.id));
       before.forEach(([it, b]) => { if (bad.has(it.id)) Object.assign(it, b); });
@@ -491,8 +506,9 @@ function rdvHTML(it) {
 function dayData() {
   const t = todayKey();
   const tasks = S.items.filter((i) => i.type === 'Tâche');
-  const late = tasks.filter((i) => itemDay(i) && itemDay(i) < t && (active(i) || S.sessionDone.has(i.id))).sort(byDayThenTime);
-  const today = tasks.filter((i) => itemDay(i) === t);
+  const late = tasks.filter((i) => itemDay(i) && itemDay(i) < t && (active(i) || S.sessionDone.has(i.id) || (i.faitLe && i.faitLe >= addDays(t, -1)))).sort(byDayThenTime);
+  // une tâche archivée sans être cochée (rangement, doublon) ne compte pas : ni faite, ni à faire
+  const today = tasks.filter((i) => itemDay(i) === t && (!i.archived || (i.faitLe && i.faitLe >= addDays(t, -1)) || S.sessionDone.has(i.id)));
   const rdv = S.items.filter((i) => i.type === 'Agenda' && active(i) && itemDay(i) === t).sort(byDayThenTime);
   const all = [...late, ...today];
   const done = all.filter((i) => i.archived).length;
@@ -1389,10 +1405,16 @@ function objectivesHTML() {
     const done = all.filter((i) => i.archived).length;
     const pct = all.length ? Math.round((done / all.length) * 100) : 0;
     const line = (i, lab) => `<li><button type="button" data-a="${i.type === 'Projet' ? 'proj' : 'edit'}" data-id="${i.id}"><small>${lab}</small> ${esc(i.title)}${i.date ? ` · ${esc(fmtShort(itemDay(i)))}` : ''}</button></li>`;
-    return `<article class="obj" style="--c:${domColor(o.domain)}">
-      <button class="obj-h" type="button" data-a="edit" data-id="${o.id}"><span class="eyebrow">🎯 Objectif${o.date ? ' · ' + esc(fmtShort(itemDay(o))) : ''}</span><h3>${esc(o.title)}</h3></button>
-      ${all.length ? `<span class="pbar"><i style="width:${Math.max(pct, 2)}%"></i></span><span class="obj-n">${done} sur ${all.length} étape${all.length > 1 ? 's' : ''} franchie${all.length > 1 ? 's' : ''}</span>` : ''}
-      ${paliers.length + projs.length + habs.length ? `<ul class="obj-l">${paliers.filter(active).map((i) => line(i, 'Palier')).join('')}${projs.filter(active).map((i) => line(i, 'Projet')).join('')}${habs.map((i) => line(i, 'Habitude')).join('')}</ul>` : '<p class="obj-n">Rien de rattaché pour l’instant</p>'}
+    // carte repliée : nom, échéance, barre, et seulement le prochain palier ; on la touche pour tout voir
+    const open = (S.openObjs || (S.openObjs = new Set())).has(o.id);
+    const pal = paliers.filter(active);
+    const next = pal[0];
+    const n = pal.length + projs.filter(active).length + habs.length;
+    return `<article class="obj ${open ? 'open' : ''}" style="--c:${domColor(o.domain)}">
+      <div class="obj-top"><button class="obj-h" type="button" data-a="edit" data-id="${o.id}"><span class="eyebrow">🎯 ${o.date ? 'Pour le ' + esc(fmt(itemDay(o), { day: 'numeric', month: 'short', year: 'numeric' })) : 'Objectif'}</span><h3>${esc(o.title)}</h3></button>
+      ${n ? `<button class="obj-tog" type="button" data-a="objtog" data-id="${o.id}" aria-expanded="${open}" aria-label="${open ? 'Replier' : 'Voir le détail'}">${open ? '−' : n}</button>` : ''}</div>
+      ${all.length ? `<span class="pbar"><i style="width:${Math.max(pct, 2)}%"></i></span><span class="obj-n">${done} sur ${all.length} étape${all.length > 1 ? 's' : ''}${next && !open ? ` · prochain palier : ${esc(next.title)}` : ''}</span>` : ''}
+      ${open ? `<ul class="obj-l">${pal.map((i) => line(i, 'Palier')).join('')}${projs.filter(active).map((i) => line(i, 'Projet')).join('')}${habs.map((i) => line(i, 'Habitude')).join('')}</ul>` : (!n ? '<p class="obj-n">Rien de rattaché pour l’instant</p>' : '')}
     </article>`;
   };
   return `<section class="block objs" aria-labelledby="obj-title">
@@ -1454,11 +1476,22 @@ function ideaHTML(it) {
 
 const isIdea = (i) => i.type === 'Idée' || i.type === 'Idée business';
 // Idées : rangées dans l'écran Projets (sous les projets), plus dans Tâches (Franck, 02/11).
+const DOMAINS_ORDER = ['Professionnel', 'Immobilier', 'Personnel', 'Formation'];
 function ideasZoneHTML() {
   const list = S.items.filter((i) => isIdea(i) && active(i)).sort(byOrder(newestFirst));
   return `<section class="zone ideas-zone" data-drop aria-label="Mes idées">
       <div class="zone-h"><h2>Mes idées business <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
-      <div class="sortlist" data-sort="ideas:all" data-family="ideas" data-empty="Tout ce qui te passe par la tête : business, cadeaux, sorties, envies…">${list.map(ideaHTML).join('')}</div>
+      ${!list.length ? '<div class="empty">Une idée qui pourrait devenir un projet ? Ajoute-la ici.</div>' : ''}
+      ${[...DOMAINS_ORDER, ''].map((d) => {
+        const g = list.filter((i) => (i.domain || '') === d);
+        if (!g.length) return '';
+        const k = d || 'Sans domaine';
+        const open = (S.openIdeaDoms || (S.openIdeaDoms = new Set())).has(k);
+        return `<div class="idea-grp ${open ? 'open' : ''}">
+          <button class="idea-grp-h" type="button" data-a="ideagrp" data-k="${esc(k)}" aria-expanded="${open}">${cat(k, domColor(d))}<small>${g.length}</small><span aria-hidden="true">${open ? '−' : '+'}</span></button>
+          ${open ? `<div class="sortlist" data-sort="ideas:all" data-family="ideas">${g.map(ideaHTML).join('')}</div>` : ''}
+        </div>`;
+      }).join('')}
     </section>`;
 }
 function viewIdees() { S.view = 'projets'; return viewProjets(); }
@@ -2315,7 +2348,8 @@ async function toggleDone(id, el) {
     }
   }
   try {
-    await update(id, { archived: now });
+    // une tâche cochée garde le jour où elle a été faite : seul ce qui est vraiment fait compte dans l'avancement du jour
+    await update(id, it.type === 'Tâche' ? { archived: now, faitLe: now ? todayKey() : null } : { archived: now });
     if (now) toast(isMs(it) ? 'Masqué de Mon QG' : it.type === 'Tâche' ? 'Terminé' : 'Archivé', { undo: () => update(id, { archived: false }).catch(() => {}) });
     if (now) setTimeout(() => { S.sessionDone.delete(id); render(); }, 1400);
   } catch { /* déjà signalé */ }
@@ -2501,6 +2535,8 @@ document.addEventListener('click', (e) => {
     }
     case 'pfilter': S.projFilter = el.dataset.v; render(); break;
     case 'proj': openProject(id); break;
+    case 'objtog': { const o = S.openObjs || (S.openObjs = new Set()); if (o.has(id)) o.delete(id); else o.add(id); render(); break; }
+    case 'ideagrp': { const o = S.openIdeaDoms || (S.openIdeaDoms = new Set()); const k = el.dataset.k; if (o.has(k)) o.delete(k); else o.add(k); render(); break; }
     case 'back': setView(S.prevView && S.prevView !== 'projet' ? S.prevView : 'projets'); break;
     case 'plussub': S.plusSub = el.dataset.v || null; render(); window.scrollTo(0, 0); break;
     case 'sidesub': S.plusSub = el.dataset.v; if (S.view === 'plus') { render(); window.scrollTo(0, 0); } else setView('plus'); break;
