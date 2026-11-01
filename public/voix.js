@@ -5,6 +5,28 @@ const RATE = 1.15; // débit de la voix (1 = normal)
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 
 let S = null; // session en cours
+// Micro gardé ouvert un moment après « Terminer » : sur iPhone, l'appli installée redemande l'autorisation
+// à chaque nouvelle ouverture du micro. On le réutilise donc pendant 15 min, puis on le coupe.
+let MIC = null, MIC_TIMER = null;
+const MIC_KEEP = 15 * 60000;
+function getMic() {
+  clearTimeout(MIC_TIMER);
+  if (MIC && MIC.getAudioTracks().some((t) => t.readyState === 'live')) {
+    MIC.getAudioTracks().forEach((t) => { t.enabled = true; });
+    return Promise.resolve(MIC);
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((st) => (MIC = st));
+}
+function releaseMic() {
+  if (!MIC) return;
+  MIC.getAudioTracks().forEach((t) => { t.enabled = false; });
+  clearTimeout(MIC_TIMER);
+  MIC_TIMER = setTimeout(() => { try { MIC.getTracks().forEach((t) => t.stop()); } catch { /* rien */ } MIC = null; }, MIC_KEEP);
+}
+document.addEventListener('visibilitychange', () => {
+  // appli quittée : on coupe vraiment le micro
+  if (document.hidden && !S && MIC) { clearTimeout(MIC_TIMER); try { MIC.getTracks().forEach((t) => t.stop()); } catch { /* rien */ } MIC = null; }
+});
 
 const CAPTURE = `class Cap extends AudioWorkletProcessor{constructor(o){super();this.r=o.processorOptions.rate/16000;this.b=[];this.t=0}
 process(i){const c=i[0]&&i[0][0];if(!c)return true;for(let k=0;k<c.length;k++){this.t+=1;if(this.t>=this.r){this.t-=this.r;const s=Math.max(-1,Math.min(1,c[k]));this.b.push(s<0?s*32768:s*32767)}}
@@ -210,12 +232,12 @@ export function startVoice({ onFail, onChange } = {}) {
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
 
-  const micP = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  const micP = getMic();
   const tokP = fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'token' }) })
     .then((r) => r.json().then((d) => { if (!r.ok || !d.token) throw new Error(d.message || 'jeton'); return d; }));
 
   Promise.all([micP, tokP]).then(async ([stream, cfg]) => {
-    if (!S) { stream.getTracks().forEach((t) => t.stop()); return; }
+    if (!S) { releaseMic(); return; }
     S.stream = stream;
     const url = URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' }));
     await inp.audioWorklet.addModule(url);
@@ -262,7 +284,8 @@ export function stopVoice() {
   const s = S;
   S = null;
   try { s.ws && s.ws.close(1000); } catch { /* rien */ }
-  try { s.stream && s.stream.getTracks().forEach((t) => t.stop()); } catch { /* rien */ }
+  try { s.src && s.src.disconnect(); } catch { /* rien */ }
+  releaseMic();
   for (const src of s.playing) { try { src.stop(); } catch { /* rien */ } }
   try { s.inp.close(); s.out.close(); } catch { /* rien */ }
   const el = document.getElementById('voix');
