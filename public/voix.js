@@ -187,14 +187,14 @@ function showTool(args) {
 const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
 
 async function runTools(calls) {
-  setState('reflechit', 'Je regarde…');
+  setState('reflechit', calls.some((c) => c.name === 'demander_a_claude') ? 'Claude réfléchit…' : 'Je regarde…');
   const responses = await Promise.all(calls.map(async (fc) => {
     let response;
     if (LOCAL[fc.name]) { try { response = LOCAL[fc.name](fc.args || {}); } catch (e) { response = { error: 'Écran indisponible.' }; } return { id: fc.id, name: fc.name, response }; }
     try {
       // jamais d'attente sans fin : au bout de 25 s, on rend la main à la voix avec un message d'erreur
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 25000);
+      const timer = setTimeout(() => ctl.abort(), fc.name === 'demander_a_claude' ? 62000 : 25000);
       const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'outil', name: fc.name, args: fc.args || {} }) }).finally(() => clearTimeout(timer));
       const d = await r.json();
       response = d.error ? { error: d.message || d.error } : { result: d.result };

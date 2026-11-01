@@ -1,0 +1,157 @@
+// Pont Claude pour Mon QG — tourne sur le PC de Franck.
+// 1) Garde une session Claude Code ouverte (abonnement de Franck), prête à répondre en ~1 s.
+// 2) Ouvre un tunnel Cloudflare gratuit vers ce programme et inscrit son adresse dans Mon QG.
+// 3) Quand la voix de Mon QG pose une question, Claude répond ici et la réponse repart vers la voix.
+// Sécurité : clé secrète (cle.txt) exigée à chaque appel ; Claude ne peut rien supprimer, envoyer ni payer.
+const http = require('http');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const DIR = __dirname;
+const KEY = fs.readFileSync(path.join(DIR, 'cle.txt'), 'utf8').trim();
+const PORT = 8787;
+const QG = 'https://mon-qg.vercel.app/api/voix';
+const LOG = path.join(DIR, 'pont.log');
+
+function log(...a) {
+  const line = new Date().toISOString() + ' ' + a.join(' ');
+  try {
+    if (fs.existsSync(LOG) && fs.statSync(LOG).size > 2e6) fs.renameSync(LOG, LOG + '.ancien');
+    fs.appendFileSync(LOG, line + '\n');
+  } catch { /* rien */ }
+  console.log(line);
+}
+
+// ---------- Claude ----------
+const CONSIGNES = [
+  "Tu es Claude. Tu réponds à Franck à travers la voix de son appli Mon QG : ta réponse sera lue à voix haute par une autre voix.",
+  "Français parlé, simple, chaleureux, sans jargon. Pas de markdown, pas de liste, pas de titre, pas de lien, pas d'emoji, pas de tableau.",
+  "Va droit au but : 2 à 5 phrases courtes. Plus long seulement si la question l'exige vraiment.",
+  "Tu peux chercher sur Internet et consulter ses outils (Notion, Outlook, OneDrive, Mon QG) pour répondre juste, sans le dire.",
+  "Règles : ne supprime rien, n'envoie jamais de mail ni d'invitation (brouillon Outlook seulement), ne paie rien, ne change aucun réglage.",
+  "Pour une info financière ou juridique : donne les faits utiles et précise en quelques mots que tu n'es ni conseiller financier ni juriste.",
+  "Si tu n'es pas sûr, dis-le en une phrase."
+].join(' ');
+const ALLOWED = [
+  'WebSearch', 'WebFetch',
+  'mcp__claude_ai_Notion', 'mcp__claude_ai_Mon_QG_Test',
+  'mcp__claude_ai_Microsoft_365__outlook_email_search', 'mcp__claude_ai_Microsoft_365__read_resource',
+  'mcp__claude_ai_Microsoft_365__outlook_calendar_search', 'mcp__claude_ai_Microsoft_365__sharepoint_search',
+  'mcp__claude_ai_Microsoft_365__sharepoint_folder_search', 'mcp__claude_ai_Microsoft_365__outlook_create_draft',
+  'mcp__claude_ai_Microsoft_365__outlook_create_reply_draft', 'mcp__claude_ai_Microsoft_365__find_meeting_availability',
+  'mcp__claude_ai_Microsoft_365__search_people'
+];
+const DENIED = [
+  'Bash', 'Edit', 'Write', 'NotebookEdit',
+  'mcp__claude_ai_Notion__notion-delete-pages', 'mcp__claude_ai_Notion__notion-delete-databases',
+  'mcp__claude_ai_Notion__notion-delete-comment', 'mcp__claude_ai_Notion__notion-move-pages'
+];
+
+let C = null; // session Claude en cours
+let queue = Promise.resolve();
+
+function startClaude() {
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+    '--append-system-prompt', CONSIGNES,
+    '--allowedTools', ALLOWED.join(','), '--disallowedTools', DENIED.join(',')];
+  const p = spawn('claude.exe', args, { cwd: DIR, windowsHide: true });
+  const s = { p, buf: '', waiting: null, started: Date.now(), turns: 0 };
+  p.stdout.on('data', (d) => {
+    s.buf += d;
+    let k;
+    while ((k = s.buf.indexOf('\n')) >= 0) {
+      const line = s.buf.slice(0, k); s.buf = s.buf.slice(k + 1);
+      let m; try { m = JSON.parse(line); } catch { continue; }
+      if (m.type === 'result' && s.waiting) {
+        const w = s.waiting; s.waiting = null;
+        if (m.is_error) w.reject(new Error(String(m.result || m.subtype || 'erreur Claude').slice(0, 300)));
+        else w.resolve(String(m.result || '').trim());
+      }
+    }
+  });
+  p.stderr.on('data', (d) => log('claude (erreur) :', String(d).trim().slice(0, 300)));
+  p.on('exit', (code) => {
+    log('session Claude terminée', code);
+    if (s.waiting) { s.waiting.reject(new Error('Claude s\'est arrêté.')); s.waiting = null; }
+    if (C === s) C = null;
+  });
+  log('session Claude ouverte');
+  return s;
+}
+
+function sendTurn(s, text, ms) {
+  return new Promise((resolve, reject) => {
+    s.waiting = { resolve, reject };
+    s.turns++;
+    s.p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
+    setTimeout(() => { if (s.waiting && s.waiting.resolve === resolve) { s.waiting = null; reject(new Error('trop long')); } }, ms);
+  });
+}
+
+// Une question à la fois. Nouvelle session après 3 h ou 40 questions (garde Claude rapide).
+function ask(question) {
+  const run = async () => {
+    if (C && (Date.now() - C.started > 3 * 3600e3 || C.turns > 40)) { try { C.p.stdin.end(); C.p.kill(); } catch { /* rien */ } C = null; }
+    if (!C) C = startClaude();
+    return sendTurn(C, question, 58000);
+  };
+  const r = queue.then(run, run);
+  queue = r.catch(() => {});
+  return r;
+}
+
+// Réveil : la 1re question coûte ~3 s de démarrage, on la paie tout de suite.
+function warm() { ask("Réponds seulement : prêt.").then(() => log('Claude prêt')).catch((e) => log('réveil raté :', e.message)); }
+
+// ---------- Petit serveur local ----------
+const server = http.createServer((req, res) => {
+  const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+  if (req.headers['x-pont-key'] !== KEY) return out(401, { error: 'clé' });
+  if (req.method === 'GET' && req.url === '/sante') return out(200, { ok: true, session: !!C });
+  if (req.method !== 'POST' || req.url !== '/ask') return out(404, { error: 'introuvable' });
+  let body = '';
+  req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
+  req.on('end', async () => {
+    let q = '';
+    try { q = String(JSON.parse(body).question || '').trim(); } catch { /* rien */ }
+    if (!q) return out(400, { error: 'question vide' });
+    const t0 = Date.now();
+    try {
+      const reponse = await ask(q);
+      log(`question OK en ${Date.now() - t0} ms`);
+      out(200, { reponse, ms: Date.now() - t0 });
+    } catch (e) {
+      log('question ratée :', e.message);
+      out(502, { error: e.message });
+    }
+  });
+});
+server.listen(PORT, '127.0.0.1', () => log('serveur local prêt sur le port', PORT));
+
+// ---------- Tunnel Cloudflare + inscription dans Mon QG ----------
+let URL_PUBLIQUE = null;
+async function inscrire() {
+  if (!URL_PUBLIQUE) return;
+  try {
+    const r = await fetch(QG, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pont-key': KEY }, body: JSON.stringify({ action: 'pont_enregistrer', url: URL_PUBLIQUE }) });
+    if (!r.ok) log('inscription refusée', r.status, (await r.text()).slice(0, 200));
+  } catch (e) { log('inscription ratée :', e.message); }
+}
+const CLOUDFLARED = ['C:\\Program Files (x86)\\cloudflared\\cloudflared.exe', 'C:\\Program Files\\cloudflared\\cloudflared.exe']
+  .find((f) => fs.existsSync(f)) || 'cloudflared';
+function tunnel() {
+  const t = spawn(CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + PORT], { windowsHide: true });
+  const look = (d) => {
+    const m = String(d).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+    if (m && m[0] !== URL_PUBLIQUE) { URL_PUBLIQUE = m[0]; log('tunnel ouvert', URL_PUBLIQUE); setTimeout(inscrire, 4000); }
+  };
+  t.stdout.on('data', look);
+  t.stderr.on('data', look);
+  t.on('error', (e) => log('cloudflared introuvable :', e.message));
+  t.on('exit', (code) => { log('tunnel fermé', code, '— relance dans 15 s'); URL_PUBLIQUE = null; setTimeout(tunnel, 15000); });
+}
+tunnel();
+setInterval(inscrire, 5 * 60000); // « je suis là » toutes les 5 min
+warm();
+process.on('uncaughtException', (e) => log('erreur :', e.stack || e.message));

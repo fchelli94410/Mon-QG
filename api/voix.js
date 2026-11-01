@@ -3,7 +3,8 @@
 // POST {action:'outil', name, args} -> exécute une action Mon QG (mêmes actions que le connecteur Claude).
 // POST {action:'memoriser', lignes}  -> résumé de la conversation écrit dans le Journal (mémoire de la voix).
 // Protégé par le mot de passe de l'appli. La clé Google (GEMINI_API_KEY) ne quitte jamais le serveur.
-import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import crypto from 'node:crypto';
+import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './_lib.js';
 import { TOOLS, parisDate } from './mcp.js';
 import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
 import { memoireVoix, noterConversation } from './_memoire.js';
@@ -108,6 +109,57 @@ async function docTool(req, name, a) {
   return { result: r };
 }
 
+// ---------- Pont vers Claude (Claude Code sur le PC de Franck, avec son abonnement) ----------
+// Le programme « pont » du PC (dossier MonQG-Pont) ouvre un tunnel Cloudflare et inscrit son adresse
+// dans une page Notion technique ; la voix lui envoie les vraies questions, Claude répond, la voix lit.
+const PONT_PAGE = (process.env.NOTION_PONT_PAGE || '40b5061e-c9b2-8111-baeb-e1a059bd9fef').trim();
+const PONT_TITLE = 'Pont Claude (technique, ne pas modifier)';
+const pontKey = () => (process.env.PONT_KEY || '').trim();
+function pontKeyOk(req) {
+  const want = pontKey();
+  const got = String(req.headers['x-pont-key'] || '');
+  if (want.length < 20) return false;
+  const a = crypto.createHash('sha256').update(got).digest();
+  const b = crypto.createHash('sha256').update(want).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+let PONT = { at: 0, url: null, seen: 0 };
+async function pontUrl() {
+  if (Date.now() - PONT.at < 20000) return PONT;
+  const p = await withRetry(() => notion('pages/' + PONT_PAGE));
+  const t = ((p.properties && (p.properties.title || p.properties.Titre)) || {}).title || [];
+  const s = t.map((x) => x.plain_text || '').join('');
+  const m = s.match(/\|\s*(https:\/\/[a-z0-9.-]+\.trycloudflare\.com)\s*\|\s*(\S+)/i);
+  PONT = { at: Date.now(), url: m ? m[1] : null, seen: m ? Date.parse(m[2]) || 0 : 0 };
+  return PONT;
+}
+async function pontEnregistrer(url) {
+  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(String(url || ''))) throw Object.assign(new Error('Adresse refusée.'), { code: 400 });
+  await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
+  PONT = { at: Date.now(), url, seen: Date.now() };
+}
+const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck, qui tourne sur son PC avec ses outils (Internet, Notion, Outlook, OneDrive) et sa mémoire. À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Réponse en 2 à 30 secondes ; lis-la ensuite fidèlement.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+
+async function claudeTool(a) {
+  const q = String(a.question || '').trim().slice(0, 4000);
+  if (!q) return { error: 'Question vide.' };
+  let p;
+  try { p = await pontUrl(); } catch { p = { url: null }; }
+  const off = "Claude n'est pas joignable : le PC de Franck est éteint ou le pont n'est pas lancé. Dis-le en une phrase, puis réponds toi-même au mieux en précisant que ce n'est pas Claude.";
+  if (!p.url || Date.now() - p.seen > 15 * 60000) return { error: off };
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 55000);
+  try {
+    const r = await fetch(p.url + '/ask', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.reponse) { PONT.at = 0; return { error: d.error ? 'Claude : ' + d.error : off }; }
+    return { result: { reponse_de_claude: d.reponse, consigne: "Lis cette réponse de Claude à Franck, fidèlement, sans la raccourcir ni la changer." } };
+  } catch (e) {
+    PONT.at = 0;
+    return { error: e.name === 'AbortError' ? "Claude met trop de temps à répondre. Dis-le à Franck et propose de reposer la question." : off };
+  } finally { clearTimeout(timer); }
+}
+
 const SCREEN_TOOLS = [
   { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
   { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
@@ -133,12 +185,14 @@ function instructions(memoire) {
     "Tu es l'assistant personnel de Franck, dans son appli Mon QG. Tu parles français, à l'oral.",
     `Nous sommes le ${now} (heure de Paris).`,
     "Ton de coach sportif : enthousiaste, plein d’énergie, souriant, motivant, mais rassurant. Parle vite, avec un débit rapide et dynamique, une voix vivante et expressive, jamais monotone, sans pauses ni hésitations.",
-    'Réponds en 1 à 3 phrases courtes, simples, chaleureuses, sans jargon, sans liste. Une seule question à la fois.',
+    'Réponds en 1 à 3 phrases courtes, simples, chaleureuses, sans jargon, sans liste (sauf quand tu lis une réponse de Claude : là, lis-la en entier). Une seule question à la fois.',
     "Franck voit son tableau de bord pendant que vous parlez. S'il parle de « ce mail », « cette tâche » ou de ce qu'il voit, appelle ce_que_je_vois. Quand tu parles d'un élément précis, appelle montrer pour le surligner.",
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
-    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
+    "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), dis seulement « je demande à Claude » puis appelle demander_a_claude avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que le rapide : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran.",
+    "Si Claude n'est pas joignable, dis-le en une phrase, puis réponds au mieux en précisant que ce n'est pas Claude.",
+    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), passe par demander_a_claude ; seulement si Claude n'est pas joignable, appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
     "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
     "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
     "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour l'agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités : s'il veut inviter quelqu'un, dis que Claude prépare l'invitation). Pour ses documents (contrats, factures, notes, dossiers), mes_documents puis lire_document ; cite le nom du document. Pour répondre à un mail ou préparer un brouillon, dis-lui que Claude s'en occupe dans l'appli Claude.",
@@ -171,6 +225,14 @@ async function makeToken() {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // Le pont du PC s'inscrit avec sa propre clé (pas de mot de passe de l'appli).
+  if (req.method === 'POST' && req.headers['x-pont-key']) {
+    if (!pontKeyOk(req)) return send(res, 401, { error: 'cle' });
+    const b = await readBody(req);
+    if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
+    try { await pontEnregistrer(b.url); return send(res, 200, { ok: true }); }
+    catch (e) { return send(res, e.code || 500, { error: e.message }); }
+  }
   if (!guard(req, res)) return;
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(res, 405, { error: 'method' }); }
   const body = await readBody(req);
@@ -185,12 +247,19 @@ export default async function handler(req, res) {
         voice: VOICE_NAME,
         memoire: mem.sources,
         instructions: instructions(mem.texte),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([CLAUDE_TOOL, MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
       });
     }
     if (body.action === 'memoriser') {
       try { return send(res, 200, await noterConversation(body.lignes)); }
       catch (e) { console.warn('voix : résumé non noté', e.message); return send(res, 200, { ok: false, message: e.message }); }
+    }
+    if (body.action === 'outil' && body.name === 'demander_a_claude') {
+      return send(res, 200, await claudeTool(body.args || {}));
+    }
+    if (body.action === 'pont_etat') {
+      try { const p = await pontUrl(); return send(res, 200, { joignable: !!p.url && Date.now() - p.seen < 15 * 60000, vu: p.seen ? new Date(p.seen).toISOString() : null }); }
+      catch (e) { return send(res, 200, { joignable: false, message: e.message }); }
     }
     if (body.action === 'outil' && SEARCH_NAMES.includes(body.name)) {
       return send(res, 200, await searchTool(body.args || {}));
