@@ -625,11 +625,15 @@ const TL_PX = 44; // hauteur d'une heure
 const TL_GAP = 15; // battement entre deux blocs (min)
 const TL_DEF = 30; // durée par défaut d'une tâche sans durée (min)
 const minOfDay = (iso) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+// Après 20 h, l'agenda montre demain (on prépare sa journée la veille au soir).
+const TL_END = 20;
+const tlDay = () => (new Date().getHours() >= TL_END ? addDays(todayKey(), 1) : todayKey());
 function tlData(D) {
-  const t = D.t;
+  const t = tlDay();
+  const tomorrow = t !== D.t;
   const timed = (i) => itemDay(i) === t && isDateTime(i.date.start);
   const blocks = [];
-  D.rdv.filter(timed).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'rdv', a, b: a + (durOf(i) || 60) }); });
+  S.items.filter((i) => i.type === 'Agenda' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'rdv', a, b: a + (durOf(i) || 60) }); });
   S.items.filter((i) => i.type === 'Tâche' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'task', a, b: a + (durOf(i) || TL_DEF) }); });
   blocks.sort((x, y) => x.a - y.a || y.b - x.b);
   // deux colonnes quand deux blocs se chevauchent
@@ -637,10 +641,11 @@ function tlData(D) {
   blocks.forEach((b) => { let l = ends.findIndex((e) => e <= b.a); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = b.b; b.lane = l; });
   blocks.forEach((b) => { b.lanes = blocks.some((o) => o !== b && o.a < b.b && b.a < o.b) ? 2 : 1; if (b.lane > 1) b.lane = 1; });
   const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nowMin = tomorrow ? -1 : now.getHours() * 60 + now.getMinutes();
   // les heures déjà passées disparaissent (on garde l'heure en cours) : la journée raccourcit au fil des heures
-  const endH = Math.max(20, ...blocks.map((b) => Math.ceil(b.b / 60)));
-  const startH = Math.min(8, ...blocks.map((b) => Math.floor(b.a / 60)));
+  const endH = Math.max(TL_END, ...blocks.map((b) => Math.ceil(b.b / 60)));
+  const startH = Math.min(Math.max(8, tomorrow ? 0 : now.getHours()), endH - 1, ...blocks.filter((b) => b.b > nowMin).map((b) => Math.floor(b.a / 60)));
+  for (let k = blocks.length - 1; k >= 0; k--) if (blocks[k].b <= startH * 60) blocks.splice(k, 1);
   // créneaux libres (à partir de maintenant, arrondi au quart d'heure suivant)
   const from = Math.max(startH * 60, Math.ceil(nowMin / 15) * 15);
   const free = [];
@@ -653,19 +658,19 @@ function tlData(D) {
   const busy = blocks.reduce((s, b) => s + (b.b - b.a), 0);
   const freeMin = free.reduce((s, f) => s + (f.b - f.a), 0);
   // tâches du jour (et en retard) pas encore calées sur une heure, dans l'ordre des cases
-  const loose = D.shown.filter((i) => active(i) && !(itemDay(i) === t && isDateTime(i.date && i.date.start)))
+  const pool = tomorrow ? S.items.filter((i) => i.type === 'Tâche' && itemDay(i) === t) : D.shown;
+  const loose = pool.filter((i) => active(i) && !(itemDay(i) === t && isDateTime(i.date && i.date.start)))
     .sort((a, b) => (a.case || 5) - (b.case || 5) || byOrder(doneLast)(a, b));
   const looseMin = loose.reduce((s, i) => s + (durOf(i) || TL_DEF), 0);
-  return { blocks, startH, endH, nowMin, free, busy, freeMin, loose, looseMin };
+  return { t, tomorrow, blocks, startH, endH, nowMin, free, busy, freeMin, loose, looseMin };
 }
 const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 function timelineHTML(D) {
   const T = tlData(D);
   const top = (m) => ((m - T.startH * 60) / 60) * TL_PX;
   const h = (T.endH - T.startH) * TL_PX;
-  const over = T.looseMin > T.freeMin && T.nowMin < T.endH * 60;
-  const ended = T.nowMin >= T.endH * 60;
-  const sub = ended ? 'Journée terminée' : T.loose.length
+  const over = T.looseMin > T.freeMin;
+  const sub = T.loose.length
     ? `${T.loose.length} tâche${T.loose.length > 1 ? 's' : ''} à caler (${fmtDuration(T.looseMin)}) · ${fmtDuration(T.freeMin) || '0 min'} de libre${over ? ' · journée trop chargée' : ''}`
     : T.blocks.length ? 'Tout est calé' : 'Rien de prévu';
   const hours = [];
@@ -681,17 +686,16 @@ function timelineHTML(D) {
     </div>`;
   }).join('');
   const free = T.free.map((f) => `<button class="tl-free" type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}" style="top:${top(f.a) + 2}px;height:${Math.max(26, ((f.b - f.a) / 60) * TL_PX - 6)}px"><span>+ Libre ${hhmm(f.a)} – ${hhmm(f.b)} · ${fmtDuration(f.b - f.a)}</span></button>`).join('');
-  const past = T.nowMin > T.startH * 60 ? `<div class="tl-past" style="height:${Math.min(h, top(T.nowMin))}px" aria-hidden="true"></div>` : '';
   const nowLine = T.nowMin >= T.startH * 60 && T.nowMin <= T.endH * 60 ? `<div class="tl-now" style="top:${top(T.nowMin)}px" aria-hidden="true"></div>` : '';
   return `<section class="block tl" aria-labelledby="tl-title">
-    <div class="block-h"><h2 id="tl-title">Ma journée</h2>${T.loose.length && T.free.length ? '<button class="btn-soft" type="button" data-a="fillday">Remplir ma journée</button>' : ''}</div>
+    <div class="block-h"><h2 id="tl-title">${T.tomorrow ? 'Demain' : 'Ma journée'}</h2>${T.loose.length && T.free.length ? `<button class="btn-soft" type="button" data-a="fillday">Remplir ${T.tomorrow ? 'demain' : 'ma journée'}</button>` : ''}</div>
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
-    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${past}${free}${blocks}${nowLine}</div></div>
+    <div class="tl-grid" style="height:${h}px">${hours.join('')}<div class="tl-lane">${free}${blocks}${nowLine}</div></div>
   </section>`;
 }
 // Cale une tâche à une heure du jour (minutes depuis minuit).
 function slotPatch(it, m) {
-  const d = parseKey(todayKey());
+  const d = parseKey(tlDay());
   d.setHours(Math.floor(m / 60), m % 60, 0, 0);
   const e = new Date(d.getTime() + (durOf(it) || TL_DEF) * 60000);
   return { date: { start: toLocalISO(d), end: toLocalISO(e) }, ...(it.duration ? {} : { duration: TL_DEF }) };
@@ -708,7 +712,7 @@ function fillDay() {
     changes.push({ id: it.id, patch: slotPatch(it, f.a) });
     f.a += need + TL_GAP;
   });
-  if (!changes.length) { toast('Plus de créneau libre aujourd’hui'); return; }
+  if (!changes.length) { toast('Plus de créneau libre'); return; }
   updateMany(changes, `${changes.length} tâche${changes.length > 1 ? 's' : ''} calée${changes.length > 1 ? 's' : ''}${left ? ` · ${left} ne rentre${left > 1 ? 'nt' : ''} pas` : ''}`);
 }
 function slotSheetHTML() {
@@ -2230,7 +2234,7 @@ document.addEventListener('click', (e) => {
     case 'plan': openSheet({ kind: 'plan', id }); break;
     case 'slot': openSheet({ kind: 'slot', m: Number(el.dataset.m), end: Number(el.dataset.end) }); break;
     case 'slotto': { const it = byId(id); closeSheet(); if (it) update(id, slotPatch(it, Number(el.dataset.m))).then(() => toast('Calé à ' + hhmm(Number(el.dataset.m)))).catch(() => {}); break; }
-    case 'unslot': update(id, { date: { start: todayKey(), end: null } }).then(() => toast('Retiré de l’horaire')).catch(() => {}); break;
+    case 'unslot': update(id, { date: { start: tlDay(), end: null } }).then(() => toast('Retiré de l’horaire')).catch(() => {}); break;
     case 'fillday': fillDay(); break;
     case 'planto': closeSheet(); update(id, { date: { start: el.dataset.day, end: null } }).then(() => toast('Planifié le ' + fmtShort(el.dataset.day))).catch(() => {}); break;
     case 'planpick': {

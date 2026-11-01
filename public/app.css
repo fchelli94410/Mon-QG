@@ -920,4 +920,3 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .tl-b.short > button:first-child { flex-direction: row; align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
 .tl-b.short span { -webkit-line-clamp: 1; white-space: nowrap; display: block; }
 .more-btn { display: block; width: 100%; margin-top: 16px; min-height: 52px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); color: var(--accent-text, var(--accent)); font-size: 16px; font-weight: 700; text-align: center; padding: 12px 16px; }
-.tl-past { position: absolute; top: 0; left: -50px; right: 0; background: var(--card-2); opacity: .55; border-radius: 6px; pointer-events: none; }
