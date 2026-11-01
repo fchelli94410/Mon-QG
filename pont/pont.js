@@ -28,7 +28,7 @@ const CONSIGNES = [
   "Tu es Claude. Tu réponds à Franck à travers la voix de son appli Mon QG : ta réponse sera lue à voix haute par une autre voix.",
   "Français parlé, simple, chaleureux, sans jargon. Pas de markdown, pas de liste, pas de titre, pas de lien, pas d'emoji, pas de tableau.",
   "Va droit au but : 2 à 5 phrases courtes. Plus long seulement si la question l'exige vraiment.",
-  "Tu peux chercher sur Internet et consulter ses outils (Notion, Outlook, OneDrive, Mon QG) pour répondre juste, sans le dire.",
+  "VITESSE D'ABORD : Franck attend ta réponse à l'oral. Réponds directement avec ce que tu sais. N'utilise un outil que si la réponse en dépend vraiment (info du jour, prix, horaire, ou donnée personnelle de Franck : ses tâches, ses mails, ses documents). Dans ce cas, UNE seule recherche, la plus ciblée possible, jamais plusieurs à la suite. Ne cherche pas à vérifier ce que tu sais déjà bien.",
   "Règles : ne supprime rien, n'envoie jamais de mail ni d'invitation (brouillon Outlook seulement), ne paie rien, ne change aucun réglage.",
   "Pour une info financière ou juridique : donne les faits utiles et précise en quelques mots que tu n'es ni conseiller financier ni juriste.",
   "Si tu n'es pas sûr, dis-le en une phrase."
@@ -63,6 +63,9 @@ function startClaude() {
     while ((k = s.buf.indexOf('\n')) >= 0) {
       const line = s.buf.slice(0, k); s.buf = s.buf.slice(k + 1);
       let m; try { m = JSON.parse(line); } catch { continue; }
+      if (m.type === 'assistant' && m.message && Array.isArray(m.message.content)) {
+        for (const c of m.message.content) if (c.type === 'tool_use') log('  outil utilisé :', c.name, JSON.stringify(c.input || {}).slice(0, 120));
+      }
       if (m.type === 'result' && s.waiting) {
         const w = s.waiting; s.waiting = null;
         if (m.is_error) w.reject(new Error(String(m.result || m.subtype || 'erreur Claude').slice(0, 300)));
