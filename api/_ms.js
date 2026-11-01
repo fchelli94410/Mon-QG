@@ -265,6 +265,49 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
 }
 
 
+// Recherche dans toute la boîte (reçus ET envoyés) : mot, personne, période. Pour Claude derrière la voix.
+const nomAdr = (e) => (e && e.emailAddress ? (e.emailAddress.name ? `${e.emailAddress.name} <${e.emailAddress.address}>` : e.emailAddress.address) : '');
+export async function searchMails(accessToken, { recherche = '', du = '', au = '', top = 15 } = {}) {
+  const kql = [];
+  if (recherche) kql.push(String(recherche).replace(/"/g, ''));
+  if (/^\d{4}-\d{2}-\d{2}$/.test(du)) kql.push(`received>=${du}`);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(au)) kql.push(`received<=${au}`);
+  if (!kql.length) return [];
+  const sel = '$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,bodyPreview,hasAttachments';
+  const url = `https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=${Math.min(25, Math.max(1, top))}&$search=${encodeURIComponent('"' + kql.join(' AND ') + '"')}`;
+  let r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="Europe/Paris"' } });
+  let filtreDates = false;
+  if (r.status === 400 && recherche && kql.length > 1) {
+    // si Outlook refuse les dates dans la recherche : on cherche le mot seul et on trie les dates nous-mêmes
+    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=50&$search=${encodeURIComponent('"' + kql[0] + '"')}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+    filtreDates = true;
+  }
+  if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
+  const d = await r.json();
+  const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' });
+  return (d.value || [])
+    .filter((m) => !filtreDates || ((!du || String(m.receivedDateTime) >= du) && (!au || String(m.receivedDateTime).slice(0, 10) <= au)))
+    .sort((a, b) => String(b.receivedDateTime).localeCompare(String(a.receivedDateTime)))
+    .map((m) => ({
+      id: m.id,
+      date: m.receivedDateTime ? fmt.format(new Date(m.receivedDateTime)) : '',
+      de: nomAdr(m.from),
+      a: (m.toRecipients || []).map(nomAdr).join(', '),
+      copie: (m.ccRecipients || []).map(nomAdr).join(', '),
+      sujet: m.subject || '(sans sujet)',
+      piece_jointe: !!m.hasAttachments,
+      apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 250)
+    }));
+}
+
+// Texte complet d'un mail (sans mise en forme), pour que Claude le lise ou y réponde.
+export async function readMail(accessToken, id) {
+  const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?$select=subject,from,toRecipients,ccRecipients,receivedDateTime,body`, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.body-content-type="text"' } });
+  if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
+  const m = await r.json();
+  return { sujet: m.subject, de: nomAdr(m.from), a: (m.toRecipients || []).map(nomAdr).join(', '), copie: (m.ccRecipients || []).map(nomAdr).join(', '), date: m.receivedDateTime, texte: String((m.body && m.body.content) || '').replace(/\n{3,}/g, '\n\n').slice(0, 6000) };
+}
+
 // ---------- Documents OneDrive (lecture seule, pour la voix) ----------
 // Même principe que les mails : si le droit manque (connexion d'avant le 01/11 après-midi), { reconnect: true }.
 export async function getFilesToken(refreshToken) {

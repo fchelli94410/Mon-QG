@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './_lib.js';
 import { TOOLS, parisDate } from './mcp.js';
-import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
+import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, searchMails, readMail, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
 import { memoireVoix, noterConversation } from './_memoire.js';
 import { demanderClaude, claudeDispo } from './_claude.js';
 
@@ -139,15 +139,98 @@ async function pontEnregistrer(url) {
   await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
   PONT = { at: Date.now(), url, seen: Date.now() };
 }
-const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck (avec recherche sur Internet). À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+// Les outils de Claude : tout ce que Mon QG sait faire avec les accès de Franck (mails, agenda, documents, tâches…).
+const enMinuscules = (sch) => {
+  if (!sch || typeof sch !== 'object') return sch;
+  const o = {};
+  for (const [k, v] of Object.entries(sch)) {
+    if (k === 'type') o.type = String(v).toLowerCase();
+    else if (k === 'properties') o.properties = Object.fromEntries(Object.entries(v).map(([n, s]) => [n, enMinuscules(s)]));
+    else if (k === 'items') o.items = enMinuscules(v);
+    else o[k] = v;
+  }
+  if (o.type === 'object' && !o.properties) o.properties = {};
+  return o;
+};
+const CLAUDE_MAILS = [
+  { name: 'chercher_mails', description: "Cherche dans toute la boîte Outlook de Franck (reçus ET envoyés, tous dossiers) : un nom de personne, une société, un sujet, un mot. Période possible (du/au, AAAA-MM-JJ). Renvoie date, expéditeur, destinataires, copie, sujet, aperçu et id.", input_schema: { type: 'object', properties: { recherche: { type: 'string', description: 'Mots à chercher (nom, société, sujet…).' }, du: { type: 'string', description: 'AAAA-MM-JJ' }, au: { type: 'string', description: 'AAAA-MM-JJ' }, nombre: { type: 'integer', description: 'Nombre maximum (25 max).' } } } },
+  { name: 'lire_mail', description: 'Lit le texte complet d\'un mail trouvé avec chercher_mails (donne son id).', input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } }
+];
+// Notion : recherche dans les pages partagées avec la connexion « Mon QG », puis lecture du texte d'une page.
+const CLAUDE_NOTION = [
+  { name: 'chercher_notion', description: 'Cherche dans le Notion de Franck (pages, notes, fiches, bases) par mots-clés. Renvoie titre, id, lien et date de modification.', input_schema: { type: 'object', properties: { recherche: { type: 'string' } }, required: ['recherche'] } },
+  { name: 'lire_notion', description: 'Lit le texte d\'une page Notion trouvée avec chercher_notion (donne son id).', input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } }
+];
+const titreNotion = (p) => {
+  const props = p.properties || {};
+  for (const v of Object.values(props)) if (v && v.type === 'title') return (v.title || []).map((t) => t.plain_text).join('');
+  return ((p.title || []).map((t) => t.plain_text).join('')) || '(sans titre)';
+};
+async function chercherNotion(q) {
+  const d = await withRetry(() => notion('search', 'POST', { query: String(q || '').slice(0, 200), page_size: 10 }));
+  return { pages: (d.results || []).map((p) => ({ titre: titreNotion(p), id: p.id, type: p.object, lien: p.url, modifie: p.last_edited_time })) };
+}
+async function lireNotion(id) {
+  const lignes = [];
+  let cursor, n = 0;
+  do {
+    const d = await withRetry(() => notion(`blocks/${id}/children?page_size=100${cursor ? '&start_cursor=' + cursor : ''}`));
+    for (const b of d.results || []) {
+      const c = b[b.type] || {};
+      const t = (c.rich_text || c.text || []).map((x) => x.plain_text).join('');
+      if (t) lignes.push((b.type.startsWith('heading') ? '# ' : b.type.includes('list') || b.type === 'to_do' ? '- ' : '') + t);
+      else if (b.type === 'child_page') lignes.push('[sous-page] ' + (c.title || '') + ' (id ' + b.id + ')');
+      else if (b.type === 'child_database') lignes.push('[base] ' + (c.title || '') + ' (id ' + b.id + ')');
+    }
+    cursor = d.has_more ? d.next_cursor : null;
+  } while (cursor && ++n < 4);
+  return { texte: lignes.join('\n').slice(0, 15000) };
+}
 
-async function claudeTool(a) {
+// Mémoire de la voix (notes « Ce que Claude apprend », dernier bilan, conversations récentes, tâches du jour), gardée 10 min.
+let MEMO = { at: 0, texte: '' };
+async function memoireClaude() {
+  if (Date.now() - MEMO.at < 10 * 60000) return MEMO.texte;
+  try { const m = await memoireVoix(TOOLS); MEMO = { at: Date.now(), texte: m.texte }; } catch { /* sans mémoire */ }
+  return MEMO.texte;
+}
+
+const CLAUDE_DEFS = [
+  ...TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.inputSchema) })),
+  ...CLAUDE_MAILS,
+  ...CLAUDE_NOTION,
+  ...AGENDA_TOOLS.filter((t) => t.name === 'mon_agenda').concat(DOC_TOOLS).map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.parameters) }))
+];
+function outilsClaude(req) {
+  const sansCookie = { setHeader() {}, getHeader() {} }; // la réponse part déjà au fil de l'eau : pas de nouveau cookie
+  return {
+    defs: CLAUDE_DEFS,
+    run: async (nom, a) => {
+      if (nom === 'chercher_mails' || nom === 'lire_mail') {
+        const t = await getMailToken(readMsCookies(req).refresh);
+        if (!t || t.reconnect) return { erreur: "Outlook n'est pas connecté sur cet appareil : Franck doit faire Réglages, puis « Reconnecter Outlook »." };
+        return nom === 'lire_mail' ? readMail(t.accessToken, a.id) : { mails: await searchMails(t.accessToken, { recherche: a.recherche || '', du: a.du || '', au: a.au || '', top: Number(a.nombre) || 15 }) };
+      }
+      if (nom === 'chercher_notion') return chercherNotion(a.recherche);
+      if (nom === 'lire_notion') return lireNotion(String(a.id || '').replace(/[^a-f0-9-]/gi, ''));
+      if (nom === 'mon_agenda') return agendaTool(req, sansCookie, nom, a);
+      if (DOC_TOOLS.some((t) => t.name === nom)) return docTool(req, nom, a);
+      const tool = TOOLS.find((t) => t.name === nom);
+      if (!tool) return { erreur: 'Outil inconnu : ' + nom };
+      return tool.run(a);
+    }
+  };
+}
+
+const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck (il a accès à ses mails, son agenda, ses documents, ses tâches et à Internet). À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+
+async function claudeTool(req, a) {
   const q = String(a.question || '').trim().slice(0, 4000);
   if (!q) return { error: 'Question vide.' };
   const off = "Claude ne répond pas pour le moment. Dis-le à Franck en une phrase et propose de reposer la question.";
   if (!claudeDispo()) return { error: off };
   try {
-    const reponse = await demanderClaude(q, null);
+    const reponse = await demanderClaude(q, null, null, outilsClaude(req), await memoireClaude());
     return reponse ? { result: { reponse_de_claude: reponse, consigne: "Lis cette réponse de Claude à Franck, fidèlement, sans la raccourcir ni la changer." } } : { error: off };
   } catch (e) {
     console.warn('claude :', e.status || '', e.message);
@@ -227,7 +310,7 @@ export default async function handler(req, res) {
     // essai depuis le PC (banc de mesure) : même réponse de Claude que dans l'appli
     if (b.action === 'claude_flux') {
       res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
-      try { await demanderClaude(String(b.question || '').slice(0, 4000), b.fil, (t) => res.write(JSON.stringify({ t }) + '\n')); return res.end(JSON.stringify({ fin: true }) + '\n'); }
+      try { await demanderClaude(String(b.question || '').slice(0, 4000), b.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outilsClaude(req), await memoireClaude()); return res.end(JSON.stringify({ fin: true }) + '\n'); }
       catch (e) { return res.end(JSON.stringify({ erreur: (e.status || '') + ' ' + e.message }) + '\n'); }
     }
     if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
@@ -241,6 +324,7 @@ export default async function handler(req, res) {
     if (body.action === 'token') {
       const t0 = Date.now();
       const [token, mem] = await Promise.all([makeToken(), memoireVoix(TOOLS)]);
+      MEMO = { at: Date.now(), texte: mem.texte }; // Claude s'en servira aussi
       console.log('voix : mémoire', mem.texte.length, 'car.', JSON.stringify(mem.sources), (Date.now() - t0) + ' ms');
       return send(res, 200, {
         token,
@@ -263,7 +347,7 @@ export default async function handler(req, res) {
       res.statusCode = 200;
       if (!q || !claudeDispo()) return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
       try {
-        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'));
+        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outilsClaude(req), await memoireClaude());
         return res.end(JSON.stringify({ fin: true }) + '\n');
       } catch (e) {
         console.warn('claude :', e.status || '', e.message);
@@ -271,7 +355,7 @@ export default async function handler(req, res) {
       }
     }
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
-      return send(res, 200, await claudeTool(body.args || {}));
+      return send(res, 200, await claudeTool(req, body.args || {}));
     }
     if (body.action === 'pont_etat') {
       try { const p = await pontUrl(); return send(res, 200, { joignable: !!p.url && Date.now() - p.seen < 15 * 60000, vu: p.seen ? new Date(p.seen).toISOString() : null }); }
