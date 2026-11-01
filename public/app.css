@@ -1055,3 +1055,5 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .home-note input { height: 52px; }
 .home-note button { width: 52px; height: 52px; }
 .home-note-link { background: none; border: 0; padding: 4px 2px 10px; color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
+.sub-line { margin: -4px 0 8px; font-size: 13px; color: var(--muted, #6b6e78); }
+.today-tag { flex: none; align-self: center; margin-right: 8px; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 999px; padding: 3px 8px; }

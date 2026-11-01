@@ -536,23 +536,17 @@ const dayCard = (D) => (i) => cardHTML(i, {
   late: D.lateIds.has(i.id) && !i.archived,
   extra: D.lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
 });
+// Accueil : plus de 4 cases (elles sont dans Tâches). Juste « À caser aujourd'hui » :
+// les tâches du jour (ou en retard) sans heure, à glisser dans « Ma journée » (Franck, 02/11).
 function daySectionHTML(D) {
   const card = dayCard(D);
-  const loose = D.shown.filter((i) => !i.case);
+  const loose = D.shown.filter((i) => !itemTime(i));
   return `<section class="block day" aria-labelledby="day-title">
-      <div class="block-h"><h2 id="day-title">Tâches du jour</h2><div class="block-links">
+      <div class="block-h"><h2 id="day-title">À caser aujourd’hui</h2><div class="block-links">
         <button class="link-sm" type="button" data-a="add" aria-label="Ajouter une tâche">${ICON.plusSm}<span class="hide-xs">Ajouter</span></button>
-        <button class="link-sm" type="button" data-a="tab" data-v="taches">Tout voir</button></div></div>
-      <div class="cases">
-        ${CASES.map((c) => `<div class="case ${c.cls}" data-drop>
-          <h3><span class="case-n">${c.n}</span>${esc(c.label)}</h3>
-          <div class="sortlist" data-sort="case:${c.n}" data-family="cases" data-empty="Rien ici">${D.shown.filter((i) => i.case === c.n).map(card).join('')}</div>
-        </div>`).join('')}
-      </div>
-      ${loose.length ? `<div class="case c0" data-drop>
-        <h3>Pas encore rangées <small>glisse-les dans une case</small></h3>
-        <div class="sortlist" data-sort="case:0" data-family="cases">${loose.map(card).join('')}</div>
-      </div>` : ''}
+        <button class="link-sm" type="button" data-a="tab" data-v="taches">Toutes mes tâches</button></div></div>
+      <p class="sub-line">Prévu aujourd’hui, pas encore d’heure : glisse-les dans ta journée.</p>
+      <div class="sortlist" data-sort="caser" data-family="cases" data-empty="Tout est calé dans ta journée">${loose.map(card).join('')}</div>
     </section>`;
 }
 
@@ -1504,7 +1498,7 @@ function taskChips() {
   const v = S.view;
   const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
   return `<div class="chips" role="group" aria-label="Filtrer les tâches">
-    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}
+    ${chip('taches', 'Par urgence')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}
   </div>`;
 }
 function tasksHeader(sub, extra = '') {
@@ -1512,22 +1506,31 @@ function tasksHeader(sub, extra = '') {
     <div class="hdr-btns">${extra}<button class="add-btn tasks-add" type="button" data-a="quickadd">${ICON.plusSm} Ajouter</button></div></header>
     ${taskChips()}`;
 }
+// Tâches : tout le stock des tâches ouvertes, rangé dans les 4 cases (matrice d'Eisenhower), une seule fois.
 function viewTaches() {
   const D = dayData();
-  const list = D.shown;
-  const card = dayCard(D);
+  const t = todayKey();
+  const list = S.items.filter((i) => i.type === 'Tâche' && (!i.archived || S.sessionDone.has(i.id)))
+    .sort(byOrder((a, b) => (itemDay(a) || '9999').localeCompare(itemDay(b) || '9999')));
+  const card = (i) => {
+    const d = itemDay(i);
+    const late = d && d < t && !i.archived;
+    return cardHTML(i, {
+      late, showDay: !!d && d !== t && !late,
+      extra: (d === t ? '<span class="today-tag">Aujourd’hui</span>' : '') + (late ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : '')
+    });
+  };
   const groups = [...CASES.map((c) => ({ n: c.n, label: c.label, items: list.filter((i) => i.case === c.n) })),
-    { n: 0, label: 'Pas encore rangées', items: list.filter((i) => !i.case) }].filter((g) => g.items.length);
-  const summary = D.total ? `${D.done} faite${D.done > 1 ? 's' : ''} sur ${D.total} · classées par urgence` : 'Rien de prévu aujourd’hui';
+    { n: 0, label: 'Pas encore rangées', items: list.filter((i) => !i.case) }].filter((g) => g.n || g.items.length);
+  const n = list.filter((i) => !i.archived).length;
   return `<main class="screen">
-    ${tasksHeader(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}
+    ${tasksHeader(`${n} tâche${n > 1 ? 's' : ''} en cours`)}
     ${banner()}
-    <p class="summary">${esc(summary)}</p>
+    <p class="summary">Toutes tes tâches, rangées par urgence · « Aujourd’hui » = déjà prévue pour aujourd’hui</p>
     ${groups.map((g) => `<section class="tgroup" aria-label="${esc(g.label)}">
       <h2><i style="background:${CASE_DOT[g.n] || 'var(--line-strong)'}" aria-hidden="true"></i>${esc(g.label)}<small>${g.items.length}</small></h2>
-      <div class="sortlist" data-sort="case:${g.n}" data-family="cases">${g.items.map(card).join('')}</div>
+      <div class="sortlist" data-sort="case:${g.n}" data-family="cases" data-empty="Glisse une tâche ici">${g.items.map(card).join('')}</div>
     </section>`).join('')}
-    ${!groups.length ? `<div class="empty-big"><b>Journée libre</b><span>Ajoute une tâche avec « + Ajouter », ou dis-la à ton assistant.</span></div>` : ''}
   </main>`;
 }
 // « Toutes » : toutes les tâches ouvertes en une seule liste, par échéance.
