@@ -18,7 +18,10 @@ const CASES = [
 ];
 const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de « Ta journée »
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
-const VIEWS = ['jour', 'semaine', 'plustard', 'projets', 'idees', 'atrier'];
+const VIEWS = ['jour', 'taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
+// L'écran « Tâches » regroupe plusieurs vues, choisies par les filtres en haut de l'écran.
+const TASK_VIEWS = ['taches', 'semaine', 'plustard', 'relances', 'idees', 'atrier'];
+const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' ? 'projets' : v);
 const CACHE_KEY = 'qg_cache_v1';
 const HOME_KEY = 'qg_home_v1'; // ce que Claude écrit pour l'accueil (mails, bilan…)
 
@@ -47,6 +50,13 @@ const ICON = {
   ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
   redo: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg>',
   logo: '<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="5" y="8" width="24" height="18" rx="7" fill="#FFFFFF"/><circle cx="13" cy="17" r="2.6" fill="#17181C"/><circle cx="21" cy="17" r="2.6" fill="#17181C"/><path d="M17 3v5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="3" r="2" fill="#EE8A2A"/></svg>',
+  home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  tasks: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>',
+  folder: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
+  moon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  mic2: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
+  flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.5 2 3 0-3 .5-5.5.5-8z"/></svg>',
+  back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   calSm: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/></svg>'
 };
 
@@ -131,8 +141,10 @@ const S = {
   loading: true, error: null, syncedAt: null, needLogin: false, syncing: false,
   sessionDone: new Set(), dragging: false, justDragged: 0, scrollWeek: true,
   sheet: null, toastTimer: null,
-  home: null, reading: false
+  home: null, reading: false,
+  projId: localStorage.getItem('qg_proj') || null, prevView: null
 };
+if (S.view === 'projet' && !S.projId) S.view = 'projets';
 const byId = (id) => S.items.find((i) => i.id === id);
 // Rendez-vous Outlook masqués : retenus sur cet appareil seulement (rien n'est changé dans Outlook).
 const HIDDEN_KEY = 'qg_hidden_ms';
@@ -265,7 +277,7 @@ async function loadHome() {
     const d = await api('/api/home');
     S.home = d.home || null;
     try { localStorage.setItem(HOME_KEY, JSON.stringify(S.home)); } catch { /* plein */ }
-    if (S.view === 'jour') render();
+    render(); // compteurs (relances, mails) visibles sur tous les écrans
   } catch { /* on garde l'ancienne version */ }
 }
 
@@ -421,9 +433,6 @@ function syncBtn() {
 function settingsBtn() {
   return `<button class="icon-btn" type="button" data-a="settings" aria-label="Réglages">${ICON.gear}</button>`;
 }
-function header(eyebrow, title, right = '') {
-  return `<header class="hdr"><div class="hdr-txt"><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1></div><div class="hdr-btns">${right}</div></header>`;
-}
 function banner() {
   if (!S.error) return '';
   return `<div class="banner"><span>${esc(S.error)}</span><button class="btn-sm" type="button" data-a="sync">Réessayer</button></div>`;
@@ -467,16 +476,6 @@ function rdvHTML(it) {
 /* =========================================================
    6. Les écrans
    ========================================================= */
-// Anneau d'avancement : « 3/7 » au centre, le vert monte à chaque tâche cochée.
-const RING_C = 2 * Math.PI * 23;
-function ringHTML(done, total) {
-  const len = total ? (done / total) * RING_C : 0;
-  return `<svg class="ring" width="64" height="64" viewBox="0 0 56 56" role="img" aria-label="${done} tâche${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''} sur ${total}">
-    <circle cx="28" cy="28" r="23" fill="none" class="ring-bg" stroke-width="7"/>
-    <circle cx="28" cy="28" r="23" fill="none" class="ring-fg" stroke-width="7" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${(RING_C + 10).toFixed(1)}" data-len="${len.toFixed(1)}" transform="rotate(-90 28 28)" ${done ? '' : 'opacity="0"'}/>
-    <text x="28" y="33" text-anchor="middle">${done}/${total}</text></svg>`;
-}
-
 // Tout ce qu'il faut pour « Ta journée » (aussi utilisé par « Lis-moi mon brief »).
 function dayData() {
   const t = todayKey();
@@ -503,29 +502,15 @@ function nextPassage() {
   const i = PASSAGES.findIndex((p) => p.h > h);
   return i < 0 ? PASSAGES.length : i;
 }
-function passagesHTML() {
-  const n = nextPassage();
-  return `<div class="passes"><span class="passes-l">Claude passe à</span>${PASSAGES.map((p, i) => `<span class="pass ${i < n ? 'done' : i === n ? 'next' : ''}"><i aria-hidden="true"></i>${p.label}</span>`).join('')}</div>`;
-}
-function nextPassHTML() {
+function nextPassText() {
   const next = PASSAGES[nextPassage()];
-  return `<div class="next-pass"><i aria-hidden="true"></i>${next ? `Prochain passage de Claude : <strong>${next.label}</strong>` : 'Claude repasse demain à <strong>7 h 30</strong>'}</div>`;
+  return next ? `Prochain passage de Claude : ${next.label}` : 'Claude repasse demain à 7 h 30';
 }
 
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//i.test(u) ? u : null);
 const claudeUrl = (q) => 'https://claude.ai/new' + (q ? '?q=' + encodeURIComponent(q) : '');
 const H = () => (S.home && typeof S.home === 'object' ? S.home : {});
 const bubble = (txt, me) => `<div class="bubble ${me ? 'me' : ''}">${esc(txt)}</div>`;
-
-function micHTML() {
-  return `<section class="mic" aria-label="Ton assistant IA">
-    <button class="mic-btn" type="button" data-a="voice" aria-label="Ouvrir ton assistant IA">${ICON.chat}</button>
-    <div class="mic-txt"><strong>Ton assistant IA</strong><span class="mic-live">Clique pour l’ouvrir à côté. Parle-lui ou écris-lui : objectif, tâche, mail, question, il s’en occupe.</span></div>
-    <div class="mic-btns">
-      <button class="mic-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
-    </div>
-  </section>`;
-}
 
 // Le soir (à partir de 21 h), carte « Faire mon bilan » : ouvre l'assistant, qui pose 3 questions.
 // Elle disparaît une fois le bilan fait avec Claude (ligne d'activité « Bilan fait avec Franck » du jour).
@@ -543,16 +528,18 @@ function bilanCardHTML() {
   </section>`;
 }
 
+// Tâches du jour : les 4 cases (glisser-déposer d'une case à l'autre), retards, « Pas encore rangées ».
+const dayCard = (D) => (i) => cardHTML(i, {
+  late: D.lateIds.has(i.id) && !i.archived,
+  extra: D.lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
+});
 function daySectionHTML(D) {
-  const card = (i) => cardHTML(i, {
-    late: D.lateIds.has(i.id) && !i.archived,
-    extra: D.lateIds.has(i.id) && !i.archived ? `<button class="icon-mini" type="button" data-a="totoday" data-id="${i.id}" aria-label="Reporter à aujourd’hui : ${esc(i.title)}" title="Reporter à aujourd’hui">${ICON.report}</button>` : ''
-  });
+  const card = dayCard(D);
   const loose = D.shown.filter((i) => !i.case);
   return `<section class="block day" aria-labelledby="day-title">
-      <div class="block-h"><div class="block-t"><span class="num n1">1</span><h2 id="day-title">Ta journée</h2></div><span class="block-sub">Rendez-vous : Outlook · Tâches : Notion</span></div>
-      ${(H().bilan || {}).pour_aujourdhui ? `<div class="today-note"><span>Pour aujourd’hui · ton bilan d’hier</span><strong>${esc(H().bilan.pour_aujourdhui)}</strong></div>` : ''}
-      ${D.rdv.length ? `<div class="day-rdv">${D.rdv.map((i) => `<button class="rdv-chip" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--dot-rdv)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button>`).join('')}</div>` : '<div class="empty-line">Aucun rendez-vous aujourd’hui</div>'}
+      <div class="block-h"><h2 id="day-title">Tâches du jour</h2><div class="block-links">
+        <button class="link-sm" type="button" data-a="add" aria-label="Ajouter une tâche">${ICON.plusSm}<span class="hide-xs">Ajouter</span></button>
+        <button class="link-sm" type="button" data-a="tab" data-v="taches">Tout voir</button></div></div>
       <div class="cases">
         ${CASES.map((c) => `<div class="case ${c.cls}" data-drop>
           <h3><span class="case-n">${c.n}</span>${esc(c.label)}</h3>
@@ -566,17 +553,98 @@ function daySectionHTML(D) {
     </section>`;
 }
 
+// « Ta journée » : barre d'avancement, tâches faites, durée prévue, rendez-vous.
+function journeeHTML(D, pill) {
+  const pct = D.total ? Math.round((D.done / D.total) * 100) : 0;
+  const sub = !D.total ? 'Rien de prévu aujourd’hui'
+    : D.done === D.total ? 'Tout est fait, bravo !'
+    : D.totalDur ? `${fmtDuration(D.totalDur)} de travail prévues` : 'Pas de durée prévue';
+  return `<section class="block journee" aria-labelledby="jr-title">
+    <div class="block-h"><h2 id="jr-title">Ta journée</h2>${pill ? `<span class="pc-only">${pill}</span>` : ''}<span class="jr-count">${D.done} sur ${D.total} tâche${D.total > 1 ? 's' : ''} · ${pct} %</span></div>
+    <div class="pbar-lg" role="progressbar" aria-label="Avancement de la journée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i data-pct="${pct}" style="width:${pct}%"></i></div>
+    <p class="jr-sub">${esc(sub)} · ${D.rdv.length} rendez-vous</p>
+  </section>`;
+}
+
+// « Le mot du coach » : le bilan d'hier (sinon une phrase calculée) + 3 priorités. Toucher la carte ouvre l'assistant.
+function coachData(D) {
+  const rank = (i) => i.case || 5;
+  const open = D.today.filter(active).sort((a, b) => rank(a) - rank(b) || byOrder(doneLast)(a, b));
+  const late = D.late.filter(active);
+  const pri = [...open, ...late].slice(0, 3);
+  const fromBilan = (H().bilan || {}).pour_aujourdhui;
+  let msg = fromBilan;
+  if (!msg) {
+    const urgent = open.find((i) => i.case === 1);
+    if (urgent) msg = `Ta vraie urgence aujourd’hui : « ${urgent.title} ». Commence par là.`;
+    else if (late.length) msg = `${late.length} tâche${late.length > 1 ? 's' : ''} en retard à rattraper. Une à la fois.`;
+    else if (open.length) msg = `Rien d’urgent aujourd’hui. ${open.length} tâche${open.length > 1 ? 's' : ''} au programme, à ton rythme.`;
+    else msg = 'Rien d’urgent aujourd’hui. Profite, ou avance sur un projet.';
+  }
+  return { msg, pri, fromBilan: !!fromBilan };
+}
+function coachHTML(D) {
+  const c = coachData(D);
+  return `<section class="coach" aria-labelledby="coach-title">
+    <button class="coach-main" type="button" data-a="voice">
+      <span class="coach-h" id="coach-title">Le mot du coach${c.fromBilan ? '<small> · d’après ton bilan d’hier</small>' : ''}</span>
+      <span class="coach-msg">${esc(c.msg)}</span>
+      ${c.pri.length ? `<span class="coach-list" role="list">${c.pri.map((i, n) => `<span class="coach-li" role="listitem"><b class="${n ? '' : 'first'}">${n + 1}</b><span>${esc(i.title)}</span></span>`).join('')}</span>` : ''}
+      <span class="sr"> — Toucher pour parler à ton assistant</span>
+    </button>
+    <div class="coach-foot">
+      <button class="coach-read" type="button" data-a="readbrief" aria-pressed="${S.reading}">${ICON.speaker}${S.reading ? 'Arrêter la lecture' : 'Lis-moi mon brief'}</button>
+      <span>${esc(nextPassText())}</span>
+    </div>
+  </section>`;
+}
+
+// Deux compteurs : mails à valider et relances dues. Toucher descend jusqu'au bloc.
+function tilesHTML() {
+  const mails = mailsTodo();
+  const r = relData();
+  return `<div class="tiles">
+    <button class="tile" type="button" data-a="goto" data-target="mails-title"><b>${mails}</b><strong>Mails importants</strong><small>${mails ? 'à valider aujourd’hui' : 'rien à valider'}</small></button>
+    <button class="tile tile-rel ${r.nb ? '' : 'calm'}" type="button" data-a="goto" data-target="rel-title"><b>${r.nb}</b><strong>Relance${r.nb > 1 ? 's' : ''} due${r.nb > 1 ? 's' : ''}</strong><small>${esc(r.sub)}</small></button>
+  </div>`;
+}
+
+function rdvBlockHTML(D) {
+  return `<section class="block rdvs" aria-labelledby="rdv-title">
+    <div class="block-h"><h2 id="rdv-title">Rendez-vous</h2></div>
+    ${D.rdv.length ? `<ul class="rdv-list">${D.rdv.map((i) => `<li><button class="rdv-row" type="button" data-a="edit" data-id="${i.id}" style="--c:${i.domain ? domColor(i.domain) : 'var(--accent)'}"><b>${itemTime(i) || 'Journée'}</b><i aria-hidden="true"></i><span>${esc(i.title)}</span></button></li>`).join('')}</ul>`
+      : '<p class="empty-line">Aucun rendez-vous aujourd’hui</p>'}
+  </section>`;
+}
+
+const projSort = (a, b) => byOrder((x, y) => (itemDay(x) || '9999').localeCompare(itemDay(y) || '9999') || x.title.localeCompare(y.title, 'fr'))(a, b);
+function projectsHomeHTML() {
+  const list = projects().filter(active).filter((p) => (p.projState || 'À lancer') === 'En cours').sort(projSort).slice(0, 6);
+  return `<section class="block" aria-labelledby="hp-title">
+    <div class="block-h"><h2 id="hp-title">Projets</h2><button class="link-sm" type="button" data-a="tab" data-v="projets">Tout voir</button></div>
+    ${list.length ? `<div class="hprojs">${list.map((p) => {
+      const st = projectStats(p);
+      return `<button class="hproj" type="button" data-a="proj" data-id="${p.id}" aria-label="${esc(p.title)}, ${st.pct} %"><span class="hproj-t"><strong>${esc(p.title)}</strong><span>${st.pct} %</span></span><span class="hbar"><i style="width:${st.pct}%"></i></span></button>`;
+    }).join('')}</div>` : '<p class="empty-line">Aucun projet en cours.</p>'}
+  </section>`;
+}
+
 function tagClass(txt) {
   const t = String(txt).toLowerCase();
   if (t.includes('tâche') || t.includes('projet')) return 'tag-green';
   if (t.includes('pdf') || t.includes('onedrive') || t.includes('pièce')) return 'tag-orange';
   return '';
 }
-function mailsHTML() {
+function mailList() {
   const m = H().mails || {};
   const done = S.mailsDone || (S.mailsDone = new Set());
-  const list = Array.isArray(m.liste) ? m.liste.filter((x) => x && typeof x === 'object' && !done.has(x.rowId)) : [];
-  const todo = list.filter((x) => x.question).length;
+  return Array.isArray(m.liste) ? m.liste.filter((x) => x && typeof x === 'object' && !done.has(x.rowId)) : [];
+}
+const mailsTodo = () => mailList().filter((x) => x.question).length;
+function mailsHTML() {
+  const m = H().mails || {};
+  const list = mailList();
+  const todo = mailsTodo();
   const items = list.map((x) => {
     const draft = safeUrl(x.brouillon);
     const tags = Array.isArray(x.etiquettes) ? x.etiquettes : [];
@@ -602,17 +670,20 @@ function mailsHTML() {
 // Mes relances : dossiers où Franck attend une réponse (base Notion « Relances »), comme sur la maquette
 // (« Relances dues »). Ne montre que celles à relancer aujourd'hui ou en retard ; Claude les ajoute à l'oral.
 const relDays = (k) => (k && /^\d{4}-\d{2}-\d{2}/.test(k) ? Math.max(0, daysBetween(k.slice(0, 10), todayKey())) : null);
-function relancesHTML() {
-  const r = H().relances;
-  if (!r || typeof r !== 'object') return '';
+function relData() {
+  const r = H().relances && typeof H().relances === 'object' ? H().relances : null;
+  if (!r) return { ok: false, dues: [], nb: 0, attente: 0, sub: 'aucun dossier suivi' };
   const done = S.relDone || (S.relDone = new Set());
   const dues = (Array.isArray(r.dues) ? r.dues : []).filter((x) => x && typeof x === 'object' && x.id && !done.has(x.id));
   const nb = Math.max(0, (Number(r.nb_dues) || 0) - (Array.isArray(r.dues) ? r.dues.length - dues.length : 0));
   const attente = (Number(r.attente) || 0) + (S.relPushed || 0);
   const oldest = Math.max(0, ...dues.map((x) => relDays(x.envoye_le) || 0));
   const sub = nb ? (oldest ? `sans réponse depuis ${oldest} j` : 'à relancer aujourd’hui')
-    : attente ? `${attente} dossier${attente > 1 ? 's' : ''} en attente de réponse` : 'aucun dossier en attente';
-  const items = dues.map((x) => {
+    : attente ? `${attente} dossier${attente > 1 ? 's' : ''} en attente` : 'aucun dossier en attente';
+  return { ok: true, dues, nb, attente, sub };
+}
+function relItemsHTML(dues) {
+  return dues.map((x) => {
     const j = relDays(x.envoye_le);
     const meta = [x.contact, x.canal, j != null ? (j ? `envoyé il y a ${j} j` : 'envoyé aujourd’hui') : '', x.nombre_relances ? `déjà relancé ${x.nombre_relances} fois` : ''].filter(Boolean).join(' · ');
     return `<article class="rel-item">
@@ -624,10 +695,15 @@ function relancesHTML() {
       </div>
     </article>`;
   }).join('');
+}
+function relancesHTML() {
+  const r = relData();
+  if (!r.ok) return '';
+  const { dues, nb, sub } = r;
   return `<section class="block rels" aria-labelledby="rel-title">
     <div class="block-h"><div class="block-t"><span class="num n-rel">${ICON.redo.replace('width="14" height="14"', 'width="18" height="18"')}</span><h2 id="rel-title">Mes relances</h2></div></div>
     <div class="rel-count ${nb ? '' : 'calm'}"><b>${nb}</b><span><strong>Relance${nb > 1 ? 's' : ''} due${nb > 1 ? 's' : ''}</strong><small>${esc(sub)}</small></span></div>
-    ${items}
+    ${relItemsHTML(dues)}
     ${nb > dues.length ? `<div class="empty-line">Et ${nb - dues.length} autre${nb - dues.length > 1 ? 's' : ''} : demande-les à ton assistant.</div>` : ''}
     ${!nb ? '<div class="empty-line">Pour en suivre une, dis à ton assistant : « suis cette relance ».</div>' : ''}
   </section>`;
@@ -722,28 +798,36 @@ function goalHTML() {
   </section>`;
 }
 
+const streakN = () => Number((H().bilan || {}).affilee) || 0;
+function streakPill() {
+  const n = streakN();
+  return n ? `<span class="streak">${ICON.flame}Série : ${n} jour${n > 1 ? 's' : ''}</span>` : '';
+}
 function viewJour() {
   const D = dayData();
-  const left = D.total - D.done;
-  const say = !D.total ? 'Rien de prévu aujourd’hui'
-    : !left ? 'Tout est fait, bravo !'
-    : `Encore ${left} tâche${left > 1 ? 's' : ''}${D.totalDur ? ` · ${fmtDuration(D.totalDur)} prévues` : ''}`;
-  const streak = Number((H().bilan || {}).affilee) || 0;
+  const pill = streakPill();
   return `<main class="screen home">
     <header class="home-h">
-      <div class="home-id"><span class="logo">${ICON.logo}</span><div class="hdr-txt"><span class="eyebrow">${esc(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}</span><h1>Salut Franck</h1></div></div>
-      <div class="home-side">
-        ${passagesHTML()}
-        <div class="ring-card">${ringHTML(D.done, D.total)}<div class="ring-txt"><strong>Tâches faites</strong><span>${esc(streak ? `${streak} bilan${streak > 1 ? 's' : ''} d’affilée · ${say}` : say)}</span></div></div>
-        <div class="hdr-btns">${settingsBtn()}</div>
-      </div>
+      <div class="hdr-txt"><span class="eyebrow">${esc(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}</span><h1>Bonjour Franck</h1></div>
+      <div class="home-side"><span class="phone-only">${pill}</span>${talkPill()}${settingsBtn()}</div>
     </header>
-    ${nextPassHTML()}
     ${banner()}
-    ${micHTML()}
     ${bilanCardHTML()}
-    <div class="home-row">${daySectionHTML(D)}<div class="home-col">${mailsHTML()}${relancesHTML()}</div></div>
-    ${goalHTML()}
+    <div class="home-grid">
+      <div class="home-a">
+        <div class="o2">${coachHTML(D)}</div>
+        <div class="o5">${daySectionHTML(D)}</div>
+        <div class="o6">${mailsHTML()}</div>
+      </div>
+      <div class="home-b">
+        <div class="o1">${journeeHTML(D, pill)}</div>
+        <div class="o3">${tilesHTML()}</div>
+        <div class="o4">${rdvBlockHTML(D)}</div>
+        <div class="o7">${relancesHTML()}</div>
+        <div class="o8">${goalHTML()}</div>
+        <div class="o9">${projectsHomeHTML()}</div>
+      </div>
+    </div>
     ${activityHTML()}
     ${routinesHTML()}
   </main>`;
@@ -896,8 +980,9 @@ function viewSemaine() {
 
   return `<main class="screen wide">
     <div class="pad" style="display:flex;flex-direction:column;gap:14px">
-      ${header(range, S.weekOffset ? 'Semaine' : '7 prochains jours', nav)}
+      ${tasksHeader('')}
       ${banner()}
+      <div class="week-bar"><div class="hdr-txt"><b>${S.weekOffset ? 'Semaine' : '7 prochains jours'}</b><span>${esc(range)}</span></div>${nav}</div>
       <div class="strip">${strip}</div>
     </div>
     <div class="week" id="week">${cols}</div>
@@ -931,7 +1016,7 @@ function viewPlusTard() {
   const todo = S.items.filter((i) => i.type === 'Tâche' && active(i) && !i.date).sort(byOrder(newestFirst));
 
   return `<main class="screen">
-    ${header('Vue mois', 'Plus tard', settingsBtn())}
+    ${tasksHeader('Plus tard · vue mois')}
     ${banner()}
     <section class="month" aria-label="Calendrier">
       <div class="month-h">
@@ -999,7 +1084,8 @@ function viewProjets() {
   }).join('');
 
   return `<main class="screen">
-    ${header(`${all.length} projets · ${counts['En cours']} en cours`, 'Projets', settingsBtn())}
+    <header class="hdr"><div class="hdr-txt"><span class="eyebrow">${all.length} projets · ${counts['En cours']} en cours</span><h1>Projets</h1></div>
+      <div class="hdr-btns"><button class="add-btn" type="button" data-a="add" data-type="Projet">${ICON.plusSm} Nouveau projet</button></div></header>
     ${banner()}
     <div class="filters" role="group" aria-label="Filtrer par état">
       ${['En cours', 'À lancer', 'En attente', 'Tous'].map((k) => `<button class="pill" type="button" data-a="pfilter" data-v="${k}" aria-pressed="${f === k}">${k}<small>${counts[k]}</small></button>`).join('')}
@@ -1029,7 +1115,7 @@ function viewIdees() {
   const biz = S.items.filter((i) => i.type === 'Idée business' && active(i)).sort(sort);
   const other = S.items.filter((i) => i.type === 'Idée' && active(i)).sort(sort);
   return `<main class="screen">
-    ${header(`${biz.length + other.length} idées en réserve`, 'Idées', settingsBtn())}
+    ${tasksHeader(`${biz.length + other.length} idée${biz.length + other.length > 1 ? 's' : ''} en réserve`)}
     ${banner()}
     <section class="zone" data-drop aria-label="Idées business">
       <div class="zone-h"><h2>Idées business</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée business">${ICON.plusSm} Idée</button></div>
@@ -1068,10 +1154,7 @@ function viewATrier() {
   }).join('');
 
   return `<main class="screen">
-    <header class="hdr" style="justify-content:flex-start;align-items:center">
-      <button class="icon-btn sm" type="button" data-a="tab" data-v="jour" aria-label="Retour">${ICON.left}</button>
-      <div class="hdr-txt"><span class="eyebrow">${list.length} élément${list.length > 1 ? 's' : ''} à classer</span><h1>À trier</h1></div>
-    </header>
+    ${tasksHeader(`${list.length} élément${list.length > 1 ? 's' : ''} à classer`)}
     ${banner()}
     <form class="inbox-input" id="inbox-form" autocomplete="off">
       <label class="sr" for="inbox-text">Note en vrac</label>
@@ -1082,12 +1165,159 @@ function viewATrier() {
   </main>`;
 }
 
+/* ---------- Écran « Tâches » : filtres en haut, puis la vue choisie ---------- */
+const CASE_DOT = { 1: 'var(--late)', 2: 'var(--accent)', 3: 'var(--ok)', 4: 'var(--dot-none)' };
+function taskChips() {
+  const v = S.view;
+  const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
+  return `<div class="chips" role="group" aria-label="Filtrer les tâches">
+    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('relances', 'Relances', relData().nb)}${chip('idees', 'Idées')}${chip('atrier', 'À trier', inboxCount())}
+  </div>`;
+}
+function tasksHeader(sub, extra = '') {
+  return `<header class="hdr tasks-h"><div class="hdr-txt">${sub ? `<span class="eyebrow">${esc(sub)}</span>` : ''}<h1>Tâches</h1></div>
+    <div class="hdr-btns">${extra}<button class="add-btn" type="button" data-a="add">${ICON.plusSm} Ajouter</button></div></header>
+    ${taskChips()}`;
+}
+function viewTaches() {
+  const D = dayData();
+  const list = D.shown;
+  const card = dayCard(D);
+  const groups = [...CASES.map((c) => ({ n: c.n, label: c.label, items: list.filter((i) => i.case === c.n) })),
+    { n: 0, label: 'Pas encore rangées', items: list.filter((i) => !i.case) }].filter((g) => g.items.length);
+  const summary = D.total ? `${D.done} faite${D.done > 1 ? 's' : ''} sur ${D.total} · classées par urgence` : 'Rien de prévu aujourd’hui';
+  return `<main class="screen">
+    ${tasksHeader(cap(fmt(D.t, { weekday: 'long', day: 'numeric', month: 'long' })))}
+    ${banner()}
+    <p class="summary">${esc(summary)}</p>
+    ${groups.map((g) => `<section class="tgroup" aria-label="${esc(g.label)}">
+      <h2><i style="background:${CASE_DOT[g.n] || 'var(--line-strong)'}" aria-hidden="true"></i>${esc(g.label)}<small>${g.items.length}</small></h2>
+      <div class="sortlist" data-sort="case:${g.n}" data-family="cases">${g.items.map(card).join('')}</div>
+    </section>`).join('')}
+    ${!groups.length ? `<div class="empty-big"><b>Journée libre</b><span>Ajoute une tâche avec « + Ajouter », ou dis-la à ton assistant.</span></div>` : ''}
+  </main>`;
+}
+function viewRelances() {
+  const r = relData();
+  return `<main class="screen">
+    ${tasksHeader(r.nb ? `${r.nb} relance${r.nb > 1 ? 's' : ''} à faire` : 'Relances')}
+    ${banner()}
+    <p class="summary">${r.nb ? `${r.nb} due${r.nb > 1 ? 's' : ''} · ${esc(r.sub)}` : esc(r.attente ? `${r.attente} dossier${r.attente > 1 ? 's' : ''} en attente de réponse, rien à relancer aujourd’hui` : 'Rien à relancer')}</p>
+    ${r.dues.length ? `<div class="rel-list">${relItemsHTML(r.dues)}</div>` : `<div class="empty-big"><b>Aucune relance en attente</b><span>Dis à ton assistant « suis cette relance ».</span></div>`}
+    ${r.nb > r.dues.length ? `<p class="empty-line">Et ${r.nb - r.dues.length} autre${r.nb - r.dues.length > 1 ? 's' : ''} : demande-les à ton assistant.</p>` : ''}
+  </main>`;
+}
+
+/* ---------- Écran « Projet » : un projet en grand ---------- */
+function viewProjet() {
+  const p = byId(S.projId);
+  if (!p) return viewProjets();
+  const st = projectStats(p);
+  const s = p.projState || 'À lancer';
+  const tasks = st.linked.filter((i) => i.type === 'Tâche').sort((a, b) => (a.archived - b.archived) || byOrder(byDayThenTime)(a, b));
+  const others = st.linked.filter((i) => i.type !== 'Tâche' && active(i));
+  const nx = st.next;
+  const t = todayKey();
+  const step = (i) => {
+    const late = !i.archived && itemDay(i) && itemDay(i) < t;
+    const when = i.archived ? 'Fait' : itemDay(i) ? (late ? 'En retard · ' : '') + fmtShort(itemDay(i)) : 'Sans date';
+    return `<div class="pstep ${i.archived ? 'is-done' : ''} ${nx && nx.id === i.id ? 'is-next' : ''}" data-id="${i.id}">
+      <button class="chk" type="button" data-a="done" data-id="${i.id}" aria-label="${i.archived ? 'Rouvrir' : 'Terminer'} : ${esc(i.title)}">${ICON.check}</button>
+      <button class="pstep-t" type="button" data-a="edit" data-id="${i.id}"><span>${esc(i.title)}</span></button>
+      <span class="pstep-w ${late ? 'late-txt' : ''}">${esc(when)}</span>
+    </div>`;
+  };
+  return `<main class="screen projet">
+    <div class="back-row"><button class="icon-btn sm ghost" type="button" data-a="back" aria-label="Retour">${ICON.back}</button><span class="eyebrow">Projets · ${esc(p.domain || 'Sans catégorie')}</span></div>
+    ${banner()}
+    <section class="block p-hero">
+      <div class="p-ring" role="img" aria-label="Avancement : ${st.pct} %" style="--p:${st.pct}"><span>${st.pct} %</span></div>
+      <div class="p-id">
+        <h1>${esc(p.title)}</h1>
+        <span class="p-sub">${st.tasks.length ? `${st.done} sur ${st.tasks.length} étape${st.tasks.length > 1 ? 's' : ''} faite${st.done > 1 ? 's' : ''}` : 'Aucune étape pour l’instant'}${projWhen(p) ? ' · ' + esc(projWhen(p)) : ''}</span>
+        <div class="p-states" role="group" aria-label="État du projet">${PROJ_STATES.map((v) => `<button class="state-pill" type="button" data-a="pstate" data-id="${p.id}" data-v="${v}" aria-pressed="${s === v}" style="--s:${STATE_COLOR[v]}">${v}</button>`).join('')}</div>
+      </div>
+    </section>
+    <section class="next-card" aria-labelledby="pn-title">
+      <h2 id="pn-title">Prochaine étape</h2>
+      <p>${nx ? `${esc(nx.title)}${nx.date ? `, prévue ${esc(fmt(itemDay(nx), { weekday: 'long', day: 'numeric', month: 'long' }))}` : ''}.` : 'Aucune prochaine étape : dis-la à ton assistant.'}</p>
+    </section>
+    <section class="block" aria-labelledby="ps-title">
+      <div class="block-h"><h2 id="ps-title">Étapes</h2>${st.tasks.length ? `<span class="block-sub">${st.done} / ${st.tasks.length}</span>` : ''}</div>
+      <div class="sortlist psteps" data-sort="proj:${p.id}" data-family="projtasks" data-empty="Aucune étape pour l’instant">${tasks.map(step).join('')}</div>
+      ${others.length ? `<div class="mini-list">${others.map((i) => cardHTML(i, { showProj: false, showDay: true })).join('')}</div>` : ''}
+      <form class="inbox-input" id="proj-add-form" data-id="${p.id}" autocomplete="off">
+        <label class="sr" for="proj-add">Nouvelle étape du projet</label>
+        <input id="proj-add" data-keep="projadd" type="text" placeholder="Ajouter une étape…" maxlength="500" enterkeyhint="done">
+        <button type="submit" aria-label="Ajouter l’étape">${ICON.plusSm}</button>
+      </form>
+    </section>
+    <div class="p-actions">
+      <button class="btn-blue big-btn" type="button" data-a="claudeproj" data-id="${p.id}">${ICON.chat.replace('width="48" height="48"', 'width="20" height="20"')} Ouvrir dans Claude</button>
+      <button class="link-btn" type="button" data-a="edit" data-id="${p.id}">Modifier le projet</button>
+      <a class="link-btn" href="${esc(p.url)}" target="_blank" rel="noopener">Ouvrir dans Notion ${ICON.ext}</a>
+    </div>
+  </main>`;
+}
+
+/* ---------- Écran « Bilan du soir » : prépare le bilan fait à l'oral avec l'assistant ---------- */
+const BILAN_Q = [
+  ['Qu’est-ce qui a avancé aujourd’hui ?', 'Même une petite chose compte.'],
+  ['Qu’est-ce qui a coincé ?', 'Le coach cherche ce qui revient souvent.'],
+  ['Quelle est ta priorité pour demain ?', 'Une seule phrase suffit.'],
+  ['La question du coach', 'Choisie selon ta journée et tes projets.']
+];
+function viewBilan() {
+  const D = dayData();
+  const b = H().bilan || {};
+  const n = streakN();
+  const friday = new Date().getDay() === 5;
+  return `<main class="screen bilan">
+    <section class="bilan-dark" aria-labelledby="bl-title">
+      <h1 id="bl-title">${friday ? 'Bilan de la semaine' : 'Bilan du soir'}</h1>
+      <div class="bl-stats">
+        <p><b>${D.done} / ${D.total}</b>tâches faites</p>
+        <p><b>${mailsTodo()}</b>mail${mailsTodo() > 1 ? 's' : ''} à valider</p>
+        <p><b>${n} j</b>de série</p>
+      </div>
+      ${b.pour_aujourdhui || b.reponse ? `<div class="bl-last"><h2>Ton dernier bilan</h2>
+        ${b.pour_aujourdhui ? `<p class="bl-prio"><span>Ta priorité pour aujourd’hui</span>${esc(b.pour_aujourdhui)}</p>` : ''}
+        ${b.reponse ? `<p class="bl-res">${esc(b.reponse)}</p>` : ''}</div>`
+        : '<div class="bl-last"><p class="bl-res">Pas encore de bilan récent. Le premier commence ce soir.</p></div>'}
+      <div class="bl-qs"><h2>Ce que ton assistant va te demander</h2>
+        <ol>${BILAN_Q.map((q, i) => `<li><b>${i + 1}</b><span><strong>${esc(q[0])}</strong><small>${esc(q[1])}</small></span></li>`).join('')}</ol>
+      </div>
+      <button class="bl-go" type="button" data-a="voice"><span class="bl-mic">${ICON.mic2}</span>Faire mon bilan</button>
+      <p class="bl-hint">${friday ? 'Dis « bilan de la semaine » à ton assistant.' : 'Dis « bilan » à ton assistant : 4 questions, 3 minutes.'}</p>
+    </section>
+  </main>`;
+}
+
+// Le pouce du bas (téléphone) : Accueil, Tâches, gros micro, Projets, Bilan.
+// Sur ordinateur (≥ 1000 px), la même navigation devient une colonne à gauche.
+function inboxCount() { return S.items.filter((i) => i.type === 'À trier' && active(i)).length; }
+function tasksBadge() { return inboxCount() + relData().nb; }
+function navTab(v, icon, label, n) {
+  const cur = tabOf(S.view) === v;
+  return `<button class="tab" type="button" data-a="tab" data-v="${v}" ${cur ? 'aria-current="page"' : ''}${n ? ` aria-label="${label} (${n} à voir)"` : ''}><span class="tab-ic">${icon}${n ? `<span class="badge">${n}</span>` : ''}</span><span class="tab-l">${label}</span></button>`;
+}
 function tabbar() {
-  const tab = (v, icon, label, n) => `<button class="tab" type="button" data-a="tab" data-v="${v}" ${S.view === v ? 'aria-current="page"' : ''}${n ? ` aria-label="${label} (${n})"` : ''}><span class="tab-ic">${icon}${n ? `<span class="badge">${n}</span>` : ''}</span>${label}</button>`;
-  const inbox = S.items.filter((i) => i.type === 'À trier' && active(i)).length;
-  return `<nav class="tabbar" aria-label="Navigation"><div class="tabbar-in">
-    ${tab('jour', ICON.sun, 'Jour')}${tab('semaine', ICON.week, 'Semaine')}${tab('plustard', ICON.cal, 'Plus tard')}<button class="tab tab-add" type="button" data-a="add"><span class="tab-ic">${ICON.plusSm}</span>Ajouter</button>${tab('projets', ICON.flag, 'Projets')}${tab('idees', ICON.bulb, 'Idées')}${tab('atrier', ICON.inbox, 'À trier', inbox)}
-  </div></nav>`;
+  const n = tasksBadge();
+  return `<nav class="tabbar" aria-label="Navigation principale"><div class="tabbar-in">
+    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}
+    <button class="tab-mic" type="button" data-a="voice" aria-label="Parler à ton assistant">${ICON.mic2}</button>
+    ${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan')}
+  </div></nav>
+  <nav class="sidenav" aria-label="Navigation principale (ordinateur)">
+    <span class="side-logo"><span class="logo">${ICON.logo}</span>Mon QG</span>
+    ${navTab('jour', ICON.home, 'Accueil')}${navTab('taches', ICON.tasks, 'Tâches', n)}${navTab('projets', ICON.folder, 'Projets')}${navTab('bilan', ICON.moon, 'Bilan du soir')}
+    <button class="side-add" type="button" data-a="add">${ICON.plusSm} Ajouter</button>
+    <button class="tab side-set" type="button" data-a="settings"><span class="tab-ic">${ICON.gear}</span><span class="tab-l">Réglages</span></button>
+  </nav>`;
+}
+// Bouton « Parler au coach » en haut (ordinateur)
+function talkPill() {
+  return `<button class="talk" type="button" data-a="voice"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Parler au coach</strong><small>ou dis « Bonjour coach »</small></span></button>`;
 }
 
 function viewLogin() {
@@ -1118,6 +1348,7 @@ function defaultsForAdd(extra = {}) {
   const base = { title: '', type: 'Tâche', domain: '', day: t, time: '', parent: '', projState: 'À lancer', duration: null, case: null, invite: '' };
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
+  if (v === 'projet' && byId(S.projId)) Object.assign(base, { parent: S.projId, domain: byId(S.projId).domain || '', day: '' });
   if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
   if (v === 'atrier') Object.assign(base, { type: 'À trier', day: '' });
   if (extra.date) base.day = extra.date;
@@ -1198,39 +1429,6 @@ function msSheetHTML() {
   </div>`;
 }
 
-function projectSheetHTML() {
-  const p = byId(S.sheet.id);
-  if (!p) return '';
-  const st = projectStats(p);
-  const c = domColor(p.domain);
-  const s = p.projState || 'À lancer';
-  const tasks = st.linked.filter((i) => i.type === 'Tâche').sort((a, b) => (a.archived - b.archived) || byOrder(byDayThenTime)(a, b));
-  const others = st.linked.filter((i) => i.type !== 'Tâche' && active(i));
-  return `<div class="backdrop" data-a="close"></div>
-  <section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(p.title)}">
-    <span class="grip" aria-hidden="true"></span><button class="icon-btn sm sheet-x" type="button" data-a="close" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="proj-top">${cat(p.domain || 'Sans catégorie', c)}<span>${esc(projWhen(p))}</span></div>
-    <h2>${esc(p.title)}</h2>
-    <div class="field"><span>État</span><div class="pills">
-      ${PROJ_STATES.map((v) => `<button class="pill" type="button" data-a="pstate" data-id="${p.id}" data-v="${v}" aria-pressed="${s === v}">${v}</button>`).join('')}
-    </div></div>
-    <div class="field" style="--c:${c}"><span>${st.tasks.length ? `${st.done} / ${st.tasks.length} tâches · ${st.pct} %` : 'Aucune tâche liée'}</span>
-      <span class="pbar" style="--c:${c}"><i style="width:${Math.max(st.pct, 2)}%"></i>${st.marks.map((mk) => `<em class="${mk.done ? 'done' : ''}" style="left:${mk.left}%"></em>`).join('')}</span></div>
-    <div class="sortlist mini-list" data-sort="proj:${p.id}" data-family="projtasks" data-empty="Aucune tâche pour l’instant">${tasks.map((i) => cardHTML(i, { showProj: false, showDay: true })).join('')}</div>
-    ${others.length ? `<div class="mini-list">${others.map((i) => cardHTML(i, { showProj: false, showDay: true })).join('')}</div>` : ''}
-    <form class="inbox-input" id="proj-add-form" data-id="${p.id}" autocomplete="off">
-      <label class="sr" for="proj-add">Nouvelle tâche du projet</label>
-      <input id="proj-add" data-keep="projadd" type="text" placeholder="Ajouter une tâche au projet…" maxlength="500" enterkeyhint="done">
-      <button type="submit" aria-label="Ajouter la tâche">${ICON.plusSm}</button>
-    </form>
-    <div class="secondary-row">
-      <button class="link-btn" type="button" data-a="edit" data-id="${p.id}">Modifier</button>
-      <a class="link-btn" href="${esc(p.url)}" target="_blank" rel="noopener">Notion ${ICON.ext}</a>
-      <button class="link-btn" type="button" data-a="claudeproj" data-id="${p.id}">${ICON.chat.replace('width="48" height="48"', 'width="16" height="16"')} Ouvrir dans Claude</button>
-    </div>
-  </section>`;
-}
-
 function planSheetHTML() {
   const it = byId(S.sheet.id);
   if (!it) return '';
@@ -1287,7 +1485,7 @@ function renderSheet() {
   if (!S.sheet) { root.innerHTML = ''; return; }
   const k = S.sheet.kind;
   keep(root, () => {
-    root.innerHTML = k === 'project' ? projectSheetHTML() : k === 'plan' ? planSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
+    root.innerHTML = k === 'plan' ? planSheetHTML() : k === 'settings' ? settingsSheetHTML() : k === 'ms' ? msSheetHTML() : k === 'write' ? writeSheetHTML() : formSheetHTML();
   });
   if (!root.innerHTML.trim()) closeSheet();
   bindDnd();
@@ -1395,34 +1593,33 @@ function render() {
     app.innerHTML = `<div class="loading">${ICON.sync.replace('<svg', '<svg class="spin"')} Chargement de Notion…</div>`;
     return;
   }
-  const v = { jour: viewJour, semaine: viewSemaine, plustard: viewPlusTard, projets: viewProjets, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
+  const v = { jour: viewJour, taches: viewTaches, semaine: viewSemaine, plustard: viewPlusTard, relances: viewRelances, projets: viewProjets, projet: viewProjet, bilan: viewBilan, idees: viewIdees, atrier: viewATrier }[S.view] || viewJour;
   const weekScroll = document.getElementById('week');
   const keepScrollX = weekScroll && S.view === 'semaine' && !S.scrollWeek ? weekScroll.scrollLeft : null;
   const fresh = S.lastView !== S.view;
   S.lastView = S.view;
   app.classList.toggle('no-anim', !fresh);
+  document.body.dataset.view = S.view;
   keep(app, () => { app.innerHTML = v() + tabbar(); });
-  animateRing();
+  animateBar();
   if (S.view === 'semaine') setupWeek(keepScrollX);
-  if (S.sheet && ['project', 'plan', 'settings'].includes(S.sheet.kind)) renderSheet();
+  if (S.sheet && ['plan', 'settings'].includes(S.sheet.kind)) renderSheet();
   bindDnd();
 }
 
-// Le vert de l'anneau glisse de l'ancienne valeur à la nouvelle.
-function animateRing() {
-  const fg = document.querySelector('#app .ring-fg');
-  if (!fg) return;
-  const len = Number(fg.dataset.len);
-  const from = typeof S.ringLen === 'number' ? S.ringLen : len;
-  S.ringLen = len;
-  if (from === len) return;
-  const rest = (RING_C + 10).toFixed(1);
-  fg.removeAttribute('opacity');
-  fg.style.transition = 'none';
-  fg.setAttribute('stroke-dasharray', `${from} ${rest}`);
-  fg.getBoundingClientRect();
-  fg.style.transition = '';
-  requestAnimationFrame(() => fg.setAttribute('stroke-dasharray', `${len} ${rest}`));
+// La barre « Ta journée » glisse de l'ancienne valeur à la nouvelle.
+function animateBar() {
+  const bar = document.querySelector('#app .pbar-lg > i');
+  if (!bar) return;
+  const pct = Number(bar.dataset.pct);
+  const from = typeof S.barPct === 'number' ? S.barPct : pct;
+  S.barPct = pct;
+  if (from === pct) return;
+  bar.style.transition = 'none';
+  bar.style.width = from + '%';
+  bar.getBoundingClientRect();
+  bar.style.transition = '';
+  requestAnimationFrame(() => { bar.style.width = pct + '%'; });
 }
 
 function setupWeek(scrollX) {
@@ -1689,12 +1886,19 @@ function finishDrop() {
    ========================================================= */
 function setView(v) {
   if (!VIEWS.includes(v)) return;
+  if (v !== S.view && v === 'projet') S.prevView = S.view;
   S.view = v;
-  localStorage.setItem('qg_view', v);
+  try { localStorage.setItem('qg_view', v); } catch { /* rien */ }
   if (v === 'semaine') S.scrollWeek = true;
   closeSheet();
   render();
   window.scrollTo(0, 0);
+}
+function openProject(id) {
+  if (!byId(id)) return;
+  S.projId = id;
+  try { localStorage.setItem('qg_proj', id); } catch { /* rien */ }
+  setView('projet');
 }
 
 async function toggleDone(id, el) {
@@ -1881,7 +2085,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'pfilter': S.projFilter = el.dataset.v; render(); break;
-    case 'proj': openSheet({ kind: 'project', id }); break;
+    case 'proj': openProject(id); break;
+    case 'back': setView(S.prevView && S.prevView !== 'projet' ? S.prevView : 'projets'); break;
+    case 'goto': {
+      const t = document.getElementById(el.dataset.target);
+      if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+      break;
+    }
     case 'pstate': update(id, { projState: el.dataset.v }).then(() => toast('Projet : ' + el.dataset.v)).catch(() => {}); break;
     case 'openidea': S.openIdea = S.openIdea === id ? null : id; render(); break;
     case 'totask': {
@@ -2038,6 +2248,38 @@ setInterval(() => {
   }
 }, 60000);
 
+// Mise à jour automatique : quand une nouvelle version est en ligne, l'appli la prend toute seule
+// (en revenant sur l'appli, ou toutes les 30 min), sans avoir à la fermer.
+// Rechargement une seule fois, jamais pendant une saisie, un glisser-déposer ou une feuille ouverte.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  let waitingReload = false;
+  const busy = () => !!(S.sheet || S.dragging || S.dropping || S.pending
+    || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)));
+  const doReload = () => {
+    if (reloading) return;
+    if (busy()) { waitingReload = true; return; }
+    reloading = true;
+    try { sessionStorage.setItem('qg_reloaded', String(Date.now())); } catch { /* rien */ }
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // première installation : rien à recharger
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('qg_reloaded')) || 0; } catch { /* rien */ }
+    if (Date.now() - last < 30000) return; // garde-fou contre une boucle
+    doReload();
+  });
+  navigator.serviceWorker.register('/sw.js').then((reg) => {
+    const check = () => { reg.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (waitingReload) doReload(); else check();
+    });
+    window.addEventListener('focus', check);
+    setInterval(() => {
+      if (waitingReload) doReload(); else if (document.visibilityState === 'visible') check();
+    }, 30 * 60000);
+  }).catch(() => {});
 }
