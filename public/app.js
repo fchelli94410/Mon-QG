@@ -487,7 +487,8 @@ function dayData() {
   const all = [...late, ...today];
   const done = all.filter((i) => i.archived).length;
   // le soir, les tâches faites s'effacent (sauf celle qu'on vient de cocher, pour pouvoir annuler)
-  const shown = all.filter((i) => !i.archived || !isEvening() || S.sessionDone.has(i.id)).sort(todayListSort);
+  // une tâche cochée disparaît des cases (juste le temps de l'animation) : écran plus aéré ; elle compte toujours dans l'avancement
+  const shown = all.filter((i) => !i.archived || S.sessionDone.has(i.id)).sort(todayListSort);
   return {
     t, late, today, rdv, all, done, shown, total: all.length,
     lateIds: new Set(late.map((i) => i.id)),
@@ -2195,6 +2196,7 @@ async function toggleDone(id, el) {
   try {
     await update(id, { archived: now });
     if (now) toast(isMs(it) ? 'Masqué de Mon QG' : it.type === 'Tâche' ? 'Terminé' : 'Archivé', { undo: () => update(id, { archived: false }).catch(() => {}) });
+    if (now) setTimeout(() => { S.sessionDone.delete(id); render(); }, 1400);
   } catch { /* déjà signalé */ }
 }
 
