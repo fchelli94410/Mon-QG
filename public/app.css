@@ -1050,3 +1050,4 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .habp-days button { flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--line, #ddd); background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .habp-days button[aria-pressed="true"] { background: #7c6bd6; border-color: #7c6bd6; color: #fff; }
 .hab-add { margin-top: 12px; }
+.ideas-zone { margin-top: 28px; } .ideas-zone .zone-h h2 small { color: var(--muted, #888); font-weight: 500; margin-left: 6px; }

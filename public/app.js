@@ -21,8 +21,8 @@ const EVENING_HOUR = 21; // à partir de 21 h, les tâches faites s'effacent de 
 const isEvening = () => new Date().getHours() >= EVENING_HOUR;
 const VIEWS = ['jour', 'plus', 'taches', 'toutes', 'semaine', 'plustard', 'relances', 'idees', 'atrier', 'projets', 'projet', 'bilan'];
 // L'écran « Tâches » regroupe plusieurs vues, choisies par les filtres en haut de l'écran.
-const TASK_VIEWS = ['taches', 'toutes', 'semaine', 'plustard', 'relances', 'idees', 'atrier'];
-const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' ? 'projets' : v);
+const TASK_VIEWS = ['taches', 'toutes', 'semaine', 'plustard', 'relances', 'atrier'];
+const tabOf = (v) => (TASK_VIEWS.includes(v) ? 'taches' : v === 'projet' || v === 'idees' ? 'projets' : v);
 const CACHE_KEY = 'qg_cache_v1';
 const HOME_KEY = 'qg_home_v1'; // ce que Claude écrit pour l'accueil (mails, bilan…)
 
@@ -1424,6 +1424,7 @@ function viewProjets() {
     ${f === 'Tous'
       ? (cards || '<div class="empty">Aucun projet</div>')
       : `<div class="sortlist" data-sort="projects" data-family="projects" data-empty="Aucun projet « ${esc(f)} »">${cards}</div>`}
+    ${ideasZoneHTML()}
   </main>`;
 }
 
@@ -1442,17 +1443,15 @@ function ideaHTML(it) {
 }
 
 const isIdea = (i) => i.type === 'Idée' || i.type === 'Idée business';
-function viewIdees() {
+// Idées : rangées dans l'écran Projets (sous les projets), plus dans Tâches (Franck, 02/11).
+function ideasZoneHTML() {
   const list = S.items.filter((i) => isIdea(i) && active(i)).sort(byOrder(newestFirst));
-  return `<main class="screen">
-    ${tasksHeader(`${list.length} idée${list.length > 1 ? 's' : ''} en réserve`)}
-    ${banner()}
-    <section class="zone" data-drop aria-label="Mes idées">
-      <div class="zone-h"><h2>Ma boîte à idées</h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
+  return `<section class="zone ideas-zone" data-drop aria-label="Mes idées">
+      <div class="zone-h"><h2>Ma boîte à idées <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
       <div class="sortlist" data-sort="ideas:all" data-family="ideas" data-empty="Tout ce qui te passe par la tête : business, cadeaux, sorties, envies…">${list.map(ideaHTML).join('')}</div>
-    </section>
-  </main>`;
+    </section>`;
 }
+function viewIdees() { S.view = 'projets'; return viewProjets(); }
 
 function viewATrier() {
   const list = S.items.filter((i) => i.type === 'À trier' && active(i)).sort(byOrder(newestFirst));
@@ -1497,7 +1496,7 @@ function taskChips() {
   const v = S.view;
   const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
   return `<div class="chips" role="group" aria-label="Filtrer les tâches">
-    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('idees', 'Idées')}${chip('atrier', 'À trier', inboxCount())}
+    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('atrier', 'À trier', inboxCount())}
   </div>`;
 }
 function tasksHeader(sub, extra = '') {
