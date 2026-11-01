@@ -225,7 +225,13 @@ function showTool(args) {
   setTimeout(() => { if (HL && Date.now() > HL.until) { document.querySelectorAll('.vx-hl').forEach((e) => e.classList.remove('vx-hl')); HL = null; } }, 9200);
   return ok === false ? { result: 'Pas trouvé à l’écran.' } : { result: 'Surligné.' };
 }
-const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool };
+// « Terminer » à la voix : on laisse la voix finir son au revoir, puis on coupe comme le bouton Terminer.
+function endTool() {
+  const st = S;
+  setTimeout(() => { if (S && S === st) stopVoice(); }, 2600);
+  return { result: 'Conversation fermée dans 2 secondes. Ne dis plus rien d’autre que ton au revoir.' };
+}
+const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showTool, terminer: endTool };
 
 // ---------- Claude au fil de l'eau ----------
 // La voix (Gemini) ne fait que lire : dès que Claude a écrit une phrase, on la lui envoie à lire mot pour mot,

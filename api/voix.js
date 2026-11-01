@@ -297,6 +297,7 @@ async function claudeTool(req, a) {
 }
 
 const SCREEN_TOOLS = [
+  { name: 'terminer', description: "Ferme la conversation vocale (comme le bouton Terminer). À appeler quand Franck veut arrêter de parler : « c'est terminé », « on a fini », « au revoir », « à plus », « merci c'est bon », « stop », « tu peux couper ». Dis d'abord une formule d'au revoir très courte, puis appelle terminer. ATTENTION : « c'est terminé » ou « c'est fait » à propos d'une tâche veut dire cocher la tâche, pas fermer la conversation ; en cas de doute, demande.", parameters: { type: 'OBJECT', properties: {} } },
   { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
   { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
 ];
