@@ -45,8 +45,7 @@ async function makeToken() {
     body: JSON.stringify({
       uses: 1,
       expireTime: new Date(now + 30 * 60000).toISOString(),
-      newSessionExpireTime: new Date(now + 2 * 60000).toISOString(),
-      liveConnectConstraints: { model: VOICE_MODEL }
+      newSessionExpireTime: new Date(now + 2 * 60000).toISOString()
     })
   });
   const data = await r.json().catch(() => ({}));
