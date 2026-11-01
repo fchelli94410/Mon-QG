@@ -232,14 +232,14 @@ function claudeFlux(question) {
       S.claude = null;
       if (st.err) {
         S.busy = true;
-        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: st.sent ? "Dis seulement : « Claude a été coupé, repose-moi la question si besoin. »" : "Claude n'est pas joignable (PC éteint ou trop long). Dis-le en une phrase, puis réponds toi-même à la question en précisant que ce n'est pas Claude : " + question }] }], turnComplete: true } }));
+        S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: st.sent ? "Dis seulement : « Claude a été coupé, repose-moi la question si besoin. »" : "Dis seulement : « Claude ne répond pas pour le moment, repose-moi la question dans un instant. »" }] }], turnComplete: true } }));
       }
     }
   };
   st.pump = pump;
   (async () => {
     try {
-      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question }) });
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: S.fil.slice(-10) }) });
       if (!r.ok || !r.body) throw new Error('injoignable');
       const reader = r.body.getReader();
       const dec = new TextDecoder();

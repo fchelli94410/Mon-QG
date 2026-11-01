@@ -8,6 +8,7 @@ import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './
 import { TOOLS, parisDate } from './mcp.js';
 import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
 import { memoireVoix, noterConversation } from './_memoire.js';
+import { demanderClaude, claudeDispo } from './_claude.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
@@ -138,26 +139,20 @@ async function pontEnregistrer(url) {
   await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
   PONT = { at: Date.now(), url, seen: Date.now() };
 }
-const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck, qui tourne sur son PC avec ses outils (Internet, Notion, Outlook, OneDrive) et sa mémoire. À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
+const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck (avec recherche sur Internet). À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. Dis seulement « je demande à Claude » avant d’appeler. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète de Franck, avec le contexte de la conversation.' } }, required: ['question'] } };
 
 async function claudeTool(a) {
   const q = String(a.question || '').trim().slice(0, 4000);
   if (!q) return { error: 'Question vide.' };
-  let p;
-  try { p = await pontUrl(); } catch { p = { url: null }; }
-  const off = "Claude n'est pas joignable : le PC de Franck est éteint ou le pont n'est pas lancé. Dis-le en une phrase, puis réponds toi-même au mieux en précisant que ce n'est pas Claude.";
-  if (!p.url || Date.now() - p.seen > 15 * 60000) return { error: off };
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 55000);
+  const off = "Claude ne répond pas pour le moment. Dis-le à Franck en une phrase et propose de reposer la question.";
+  if (!claudeDispo()) return { error: off };
   try {
-    const r = await fetch(p.url + '/ask', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.reponse) { PONT.at = 0; return { error: d.error ? 'Claude : ' + d.error : off }; }
-    return { result: { reponse_de_claude: d.reponse, consigne: "Lis cette réponse de Claude à Franck, fidèlement, sans la raccourcir ni la changer." } };
+    const reponse = await demanderClaude(q, null);
+    return reponse ? { result: { reponse_de_claude: reponse, consigne: "Lis cette réponse de Claude à Franck, fidèlement, sans la raccourcir ni la changer." } } : { error: off };
   } catch (e) {
-    PONT.at = 0;
-    return { error: e.name === 'AbortError' ? "Claude met trop de temps à répondre. Dis-le à Franck et propose de reposer la question." : off };
-  } finally { clearTimeout(timer); }
+    console.warn('claude :', e.status || '', e.message);
+    return { error: off };
+  }
 }
 
 const SCREEN_TOOLS = [
@@ -190,8 +185,8 @@ function instructions(memoire) {
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
-    "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), dis seulement « je demande à Claude » puis appelle demander_a_claude avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que le rapide : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran.",
-    "Si Claude n'est pas joignable, dis-le en une phrase, puis réponds au mieux en précisant que ce n'est pas Claude.",
+    "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), dis seulement « je demande à Claude » puis appelle demander_a_claude avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que les actions sur ses données : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran. Tu ne donnes JAMAIS ton avis ni tes propres connaissances : tout le reste passe par Claude. Pour rédiger un mail : lis d'abord le mail concerné avec mes_mails, puis donne-le à Claude dans la question.",
+    "Si Claude ne répond pas, dis-le en une phrase et propose de reposer la question ; ne réponds pas à sa place.",
     "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), passe par demander_a_claude ; seulement si Claude n'est pas joignable, appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
     "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
     "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
@@ -229,6 +224,12 @@ export default async function handler(req, res) {
   if (req.method === 'POST' && req.headers['x-pont-key']) {
     if (!pontKeyOk(req)) return send(res, 401, { error: 'cle' });
     const b = await readBody(req);
+    // essai depuis le PC (banc de mesure) : même réponse de Claude que dans l'appli
+    if (b.action === 'claude_flux') {
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      try { await demanderClaude(String(b.question || '').slice(0, 4000), b.fil, (t) => res.write(JSON.stringify({ t }) + '\n')); return res.end(JSON.stringify({ fin: true }) + '\n'); }
+      catch (e) { return res.end(JSON.stringify({ erreur: (e.status || '') + ' ' + e.message }) + '\n'); }
+    }
     if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
     try { await pontEnregistrer(b.url); return send(res, 200, { ok: true }); }
     catch (e) { return send(res, e.code || 500, { error: e.message }); }
@@ -255,25 +256,19 @@ export default async function handler(req, res) {
       catch (e) { console.warn('voix : résumé non noté', e.message); return send(res, 200, { ok: false, message: e.message }); }
     }
     if (body.action === 'claude_flux') {
-      // Relais au fil de l'eau : Claude (PC) -> navigateur, morceau par morceau.
+      // Claude (API, depuis ce serveur) -> navigateur, morceau par morceau : une ligne JSON {t} par bout de texte.
       const q = String(body.question || '').trim().slice(0, 4000);
-      let p; try { p = await pontUrl(); } catch { p = { url: null }; }
       res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
-      if (!q || !p.url || Date.now() - p.seen > 15 * 60000) { res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 58000);
+      res.statusCode = 200;
+      if (!q || !claudeDispo()) return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
       try {
-        const r = await fetch(p.url + '/flux', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
-        if (!r.ok || !r.body) { PONT.at = 0; res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
-        res.statusCode = 200;
-        const reader = r.body.getReader();
-        for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
-        return res.end();
+        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'));
+        return res.end(JSON.stringify({ fin: true }) + '\n');
       } catch (e) {
-        PONT.at = 0;
-        return res.end(JSON.stringify({ erreur: e.name === 'AbortError' ? 'trop long' : 'injoignable' }) + '\n');
-      } finally { clearTimeout(timer); }
+        console.warn('claude :', e.status || '', e.message);
+        return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
+      }
     }
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
       return send(res, 200, await claudeTool(body.args || {}));
