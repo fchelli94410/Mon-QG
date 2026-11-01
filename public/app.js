@@ -7,7 +7,8 @@ import { startVoice } from './voix.js?v=75';
    ========================================================= */
 const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 const DOM_COLOR = { Professionnel: 'var(--dot-pro)', Immobilier: 'var(--dot-immo)', Personnel: 'var(--dot-perso)', Formation: 'var(--dot-form)' };
-const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée', 'À trier'];
+const ADD_TYPES = ['Tâche', 'Habitude', 'Agenda', 'Projet', 'Objectif', 'Idée business', 'À trier'];
+const TYPE_LABEL = { 'À trier': 'Note rapide' };
 const PROJ_STATES = ['En cours', 'À lancer', 'En attente'];
 const STATE_COLOR = { 'En cours': 'var(--dot-pro)', 'À lancer': 'var(--dot-none)', 'En attente': 'var(--dot-immo)' };
 // Les 4 cases du bloc « Ta journée » (colonne Notion « Case »).
@@ -832,7 +833,7 @@ function fillDay() {
   updateMany(changes, `${changes.length} tâche${changes.length > 1 ? 's' : ''} calée${changes.length > 1 ? 's' : ''}${left ? ` · ${left} ne rentre${left > 1 ? 'nt' : ''} pas` : ''}`);
 }
 // Menu « + » (téléphone) : choisir quoi ajouter. « À trier » en premier pour noter vite sans réfléchir.
-const QUICK = [['À trier', 'Note rapide', 'Je classerai plus tard'], ['Tâche', 'Tâche', 'Une chose à faire'], ['Agenda', 'Rendez-vous', 'Avec une date et une heure'], ['Habitude', 'Habitude', 'À refaire chaque jour ou chaque semaine'], ['Idée', 'Idée', 'Pour ta boîte à idées']];
+const QUICK = [['À trier', 'Note rapide', 'Je classerai plus tard'], ['Tâche', 'Tâche', 'Une chose à faire'], ['Agenda', 'Rendez-vous', 'Avec une date et une heure'], ['Habitude', 'Habitude', 'À refaire chaque jour ou chaque semaine'], ['Idée business', 'Idée business', 'Pour ta boîte à idées']];
 function quickSheetHTML() {
   return `<div class="backdrop" data-a="close"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-label="Ajouter">
@@ -1050,6 +1051,12 @@ function viewJour() {
       <div class="home-side">${pill}${talkPill()}${settingsBtn()}</div>
     </header>
     ${banner()}
+    <form class="inbox-input home-note" id="inbox-form" autocomplete="off">
+      <label class="sr" for="inbox-text">Note rapide</label>
+      <input id="inbox-text" data-keep="inbox" type="text" placeholder="Note rapide : ce qui te passe par la tête…" enterkeyhint="done" maxlength="500">
+      <button type="submit" aria-label="Ajouter la note">${ICON.plusSm}</button>
+    </form>
+    ${inboxCount() ? `<button class="home-note-link" type="button" data-a="tab" data-v="atrier">${inboxCount()} note${inboxCount() > 1 ? 's' : ''} rapide${inboxCount() > 1 ? 's' : ''} à trier →</button>` : ''}
     ${bilanCardHTML()}
     <div class="home-grid">
       <div class="home-a">
@@ -1447,7 +1454,7 @@ const isIdea = (i) => i.type === 'Idée' || i.type === 'Idée business';
 function ideasZoneHTML() {
   const list = S.items.filter((i) => isIdea(i) && active(i)).sort(byOrder(newestFirst));
   return `<section class="zone ideas-zone" data-drop aria-label="Mes idées">
-      <div class="zone-h"><h2>Ma boîte à idées <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée">${ICON.plusSm} Idée</button></div>
+      <div class="zone-h"><h2>Mes idées business <small>${list.length}</small></h2><button class="btn-sm" type="button" data-a="add" data-type="Idée business">${ICON.plusSm} Idée</button></div>
       <div class="sortlist" data-sort="ideas:all" data-family="ideas" data-empty="Tout ce qui te passe par la tête : business, cadeaux, sorties, envies…">${list.map(ideaHTML).join('')}</div>
     </section>`;
 }
@@ -1470,7 +1477,7 @@ function viewATrier() {
       <div class="grid2">
         <button class="big light" type="button" data-a="sort" data-to="Tâche" data-id="${i.id}">Tâche</button>
         <button class="big" type="button" data-a="sort" data-to="Projet" data-id="${i.id}">Projet</button>
-        <button class="big" type="button" data-a="sort" data-to="Idée" data-id="${i.id}">Idée</button>
+        <button class="big" type="button" data-a="sort" data-to="Idée business" data-id="${i.id}">Idée business</button>
         <button class="big" type="button" data-a="sort" data-to="Habitude" data-id="${i.id}">Habitude</button>
         <button class="big full" type="button" data-a="sort" data-to="Agenda" data-id="${i.id}">Agenda (choisir date et heure)</button>
       </div>
@@ -1483,7 +1490,7 @@ function viewATrier() {
     ${banner()}
     <form class="inbox-input" id="inbox-form" autocomplete="off">
       <label class="sr" for="inbox-text">Note en vrac</label>
-      <input id="inbox-text" data-keep="inbox" type="text" placeholder="Note en vrac…" enterkeyhint="done" maxlength="500">
+      <input id="inbox-text" data-keep="inbox" type="text" placeholder="Note rapide…" enterkeyhint="done" maxlength="500">
       <button type="submit" aria-label="Ajouter à trier">${ICON.plusSm}</button>
     </form>
     ${cards ? `<div class="sortlist" data-sort="inbox" data-family="inbox">${cards}</div>` : `<div class="empty" style="padding:36px 16px"><b style="display:block;font-size:18px;color:var(--text);margin-bottom:6px">Tout est rangé</b>Boîte vide, tête légère.</div>`}
@@ -1496,7 +1503,7 @@ function taskChips() {
   const v = S.view;
   const chip = (k, label, n) => `<button class="chip" type="button" data-a="tab" data-v="${k}" aria-pressed="${v === k}">${label}${n ? `<small aria-label="${n} à voir">${n}</small>` : ''}</button>`;
   return `<div class="chips" role="group" aria-label="Filtrer les tâches">
-    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('atrier', 'À trier', inboxCount())}
+    ${chip('taches', 'Aujourd’hui')}${chip('semaine', '<span class="hide-xs">Cette semaine</span><span class="show-xs">Semaine</span>')}${chip('plustard', 'Plus tard')}${chip('toutes', 'Toutes')}${chip('relances', 'Relances', relData().nb)}${chip('atrier', 'Notes rapides', inboxCount())}
   </div>`;
 }
 function tasksHeader(sub, extra = '') {
@@ -1697,10 +1704,10 @@ function defaultsForAdd(extra = {}) {
   if (v === 'plustard') base.day = S.selDay || t;
   if (v === 'projets') Object.assign(base, { type: 'Projet', day: '' });
   if (v === 'projet' && byId(S.projId)) Object.assign(base, { parent: S.projId, domain: byId(S.projId).domain || '', day: '' });
-  if (v === 'idees') Object.assign(base, { type: 'Idée', day: '' });
+  if (v === 'idees') Object.assign(base, { type: 'Idée business', day: '' });
   if (v === 'atrier') Object.assign(base, { type: 'À trier', day: '' });
   if (extra.date) base.day = extra.date;
-  if (extra.type) { base.type = extra.type; if (['Idée', 'À trier', 'Objectif', 'Projet'].includes(extra.type)) base.day = ''; }
+  if (extra.type) { base.type = extra.type; if (['Idée', 'Idée business', 'À trier', 'Objectif', 'Projet'].includes(extra.type)) base.day = ''; }
   return base;
 }
 
@@ -1725,7 +1732,7 @@ function formSheetHTML() {
   const f = sh.form;
   const it = sh.id ? byId(sh.id) : null;
   const t = todayKey();
-  const pills = (list, key, cur) => list.map((v) => `<button class="pill" type="button" data-a="fset" data-k="${key}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(v)}</button>`).join('');
+  const pills = (list, key, cur) => list.map((v) => `<button class="pill" type="button" data-a="fset" data-k="${key}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(TYPE_LABEL[v] || v)}</button>`).join('');
   // rattachement : une tâche va dans un projet ou un objectif ; un projet ou une habitude dans un objectif
   const parentPool = S.items.filter((p) => (p.type === 'Objectif' || (p.type === 'Projet' && !['Projet', 'Habitude', 'Objectif'].includes(f.type))) && (active(p) || p.id === f.parent) && p.id !== (S.sheet && S.sheet.id))
     .sort((a, b) => (a.type === b.type ? 0 : a.type === 'Objectif' ? -1 : 1) || a.title.localeCompare(b.title, 'fr'));
@@ -1896,7 +1903,7 @@ async function submitForm() {
     try {
       await create(input);
       closeSheet();
-      toast(f.type === 'À trier' ? 'Ajouté à trier' : 'Ajouté');
+      toast(f.type === 'À trier' ? 'Note rapide ajoutée' : 'Ajouté');
     } catch (e) {
       if (btn) btn.disabled = false;
       if (e.message !== 'login') toast('Pas enregistré : ' + e.message, { err: true });
@@ -2234,7 +2241,7 @@ function dropChanges(p) {
       add(it.id, { case: n });
       text = n ? 'Rangée en case ' + n + ' · ' + CASES[n - 1].label : 'Retirée des cases';
     } else if (kind === 'ideas') {
-      if (it.type !== 'Idée') add(it.id, { type: 'Idée' });
+      if (!isIdea(it)) add(it.id, { type: 'Idée business' });
       text = 'Rangée dans ta boîte à idées';
     }
   }
@@ -2612,7 +2619,7 @@ document.addEventListener('submit', async (e) => {
     const title = input.value.trim();
     if (!title) return;
     input.value = '';
-    try { await create({ title, type: 'À trier' }); toast('Ajouté à trier'); } catch (er) { input.value = title; if (er.message !== 'login') toast('Pas enregistré : ' + er.message, { err: true }); }
+    try { await create({ title, type: 'À trier' }); toast('Note rapide ajoutée'); } catch (er) { input.value = title; if (er.message !== 'login') toast('Pas enregistré : ' + er.message, { err: true }); }
     return;
   }
   if (form.id === 'proj-add-form') {
