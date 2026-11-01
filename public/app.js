@@ -1,6 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
-import { startVoice } from './voix.js?v=75';
+import { startVoice } from './voix.js?v=76';
 
 /* =========================================================
    1. Réglages et petites aides
@@ -1887,7 +1887,8 @@ function settingsSheetHTML() {
         <button class="pill" type="button" data-a="vxdebit" data-v="accelere" aria-pressed="${vxPref('qg_vx_debit', 'accelere') === 'accelere'}">Accélérée</button>
         <button class="pill" type="button" data-a="vxdebit" data-v="naturel" aria-pressed="${vxPref('qg_vx_debit', 'accelere') === 'naturel'}">Rapide naturelle</button>
       </div>
-      <p class="note">Change, puis appuie sur le gros micro pour écouter.</p>
+      <label class="vol-row" for="vx-vol"><span>Volume</span><input id="vx-vol" type="range" min="0" max="100" step="5" value="${vxPref('qg_vx_vol', '100')}"><b id="vx-vol-n">${vxPref('qg_vx_vol', '100')} %</b></label>
+      <p class="note">Change, puis appuie sur le gros micro pour écouter. Le volume change aussi pendant que la voix parle.</p>
     </div>
     <button class="link-btn" type="button" data-a="logout">Se déconnecter</button>
   </section>`;
@@ -2626,6 +2627,13 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'vx-vol') {
+    const v = e.target.value;
+    try { localStorage.setItem('qg_vx_vol', v); } catch { /* rien */ }
+    const n = document.getElementById('vx-vol-n'); if (n) n.textContent = v + ' %';
+    if (window.qgVxVolume) window.qgVxVolume(Number(v));
+    return;
+  }
   const k = e.target.dataset && e.target.dataset.f;
   if (!k || !S.sheet || !S.sheet.form) return;
   S.sheet.form[k] = e.target.value;

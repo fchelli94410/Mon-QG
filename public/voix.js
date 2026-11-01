@@ -159,6 +159,8 @@ function stopPlayback() {
   S.etire.reset();
 }
 
+const vxVolume = () => { const v = Number(pref('qg_vx_vol', '100')); return Math.max(0, Math.min(100, isNaN(v) ? 100 : v)) / 100; };
+window.qgVxVolume = (v) => { if (S && S.gain) S.gain.gain.value = v / 100; };
 function play(buf) {
   const pcm = new Int16Array(buf);
   const f = new Float32Array(pcm.length);
@@ -173,7 +175,10 @@ function playF(f) {
   ab.getChannelData(0).set(f);
   const src = ctx.createBufferSource();
   src.buffer = ab;
-  src.connect(ctx.destination);
+  // volume choisi dans Réglages (0 à 100 %) : sur iPhone, les boutons ne descendent pas sous un certain niveau quand le micro est ouvert
+  if (!S.gain) { S.gain = ctx.createGain(); S.gain.connect(ctx.destination); }
+  S.gain.gain.value = vxVolume();
+  src.connect(S.gain);
   const at = Math.max(ctx.currentTime + 0.03, S.playAt || 0);
   src.start(at);
   S.playAt = at + ab.duration;

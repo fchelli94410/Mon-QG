@@ -1064,3 +1064,7 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .idea-grp-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line, #ddd); background: var(--card, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .idea-grp-h small { color: var(--muted, #888); font-weight: 600; }
 .idea-grp-h span[aria-hidden] { margin-left: auto; font-size: 18px; opacity: .6; }
+.vol-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.vol-row span { font-weight: 600; }
+.vol-row input { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
+.vol-row b { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
