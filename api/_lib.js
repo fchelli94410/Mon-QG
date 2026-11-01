@@ -21,11 +21,13 @@ export const P = {
   duration: 'Durée (min)', // durée estimée en minutes
   case: 'Case', // case du jour (1 à 4) dans le bloc « Ta journée »
   faitLe: 'Fait le', // habitudes : dernier jour où elle a été faite
-  frequence: 'Fréquence' // habitudes : Chaque jour / Chaque semaine
+  frequence: 'Fréquence', // habitudes : Chaque jour / Chaque semaine
+  jours: 'Jours' // habitudes : jours prévus (Lun … Dim), vide = tous les jours
 };
 
 export const TYPES = ['Tâche', 'À trier', 'Agenda', 'Projet', 'Idée business', 'Idée', 'Objectif', 'Habitude'];
 export const FREQUENCES = ['Chaque jour', 'Chaque semaine'];
+export const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 export const DOMAINS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 export const PROJ_STATES = ['À lancer', 'En cours', 'En attente'];
 // Cases du jour : le chiffre en tête sert de numéro (1 à 4).
@@ -164,6 +166,7 @@ export function toItem(page) {
     case: caseNum(p[P.case] && p[P.case].select && p[P.case].select.name),
     faitLe: (p[P.faitLe] && p[P.faitLe].date && p[P.faitLe].date.start) || null,
     frequence: (p[P.frequence] && p[P.frequence].select && p[P.frequence].select.name) || '',
+    jours: ((p[P.jours] && p[P.jours].multi_select) || []).map((o) => o.name),
     created: page.created_time,
     edited: page.last_edited_time
   };
@@ -220,6 +223,11 @@ export function toProperties(input) {
     if (input.frequence && !FREQUENCES.includes(input.frequence)) throw Object.assign(new Error('Fréquence inconnue.'), { status: 400 });
     props[P.frequence] = { select: input.frequence ? { name: input.frequence } : null };
   }
+  if ('jours' in input) {
+    const j = Array.isArray(input.jours) ? input.jours : [];
+    if (j.some((x) => !JOURS.includes(x))) throw Object.assign(new Error('Jour inconnu.'), { status: 400 });
+    props[P.jours] = { multi_select: j.map((name) => ({ name })) };
+  }
   if ('case' in input) {
     const n = input.case;
     if (n !== null && !CASES[n - 1]) throw Object.assign(new Error('Case inconnue.'), { status: 400 });
@@ -229,7 +237,7 @@ export function toProperties(input) {
 }
 
 // ---------- Modifier une fiche (avec contrôle : uniquement la base du QG) ----------
-export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence'];
+export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence', 'jours'];
 const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
 
 export async function patchItem(id, body) {

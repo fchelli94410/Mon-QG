@@ -1035,3 +1035,18 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .quick-pick:first-child { border-color: var(--accent); }
 .quick-pick small { opacity: .65; }
 @media (min-width: 1000px) { .qadd-btn, .tasks-add { display: none; } }
+
+/* Écran Habitudes */
+.hab-help { margin: 0 0 12px; opacity: .7; font-size: 14px; }
+.habp-list { display: grid; gap: 10px; }
+.habp { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); border: 1px solid var(--line, #ddd); }
+.habp-chk { width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.habp-chk i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid #7c6bd6; color: #fff; }
+.habp-chk i svg { width: 16px; height: 16px; }
+.habp.on .habp-chk i { background: #7c6bd6; }
+.habp-t { all: unset; cursor: pointer; display: grid; gap: 2px; }
+.habp-t small { opacity: .65; }
+.habp-days { grid-column: 1 / -1; display: flex; gap: 6px; }
+.habp-days button { flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--line, #ddd); background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.habp-days button[aria-pressed="true"] { background: #7c6bd6; border-color: #7c6bd6; color: #fff; }
+.hab-add { margin-top: 12px; }

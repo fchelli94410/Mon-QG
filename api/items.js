@@ -55,6 +55,7 @@ export default async function handler(req, res) {
         ...(body.case ? { case: body.case } : {}),
         ...(body.duration ? { duration: body.duration } : {}),
         ...(body.frequence ? { frequence: body.frequence } : {}),
+        ...(Array.isArray(body.jours) && body.jours.length ? { jours: body.jours } : {}),
         ...(typeof body.order === 'number' ? { order: body.order } : {})
       };
       const created = await notion('pages', 'POST', {

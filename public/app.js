@@ -626,14 +626,26 @@ function habitDone(h) {
   const t = todayKey();
   return h.frequence === 'Chaque semaine' ? h.faitLe >= weekStart(t) : h.faitLe === t;
 }
-function habitsHTML() {
+const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const jourOf = (k) => JOURS[(parseKey(k).getDay() + 6) % 7];
+// Prévue ce jour-là ? (aucun jour choisi = tous les jours)
+const habitOn = (h, k) => !(h.jours && h.jours.length) || h.jours.includes(jourOf(k));
+function habitsPageHTML() {
+  const t = todayKey();
   const list = habits().sort((a, b) => (itemTime(a) || '99').localeCompare(itemTime(b) || '99') || a.title.localeCompare(b.title, 'fr'));
-  if (!list.length) return '';
-  const done = list.filter(habitDone).length;
-  return `<section class="block habits" aria-labelledby="hab-title">
-    <div class="block-h"><h2 id="hab-title">Mes habitudes</h2><span class="block-sub">${done} sur ${list.length}</span></div>
-    <div class="hab-list">${list.map((h) => { const d = habitDone(h); return `<button class="hab ${d ? 'on' : ''}" type="button" data-a="habit" data-id="${h.id}" aria-pressed="${d}"><i aria-hidden="true">${d ? ICON.check : ''}</i><span>${esc(h.title)}</span>${h.frequence === 'Chaque semaine' ? '<small>semaine</small>' : itemTime(h) ? `<small>${itemTime(h)}</small>` : ''}</button>`; }).join('')}</div>
-  </section>`;
+  if (!list.length) return '<div class="empty-card">Aucune habitude. Ajoute-en une avec « + Habitude ».</div>';
+  return `<p class="hab-help">Touche le rond quand c’est fait aujourd’hui. Touche les jours pour choisir quand elle revient : elle s’affiche ces jours-là dans « Ma journée » si elle a une heure.</p>
+  <div class="habp-list">${list.map((h) => {
+    const d = habitDone(h);
+    const on = habitOn(h, t);
+    const days = h.jours && h.jours.length ? h.jours : JOURS;
+    return `<article class="habp ${d ? 'on' : ''}">
+      <button class="habp-chk" type="button" data-a="habit" data-id="${h.id}" aria-pressed="${d}" aria-label="${d ? 'Décocher' : 'Fait aujourd’hui'} : ${esc(h.title)}"><i aria-hidden="true">${d ? ICON.check : ''}</i></button>
+      <button class="habp-t" type="button" data-a="edit" data-id="${h.id}"><strong>${esc(h.title)}</strong><small>${itemTime(h) ? `à ${itemTime(h).replace(':00', ' h').replace(':', ' h ')}` : 'sans heure'}${on ? '' : ' · pas prévue aujourd’hui'}</small></button>
+      <div class="habp-days" role="group" aria-label="Jours de ${esc(h.title)}">${JOURS.map((j) => `<button type="button" data-a="habday" data-id="${h.id}" data-d="${j}" aria-pressed="${days.includes(j)}">${j[0]}</button>`).join('')}</div>
+    </article>`;
+  }).join('')}</div>
+  <button class="btn-soft hab-add" type="button" data-a="add" data-type="Habitude">+ Habitude</button>`;
 }
 // « Ma journée heure par heure » : rendez-vous (fixes) + tâches calées sur un créneau (taille = durée).
 // Les créneaux libres se touchent pour y placer une tâche ; « Remplir » cale tout seul les tâches
@@ -651,7 +663,7 @@ function tlData(D) {
   const timed = (i) => itemDay(i) === t && isDateTime(i.date.start);
   const blocks = [];
   S.items.filter((i) => i.type === 'Agenda' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'rdv', a, b: a + (durOf(i) || 60) }); });
-  habits().filter((h) => h.frequence !== 'Chaque semaine' && h.date && isDateTime(h.date.start)).forEach((h) => { const a = minOfDay(h.date.start); blocks.push({ it: h, kind: 'habit', a, b: a + (durOf(h) || 60) }); });
+  habits().filter((h) => h.frequence !== 'Chaque semaine' && habitOn(h, t) && h.date && isDateTime(h.date.start)).forEach((h) => { const a = minOfDay(h.date.start); blocks.push({ it: h, kind: 'habit', a, b: a + (durOf(h) || 60) }); });
   S.items.filter((i) => i.type === 'Tâche' && active(i) && timed(i)).forEach((i) => { const a = minOfDay(i.date.start); blocks.push({ it: i, kind: 'task', a, b: a + (durOf(i) || TL_DEF) }); });
   blocks.sort((x, y) => x.a - y.a || y.b - x.b);
   // deux colonnes quand deux blocs se chevauchent
@@ -1046,7 +1058,6 @@ function viewJour() {
       </div>
       <div class="home-b">
         <div class="o2">${tilesHTML()}</div>
-        <div class="o3">${habitsHTML()}</div>
         <div class="o4">${timelineHTML(D)}</div>
       </div>
     </div>
@@ -1066,6 +1077,7 @@ function plusTiles() {
     { k: 'mails', ic: ICON.mail, t: 'Mails', sub: mails ? `${mails} à valider` : 'rien à valider', warn: mails > 0 },
     { k: 'objectif', ic: ICON.flag, t: 'Objectif', sub: o.titre ? `étape ${Number(o.etape) || 1} sur ${(Array.isArray(o.etapes) && o.etapes.length) || 4}` : 'aucun en cours' },
     { k: 'activite', ic: ICON.sync, t: 'Activité du jour', sub: acts ? `${acts} aujourd’hui` : 'rien encore' },
+    { k: 'habitudes', ic: TL_ICON.habit, t: 'Habitudes', sub: (() => { const t = todayKey(); const l = habits().filter((h) => habitOn(h, t)); return l.length ? `${l.filter(habitDone).length} sur ${l.length} aujourd’hui` : 'aucune aujourd’hui'; })() },
     { k: 'auto', ic: ICON.gear, t: 'Tâches automatiques', sub: ko ? `${ko} a raté` : rout.length ? 'tout va bien' : 'aucune', warn: ko > 0 }
   ];
 }
@@ -1074,7 +1086,7 @@ function viewPlus() {
   const T = plusTiles().find((x) => x.k === sub);
   if (T) {
     const body = sub === 'mails' ? mailsHTML() : sub === 'objectif' ? (goalHTML() || '<div class="empty-card">Aucun objectif en cours. Dis au gros micro « nouvel objectif » pour en lancer un.</div>')
-      : sub === 'activite' ? activityHTML(true) : routinesHTML(true);
+      : sub === 'activite' ? activityHTML(true) : sub === 'habitudes' ? habitsPageHTML() : routinesHTML(true);
     return `<main class="screen home plus">
       <header class="home-h"><div class="hdr-txt"><button class="plus-back" type="button" data-a="plussub" data-v="">${ICON.back} Plus</button><h1>${esc(T.t)}</h1></div><div class="home-side">${settingsBtn()}</div></header>
       <div class="plus-one">${body}</div>
@@ -1676,7 +1688,7 @@ function formFromItem(it) {
   const day = itemDay(it);
   return {
     title: it.title, type: it.type || 'Tâche', domain: it.domain || '',
-    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null, case: it.case || null, frequence: it.frequence || 'Chaque jour'
+    day: day || '', time: itemTime(it), parent: it.parent || (projectOf(it) || {}).id || '', projState: it.projState || 'À lancer', duration: it.duration || null, case: it.case || null, frequence: it.frequence || 'Chaque jour', jours: [...(it.jours || [])]
   };
 }
 function defaultsForAdd(extra = {}) {
@@ -1741,7 +1753,7 @@ function formSheetHTML() {
     ${f.type === 'Agenda' && S.sheet && S.sheet.kind === 'add' ? `<div class="field"><label for="f-invite">Inviter (facultatif)</label><input id="f-invite" type="text" inputmode="email" autocomplete="email" data-f="invite" value="${esc(f.invite || '')}" placeholder="adresse e-mail, une virgule entre chaque"></div>` : ''}
     ${f.type === 'Tâche' ? `<div class="field"><span>Case du jour</span><div class="pills">${CASES.map((c) => `<button class="pill" type="button" data-a="fset" data-k="case" data-v="${c.n}" aria-pressed="${f.case === c.n}">${c.n} · ${esc(c.label)}</button>`).join('')}<button class="pill" type="button" data-a="fset" data-k="case" data-v="" aria-pressed="${!f.case}">Aucune</button></div></div>` : ''}
     ${f.type === 'Projet' ? `<div class="field"><span>État du projet</span><div class="pills">${pills(['À lancer', 'En cours', 'En attente'], 'projState', f.projState)}</div></div>` : ''}
-    ${f.type === 'Habitude' ? `<div class="field"><span>Fréquence</span><div class="pills">${pills(['Chaque jour', 'Chaque semaine'], 'frequence', f.frequence || 'Chaque jour')}</div></div>` : ''}
+    ${f.type === 'Habitude' ? `<div class="field"><span>Jours (aucun = tous les jours)</span><div class="pills">${JOURS.map((j) => `<button class="pill" type="button" data-a="fjour" data-v="${j}" aria-pressed="${(f.jours || []).includes(j)}">${j}</button>`).join('')}</div></div>` : ''}
     <div class="field"><label for="f-parent">${['Projet', 'Habitude', 'Objectif'].includes(f.type) ? 'Objectif' : 'Projet ou objectif'}</label><select id="f-parent" data-f="parent"><option value="">Aucun</option>${projOptions}</select></div>
     <button class="primary" type="submit">${sh.kind === 'add' ? 'Ajouter' : 'Enregistrer'}</button>
     ${it ? `<div class="secondary-row">
@@ -1878,7 +1890,7 @@ async function submitForm() {
   if (sh.kind === 'add') {
     const input = { title, type: f.type, domain: f.domain || undefined, date: date || undefined };
     if (f.type === 'Projet') input.projState = f.projState;
-    if (f.type === 'Habitude') input.frequence = f.frequence || 'Chaque jour';
+    if (f.type === 'Habitude') { input.frequence = 'Chaque jour'; if ((f.jours || []).length) input.jours = f.jours; }
     if (f.parent) input.parent = f.parent;
     if (f.duration) input.duration = f.duration;
     if (f.type === 'Tâche' && f.case) input.case = f.case;
@@ -1911,7 +1923,7 @@ async function submitForm() {
   }
   if (f.type === 'Projet' && f.projState !== o.projState) patch.projState = f.projState;
   if (f.parent !== o.parent) patch.parent = f.parent || null;
-  if (f.type === 'Habitude' && f.frequence !== o.frequence) patch.frequence = f.frequence;
+  if (f.type === 'Habitude' && (f.jours || []).join() !== (o.jours || []).join()) patch.jours = f.jours || [];
   if (f.duration !== o.duration) patch.duration = f.duration || null;
   if (f.case !== o.case) patch.case = f.case || null;
   if (!Object.keys(patch).length) { closeSheet(); return; }
@@ -2507,6 +2519,25 @@ document.addEventListener('click', (e) => {
       document.getElementById('toast-root').innerHTML = '';
       S.undo = null;
       if (fn) Promise.resolve(fn()).catch((e) => { if (e && e.message !== 'login') toast('Annulation pas enregistrée : ' + e.message, { err: true }); });
+      break;
+    }
+    case 'fjour': {
+      const f = S.sheet && S.sheet.form;
+      if (!f) return;
+      const v = el.dataset.v;
+      f.jours = (f.jours || []).includes(v) ? f.jours.filter((x) => x !== v) : JOURS.filter((x) => x === v || (f.jours || []).includes(x));
+      renderSheet();
+      break;
+    }
+    case 'habday': {
+      const h = byId(id);
+      if (!h) break;
+      const cur = h.jours && h.jours.length ? h.jours : JOURS;
+      const v = el.dataset.d;
+      let next = cur.includes(v) ? cur.filter((x) => x !== v) : JOURS.filter((x) => x === v || cur.includes(x));
+      if (!next.length) { toast('Garde au moins un jour', { err: true }); break; }
+      if (next.length === 7) next = [];
+      update(id, { jours: next }).catch(() => {});
       break;
     }
     case 'fset': {
