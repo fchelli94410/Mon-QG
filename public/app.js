@@ -698,11 +698,57 @@ function timelineHTML(D) {
     </li>`);
   });
   free.forEach(gap);
+  const st = tlStyle();
+  const body = st === 2 ? tlBar(T) : st === 3 ? tlNow(T) : (rows.length ? `<ul class="fl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>');
   return `<section class="block tl" aria-labelledby="tl-title">
     <div class="block-h"><h2 id="tl-title">${T.tomorrow ? 'Demain' : 'Ma journée'}</h2>${T.loose.length && T.free.length ? `<button class="btn-soft" type="button" data-a="fillday">Remplir ${T.tomorrow ? 'demain' : 'ma journée'}</button>` : ''}</div>
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
-    ${rows.length ? `<ul class="fl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>'}
+    ${body}
+    <div class="tl-style" role="group" aria-label="Style de l’agenda"><span>Style</span>${[1, 2, 3].map((n) => `<button type="button" data-a="tlstyle" data-n="${n}" aria-pressed="${st === n}">${n}</button>`).join('')}</div>
   </section>`;
+}
+// Style de l'agenda choisi (1 fil, 2 barre, 3 maintenant / ensuite), gardé sur l'appareil.
+function tlStyle() { try { return Number(localStorage.getItem('qg_tlstyle')) || 1; } catch { return 1; } }
+const tlColor = (b) => (b.kind === 'rdv' ? 'rdv' : 'k' + (b.it.case || 0));
+const tlLine = (b, T) => `<li class="tl-li ${tlColor(b)}"><i aria-hidden="true"></i><button type="button" data-a="edit" data-id="${b.it.id}"><b>${hhmm(b.a)}</b><span>${esc(b.it.title)}</span><em>${fmtDuration(b.b - b.a)}</em></button>${b.kind === 'task' ? `<button class="tl-x" type="button" data-a="unslot" data-id="${b.it.id}" aria-label="Retirer de l’horaire : ${esc(b.it.title)}">×</button>` : ''}</li>`;
+const tlFreeLine = (f, T) => `<li class="tl-li libre"><i aria-hidden="true"></i><button type="button" data-a="slot" data-m="${f.a}" data-end="${f.b}"><b>${hhmm(f.a)}</b><span>${fmtDuration(f.b - f.a)} libre${T.loose.length ? ' · <u>placer une tâche</u>' : ''}</span></button></li>`;
+function tlMerged(T) {
+  const out = [];
+  const free = [...T.free];
+  [...T.blocks].sort((x, y) => x.a - y.a).forEach((b) => { while (free.length && free[0].a <= b.a) out.push({ f: free.shift() }); out.push({ b }); });
+  free.forEach((f) => out.push({ f }));
+  return out;
+}
+// Style 2 : la barre de la journée (8 h → 20 h) + la liste.
+function tlBar(T) {
+  const span = (T.endH - T.startH) * 60;
+  const pc = (m) => ((m - T.startH * 60) / span) * 100;
+  const segs = T.blocks.map((b) => `<i class="${tlColor(b)}" style="left:${pc(b.a)}%;width:${Math.max(1.5, pc(b.b) - pc(b.a))}%"></i>`).join('');
+  const nowM = T.nowMin >= T.startH * 60 && T.nowMin <= T.endH * 60 ? `<s style="left:${pc(T.nowMin)}%"></s>` : '';
+  const ticks = [];
+  for (let k = T.startH; k <= T.endH; k += 4) ticks.push(`<span style="left:${pc(k * 60)}%">${k} h</span>`);
+  const items = tlMerged(T).map((x) => (x.b ? tlLine(x.b, T) : tlFreeLine(x.f, T))).join('');
+  return `<div class="tlb" aria-hidden="true">${segs}${nowM}</div><div class="tlb-ticks">${ticks.join('')}</div>
+    ${items ? `<ul class="tl-ul">${items}</ul>` : '<p class="empty-line">Rien de prévu</p>'}`;
+}
+// Style 3 : ce que tu fais maintenant (gros), puis ce qui vient ensuite.
+function tlNow(T) {
+  const all = tlMerged(T);
+  const cur = T.blocks.find((b) => T.nowMin >= b.a && T.nowMin < b.b);
+  const curFree = !cur && T.free.find((f) => T.nowMin >= f.a - 15 && T.nowMin < f.b);
+  let card;
+  if (cur) {
+    const pct = Math.round(((T.nowMin - cur.a) / (cur.b - cur.a)) * 100);
+    card = `<button class="tln ${tlColor(cur)}" type="button" data-a="edit" data-id="${cur.it.id}"><small>Maintenant · encore ${fmtDuration(cur.b - T.nowMin)}</small><strong>${esc(cur.it.title)}</strong><span class="tln-bar"><i style="width:${pct}%"></i></span></button>`;
+  } else if (curFree) {
+    card = `<button class="tln libre" type="button" data-a="slot" data-m="${Math.max(curFree.a, T.nowMin < 0 ? curFree.a : Math.ceil(T.nowMin / 15) * 15)}" data-end="${curFree.b}"><small>Maintenant</small><strong>Temps libre jusqu’à ${hhmm(curFree.b)}</strong><span class="tln-sub">${T.loose.length ? 'Touche pour placer une tâche' : 'Profite'}</span></button>`;
+  } else {
+    const nx = T.blocks.find((b) => b.a >= T.nowMin);
+    card = nx ? `<button class="tln ${tlColor(nx)}" type="button" data-a="edit" data-id="${nx.it.id}"><small>${T.nowMin < 0 ? 'Pour commencer' : `Dans ${fmtDuration(nx.a - T.nowMin)}`} · ${hhmm(nx.a)}</small><strong>${esc(nx.it.title)}</strong></button>` : '<p class="empty-line">Rien de prévu</p>';
+  }
+  const shownId = cur ? cur.it.id : null;
+  const next = all.filter((x) => (x.b ? x.b.it.id !== shownId && x.b.b > Math.max(T.nowMin, 0) : x.f !== curFree)).slice(0, 4);
+  return `${card}${next.length ? `<p class="tln-h">Ensuite</p><ul class="tl-ul">${next.map((x) => (x.b ? tlLine(x.b, T) : tlFreeLine(x.f, T))).join('')}</ul>` : ''}`;
 }
 
 // Cale une tâche à une heure du jour (minutes depuis minuit).
@@ -2248,6 +2294,7 @@ document.addEventListener('click', (e) => {
     case 'slotto': { const it = byId(id); closeSheet(); if (it) update(id, slotPatch(it, Number(el.dataset.m))).then(() => toast('Calé à ' + hhmm(Number(el.dataset.m)))).catch(() => {}); break; }
     case 'unslot': update(id, { date: { start: tlDay(), end: null } }).then(() => toast('Retiré de l’horaire')).catch(() => {}); break;
     case 'fillday': fillDay(); break;
+    case 'tlstyle': try { localStorage.setItem('qg_tlstyle', el.dataset.n); } catch { /* rien */ } render(); break;
     case 'planto': closeSheet(); update(id, { date: { start: el.dataset.day, end: null } }).then(() => toast('Planifié le ' + fmtShort(el.dataset.day))).catch(() => {}); break;
     case 'planpick': {
       const v = (document.getElementById('plan-date') || {}).value;
