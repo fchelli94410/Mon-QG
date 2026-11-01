@@ -774,9 +774,10 @@ function whenText(ms) {
 function routinesHTML() {
   const list = routineList();
   const label = { ok: 'A marché', ko: 'A raté', late: 'En retard' };
+  const shown = S.allRoutines ? list : list.slice(0, 3);
   return `<section class="block" aria-labelledby="rout-title">
-    <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2><span class="block-sub">Les tâches planifiées de Claude</span></div>
-    ${list.length ? `<ul class="routs">${list.map((x) => `<li class="rout ${x.state}">
+    <div class="block-h"><h2 id="rout-title">Mes tâches automatiques</h2>${list.length > 3 ? `<button class="btn-soft" type="button" data-a="allrout">${S.allRoutines ? 'Voir moins' : `Tout voir (${list.length})`}</button>` : '<span class="block-sub">Les tâches planifiées de Claude</span>'}</div>
+    ${list.length ? `<ul class="routs">${shown.map((x) => `<li class="rout ${x.state}">
       <i aria-hidden="true"></i>
       <div class="rout-txt"><strong>${esc(x.name)}</strong><span>${isNaN(x.last) && x.state !== 'late' ? 'Pas encore lancée' : `${esc(label[x.state])} · ${esc(whenText(x.last) || '—')}${x.v.resume ? ` · ${esc(x.v.resume)}` : ''}`}</span>${!isNaN(x.next) ? `<small>Prochain passage : ${esc(whenText(x.next))}</small>` : ''}</div>
       <button class="btn-soft" type="button" data-a="hideroutine" data-name="${esc(x.name)}" data-id="${esc(x.v.rowId || '')}" data-ok="${x.v.ok === false ? '0' : '1'}">Retirer</button>
@@ -1987,6 +1988,7 @@ document.addEventListener('click', (e) => {
     case 'write': stopReading(); openWrite(''); break;
     case 'readbrief': readBrief(); break;
     case 'allact': S.allActivity = !S.allActivity; render(); break;
+    case 'allrout': S.allRoutines = !S.allRoutines; render(); break;
     case 'relaction': {
       // la relance disparaît tout de suite ; Notion suit ; « Annuler » remet les valeurs d'avant
       const act = el.dataset.act;
