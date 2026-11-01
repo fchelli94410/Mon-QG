@@ -703,6 +703,7 @@ function timelineHTML(D) {
   const body = st === 2 ? tlBar(T) : st === 3 ? tlNow(T) : (rows.length ? `<ul class="fl" data-sort="tl" data-family="tl">${rows.join('')}</ul>` : '<p class="empty-line">Rien de prévu</p>');
   return `<section class="block tl" aria-labelledby="tl-title">
     <div class="block-h"><h2 id="tl-title">${T.tomorrow ? 'Demain' : 'Ma journée'}</h2>${T.loose.length && T.free.length ? `<button class="btn-soft" type="button" data-a="fillday">Remplir ${T.tomorrow ? 'demain' : 'ma journée'}</button>` : ''}</div>
+    ${!T.tomorrow && D.total ? (() => { const pct = Math.round((D.done / D.total) * 100); return `<div class="tl-prog"><div class="pbar-lg" role="progressbar" aria-label="Avancement de la journée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i data-pct="${pct}" style="width:${pct}%"></i></div><span>${D.done} sur ${D.total} tâche${D.total > 1 ? 's' : ''} · ${pct} %</span></div>`; })() : ''}
     <p class="jr-sub ${over ? 'tl-over' : ''}">${esc(sub)}</p>
     ${body}
     <div class="tl-style" role="group" aria-label="Style de l’agenda"><span>Style</span>${[1, 2, 3].map((n) => `<button type="button" data-a="tlstyle" data-n="${n}" aria-pressed="${st === n}">${n}</button>`).join('')}</div>
@@ -1031,7 +1032,6 @@ function viewPlus() {
     <header class="home-h"><div class="hdr-txt"><span class="eyebrow">Mon QG</span><h1>Plus</h1></div><div class="home-side">${settingsBtn()}</div></header>
     <div class="home-grid">
       <div class="home-a">
-        <div class="o1">${journeeHTML(D, '')}</div>
         <div class="o2">${mailsHTML()}</div>
         <div class="o3">${relancesHTML()}</div>
       </div>
