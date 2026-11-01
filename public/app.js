@@ -1,6 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
-import { startVoice } from './voix.js?v=72';
+import { startVoice } from './voix.js?v=73';
 
 /* =========================================================
    1. Réglages et petites aides
@@ -1131,8 +1131,17 @@ function briefText() {
   out.push('Bonne journée !');
   return out.join(' ');
 }
+// « Lis-moi mon brief » : la même voix que le gros micro lit le brief (on peut l'interrompre et poser une question).
+// Si la voix ne démarre pas, repli sur la voix de l'appareil.
 function readBrief() {
   if (S.reading) { stopReading(); return; }
+  startVoice({
+    debut: 'Lis-moi mon brief, à voix haute, tel quel, sans rien ajouter avant, puis demande-moi en une phrase si j’ai une question : ' + briefText(),
+    onFail: (why) => { if (why === 'micro') toast('Autorise le micro pour Mon QG, puis réessaie.'); else readBriefDevice(); },
+    onChange: () => { load(true); loadHome(); }
+  });
+}
+function readBriefDevice() {
   if (!('speechSynthesis' in window)) { toast('La lecture à voix haute ne marche pas dans ce navigateur', { err: true }); return; }
   const u = new SpeechSynthesisUtterance(briefText());
   u.lang = 'fr-FR';

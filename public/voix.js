@@ -340,7 +340,8 @@ function onMessage(raw) {
     // démarrage avec une demande toute prête (ex. bouton « Faire mon bilan »)
     if (S.debut && S.ws && S.ws.readyState === 1) {
       S.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: S.debut }] }], turnComplete: true } }));
-      addLine('moi', S.debut); S.debut = '';
+      if (!/^Lis-moi mon brief/.test(S.debut)) addLine('moi', S.debut);
+      S.debut = '';
     }
     return;
   }
