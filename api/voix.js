@@ -3,7 +3,6 @@
 // POST {action:'outil', name, args} -> exécute une action Mon QG (mêmes actions que le connecteur Claude).
 // POST {action:'memoriser', lignes}  -> résumé de la conversation écrit dans le Journal (mémoire de la voix).
 // Protégé par le mot de passe de l'appli. La clé Google (GEMINI_API_KEY) ne quitte jamais le serveur.
-import crypto from 'node:crypto';
 import { guard, send, readBody, notionErrorMessage, notion, withRetry } from './_lib.js';
 import { TOOLS, parisDate } from './mcp.js';
 import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, searchMails, readMail, getDraftToken, createDraft, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
@@ -145,35 +144,6 @@ async function docTool(req, name, a) {
   return { result: r };
 }
 
-// ---------- Pont vers Claude (Claude Code sur le PC de Franck, avec son abonnement) ----------
-// Le programme « pont » du PC (dossier MonQG-Pont) ouvre un tunnel Cloudflare et inscrit son adresse
-// dans une page Notion technique ; la voix lui envoie les vraies questions, Claude répond, la voix lit.
-const PONT_PAGE = (process.env.NOTION_PONT_PAGE || '40b5061e-c9b2-8111-baeb-e1a059bd9fef').trim();
-const PONT_TITLE = 'Pont Claude (technique, ne pas modifier)';
-const pontKey = () => (process.env.PONT_KEY || '').trim();
-function pontKeyOk(req) {
-  const want = pontKey();
-  const got = String(req.headers['x-pont-key'] || '');
-  if (want.length < 20) return false;
-  const a = crypto.createHash('sha256').update(got).digest();
-  const b = crypto.createHash('sha256').update(want).digest();
-  return crypto.timingSafeEqual(a, b);
-}
-let PONT = { at: 0, url: null, seen: 0 };
-async function pontUrl() {
-  if (Date.now() - PONT.at < 20000) return PONT;
-  const p = await withRetry(() => notion('pages/' + PONT_PAGE));
-  const t = ((p.properties && (p.properties.title || p.properties.Titre)) || {}).title || [];
-  const s = t.map((x) => x.plain_text || '').join('');
-  const m = s.match(/\|\s*(https:\/\/[a-z0-9.-]+\.trycloudflare\.com)\s*\|\s*(\S+)/i);
-  PONT = { at: Date.now(), url: m ? m[1] : null, seen: m ? Date.parse(m[2]) || 0 : 0 };
-  return PONT;
-}
-async function pontEnregistrer(url) {
-  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(String(url || ''))) throw Object.assign(new Error('Adresse refusée.'), { code: 400 });
-  await withRetry(() => notion('pages/' + PONT_PAGE, 'PATCH', { properties: { title: { title: [{ text: { content: `${PONT_TITLE} | ${url} | ${new Date().toISOString()}` } }] } } }));
-  PONT = { at: Date.now(), url, seen: Date.now() };
-}
 // Les outils de Claude : tout ce que Mon QG sait faire avec les accès de Franck (mails, agenda, documents, tâches…).
 const enMinuscules = (sch) => {
   if (!sch || typeof sch !== 'object') return sch;
@@ -251,6 +221,7 @@ const CLAUDE_DEFS = [
   ...CLAUDE_PLUS,
   ...AGENDA_TOOLS.concat(DOC_TOOLS).map((t) => ({ name: t.name, description: t.description, input_schema: enMinuscules(t.parameters) }))
 ];
+const ECRITURES = new Set(['ajouter_tache', 'modifier_tache', 'noter_bilan', 'noter_journal', 'ajouter_relance', 'modifier_relance', 'ajouter_rdv_outlook']);
 function outilsClaude(req) {
   const sansCookie = { setHeader() {}, getHeader() {} }; // la réponse part déjà au fil de l'eau : pas de nouveau cookie
   return {
@@ -363,20 +334,6 @@ async function makeToken() {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  // Le pont du PC s'inscrit avec sa propre clé (pas de mot de passe de l'appli).
-  if (req.method === 'POST' && req.headers['x-pont-key']) {
-    if (!pontKeyOk(req)) return send(res, 401, { error: 'cle' });
-    const b = await readBody(req);
-    // essai depuis le PC (banc de mesure) : même réponse de Claude que dans l'appli
-    if (b.action === 'claude_flux') {
-      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
-      try { await demanderClaude(String(b.question || '').slice(0, 4000), b.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outilsClaude(req), await memoireClaude()); return res.end(JSON.stringify({ fin: true }) + '\n'); }
-      catch (e) { return res.end(JSON.stringify({ erreur: (e.status || '') + ' ' + e.message }) + '\n'); }
-    }
-    if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
-    try { await pontEnregistrer(b.url); return send(res, 200, { ok: true }); }
-    catch (e) { return send(res, e.code || 500, { error: e.message }); }
-  }
   if (!guard(req, res)) return;
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(res, 405, { error: 'method' }); }
   const body = await readBody(req);
@@ -406,9 +363,17 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'no-cache, no-transform');
       res.statusCode = 200;
       if (!q || !claudeDispo()) return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
+      // modif : Claude a changé une tâche, le journal… -> l'écran se recharge à la fin.
+      // stop : Franck a coupé la parole ou fermé la bulle -> on arrête Claude (on ne paie pas la suite).
+      const outils = outilsClaude(req);
+      let modif = false;
+      const lancer = outils.run;
+      outils.run = (nom, a) => { if (ECRITURES.has(nom)) modif = true; return lancer(nom, a); };
+      const stop = { coupe: false };
+      res.on('close', () => { if (!res.writableFinished) stop.coupe = true; });
       try {
-        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outilsClaude(req), await memoireClaude());
-        return res.end(JSON.stringify({ fin: true }) + '\n');
+        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outils, await memoireClaude(), stop);
+        return res.end(JSON.stringify({ fin: true, modif }) + '\n');
       } catch (e) {
         console.warn('claude :', e.status || '', e.message);
         return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
@@ -416,10 +381,6 @@ export default async function handler(req, res) {
     }
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
       return send(res, 200, await claudeTool(req, body.args || {}));
-    }
-    if (body.action === 'pont_etat') {
-      try { const p = await pontUrl(); return send(res, 200, { joignable: !!p.url && Date.now() - p.seen < 15 * 60000, vu: p.seen ? new Date(p.seen).toISOString() : null }); }
-      catch (e) { return send(res, 200, { joignable: false, message: e.message }); }
     }
     if (body.action === 'outil' && SEARCH_NAMES.includes(body.name)) {
       return send(res, 200, await searchTool(body.args || {}));

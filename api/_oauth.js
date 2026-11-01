@@ -44,16 +44,22 @@ async function corps(req) {
 }
 const json = (res, code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Access-Control-Allow-Origin', '*'); res.end(JSON.stringify(obj)); };
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const redirOk = (u) => /^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u);
+// Retour autorisé seulement vers Claude (claude.ai, claude.com) ou l'ordinateur lui-même (Claude Code) :
+// un autre site ne peut pas se faire donner un accès à Mon QG avec un lien piégé.
+const redirOk = (u) => {
+  let x; try { x = new URL(u); } catch { return false; }
+  if (x.protocol === 'https:') return /(^|\.)claude\.(ai|com)$/i.test(x.hostname);
+  return x.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(x.hostname);
+};
 
-function page(res, q, erreur, connecte) {
+function page(res, q, erreur, connecte, qui) {
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   const champs = ['client_id', 'redirect_uri', 'state', 'code_challenge', 'code_challenge_method', 'scope', 'resource']
     .map((k) => `<input type="hidden" name="${k}" value="${esc(q[k])}">`).join('');
   res.end(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon QG — autoriser Claude</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f4ef;color:#1d1d1f;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{background:#fff;border-radius:20px;padding:28px;max-width:380px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.08)}h1{font-size:22px;margin:0 0 8px}p{line-height:1.45;margin:0 0 18px;color:#555}input[type=password]{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #ccc;border-radius:12px;font-size:16px;margin-bottom:14px}button{width:100%;padding:13px;border:0;border-radius:999px;background:#1d1d1f;color:#fff;font-size:16px;font-weight:700;cursor:pointer}.err{color:#b00020;font-weight:600}</style></head>
-<body><main><h1>Autoriser Claude</h1><p>Claude veut accéder à Mon QG : tes tâches, projets, journal et relances. Il ne pourra jamais rien supprimer.</p>
+<body><main><h1>Autoriser Claude</h1><p>Claude veut accéder à Mon QG : tes tâches, projets, journal et relances. Il ne pourra jamais rien supprimer.</p><p>Demande venant de : <b>${esc(qui)}</b>. Si tu n'es pas en train de connecter Claude, ferme cette page.</p>
 ${erreur ? `<p class="err">${esc(erreur)}</p>` : ''}<form method="post">${champs}${connecte ? '' : '<input type="password" name="mot_de_passe" placeholder="Mot de passe de Mon QG" autofocus required>'}<button type="submit">Autoriser</button></form></main></body></html>`);
 }
 
@@ -79,11 +85,15 @@ export async function oauth(req, res, op) {
   if (op === 'authorize') {
     const q = req.method === 'POST' ? await corps(req) : Object.fromEntries(new URL(req.url, BASE).searchParams);
     const client = lire(q.client_id, 'client');
-    if (!client || !client.r.includes(q.redirect_uri)) { res.statusCode = 400; return res.end('Demande de connexion invalide (client inconnu ou adresse de retour refusée).'); }
+    if (!client || !client.r.includes(q.redirect_uri) || !redirOk(q.redirect_uri)) { res.statusCode = 400; return res.end('Demande de connexion invalide (client inconnu ou adresse de retour refusée).'); }
     if (!q.code_challenge || (q.code_challenge_method && q.code_challenge_method !== 'S256')) { res.statusCode = 400; return res.end('PKCE S256 obligatoire.'); }
     const connecte = isLoggedIn(req);
-    if (req.method !== 'POST') return page(res, q, '', connecte);
-    if (!connecte && !checkPassword(String(q.mot_de_passe || ''))) return page(res, q, 'Mot de passe incorrect.', false);
+    const qui = `${client.n} (${new URL(q.redirect_uri).hostname})`;
+    if (req.method !== 'POST') return page(res, q, '', connecte, qui);
+    if (!connecte && !checkPassword(String(q.mot_de_passe || ''))) {
+      await new Promise((r) => setTimeout(r, 800)); // freine les essais au hasard, comme /api/login
+      return page(res, q, 'Mot de passe incorrect.', false, qui);
+    }
     const code = signer('code', { c: q.client_id.slice(0, 40), r: q.redirect_uri, p: q.code_challenge }, DUREE.code);
     const u = new URL(q.redirect_uri);
     u.searchParams.set('code', code);

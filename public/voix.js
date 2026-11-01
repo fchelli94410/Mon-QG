@@ -242,7 +242,8 @@ const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showT
 const LIRE = 'Dis ceci à voix haute, comme un coach plein d’énergie, vite, avec des intonations vivantes et de l’émotion, en gardant exactement le sens, les noms, les dates et les chiffres, sans rien ajouter avant ni après : ';
 function claudeFlux(question) {
   if (!S) return;
-  const st = { buf: '', parts: [], done: false, sent: 0, err: null };
+  const st = { buf: '', parts: [], done: false, sent: 0, err: null, ctl: new AbortController() };
+  if (S.claude) S.claude.ctl.abort(); // nouvelle question : on arrête la réponse d'avant
   S.claude = st;
   setState('reflechit', 'Claude réfléchit…');
   // Découpe : la 1re phrase seule (pour parler vite), ensuite par paquets de 2 phrases.
@@ -282,7 +283,7 @@ function claudeFlux(question) {
   st.pump = pump;
   (async () => {
     try {
-      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: S.fil.slice(-10) }) });
+      const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', signal: st.ctl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: S.fil.slice(-10) }) });
       if (!r.ok || !r.body) throw new Error('injoignable');
       const reader = r.body.getReader();
       const dec = new TextDecoder();
@@ -297,6 +298,7 @@ function claudeFlux(question) {
           let m; try { m = JSON.parse(l); } catch { continue; }
           if (m.t) { st.buf += m.t; cut(false); pump(); }
           if (m.erreur) st.err = m.erreur;
+          if (m.fin && m.modif && S && typeof S.onChange === 'function') S.onChange(); // Claude a changé une tâche : l'écran suit
         }
       }
     } catch (e) { st.err = e.message || 'injoignable'; }
@@ -354,7 +356,7 @@ function onMessage(raw) {
   if (sc.modelTurn) S.busy = true;
   if (sc.interrupted) {
     stopPlayback(); setState('ecoute', 'Je t’écoute…');
-    if (S.claude) { S.claude.parts = []; S.claude.pump = null; S.claude = null; } // Franck a coupé la parole : on arrête de lire Claude
+    if (S.claude) { S.claude.parts = []; S.claude.pump = null; S.claude.ctl.abort(); S.claude = null; } // Franck a coupé la parole : on arrête Claude
   }
   if (sc.inputTranscription && sc.inputTranscription.text) addLine('moi', sc.inputTranscription.text);
   if (sc.outputTranscription && sc.outputTranscription.text) addLine('qg', sc.outputTranscription.text);
@@ -449,6 +451,7 @@ export function stopVoice() {
   if (!S) return;
   const s = S;
   S = null;
+  if (s.claude) s.claude.ctl.abort();
   try { s.ws && s.ws.close(1000); } catch { /* rien */ }
   try { s.src && s.src.disconnect(); } catch { /* rien */ }
   releaseMic();

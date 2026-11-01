@@ -21,24 +21,32 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(()
 let APPREND = { at: 0, text: '' };
 async function apprend() {
   if (APPREND.text && Date.now() - APPREND.at < 10 * 60000) return APPREND.text;
-  const d = await notion(`blocks/${APPREND_PAGE}/children?page_size=100`);
-  const out = [];
+  // toute la page (plus de 100 blocs) : ce que « retenir » ajoute arrive tout en bas
+  const blocs = [];
+  let cursor, n = 0;
+  do {
+    const d = await notion(`blocks/${APPREND_PAGE}/children?page_size=100${cursor ? '&start_cursor=' + cursor : ''}`);
+    blocs.push(...(d.results || []));
+    cursor = d.has_more ? d.next_cursor : null;
+  } while (cursor && ++n < 5);
+  // ce qui a été appris d'abord, les principes des inspirations à la fin (coupés en premier si c'est trop long)
+  const out = [], insp = [];
   let inspirations = false;
-  for (const b of d.results || []) {
+  for (const b of blocs) {
     const v = b[b.type] || {};
     const t = rich(v.rich_text);
     if (!t) continue;
     if (b.type === 'heading_1' || b.type === 'heading_2') {
       inspirations = /inspiration/i.test(t);
-      out.push('\n# ' + t);
+      (inspirations ? insp : out).push('\n# ' + t);
       continue;
     }
     if (/^\(.*\)$/.test(t)) continue; // phrase d'aide vide
     if (inspirations && b.type !== 'paragraph') continue; // listes de livres et sous-titres
     if (inspirations && /^(Références données|Rempli par Claude|Franck veut que Claude)/.test(t)) continue;
-    out.push((b.type.includes('list') ? '- ' : '') + t);
+    (inspirations ? insp : out).push((b.type.includes('list') ? '- ' : '') + t);
   }
-  let text = out.join('\n').trim();
+  let text = out.concat(insp).join('\n').trim();
   if (text.length > 4000) text = text.slice(0, 3999) + '…';
   APPREND = { at: Date.now(), text };
   return text;

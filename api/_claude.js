@@ -60,7 +60,9 @@ function cout(u, recherches) {
 // Réponse au fil de l'eau : onText(morceau) à chaque bout de texte ; renvoie le texte complet.
 // outils : { defs: [outils au format Claude], run: async (nom, entrée) => résultat } (exécutés par Mon QG, avec les accès de Franck).
 // memoire : texte de « ce que Claude sait de Franck » (mémoire de la voix, api/_memoire.js).
-export async function demanderClaude(question, fil, onText, outils, memoire) {
+// stop : { coupe } — passe à true quand Franck a coupé la parole : on arrête tout de suite.
+const TOURS = 8;
+export async function demanderClaude(question, fil, onText, outils, memoire, stop) {
   const t0 = Date.now();
   const messages = [{ role: 'user', content: message(question, fil) }];
   let texte = '', recherches = 0, premier = 0;
@@ -70,7 +72,9 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
   const lirePage = { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 2 };
   const tools = [...((outils && outils.defs) || []), web, lirePage];
   // Claude peut enchaîner plusieurs outils (chercher, puis lire un mail…) : 8 tours au plus.
-  for (let tour = 0; tour < 8; tour++) {
+  // Au dernier tour, plus d'outil : il doit répondre avec ce qu'il a trouvé.
+  for (let tour = 0; tour < TOURS; tour++) {
+    if (stop && stop.coupe) break;
     const stream = claude().beta.messages.stream({
       model: MODEL,
       max_tokens: 4000,
@@ -79,11 +83,15 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
         ? [{ type: 'text', text: CONSIGNES }, { type: 'text', text: 'Ce que tu sais déjà de Franck (ses notes, son dernier bilan, vos dernières conversations, ses tâches du jour) — sers-t\'en naturellement, sans le réciter :\n' + memoire, cache_control: { type: 'ephemeral' } }]
         : [{ type: 'text', text: CONSIGNES, cache_control: { type: 'ephemeral' } }],
       tools,
+      ...(tour === TOURS - 1 ? { tool_choice: { type: 'none' } } : {}),
       messages,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default'
     });
-    stream.on('text', (t) => { if (!premier) premier = Date.now() - t0; texte += t; onText && onText(t); });
+    stream.on('text', (t) => {
+      if (stop && stop.coupe) { stream.abort(); return; }
+      if (!premier) premier = Date.now() - t0; texte += t; onText && onText(t);
+    });
     // petit mot pendant une recherche (« Je regarde tes mails. »), une seule fois par sorte de recherche
     stream.on('streamEvent', (ev) => {
       const b = ev.type === 'content_block_start' && ev.content_block;
@@ -94,7 +102,8 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
       const t = (texte && !/\s$/.test(texte) ? ' ' : '') + mot + ' ';
       texte += t; onText && onText(t);
     });
-    const m = await stream.finalMessage();
+    let m;
+    try { m = await stream.finalMessage(); } catch (e) { if (stop && stop.coupe) break; throw e; }
     for (const k of Object.keys(usage)) usage[k] += (m.usage && m.usage[k]) || 0;
     recherches += (m.usage && m.usage.server_tool_use && m.usage.server_tool_use.web_search_requests) || 0;
     if (m.stop_reason === 'refusal') { if (!texte) onText && onText("Je ne peux pas répondre à ça."); break; }
@@ -115,7 +124,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire) {
     if (texte && !/\s$/.test(texte)) { texte += ' '; onText && onText(' '); }
     messages.push({ role: 'user', content: resultats });
   }
-  console.log(`claude : 1er mot ${premier} ms, fin ${Date.now() - t0} ms, ${usage.input_tokens}+${usage.cache_read_input_tokens} lus / ${usage.output_tokens} écrits, ${recherches} recherche(s), ${cout(usage, recherches)} $`);
+  console.log(`claude : ${stop && stop.coupe ? 'coupé, ' : ''}1er mot ${premier} ms, fin ${Date.now() - t0} ms, ${usage.input_tokens}+${usage.cache_read_input_tokens} lus / ${usage.output_tokens} écrits, ${recherches} recherche(s), ${cout(usage, recherches)} $`);
   return texte.trim();
 }
 

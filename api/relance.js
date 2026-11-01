@@ -35,6 +35,7 @@ export default async function handler(req, res) {
     return send(res, 200, { ok: true });
   } catch (e) {
     if (e.status === 403) return send(res, 403, { error: 'scope', message: e.message });
+    if (e.status === 400 && !e.code) return send(res, 400, { error: 'input', message: e.message });
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });
   }
 }

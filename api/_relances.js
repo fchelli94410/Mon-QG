@@ -34,6 +34,7 @@ export async function openRelances() {
 
 // Lit une fiche et vérifie qu'elle est bien dans la base Relances.
 export async function getRelance(id) {
+  if (!/^[0-9a-f-]{32,36}$/i.test(String(id || ''))) throw Object.assign(new Error('Identifiant invalide.'), { status: 400 });
   const cur = await withRetry(() => notion('pages/' + id));
   if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(relancesDs())) {
     throw Object.assign(new Error('Cette fiche n’est pas dans la base Relances.'), { status: 403 });
