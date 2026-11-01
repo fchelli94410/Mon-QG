@@ -620,7 +620,7 @@ function relancesHTML() {
       ${meta ? `<span>${esc(meta)}</span>` : ''}
       <div class="mail-btns">
         <button class="btn-soft" type="button" data-a="relaction" data-act="relance" data-id="${esc(x.id)}">${ICON.redo} Je relance</button>
-        <button class="btn-soft btn-done" type="button" data-a="relaction" data-act="repondu" data-id="${esc(x.id)}">${ICON.check} Sujet traité</button>
+        <button class="btn-soft btn-done" type="button" data-a="relaction" data-act="repondu" data-id="${esc(x.id)}">${ICON.check} C’est réglé</button>
       </div>
     </article>`;
   }).join('');
@@ -1767,7 +1767,7 @@ document.addEventListener('click', (e) => {
       S.relPushed = (S.relPushed || 0) + pushed;
       render();
       const back = () => { S.relDone.delete(id); S.relPushed = Math.max(0, (S.relPushed || 0) - pushed); render(); };
-      call(act).then(() => toast(act === 'relance' ? 'Noté : prochaine relance dans 7 jours' : 'Sujet traité', {
+      call(act).then(() => toast(act === 'relance' ? 'Noté : prochaine relance dans 7 jours' : 'C’est réglé', {
         undo: () => { back(); return call('retour'); }
       })).catch((e) => {
         back();
