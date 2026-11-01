@@ -1415,7 +1415,7 @@ function viewRelances() {
   return `<main class="screen">
     ${tasksHeader(r.nb ? `${r.nb} relance${r.nb > 1 ? 's' : ''} à faire` : 'Relances')}
     ${banner()}
-    <p class="summary">${r.nb ? `${r.nb} due${r.nb > 1 ? 's' : ''} · ${esc(r.sub)}` : esc(r.attente ? `${r.attente} dossier${r.attente > 1 ? 's' : ''} en attente de réponse, rien à relancer aujourd’hui` : 'Rien à relancer')}</p>
+    <p class="summary">${r.nb ? `${r.nb} à relancer · ${esc(r.sub)}` : esc(r.attente ? `${r.attente} dossier${r.attente > 1 ? 's' : ''} en attente de réponse, rien à relancer aujourd’hui` : 'Rien à relancer')}</p>
     ${r.dues.length ? `<div class="rel-list">${relItemsHTML(r.dues)}</div>` : `<div class="empty-big"><b>Aucune relance en attente</b><span>Dis à ton assistant « suis cette relance ».</span></div>`}
     ${r.nb > r.dues.length ? `<p class="empty-line">Et ${r.nb - r.dues.length} autre${r.nb - r.dues.length > 1 ? 's' : ''} : demande-les à ton assistant.</p>` : ''}
   </main>`;
