@@ -171,6 +171,28 @@ function instructions() {
   ].join('\n');
 }
 
+// Relais au fil de l'eau : Claude (PC) -> navigateur, morceau par morceau.
+async function relaisClaude(res, question) {
+  const q = String(question || '').trim().slice(0, 4000);
+  let p; try { p = await pontUrl(); } catch { p = { url: null }; }
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  if (!q || !p.url || Date.now() - p.seen > 15 * 60000) { res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 58000);
+  try {
+    const r = await fetch(p.url + '/flux', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
+    if (!r.ok || !r.body) { PONT.at = 0; res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
+    res.statusCode = 200;
+    const reader = r.body.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
+    return res.end();
+  } catch (e) {
+    PONT.at = 0;
+    return res.end(JSON.stringify({ erreur: e.name === 'AbortError' ? 'trop long' : 'injoignable' }) + '\n');
+  } finally { clearTimeout(timer); }
+}
+
 async function makeToken() {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) throw Object.assign(new Error('GEMINI_API_KEY manquant sur Vercel.'), { code: 500 });
@@ -198,6 +220,9 @@ export default async function handler(req, res) {
   if (req.method === 'POST' && req.headers['x-pont-key']) {
     if (!pontKeyOk(req)) return send(res, 401, { error: 'cle' });
     const b = await readBody(req);
+    // banc de mesure du PC (pont/banc.js) : mêmes réponses que pour l'appli
+    if (b.action === 'token') return send(res, 200, { token: await makeToken(), model: VOICE_MODEL, voice: VOICE_NAME, instructions: instructions(), tools: [CLAUDE_TOOL] });
+    if (b.action === 'claude_flux') return relaisClaude(res, b.question);
     if (b.action !== 'pont_enregistrer') return send(res, 400, { error: 'action' });
     try { await pontEnregistrer(b.url); return send(res, 200, { ok: true }); }
     catch (e) { return send(res, e.code || 500, { error: e.message }); }
@@ -214,27 +239,7 @@ export default async function handler(req, res) {
       try { return send(res, 200, await noterConversation(body.lignes)); }
       catch (e) { console.warn('voix : résumé non noté', e.message); return send(res, 200, { ok: false, message: e.message }); }
     }
-    if (body.action === 'claude_flux') {
-      // Relais au fil de l'eau : Claude (PC) -> navigateur, morceau par morceau.
-      const q = String(body.question || '').trim().slice(0, 4000);
-      let p; try { p = await pontUrl(); } catch { p = { url: null }; }
-      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-cache, no-transform');
-      if (!q || !p.url || Date.now() - p.seen > 15 * 60000) { res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 58000);
-      try {
-        const r = await fetch(p.url + '/flux', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-pont-key': pontKey() }, body: JSON.stringify({ question: q }) });
-        if (!r.ok || !r.body) { PONT.at = 0; res.statusCode = 200; return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n'); }
-        res.statusCode = 200;
-        const reader = r.body.getReader();
-        for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
-        return res.end();
-      } catch (e) {
-        PONT.at = 0;
-        return res.end(JSON.stringify({ erreur: e.name === 'AbortError' ? 'trop long' : 'injoignable' }) + '\n');
-      } finally { clearTimeout(timer); }
-    }
+    if (body.action === 'claude_flux') return relaisClaude(res, body.question);
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
       return send(res, 200, await claudeTool(body.args || {}));
     }
