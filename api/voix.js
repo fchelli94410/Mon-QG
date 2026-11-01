@@ -22,36 +22,36 @@ async function mailTool(req, a) {
   return { result: { mails: await getInboxMails(t.accessToken, { top: Number(a.nombre) || 10, nonLus: !!a.nonLus, recherche: a.recherche || '' }) } };
 }
 
-// Recherche sur Internet : la voix pose sa question, le serveur la passe à Gemini (texte) avec la recherche Google,
-// puis renvoie une réponse courte. Plus fiable que la recherche Google intégrée à la voix (parfois renvoyée au navigateur).
+// Recherche sur Internet : la voix pose sa question, le serveur cherche avec Tavily (gratuit, sans compte :
+// accès « keyless » limité en débit ; réglage Vercel TAVILY_API_KEY possible plus tard = 1 000 recherches/mois gratuites),
+// puis la voix résume elle-même. La recherche Google intégrée à Gemini n'est pas gratuite sur la clé de Franck (quota 0).
 const SEARCH_NAMES = ['chercher_sur_internet', 'google_search', 'googleSearch'];
-const SEARCH_TOOL = { name: 'chercher_sur_internet', description: "Cherche sur Internet une information à jour : trajets et transports, horaires, météo, actualité, prix, adresses, numéros, ouvertures, résultats… Donne une question complète et précise (lieux, date, heure). Réponse en quelques secondes.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La question complète, en français.' } }, required: ['question'] } };
+const SEARCH_TOOL = { name: 'chercher_sur_internet', description: "Cherche sur Internet une information à jour : trajets et transports, horaires, météo, actualité, prix, adresses, numéros, ouvertures, résultats… Donne une requête précise (lieux, date). Renvoie une réponse courte et quelques résultats, à résumer à l'oral.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: 'La recherche, précise, en français.' }, actualite: { type: 'BOOLEAN', description: "true pour l'actualité récente." } }, required: ['question'] } };
 
 async function searchTool(a) {
-  const key = (process.env.GEMINI_API_KEY || '').trim();
-  const q = String(a.question || a.q || a.query || '').trim();
+  const q = String(a.question || a.q || a.query || '').trim().slice(0, 380);
   if (!q) return { error: 'Question vide.' };
-  const now = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' }).format(new Date());
-  const prompt = `Nous sommes le ${now} (heure de Paris). Cherche sur Internet et réponds en français, en 3 à 5 phrases courtes faites pour être dites à l'oral : l'essentiel d'abord, avec les chiffres utiles (durées, prix, horaires) et les options principales. Pas de liste à puces, pas de liens. Si l'info est incertaine, dis-le.\n\nQuestion : ${q}`;
-  for (const model of [process.env.GEMINI_SEARCH_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'].filter(Boolean)) {
-    try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 15000);
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', signal: ctl.signal,
-        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.3, maxOutputTokens: 600 } })
-      }).finally(() => clearTimeout(timer));
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { console.warn('recherche :', model, r.status, (d.error && d.error.message) || ''); continue; }
-      const c = (d.candidates || [])[0] || {};
-      const text = ((c.content && c.content.parts) || []).map((p) => p.text || '').join('').trim();
-      if (!text) continue;
-      const sources = (((c.groundingMetadata || {}).groundingChunks) || []).map((g) => g.web && g.web.title).filter(Boolean).slice(0, 3);
-      return { result: { reponse: text, sources } };
-    } catch (e) { console.warn('recherche :', model, e.message); }
-  }
-  return { error: "La recherche sur Internet ne répond pas pour le moment. Dis-le à Franck et propose-lui de demander à Claude." };
+  const key = (process.env.TAVILY_API_KEY || '').trim();
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers.Authorization = 'Bearer ' + key; else headers['X-Tavily-Access-Mode'] = 'keyless';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch('https://api.tavily.com/search', {
+      method: 'POST', signal: ctl.signal, headers,
+      body: JSON.stringify({ query: q, search_depth: 'basic', include_answer: 'basic', max_results: 5, topic: a.actualite ? 'news' : 'general' })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.warn('recherche :', r.status, JSON.stringify(d).slice(0, 300));
+      return { error: "La recherche sur Internet est saturée pour le moment. Dis-le à Franck en une phrase et propose-lui de demander à Claude." };
+    }
+    const resultats = (d.results || []).slice(0, 4).map((x) => ({ titre: x.title, site: (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })(), extrait: String(x.content || '').replace(/\s+/g, ' ').slice(0, 450) }));
+    return { result: { reponse: d.answer || null, resultats, consigne: "Résume à l'oral en 2 à 4 phrases, l'essentiel d'abord, avec les chiffres utiles. Si les résultats ne répondent pas, dis-le." } };
+  } catch (e) {
+    console.warn('recherche :', e.message);
+    return { error: "La recherche sur Internet ne répond pas. Dis-le à Franck en une phrase et propose-lui de demander à Claude." };
+  } finally { clearTimeout(timer); }
 }
 
 const SCREEN_TOOLS = [
@@ -84,7 +84,7 @@ function instructions(memoire) {
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
-    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), appelle chercher_sur_internet avec une question complète. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
+    "Pour toute info à jour ou hors de ses affaires (trajet, transport, horaires, météo, actualité, prix, adresse, numéro), appelle chercher_sur_internet avec une recherche précise. Annonce-le en trois mots (« je regarde ça »), puis résume la réponse à l'oral.",
     "Son domicile est à Saint-Maurice (Val-de-Marne), mais il voyage souvent (Arles, Montpellier, Koh Samui, Valence) : si le lieu ou l'aéroport n'est pas clair, demande-le d'abord en une question.",
     "Ne fais jamais attendre Franck dans le vide : si une action échoue ou si tu ne peux pas répondre, dis-le tout de suite en une phrase et propose une autre solution.",
     "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour répondre à un mail, préparer un brouillon, l'agenda Outlook ou les documents, dis-lui que Claude s'en occupe dans l'appli Claude.",
