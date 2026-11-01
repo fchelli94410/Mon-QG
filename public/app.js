@@ -1,6 +1,6 @@
 // Mon QG — l'appli (affichage + actions). Les données viennent de Notion via /api.
 'use strict';
-import { startVoice } from './voix.js?v=73';
+import { startVoice } from './voix.js?v=74';
 
 /* =========================================================
    1. Réglages et petites aides
@@ -1128,6 +1128,7 @@ function briefText() {
   const mails = ((h.mails || {}).liste || []).filter((x) => x && x.question);
   if (mails.length) out.push(`${mails.length} mail${mails.length > 1 ? 's attendent' : ' attend'} ta réponse : ${mails.map((x) => x.de).join(', ')}.`);
   if (h.bilan && h.bilan.pour_aujourdhui) out.push(`Pour aujourd’hui, d’après ton bilan d’hier : ${String(h.bilan.pour_aujourdhui).replace(/[.\s]+$/, '')}.`);
+  if (h.bilan && h.bilan.reponse) out.push(`À te rappeler : ${String(h.bilan.reponse).replace(/[.\s]+$/, '')}.`);
   out.push('Bonne journée !');
   return out.join(' ');
 }
@@ -1699,9 +1700,20 @@ function settingsSheetHTML() {
       <button class="link-btn" type="button" data-a="ms_login">${msOn() ? 'Reconnecter Outlook' : 'Connecter Outlook'}</button>
       ${msOn() ? '<button class="link-btn" type="button" data-a="ms_logout">Déconnecter</button>' : ''}
     </div>
+    <div class="field"><span>Voix du coach</span>
+      <div class="pills" role="group" aria-label="Voix">
+        ${[['Orus', 'Orus (grave)'], ['Puck', 'Puck (enjouée)'], ['Fenrir', 'Fenrir (énergique)']].map(([v, l]) => `<button class="pill" type="button" data-a="vxnom" data-v="${v}" aria-pressed="${vxPref('qg_vx_nom', 'Orus') === v}">${l}</button>`).join('')}
+      </div>
+      <div class="pills" role="group" aria-label="Débit">
+        <button class="pill" type="button" data-a="vxdebit" data-v="accelere" aria-pressed="${vxPref('qg_vx_debit', 'accelere') === 'accelere'}">Accélérée</button>
+        <button class="pill" type="button" data-a="vxdebit" data-v="naturel" aria-pressed="${vxPref('qg_vx_debit', 'accelere') === 'naturel'}">Rapide naturelle</button>
+      </div>
+      <p class="note">Change, puis appuie sur le gros micro pour écouter.</p>
+    </div>
     <button class="link-btn" type="button" data-a="logout">Se déconnecter</button>
   </section>`;
 }
+const vxPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 
 function renderSheet() {
   const root = document.getElementById('sheet-root');
@@ -2186,6 +2198,8 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': setView(el.dataset.v); break;
     case 'voice': openVoice(); break;
+    case 'vxnom': try { localStorage.setItem('qg_vx_nom', el.dataset.v); } catch { /* rien */ } renderSheet(); toast('Voix : ' + el.dataset.v); break;
+    case 'vxdebit': try { localStorage.setItem('qg_vx_debit', el.dataset.v); } catch { /* rien */ } renderSheet(); toast(el.dataset.v === 'naturel' ? 'Débit : rapide naturel' : 'Débit : accéléré'); break;
     case 'bilanvoix': openVoice(null, 'Je veux faire mon bilan du soir.'); break;
     case 'claudeproj': {
       // projet Claude dédié s'il est noté dans la fiche Notion de l'accueil (« projets »), sinon le projet QG

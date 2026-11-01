@@ -2,7 +2,10 @@
 // Moteur : Gemini Live (Google, offre gratuite). Les actions (tâches, projets, journal, relances)
 // passent par /api/voix, qui réutilise exactement celles du connecteur Claude.
 import { etireur } from './etire.js?v=1';
-const RATE = 1.25; // débit de la voix (1 = normal) ; accéléré sans changer la hauteur (pas d'effet canard)
+// Réglages de la voix (Réglages > Voix) : nom de la voix Google et débit.
+// « accéléré » = son accéléré après coup (×1,25, sans effet canard) ; « naturel » = la voix parle vite elle-même, intonations intactes.
+const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+const RATE_OF = () => (pref('qg_vx_debit', 'accelere') === 'naturel' ? 1 : 1.25);
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 
 let S = null; // session en cours
@@ -236,7 +239,7 @@ const LOCAL = { ce_que_je_vois: () => ({ result: screenTool() }), montrer: showT
 // ---------- Claude au fil de l'eau ----------
 // La voix (Gemini) ne fait que lire : dès que Claude a écrit une phrase, on la lui envoie à lire mot pour mot,
 // pendant que Claude continue d'écrire la suite. Premier mot entendu en quelques secondes au lieu d'attendre la fin.
-const LIRE = 'Lis ceci à voix haute, mot pour mot, sans rien ajouter avant ni après : ';
+const LIRE = 'Dis ceci à voix haute, comme un coach plein d’énergie, vite, avec des intonations vivantes et de l’émotion, en gardant exactement le sens, les noms, les dates et les chiffres, sans rien ajouter avant ni après : ';
 function claudeFlux(question) {
   if (!S) return;
   const st = { buf: '', parts: [], done: false, sent: 0, err: null };
@@ -389,7 +392,7 @@ export function startVoice({ onFail, onChange, debut } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, etire: etireur(RATE), playing: [], playAt: 0, ready: false, onChange, fil: [], debut: debut || '' };
+  S = { out, inp, etire: etireur(RATE_OF()), playing: [], playAt: 0, ready: false, onChange, fil: [], debut: debut || '' };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
@@ -414,7 +417,7 @@ export function startVoice({ onFail, onChange, debut } = {}) {
           model: cfg.model,
           generationConfig: {
             responseModalities: ['AUDIO'],
-            speechConfig: { languageCode: 'fr-FR', voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice || 'Charon' } } }
+            speechConfig: { languageCode: 'fr-FR', voiceConfig: { prebuiltVoiceConfig: { voiceName: pref('qg_vx_nom', '') || cfg.voice || 'Charon' } } }
           },
           systemInstruction: { parts: [{ text: cfg.instructions }] },
           tools: [{ functionDeclarations: cfg.tools }],
