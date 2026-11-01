@@ -6,6 +6,8 @@ import crypto from 'node:crypto';
 
 // Droits demandés : lire et écrire dans l'agenda (créer les rendez-vous ajoutés depuis Mon QG).
 export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
+// À la connexion, on demande aussi la lecture des mails (pour que la voix puisse les lire).
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.Read offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
@@ -163,7 +165,7 @@ export async function getMsAuthUrl(state) {
     client_id: c.clientId,
     response_type: 'code',
     redirect_uri: REDIRECT,
-    scope: MS_SCOPE,
+    scope: MS_LOGIN_SCOPE,
     response_mode: 'query',
     state
   });
@@ -182,7 +184,7 @@ export async function exchangeCodeForToken(code) {
     code,
     redirect_uri: REDIRECT,
     grant_type: 'authorization_code',
-    scope: MS_SCOPE
+    scope: MS_LOGIN_SCOPE
   });
 
   try {
@@ -224,4 +226,40 @@ export async function createMsEvent(accessToken, { title, start, end, invites = 
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.id) return { error: (data.error && data.error.message) || 'Outlook a refusé le rendez-vous.' };
   return { id: data.id };
+}
+
+
+// ---------- Mails (lecture seule) ----------
+// Jeton de lecture des mails à partir de la connexion Outlook de l'appareil. Ne touche pas aux cookies :
+// si le droit « lire les mails » manque (ancienne connexion), on renvoie { reconnect: true }.
+export async function getMailToken(refreshToken) {
+  const c = msConfig();
+  if (c.error || !c.secret || !refreshToken) return { reconnect: true };
+  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: refreshToken, grant_type: 'refresh_token', scope: 'Mail.Read offline_access' });
+  try {
+    const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
+    const data = await r.json().catch(() => ({}));
+    if (data.access_token) return { accessToken: data.access_token };
+    return data.error ? { reconnect: true } : null;
+  } catch { return null; }
+}
+
+// Derniers mails de la boîte de réception (expéditeur, sujet, heure, lu ou non, début du texte).
+export async function getInboxMails(accessToken, { top = 10, nonLus = false, recherche = '' } = {}) {
+  const sel = '$select=subject,from,receivedDateTime,isRead,bodyPreview,hasAttachments';
+  let url = `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?${sel}&$top=${Math.min(25, Math.max(1, top))}`;
+  if (recherche) url = `https://graph.microsoft.com/v1.0/me/messages?${sel}&$top=${Math.min(25, Math.max(1, top))}&$search=${encodeURIComponent('"' + recherche.replace(/"/g, '') + '"')}`;
+  else url += (nonLus ? '&$filter=isRead eq false' : '') + '&$orderby=receivedDateTime desc';
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="Europe/Paris"' } });
+  if (!r.ok) throw new Error('Outlook a répondu ' + r.status);
+  const d = await r.json();
+  const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (d.value || []).map((m) => ({
+    de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || 'Inconnu',
+    sujet: m.subject || '(sans sujet)',
+    recu: m.receivedDateTime ? fmt.format(new Date(m.receivedDateTime)) : '',
+    lu: !!m.isRead,
+    piece_jointe: !!m.hasAttachments,
+    apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 300)
+  }));
 }

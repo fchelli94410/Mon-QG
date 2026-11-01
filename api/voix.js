@@ -4,11 +4,22 @@
 // Protégé par le mot de passe de l'appli. La clé Google (GEMINI_API_KEY) ne quitte jamais le serveur.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
 import { TOOLS } from './mcp.js';
+import { readMsCookies, getMailToken, getInboxMails } from './_ms.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Charon'; // voix d'homme, grave et posée
 
 // Actions jouées dans le navigateur (l'écran de Franck), pas sur le serveur.
+const MAIL_TOOL = { name: 'mes_mails', description: "Lit les mails de Franck dans Outlook (boîte de réception) : expéditeur, sujet, heure, lu ou non, début du texte. Par défaut les 10 derniers ; nonLus pour seulement les non lus ; recherche pour trouver un mail (nom, sujet, mot).", parameters: { type: 'OBJECT', properties: { nonLus: { type: 'BOOLEAN' }, recherche: { type: 'STRING' }, nombre: { type: 'INTEGER' } } } };
+
+async function mailTool(req, a) {
+  const ck = readMsCookies(req);
+  const t = await getMailToken(ck.refresh);
+  if (!t) return { error: 'Outlook ne répond pas pour le moment.' };
+  if (t.reconnect) return { error: "Pour que je lise tes mails, il faut reconnecter Outlook une fois : Réglages, puis « Reconnecter Outlook »." };
+  return { result: { mails: await getInboxMails(t.accessToken, { top: Number(a.nombre) || 10, nonLus: !!a.nonLus, recherche: a.recherche || '' }) } };
+}
+
 const SCREEN_TOOLS = [
   { name: 'ce_que_je_vois', description: "Liste ce que Franck a sous les yeux dans Mon QG (tâches, mails, relances, rendez-vous, projets). À appeler quand il dit « ce mail-là », « cette tâche », « ce que je vois ».", parameters: { type: 'OBJECT' } },
   { name: 'montrer', description: "Surligne à l'écran l'élément dont tu parles (tâche, mail, relance, rendez-vous, projet), pour que Franck le voie.", parameters: { type: 'OBJECT', properties: { texte: { type: 'STRING', description: "Titre ou mots-clés de l'élément, tels qu'affichés." } }, required: ['texte'] } }
@@ -39,7 +50,7 @@ function instructions() {
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
-    "Pour les mails, l'agenda Outlook et les documents, dis-lui que Claude s'en occupe et qu'il peut le lui demander dans l'appli Claude.",
+    "Pour lire ses mails, utilise mes_mails (résume : qui, quoi, ce qui demande une action ; ne lis pas tout mot à mot). Pour répondre à un mail, préparer un brouillon, l'agenda Outlook ou les documents, dis-lui que Claude s'en occupe dans l'appli Claude.",
     "Après une action, confirme en une phrase."
   ].join('\n');
 }
@@ -78,8 +89,12 @@ export default async function handler(req, res) {
         model: VOICE_MODEL,
         voice: VOICE_NAME,
         instructions: instructions(),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat(SCREEN_TOOLS)
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([MAIL_TOOL], SCREEN_TOOLS)
       });
+    }
+    if (body.action === 'outil' && body.name === 'mes_mails') {
+      try { return send(res, 200, await mailTool(req, body.args || {})); }
+      catch (e) { return send(res, 200, { error: 'Outlook : ' + e.message }); }
     }
     if (body.action === 'outil') {
       const tool = TOOLS.find((t) => t.name === body.name);
