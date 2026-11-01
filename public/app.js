@@ -2299,7 +2299,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     if (!hadController) return; // première installation : rien à recharger
     let last = 0;
     try { last = Number(sessionStorage.getItem('qg_reloaded')) || 0; } catch { /* rien */ }
-    if (Date.now() - last < 30000) return; // garde-fou contre une boucle
+    if (Date.now() - last < 5000) return; // garde-fou contre une boucle
     doReload();
   });
   navigator.serviceWorker.register('/sw.js').then((reg) => {
