@@ -60,6 +60,15 @@ async function findProject(name) {
   return projets.find((p) => norm(p.title) === q) || projets.find((p) => norm(p.title).includes(q)) || null;
 }
 
+const clip = (t) => String(t || '').trim().slice(0, 1900);
+const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
+const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+function nextWeekday(day) {
+  const d = new Date(day + 'T12:00:00Z');
+  do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+
 // ---------- Les outils ----------
 const TOOLS = [
   {
@@ -112,7 +121,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
-      const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+      const ds = journalDs();
       const since = dayParis(new Date(Date.now() - 8 * 86400000));
       const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
         page_size: 60,
@@ -126,7 +135,7 @@ const TOOLS = [
         lignes: (d.results || []).map((r) => {
           const p = r.properties || {};
           return {
-            type: sel(p.Type), quand: (p.Quand && p.Quand.date && p.Quand.date.start) || null,
+            id: r.id, type: sel(p.Type), quand: (p.Quand && p.Quand.date && p.Quand.date.start) || null,
             titre: txt(p.Titre), resume: txt(p['Résumé']) || null, statut: sel(p.Statut) || null,
             serie: num(p['Série'])
           };
@@ -209,6 +218,85 @@ const TOOLS = [
       const it = await withRetry(() => patchItem(id, body));
       return { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null };
     }
+  },
+  {
+    name: 'noter_bilan',
+    title: 'Noter le bilan du soir',
+    description: "À la fin du bilan du soir avec Franck : écrit (ou met à jour) la ligne Bilan du Journal Mon QG pour le prochain jour de semaine, calcule la série de jours d'affilée, et ajoute la ligne Activité « Bilan fait avec Franck ».",
+    inputSchema: {
+      type: 'object', required: ['priorite_demain', 'resume'],
+      properties: {
+        priorite_demain: { type: 'string', description: 'Sa priorité pour demain, en une phrase.' },
+        resume: { type: 'string', description: 'Constat court et bienveillant de la journée (et objectifs de la semaine le vendredi).' }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const ds = journalDs();
+      const today = dayParis(new Date());
+      const target = nextWeekday(today);
+      const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
+        page_size: 5, sorts: [{ property: 'Quand', direction: 'descending' }],
+        filter: { and: [{ property: 'Type', select: { equals: 'Bilan' } }, { property: 'Quand', date: { on_or_before: target } }] }
+      }));
+      const rows = (d.results || []).map((r) => ({ id: r.id, quand: ((r.properties.Quand || {}).date || {}).start || '', serie: num(r.properties['Série']) }));
+      const same = rows.find((r) => r.quand.slice(0, 10) === target);
+      const prev = rows.find((r) => r.quand.slice(0, 10) < target);
+      const serie = same && same.serie ? same.serie : (prev && prev.quand.slice(0, 10) === today ? (prev.serie || 0) + 1 : 1);
+      const props = {
+        Titre: { title: [{ text: { content: clip(a.priorite_demain) } }] },
+        'Résumé': { rich_text: [{ text: { content: clip(a.resume) } }] },
+        Type: { select: { name: 'Bilan' } },
+        Quand: { date: { start: target } },
+        'Série': { number: serie }
+      };
+      if (same) await withRetry(() => notion('pages/' + same.id, 'PATCH', { properties: props }));
+      else await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
+      await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: {
+        Titre: { title: [{ text: { content: 'Bilan fait avec Franck' } }] }, Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } }
+      } }));
+      return { ok: true, pour_le: target, serie, ligne: same ? 'mise à jour' : 'créée' };
+    }
+  },
+  {
+    name: 'noter_journal',
+    title: 'Noter dans le journal',
+    description: "Écrit une ligne dans le Journal Mon QG : une Activité (ce qui vient d'être fait), ou un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
+    inputSchema: {
+      type: 'object', required: ['type'],
+      properties: {
+        type: { type: 'string', enum: ['Activité', 'Objectif'] },
+        id: { type: 'string', description: 'Ligne existante à mettre à jour (objectif).' },
+        titre: { type: 'string' },
+        resume: { type: 'string' },
+        statut: { type: 'string', enum: ['En cours', 'Terminé'] },
+        etape: { type: 'integer', minimum: 1, maximum: 4 },
+        tour: { type: 'integer', minimum: 1, maximum: 3 }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const ds = journalDs();
+      const props = {};
+      if (a.titre) props.Titre = { title: [{ text: { content: clip(a.titre) } }] };
+      if (a.resume) props['Résumé'] = { rich_text: [{ text: { content: clip(a.resume) } }] };
+      if (a.statut) props.Statut = { select: { name: a.statut } };
+      if (a.etape) props['Étape'] = { number: a.etape };
+      if (a.tour) props.Tour = { number: a.tour };
+      if (a.id) {
+        if (!/^[0-9a-f-]{32,36}$/i.test(a.id)) throw new Error('Identifiant invalide.');
+        const cur = await withRetry(() => notion('pages/' + a.id));
+        if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds)) throw new Error('Cette ligne n’est pas dans le Journal Mon QG.');
+        await withRetry(() => notion('pages/' + a.id, 'PATCH', { properties: props }));
+        return { ok: true, id: a.id, ligne: 'mise à jour' };
+      }
+      if (!a.titre) throw new Error('Il faut un titre.');
+      props.Type = { select: { name: a.type } };
+      props.Quand = { date: { start: new Date().toISOString() } };
+      if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
+      const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
+      return { ok: true, id: created.id, ligne: 'créée' };
+    }
   }
 ];
 
@@ -225,8 +313,8 @@ async function handle(msg) {
     return ok(id, {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
-      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.1.0' },
-      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). Réponses courtes en français. Tu peux ajouter, modifier et cocher des tâches. Jamais de suppression."
+      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.2.0' },
+      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). Réponses courtes en français. Tu peux ajouter, modifier et cocher des tâches, et écrire dans le Journal (bilan, objectif, activité). Jamais de suppression."
     });
   }
   if (method === 'ping') return ok(id, {});
