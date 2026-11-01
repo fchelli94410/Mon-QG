@@ -1,7 +1,8 @@
 // Voix directe dans Mon QG : on parle normalement, la réponse revient à voix haute, sans quitter l'appli.
 // Moteur : Gemini Live (Google, offre gratuite). Les actions (tâches, projets, journal, relances)
 // passent par /api/voix, qui réutilise exactement celles du connecteur Claude.
-const RATE = 1.15; // débit de la voix (1 = normal)
+import { etireur } from './etire.js?v=1';
+const RATE = 1.25; // débit de la voix (1 = normal) ; accéléré sans changer la hauteur (pas d'effet canard)
 const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 
 let S = null; // session en cours
@@ -118,21 +119,27 @@ function stopPlayback() {
   for (const src of S.playing) { try { src.stop(); } catch { /* déjà fini */ } }
   S.playing = [];
   S.playAt = 0;
+  S.etire.reset();
 }
 
 function play(buf) {
-  const ctx = S.out;
   const pcm = new Int16Array(buf);
-  const ab = ctx.createBuffer(1, pcm.length, 24000);
-  const ch = ab.getChannelData(0);
-  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  playF(S.etire.push(f));
+}
+function playEnd() { if (S) playF(S.etire.flush()); } // fin du tour : le reste du son
+function playF(f) {
+  if (!f.length) return;
+  const ctx = S.out;
+  const ab = ctx.createBuffer(1, f.length, 24000);
+  ab.getChannelData(0).set(f);
   const src = ctx.createBufferSource();
   src.buffer = ab;
-  src.playbackRate.value = RATE;
   src.connect(ctx.destination);
   const at = Math.max(ctx.currentTime + 0.03, S.playAt || 0);
   src.start(at);
-  S.playAt = at + ab.duration / RATE;
+  S.playAt = at + ab.duration;
   S.playing.push(src);
   src.onended = () => {
     if (!S) return;
@@ -306,6 +313,7 @@ function onMessage(raw) {
     for (const p of sc.modelTurn.parts) if (p.inlineData && p.inlineData.data) play(unb64(p.inlineData.data));
   }
   if (sc.turnComplete) {
+    playEnd();
     closeLine();
     S.busy = false;
     if (S.claude && S.claude.pump) S.claude.pump();
@@ -335,7 +343,7 @@ export function startVoice({ onFail, onChange } = {}) {
   try { out = new AC({ sampleRate: 24000 }); } catch { out = new AC(); }
   const inp = new AC();
   out.resume(); inp.resume();
-  S = { out, inp, playing: [], playAt: 0, ready: false, onChange, fil: [] };
+  S = { out, inp, etire: etireur(RATE), playing: [], playAt: 0, ready: false, onChange, fil: [] };
   ui();
   setState('connexion', 'Connexion…');
   const fail = (why) => { stopVoice(); onFail && onFail(why); };
