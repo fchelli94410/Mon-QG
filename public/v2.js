@@ -325,7 +325,15 @@ function attentes() {
 
 function rendu() {
   if (S.login) {
-    app.innerHTML = '<div class="connexion">Ta session est fermée. <a href="/">Ouvre Mon QG</a>, connecte-toi, puis reviens sur cette page.</div>';
+    app.innerHTML = `<form class="connexion" id="connexion"><div style="font-size:20px;font-weight:800;margin-bottom:6px">Mon QG</div>
+      <label class="champ">Ton mot de passe Mon QG<input id="mdp" type="password" autocomplete="current-password" style="border-bottom-color:#D6D6DC"></label>
+      <div class="boutons"><button class="btn bleu" type="submit">Ouvrir</button></div></form>`;
+    const f = document.getElementById('connexion');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('mdp').value }), credentials: 'same-origin' }).catch(() => null);
+      if (r && r.ok) { S.login = false; S.charge = true; rendu(); charger(); } else toast('Mot de passe incorrect.', true);
+    });
     return;
   }
   const focusId = document.activeElement && document.activeElement.id;
