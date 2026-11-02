@@ -15,11 +15,15 @@ export default async function handler(req, res) {
   if (!/^[0-9a-f-]{32,36}$/i.test(id)) return send(res, 400, { error: 'input', message: 'Identifiant invalide.' });
   const b = await readBody(req);
   if (!STATUTS.includes(b.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });
+  // réponse de Franck à une question du coach (Oui / Non), gardée dans l'Étiquette de la ligne
+  if (b.reponse !== undefined && !['Oui', 'Non'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   try {
     const page = await notion('pages/' + id);
     if (clean(page.parent && page.parent.data_source_id) !== clean(ds)) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
-    await withRetry(() => notion('pages/' + id, 'PATCH', { properties: { Statut: { select: { name: b.statut } } } }));
+    const props = { Statut: { select: { name: b.statut } } };
+    if (b.reponse) props['Étiquettes'] = { rich_text: [{ text: { content: 'Réponse de Franck : ' + b.reponse } }] };
+    await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
     return send(res, 200, { ok: true });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });

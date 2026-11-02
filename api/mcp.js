@@ -265,11 +265,11 @@ export const TOOLS = [
   {
     name: 'noter_journal',
     title: 'Noter dans le journal',
-    description: "Écrit une ligne dans le Journal Mon QG : une Activité (ce qui vient d'être fait), ou un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
+    description: "Écrit une ligne dans le Journal Mon QG : une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['Activité', 'Objectif'] },
+        type: { type: 'string', enum: ['Activité', 'Objectif', 'Coach'] },
         id: { type: 'string', description: 'Ligne existante à mettre à jour (objectif).' },
         titre: { type: 'string' },
         resume: { type: 'string' },
@@ -298,6 +298,7 @@ export const TOOLS = [
       props.Type = { select: { name: a.type } };
       props.Quand = { date: { start: new Date().toISOString() } };
       if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
+      if (a.type === 'Coach') props.Statut = { select: { name: 'À valider' } };
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
       return { ok: true, id: created.id, ligne: 'créée' };
     }

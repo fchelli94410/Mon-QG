@@ -92,6 +92,7 @@ export default async function handler(req, res) {
       filter: {
         or: [
           { and: [is('Mail'), { property: 'Statut', select: { equals: 'À valider' } }] },
+          { and: [is('Coach'), { property: 'Statut', select: { equals: 'À valider' } }] },
           is('Tâche auto'),
           { and: [is('Objectif'), { property: 'Statut', select: { equals: 'En cours' } }] },
           { and: [is('Bilan'), { property: 'Quand', date: { on_or_after: since } }] },
@@ -100,7 +101,7 @@ export default async function handler(req, res) {
       }
     });
     const rows = (d.results || []).map((r) => Object.assign(r.properties || {}, { __id: r.id }));
-    const home = { maj: rows.length ? true : null, mails: { liste: [] }, activite: [], routines: {}, bilan: {}, objectif: {} };
+    const home = { maj: rows.length ? true : null, mails: { liste: [] }, coach: [], activite: [], routines: {}, bilan: {}, objectif: {} };
     for (const p of rows) {
       const type = sel(p.Type);
       const quand = date(p.Quand);
@@ -110,6 +111,9 @@ export default async function handler(req, res) {
           etiquettes: txt(p['Étiquettes']).split(',').map((s) => s.trim()).filter(Boolean),
           brouillon: (p.Brouillon && p.Brouillon.url) || null
         });
+      } else if (type === 'Coach') {
+        // question ou anticipation du coach, posée à Franck (Oui / Non) ; la plus ancienne d'abord
+        home.coach.unshift({ rowId: p.__id, texte: txt(p.Titre), detail: txt(p['Résumé']) || null, quand });
       } else if (type === 'Activité') {
         home.activite.push({ quand, texte: txt(p.Titre) });
       } else if (type === 'Tâche auto') {
