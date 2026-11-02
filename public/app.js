@@ -1163,7 +1163,9 @@ function openClaude(target) {
   if (!isDesktop()) {
     // Téléphone : ouvrir l'APPLI Claude (déjà connectée) plutôt que le navigateur.
     // Si l'appli ne répond pas (pas installée), on retombe sur le site après 1,5 s.
-    const appUrl = /^https:\/\/claude\.ai\//.test(url) ? url.replace(/^https:\/\//, 'claude://') : null;
+    // l'appli iPhone ignore le paramètre « project » de /new (essai du 02/11) : on ouvre la page du projet QG
+    const tel = url === CLAUDE_PROJECT ? 'https://claude.ai/project/' + CLAUDE_PROJECT_ID : url;
+    const appUrl = /^https:\/\/claude\.ai\//.test(tel) ? tel.replace(/^https:\/\//, 'claude://') : null;
     if (appUrl) {
       let left = false;
       const onHide = () => { if (document.hidden) left = true; };
@@ -1171,12 +1173,12 @@ function openClaude(target) {
       window.location.href = appUrl;
       setTimeout(() => {
         document.removeEventListener('visibilitychange', onHide);
-        if (!left && !document.hidden) window.open(url, '_blank', 'noopener');
+        if (!left && !document.hidden) window.open(tel, '_blank', 'noopener');
       }, 1500);
     } else {
       window.open(url, '_blank', 'noopener');
     }
-    toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
+    toast('Dans Claude : « Nouvelle session », puis l’onde sonore pour parler');
     return;
   }
   // Claude déjà ouvert (ou réduit) : on le fait revenir au lieu d'en ouvrir un deuxième
