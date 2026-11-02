@@ -286,7 +286,7 @@ export async function trierMails({ force = false, direct = false } = {}) {
 
   // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal ; Claude réveillé s'il y a des mails à préparer
   let abo = '';
-  if (!direct) abo = await garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message);
+  abo = await garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message);
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? await reveillerClaude().catch((e) => 'raté ' + e.message) : '';
   await ecrireEtat(L, L.etat);

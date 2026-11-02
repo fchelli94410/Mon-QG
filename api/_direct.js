@@ -18,6 +18,14 @@ const NOTIF_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') +
 export async function garderAbonnement(at, etat) {
   const dans = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' };
+  // un seul abonnement : on supprime les doublons (sinon Outlook prévient plusieurs fois pour le même mail)
+  try {
+    const l = await (await fetch(`${G}/subscriptions`, { headers: h })).json();
+    const miens = (l.value || []).filter((x) => x.notificationUrl === NOTIF_URL())
+      .sort((x, y) => (x.id === etat.subId ? -1 : y.id === etat.subId ? 1 : String(y.expirationDateTime).localeCompare(String(x.expirationDateTime))));
+    if (miens.length) { etat.subId = miens[0].id; etat.subFin = miens[0].expirationDateTime; }
+    for (const x of miens.slice(1)) await fetch(`${G}/subscriptions/${x.id}`, { method: 'DELETE', headers: h });
+  } catch (e) { console.warn('abonnements', e.message); }
   if (etat.subId && etat.subFin && new Date(etat.subFin).getTime() - Date.now() > 24 * 3600 * 1000) return 'ok';
   if (etat.subId) {
     const r = await fetch(`${G}/subscriptions/${etat.subId}`, { method: 'PATCH', headers: h, body: JSON.stringify({ expirationDateTime: dans(70) }) });
