@@ -37,6 +37,7 @@ export default async function handler(req, res) {
     if (vt) { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end(vt); }
     const corps = (req.body && typeof req.body === 'object') ? req.body : {};
     const ok = (corps.value || []).some((n) => n && n.clientState === clientState());
+    console.log('notif outlook :', (corps.value || []).length, ok ? 'ok' : 'refusée');
     if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
     res.statusCode = 202;
     return res.end();
