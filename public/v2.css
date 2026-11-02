@@ -97,3 +97,8 @@ h3.jour { margin: 18px 0 2px; font-size: 20px; font-weight: 800; }
 
 .connexion { margin-top: 40px; background: var(--carte); border-radius: 18px; padding: 20px; font-size: 16px; line-height: 1.45; }
 :focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+
+.rdv-ligne { margin-top: 12px; width: 100%; border: 0; background: var(--carte); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; }
+.rdv-ligne .ico-rdv { width: 32px; height: 32px; border-radius: 16px; background: #5F6B76; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rdv-ligne .pr { display: block; font-size: 13px; color: var(--doux); }
+.rdv-ligne .tr { display: block; font-size: 16px; font-weight: 600; }

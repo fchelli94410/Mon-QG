@@ -1,7 +1,7 @@
 // Mon QG V2 — sprint 1 : accueil façon Rappels (tuiles-filtres, Mes dossiers, carte du coach, listes, ajout en une phrase).
 // Lit et écrit avec les routes existantes (/api/items, /api/item, /api/home, /api/journal, /api/relance). Ne supprime jamais rien.
 
-const S = { items: [], home: null, ecran: 'accueil', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
+const S = { outlook: 'off', items: [], home: null, ecran: 'accueil', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
 const timers = {};
 const app = document.getElementById('app');
 const COUL = ['#1D5FD8', '#C2255C', '#C2410C', '#2F7A4F', '#6741D9', '#2B2B31', '#5F6B76'];
@@ -23,7 +23,13 @@ function libJour(iso) {
   const d = new Date(iso + 'T12:00:00');
   return JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()];
 }
-const jourDe = (it) => (it.date && it.date.start ? it.date.start.slice(0, 10) : null);
+const jourDe = (it) => {
+  const s = it.date && it.date.start;
+  if (!s) return null;
+  if (s.length <= 10) return s;
+  const d = new Date(s);
+  return isNaN(d) ? s.slice(0, 10) : jourIso(d);
+};
 const heureDe = (it) => {
   const s = it.date && it.date.start;
   if (!s || s.length <= 10) return '';
@@ -66,6 +72,16 @@ const VUES = {
   dossier: { titre: '', coul: '#1D5FD8', indice: 'Tout ce qui concerne ce dossier', test: (x) => ouvert(x) && x.parent === S.dossier }
 };
 const trierDate = (a, b) => ((jourDe(a) || '9999') + heureDe(a)).localeCompare((jourDe(b) || '9999') + heureDe(b)) || (a.created || '').localeCompare(b.created || '');
+const rdvs = () => S.items.filter((x) => x.type === 'Agenda' && !x.archived && x.date && x.date.start).sort(trierDate);
+function prochainRdv() {
+  const maintenant = new Date();
+  return rdvs().find((x) => {
+    const s = x.date.start;
+    if (s.length <= 10) return s >= auj();
+    const fin = x.date.end ? new Date(x.date.end) : new Date(s);
+    return fin >= maintenant;
+  });
+}
 const projets = () => S.items.filter((x) => x.type === 'Projet' && !x.archived);
 const nomProjet = (id) => { const p = S.items.find((x) => x.id === id); return p ? p.title : ''; };
 
@@ -73,6 +89,7 @@ async function charger() {
   try {
     const [d, h] = await Promise.all([api('/api/items'), api('/api/home').catch(() => ({ home: S.home }))]);
     S.items = d.items || [];
+    S.outlook = d.outlook || 'off';
     S.home = h.home || null;
     S.erreur = null;
     try { localStorage.setItem('qg2_cache', JSON.stringify({ items: S.items, home: S.home })); } catch { /* plein */ }
@@ -197,6 +214,7 @@ const ICO = {
   tout: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l2.5-7.5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg>',
   mail: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>',
   att: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>',
+  rdv: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   fait: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   liste: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
   chev: '<svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#9A9AA3" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg>',
@@ -234,6 +252,13 @@ function accueil() {
     + tuile('e:attente', '#6741D9', ICO.att, nAtt, "J'attends")
     + tuile('v:done', '#5F6B76', ICO.fait, null, 'Terminés')
     + '</div>';
+  const r = prochainRdv();
+  if (r) {
+    const j = jourDe(r);
+    h += `<button class="rdv-ligne" data-act="v:today"><span class="ico-rdv">${ICO.rdv}</span><span><span class="pr">Prochain rendez-vous</span><span class="tr">${esc(libJour(j))}${fmtHeure(heureDe(r))} · ${esc(r.title)}</span></span></button>`;
+  } else if (S.outlook !== 'ok' && !S.charge) {
+    h += `<button class="rdv-ligne" data-act="outlook"><span class="ico-rdv">${ICO.rdv}</span><span><span class="pr">Rendez-vous</span><span class="tr">Connecter Outlook pour les voir ici</span></span></button>`;
+  }
   if (q) {
     h += `<section class="coach" aria-label="Le coach"><div class="tete"><span class="rond">${ICO.coach}</span><span class="titre">Le coach</span><span class="compte">1 sur ${coach.length}</span></div>
       <p>${esc(q.texte)}</p>${q.detail ? `<div class="detail">${esc(q.detail)}</div>` : ''}
@@ -289,7 +314,13 @@ function liste() {
       <div class="puces"><span class="puce">${libJour(p.jour)}</span>${p.heure ? `<span class="puce">${fmtHeure(p.heure).trim()}</span>` : ''}<span class="puce gris">${p.dossier ? esc(nomProjet(p.dossier)) : 'Sans dossier'}</span></div></div>
       <button class="btn bleu" data-act="ajouter">OK</button></div>`;
   }
-  if (!xs.length && !S.ajout) h += '<p class="vide">Rien ici, tout est à jour</p>';
+  const rj = S.vue === 'today' ? rdvs().filter((x) => jourDe(x) === auj()) : [];
+  if (rj.length) {
+    h += '<h3 class="jour" style="color:#111114">Rendez-vous</h3>'
+      + rj.map((x) => `<div class="ligne"><span class="coche" aria-hidden="true" style="color:#5F6B76">${ICO.rdv}</span><div class="corps"><span class="t" style="display:block;font-size:17px;line-height:1.3">${esc(x.title)}</span><span class="info" style="display:flex;gap:8px;font-size:14px;margin-top:6px;color:#5C5C66"><span class="quand" style="font-weight:600">${heureDe(x) ? fmtHeure(heureDe(x)).trim() + (x.date.end && x.date.end.length > 10 ? ' – ' + fmtHeure(heureDe({ date: { start: x.date.end } })).trim() : '') : 'Toute la journée'}</span></span></div></div>`).join('')
+      + (xs.length ? '<h3 class="jour" style="color:#111114">Tâches</h3>' : '');
+  }
+  if (!xs.length && !S.ajout && !rj.length) h += '<p class="vide">Rien ici, tout est à jour</p>';
   let dernier = null;
   for (const x of xs) {
     if (S.vue === 'prog') {
@@ -387,6 +418,12 @@ app.addEventListener('click', (e) => {
       const el = document.getElementById('ed-titre'); if (el) el.focus();
       return;
     }
+  }
+  else if (a === 'outlook') {
+    fetch('/api/auth/login', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+      if (d.authUrl) window.location.href = d.authUrl; else toast('Outlook : ' + (d.error || 'connexion impossible'), true);
+    }).catch(() => toast('Connexion Outlook impossible', true));
+    return;
   }
   else if (a === 'effacer') { try { localStorage.setItem('qg2_efface', new Date().toISOString()); } catch { /* rien */ } }
   else if (a === 'coach') {
