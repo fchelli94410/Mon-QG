@@ -223,7 +223,7 @@ function accueil() {
     const nb = lies.filter(ouvert).length;
     return { p, nb, pc: lies.length ? Math.round(((lies.length - nb) / lies.length) * 100) : 0, total: lies.length };
   })
-    .sort((a, b) => b.nb - a.nb || a.p.title.localeCompare(b.p.title, 'fr'));
+    .sort((a, b) => (b.total ? 1 : 0) - (a.total ? 1 : 0) || b.pc - a.pc || b.nb - a.nb || a.p.title.localeCompare(b.p.title, 'fr'));
   let h = `<div class="entete"><h1>Mon QG</h1><span>${JOURS[d.getDay()].replace('.', '')} ${d.getDate()} ${MOIS[d.getMonth()]}</span></div>`;
   if (S.erreur) h += `<div class="connexion">${esc(S.erreur)}</div>`;
   h += '<div class="tuiles">'
