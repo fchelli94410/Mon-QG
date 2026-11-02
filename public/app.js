@@ -1126,7 +1126,10 @@ function viewPlus() {
 
 /* ---------- Parler à Claude : son mode vocal (fluide, coupable, recherche Internet, connecteurs) ----------
    Inclus dans l'abonnement. Claude devine seul si c'est un objectif, une tâche ou un mail. */
-const CLAUDE_PROJECT = 'https://claude.ai/project/01a15a8c-6148-72d6-9616-685bd7b17c43'; // projet Claude « QG » de Franck
+// Nouvelle discussion directement DANS le projet « QG » (paramètre project de claude.ai/new, non documenté mais utilisé ;
+// si Claude l'ignore, il ouvre une discussion neuve). Ancienne adresse (page du projet) : claude.ai/project/<id>.
+const CLAUDE_PROJECT_ID = '01a15a8c-6148-72d6-9616-685bd7b17c43';
+const CLAUDE_PROJECT = 'https://claude.ai/new?project=' + CLAUDE_PROJECT_ID;
 // Sur ordinateur : Claude s'ouvre dans une fenêtre étroite à gauche de l'écran.
 // Mon QG garde sa fenêtre mais décale son contenu pour que rien ne soit caché sous Claude ;
 // quand Claude est fermé, tout revient en grand. Un 2e appui ramène la même fenêtre Claude.
