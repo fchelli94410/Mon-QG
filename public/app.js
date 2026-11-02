@@ -1188,10 +1188,14 @@ function openClaude(target) {
   const cw = Math.max(440, Math.min(600, Math.round(aw * 0.32)));
   const cl = ax + aw - cw;
   // fenêtre vide d'abord (même origine : on peut la placer nous-mêmes), puis Claude dedans
-  claudeWin = window.open('about:blank', 'claude-qg', `popup,width=${cw},height=${ah},left=${cl},top=${ay}`);
-  if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  try { claudeWin.moveTo(cl, ay); claudeWin.resizeTo(cw, ah); } catch { /* le navigateur garde sa place */ }
-  try { claudeWin.location.replace(url); } catch { claudeWin = window.open(url, 'claude-qg'); }
+  // nom unique : une ancienne fenêtre Claude (à gauche) ne doit pas être réutilisée à sa place
+  const w = window.open('about:blank', 'claude-qg-' + Date.now(), `popup=yes,width=${cw},height=${ah},left=${cl},top=${ay}`);
+  claudeWin = w;
+  if (!w) { window.open(url, '_blank', 'noopener'); return; }
+  const placer = () => { try { w.resizeTo(cw, ah); w.moveTo(cl, ay); } catch { /* le navigateur garde sa place */ } };
+  placer();
+  setTimeout(placer, 60);
+  setTimeout(() => { placer(); try { w.location.replace(url); } catch { window.open(url, '_blank', 'noopener'); } }, 140);
   toast('Claude s’ouvre à droite : touche l’onde sonore pour parler.');
 }
 
