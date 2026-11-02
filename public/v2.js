@@ -255,7 +255,7 @@ function accueil() {
   const r = prochainRdv();
   if (r) {
     const j = jourDe(r);
-    h += `<button class="rdv-ligne" data-act="v:today"><span class="ico-rdv">${ICO.rdv}</span><span><span class="pr">Prochain rendez-vous</span><span class="tr">${esc(libJour(j))}${fmtHeure(heureDe(r))} · ${esc(r.title)}</span></span></button>`;
+    h += `<button class="rdv-ligne" data-act="rien"><span class="ico-rdv">${ICO.rdv}</span><span><span class="pr">Prochain rendez-vous</span><span class="tr">${esc(libJour(j))}${fmtHeure(heureDe(r))} · ${esc(r.title)}</span></span></button>`;
   } else if (S.outlook !== 'ok' && !S.charge) {
     h += `<button class="rdv-ligne" data-act="outlook"><span class="ico-rdv">${ICO.rdv}</span><span><span class="pr">Rendez-vous</span><span class="tr">Connecter Outlook pour les voir ici</span></span></button>`;
   }
@@ -314,7 +314,7 @@ function liste() {
       <div class="puces"><span class="puce">${libJour(p.jour)}</span>${p.heure ? `<span class="puce">${fmtHeure(p.heure).trim()}</span>` : ''}<span class="puce gris">${p.dossier ? esc(nomProjet(p.dossier)) : 'Sans dossier'}</span></div></div>
       <button class="btn bleu" data-act="ajouter">OK</button></div>`;
   }
-  const rj = S.vue === 'today' ? rdvs().filter((x) => jourDe(x) === auj()) : [];
+  const rj = []; // Aujourd'hui = tâches seulement (demande de Franck, 03/11)
   if (rj.length) {
     h += '<h3 class="jour" style="color:#111114">Rendez-vous</h3>'
       + rj.map((x) => `<div class="ligne"><span class="coche" aria-hidden="true" style="color:#5F6B76">${ICO.rdv}</span><div class="corps"><span class="t" style="display:block;font-size:17px;line-height:1.3">${esc(x.title)}</span><span class="info" style="display:flex;gap:8px;font-size:14px;margin-top:6px;color:#5C5C66"><span class="quand" style="font-weight:600">${heureDe(x) ? fmtHeure(heureDe(x)).trim() + (x.date.end && x.date.end.length > 10 ? ' – ' + fmtHeure(heureDe({ date: { start: x.date.end } })).trim() : '') : 'Toute la journée'}</span></span></div></div>`).join('')
