@@ -223,8 +223,17 @@ const ICO = {
   plus: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>'
 };
 
-function tuile(act, coul, ico, nb, nom) {
-  return `<button class="tuile" style="background:${coul}" data-act="${act}"><span class="haut">${ico}<span class="nb">${nb === null ? '' : nb}</span></span><span class="nom">${nom}</span></button>`;
+function tuile(act, coul, ico, nb, nom, jauge) {
+  const j = jauge ? `<span class="tjauge" aria-hidden="true"><span style="width:${jauge.pc}%"></span></span>` : '';
+  return `<button class="tuile" style="background:${coul}" data-act="${act}"${jauge ? ` aria-label="${nom} : ${nb} à faire, ${jauge.faites} sur ${jauge.total} faites"` : ''}><span class="haut">${ico}<span class="nb">${nb === null ? '' : nb}</span></span><span class="nom">${nom}</span>${j}</button>`;
+}
+// Jauge du jour : tâches cochées aujourd'hui / (cochées aujourd'hui + encore à faire pour aujourd'hui ou en retard)
+function jaugeJour() {
+  const ts = taches();
+  const faites = ts.filter((x) => x.archived && x.faitLe === auj()).length;
+  const reste = ts.filter(VUES.today.test).length;
+  const total = faites + reste;
+  return { faites, total, pc: total ? Math.round((faites / total) * 100) : 0 };
 }
 
 function accueil() {
@@ -245,7 +254,7 @@ function accueil() {
   let h = `<div class="entete"><h1>Mon QG</h1><span>${JOURS[d.getDay()].replace('.', '')} ${d.getDate()} ${MOIS[d.getMonth()]}</span></div>`;
   if (S.erreur) h += `<div class="connexion">${esc(S.erreur)}</div>`;
   h += '<div class="tuiles">'
-    + tuile('v:today', '#1D5FD8', ICO.cal, n('today'), "Aujourd'hui")
+    + tuile('v:today', '#1D5FD8', ICO.cal, n('today'), "Aujourd'hui", jaugeJour())
     + tuile('v:prog', '#C2255C', ICO.prog, n('prog'), 'Programmés')
     + tuile('v:all', '#2B2B31', ICO.tout, n('all'), 'Tout')
     + tuile('e:mails', '#C2410C', ICO.mail, nMails, 'Mails à traiter')
@@ -308,6 +317,10 @@ function liste() {
   let h = `<div class="liste"><button class="retour" data-act="accueil" aria-label="Retour à l'accueil">${ICO.ret}</button>
     <h1 style="color:${v.coul}">${esc(titre)}</h1>
     <div class="indice"><span>${v.indice}</span>${S.vue === 'done' && xs.length ? '<button class="btn" data-act="effacer">Effacer</button>' : ''}</div>`;
+  if (S.vue === 'today') {
+    const jj = jaugeJour();
+    if (jj.total) h += `<div class="jjour"><div class="barre"><span style="width:${jj.pc}%"></span></div><span>${jj.faites} sur ${jj.total} tâches faites · ${jj.pc} %</span></div>`;
+  }
   if (S.ajout) {
     const p = lirePhrase(S.brouillon);
     h += `<div class="ajout"><span class="tirets"></span><div class="corps"><label class="champ">Dis-le en une phrase<input id="phrase" value="${esc(S.brouillon)}" placeholder="ex. appeler le plombier demain 10h" autocomplete="off"></label>

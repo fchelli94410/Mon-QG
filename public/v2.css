@@ -102,3 +102,11 @@ h3.jour { margin: 18px 0 2px; font-size: 20px; font-weight: 800; }
 .rdv-ligne .ico-rdv { width: 32px; height: 32px; border-radius: 16px; background: #5F6B76; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .rdv-ligne .pr { display: block; font-size: 13px; color: var(--doux); }
 .rdv-ligne .tr { display: block; font-size: 16px; font-weight: 600; }
+
+.tuile { position: relative; overflow: hidden; }
+.tjauge { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); }
+.tjauge span { display: block; height: 100%; border-radius: 2px; background: #fff; }
+.tuile .nom { margin-bottom: 4px; }
+.jjour { display: flex; align-items: center; gap: 10px; margin: 8px 0 6px; font-size: 14px; font-weight: 600; }
+.jjour .barre { flex: 1; height: 10px; border-radius: 5px; background: #E4E4EA; overflow: hidden; }
+.jjour .barre span { display: block; height: 100%; border-radius: 5px; background: var(--bleu); }
