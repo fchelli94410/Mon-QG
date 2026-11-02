@@ -7,6 +7,9 @@ on:
       sujet:
         description: "Le besoin et ses limites"
         required: true
+permissions:
+  contents: read
+  id-token: write
 jobs:
   recherche:
     runs-on: ubuntu-latest

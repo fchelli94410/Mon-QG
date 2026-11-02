@@ -11,11 +11,15 @@ on:
         description: "Modèle (léger par défaut)"
         required: false
         default: "claude-haiku-5-5"
+permissions:
+  contents: read
+  id-token: write
 jobs:
   repondre:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - name: Début
         id: debut
         run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
