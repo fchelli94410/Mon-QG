@@ -218,7 +218,11 @@ function accueil() {
   const d = new Date();
   const coach = (S.home && S.home.coach) || [];
   const q = coach[0];
-  const pr = projets().map((p) => ({ p, nb: ts.filter((x) => ouvert(x) && x.parent === p.id).length }))
+  const pr = projets().map((p) => {
+    const lies = ts.filter((x) => x.parent === p.id);
+    const nb = lies.filter(ouvert).length;
+    return { p, nb, pc: lies.length ? Math.round(((lies.length - nb) / lies.length) * 100) : 0, total: lies.length };
+  })
     .sort((a, b) => b.nb - a.nb || a.p.title.localeCompare(b.p.title, 'fr'));
   let h = `<div class="entete"><h1>Mon QG</h1><span>${JOURS[d.getDay()].replace('.', '')} ${d.getDate()} ${MOIS[d.getMonth()]}</span></div>`;
   if (S.erreur) h += `<div class="connexion">${esc(S.erreur)}</div>`;
@@ -239,7 +243,7 @@ function accueil() {
   }
   if (pr.length) {
     h += '<h2 class="sec">Mes dossiers</h2><div class="dossiers">'
-      + pr.map(({ p, nb }, i) => `<button class="dossier" data-act="d:${p.id}"><span class="pt" style="background:${COUL[i % COUL.length]}">${ICO.liste}</span><span class="lib"><span>${esc(p.title)}</span><span class="cpt">${nb}${ICO.chev}</span></span></button>`).join('')
+      + pr.map(({ p, nb, pc, total }, i) => `<button class="dossier" data-act="d:${p.id}" aria-label="${esc(p.title)} : ${nb} à faire, avancé à ${pc} %"><span class="pt" style="background:${COUL[i % COUL.length]}">${ICO.liste}</span><span class="lib"><span class="nomd"><span class="titred">${esc(p.title)}</span>${total ? `<span class="jauge" aria-hidden="true"><span style="width:${pc}%;background:${COUL[i % COUL.length]}"></span></span><span class="pc">${pc} %</span>` : ''}</span><span class="cpt">${nb}${ICO.chev}</span></span></button>`).join('')
       + '</div>';
   }
   return h;
