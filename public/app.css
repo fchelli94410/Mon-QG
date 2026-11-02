@@ -446,12 +446,11 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
 @media (min-width: 1000px) {
   .tabbar { display: none; }
   body { padding-left: 232px; }
-  body.with-claude { padding-left: calc(232px + var(--claude-space)); }
+  body.with-claude { padding-left: 232px; }
   .sidenav {
     display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: 232px;
     padding: 24px 14px; background: var(--card); border-right: 1px solid var(--line);
   }
-  body.with-claude .sidenav { left: var(--claude-space); }
   .side-logo { display: flex; align-items: center; gap: 10px; margin: 0 0 18px 8px; font-size: 20px; font-weight: 800; }
   .sidenav .tab { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 700; color: var(--text); }
   .sidenav .tab:hover { background: var(--card-2); }
@@ -462,9 +461,9 @@ h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line
   .sidenav .side-set { margin-top: auto; color: var(--muted); }
   .screen { padding-bottom: 48px; }
   .toast { bottom: 32px; left: calc(50% + 116px); }
-  body.with-claude .toast { left: calc(50% + 116px + var(--claude-space) / 2); }
+  body.with-claude .toast { left: calc(50% + 116px - var(--claude-space) / 2); }
   .sheet, .backdrop { left: 232px; }
-  body.with-claude .sheet, body.with-claude .backdrop { left: calc(232px + var(--claude-space)); }
+  body.with-claude .sheet, body.with-claude .backdrop { left: 232px; }
 }
 
 /* ---------- Semaine ---------- */
@@ -730,11 +729,20 @@ body.dragging .week { scroll-snap-type: none; }
 body.dragging .tri.open > :not(.tri-top),
 body.dragging .idea.open > .grid2 { display: none; }
 
-/* ---------- Claude ouvert à gauche de l'écran : le contenu se décale pour ne rien cacher ---------- */
-body.with-claude { padding-left: var(--claude-space); transition: padding-left .25s ease; }
-body.with-claude .tabbar, body.with-claude .sheet, body.with-claude .backdrop { left: var(--claude-space); }
-body.with-claude .sidenav { left: var(--claude-space); }
-body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
+/* ---------- Claude ouvert en panneau à droite : Mon QG se resserre en douceur à gauche ---------- */
+body { transition: padding-right .55s cubic-bezier(.22, 1, .36, 1); }
+body.with-claude { padding-right: var(--claude-space); }
+body.with-claude .tabbar, body.with-claude .sheet, body.with-claude .backdrop { right: var(--claude-space); }
+body.with-claude .toast { left: calc(50% - var(--claude-space) / 2); }
+/* sous la fenêtre Claude : un panneau qui glisse depuis la droite (visible seulement si les fenêtres ne se recouvrent pas tout à fait) */
+body::after {
+  content: ""; position: fixed; top: 10px; bottom: 10px; right: 10px; width: calc(var(--claude-space, 0px) - 20px); z-index: 30; pointer-events: none;
+  border-radius: 20px; background: radial-gradient(120% 80% at 80% 10%, rgba(217, 119, 87, .22), transparent 60%), var(--card);
+  box-shadow: 0 24px 60px rgba(20, 22, 28, .18), 0 0 0 1px var(--line);
+  transform: translateX(calc(100% + 24px)); opacity: 0; transition: transform .55s cubic-bezier(.22, 1, .36, 1), opacity .4s;
+}
+body.with-claude::after { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { body, body::after { transition: none; } }
 
 /* objectif en cours : sur toute la largeur, étapes côte à côte sur ordinateur */
 .goal-block .follow-full, .goal-block .follow-mini { display: none; }
@@ -1068,3 +1076,5 @@ body.with-claude .toast { left: calc(50% + var(--claude-space) / 2); }
 .vol-row span { font-weight: 600; }
 .vol-row input { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
 .vol-row b { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+.talk-back { background: var(--card) !important; color: var(--text) !important; }
+.talk-back small { color: var(--muted) !important; opacity: 1 !important; }

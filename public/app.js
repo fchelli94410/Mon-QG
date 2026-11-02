@@ -1133,13 +1133,16 @@ const CLAUDE_PROJECT = 'https://claude.ai/project/01a15a8c-6148-72d6-9616-685bd7
 let claudeWin = null;
 const isDesktop = () => window.matchMedia('(pointer: fine)').matches && screen.availWidth >= 1000;
 function setClaudeSpace(px) {
-  document.documentElement.style.setProperty('--claude-space', Math.max(0, Math.round(px)) + 'px');
+  // à la fermeture, on garde la largeur (le panneau repart vers la droite en glissant), on retire juste la classe
+  if (px > 0) document.documentElement.style.setProperty('--claude-space', Math.round(px) + 'px');
   document.body.classList.toggle('with-claude', px > 0);
 }
 // Gros micro : on parle directement dans Mon QG (voix Gemini). Si ça ne démarre pas, on passe par Claude.
 function openVoice(target, debut) {
   stopReading();
-  if (!target) {
+  // Décision du 02/11 : le gros micro ouvre le vrai Claude (appli ou panneau à droite), plus la voix Google.
+  if (!target) { openClaude(); return; }
+  if (false) {
     startVoice({
       debut,
       onFail: (why) => {
@@ -1173,20 +1176,35 @@ function openClaude(target) {
     toast('Dans Claude : touche l’onde sonore en bas à droite pour parler');
     return;
   }
+  // Claude déjà ouvert (ou réduit) : on le fait revenir au lieu d'en ouvrir un deuxième
   if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
-  const sx = screen.availLeft || 0;
-  const cw = Math.max(440, Math.min(520, Math.round(screen.availWidth * 0.26)));
-  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${sx},top=${screen.availTop || 0}`);
+  if (S.claudeSide && S.claudeEnd) S.claudeEnd(); // ancien panneau dont on a perdu la trace : on repart propre
+  // Ordinateur : panneau à DROITE de l'écran (comme Copilot / Gemini / Notion IA) ; Mon QG se resserre à gauche.
+  const aw = screen.availWidth, ax = screen.availLeft || 0;
+  const cw = Math.max(460, Math.min(640, Math.round(aw * 0.38)));
+  const cl = ax + aw - cw;
+  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${cl},top=${screen.availTop || 0}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  // Partie de Mon QG cachée par Claude = de son bord gauche jusqu'au bord droit de Claude.
-  // (si le lanceur Windows a déjà rangé les fenêtres côte à côte, il ne reste rien à décaler)
-  const space = () => { const v = Math.min(window.innerWidth - 360, sx + cw - window.screenX); return v < 60 ? 0 : v; };
+  // Partie de Mon QG cachée par Claude = du bord gauche de Claude au bord droit de la fenêtre de Mon QG
+  const space = () => { const v = Math.min(window.innerWidth - 420, window.screenX + window.outerWidth - cl); return v < 60 ? 0 : v; };
   setClaudeSpace(space());
+  let lastSync = Date.now();
+  const onFocus = () => { if (Date.now() - lastSync > 8000) { lastSync = Date.now(); load(true); loadHome(); } };
+  window.addEventListener('focus', onFocus); // retour sur Mon QG pendant que Claude est ouvert : on se met à jour
+  const t0 = Date.now();
+  const finir = () => { clearInterval(watch); window.removeEventListener('focus', onFocus); claudeWin = null; S.claudeSide = false; setClaudeSpace(0); render(); load(true); loadHome(); toast('Mon QG mis à jour'); };
+  S.claudeSide = true; S.claudeEnd = finir; render();
   const watch = setInterval(() => {
-    if (!claudeWin || claudeWin.closed) { clearInterval(watch); claudeWin = null; setClaudeSpace(0); return; }
+    if (!claudeWin || claudeWin.closed) {
+      // claude.ai coupe parfois le lien avec la page qui l'a ouvert : la fenêtre paraît « fermée » tout de suite.
+      // Dans ce cas, on garde la place à droite ; le bouton « Rendre la place » la libère.
+      if (Date.now() - t0 < 4000) { claudeWin = null; return; }
+      if (claudeWin === null && S.claudeSide) return;
+      finir(); return;
+    }
     setClaudeSpace(space());
   }, 700);
-  toast('Claude est à gauche : touche l’onde sonore pour parler.');
+  toast('Claude s’ouvre à droite : touche l’onde sonore pour parler.');
 }
 
 function openWrite(text = '') {
@@ -1718,7 +1736,8 @@ function tabbar() {
 }
 // Bouton « Parler au coach » en haut (ordinateur)
 function talkPill() {
-  return `<button class="talk" type="button" data-a="voice"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Parler au coach</strong><small>ou dis « Bonjour coach »</small></span></button>`;
+  if (S.claudeSide) return `<button class="talk talk-back" type="button" data-a="claudeend"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Claude est à droite</strong><small>rendre la place à Mon QG</small></span></button>`;
+  return `<button class="talk" type="button" data-a="voice"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Parler à Claude</strong><small>en vocal, projet QG</small></span></button>`;
 }
 
 function viewLogin() {
@@ -2386,6 +2405,7 @@ document.addEventListener('click', (e) => {
   switch (a) {
     case 'tab': if (el.dataset.v === 'plus') S.plusSub = null; setView(el.dataset.v); break;
     case 'voice': openVoice(); break;
+    case 'claudeend': if (S.claudeEnd) S.claudeEnd(); break;
     case 'vxnom': try { localStorage.setItem('qg_vx_nom', el.dataset.v); } catch { /* rien */ } renderSheet(); toast('Voix : ' + el.dataset.v); break;
     case 'vxdebit': try { localStorage.setItem('qg_vx_debit', el.dataset.v); } catch { /* rien */ } renderSheet(); toast(el.dataset.v === 'naturel' ? 'Débit : rapide naturel' : 'Débit : accéléré'); break;
     case 'bilanvoix': openVoice(null, 'Je veux faire mon bilan du soir.'); break;
