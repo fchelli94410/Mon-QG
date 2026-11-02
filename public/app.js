@@ -1181,36 +1181,23 @@ function openClaude(target) {
     toast('Dans Claude : « Nouvelle session », puis l’onde sonore pour parler');
     return;
   }
-  // Claude déjà ouvert (ou réduit) : on le fait revenir au lieu d'en ouvrir un deuxième
-  if (claudeWin && !claudeWin.closed) { claudeWin.focus(); return; }
-  if (S.claudeSide && S.claudeEnd) S.claudeEnd(); // ancien panneau dont on a perdu la trace : on repart propre
-  // Ordinateur : panneau à DROITE de l'écran (comme Copilot / Gemini / Notion IA) ; Mon QG se resserre à gauche.
-  const aw = screen.availWidth, ax = screen.availLeft || 0;
-  const cw = Math.max(460, Math.min(640, Math.round(aw * 0.38)));
+  // Ordinateur (décision du 02/11, bonnes pratiques des panneaux d'assistant) : Mon QG garde TOUJOURS toute sa largeur,
+  // Claude s'ouvre PAR-DESSUS, collé au bord droit de l'écran (Franck est gaucher). Fermer Claude = Mon QG entier, rien à faire.
+  if (claudeWin && !claudeWin.closed) { try { claudeWin.focus(); return; } catch { /* lien coupé par claude.ai */ } }
+  const aw = screen.availWidth, ax = screen.availLeft || 0, ah = screen.availHeight, ay = screen.availTop || 0;
+  const cw = Math.max(440, Math.min(600, Math.round(aw * 0.32)));
   const cl = ax + aw - cw;
-  claudeWin = window.open(url, 'claude-qg', `popup,width=${cw},height=${screen.availHeight},left=${cl},top=${screen.availTop || 0}`);
+  // fenêtre vide d'abord (même origine : on peut la placer nous-mêmes), puis Claude dedans
+  claudeWin = window.open('about:blank', 'claude-qg', `popup,width=${cw},height=${ah},left=${cl},top=${ay}`);
   if (!claudeWin) { window.open(url, '_blank', 'noopener'); return; }
-  // Partie de Mon QG cachée par Claude = du bord gauche de Claude au bord droit de la fenêtre de Mon QG
-  const space = () => { const v = Math.min(window.innerWidth - 420, window.screenX + window.outerWidth - cl); return v < 60 ? 0 : v; };
-  setClaudeSpace(space());
-  let lastSync = Date.now();
-  const onFocus = () => { if (Date.now() - lastSync > 8000) { lastSync = Date.now(); load(true); loadHome(); } };
-  window.addEventListener('focus', onFocus); // retour sur Mon QG pendant que Claude est ouvert : on se met à jour
-  const t0 = Date.now();
-  const finir = () => { clearInterval(watch); window.removeEventListener('focus', onFocus); claudeWin = null; S.claudeSide = false; setClaudeSpace(0); render(); load(true); loadHome(); toast('Mon QG mis à jour'); };
-  S.claudeSide = true; S.claudeEnd = finir; render();
-  const watch = setInterval(() => {
-    if (!claudeWin || claudeWin.closed) {
-      // claude.ai coupe parfois le lien avec la page qui l'a ouvert : la fenêtre paraît « fermée » tout de suite.
-      // Dans ce cas, on garde la place à droite ; le bouton « Rendre la place » la libère.
-      if (Date.now() - t0 < 4000) { claudeWin = null; return; }
-      if (claudeWin === null && S.claudeSide) return;
-      finir(); return;
-    }
-    setClaudeSpace(space());
-  }, 700);
+  try { claudeWin.moveTo(cl, ay); claudeWin.resizeTo(cw, ah); } catch { /* le navigateur garde sa place */ }
+  try { claudeWin.location.replace(url); } catch { claudeWin = window.open(url, 'claude-qg'); }
   toast('Claude s’ouvre à droite : touche l’onde sonore pour parler.');
 }
+
+// Retour sur Mon QG (après avoir parlé à Claude dans sa fenêtre) : on se remet à jour, au plus toutes les 15 s
+let lastFocusSync = 0;
+window.addEventListener('focus', () => { if (Date.now() - lastFocusSync > 15000) { lastFocusSync = Date.now(); load(true); loadHome(); } });
 
 function openWrite(text = '') {
   openSheet({ kind: 'write', text });
@@ -1741,7 +1728,6 @@ function tabbar() {
 }
 // Bouton « Parler au coach » en haut (ordinateur)
 function talkPill() {
-  if (S.claudeSide) return `<button class="talk talk-back" type="button" data-a="claudeend"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Claude est à droite</strong><small>rendre la place à Mon QG</small></span></button>`;
   return `<button class="talk" type="button" data-a="voice"><span class="talk-ic">${ICON.mic2}</span><span class="talk-t"><strong>Parler à Claude</strong><small>en vocal, projet QG</small></span></button>`;
 }
 
