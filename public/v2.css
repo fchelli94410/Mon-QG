@@ -110,3 +110,5 @@ h3.jour { margin: 18px 0 2px; font-size: 20px; font-weight: 800; }
 .jjour { display: flex; align-items: center; gap: 10px; margin: 8px 0 6px; font-size: 14px; font-weight: 600; }
 .jjour .barre { flex: 1; height: 10px; border-radius: 5px; background: #E4E4EA; overflow: hidden; }
 .jjour .barre span { display: block; height: 100%; border-radius: 5px; background: var(--bleu); }
+
+.voirplus { display: block; margin: 10px auto 0; border: 0; background: transparent; color: var(--bleu); font-size: 15px; font-weight: 700; min-height: 44px; padding: 0 12px; }

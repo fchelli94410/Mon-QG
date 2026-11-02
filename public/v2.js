@@ -277,8 +277,9 @@ function accueil() {
   }
   if (pr.length) {
     h += '<h2 class="sec">Mes dossiers</h2><div class="dossiers">'
-      + pr.map(({ p, nb, pc, total }, i) => `<button class="dossier" data-act="d:${p.id}" aria-label="${esc(p.title)} : ${nb} à faire, avancé à ${pc} %"><span class="pt" style="background:${COUL[i % COUL.length]}">${ICO.liste}</span><span class="lib"><span class="nomd"><span class="titred">${esc(p.title)}</span>${total ? `<span class="jauge" aria-hidden="true"><span style="width:${pc}%;background:${COUL[i % COUL.length]}"></span></span><span class="pc">${pc} %</span>` : ''}</span><span class="cpt">${nb}${ICO.chev}</span></span></button>`).join('')
-      + '</div>';
+      + (S.tousDossiers ? pr : pr.slice(0, 3)).map(({ p, nb, pc, total }, i) => `<button class="dossier" data-act="d:${p.id}" aria-label="${esc(p.title)} : ${nb} à faire, avancé à ${pc} %"><span class="pt" style="background:${COUL[i % COUL.length]}">${ICO.liste}</span><span class="lib"><span class="nomd"><span class="titred">${esc(p.title)}</span>${total ? `<span class="jauge" aria-hidden="true"><span style="width:${pc}%;background:${COUL[i % COUL.length]}"></span></span><span class="pc">${pc} %</span>` : ''}</span><span class="cpt">${nb}${ICO.chev}</span></span></button>`).join('')
+      + '</div>'
+      + (pr.length > 3 ? `<button class="voirplus" data-act="dossiers">${S.tousDossiers ? 'Réduire' : 'Voir les ' + (pr.length - 3) + ' autres dossiers'}</button>` : '');
   }
   return h;
 }
@@ -438,6 +439,7 @@ app.addEventListener('click', (e) => {
     }).catch(() => toast('Connexion Outlook impossible', true));
     return;
   }
+  else if (a === 'dossiers') { S.tousDossiers = !S.tousDossiers; }
   else if (a === 'effacer') { try { localStorage.setItem('qg2_efface', new Date().toISOString()); } catch { /* rien */ } }
   else if (a === 'coach') {
     const q = S.home && S.home.coach && S.home.coach[0];
