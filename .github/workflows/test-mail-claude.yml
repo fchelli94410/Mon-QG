@@ -1,0 +1,49 @@
+# TEST : Claude (abonnement Pro de Franck) prépare la réponse à un mail.
+# Lancé à la main avec un FAUX mail (le dépôt est public : jamais de vrai mail ici tant qu'il n'est pas privé).
+name: Test réponse mail par Claude
+on:
+  workflow_dispatch:
+    inputs:
+      mail:
+        description: "Texte du mail reçu (faux mail de test)"
+        required: true
+      modele:
+        description: "Modèle (léger par défaut)"
+        required: false
+        default: "claude-haiku-5-5"
+jobs:
+  repondre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Début
+        id: debut
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Claude prépare la réponse
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Tu es l'assistant de Franck Chelli. Voici un mail qu'il vient de recevoir :
+            ---
+            ${{ inputs.mail }}
+            ---
+            Résume-le en 2 lignes. Puis rédige la réponse de Franck : français simple, phrases courtes, ton direct et cordial, signée « Franck ».
+            S'il manque une information que seul Franck connaît, ne l'invente pas : mets [À COMPLÉTER] et pose la question dans "question".
+          claude_args: >-
+            --model ${{ inputs.modele }}
+            --json-schema '{"type":"object","properties":{"resume":{"type":"string"},"reponse":{"type":"string"},"question":{"type":"string"}},"required":["resume","reponse"]}'
+      - name: Résultat
+        env:
+          OUT: ${{ steps.claude.outputs.structured_output }}
+          T0: ${{ steps.debut.outputs.t }}
+        run: |
+          D=$(( $(date +%s) - T0 ))
+          {
+            echo "## Réponse préparée en ${D} secondes (modèle ${{ inputs.modele }})"
+            echo '```json'
+            echo "$OUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$OUT"
