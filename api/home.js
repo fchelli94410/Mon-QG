@@ -3,7 +3,18 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail } from './_tri.js';
+import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
+import { waitUntil } from '@vercel/functions';
+
+// Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
+async function jetonTri() {
+  const L = await ligneEtat();
+  const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
+  if (!j || !j.at) return null;
+  if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }
+  return j.at;
+}
 
 const TZ = 'Europe/Paris';
 
@@ -20,6 +31,30 @@ export default async function handler(req, res) {
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
+  // /api/notif : Outlook signale un nouveau mail (ou vérifie l'adresse à la création de l'abonnement)
+  if (op === 'notif') {
+    const vt = new URL(req.url, 'http://x').searchParams.get('validationToken');
+    if (vt) { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end(vt); }
+    const corps = (req.body && typeof req.body === 'object') ? req.body : {};
+    const ok = (corps.value || []).some((n) => n && n.clientState === clientState());
+    if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
+    res.statusCode = 202;
+    return res.end();
+  }
+  // Routes réservées au workflow GitHub de Franck (jeton GitHub vérifié) : mails à préparer, puis réponses de Claude
+  if (op === 'amails' || op === 'reponses') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try {
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook du tri indisponible.' });
+      if (op === 'amails') return send(res, 200, { mails: await mailsPourClaude(at) });
+      const corps = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, { ok: true, faits: await enregistrerReponses(at, corps.reponses) });
+    } catch (e) {
+      console.warn(op, e.message);
+      return send(res, 500, { error: 'serveur' });
+    }
+  }
   if (op === 'tri') {
     try {
       const r = await trierMails();

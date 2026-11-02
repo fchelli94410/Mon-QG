@@ -2,9 +2,10 @@
   "name": "mon-qg",
   "version": "1.0.0",
   "private": true,
-  "description": "Mon QG — tableau de bord personnel (Notion + Outlook)",
+  "description": "Mon QG \u2014 tableau de bord personnel (Notion + Outlook)",
   "type": "module",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.3.0"
+    "@anthropic-ai/sdk": "^1.3.0",
+    "@vercel/functions": "^3.10.5"
   }
 }

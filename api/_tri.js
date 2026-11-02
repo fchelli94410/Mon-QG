@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
+import { garderAbonnement, reveillerClaude } from './_direct.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
@@ -80,7 +81,7 @@ function dechiffre(b64) {
 }
 const morceaux = (s) => { const out = []; for (let i = 0; i < s.length; i += 1900) out.push({ type: 'text', text: { content: s.slice(i, i + 1900) } }); return out; };
 
-async function ligneEtat() {
+export async function ligneEtat() {
   const d = await notion(`data_sources/${journalDs()}/query`, 'POST', {
     page_size: 1,
     filter: { and: [{ property: 'Type', select: { equals: 'Tâche auto' } }, { property: 'Titre', title: { equals: TRI_NOM } }] }
@@ -99,7 +100,7 @@ async function ligneEtat() {
   const statut = row.properties && row.properties.Statut && row.properties.Statut.select && row.properties.Statut.select.name;
   return { rowId: row.id, blocId: bloc && bloc.id, etat: etat || {}, dernier: quand ? new Date(quand) : null, statut };
 }
-async function ecrireEtat(L, etat) {
+export async function ecrireEtat(L, etat) {
   const code = { rich_text: morceaux(chiffre(etat)), language: 'plain text' };
   if (L.blocId) await withRetry(() => notion(`blocks/${L.blocId}`, 'PATCH', { code }));
   else {
@@ -116,7 +117,7 @@ export async function garderConnexion(refreshToken) {
   await ecrireEtat(L, { ...L.etat, rt: refreshToken, rtLe: Date.now() });
 }
 
-async function jetonMail(rt) {
+export async function jetonMail(rt) {
   const c = msConfig();
   if (c.error || !c.secret || !rt) return null;
   const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: rt, grant_type: 'refresh_token', scope: 'Mail.ReadWrite offline_access' });
@@ -206,11 +207,12 @@ async function refMail(rowId) {
 }
 
 // ---------- Le passage ----------
-export async function trierMails({ force = false } = {}) {
+export async function trierMails({ force = false, direct = false } = {}) {
   const debut = Date.now();
   const L = await ligneEtat();
   // après un échec, on peut réessayer au bout de 2 min (ex. Outlook vient d'être relié)
-  const pause = (L.statut === 'Raté' ? 2 : PAUSE_MIN) * 60 * 1000;
+  // en direct (nouveau mail signalé par Outlook) : pas plus d'un passage toutes les 15 secondes
+  const pause = direct ? 15 * 1000 : (L.statut === 'Raté' ? 2 : PAUSE_MIN) * 60 * 1000;
   if (!force && L.dernier && debut - L.dernier.getTime() < pause) return { fait: false, raison: 'trop tôt', dernier: L.dernier };
   const fin = async (statut, resume, extra = {}) => {
     const prochain = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -282,9 +284,13 @@ export async function trierMails({ force = false } = {}) {
     }
   } catch (e) { console.warn('tri suivi', e.message); }
 
+  // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal ; Claude réveillé s'il y a des mails à préparer
+  let abo = '';
+  if (!direct) abo = await garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message);
+  const claude = actions ? await reveillerClaude().catch((e) => 'raté ' + e.message) : '';
   await ecrireEtat(L, L.etat);
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', `${pubs + pubsIA} pub${pubs + pubsIA > 1 ? 's' : ''} à la corbeille`,
-    `${actions} à valider`, traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : ''].filter(Boolean).join(' · ');
+    `${actions} à valider`, traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
