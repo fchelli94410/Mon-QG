@@ -1017,10 +1017,16 @@ function retirerRelance(id) { const r = relances(); r.toutes = (r.toutes || []).
 
 /* ---------- Tri des tâches sans date (un jour sur deux) ---------- */
 const triEtat = () => lireLoc('qg2_tri', { fait: '', revient: 0, refus: 0 });
+// Habitudes : jamais dans le tri (fréquence ou jours réglés, type Habitude du même nom, ou fiche recréée chaque jour sous le même titre)
+function estHabitude(x) {
+  if (x.frequence || (x.jours && x.jours.length)) return true;
+  const t = sansAcc2(x.title);
+  return S.items.some((y) => y.id !== x.id && sansAcc2(y.title) === t && (y.type === 'Habitude' || y.type === 'Tâche'));
+}
 function sansDate() {
   const a = auj();
   const pasPret = (x) => x.reporte && x.reporte > a;
-  const ts = taches().filter((x) => !x.archived && !x.date && !pasPret(x)).sort((p, q) => (p.created || '').localeCompare(q.created || ''));
+  const ts = taches().filter((x) => !x.archived && !x.date && !pasPret(x) && !estHabitude(x)).sort((p, q) => (p.created || '').localeCompare(q.created || ''));
   const ps = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && !x.date && !pasPret(x) && !taches().some((t) => t.parent === x.id && ouvert(t)));
   return [...ts, ...ps];
 }
