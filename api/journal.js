@@ -7,6 +7,7 @@ import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_J
 import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
 import { readMsCookies, getSendToken } from './_ms.js';
 import { jetonServeur } from './_tri.js';
+import { brouillonDicte } from './_dicte.js';
 
 // « Ce qu'il te dit » : le mail reçu, résumé en une ou deux phrases (Gemini gratuit), gardé dans la colonne Résumé de la ligne
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -96,6 +97,18 @@ export default async function handler(req, res) {
       const reveil = await reveillerClaude().catch(() => 'raté');
       return send(res, 200, { ok: true, reveil });
     } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
+  }
+  // « Dicter la réponse » : Claude rédige et le brouillon arrive tout de suite dans Brouillons (jamais envoyé)
+  if (b.dicter !== undefined) {
+    try {
+      if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
+      const at = await jetonServeur();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible. Reconnecte Outlook dans Mon QG.' });
+      return send(res, 200, await brouillonDicte(at, id, b.dicter));
+    } catch (e) {
+      if (e.status && e.status < 500) return send(res, e.status, { error: 'dicter', message: e.message });
+      return send(res, 502, { error: 'dicter', message: e.message || notionErrorMessage(e) });
+    }
   }
   if (b.envoyer === true) {
     try {

@@ -457,7 +457,8 @@ function placard(tard = false) {
     btn: 'Ouvrir la fiche', ouvrir: x.url || notionUrl(x.id),
     coach: 'Glisse à droite quand c’est lancé : le dossier passe dans « À moi ».'
   }));
-  return [...retard, ...ml, ...rl, ...jour, ...lan].filter(garde);
+  // les mails se traitent dans l'appli Mail de l'iPhone (décision du 03/11, 23 h 55) : plus de carte Mail dans le placard
+  return [...retard, ...rl, ...jour, ...lan].filter(garde);
 }
 
 // Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
@@ -624,7 +625,7 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -643,6 +644,7 @@ function ecranPlacard() {
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard</div>${parts.length ? `<div class="pl-sous">${parts.join(' · ')}</div>` : ''}</div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ideesDues() ? `<button class="pl-lien" data-act="v2:idees">Revoir tes ${idees().length} idées</button>` : ''}
+    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:12px" data-act="pl:mails">Répondre à un mail (${mailsAR().length})</button>` : ''}
     ${placard(true).length ? `<button class="pl-lien" data-act="pl:tardvoir">Voir les ${placard(true).length} mis à plus tard</button>` : ''}
     <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
     <button class="pl-lien" data-act="pl:journee">Toutes mes listes</button></div>`;
@@ -798,6 +800,44 @@ async function envoyerReponse() {
   } finally { S.envoiEnCours = false; rendu(); }
 }
 
+// ---------- Mails : liste « à répondre » + écran « Dicter la réponse » ----------
+const mailsAR = () => ((S.home && S.home.mails && S.home.mails.liste) || []).filter((m) => m && m.rowId);
+const nomCourt = (t) => court(String(t || 'Mail').replace(/^.*\bpour\s+/i, ''), 32);
+function ecranMails() {
+  const ms = mailsAR();
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails : ${ms.length}</span></div>`;
+  if (!ms.length) h += `<div class="pl-centre"><div class="pl-dans">Aucun mail en attente.</div></div>`;
+  for (const m of ms) h += `<button class="pl-carte" style="margin-top:14px;text-align:left;width:100%;border:none;font-family:inherit" data-act="pl:dicter:${esc(m.rowId)}">
+      <h1>${esc(nomCourt(m.de))}</h1><p class="pq">${esc(court(m.sujet || '', 90))}</p></button>`;
+  return h + '</div>';
+}
+function ecranDicter() {
+  const m = mailsAR().find((x) => x.rowId === S.dicteId);
+  if (!m) { S.ecran = 'mails'; return ecranMails(); }
+  const mr = chargerMailRecu(m);
+  const ouvrir = mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : '';
+  const fait = S.dicteFait && S.dicteFait.id === m.rowId;
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:mails" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(nomCourt(m.de))}</span></div>
+    <div class="v2-bloc"><div class="v2-blab">IL VEUT</div><div class="v2-btxt">${esc(mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : court(m.sujet || '', 120)))}</div></div>
+    ${ouvrir}
+    ${fait ? `<div class="v2-bloc rep"><div class="v2-blab">C'EST DANS TES BROUILLONS</div><div class="v2-btxt">${esc(S.dicteFait.texte)}</div></div>
+      <p class="ec-note">Dans l'appli Mail : Brouillons. Relis et envoie. Rien n'est parti.</p>
+      <button class="pl-btn bleu" data-act="pl:mails">Mail suivant</button>`
+    : `<label class="ec-zone"><span class="ec-lab">Ce que tu veux répondre (micro du clavier)</span><textarea id="dicte" spellcheck="true" autocapitalize="sentences" placeholder="Ex. : je préfère un rendez-vous par téléphone">${esc(S.dicteTexte || '')}</textarea></label>
+      <button class="pl-btn bleu" data-act="pl:ecrirerep"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Claude écrit…' : 'Écrire la réponse'}</button>
+      <button class="pl-btn blanc" data-act="pl:pasrep">Pas besoin de répondre</button>`}</div>`;
+}
+async function ecrireDicte() {
+  const el = document.getElementById('dicte');
+  const t = ((el && el.value) || '').trim();
+  if (!t) { toast('Dis d’abord ce que tu veux répondre.', true); return; }
+  S.dicteTexte = t; S.envoiEnCours = true; rendu();
+  try {
+    const d = await api('/api/journal?id=' + encodeURIComponent(S.dicteId), { method: 'PATCH', body: { dicter: t } });
+    S.dicteFait = { id: S.dicteId, texte: d.texte || '' }; S.dicteTexte = '';
+  } catch (e) { if (e.message !== 'login') toast(e.message, true); }
+  finally { S.envoiEnCours = false; rendu(); }
+}
 // « Plus tard » : la liste des cartes reportées, avec un gros bouton pour les remettre maintenant
 function ecranTard() {
   const cs = placard(true);
@@ -1027,7 +1067,7 @@ function ecranRange() {
 
 // Bandeau après rangement : « Rangé : … » + Changer (8 s)
 // Barre fixe en bas : les menus toujours à portée de pouce
-const ECRANS_BARRE = ['placard', 'tard', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
+const ECRANS_BARRE = ['placard', 'tard', 'mails', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
@@ -1354,11 +1394,11 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, dicter: ecranDicter, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'dicter', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
@@ -1378,6 +1418,10 @@ app.addEventListener('click', (e) => {
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
+    else if (arg === 'mails') { S.ecran = 'mails'; window.scrollTo(0, 0); }
+    else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
+    else if (arg === 'ecrirerep') { ecrireDicte(); return; }
+    else if (arg === 'pasrep') { const id = S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }

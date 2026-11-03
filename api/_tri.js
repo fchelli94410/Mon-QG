@@ -370,6 +370,8 @@ export async function trierMails({ force = false, direct = false } = {}) {
         if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); if (PUB) moves.push({ id: m.id, vers: PUB }); pubsIA++; continue; }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           await nouvelleLigneMail(m, x.question); actions++;
+          // drapeau dans la boîte (visible dans l'appli Mail de l'iPhone), sans le marquer comme lu
+          await fetch(`${G}/me/messages/${m.id}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ flag: { flagStatus: 'flagged' } }) }).catch(() => {});
         }
       }
       L.etat.classeJusqua = nouveaux[nouveaux.length - 1].receivedDateTime;
