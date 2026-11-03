@@ -338,7 +338,7 @@ export async function trierMails({ force = false, direct = false } = {}) {
   if (!j || !j.at) return fin('Raté', 'Connexion Outlook refusée (' + ((j && j.erreur) || 'réseau') + ') : reconnecte Outlook dans Réglages.');
   L.etat.rt = j.rt;
 
-  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId&$orderby=receivedDateTime desc&$top=100';
+  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag&$orderby=receivedDateTime desc&$top=100';
   const inbox = (await gget(j.at, `/me/mailFolders/inbox/messages?${sel}`)).value || [];
   const moves = [];
   const parDossier = {};
@@ -346,7 +346,8 @@ export async function trierMails({ force = false, direct = false } = {}) {
   const PUB = await dossierPub(j.at); // sans dossier Pub : la pub reste dans la boîte (jamais de corbeille)
   for (const m of inbox) {
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
-    const r = m.isRead && regleDe(m);
+    // un mail avec drapeau reste dans la Réception tant que Franck n'a pas répondu (décision du 04/11)
+    const r = m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && regleDe(m);
     if (r) { moves.push({ id: m.id, vers: r.dossier }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
   }
 
@@ -400,6 +401,8 @@ export async function trierMails({ force = false, direct = false } = {}) {
       if (!fini && ref.cid) {
         const env = await gget(j.at, `/me/mailFolders/sentitems/messages?$select=sentDateTime&$top=5&$filter=${encodeURIComponent(`conversationId eq '${ref.cid.replace(/'/g, "''")}'`)}`).catch(() => ({ value: [] }));
         fini = (env.value || []).some((s) => s.sentDateTime > ref.recu);
+        // Franck a répondu : drapeau terminé, le mail pourra être rangé au prochain passage
+        if (fini && ref.mid) await fetch(`${G}/me/messages/${encodeURIComponent(ref.mid)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) }).catch(() => {});
       }
       if (fini) { await withRetry(() => notion('pages/' + l.id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); traites++; }
     }
