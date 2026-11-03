@@ -623,7 +623,7 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -643,7 +643,7 @@ function ecranPlacard() {
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     <button class="pl-btn blanc v2-ajout" data-act="v2:ajout">${IC.micro}<span>Ajouter</span></button>
     <div class="pl-deux"><button class="pl-btn blanc v2-tuile" data-act="v2:attends"><span class="n">${attentesV2().length}</span><span>J’attends</span></button><button class="pl-btn blanc v2-tuile" data-act="v2:dossiers"><span class="n">${dossiersV2().moi.length}</span><span>Mes dossiers</span></button></div>
-    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
+    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ideesDues() ? `<button class="pl-lien" data-act="v2:idees">Revoir tes ${idees().length} idées</button>` : ''}
     <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
     <button class="pl-lien" data-act="pl:journee">Voir ma journée</button></div>`;
   return h;
@@ -741,6 +741,7 @@ async function validerReponse() {
 
 function ecranVide() {
   if (triDu()) return ecranTriAsk(true);
+  if (ideesDues() && Date.now() >= (ideesEtat().revient || 0)) return ecranIdeeAsk();
   return `<div class="pl-ecran pl-vide"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">Placard vide</div><div class="pl-sous">Tout est réglé pour aujourd’hui.</div>
     <button class="pl-btn blanc" data-act="pl:home">Accueil</button></div>`;
 }
@@ -1068,7 +1069,7 @@ function ecranTri() {
     <button class="v2-tricarte" data-act="v2:autre"><span class="pl-etq" style="color:#5A5E66;background:#5A5E6617">${projet ? 'Dossier pas lancé' : 'Sans date'}</span><h1>${esc(x.title)}</h1><p class="pq">${esc(projet ? 'Pas encore lancé.' : pq)}</p><span class="v2-touche">Touche pour choisir une autre date</span></button>
     <div class="v2-lab" style="margin-top:20px">${projet ? 'On le lance quand ?' : 'Je le fais quand ?'}</div>
     <div class="pl-deux"><button class="pl-btn bleu" data-act="v2:t:${plusJours(auj(), 1)}">Demain</button><button class="pl-btn bleu v2-2l" data-act="v2:t:${ven}"><span>Cette semaine</span><small>${esc(libJour(ven).toLowerCase())}</small></button></div>
-    <div class="pl-deux"><button class="pl-btn blanc" data-act="v2:t:${plusJours(auj(), 30)}">Dans un mois</button><button class="pl-btn blanc v2-2l" data-act="v2:t:tard"><span>Plus tard</span><small>revient dans 1 semaine</small></button></div>
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="v2:t:${plusJours(auj(), 30)}">Dans un mois</button><button class="pl-btn blanc v2-2l" data-act="v2:t:idee"><span>Je ne sais pas</span><small>va dans tes idées</small></button></div>
     <div class="pl-deux"><button class="pl-btn vert" data-act="v2:t:fait">${projet ? 'Déjà lancé' : 'Déjà fait'}</button><button class="pl-btn blanc" data-act="v2:t:plus">Plus utile</button></div></div>`;
 }
 
@@ -1077,7 +1078,7 @@ function trier(choix) {
   if (!x) return;
   const projet = x.type === 'Projet';
   let corps, msg;
-  if (choix === 'tard') { corps = { reporte: plusJours(auj(), 7) }; msg = 'Revient dans une semaine.'; }
+  if (choix === 'idee') { corps = { type: 'Idée', reporte: null, ...(projet ? { projState: null } : {}) }; msg = 'Rangé dans tes idées. On les revoit une fois par mois.'; }
   else if (choix === 'fait') { corps = projet ? { projState: 'En cours' } : { archived: true, faitLe: auj() }; msg = projet ? 'Dossier lancé.' : 'Coché comme fait.'; }
   else if (choix === 'plus') { corps = { archived: true }; msg = 'Rangé dans « plus utile », rien n’est supprimé.'; }
   else { corps = { date: { start: choix }, reporte: null }; msg = ('Prévu ' + libJour(choix).toLowerCase() + '.').replace('..', '.'); }
@@ -1099,8 +1100,50 @@ function ecranTriDate() {
 }
 
 function ecranTriZero() {
+  const n = ideesDues() ? idees().length : 0;
   return `<div class="pl-ecran pl-vide"><div class="pl-nb">0</div><div class="pl-dans">tâche sans date</div><div class="pl-sous">Tout a sa place. Prochain tri dans 2 jours.</div>
+    ${n ? `<div class="v2-q" style="margin-top:18px">C’est aussi le moment de revoir tes <b>${n} idée${n > 1 ? 's' : ''}</b> (une fois par mois).</div><button class="pl-btn bleu" data-act="v2:idees">On les revoit</button>` : ''}
     <button class="pl-btn blanc" data-act="pl:home">Accueil</button></div>`;
+}
+
+/* ---------- Revue des idées (une fois par mois) ---------- */
+const ideesEtat = () => lireLoc('qg2_idees', { fait: '' });
+function idees() {
+  return S.items.filter((x) => (x.type === 'Idée' || x.type === 'Idée business') && !x.archived).sort((p, q) => (p.created || '').localeCompare(q.created || ''));
+}
+function ideesDues() {
+  const e = ideesEtat();
+  return idees().length > 0 && (!e.fait || joursDepuis(e.fait) >= 30);
+}
+function ecranIdeeAsk() {
+  const n = idees().length;
+  return `<div class="pl-ecran pl-vide"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">Placard vide</div>
+    <div class="v2-q">On revoit tes <b>${n} idée${n > 1 ? 's' : ''}</b> ? Une fois par mois.</div>
+    <button class="pl-btn bleu" data-act="v2:idees">On y va</button>
+    <button class="pl-btn blanc" data-act="v2:ideesplus">Pas maintenant</button>
+    <p class="ec-note">Pas maintenant : je te le repropose dans 3 jours.</p></div>`;
+}
+function ecranIdee() {
+  const ls = (S.revue || []).map((id) => S.items.find((x) => x.id === id)).filter((x) => x && !x.archived && (x.type === 'Idée' || x.type === 'Idée business'));
+  const x = ls[0];
+  if (!x) return `<div class="pl-ecran pl-vide"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">Idées revues</div><div class="pl-sous">Prochaine revue dans un mois.</div>
+    <button class="pl-btn blanc" data-act="pl:home">Accueil</button></div>`;
+  const n = joursDepuis(x.created || auj());
+  const age = n === 0 ? 'Notée aujourd’hui.' : 'Notée il y a ' + (n >= 60 ? Math.round(n / 30) + ' mois' : n >= 14 ? Math.round(n / 7) + ' semaines' : n + ' jour' + (n > 1 ? 's' : '')) + '.';
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Arrêter">${IC.ret}</button><span class="pl-cpt">Idées : ${ls.length}</span></div>
+    <a class="v2-tricarte" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener" style="text-decoration:none"><span class="pl-etq" style="color:#8A6A12;background:#8A6A1217">Idée</span><h1>${esc(x.title)}</h1><p class="pq">${esc((x.parent ? 'Dossier ' + nomProjet(x.parent) + '. ' : '') + age)}</p><span class="v2-touche">Touche pour ouvrir la fiche</span></a>
+    <div class="v2-lab" style="margin-top:20px">Qu’est-ce qu’on en fait ?</div>
+    <div class="pl-deux"><button class="pl-btn bleu" data-act="v2:i:tache">J’en fais une tâche</button><button class="pl-btn bleu" data-act="v2:i:dossier">J’en fais un dossier</button></div>
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="v2:i:garde">Je la garde</button><button class="pl-btn blanc" data-act="v2:i:plus">Plus utile</button></div></div>`;
+}
+function decideIdee(choix) {
+  const id = (S.revue || []).find((i) => { const x = S.items.find((y) => y.id === i); return x && !x.archived && (x.type === 'Idée' || x.type === 'Idée business'); });
+  if (!id) return;
+  S.revue = S.revue.filter((i) => i !== id);
+  if (choix === 'tache') modifier(id, { type: 'Tâche' }, 'C’est une tâche. Elle passera au prochain tri pour la dater.');
+  else if (choix === 'dossier') modifier(id, { type: 'Projet', projState: 'À lancer' }, 'C’est un dossier. Il passera au tri : on le lance quand ?');
+  else if (choix === 'plus') modifier(id, { archived: true }, 'Elle ne reviendra plus.');
+  else { toast('Gardée. On la revoit dans un mois.'); rendu(); }
 }
 
 /* ---------- coach et clics ---------- */
@@ -1111,6 +1154,7 @@ function coachV2() {
     case 'triask': return 'Bon moment : ta tête est libre.';
     case 'tri': return 'Pas besoin de réfléchir longtemps. Le premier jour qui te vient est le bon.';
     case 'trizero': return 'Plus rien ne traîne sans date. Bien joué.';
+    case 'idee': return 'Une idée doit devenir quelque chose, ou partir. Garde seulement celles qui te donnent envie.';
     default: return '';
   }
 }
@@ -1141,6 +1185,9 @@ function clicV2(arg) {
     S.ecran = 'placard';
   }
   else if (k === 't') { trier(v); return; }
+  else if (k === 'idees') { ecrireLoc('qg2_idees', { fait: auj() }); S.revue = idees().map((x) => x.id); S.ecran = 'idee'; window.scrollTo(0, 0); }
+  else if (k === 'ideesplus') { ecrireLoc('qg2_idees', { ...ideesEtat(), revient: Date.now() + 3 * 86400000 }); toast('D’accord, je te le repropose dans 3 jours.'); S.ecran = 'placard'; }
+  else if (k === 'i') { decideIdee(v); return; }
   else if (k === 'autre') { S.ecran = 'tridate'; window.scrollTo(0, 0); }
   else if (k === 'datok') {
     const d = (document.getElementById('tri-date') || {}).value || '';
@@ -1196,7 +1243,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
