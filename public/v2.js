@@ -485,7 +485,7 @@ function etapesBrief() {
   const d = new Date();
   const cs = placard();
   const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
-  const st = [{ over: JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()], text: 'Bonjour Franck', sub: 'Ta journée en 30 secondes.', taille: 'm' }];
+  const st = [{ over: JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()], text: 'Bonjour Franck', sub: 'Ta journée en 45 secondes.', taille: 'm' }];
   if (rv.length) rv.slice(0, 4).forEach((x) => st.push({ over: x.type === 'Agenda' ? 'Rendez-vous' : 'À heure fixe', text: fmtHeure(heureDe(x)).trim(), sub: x.title, taille: 'xl' }));
   else st.push({ over: 'Rendez-vous', text: 'Aucun', sub: 'Toute la journée pour vider ton placard.', taille: 'l' });
   cs.slice(0, 3).forEach((c, i) => st.push({ over: 'Important n° ' + (i + 1), text: court(c.titre, 48), sub: i === 0 && c.genre === 'retard' ? 'En retard. On commence par lui.' : c.pourquoi, taille: 'm' }));
@@ -520,7 +520,15 @@ function pasBrief(i) {
   B.t2 = setTimeout(() => { B.visible = true; const el = app.querySelector('.br-item'); if (el) el.classList.add('vu'); }, 60);
   const s = B.steps[i];
   if (son()) parler(s.text + '. ' + s.sub);
-  B.t1 = setTimeout(() => pasBrief(i + 1), 3800);
+  B.t1 = setTimeout(() => pasBrief(i + 1), dureeBrief(i));
+}
+// Temps de lecture de chaque étape selon la longueur du texte (vue faible), environ 45 s en tout
+function dureeBrief(i) {
+  const mots = (st) => (st.over + ' ' + st.text + ' ' + st.sub).split(/\s+/).filter(Boolean).length;
+  const brut = B.steps.map((st) => 2500 + mots(st) * 450);
+  const total = brut.reduce((a, b) => a + b, 0);
+  const k = total > 48000 ? 48000 / total : 1;
+  return Math.max(4000, Math.round(brut[i] * k));
 }
 function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.ecran = 'recap'; rendu(); }
 
@@ -626,7 +634,7 @@ function ecranCarte() {
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
-      <span class="pl-etq" style="background:${c.coul}">${esc(c.etiquette)}</span>
+      <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
       <h1>${esc(c.titre)}</h1>
       ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}
@@ -646,7 +654,9 @@ function ecranBrief() {
   const s = B.steps[Math.min(B.pas, B.steps.length - 1)] || { over: '', text: '', sub: '' };
   return `<div class="br"><div class="br-haut"><button class="br-son" data-act="br:son">${son() ? 'Son : activé' : 'Son : coupé'}</button><button class="br-passer" data-act="br:passer">Passer</button></div>
     <div class="br-milieu"><div class="br-item${B.visible ? ' vu' : ''}"><div class="br-over">${esc(s.over)}</div><div class="br-text t-${s.taille}">${esc(s.text)}</div><div class="br-sub">${esc(s.sub)}</div></div></div>
-    <div class="br-points" aria-hidden="true">${B.steps.map((_, i) => `<span class="${i === B.pas ? 'on' : ''}"></span>`).join('')}</div></div>`;
+    <div class="br-points" aria-hidden="true">${B.steps.map((_, i) => `<span class="${i === B.pas ? 'on' : ''}"></span>`).join('')}</div>
+    <button class="pl-btn bleu" data-act="br:suivant">${B.pas >= B.steps.length - 1 ? 'Voir le récap' : 'Suivant'}</button>
+    ${B.pas > 0 ? '<button class="pl-lien" data-act="br:avant">Revenir</button>' : '<div style="height:58px"></div>'}</div>`;
 }
 
 function ecranRecap() {
@@ -736,6 +746,8 @@ app.addEventListener('click', (e) => {
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }
+    else if (arg === 'suivant') { pasBrief(B.pas + 1); return; }
+    else if (arg === 'avant') { pasBrief(Math.max(0, B.pas - 1)); return; }
     else if (arg === 'son') {
       const on = !son(); ecrireLoc('qg2_son', on);
       if (on) { const s = B.steps[B.pas]; if (s) parler(s.text + '. ' + s.sub); } else taire();
