@@ -112,3 +112,90 @@ h3.jour { margin: 18px 0 2px; font-size: 20px; font-weight: 800; }
 .jjour .barre span { display: block; height: 100%; border-radius: 5px; background: var(--bleu); }
 
 .voirplus { display: block; margin: 10px auto 0; border: 0; background: transparent; color: var(--bleu); font-size: 15px; font-weight: 700; min-height: 44px; padding: 0 12px; }
+
+/* ===== Le placard + brief du matin (03/11) : très grand, fort contraste, une chose par écran ===== */
+body.mode-placard { background: #FFFFFF; color: #0A0A0C; }
+body.mode-brief { background: #0B1F45; color: #FFFFFF; }
+body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.pl-ecran { flex: 1; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 18px) 20px 16px; }
+.pl-date { font-size: 22px; font-weight: 700; color: #2A2A30; }
+.pl-err { margin-top: 12px; font-size: 20px; font-weight: 700; color: #B42318; }
+.pl-centre { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; padding: 24px 0; }
+.pl-nb { font-size: 132px; font-weight: 800; line-height: 1; }
+.pl-dans { font-size: 32px; font-weight: 800; }
+.pl-sous { font-size: 22px; color: #2A2A30; margin-top: 6px; }
+.pl-btn { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; min-height: 78px; border: 0; border-radius: 22px; font-size: 26px; font-weight: 800; text-decoration: none; padding: 10px 16px; line-height: 1.2; }
+.pl-btn.bleu { background: #0B3D91; color: #FFFFFF; }
+.pl-btn.vert { background: #14632F; color: #FFFFFF; }
+.pl-btn.blanc { background: #FFFFFF; color: #0A0A0C; border: 3px solid #0A0A0C; }
+.pl-btn:active { transform: scale(.98); }
+.pl-lien { border: 0; background: transparent; color: #0B3D91; font-size: 21px; font-weight: 800; min-height: 54px; margin: 4px auto 0; text-decoration: underline; text-underline-offset: 4px; }
+.pl-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.pl-deux .pl-btn { min-height: 70px; font-size: 24px; }
+.pl-pousse { flex: 1; min-height: 20px; }
+.pl-maint { margin-top: 16px; width: 100%; border: 0; border-radius: 22px; background: #7A1F3D; color: #FFFFFF; text-align: left; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.pl-maint .e { font-size: 18px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; }
+.pl-maint .t { font-size: 26px; font-weight: 800; line-height: 1.2; }
+.pl-retour { display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #0B3D91; font-size: 20px; font-weight: 800; min-height: 52px; margin: 0 0 4px; padding: 0 4px; }
+
+/* carte */
+.pl-haut { display: flex; align-items: center; justify-content: space-between; }
+.pl-rond { width: 56px; height: 56px; border-radius: 28px; border: 3px solid #0A0A0C; background: #FFFFFF; color: #0A0A0C; display: flex; align-items: center; justify-content: center; }
+.pl-cpt { font-size: 24px; font-weight: 800; }
+.pl-carte { position: relative; margin-top: 14px; padding: 16px 16px 18px; border: 3px solid #0A0A0C; border-radius: 26px; background: #FFFFFF; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transition: transform .25s ease; }
+.pl-etq { display: inline-block; color: #FFFFFF; font-size: 19px; font-weight: 800; border-radius: 12px; padding: 7px 14px; }
+.pl-carte h1 { margin: 14px 0 0; font-size: 32px; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+.pl-carte .pq { margin: 12px 0 0; font-size: 23px; line-height: 1.35; color: #1F1F24; }
+.pl-pret { margin-top: 18px; border: 2px solid #B8B8C2; border-radius: 18px; padding: 14px 16px; font-size: 22px; line-height: 1.35; }
+.pl-tampon { position: absolute; top: 14px; right: 14px; font-size: 20px; font-weight: 800; border: 3px solid; border-radius: 12px; padding: 4px 10px; opacity: 0; background: #FFFFFF; pointer-events: none; }
+.pl-tampon.fait { color: #14632F; }
+.pl-tampon.tard { color: #2A2A30; }
+.pl-aide { margin: 14px 0 0; text-align: center; font-size: 19px; font-weight: 700; color: #2A2A30; }
+
+/* placard vide */
+.pl-vide { justify-content: center; align-items: center; text-align: center; gap: 14px; }
+.pl-ok { width: 128px; height: 128px; border-radius: 64px; background: #14632F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+.pl-titre { font-size: 42px; font-weight: 800; }
+.pl-vide .pl-btn { margin-top: 12px; }
+
+/* récap du brief */
+.pl-h1 { margin: 6px 0 20px; font-size: 36px; font-weight: 800; }
+.rc-lab { font-size: 19px; font-weight: 800; letter-spacing: .5px; margin-top: 8px; }
+.rc-lab.rose { color: #7A1F3D; } .rc-lab.bleu { color: #0B3D91; margin-top: 20px; }
+.rc-l { font-size: 26px; font-weight: 800; line-height: 1.3; margin-top: 6px; }
+.rc-l.doux { color: #2A2A30; font-weight: 700; }
+.rc-et { font-size: 23px; color: #1F1F24; margin-top: 18px; }
+
+/* bande du coach */
+.pl-coach { position: sticky; bottom: 0; z-index: 20; background: #0A0A0C; color: #FFFFFF; display: flex; gap: 14px; align-items: flex-start; padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px); }
+@media (min-width: 620px) { .pl-coach { border-radius: 22px 22px 0 0; } }
+.pl-coach .txt { flex: 1; min-width: 0; }
+.pl-coach .lab { font-size: 16px; font-weight: 800; letter-spacing: .5px; color: #C9D5EE; }
+.pl-coach .phr { font-size: 21px; line-height: 1.35; margin-top: 4px; }
+.pl-coach .on { display: flex; gap: 10px; margin-top: 12px; }
+.pl-coach .on button { min-height: 52px; min-width: 96px; border-radius: 26px; border: 2px solid #FFFFFF; background: transparent; color: #FFFFFF; font-size: 20px; font-weight: 800; }
+.pl-coach .on button:first-child { background: #FFFFFF; color: #0A0A0C; }
+.pl-coach .hp { width: 60px; height: 60px; flex-shrink: 0; border-radius: 30px; border: 0; background: #FFFFFF; color: #0A0A0C; display: flex; align-items: center; justify-content: center; }
+
+/* message + Annuler */
+.pl-toast { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 14px); z-index: 30; max-width: 588px; margin: 0 auto; background: #14632F; color: #FFFFFF; border-radius: 20px; padding: 12px 12px 12px 18px; display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.pl-toast span { flex: 1; }
+.pl-toast button { min-height: 52px; padding: 0 18px; border-radius: 26px; border: 0; background: #FFFFFF; color: #14632F; font-size: 20px; font-weight: 800; }
+
+/* brief du matin */
+.br { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 22px); }
+.br-haut { display: flex; justify-content: space-between; gap: 12px; }
+.br-son, .br-passer { min-height: 56px; padding: 0 20px; border-radius: 28px; font-size: 20px; font-weight: 800; }
+.br-son { border: 2px solid #FFFFFF; background: transparent; color: #FFFFFF; }
+.br-passer { border: 0; background: #FFFFFF; color: #0B1F45; }
+.br-milieu { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.br-item { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+.br-item.vu { opacity: 1; transform: none; }
+.br-over { font-size: 24px; font-weight: 800; color: #C9D5EE; text-transform: uppercase; letter-spacing: 1px; }
+.br-text { font-weight: 800; line-height: 1.12; margin-top: 14px; overflow-wrap: anywhere; }
+.br-text.t-m { font-size: 46px; } .br-text.t-l { font-size: 60px; } .br-text.t-xl { font-size: 76px; }
+.br-sub { font-size: 26px; line-height: 1.35; margin-top: 16px; color: #E4EAF7; }
+.br-points { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; }
+.br-points span { display: block; width: 10px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.4); }
+.br-points span.on { width: 26px; background: #FFFFFF; }
+@media (prefers-reduced-motion: reduce) { .br-item, .pl-carte { transition: none !important; } }

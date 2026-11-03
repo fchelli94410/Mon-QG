@@ -80,7 +80,7 @@ export default async function handler(req, res) {
     const dues = all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today);
     return {
       dues: dues.slice(0, 8).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, canal: r.canal, statut: r.statut,
-        envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances })),
+        envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, lien: r.lien })),
       nb_dues: dues.length,
       attente: all.length - dues.length
     };
