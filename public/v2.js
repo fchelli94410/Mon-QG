@@ -659,20 +659,21 @@ function ecranCarte() {
   let corpsMail = '';
   if (c.genre === 'mail') {
     const mr = chargerMailRecu(c.src);
-    const dit = mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : c.pourquoi);
-    const rep = c.src.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.'
-      : question ? 'Claude te demande : ' + c.src.question
-      : modif ? court(br.texte, 420)
-      : (c.src.brouillon || c.src.prete) ? (br && br.etat === 'charge' ? 'Je charge la réponse…' : 'Réponse prête.') : 'Pas encore de réponse préparée.';
-    corpsMail = `<div class="v2-bloc"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc(dit)}</div><div class="v2-sujet">Sujet : ${esc(court(c.pourquoi, 90))}</div></div>
-      <div class="v2-bloc rep"><div class="v2-blab">${question ? 'CLAUDE A BESOIN DE TOI' : 'MA RÉPONSE'}</div><div class="v2-btxt">${esc(rep)}</div></div>
+    // 3 lignes simples (décision du 03/11 23 h) : ce qu'il veut · ce que tu fais
+    const dit = mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : court(c.pourquoi, 80));
+    const rep = c.src.enPrepa ? 'Réponse en préparation, quelques minutes.'
+      : question ? court(c.src.question, 110)
+      : modif ? court(br.texte, 220)
+      : (c.src.brouillon || c.src.prete) ? (br && br.etat === 'charge' ? 'Je charge la réponse…' : 'Réponse prête.') : 'Lis le mail et décide.';
+    corpsMail = `<div class="v2-bloc"><div class="v2-blab">IL VEUT</div><div class="v2-btxt">${esc(dit)}</div></div>
+      <div class="v2-bloc rep"><div class="v2-blab">${question ? 'TU FAIS' : 'MA RÉPONSE'}</div><div class="v2-btxt">${esc(rep)}</div></div>
       <button class="v2-voir" data-act="v2:mailentier">Voir le mail entier</button>`;
   }
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
-      <h1>${esc(c.titre)}</h1>
+      <h1>${esc(c.genre === 'mail' ? court(String(c.titre).replace(/^.*\bpour\s+/i, ''), 32) : c.titre)}</h1>
       ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
