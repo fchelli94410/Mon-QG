@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
+import { REGLES, RAPPEL } from './_regles.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -75,6 +76,29 @@ function nextWeekday(day) {
 
 // ---------- Les outils ----------
 export const TOOLS = [
+  {
+    name: 'lire_en_premier',
+    title: 'À lire en premier',
+    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses règles (à appliquer à la lettre) et ses décisions en vigueur, plus l'activité des 3 derniers jours. Lecture seule.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async run() {
+      const ds = journalDs();
+      const since = dayParis(new Date(Date.now() - 3 * 86400000));
+      const q = (filter, size) => withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: size, sorts: [{ property: 'Quand', direction: 'descending' }], filter }));
+      const line = (r) => { const p = r.properties || {}; return { quand: (p.Quand && p.Quand.date && p.Quand.date.start || '').slice(0, 10), titre: txt(p.Titre), resume: txt(p['Résumé']) || null }; };
+      const [dec, act] = await Promise.all([
+        q({ property: 'Type', select: { equals: 'Décision' } }, 60).catch(() => ({ results: [] })),
+        q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25)
+      ]);
+      return {
+        regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
+        decisions_en_vigueur: (dec.results || []).map(line),
+        activite_recente: (act.results || []).map(line),
+        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne."
+      };
+    }
+  },
   {
     name: 'ma_journee',
     title: 'Ma journée',
@@ -265,11 +289,11 @@ export const TOOLS = [
   {
     name: 'noter_journal',
     title: 'Noter dans le journal',
-    description: "Écrit une ligne dans le Journal Mon QG : une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
+    description: "Écrit une ligne dans le Journal Mon QG : une Décision (Franck vient de décider quelque chose : à noter TOUT DE SUITE, Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['Activité', 'Objectif', 'Coach'] },
+        type: { type: 'string', enum: ['Décision', 'Activité', 'Objectif', 'Coach'] },
         id: { type: 'string', description: 'Ligne existante à mettre à jour (objectif).' },
         titre: { type: 'string' },
         resume: { type: 'string' },
@@ -405,8 +429,8 @@ async function handle(msg) {
     return ok(id, {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
-      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.3.0' },
-      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). Réponses courtes en français. Tu peux ajouter, modifier et cocher des tâches, écrire dans le Journal (bilan, objectif, activité) et suivre les relances. Jamais de suppression."
+      serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
+      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier et applique ses règles. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
     });
   }
   if (method === 'ping') return ok(id, {});
@@ -417,7 +441,8 @@ async function handle(msg) {
     const tool = TOOLS.find((t) => t.name === params.name);
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
     try {
-      const data = await tool.run(params.arguments || {});
+      const raw = await tool.run(params.arguments || {});
+      const data = tool.name === 'lire_en_premier' ? raw : Object.assign({}, raw, { rappel: RAPPEL });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
     } catch (e) {
       return ok(id, { isError: true, content: [{ type: 'text', text: e.status ? notionErrorMessage(e) : 'Erreur : ' + e.message }] });
