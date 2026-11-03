@@ -643,6 +643,7 @@ function ecranPlacard() {
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div></div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
+    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
     <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${ideesDues() ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button><button data-act="pl:maj">↻ Actualiser</button></div></div>`;
   return h;
@@ -846,7 +847,7 @@ const mailsAR = () => ((S.home && S.home.mails && S.home.mails.liste) || []).fil
 const nomCourt = (t) => court(String(t || 'Mail').replace(/^.*\bpour\s+/i, ''), 32);
 function ecranMails() {
   const ms = mailsAR();
-  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails : ${ms.length}</span></div>`;
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails à répondre : ${ms.length}</span></div>`;
   if (!ms.length) h += `<div class="pl-centre"><div class="pl-dans">Aucun mail en attente.</div></div>`;
   for (const m of ms) h += `<button class="pl-carte" style="margin-top:14px;text-align:left;width:100%;border:none;font-family:inherit" data-act="pl:dicter:${esc(m.rowId)}">
       <h1>${esc(nomCourt(m.de))}</h1><p class="pq">${esc(court(m.sujet || '', 90))}</p></button>`;
@@ -856,17 +857,11 @@ function ecranDicter() {
   const m = mailsAR().find((x) => x.rowId === S.dicteId);
   if (!m) { S.ecran = 'mails'; return ecranMails(); }
   const mr = chargerMailRecu(m);
-  const ouvrir = mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : '';
-  const fait = S.dicteFait && S.dicteFait.id === m.rowId;
+  const ouvrir = mr.msgid && IOS ? `<a class="pl-btn bleu" style="margin-top:12px" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : '';
   return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:mails" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(nomCourt(m.de))}</span></div>
     <div class="v2-bloc"><div class="v2-blab">IL VEUT</div><div class="v2-btxt">${esc(mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : court(m.sujet || '', 120)))}</div></div>
-    ${ouvrir}
-    ${fait ? `<div class="v2-bloc rep"><div class="v2-blab">C'EST DANS TES BROUILLONS</div><div class="v2-btxt">${esc(S.dicteFait.texte)}</div></div>
-      <p class="ec-note">Dans l'appli Mail : Brouillons. Relis et envoie. Rien n'est parti.</p>
-      <button class="pl-btn bleu" data-act="pl:mails">Mail suivant</button>`
-    : `<label class="ec-zone"><span class="ec-lab">Ce que tu veux répondre (micro du clavier)</span><textarea id="dicte" spellcheck="true" autocapitalize="sentences" placeholder="Ex. : je préfère un rendez-vous par téléphone">${esc(S.dicteTexte || '')}</textarea></label>
-      <button class="pl-btn bleu" data-act="pl:ecrirerep"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Claude écrit…' : 'Écrire la réponse'}</button>
-      <button class="pl-btn blanc" data-act="pl:pasrep">Pas besoin de répondre</button>`}</div>`;
+    ${ouvrir || `<p class="ec-note">Ouvre l'appli Mail pour répondre.</p>`}
+    <button class="pl-btn blanc" style="margin-top:10px" data-act="pl:pasrep">Pas besoin de répondre</button></div>`;
 }
 async function ecrireDicte() {
   const el = document.getElementById('dicte');
