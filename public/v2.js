@@ -426,9 +426,9 @@ function carteTache(x, genre) {
 }
 
 // Toutes les cartes du placard, la plus urgente d'abord
-function placard() {
+function placard(tard = false) {
   const a = auj(), r = reportes(), now = new Date(), maint = hm(now);
-  const garde = (c) => !retires.has(c.cle) && !r[c.cle];
+  const garde = tard ? (c) => !!r[c.cle] : (c) => !retires.has(c.cle) && !r[c.cle];
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const enRetard = (x) => jourDe(x) < a || (heureDe(x) && heureDe(x) < maint && (now - new Date(x.date.start)) > 30 * 60000);
   const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'retard'));
@@ -623,7 +623,7 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -642,6 +642,7 @@ function ecranPlacard() {
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard</div>${parts.length ? `<div class="pl-sous">${parts.join(' · ')}</div>` : ''}</div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ideesDues() ? `<button class="pl-lien" data-act="v2:idees">Revoir tes ${idees().length} idées</button>` : ''}
+    ${placard(true).length ? `<button class="pl-lien" data-act="pl:tardvoir">Voir les ${placard(true).length} mis à plus tard</button>` : ''}
     <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
     <button class="pl-lien" data-act="pl:journee">Toutes mes listes</button></div>`;
   return h;
@@ -796,6 +797,16 @@ async function envoyerReponse() {
   } finally { S.envoiEnCours = false; rendu(); }
 }
 
+// « Plus tard » : la liste des cartes reportées, avec un gros bouton pour les remettre maintenant
+function ecranTard() {
+  const cs = placard(true);
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Plus tard : ${cs.length}</span></div>`;
+  if (!cs.length) h += `<div class="pl-centre"><div class="pl-dans">Rien de mis à plus tard.</div></div>`;
+  for (const c of cs) h += `<article class="pl-carte" style="margin-top:14px"><span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
+      <h1>${esc(c.genre === 'mail' ? court(String(c.titre).replace(/^.*\bpour\s+/i, ''), 32) : c.titre)}</h1>
+      <button class="pl-btn bleu" style="margin-top:12px" data-act="pl:remettre:${esc(c.cle)}">Remettre maintenant</button></article>`;
+  return h + '</div>';
+}
 function ecranVide() {
   if (triDu()) return ecranTriAsk(true);
   if (ideesDues() && Date.now() >= (ideesEtat().revient || 0)) return ecranIdeeAsk();
@@ -1015,7 +1026,7 @@ function ecranRange() {
 
 // Bandeau après rangement : « Rangé : … » + Changer (8 s)
 // Barre fixe en bas : les menus toujours à portée de pouce
-const ECRANS_BARRE = ['placard', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
+const ECRANS_BARRE = ['placard', 'tard', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
@@ -1342,7 +1353,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
@@ -1365,6 +1376,8 @@ app.addEventListener('click', (e) => {
     if (arg === 'go') { S.ecran = file().length ? 'carte' : 'vide'; window.scrollTo(0, 0); }
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
+    else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
+    else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }
     else if (arg === 'suivant') { pasBrief(B.pas + 1); return; }
