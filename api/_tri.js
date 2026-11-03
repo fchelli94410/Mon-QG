@@ -20,13 +20,13 @@ const P = 'AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OAAuAAAAAAAHK835-
 
 // Règles de rangement (mails lus), dans l'ordre : la première qui correspond gagne.
 const REGLES = [
-  [['pouletimmobilier.fr'], 'M_pXK3AAA=', 'Le Havre'],
+  [['pouletimmobilier.fr', 'cabinet poulet'], 'M_pXK3AAA=', 'Le Havre'],
   [['etcgestion.fr', 'kolimmo.com', 'tryba', 'kereisfrance.com', 'ville-saint-maurice.fr', 'neos-immo.com'], 'M_pXK7AAA=', 'Saint-Maurice'],
   [['compagniefenetre@gmail.com', 'gedimat.fr'], 'M_pXK6AAA=', 'Courbevoie'],
   [['michel.affentranger@wanadoo.fr', 'agglo-accm.fr'], 'M_pXK8AAA=', 'Arles'],
   [['betty.maquigneau@gmail.com'], 'M_pXK5AAA=', 'Montévrain F2'],
   [['ethicagestion.com', 'cabinet-mc.immo'], 'M_pXLFAAA=', 'Les3M'],
-  [['nitot.avocat.fr', 'joya.fr', 'imop.fr'], 'M_pXK9AAA=', 'Othenys'],
+  [['nitot.avocat.fr', 'joya.fr', 'imop.fr', 'parisattitudevente.com'], 'M_pXK9AAA=', 'Othenys'],
   [['pandaservices.fr'], 'M_pXKyAAA=', 'SCI et SAS'],
   [['crowe-fideliance.fr', 'pennylane.com', 'antinea-courtage.fr', 'kolecto.fr'], 'T09owPAAA=', 'FCI Administratif et financier'],
   [['axa.fr'], 'M_pXLTAAA=', 'AXA'],
@@ -44,7 +44,7 @@ const REGLES = [
   [['l-adb.fr', 'alain.boutry414@orange.fr'], 'M_pXK6AAA=', 'Courbevoie'],
   [['conciergeriearlesienne.com', 'saurclient.fr'], 'M_pXK8AAA=', 'Arles'],
   [['nva.immobilier'], 'M_pXK_AAA=', 'SleepingParis'],
-  [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr'], 'T1QdwPAAA=', 'Administratif'],
+  [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr', 'lcl.com', 'lcl.fr'], 'T1QdwPAAA=', 'Administratif'],
   [['amazon'], 'T1QdwOAAA=', 'Achats Amazon']
 ];
 // Pubs et newsletters connues : rangées dans le dossier « Pub » (jamais la corbeille, décision du 03/11/2026).
