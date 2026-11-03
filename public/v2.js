@@ -1503,3 +1503,14 @@ charger();
 
 // appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// iPhone / iPad : les liens Outlook web ouvrent l'appli Outlook à la place (décision du 03/11, 23 h 42).
+// Outlook iPhone n'accepte pas de lien vers un mail précis : l'appli s'ouvre sur ta boîte (le brouillon est dans « Brouillons »).
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const OUTLOOK_WEB = /^https:\/\/(outlook\.(office365|office|live)\.com|outlook\.cloud\.microsoft)\//i;
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!IOS || !a || !OUTLOOK_WEB.test(a.href)) return;
+  e.preventDefault();
+  window.location.href = /calendar/i.test(a.href) ? 'ms-outlook://events' : 'ms-outlook://';
+}, true);
