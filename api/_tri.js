@@ -168,15 +168,16 @@ Réponds UNIQUEMENT en JSON : [{"id":"...","type":"action|info|pub","question":"
 async function classer(mails) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key || !mails.length) return null;
-  const liste = mails.map((m) => `- id=${m.k} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | sujet : ${m.subject || ''} | début : ${String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 280)}`).join('\n');
-  const modeles = [process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(Boolean);
+  const liste = mails.map((m) => `- id=${m.k} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | sujet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
+  // Flash normal d'abord (comprend mieux les mails, décision du 03/11) ; Lite seulement en secours
+  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean);
   for (const model of [...new Set(modeles)]) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: CONSIGNE + '\n\nMails :\n' + liste }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
-      }), 15000);
+      }), 30000);
       if (!r || !r.ok) { console.warn('tri gemini', model, r ? r.status : 'délai'); continue; }
       const d = await r.json();
       const t = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
@@ -357,6 +358,8 @@ export async function trierMails({ force = false, direct = false } = {}) {
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
   let actions = 0, gemini = '—', pubsIA = 0;
   if (nouveaux.length) {
+    // texte du mail (plus que l'aperçu de 3 lignes), sans le marquer comme lu
+    await Promise.all(nouveaux.map((m) => gget(j.at, `/me/messages/${m.id}?$select=body`).then((d) => { m.texte = ((d.body || {}).content || '').slice(0, 3000); }).catch(() => {})));
     const c = await classer(nouveaux);
     if (c) {
       gemini = c.model;
