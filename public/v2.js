@@ -1591,10 +1591,10 @@ app.addEventListener('keydown', (e) => {
   if (e.target.id === 'ed-titre') { e.preventDefault(); const ok = app.querySelector('[data-act="ed:ok"]'); if (ok) ok.click(); }
 });
 
-// retour dans l'appli (ex. après avoir répondu dans Mail) : on recharge tout de suite, puis 30 s plus tard
+// retour dans l'appli (ex. après avoir répondu dans Mail) : on recharge tout de suite, puis à 5, 15 et 30 s
 // (le temps que le mail envoyé arrive sur le serveur) -> le mail répondu disparaît tout seul
 let reCharge = null;
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { charger(); clearTimeout(reCharge); reCharge = setTimeout(() => charger(), 30000); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
