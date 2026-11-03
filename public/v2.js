@@ -623,7 +623,8 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  return `<section class="pl-coach" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
@@ -1058,7 +1059,7 @@ function ecranTri() {
   const pq = (x.parent ? 'Dossier ' + nomProjet(x.parent) + '. ' : '') + (n === 0 ? 'Ajoutée aujourd’hui.' : 'Sans date depuis ' + (n >= 14 ? Math.round(n / 7) + ' semaines' : n + ' jour' + (n > 1 ? 's' : '')) + '.');
   const ven = prochainVendredi();
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Arrêter">${IC.ret}</button><span class="pl-cpt">Sans date : ${ls.length}</span></div>
-    <article class="pl-carte" style="cursor:default"><span class="pl-etq" style="color:#5A5E66;background:#5A5E6617">${projet ? 'Dossier pas lancé' : 'Sans date'}</span><h1>${esc(x.title)}</h1><p class="pq">${esc(projet ? 'Pas encore lancé.' : pq)}</p></article>
+    <button class="v2-tricarte" data-act="v2:autre"><span class="pl-etq" style="color:#5A5E66;background:#5A5E6617">${projet ? 'Dossier pas lancé' : 'Sans date'}</span><h1>${esc(x.title)}</h1><p class="pq">${esc(projet ? 'Pas encore lancé.' : pq)}</p><span class="v2-touche">Touche pour choisir une autre date</span></button>
     <div class="v2-lab" style="margin-top:20px">${projet ? 'On le lance quand ?' : 'Je le fais quand ?'}</div>
     <div class="pl-deux"><button class="pl-btn bleu" data-act="v2:t:${plusJours(auj(), 1)}">Demain</button><button class="pl-btn bleu v2-2l" data-act="v2:t:${ven}"><span>Cette semaine</span><small>${esc(libJour(ven).toLowerCase())}</small></button></div>
     <div class="pl-deux"><button class="pl-btn blanc" data-act="v2:t:${plusJours(auj(), 30)}">Dans un mois</button><button class="pl-btn blanc v2-2l" data-act="v2:t:tard"><span>Plus tard</span><small>revient dans 1 semaine</small></button></div>
@@ -1073,10 +1074,22 @@ function trier(choix) {
   if (choix === 'tard') { corps = { reporte: plusJours(auj(), 7) }; msg = 'Revient dans une semaine.'; }
   else if (choix === 'fait') { corps = projet ? { projState: 'En cours' } : { archived: true, faitLe: auj() }; msg = projet ? 'Dossier lancé.' : 'Coché comme fait.'; }
   else if (choix === 'plus') { corps = { archived: true }; msg = 'Rangé dans « plus utile », rien n’est supprimé.'; }
-  else { corps = { date: { start: choix }, reporte: null }; msg = 'Prévu ' + libJour(choix).toLowerCase() + '.'; }
+  else { corps = { date: { start: choix }, reporte: null }; msg = ('Prévu ' + libJour(choix).toLowerCase() + '.').replace('..', '.'); }
   modifier(x.id, corps, msg);
   if (!sansDate().length) S.ecran = 'trizero';
   rendu();
+}
+
+function ecranTriDate() {
+  const x = sansDate()[0];
+  if (!x) { S.ecran = 'trizero'; return ecranTriZero(); }
+  const projet = x.type === 'Projet';
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="v2:tri" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Autre date</span></div>
+    <h1 class="pl-h1" style="margin-top:16px">${esc(x.title)}</h1>
+    <label class="v2-dossier"><span class="v2-lab">${projet ? 'On le lance le' : 'Je le fais le'}</span><input type="date" id="tri-date" class="v2-date" min="${auj()}" value="${plusJours(auj(), 2)}"></label>
+    <div class="pl-pousse"></div>
+    <button class="pl-btn bleu" data-act="v2:datok">OK, à cette date</button>
+    <a class="pl-lien" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener" style="text-align:center">Ouvrir la fiche complète</a></div>`;
 }
 
 function ecranTriZero() {
@@ -1122,6 +1135,12 @@ function clicV2(arg) {
     S.ecran = 'placard';
   }
   else if (k === 't') { trier(v); return; }
+  else if (k === 'autre') { S.ecran = 'tridate'; window.scrollTo(0, 0); }
+  else if (k === 'datok') {
+    const d = (document.getElementById('tri-date') || {}).value || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Choisis une date.', true); return; }
+    S.ecran = 'tri'; trier(d); return;
+  }
   rendu();
 }
 
@@ -1171,7 +1190,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;

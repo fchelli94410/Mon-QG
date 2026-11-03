@@ -255,3 +255,9 @@ body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
 @keyframes v2pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .v2-tourne svg { animation: none; } }
 .pl-toast.v2-bas { top: auto; bottom: calc(env(safe-area-inset-bottom) + 118px); }
+.pl-coach.libre { position: static; margin-top: 18px; border-radius: 22px 22px 0 0; }
+.v2-tricarte { margin-top: 16px; border: 0; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(40,40,30,.08); display: block; width: 100%; text-align: left; font-family: inherit; color: inherit; cursor: pointer; padding: 16px 18px 16px; }
+.v2-tricarte h1 { line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; color: #2E3138; margin-bottom: 0; font-size: 27px !important; margin-top: 10px !important; }
+.v2-tricarte .pq { line-height: 1.45; color: #4A4E56; margin-bottom: 0; font-size: 20px !important; margin-top: 8px !important; }
+.v2-touche { display: block; margin-top: 10px; font-size: 18px; color: #3A63B8; font-weight: 500; }
+.v2-date { width: 100%; box-sizing: border-box; min-height: 64px; border-radius: 16px; border: 1.5px solid #B9C6E4; background: #FFFFFF; color: #2E3138; font-size: 24px; padding: 0 14px; font-family: inherit; }
