@@ -540,7 +540,7 @@ function dureeBrief(i) {
   const k = total > 48000 ? 48000 / total : 1;
   return Math.max(4000, Math.round(brut[i] * k));
 }
-function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.ecran = 'recap'; rendu(); }
+function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.jourVu = 0; S.ecran = 'recap'; rendu(); }
 
 /* ---------- actions du placard (4 s pour annuler) ---------- */
 function partir(c, sens) {
@@ -755,17 +755,32 @@ function ecranBrief() {
     ${B.pas > 0 ? '<button class="pl-lien" data-act="br:avant">Revenir</button>' : '<div style="height:58px"></div>'}</div>`;
 }
 
+// « Ta journée » : aujourd'hui, ou un autre jour en glissant (gauche = jour suivant, droite = jour d'avant)
 function ecranRecap() {
-  const cs = placard();
-  const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
-  let h = `<div class="pl-ecran"><div class="pl-date">${dateLongue()}</div><h1 class="pl-h1">Ta journée</h1>`;
-  h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
-  if (cs.length) {
-    h += '<div class="rc-lab bleu">LES 3 IMPORTANTES</div>' + cs.slice(0, 3).map((c, i) => `<div class="rc-l">${i + 1}. ${esc(court(c.titre, 40))}</div>`).join('');
-    if (cs.length > 3) h += `<div class="rc-et">Et ${cs.length - 3} petite${cs.length - 3 > 1 ? 's choses' : ' chose'} dans ton placard.</div>`;
-  } else h += '<div class="rc-et">Ton placard est vide.</div>';
-  h += `<div class="pl-pousse"></div><button class="pl-btn bleu" data-act="pl:go">Commencer</button><button class="pl-lien" data-act="pl:brief">Revoir le brief</button></div>`;
-  return h;
+  const dec = S.jourVu || 0;
+  const iso = plusJours(auj(), dec);
+  const dl = new Date(iso + 'T12:00:00');
+  const titreJour = dec === 0 ? 'Ta journée' : dec === 1 ? 'Demain' : dec === -1 ? 'Hier' : JOURS_LONG[dl.getDay()];
+  const nav = `<div class="v2-nav"><button class="pl-rond" data-act="v2:jour:-1" aria-label="Jour d'avant">${IC.ret}</button><span>${JOURS_LONG[dl.getDay()]} ${dl.getDate()} ${MOIS_LONG[dl.getMonth()]}</span><button class="pl-rond v2-suiv" data-act="v2:jour:1" aria-label="Jour suivant">${IC.ret}</button></div>`;
+  let h = `<div class="pl-ecran v2-glisse">${nav}<h1 class="pl-h1">${titreJour}</h1>`;
+  if (dec === 0) {
+    const cs = placard();
+    const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
+    h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
+    if (cs.length) {
+      h += '<div class="rc-lab bleu">LES 3 IMPORTANTES</div>' + cs.slice(0, 3).map((c, i) => `<div class="rc-l">${i + 1}. ${esc(court(c.titre, 40))}</div>`).join('');
+      if (cs.length > 3) h += `<div class="rc-et">Et ${cs.length - 3} petite${cs.length - 3 > 1 ? 's choses' : ' chose'} dans ton placard.</div>`;
+    } else h += '<div class="rc-et">Ton placard est vide.</div>';
+    h += `<div class="pl-pousse"></div><button class="pl-btn bleu" data-act="pl:go">Commencer</button><button class="pl-lien" data-act="pl:brief">Revoir le brief</button>`;
+  } else {
+    const duJour = S.items.filter((x) => (x.type === 'Agenda' || x.type === 'Tâche') && jourDe(x) === iso && (dec > 0 ? !x.archived : true));
+    const rv = duJour.filter((x) => x.type === 'Agenda' || heureDe(x)).sort((p, q) => heureDe(p).localeCompare(heureDe(q)));
+    const ts = duJour.filter((x) => x.type === 'Tâche' && !heureDe(x));
+    h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.map((x) => `<div class="rc-l">${heureDe(x) ? fmtHeure(heureDe(x)).trim() : 'Journée'} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
+    h += '<div class="rc-lab bleu">TÂCHES</div>' + (ts.length ? ts.map((x) => `<div class="rc-l${x.archived ? ' doux' : ''}">${x.archived ? '✓ ' : ''}${esc(court(x.title, 44))}</div>`).join('') : '<div class="rc-l doux">Aucune</div>');
+    h += `<div class="pl-pousse"></div><button class="pl-lien" data-act="v2:jour:0">Revenir à aujourd’hui</button>`;
+  }
+  return h + '</div>';
 }
 
 function bandeToast() {
@@ -942,6 +957,20 @@ function ecranRange() {
 }
 
 // Bandeau après rangement : « Rangé : … » + Changer (8 s)
+// Barre fixe en bas : les menus toujours à portée de pouce
+const ECRANS_BARRE = ['placard', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
+function barre() {
+  if (!ECRANS_BARRE.includes(S.ecran)) return '';
+  const b = (act, ico, lab, on) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}"${on ? ' aria-current="page"' : ''}>${ico}<span>${lab}</span></button>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:ajout', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends')}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers')}</nav>`;
+}
+const BI = {
+  placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
+  jour: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>',
+  att: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>',
+  dos: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+};
+
 function bandeRange() {
   if (!S.range) return '';
   return `<div class="pl-toast v2-bas" role="status"><span>${esc(S.range.msg)}</span><button data-act="v2:changer">Changer</button></div>`;
@@ -1185,6 +1214,8 @@ function clicV2(arg) {
     S.ecran = 'placard';
   }
   else if (k === 't') { trier(v); return; }
+  else if (k === 'journee') { S.jourVu = 0; S.ecran = 'recap'; window.scrollTo(0, 0); }
+  else if (k === 'jour') { S.jourVu = v === '0' ? 0 : (S.jourVu || 0) + Number(v); window.scrollTo(0, 0); }
   else if (k === 'idees') { ecrireLoc('qg2_idees', { fait: auj() }); S.revue = idees().map((x) => x.id); S.ecran = 'idee'; window.scrollTo(0, 0); }
   else if (k === 'ideesplus') { ecrireLoc('qg2_idees', { ...ideesEtat(), revient: Date.now() + 3 * 86400000 }); toast('D’accord, je te le repropose dans 3 jours.'); S.ecran = 'placard'; }
   else if (k === 'i') { decideIdee(v); return; }
@@ -1228,6 +1259,16 @@ function lacher() {
 app.addEventListener('pointerup', lacher);
 app.addEventListener('pointercancel', lacher);
 
+const G = { x: 0, y: 0 };
+app.addEventListener('touchstart', (e) => { if (S.ecran !== 'recap') return; const t = e.touches[0]; G.x = t.clientX; G.y = t.clientY; }, { passive: true });
+app.addEventListener('touchend', (e) => {
+  if (S.ecran !== 'recap') return;
+  const t = e.changedTouches[0], dx = t.clientX - G.x, dy = t.clientY - G.y;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
+  S.jourVu = (S.jourVu || 0) + (dx < 0 ? 1 : -1);
+  rendu(); window.scrollTo(0, 0);
+}, { passive: true });
+
 function rendu() {
   if (S.login) {
     app.innerHTML = `<form class="connexion" id="connexion"><div style="font-size:20px;font-weight:800;margin-bottom:6px">Mon QG</div>
@@ -1244,10 +1285,10 @@ function rendu() {
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
     ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
-  document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
+  document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange());
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;

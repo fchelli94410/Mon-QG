@@ -261,3 +261,14 @@ body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
 .v2-tricarte .pq { line-height: 1.45; color: #4A4E56; margin-bottom: 0; font-size: 20px !important; margin-top: 8px !important; }
 .v2-touche { display: block; margin-top: 10px; font-size: 18px; color: #3A63B8; font-weight: 500; }
 .v2-date { width: 100%; box-sizing: border-box; min-height: 64px; border-radius: 16px; border: 1.5px solid #B9C6E4; background: #FFFFFF; color: #2E3138; font-size: 24px; padding: 0 14px; font-family: inherit; }
+/* barre du bas (03/11) */
+.v2-barre { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr); background: #FFFFFF; border-top: 1px solid #E2E0D9; padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px); max-width: 620px; margin: 0 auto; }
+.v2-barre button { border: 0; background: transparent; color: #5A5E66; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 66px; font-size: 14px; font-weight: 600; font-family: inherit; border-radius: 14px; }
+.v2-barre button svg { width: 28px; height: 28px; }
+.v2-barre button.on { color: #3A63B8; background: #EEF2FA; }
+body.avec-barre #app { padding-bottom: calc(env(safe-area-inset-bottom) + 80px); }
+body.avec-barre .pl-coach:not(.libre) { bottom: calc(env(safe-area-inset-bottom) + 80px); border-radius: 22px; margin: 0 8px 8px; }
+body.avec-barre .pl-toast.v2-bas { bottom: calc(env(safe-area-inset-bottom) + 196px); }
+.v2-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.v2-nav span { font-size: 21px; font-weight: 500; color: #5A5E66; text-align: center; }
+.v2-suiv svg { transform: scaleX(-1); }
