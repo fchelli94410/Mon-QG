@@ -812,7 +812,7 @@ function ecranAide() {
 async function lancerAide(question) {
   const A = S.aide; A.texte = ''; A.fini = false; A.err = null; rendu();
   try {
-    const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: A.fil.slice(-8) }) });
+    const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: A.fil.slice(-8), rapide: true }) });
     if (!r.ok || !r.body) throw new Error('injoignable');
     const rd = r.body.getReader(), dec = new TextDecoder();
     let l = '';

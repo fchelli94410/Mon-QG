@@ -65,7 +65,7 @@ function cout(u, recherches) {
 // memoire : texte de « ce que Claude sait de Franck » (mémoire de la voix, api/_memoire.js).
 // stop : { coupe } — passe à true quand Franck a coupé la parole : on arrête tout de suite.
 const TOURS = 8;
-export async function demanderClaude(question, fil, onText, outils, memoire, stop) {
+export async function demanderClaude(question, fil, onText, outils, memoire, stop, modele) {
   const t0 = Date.now();
   console.log('claude : question', String(question).slice(0, 120));
   const messages = [{ role: 'user', content: message(question, fil) }];
@@ -85,7 +85,7 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
     if (stop && stop.coupe) break;
     const fin = tour === TOURS - 1 || Date.now() - t0 > DERNIER;
     const stream = claude().beta.messages.stream({
-      model: MODEL,
+      model: modele || MODEL,
       max_tokens: 4000,
       output_config: { effort: 'low' }, // réponses orales courtes : vitesse d'abord
       system: memoire

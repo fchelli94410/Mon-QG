@@ -374,7 +374,7 @@ export default async function handler(req, res) {
       req.on('error', () => { stop.coupe = true; }); // « aborted » : Franck a coupé (supportsCancellation dans vercel.json)
       res.on('close', () => { if (!res.writableFinished) stop.coupe = true; });
       try {
-        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outils, await memoireClaude(), stop);
+        await demanderClaude(q, body.fil, (t) => res.write(JSON.stringify({ t }) + '\n'), outils, await memoireClaude(), stop, body.rapide ? 'claude-sonnet-5-5' : undefined);
         return res.end(JSON.stringify({ fin: true, modif }) + '\n');
       } catch (e) {
         console.warn('claude :', e.status || '', e.message);
