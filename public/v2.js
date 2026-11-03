@@ -849,10 +849,19 @@ function ecranMails() {
   const ms = mailsAR();
   let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails à répondre : ${ms.length}</span></div>`;
   if (!ms.length) h += `<div class="pl-centre"><div class="pl-dans">Aucun mail en attente.</div></div>`;
-  // une phrase par mail : le résumé (Gemini, gratuit), sinon l'objet nettoyé
-  const objet = (t) => String(t || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[*]+/g, '').trim();
-  for (const m of ms) { const mr = chargerMailRecu(m); h += `<button class="pl-carte" style="margin-top:12px;padding:14px 16px;text-align:left;width:100%;border:none;font-family:inherit" data-act="pl:dicter:${esc(m.rowId)}">
-      <div style="font-size:20px;font-weight:600">${esc(nomCourt(m.de))}</div><div style="font-size:18px;color:#4A4E56;margin-top:4px">${esc(court(mr.resume || objet(m.sujet), 110))}</div></button>`; }
+  // une ligne courte par mail : qui · l'objet (pas de bla-bla) ; un appui ouvre directement le mail dans l'appli Mail
+  const objet = (t) => court(String(t || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[*]+/g, '').replace(/^vous avez reçu une? /i, '').trim(), 42);
+  const qui = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return nomCourt(m && !/\s/.test(t) ? m[1] : t); };
+  for (const m of ms) {
+    const mr = chargerMailRecu(m);
+    const lien = mr.msgid && IOS ? 'message://' + encodeURIComponent(mr.msgid) : '';
+    h += `<div class="pl-carte" style="margin-top:10px;padding:12px 14px;display:flex;align-items:center;gap:10px">
+      ${lien ? `<a href="${esc(lien)}" style="flex:1;min-width:0;text-decoration:none;color:inherit">` : `<button data-act="pl:dicter:${esc(m.rowId)}" style="flex:1;min-width:0;text-align:left;border:0;background:none;font-family:inherit;color:inherit;padding:0">`}
+        <div style="font-size:19px;font-weight:600">${esc(qui(m.de))}</div><div style="font-size:17px;color:#4A4E56;margin-top:2px">${esc(objet(m.sujet))}</div>
+      ${lien ? '</a>' : '</button>'}
+      <button data-act="pl:pasrep:${esc(m.rowId)}" aria-label="Pas besoin de répondre" style="border:1.5px solid #CFCDC6;background:#fff;border-radius:22px;min-width:44px;height:44px;font-size:18px;color:#5A5E66">✓</button></div>`;
+  }
+  h += `<p class="ec-note" style="text-align:center">Touche un mail pour l'ouvrir dans Mail · ✓ = pas besoin de répondre</p>`;
   return h + '</div>';
 }
 function ecranDicter() {
@@ -1463,7 +1472,7 @@ app.addEventListener('click', (e) => {
     else if (arg === 'aiderep') { const el = document.getElementById('aiderep'); const t = ((el && el.value) || '').trim(); if (!t) { toast('Écris ta réponse d’abord.', true); return; } lancerAide(t); return; }
     else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
-    else if (arg === 'pasrep') { const id = S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; }
+    else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }
