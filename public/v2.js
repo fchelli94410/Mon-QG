@@ -643,7 +643,6 @@ function ecranPlacard() {
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div></div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
-    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Répondre à un mail (${mailsAR().length})</button>` : ''}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
     <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${ideesDues() ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
@@ -681,7 +680,7 @@ function ecranCarte() {
     </article>
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
-    ${(c.genre === 'retard' || c.genre === 'jour') ? '<button class="pl-btn bleu" data-act="pl:aide">Claude s’en occupe</button>' : question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
+    ${(c.genre === 'retard' || c.genre === 'jour') ? '' : question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
     <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
 }
 

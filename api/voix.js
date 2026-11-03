@@ -360,6 +360,7 @@ export default async function handler(req, res) {
     if (body.action === 'claude_flux') {
       // Claude (API, depuis ce serveur) -> navigateur, morceau par morceau : une ligne JSON {t} par bout de texte.
       const q = String(body.question || '').trim().slice(0, 4000);
+      if (body.rapide) return send(res, 403, { error: 'off', message: 'Désactivé : Claude payant coupé (décision de Franck, 04/11).' });
       res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
       res.statusCode = 200;

@@ -100,6 +100,7 @@ export default async function handler(req, res) {
   }
   // « Dicter la réponse » : Claude rédige et le brouillon arrive tout de suite dans Brouillons (jamais envoyé)
   if (b.dicter !== undefined) {
+    return send(res, 403, { error: 'dicter', message: 'Désactivé : Claude payant coupé (décision de Franck, 04/11).' });
     try {
       if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
       const at = await jetonServeur();
