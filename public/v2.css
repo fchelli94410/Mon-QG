@@ -208,3 +208,6 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 #toast { font-size: 20px; }
 body.mode-placard #toast { top: calc(env(safe-area-inset-top) + 14px); bottom: auto; background: #DDEFE3; color: #1F5A39; font-weight: 600; box-shadow: 0 6px 20px rgba(40,40,30,.12); }
 body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
+.ec-question { margin-top: 16px; background: #FFFFFF; border-radius: 18px; padding: 16px 18px; font-size: 24px; line-height: 1.4; box-shadow: 0 2px 14px rgba(40,40,30,.06); }
+.ec-question .ec-lab { display: block; margin-bottom: 6px; }
+.pl-ecrire .ec-zone textarea#repc { min-height: 180px; }

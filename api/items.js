@@ -3,6 +3,8 @@
 import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties } from './_lib.js';
 import { rangerTaches } from './_ranger.js';
 import { garderConnexion } from './_tri.js';
+import { waitUntil } from '@vercel/functions';
+import { syncRappels } from './_rappels.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -44,6 +46,8 @@ export default async function handler(req, res) {
         else { outlook = 'ok'; items.push(...ms.events); }
       }
 
+      // rappels Outlook des tâches à heure fixe (au plus toutes les 5 min, sans faire attendre l'écran)
+      waitUntil(syncRappels().catch((e) => console.warn('rappels :', e.message)));
       return send(res, 200, { items, at: new Date().toISOString(), outlook });
     }
 
@@ -66,6 +70,7 @@ export default async function handler(req, res) {
         parent: { type: 'data_source_id', data_source_id: dataSource },
         properties: toProperties(input)
       });
+      if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return send(res, 201, { item: toItem(created) });
     }
 

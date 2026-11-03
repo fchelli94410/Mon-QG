@@ -42,6 +42,8 @@ jobs:
             tutoie les gens qu'il connaît, termine par « Sincères Salutations. » puis « Franck ». Jamais « Bien cordialement »,
             « N'hésitez pas », « Je reste à votre disposition », « J'espère que », « Par ailleurs », « Afin de », ni tiret long.
             N'invente jamais une information que seul Franck connaît : écris [À COMPLÉTER] et pose la question.
+            Si « action_attendue » commence par « Franck a répondu à ta question », utilise sa réponse pour écrire le mail
+            et laisse « question » vide (ne repose pas la même question).
           claude_args: >-
             --model claude-haiku-5-5
             --allowedTools Read

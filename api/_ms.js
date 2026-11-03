@@ -129,7 +129,7 @@ export async function getMsEvents(accessToken, startDate, endDate) {
   const start = typeof startDate === 'string' ? startDate : startDate.toISOString();
   const end = typeof endDate === 'string' ? endDate : endDate.toISOString();
   let url = `https://graph.microsoft.com/v1.0/me/calendarview?startDateTime=${encodeURIComponent(start)}&endDateTime=${encodeURIComponent(end)}`
-    + '&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,isCancelled';
+    + '&$top=100&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,isCancelled,categories';
   const events = [];
   try {
     for (let page = 0; url && page < 10; page++) {
@@ -137,7 +137,7 @@ export async function getMsEvents(accessToken, startDate, endDate) {
       if (r.status === 401) return { expired: true };
       if (!r.ok) return { error: `Outlook ne répond pas (${r.status})` };
       const data = await r.json();
-      for (const e of data.value || []) if (!e.isCancelled) events.push(toEvent(e));
+      for (const e of data.value || []) if (!e.isCancelled && !(e.categories || []).includes('Mon QG')) events.push(toEvent(e)); // les rappels de tâches Mon QG ne sont pas des rendez-vous
       url = data['@odata.nextLink'] || null;
     }
     return { events };

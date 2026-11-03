@@ -7,6 +7,8 @@ import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, wi
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
+import { waitUntil } from '@vercel/functions';
+import { syncRappels } from './_rappels.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -206,6 +208,7 @@ export const TOOLS = [
         properties: toProperties(input)
       }));
       const it = toItem(created);
+      if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
         projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url };
     }
@@ -244,6 +247,7 @@ export const TOOLS = [
       if (a.case) body.case = a.case;
       if (a.domaine) body.domain = a.domaine;
       const it = await withRetry(() => patchItem(id, body));
+      if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null };
     }
   },

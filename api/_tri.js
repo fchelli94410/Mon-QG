@@ -117,10 +117,10 @@ export async function garderConnexion(refreshToken) {
   await ecrireEtat(L, { ...L.etat, rt: refreshToken, rtLe: Date.now() });
 }
 
-export async function jetonMail(rt) {
+export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
   if (c.error || !c.secret || !rt) return null;
-  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: rt, grant_type: 'refresh_token', scope: 'Mail.ReadWrite offline_access' });
+  const body = new URLSearchParams({ client_id: c.clientId, client_secret: c.secret, refresh_token: rt, grant_type: 'refresh_token', scope });
   const r = await fetch(`https://login.microsoftonline.com/${c.tenant}/oauth2/v2.0/token`, { method: 'POST', body });
   const d = await r.json().catch(() => ({}));
   return d.access_token ? { at: d.access_token, rt: d.refresh_token || rt } : { erreur: d.error || 'refus' };
@@ -297,9 +297,9 @@ export async function trierMails({ force = false, direct = false } = {}) {
 }
 
 // Jeton Outlook gardé côté serveur (connexion du tri), pour les routes qui écrivent un brouillon
-export async function jetonServeur() {
+export async function jetonServeur(scope) {
   const L = await ligneEtat();
-  const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
+  const j = L.etat.rt ? await jetonMail(L.etat.rt, scope) : null;
   if (!j || !j.at) return null;
   if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }
   return j.at;

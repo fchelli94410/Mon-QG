@@ -430,12 +430,12 @@ function placard() {
   const enRetard = (x) => jourDe(x) < a || (heureDe(x) && heureDe(x) < maint && (now - new Date(x.date.start)) > 30 * 60000);
   const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'retard'));
   const jour = ts.filter((x) => !enRetard(x) && !heureDe(x)).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'jour'));
-  const ml = ((S.home && S.home.mails && S.home.mails.liste) || []).map((m) => ({
+  const ml = ((S.home && S.home.mails && S.home.mails.liste) || []).map((m) => { if (m.question && /^Franck a répondu/.test(m.question)) { m.enPrepa = true; m.question = null; } return m; }).map((m) => ({
     cle: 'm:' + m.rowId, genre: 'mail', src: m, etiquette: 'Mail', coul: '#9A3412',
     titre: m.de || 'Mail', pourquoi: m.sujet || '',
-    pret: m.question ? 'Claude te demande : ' + m.question : m.brouillon ? 'Réponse prête dans tes brouillons Outlook.' : '',
+    pret: m.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.' : m.question ? 'Claude te demande : ' + m.question : m.brouillon ? 'Réponse prête dans tes brouillons Outlook.' : '',
     btn: m.brouillon ? 'Ouvrir la réponse' : 'Ouvrir la fiche', ouvrir: m.brouillon || notionUrl(m.rowId),
-    coach: m.question ? 'Claude attend ta réponse avant de préparer le mail.' : m.brouillon ? 'La réponse est prête. Relis, envoie, et glisse à droite.' : 'Lis-le, décide, et passe au suivant.'
+    coach: m.enPrepa ? 'Claude écrit la réponse. Passe à la suivante, elle reviendra prête.' : m.question ? 'Claude a besoin d’une précision. Réponds-lui en une phrase.' : m.brouillon ? 'La réponse est prête. Relis, envoie, et glisse à droite.' : 'Lis-le, décide, et passe au suivant.'
   }));
   const rl = (relances().dues || []).map((x) => {
     const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
@@ -634,6 +634,7 @@ function ecranCarte() {
   const reste = placard().length;
   const br = c.genre === 'mail' && c.src.brouillon ? chargerBrouillon(c.src) : null;
   const modif = br && br.modifiable;
+  const question = c.genre === 'mail' && !c.src.brouillon && c.src.question && !c.src.enPrepa;
   if (modif) c.pret = 'Réponse prête : « ' + court(br.texte, 220) + ' »';
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
@@ -645,7 +646,7 @@ function ecranCarte() {
     </article>
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
-    ${modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
+    ${question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
     <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : 'Fait'}</button></div></div>`;
 }
 
@@ -671,6 +672,33 @@ function ecranEcrire() {
     <button class="pl-btn bleu" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Valider le brouillon'}</button>
     <p class="ec-note">Rien n’est envoyé : le brouillon est mis à jour dans Outlook, tu l’envoies toi-même.</p>
     ${br.lien ? `<a class="pl-lien" href="${esc(br.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
+}
+
+function ecranRepondre() {
+  const c = file()[0];
+  if (!c || c.genre !== 'mail' || !c.src.question) { S.ecran = 'carte'; return ecranCarte(); }
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(c.titre, 26))}</span></div>
+    <div class="ec-question"><span class="ec-lab">Claude te demande</span>${esc(c.src.question)}</div>
+    <label class="ec-zone"><span class="ec-lab">Ta réponse, en quelques mots</span><textarea id="repc" spellcheck="true" autocapitalize="sentences">${esc(S.repClaude || '')}</textarea></label>
+    <button class="pl-btn bleu" data-act="pl:donner"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Donner ma réponse à Claude'}</button>
+    <p class="ec-note">Claude prépare ensuite le mail. Rien n’est envoyé.</p></div>`;
+}
+
+async function donnerReponse() {
+  const c = file()[0];
+  if (!c || c.genre !== 'mail' || S.envoiEnCours) return;
+  const el = document.getElementById('repc');
+  const t = ((el && el.value) || S.repClaude || '').trim();
+  if (!t) { toast('Écris ta réponse d’abord.', true); return; }
+  S.envoiEnCours = true; rendu();
+  try {
+    await api('/api/journal?id=' + encodeURIComponent(c.src.rowId), { method: 'PATCH', body: { reponseClaude: t } });
+    c.src.enPrepa = true; c.src.question = null;
+    S.repClaude = ''; S.ecran = 'carte';
+    toast('Claude a ta réponse. Le mail arrive prêt dans quelques minutes.');
+  } catch (e) {
+    if (e.message !== 'login') toast(e.message, true);
+  } finally { S.envoiEnCours = false; rendu(); }
 }
 
 async function validerReponse() {
@@ -767,11 +795,11 @@ function rendu() {
     return;
   }
   const focusId = document.activeElement && document.activeElement.id;
-  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire }[S.ecran];
+  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (S.ecran !== 'brief' && S.ecran !== 'ecrire' ? bandeCoach() : '') + bandeToast();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre'].includes(S.ecran) ? bandeCoach() : '') + bandeToast();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
@@ -807,6 +835,8 @@ app.addEventListener('click', (e) => {
     else if (arg === 'annuler') { annuler(); return; }
     else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
     else if (arg === 'valider') { validerReponse(); return; }
+    else if (arg === 'repondre') { S.ecran = 'repondre'; rendu(); const el = document.getElementById('repc'); if (el) el.focus(); return; }
+    else if (arg === 'donner') { donnerReponse(); return; }
     else if (arg === 'carte') { S.repTexte = null; S.ecran = 'carte'; }
     rendu();
     return;
@@ -881,6 +911,7 @@ app.addEventListener('click', (e) => {
 
 app.addEventListener('input', (e) => {
   if (e.target.id === 'rep') { S.repTexte = e.target.value; return; }
+  if (e.target.id === 'repc') { S.repClaude = e.target.value; return; }
   if (e.target.id === 'phrase') {
     S.brouillon = e.target.value;
     const p = lirePhrase(S.brouillon);

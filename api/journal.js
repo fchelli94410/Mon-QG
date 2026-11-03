@@ -3,7 +3,7 @@
 // PATCH /api/journal?id=...  { brouillon }  -> réécrit le brouillon Outlook avec ce texte (jamais envoyé)
 // (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
-import { lireBrouillon, ecrireBrouillon } from './_direct.js';
+import { lireBrouillon, ecrireBrouillon, reveillerClaude } from './_direct.js';
 import { jetonServeur } from './_tri.js';
 
 const STATUTS = ['À valider', 'Traité', 'Masquée', 'OK', 'Raté'];
@@ -26,6 +26,23 @@ export default async function handler(req, res) {
     } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
   }
   const b = await readBody(req);
+  // Franck répond à la question de Claude sur un mail : la ligne repart vers Claude, qui prépare la réponse avec cette précision
+  if (b.reponseClaude !== undefined) {
+    const rep = String(b.reponseClaude || '').trim().slice(0, 1500);
+    if (!rep) return send(res, 400, { error: 'input', message: 'La réponse est vide.' });
+    try {
+      const pg = await notion('pages/' + id);
+      if (clean(pg.parent && pg.parent.data_source_id) !== clean(ds0)) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
+      const q = ((pg.properties.Question && pg.properties.Question.rich_text) || []).map((t) => t.plain_text || '').join('').trim();
+      const texte = ('Franck a répondu à ta question' + (q ? ' (« ' + q.slice(0, 300) + ' »)' : '') + ' : ' + rep + ' — Prépare la réponse avec ça, sans reposer la question.').slice(0, 2000);
+      await withRetry(() => notion('pages/' + id, 'PATCH', { properties: {
+        Question: { rich_text: [{ text: { content: texte } }] },
+        'Étiquettes': { rich_text: [{ text: { content: 'Tri auto, réponse de Franck' } }] }
+      } }));
+      const reveil = await reveillerClaude().catch(() => 'raté');
+      return send(res, 200, { ok: true, reveil });
+    } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
+  }
   if (b.brouillon !== undefined) {
     try {
       if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
