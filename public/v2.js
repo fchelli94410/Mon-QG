@@ -623,7 +623,7 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -655,18 +655,54 @@ function ecranCarte() {
   const modif = br && br.modifiable;
   const question = c.genre === 'mail' && !c.src.brouillon && c.src.question && !c.src.enPrepa;
   if (modif) c.pret = 'Réponse prête : « ' + court(br.texte, 220) + ' »';
+  // Mail : 1) ce qu'il te dit (résumé du mail reçu) 2) ma réponse 3) voir le mail entier
+  let corpsMail = '';
+  if (c.genre === 'mail') {
+    const mr = chargerMailRecu(c.src);
+    const dit = mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : c.pourquoi);
+    const rep = c.src.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.'
+      : question ? 'Claude te demande : ' + c.src.question
+      : modif ? court(br.texte, 420)
+      : c.src.brouillon ? (br && br.etat === 'charge' ? 'Je charge la réponse…' : 'Réponse prête dans tes brouillons Outlook.') : 'Pas encore de réponse préparée.';
+    corpsMail = `<div class="v2-bloc"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc(dit)}</div><div class="v2-sujet">Sujet : ${esc(court(c.pourquoi, 90))}</div></div>
+      <div class="v2-bloc rep"><div class="v2-blab">${question ? 'CLAUDE A BESOIN DE TOI' : 'MA RÉPONSE'}</div><div class="v2-btxt">${esc(rep)}</div></div>
+      <button class="v2-voir" data-act="v2:mailentier">Voir le mail entier</button>`;
+  }
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
       <h1>${esc(c.titre)}</h1>
-      ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
-      ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}
+      ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
+      ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
     ${question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
     <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
+}
+
+S.mailRecu = {};
+function chargerMailRecu(m) {
+  const k = m.rowId;
+  if (!S.mailRecu[k]) {
+    S.mailRecu[k] = { etat: 'charge' };
+    api('/api/journal?id=' + encodeURIComponent(k) + '&op=mail')
+      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire'].includes(S.ecran)) rendu(); })
+      .catch(() => { S.mailRecu[k] = { etat: 'non' }; if (S.ecran === 'carte') rendu(); });
+  }
+  return S.mailRecu[k];
+}
+function ecranMailEntier() {
+  const c = file()[0];
+  if (!c || c.genre !== 'mail') { S.ecran = 'carte'; return ecranCarte(); }
+  const mr = chargerMailRecu(c.src);
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(c.titre, 26))}</span></div>
+    <div class="v2-sujet" style="margin-top:14px">Sujet : ${esc(c.pourquoi)}</div>
+    <div class="v2-mail">${mr.texte ? esc(mr.texte) : mr.etat === 'charge' ? 'Je charge le mail…' : 'Mail introuvable ici. Ouvre-le dans Outlook.'}</div>
+    <div class="pl-pousse"></div>
+    ${mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    <button class="pl-lien" data-act="pl:carte">Revenir à la carte</button></div>`;
 }
 
 function chargerBrouillon(m) {
@@ -686,7 +722,7 @@ function ecranEcrire() {
   if (!br || !br.modifiable) { S.ecran = 'carte'; return ecranCarte(); }
   if (S.repTexte == null) S.repTexte = br.texte || '';
   return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(c.titre, 26))}</span></div>
-    <div class="ec-sujet">${esc(court(c.pourquoi, 80))}</div>
+    <div class="v2-bloc" style="margin-top:14px"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc((S.mailRecu[c.src.rowId] && S.mailRecu[c.src.rowId].resume) || court(c.pourquoi, 120))}</div></div>
     <label class="ec-zone"><span class="ec-lab">Ta réponse (tu peux tout changer)</span><textarea id="rep" spellcheck="true" autocapitalize="sentences">${esc(S.repTexte)}</textarea></label>
     <button class="pl-btn bleu" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Valider le brouillon'}</button>
     <p class="ec-note">Rien n’est envoyé : le brouillon est mis à jour dans Outlook, tu l’envoies toi-même.</p>
@@ -1212,6 +1248,7 @@ function clicV2(arg) {
     S.ecran = 'placard';
   }
   else if (k === 't') { trier(v); return; }
+  else if (k === 'mailentier') { S.ecran = 'mailentier'; window.scrollTo(0, 0); }
   else if (k === 'journee') { S.jourVu = 0; S.ecran = 'recap'; window.scrollTo(0, 0); }
   else if (k === 'jour') { S.jourVu = v === '0' ? 0 : (S.jourVu || 0) + Number(v); window.scrollTo(0, 0); }
   else if (k === 'idees') { ecrireLoc('qg2_idees', { fait: auj() }); S.revue = idees().map((x) => x.id); S.ecran = 'idee'; window.scrollTo(0, 0); }
@@ -1229,7 +1266,7 @@ function clicV2(arg) {
 /* ---------- glisser la carte ---------- */
 app.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.pl-carte');
-  if (!el) return;
+  if (!el || e.target.closest('button, a')) return; // un bouton dans la carte reste un bouton
   P.drag = true; P.el = el; P.x0 = e.clientX; P.y0 = e.clientY; P.dx = 0;
   el.style.transition = 'none';
   try { el.setPointerCapture(e.pointerId); } catch { /* rien */ }
@@ -1282,7 +1319,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;

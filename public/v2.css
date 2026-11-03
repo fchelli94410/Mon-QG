@@ -276,3 +276,12 @@ body.avec-barre .pl-toast.v2-bas { bottom: calc(env(safe-area-inset-bottom) + 19
 .v2-barre .nb { position: absolute; top: -6px; right: -14px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #3A63B8; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 body.avec-barre .pl-coach.libre { padding-bottom: 14px; border-radius: 22px; margin: 12px 8px 8px; }
 body.avec-barre .pl-centre { padding: 8px 0; }
+/* carte mail lisible (03/11) */
+.v2-bloc { margin-top: 14px; background: #F6F5F1; border-radius: 16px; padding: 12px 14px; }
+.v2-bloc.rep { background: #EEF2FA; }
+.v2-blab { font-size: 16px; font-weight: 600; color: #3A63B8; letter-spacing: .02em; }
+.v2-bloc:not(.rep) .v2-blab { color: #8A3550; }
+.v2-btxt { font-size: 22px; line-height: 1.4; color: #2E3138; margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.v2-sujet { font-size: 17px; color: #5A5E66; margin-top: 8px; overflow-wrap: anywhere; }
+.v2-voir { margin-top: 12px; width: 100%; min-height: 52px; border: 1.5px solid #CFCDC6; border-radius: 14px; background: #FFFFFF; color: #3A63B8; font-size: 20px; font-weight: 600; font-family: inherit; }
+.v2-mail { margin-top: 12px; background: #FFFFFF; border-radius: 18px; padding: 16px; font-size: 21px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 2px 14px rgba(40,40,30,.06); }
