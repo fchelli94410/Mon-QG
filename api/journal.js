@@ -45,11 +45,12 @@ async function lireMailRecu(rowId) {
   if (!ref) return out;
   const at = await jetonServeur();
   if (!at) return out;
-  const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(ref.mid)}?$select=subject,from,receivedDateTime,body,webLink`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
+  const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(ref.mid)}?$select=subject,from,receivedDateTime,body,webLink,internetMessageId`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
   if (!r.ok) return out;
   const m = await r.json();
   out.texte = dernierMessage(sansBalises(m.body && m.body.content)).slice(0, 6000);
   out.lien = m.webLink || null;
+  out.msgid = m.internetMessageId || null; // pour ouvrir le mail dans l'appli Mail de l'iPhone
   if (!out.resume && out.texte) {
     out.resume = await resumer(out.de, out.sujet, out.texte);
     if (out.resume) await withRetry(() => notion('pages/' + rowId, 'PATCH', { properties: { 'Résumé': { rich_text: [{ text: { content: out.resume } }] } } })).catch(() => {});

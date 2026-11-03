@@ -383,6 +383,7 @@ function attentes() {
    Placard = une carte par problème (tâches en retard, mails, relances, tâches du jour sans heure).
    Rendez-vous et tâches à heure fixe : hors placard, carte « Maintenant » un peu avant l'heure.
    ========================================================================== */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const lireLoc = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || def; } catch { return def; } };
 const ecrireLoc = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* plein */ } };
 // « Plus tard » des mails et relances : caché jusqu'au jour indiqué (demain matin)
@@ -703,7 +704,7 @@ function ecranMailEntier() {
     <div class="v2-sujet" style="margin-top:14px">Sujet : ${esc(c.pourquoi)}</div>
     <div class="v2-mail">${mr.texte ? esc(mr.texte) : mr.etat === 'charge' ? 'Je charge le mail…' : 'Mail introuvable ici. Ouvre-le dans Outlook.'}</div>
     <div class="pl-pousse"></div>
-    ${mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    ${mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
     <button class="pl-lien" data-act="pl:carte">Revenir à la carte</button></div>`;
 }
 
@@ -1504,13 +1505,12 @@ charger();
 // appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-// iPhone / iPad : les liens Outlook web ouvrent l'appli Outlook à la place (décision du 03/11, 23 h 42).
-// Outlook iPhone n'accepte pas de lien vers un mail précis : l'appli s'ouvre sur ta boîte (le brouillon est dans « Brouillons »).
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// iPhone / iPad : les liens Outlook web ouvrent l'appli Mail de l'iPhone à la place (décision du 03/11, 23 h 45).
+// Un mail reçu s'ouvre directement (lien message://) ; sinon Mail s'ouvre sur la boîte (brouillons dans « Brouillons »).
 const OUTLOOK_WEB = /^https:\/\/(outlook\.(office365|office|live)\.com|outlook\.cloud\.microsoft)\//i;
 document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!IOS || !a || !OUTLOOK_WEB.test(a.href)) return;
   e.preventDefault();
-  window.location.href = /calendar/i.test(a.href) ? 'ms-outlook://events' : 'ms-outlook://';
+  window.location.href = /calendar/i.test(a.href) ? 'calshow://' : 'message://';
 }, true);
