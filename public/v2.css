@@ -305,3 +305,5 @@ body:has(.carte-fit) .pl-coach { margin-top: 0; padding: 10px 14px calc(env(safe
 body:has(.carte-fit) .pl-coach .lab { font-size: 13px; }
 body:has(.carte-fit) .pl-coach .phr { font-size: 16px; line-height: 1.3; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 body:has(.carte-fit) .pl-coach .hp { width: 44px; height: 44px; }
+
+.br-sub.liste { white-space: pre-line; text-align: left; font-size: 22px; line-height: 1.35; }

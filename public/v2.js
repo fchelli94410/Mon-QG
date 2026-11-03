@@ -502,7 +502,7 @@ function etapesBrief() {
   else st.push({ over: 'Rendez-vous', text: 'Aucun', sub: 'Toute la journée pour vider ton placard.', taille: 'l' });
   cs.slice(0, 3).forEach((c, i) => st.push({ over: 'Important n° ' + (i + 1), text: c.titre, sub: i === 0 && c.genre === 'retard' ? 'En retard. On commence par lui.' : c.pourquoi, taille: c.titre.length > 90 ? 'xs' : c.titre.length > 50 ? 's' : 'm' }));
   const reste = cs.length - 3;
-  if (reste > 0) st.push({ over: 'Et aussi', text: reste + ' petite' + (reste > 1 ? 's choses' : ' chose'), sub: (cs.slice(3, 5).map((c) => c.titre).join(', ') + (reste > 2 ? '…' : '.')).replace(/…[.…]$/, '…'), taille: 'm' });
+  if (reste > 0) st.push({ over: 'Et aussi', text: reste + ' petite' + (reste > 1 ? 's choses' : ' chose'), sub: cs.slice(3, 5).map((c) => '• ' + c.titre).join('\n') + (reste > 2 ? '\n• et ' + (reste - 2) + ' autre' + (reste > 3 ? 's' : '') : ''), taille: 'm', liste: true });
   if (!cs.length) st.push({ over: 'Ton placard', text: 'Vide', sub: 'Rien à régler. Profite.', taille: 'l' });
   else {
     const f = heureVide(cs);
@@ -902,7 +902,7 @@ function ecranVide() {
 function ecranBrief() {
   const s = B.steps[Math.min(B.pas, B.steps.length - 1)] || { over: '', text: '', sub: '' };
   return `<div class="br"><div class="br-haut"><button class="br-son" data-act="br:son">${son() ? 'Son : activé' : 'Son : coupé'}</button><button class="br-passer" data-act="br:passer">Passer</button></div>
-    <div class="br-milieu"><div class="br-item${B.visible ? ' vu' : ''}"><div class="br-over">${esc(s.over)}</div><div class="br-text t-${s.taille}">${esc(s.text)}</div><div class="br-sub">${esc(s.sub)}</div></div></div>
+    <div class="br-milieu"><div class="br-item${B.visible ? ' vu' : ''}"><div class="br-over">${esc(s.over)}</div><div class="br-text t-${s.taille}">${esc(s.text)}</div><div class="br-sub${s.liste ? ' liste' : ''}">${esc(s.sub)}</div></div></div>
     <div class="br-points" aria-hidden="true">${B.steps.map((_, i) => `<span class="${i === B.pas ? 'on' : ''}"></span>`).join('')}</div>
     <button class="pl-btn bleu" data-act="br:suivant">${B.pas >= B.steps.length - 1 ? 'Voir le récap' : 'Suivant'}</button>
     ${B.pas > 0 ? '<button class="pl-lien" data-act="br:avant">Revenir</button>' : '<div style="height:58px"></div>'}</div>`;
