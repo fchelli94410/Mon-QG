@@ -691,7 +691,7 @@ function chargerMailRecu(m) {
   if (!S.mailRecu[k]) {
     S.mailRecu[k] = { etat: 'charge' };
     api('/api/journal?id=' + encodeURIComponent(k) + '&op=mail')
-      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire'].includes(S.ecran)) rendu(); })
+      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire', 'mails', 'dicter'].includes(S.ecran)) rendu(); })
       .catch(() => { S.mailRecu[k] = { etat: 'non' }; if (S.ecran === 'carte') rendu(); });
   }
   return S.mailRecu[k];
@@ -849,8 +849,10 @@ function ecranMails() {
   const ms = mailsAR();
   let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails à répondre : ${ms.length}</span></div>`;
   if (!ms.length) h += `<div class="pl-centre"><div class="pl-dans">Aucun mail en attente.</div></div>`;
-  for (const m of ms) h += `<button class="pl-carte" style="margin-top:14px;text-align:left;width:100%;border:none;font-family:inherit" data-act="pl:dicter:${esc(m.rowId)}">
-      <h1>${esc(nomCourt(m.de))}</h1><p class="pq">${esc(court(m.sujet || '', 90))}</p></button>`;
+  // une phrase par mail : le résumé (Gemini, gratuit), sinon l'objet nettoyé
+  const objet = (t) => String(t || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[*]+/g, '').trim();
+  for (const m of ms) { const mr = chargerMailRecu(m); h += `<button class="pl-carte" style="margin-top:12px;padding:14px 16px;text-align:left;width:100%;border:none;font-family:inherit" data-act="pl:dicter:${esc(m.rowId)}">
+      <div style="font-size:20px;font-weight:600">${esc(nomCourt(m.de))}</div><div style="font-size:18px;color:#4A4E56;margin-top:4px">${esc(court(mr.resume || objet(m.sujet), 110))}</div></button>`; }
   return h + '</div>';
 }
 function ecranDicter() {
