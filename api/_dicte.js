@@ -32,7 +32,7 @@ async function blocs(rowId) {
 export async function brouillonDicte(at, rowId, consigne) {
   const dit = String(consigne || '').trim().slice(0, 1500);
   if (!dit) throw Object.assign(new Error('Dis ce que tu veux répondre.'), { status: 400 });
-  const key = (process.env.ANTHROPIC_API_KEY || '').trim();
+  const key = ''; // clé payante coupée (04/11)
   if (!key) throw Object.assign(new Error('Claude n’est pas branché sur l’appli (clé manquante).'), { status: 503 });
   const bs = await blocs(rowId);
   const ref = bs.find((j) => j && j.mid);

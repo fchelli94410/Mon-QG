@@ -141,4 +141,6 @@ export async function demanderClaude(question, fil, onText, outils, memoire, sto
   return texte.trim();
 }
 
-export const claudeDispo = () => !!(process.env.ANTHROPIC_API_KEY || '').trim();
+// Clé Anthropic payante COUPÉE (04/11, décision de Franck : rien de payant en dehors de son abonnement Claude).
+// Pour la remettre un jour : seulement avec son accord explicite.
+export const claudeDispo = () => false;
