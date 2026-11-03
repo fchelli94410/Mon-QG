@@ -24,7 +24,7 @@ export default async function handler(req, res) {
   const id = String((req.query && req.query.id) || new URL(req.url, 'http://x').searchParams.get('id') || '');
   if (!/^[0-9a-f-]{32,36}$/i.test(id)) return send(res, 400, { error: 'input', message: 'Identifiant invalide.' });
   const b = await readBody(req);
-  if (!['relance', 'repondu', 'recu', 'retour'].includes(b.action)) return send(res, 400, { error: 'input', message: 'Action inconnue.' });
+  if (!['relance', 'repondu', 'recu', 'clos', 'retour'].includes(b.action)) return send(res, 400, { error: 'input', message: 'Action inconnue.' });
   try {
     const row = await getRelance(id);
     // « Reçu » : réponse arrivée -> carte dans le placard + dossier repasse « À moi »
@@ -35,6 +35,7 @@ export default async function handler(req, res) {
     let props;
     if (b.action === 'relance') props = relanceProps(row, dayParis(new Date()));
     else if (b.action === 'repondu') props = { Statut: { select: { name: 'Répondu' } } };
+    else if (b.action === 'clos') props = { Statut: { select: { name: 'Clos' } } }; // « Changer » après Ajouter : rangé ailleurs, rien supprimé
     else {
       const a = b.avant || {};
       if (!STATUTS.includes(a.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });

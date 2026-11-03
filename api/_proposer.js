@@ -2,13 +2,20 @@
 // titre court, type (Tâche, Idée, Rendez-vous, J'attends), jour, heure, dossier, domaine, contact.
 // Jamais bloquant : si Gemini ne répond pas, l'appli garde sa lecture simple de la phrase.
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-const KINDS = ['Tâche', 'Idée', 'Rendez-vous', "J'attends"];
+const KINDS = ['Tâche', 'Idée', 'Dossier', 'Rendez-vous', "J'attends"];
 const DOMS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
 
 const CONSIGNE = `Tu es l'assistante de Franck Chelli (entrepreneur français : immobilier locatif et locations meublées, sociétés FCI et Chelsy Invest, formation IA, vie perso, sport).
 Franck vient de dire une phrase, souvent à voix haute et familière. Range-la en UNE fiche :
 - "titre" : action courte et claire à l'infinitif, sans le jour ni l'heure (ex. « Purée, j'ai cassé ma raquette, faut que j'en rachète une » → « Acheter une raquette ») ; pour une idée, l'idée en quelques mots ; pour J'attends, ce qu'on attend (ex. « Devis du radiateur »).
-- "type" : "Tâche" (il doit faire quelque chose), "Idée" (une envie, une piste, rien de concret à faire), "Rendez-vous" (un moment avec quelqu'un ou un événement à une date), "J'attends" (quelqu'un lui doit une réponse, un document, un paiement).
+- "type", selon ces critères (décidés avec Franck le 03/11) :
+  "Tâche" = une action concrète que Franck fait lui-même en une fois (ex. « j'ai pas éteint le compteur ce matin, faut que je le fasse ce soir ») ;
+  "Idée" = une envie, un concept, une piste, sans démarche décidée (ex. « vu à la télé : vendre de l'eau tiède aux Esquimaux, pas mal ») ;
+  "Dossier" = un objectif qui demande plusieurs étapes, quelle que soit sa durée, même 15 jours (ex. « faire réparer la fuite par le plombier » : appeler, devis, intervention ; « vendre l’appartement ») ;
+  "Rendez-vous" = un moment avec quelqu'un ou un événement à un jour ou une heure ;
+  "J'attends" = quelqu'un lui doit une réponse, un document, un paiement.
+  En cas de doute : "Tâche".
+  Pour un Dossier, "titre" = l'objectif en quelques mots (ex. « Anniversaire de maman »), "jour" = quand le lancer s'il est dit.
 - "jour" : AAAA-MM-JJ si un jour est dit ou évident (« demain », « jeudi », « le 12 »), sinon null. Aujourd'hui = {AUJ} ({JOUR}).
 - "heure" : HH:MM si une heure est dite, sinon null.
 - "dossier" : l'id d'un des dossiers ci-dessous seulement si la phrase en parle clairement, sinon null.

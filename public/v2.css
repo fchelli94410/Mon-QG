@@ -250,3 +250,8 @@ body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
 .v2-2l { flex-direction: column; gap: 2px; }
 .v2-2l small { font-size: 16px; font-weight: 500; opacity: .85; }
 .pl-vide .pl-btn + .pl-btn { margin-top: 0; }
+.v2-chips .v2-chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.v2-tourne svg { width: 56px; height: 56px; animation: v2pulse 1.2s ease-in-out infinite; }
+@keyframes v2pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .v2-tourne svg { animation: none; } }
+.pl-toast.v2-bas { top: auto; bottom: calc(env(safe-area-inset-bottom) + 118px); }

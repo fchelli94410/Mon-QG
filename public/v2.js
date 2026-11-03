@@ -778,7 +778,7 @@ function bandeToast() {
    Ligne directrice : Franck fait le moins de choses possible.
    ========================================================================== */
 const sansAcc2 = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const KINDS = ['Tâche', 'Idée', 'Rendez-vous', 'J’attends'];
+const KINDS = ['Tâche', 'Idée', 'Dossier', 'Rendez-vous', 'J’attends'];
 
 /* ---------- J'attends ---------- */
 function attentesV2() {
@@ -902,7 +902,8 @@ function micro() {
   rendu();
 }
 
-// Lecture immédiate de la phrase (sans attendre), puis la proposition de Gemini la remplace si Franck n'a rien touché
+// Franck parle, Claude range tout seul (décision 03/11 16 h 32) : lecture simple de la phrase tout de suite,
+// Gemini (7 s max) affine titre, type, jour, dossier ; puis c'est rangé, avec « Changer » quelques secondes.
 function lancerProposition(texte) {
   const phrase = String(texte || '').trim();
   if (!phrase) { toast('Dis ou écris ta phrase d’abord.', true); return; }
@@ -911,15 +912,15 @@ function lancerProposition(texte) {
   const type = /\b(j'?attends|attends? (une |la |sa |leur )?reponse|doit me (repondre|rappeler|envoyer|renvoyer)|on me doit)\b/.test(bas) ? 'J’attends'
     : /\b(idee|et si|ce serait bien|pourquoi pas)\b/.test(bas) ? 'Idée'
     : /\b(rdv|rendez-vous|rendez vous|dejeuner avec|diner avec|reunion)\b/.test(bas) ? 'Rendez-vous' : 'Tâche';
-  S.prop = { phrase, titre: l.titre || phrase, type, jour: l.dit ? l.jour : null, heure: l.heure || null, dossier: l.dossier || null, domaine: null, contact: null, attente: true, touche: false };
-  S.ajTexte = ''; S.ecran = 'propose'; rendu();
-  const p = S.prop;
+  const p = { phrase, titre: l.titre || phrase, type, jour: l.dit ? l.jour : null, heure: l.heure || null, dossier: l.dossier || null, domaine: null, contact: null };
+  S.prop = p; S.ajTexte = ''; S.ecran = 'range'; rendu();
+  let fini = false;
+  const finir = () => { if (fini || S.prop !== p) return; fini = true; rangerProposition(); };
+  setTimeout(finir, 7000);
   api('/api/items?op=proposer', { method: 'POST', body: { texte: phrase, aujourdhui: auj(), jour: JOURS_LONG[new Date().getDay()].toLowerCase(), dossiers: projets().map((x) => ({ id: x.id, title: x.title })) } })
     .then((d) => {
       const g = d && d.proposition;
-      if (S.prop !== p) return;
-      p.attente = false;
-      if (g && !p.touche) {
+      if (g && !fini && S.prop === p) {
         p.titre = g.titre || p.titre;
         p.type = g.type === "J'attends" ? 'J’attends' : (KINDS.includes(g.type) ? g.type : p.type);
         p.jour = g.jour || (l.dit ? l.jour : null);
@@ -928,9 +929,20 @@ function lancerProposition(texte) {
         p.domaine = g.domaine || null;
         p.contact = g.contact || null;
       }
-      if (S.ecran === 'propose') rendu();
     })
-    .catch(() => { p.attente = false; if (S.ecran === 'propose') rendu(); });
+    .catch(() => {})
+    .finally(finir);
+}
+
+function ecranRange() {
+  return `<div class="pl-ecran pl-vide"><span class="pl-ok v2-tourne">${IC.micro}</span><div class="pl-titre">Je range…</div>
+    <div class="pl-sous">« ${esc(court(S.prop ? S.prop.phrase : '', 120))} »</div></div>`;
+}
+
+// Bandeau après rangement : « Rangé : … » + Changer (8 s)
+function bandeRange() {
+  if (!S.range) return '';
+  return `<div class="pl-toast v2-bas" role="status"><span>${esc(S.range.msg)}</span><button data-act="v2:changer">Changer</button></div>`;
 }
 
 function ecranPropose() {
@@ -941,41 +953,66 @@ function ecranPropose() {
   const chip = (act, lab, on) => `<button class="v2-chip${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}">${esc(lab)}</button>`;
   const hh = p.heure ? ' ·' + fmtHeure(p.heure) : '';
   const dom = p.domaine ? ' (' + p.domaine + ')' : '';
-  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="v2:ajout" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${p.attente ? 'Je range…' : 'Je propose'}</span></div>
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="v2:ajout" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${p.ref ? 'Changer' : 'Je propose'}</span></div>
     <div class="v2-dit">Tu as dit : « ${esc(court(p.phrase, 160))} »</div>
     <label class="v2-titre"><span class="ec-lab">Je propose</span><input id="prop-titre" value="${esc(p.titre)}" autocomplete="off" autocapitalize="sentences"></label>
     <div class="v2-lab">C’est</div><div class="v2-chips">${KINDS.map((k) => chip('v2:type:' + k, k, p.type === k)).join('')}</div>
-    ${p.type === 'J’attends' ? '' : `<div class="v2-lab">Quand</div><div class="v2-chips">${chip('v2:quand:auj', 'Aujourd’hui' + (quand === 'auj' ? hh : ''), quand === 'auj')}${chip('v2:quand:dem', 'Demain' + (quand === 'dem' ? hh : ''), quand === 'dem')}${quand === 'autre' ? chip('v2:quand:autre', libJour(p.jour) + hh, true) : ''}${chip('v2:quand:sans', 'Sans date', quand === 'sans')}</div>`}
+    ${p.type === 'J’attends' ? '' : `<div class="v2-lab">${p.type === 'Dossier' ? 'On le lance' : 'Quand'}</div><div class="v2-chips">${chip('v2:quand:auj', 'Aujourd’hui' + (quand === 'auj' ? hh : ''), quand === 'auj')}${chip('v2:quand:dem', 'Demain' + (quand === 'dem' ? hh : ''), quand === 'dem')}${quand === 'autre' ? chip('v2:quand:autre', libJour(p.jour) + hh, true) : ''}${chip('v2:quand:sans', 'Sans date', quand === 'sans')}</div>`}
     <label class="v2-dossier"><span class="v2-lab">Rangé dans</span><select id="prop-dossier"><option value="">Aucun dossier${esc(dom)}</option>${projets().map((x) => `<option value="${x.id}"${x.id === p.dossier ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
     <div class="pl-pousse"></div>
     <button class="pl-btn bleu" data-act="v2:ok"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'OK, range-le'}</button>
     <button class="pl-lien" data-act="v2:ajout">Redire autrement</button></div>`;
 }
 
+const NOM_RANGE = { 'Tâche': 'Tâche', 'Idée': 'Idée', 'Dossier': 'Dossier', 'Rendez-vous': 'Rendez-vous', 'J’attends': 'J’attends' };
 async function rangerProposition() {
   const p = S.prop;
   if (!p || S.envoiEnCours) return;
   const el = document.getElementById('prop-titre');
   const titre = ((el && el.value) || p.titre || '').trim();
   if (!titre) { toast('Le titre est vide.', true); return; }
-  S.envoiEnCours = true; rendu();
+  S.envoiEnCours = true; if (S.ecran === 'propose') rendu();
+  const ancien = p.ref || null;
   try {
+    let ref;
     if (p.type === 'J’attends') {
+      if (ancien && ancien.kind === 'relance') { await api('/api/relance?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { action: 'clos' } }); retirerRelance(ancien.id); }
       const d = await api('/api/relance', { method: 'POST', body: { dossier: titre, contact: p.contact || '', projet: p.dossier ? nomProjet(p.dossier) : '' } });
       const r = relances(); r.toutes = [...(r.toutes || []), d.relance]; r.attente = (r.attente || 0) + 1;
-      toast('Ajouté à J’attends. Je relance au bon moment.');
+      ref = { kind: 'relance', id: d.relance.id };
     } else {
-      const type = p.type === 'Rendez-vous' ? 'Agenda' : p.type;
-      const corps = { title: titre, type, ...(p.jour ? { date: dateNotion(p.jour, p.heure) } : {}), ...(p.dossier ? { parent: p.dossier } : {}), ...(p.domaine ? { domain: p.domaine } : {}) };
-      const d = await api('/api/items', { method: 'POST', body: corps });
-      if (d.item) S.items.push(d.item);
-      toast(({ 'Tâche': 'Tâche rangée', 'Idée': 'Idée rangée', 'Rendez-vous': 'Rendez-vous rangé' }[p.type] || 'Rangé') + (p.jour ? ' pour ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure) : '') + (p.dossier ? ' · ' + nomProjet(p.dossier) : '') + '.');
+      const type = p.type === 'Rendez-vous' ? 'Agenda' : p.type === 'Dossier' ? 'Projet' : p.type;
+      const corps = { title: titre, type, date: p.jour ? dateNotion(p.jour, p.heure) : null, parent: p.type === 'Dossier' ? null : (p.dossier || null), ...(p.domaine ? { domain: p.domaine } : {}), ...(type === 'Projet' ? { projState: 'À lancer' } : {}) };
+      if (ancien && ancien.kind === 'item') {
+        const d = await api('/api/item?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: corps });
+        const i = S.items.findIndex((x) => x.id === ancien.id); if (i > -1 && d.item) S.items[i] = d.item;
+        ref = ancien;
+      } else {
+        if (!corps.date) delete corps.date;
+        if (!corps.parent) delete corps.parent;
+        const d = await api('/api/items', { method: 'POST', body: corps });
+        if (d.item) S.items.push(d.item);
+        ref = { kind: 'item', id: d.item && d.item.id };
+      }
     }
+    // changé de famille (fiche ↔ attente) : l'ancienne est rangée, jamais supprimée
+    if (ancien && ancien.kind !== ref.kind) {
+      if (ancien.kind === 'item') { await api('/api/item?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { archived: true } }); S.items = S.items.filter((x) => x.id !== ancien.id); }
+      else { await api('/api/relance?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { action: 'clos' } }); retirerRelance(ancien.id); }
+    }
+    const quand = p.type === 'J’attends' || !p.jour ? '' : ' · ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure);
+    const dos = p.dossier && p.type !== 'Dossier' ? ' · ' + nomProjet(p.dossier) : '';
+    const sauve = { ...p, titre, ref, attente: false };
+    clearTimeout(timers.range);
+    S.range = { msg: 'Rangé : ' + NOM_RANGE[p.type].toLowerCase() + quand + dos + '. « ' + court(titre, 40) + ' »', prop: sauve };
+    timers.range = setTimeout(() => { S.range = null; rendu(); }, 8000);
     S.prop = null; S.ecran = 'placard'; window.scrollTo(0, 0);
   } catch (e) {
     if (e.message !== 'login') toast('Pas rangé : ' + e.message, true);
+    if (S.ecran === 'range') S.ecran = 'propose';
   } finally { S.envoiEnCours = false; rendu(); }
 }
+function retirerRelance(id) { const r = relances(); r.toutes = (r.toutes || []).filter((w) => w.id !== id); }
 
 /* ---------- Tri des tâches sans date (un jour sur deux) ---------- */
 const triEtat = () => lireLoc('qg2_tri', { fait: '', revient: 0, refus: 0 });
@@ -1071,6 +1108,7 @@ function clicV2(arg) {
     if (v === 'auj') S.prop.jour = auj(); else if (v === 'dem') S.prop.jour = plusJours(auj(), 1); else if (v === 'sans') { S.prop.jour = null; S.prop.heure = null; }
   }
   else if (k === 'ok') { rangerProposition(); return; }
+  else if (k === 'changer' && S.range) { clearTimeout(timers.range); S.prop = { ...S.range.prop }; S.range = null; S.ecran = 'propose'; }
   else if (k === 'attends') { S.ecran = 'attends'; window.scrollTo(0, 0); }
   else if (k === 'dossiers') { S.ecran = 'dossiers'; window.scrollTo(0, 0); }
   else if (k === 'dos') { S.ecran = 'liste'; S.vue = 'dossier'; S.dossier = v; S.ajout = false; S.editId = null; S.depuisDossiers = true; window.scrollTo(0, 0); }
@@ -1133,11 +1171,11 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose'].includes(S.ecran) ? bandeCoach() : '') + bandeToast();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange());
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
