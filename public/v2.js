@@ -101,6 +101,7 @@ async function charger() {
     S.charge = false;
     // brief du matin : une fois par jour, à la première ouverture (données fraîches)
     if (!S.erreur && !S.login && S.ecran === 'placard' && lireLoc('qg2_brief', '') !== auj()) { lancerBrief(); return; }
+    proposerTriAuto();
     rendu();
   }
 }
@@ -120,6 +121,7 @@ function lirePhrase(texte) {
   const bas = sansAccent(t);
   let jour = auj();
   const aRetirer = [];
+  const nAvant = () => aRetirer.length;
   let m;
   if (/apres-demain/.test(bas)) { jour = plusJours(auj(), 2); aRetirer.push(/apr[eè]s-demain/i); }
   else if (/\bdemain\b/.test(bas)) { jour = plusJours(auj(), 1); aRetirer.push(/\bdemain\b/i); }
@@ -138,6 +140,7 @@ function lirePhrase(texte) {
       }
     }
   }
+  const dit = nAvant() > 0 || /aujourd'hui|ce soir|ce matin/.test(bas);
   let heure = '';
   if ((m = bas.match(/\b(?:a\s*)?(\d{1,2})\s*h\s*(\d{2})?\b/))) {
     const h = +m[1]; if (h < 24) { heure = pad(h) + ':' + (m[2] || '00'); aRetirer.push(/\b(?:à\s*)?\d{1,2}\s*h\s*(\d{2})?\b/i); }
@@ -151,7 +154,7 @@ function lirePhrase(texte) {
   aRetirer.forEach((re) => { t = t.replace(re, ' '); });
   let titre = t.replace(/\s+/g, ' ').trim();
   if (titre) titre = titre.charAt(0).toUpperCase() + titre.slice(1);
-  return { titre, jour, heure, dossier };
+  return { titre, jour, heure, dossier, dit };
 }
 const dateNotion = (jour, heure) => ({ start: heure ? jour + 'T' + heure + ':00' + decalage() : jour });
 
@@ -447,7 +450,13 @@ function placard() {
       coach: 'Relance, puis glisse à droite : je te le remets dans 7 jours s’il ne répond pas.'
     };
   });
-  return [...retard, ...ml, ...rl, ...jour].filter(garde);
+  const lan = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && jourDe(x) && jourDe(x) <= a).map((x) => ({
+    cle: 'l:' + x.id, genre: 'lancer', src: x, etiquette: 'On lance', coul: '#2F7A4F', titre: x.title,
+    pourquoi: 'Tu avais prévu de lancer ce dossier ' + (jourDe(x) < a ? libJour(jourDe(x)).toLowerCase() : 'aujourd’hui') + '.',
+    btn: 'Ouvrir la fiche', ouvrir: x.url || notionUrl(x.id),
+    coach: 'Glisse à droite quand c’est lancé : le dossier passe dans « À moi ».'
+  }));
+  return [...retard, ...ml, ...rl, ...jour, ...lan].filter(garde);
 }
 
 // Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
@@ -559,6 +568,12 @@ function annuler() {
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
   if (c.genre === 'maintenant') { const v = vus(); v.cles.push(c.cle); ecrireLoc('qg2_vus', v); return; }
+  if (c.genre === 'lancer') {
+    if (sens === 'fait') modifier(c.src.id, { projState: 'En cours' }, 'Dossier lancé.');
+    else modifier(c.src.id, { date: { start: demain } });
+    setTimeout(() => retires.delete(c.cle), 8000);
+    return;
+  }
   if (c.genre === 'retard' || c.genre === 'jour') {
     const x = c.src;
     if (sens === 'fait') modifier(x.id, { archived: true, faitLe: auj() });
@@ -587,11 +602,13 @@ function enregistrer(c, sens) {
 const IC = {
   ret: '<svg width="16" height="26" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2L2 10l8 8"/></svg>',
   hp: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+ micro: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
   ok: '<svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 };
 const dateLongue = () => { const d = new Date(); return JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()]; };
 
 function texteCoach() {
+  const v2 = coachV2(); if (v2) return v2;
   if (S.ecran === 'carte') { const c = file()[0]; if (c && c.genre === 'mail' && S.repOk === c.src.rowId) return 'Ta réponse est dans Outlook. Envoie-la, puis glisse la carte à droite.'; return c ? c.coach : ''; }
   const cs = placard();
   const pr = aHeureFixe().find((x) => new Date(x.date.start).getTime() > Date.now());
@@ -623,6 +640,9 @@ function ecranPlacard() {
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard</div>${parts.length ? `<div class="pl-sous">${parts.join(' · ')}</div>` : ''}</div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
+    <button class="pl-btn blanc v2-ajout" data-act="v2:ajout">${IC.micro}<span>Ajouter</span></button>
+    <div class="pl-deux"><button class="pl-btn blanc v2-tuile" data-act="v2:attends"><span class="n">${attentesV2().length}</span><span>J’attends</span></button><button class="pl-btn blanc v2-tuile" data-act="v2:dossiers"><span class="n">${dossiersV2().moi.length}</span><span>Mes dossiers</span></button></div>
+    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
     <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
     <button class="pl-lien" data-act="pl:journee">Voir ma journée</button></div>`;
   return h;
@@ -647,7 +667,7 @@ function ecranCarte() {
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
     ${question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
-    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : 'Fait'}</button></div></div>`;
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
 }
 
 function chargerBrouillon(m) {
@@ -719,6 +739,7 @@ async function validerReponse() {
 }
 
 function ecranVide() {
+  if (triDu()) return ecranTriAsk(true);
   return `<div class="pl-ecran pl-vide"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">Placard vide</div><div class="pl-sous">Tout est réglé pour aujourd’hui.</div>
     <button class="pl-btn blanc" data-act="pl:home">Accueil</button></div>`;
 }
@@ -748,6 +769,322 @@ function ecranRecap() {
 function bandeToast() {
   if (!P.toast) return '';
   return `<div class="pl-toast" role="status"><span>${esc(P.toast.msg)}</span><button data-act="pl:annuler">Annuler</button></div>`;
+}
+
+/* ==========================================================================
+   V2 (03/11, maquette « Ajouter à la voix + trier les sans date ») :
+   Ajouter (voix ou clavier → « Je propose » → OK), tri des tâches sans date (un jour sur deux),
+   J'attends (rempli aussi tout seul par les mails envoyés), Mes dossiers en deux listes.
+   Ligne directrice : Franck fait le moins de choses possible.
+   ========================================================================== */
+const sansAcc2 = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const KINDS = ['Tâche', 'Idée', 'Rendez-vous', 'J’attends'];
+
+/* ---------- J'attends ---------- */
+function attentesV2() {
+  const r = relances();
+  return (r.toutes || []).filter((x) => !retires.has('w:' + x.id));
+}
+function projetDeNom(nom) {
+  const n = sansAcc2(nom);
+  if (!n) return null;
+  const ps = projets();
+  return ps.find((p) => sansAcc2(p.title) === n) || ps.find((p) => { const t = sansAcc2(p.title); return t.length >= 4 && (n.includes(t) || t.includes(n)); }) || null;
+}
+
+function ecranAttends() {
+  const ls = attentesV2();
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${ls.length} en attente</span></div>
+    <h1 class="pl-h1">J’attends</h1><p class="v2-indice">Tout ce qu’on te doit. Le plus ancien en haut.</p>`;
+  if (!ls.length) h += '<div class="v2-vide">Personne ne te doit rien en ce moment.</div>';
+  for (const x of ls) {
+    const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
+    const pr = x.prochaine_relance ? x.prochaine_relance.slice(0, 10) : '';
+    const proch = !pr ? '' : pr <= auj() ? 'Relance prévue aujourd’hui' : 'Relance prévue ' + libJour(pr).toLowerCase();
+    h += `<div class="v2-ligne"><div class="qui">${esc(x.contact || 'Quelqu’un')}${n !== null ? ' · depuis ' + n + ' jour' + (n > 1 ? 's' : '') : ''}</div>
+      <div class="quoi">${esc(x.dossier)}</div>${proch ? `<div class="proch">${proch}</div>` : ''}
+      <button class="pl-btn vert" data-act="v2:recu:${x.id}">Reçu</button></div>`;
+  }
+  return h + '</div>';
+}
+
+async function recu(id) {
+  const r = relances();
+  const x = (r.toutes || []).find((w) => w.id === id);
+  if (!x) return;
+  retires.add('w:' + id);
+  r.toutes = r.toutes.filter((w) => w.id !== id);
+  r.dues = (r.dues || []).filter((w) => w.id !== id);
+  rendu();
+  try {
+    await api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'recu' } });
+    toast('Reçu. Une carte t’attend dans le placard.');
+    charger();
+  } catch (e) {
+    retires.delete('w:' + id);
+    r.toutes.push(x);
+    if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true);
+    rendu();
+  }
+}
+
+/* ---------- Mes dossiers : À moi / En attente ---------- */
+function dossiersV2() {
+  const ts = taches(), att = attentesV2();
+  const moi = [], attente = [];
+  for (const p of projets()) {
+    const lies = ts.filter((x) => x.parent === p.id);
+    const ouvertes = lies.filter(ouvert).sort(trierDate);
+    const pc = lies.length ? Math.round(((lies.length - ouvertes.length) / lies.length) * 100) : 0;
+    const qui = att.filter((w) => { const q = projetDeNom(w.projet); return q && q.id === p.id; })
+      .sort((a, b) => String(a.envoye_le || '9').localeCompare(String(b.envoye_le || '9')));
+    const d = { p, pc, total: lies.length, next: ouvertes[0] ? ouvertes[0].title : '' };
+    if (ouvertes.length) { moi.push(d); continue; } // il reste quelque chose à Franck : À moi, même s'il attend quelqu'un
+    if (qui.length) {
+      const w = qui[0], n = w.envoye_le ? joursDepuis(w.envoye_le) : null;
+      d.why = 'Attend ' + (w.contact || 'une réponse') + (n !== null ? ' depuis ' + n + ' jour' + (n > 1 ? 's' : '') : '');
+      attente.push(d);
+    } else if (p.projState === 'En attente') { d.why = 'En attente'; attente.push(d); }
+    else if (!p.projState || p.projState === 'À lancer') { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; attente.push(d); }
+    else moi.push(d);
+  }
+  moi.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || b.pc - a.pc || a.p.title.localeCompare(b.p.title, 'fr'));
+  attente.sort((a, b) => a.p.title.localeCompare(b.p.title, 'fr'));
+  return { moi, attente };
+}
+
+function ecranDossiers() {
+  const { moi, attente } = dossiersV2();
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${moi.length + attente.length} dossiers</span></div>
+    <h1 class="pl-h1">Mes dossiers</h1>`;
+  h += `<div class="rc-lab bleu" style="margin-top:0">À MOI (${moi.length})</div>`;
+  if (!moi.length) h += '<div class="v2-vide">Rien ne dépend de toi en ce moment.</div>';
+  for (const d of moi) {
+    h += `<button class="v2-dos" data-act="v2:dos:${d.p.id}"><span class="nom">${esc(d.p.title)}</span>
+      ${d.total ? `<span class="jg"><span class="barre" aria-hidden="true"><span style="width:${d.pc}%"></span></span><span class="pc">${d.pc} %</span></span>` : ''}
+      <span class="sous">${d.next ? 'À faire : ' + esc(court(d.next, 70)) : 'Prochaine étape à décider'}</span></button>`;
+  }
+  h += `<div class="rc-lab rose" style="margin-top:26px">EN ATTENTE (${attente.length})</div>`;
+  if (!attente.length) h += '<div class="v2-vide">Aucun dossier en attente.</div>';
+  for (const d of attente) {
+    h += `<button class="v2-dos doux" data-act="v2:dos:${d.p.id}"><span class="nom">${esc(d.p.title)}</span><span class="sous">${esc(d.why)}</span></button>`;
+  }
+  return h + '</div>';
+}
+
+/* ---------- Ajouter : voix ou clavier → « Je propose » ---------- */
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+const V = { reco: null, ecoute: false, texte: '' };
+
+function ecranAjout() {
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="v2:stop" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Ajouter</span></div>
+    <h1 class="pl-h1" style="margin-bottom:6px">Dis-le simplement</h1>
+    <p class="v2-indice">Une tâche, une idée, un rendez-vous, une réponse que tu attends : je range tout seul.</p>
+    ${Reco ? `<button class="v2-micro${V.ecoute ? ' on' : ''}" data-act="v2:micro" aria-label="${V.ecoute ? 'Finir' : 'Parler'}">${IC.micro}<span>${V.ecoute ? 'Je t’écoute… touche pour finir' : 'Touche et parle'}</span></button>
+    ${V.ecoute && V.texte ? `<div class="v2-entendu">« ${esc(V.texte)} »</div>` : ''}` : ''}
+    <label class="ec-zone" style="min-height:0"><span class="ec-lab">${Reco ? 'Ou écris-le' : 'Écris-le, ou touche le micro du clavier pour parler'}</span><textarea id="ajtexte" rows="3" spellcheck="true" autocapitalize="sentences" placeholder="ex. appeler le plombier demain 10 h" style="min-height:120px">${esc(S.ajTexte || '')}</textarea></label>
+    <button class="pl-btn bleu" data-act="v2:continuer">Continuer</button></div>`;
+}
+
+function micro() {
+  if (!Reco) return;
+  if (V.ecoute && V.reco) { try { V.reco.stop(); } catch { /* rien */ } return; }
+  const r = new Reco();
+  r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  V.reco = r; V.ecoute = true; V.texte = '';
+  r.onresult = (e) => { V.texte = Array.from(e.results).map((x) => x[0].transcript).join(' ').trim(); const el = app.querySelector('.v2-entendu'); if (el) el.textContent = '« ' + V.texte + ' »'; else rendu(); };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Micro refusé : autorise-le, ou écris ta phrase.', true); };
+  r.onend = () => {
+    V.ecoute = false; V.reco = null;
+    if (V.texte && S.ecran === 'ajout') lancerProposition(V.texte); else rendu();
+  };
+  try { r.start(); } catch { V.ecoute = false; toast('Micro indisponible : écris ta phrase.', true); }
+  rendu();
+}
+
+// Lecture immédiate de la phrase (sans attendre), puis la proposition de Gemini la remplace si Franck n'a rien touché
+function lancerProposition(texte) {
+  const phrase = String(texte || '').trim();
+  if (!phrase) { toast('Dis ou écris ta phrase d’abord.', true); return; }
+  const l = lirePhrase(phrase);
+  const bas = sansAccent(phrase);
+  const type = /\b(j'?attends|attends? (une |la |sa |leur )?reponse|doit me (repondre|rappeler|envoyer|renvoyer)|on me doit)\b/.test(bas) ? 'J’attends'
+    : /\b(idee|et si|ce serait bien|pourquoi pas)\b/.test(bas) ? 'Idée'
+    : /\b(rdv|rendez-vous|rendez vous|dejeuner avec|diner avec|reunion)\b/.test(bas) ? 'Rendez-vous' : 'Tâche';
+  S.prop = { phrase, titre: l.titre || phrase, type, jour: l.dit ? l.jour : null, heure: l.heure || null, dossier: l.dossier || null, domaine: null, contact: null, attente: true, touche: false };
+  S.ajTexte = ''; S.ecran = 'propose'; rendu();
+  const p = S.prop;
+  api('/api/items?op=proposer', { method: 'POST', body: { texte: phrase, aujourdhui: auj(), jour: JOURS_LONG[new Date().getDay()].toLowerCase(), dossiers: projets().map((x) => ({ id: x.id, title: x.title })) } })
+    .then((d) => {
+      const g = d && d.proposition;
+      if (S.prop !== p) return;
+      p.attente = false;
+      if (g && !p.touche) {
+        p.titre = g.titre || p.titre;
+        p.type = g.type === "J'attends" ? 'J’attends' : (KINDS.includes(g.type) ? g.type : p.type);
+        p.jour = g.jour || (l.dit ? l.jour : null);
+        p.heure = g.heure || p.heure;
+        p.dossier = g.dossier || p.dossier;
+        p.domaine = g.domaine || null;
+        p.contact = g.contact || null;
+      }
+      if (S.ecran === 'propose') rendu();
+    })
+    .catch(() => { p.attente = false; if (S.ecran === 'propose') rendu(); });
+}
+
+function ecranPropose() {
+  const p = S.prop;
+  if (!p) { S.ecran = 'ajout'; return ecranAjout(); }
+  const dem = plusJours(auj(), 1);
+  const quand = !p.jour ? 'sans' : p.jour === auj() ? 'auj' : p.jour === dem ? 'dem' : 'autre';
+  const chip = (act, lab, on) => `<button class="v2-chip${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}">${esc(lab)}</button>`;
+  const hh = p.heure ? ' ·' + fmtHeure(p.heure) : '';
+  const dom = p.domaine ? ' (' + p.domaine + ')' : '';
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="v2:ajout" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${p.attente ? 'Je range…' : 'Je propose'}</span></div>
+    <div class="v2-dit">Tu as dit : « ${esc(court(p.phrase, 160))} »</div>
+    <label class="v2-titre"><span class="ec-lab">Je propose</span><input id="prop-titre" value="${esc(p.titre)}" autocomplete="off" autocapitalize="sentences"></label>
+    <div class="v2-lab">C’est</div><div class="v2-chips">${KINDS.map((k) => chip('v2:type:' + k, k, p.type === k)).join('')}</div>
+    ${p.type === 'J’attends' ? '' : `<div class="v2-lab">Quand</div><div class="v2-chips">${chip('v2:quand:auj', 'Aujourd’hui' + (quand === 'auj' ? hh : ''), quand === 'auj')}${chip('v2:quand:dem', 'Demain' + (quand === 'dem' ? hh : ''), quand === 'dem')}${quand === 'autre' ? chip('v2:quand:autre', libJour(p.jour) + hh, true) : ''}${chip('v2:quand:sans', 'Sans date', quand === 'sans')}</div>`}
+    <label class="v2-dossier"><span class="v2-lab">Rangé dans</span><select id="prop-dossier"><option value="">Aucun dossier${esc(dom)}</option>${projets().map((x) => `<option value="${x.id}"${x.id === p.dossier ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+    <div class="pl-pousse"></div>
+    <button class="pl-btn bleu" data-act="v2:ok"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'OK, range-le'}</button>
+    <button class="pl-lien" data-act="v2:ajout">Redire autrement</button></div>`;
+}
+
+async function rangerProposition() {
+  const p = S.prop;
+  if (!p || S.envoiEnCours) return;
+  const el = document.getElementById('prop-titre');
+  const titre = ((el && el.value) || p.titre || '').trim();
+  if (!titre) { toast('Le titre est vide.', true); return; }
+  S.envoiEnCours = true; rendu();
+  try {
+    if (p.type === 'J’attends') {
+      const d = await api('/api/relance', { method: 'POST', body: { dossier: titre, contact: p.contact || '', projet: p.dossier ? nomProjet(p.dossier) : '' } });
+      const r = relances(); r.toutes = [...(r.toutes || []), d.relance]; r.attente = (r.attente || 0) + 1;
+      toast('Ajouté à J’attends. Je relance au bon moment.');
+    } else {
+      const type = p.type === 'Rendez-vous' ? 'Agenda' : p.type;
+      const corps = { title: titre, type, ...(p.jour ? { date: dateNotion(p.jour, p.heure) } : {}), ...(p.dossier ? { parent: p.dossier } : {}), ...(p.domaine ? { domain: p.domaine } : {}) };
+      const d = await api('/api/items', { method: 'POST', body: corps });
+      if (d.item) S.items.push(d.item);
+      toast(({ 'Tâche': 'Tâche rangée', 'Idée': 'Idée rangée', 'Rendez-vous': 'Rendez-vous rangé' }[p.type] || 'Rangé') + (p.jour ? ' pour ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure) : '') + (p.dossier ? ' · ' + nomProjet(p.dossier) : '') + '.');
+    }
+    S.prop = null; S.ecran = 'placard'; window.scrollTo(0, 0);
+  } catch (e) {
+    if (e.message !== 'login') toast('Pas rangé : ' + e.message, true);
+  } finally { S.envoiEnCours = false; rendu(); }
+}
+
+/* ---------- Tri des tâches sans date (un jour sur deux) ---------- */
+const triEtat = () => lireLoc('qg2_tri', { fait: '', revient: 0, refus: 0 });
+function sansDate() {
+  const a = auj();
+  const pasPret = (x) => x.reporte && x.reporte > a;
+  const ts = taches().filter((x) => !x.archived && !x.date && !pasPret(x)).sort((p, q) => (p.created || '').localeCompare(q.created || ''));
+  const ps = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && !x.date && !pasPret(x) && !taches().some((t) => t.parent === x.id && ouvert(t)));
+  return [...ts, ...ps];
+}
+function triDu() {
+  const e = triEtat();
+  if (!sansDate().length) return false;
+  if (e.fait && joursDepuis(e.fait) < 2) return false;
+  return Date.now() >= (e.revient || 0);
+}
+// Vers 15 h (ou placard vide) : le tri est proposé tout seul, une fois
+function proposerTriAuto() {
+  if (S.ecran !== 'placard' || new Date().getHours() < 15 || !triDu()) return;
+  const e = triEtat();
+  if (e.propose && Date.now() - e.propose < 2 * 3600 * 1000) return;
+  e.propose = Date.now(); ecrireLoc('qg2_tri', e);
+  S.ecran = 'triask';
+}
+
+function ecranTriAsk(vide) {
+  const n = sansDate().length;
+  return `<div class="pl-ecran pl-vide">${vide ? `<span class="pl-ok">${IC.ok}</span><div class="pl-titre">Placard vide</div>` : ''}
+    <div class="v2-q">On trie tes <b>${n} tâche${n > 1 ? 's' : ''} sans date</b> ? Deux minutes.</div>
+    <button class="pl-btn bleu" data-act="v2:tri">On y va</button>
+    <button class="pl-btn blanc" data-act="v2:pasmaintenant">Pas maintenant</button>
+    <p class="ec-note">Pas maintenant : je te le repropose dans 2 h. La 2e fois, ce sera dans 2 jours.</p></div>`;
+}
+
+function prochainVendredi() { const n = (5 - new Date().getDay() + 7) % 7 || 7; return plusJours(auj(), n); }
+
+function ecranTri() {
+  const ls = sansDate();
+  const x = ls[0];
+  if (!x) { S.ecran = 'trizero'; return ecranTriZero(); }
+  const projet = x.type === 'Projet';
+  const n = joursDepuis(x.created || auj());
+  const pq = (x.parent ? 'Dossier ' + nomProjet(x.parent) + '. ' : '') + (n === 0 ? 'Ajoutée aujourd’hui.' : 'Sans date depuis ' + (n >= 14 ? Math.round(n / 7) + ' semaines' : n + ' jour' + (n > 1 ? 's' : '')) + '.');
+  const ven = prochainVendredi();
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Arrêter">${IC.ret}</button><span class="pl-cpt">Sans date : ${ls.length}</span></div>
+    <article class="pl-carte" style="cursor:default"><span class="pl-etq" style="color:#5A5E66;background:#5A5E6617">${projet ? 'Dossier pas lancé' : 'Sans date'}</span><h1>${esc(x.title)}</h1><p class="pq">${esc(projet ? 'Pas encore lancé.' : pq)}</p></article>
+    <div class="v2-lab" style="margin-top:20px">${projet ? 'On le lance quand ?' : 'Je le fais quand ?'}</div>
+    <div class="pl-deux"><button class="pl-btn bleu" data-act="v2:t:${plusJours(auj(), 1)}">Demain</button><button class="pl-btn bleu v2-2l" data-act="v2:t:${ven}"><span>Cette semaine</span><small>${esc(libJour(ven).toLowerCase())}</small></button></div>
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="v2:t:${plusJours(auj(), 30)}">Dans un mois</button><button class="pl-btn blanc v2-2l" data-act="v2:t:tard"><span>Plus tard</span><small>revient dans 1 semaine</small></button></div>
+    <div class="pl-deux"><button class="pl-btn vert" data-act="v2:t:fait">${projet ? 'Déjà lancé' : 'Déjà fait'}</button><button class="pl-btn blanc" data-act="v2:t:plus">Plus utile</button></div></div>`;
+}
+
+function trier(choix) {
+  const x = sansDate()[0];
+  if (!x) return;
+  const projet = x.type === 'Projet';
+  let corps, msg;
+  if (choix === 'tard') { corps = { reporte: plusJours(auj(), 7) }; msg = 'Revient dans une semaine.'; }
+  else if (choix === 'fait') { corps = projet ? { projState: 'En cours' } : { archived: true, faitLe: auj() }; msg = projet ? 'Dossier lancé.' : 'Coché comme fait.'; }
+  else if (choix === 'plus') { corps = { archived: true }; msg = 'Rangé dans « plus utile », rien n’est supprimé.'; }
+  else { corps = { date: { start: choix }, reporte: null }; msg = 'Prévu ' + libJour(choix).toLowerCase() + '.'; }
+  modifier(x.id, corps, msg);
+  if (!sansDate().length) S.ecran = 'trizero';
+  rendu();
+}
+
+function ecranTriZero() {
+  return `<div class="pl-ecran pl-vide"><div class="pl-nb">0</div><div class="pl-dans">tâche sans date</div><div class="pl-sous">Tout a sa place. Prochain tri dans 2 jours.</div>
+    <button class="pl-btn blanc" data-act="pl:home">Accueil</button></div>`;
+}
+
+/* ---------- coach et clics ---------- */
+function coachV2() {
+  switch (S.ecran) {
+    case 'attends': return attentesV2().length ? 'Rien à faire ici : je relance au bon moment. Touche « Reçu » quand c’est arrivé.' : 'Quand tu demandes quelque chose par mail, je l’ajoute ici tout seul.';
+    case 'dossiers': return 'En haut, ce qui dépend de toi. En bas, ce qui attend quelqu’un ou n’est pas lancé.';
+    case 'triask': return 'Bon moment : ta tête est libre.';
+    case 'tri': return 'Pas besoin de réfléchir longtemps. Le premier jour qui te vient est le bon.';
+    case 'trizero': return 'Plus rien ne traîne sans date. Bien joué.';
+    default: return '';
+  }
+}
+
+function clicV2(arg) {
+  const [k, v] = String(arg || '').split(/:(.*)/s);
+  if (k === 'ajout') { if (V.reco) try { V.reco.abort(); } catch { /* rien */ } S.ecran = 'ajout'; S.ajTexte = S.prop ? S.prop.phrase : (S.ajTexte || ''); S.prop = null; rendu(); return; }
+  if (k === 'stop') { if (V.reco) try { V.reco.abort(); } catch { /* rien */ } V.ecoute = false; S.ecran = 'placard'; rendu(); return; }
+  if (k === 'micro') { micro(); return; }
+  if (k === 'continuer') { const el = document.getElementById('ajtexte'); lancerProposition((el && el.value) || S.ajTexte || ''); return; }
+  if (k === 'type' && S.prop) { S.prop.type = v; S.prop.touche = true; }
+  else if (k === 'quand' && S.prop) {
+    S.prop.touche = true;
+    if (v === 'auj') S.prop.jour = auj(); else if (v === 'dem') S.prop.jour = plusJours(auj(), 1); else if (v === 'sans') { S.prop.jour = null; S.prop.heure = null; }
+  }
+  else if (k === 'ok') { rangerProposition(); return; }
+  else if (k === 'attends') { S.ecran = 'attends'; window.scrollTo(0, 0); }
+  else if (k === 'dossiers') { S.ecran = 'dossiers'; window.scrollTo(0, 0); }
+  else if (k === 'dos') { S.ecran = 'liste'; S.vue = 'dossier'; S.dossier = v; S.ajout = false; S.editId = null; S.depuisDossiers = true; window.scrollTo(0, 0); }
+  else if (k === 'recu') { recu(v); return; }
+  else if (k === 'triask') { S.ecran = 'triask'; }
+  else if (k === 'tri') { const e = triEtat(); ecrireLoc('qg2_tri', { ...e, fait: auj(), refus: 0, revient: 0 }); S.ecran = sansDate().length ? 'tri' : 'trizero'; window.scrollTo(0, 0); }
+  else if (k === 'pasmaintenant') {
+    const e = triEtat();
+    if ((e.refus || 0) >= 1) { ecrireLoc('qg2_tri', { ...e, fait: auj(), refus: 0, revient: 0 }); toast('D’accord, on le fera dans 2 jours.'); }
+    else { ecrireLoc('qg2_tri', { ...e, refus: 1, revient: Date.now() + 2 * 3600 * 1000, propose: Date.now() }); toast('D’accord, je te le repropose dans 2 h.'); }
+    S.ecran = 'placard';
+  }
+  else if (k === 't') { trier(v); return; }
+  rendu();
 }
 
 /* ---------- glisser la carte ---------- */
@@ -795,11 +1132,12 @@ function rendu() {
     return;
   }
   const focusId = document.activeElement && document.activeElement.id;
-  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre }[S.ecran];
+  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
+    ajout: ecranAjout, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre'].includes(S.ecran) ? bandeCoach() : '') + bandeToast();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'ajout', 'propose'].includes(S.ecran) ? bandeCoach() : '') + bandeToast();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
@@ -813,6 +1151,7 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const [a, arg] = b.dataset.act.split(/:(.*)/s);
+  if (a === 'v2') { clicV2(arg); return; }
   if (a === 'pl' || a === 'br') {
     if (arg === 'go') { S.ecran = file().length ? 'carte' : 'vide'; window.scrollTo(0, 0); }
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
@@ -844,6 +1183,7 @@ app.addEventListener('click', (e) => {
   if (a === 'v') { S.ecran = 'liste'; S.vue = arg; S.ajout = false; S.editId = null; }
   else if (a === 'e') { S.ecran = arg; }
   else if (a === 'd') { S.ecran = 'liste'; S.vue = 'dossier'; S.dossier = arg; S.ajout = false; S.editId = null; }
+  else if (a === 'accueil' && S.depuisDossiers) { S.ecran = 'dossiers'; S.depuisDossiers = false; window.scrollTo(0, 0); }
   else if (a === 'accueil') { S.ecran = 'accueil'; S.ajout = false; S.editId = null; window.scrollTo(0, 0); }
   else if (a === 'plus') {
     if (S.ecran !== 'liste' || S.vue === 'done') { S.ecran = 'liste'; S.vue = 'today'; }
@@ -912,6 +1252,8 @@ app.addEventListener('click', (e) => {
 app.addEventListener('input', (e) => {
   if (e.target.id === 'rep') { S.repTexte = e.target.value; return; }
   if (e.target.id === 'repc') { S.repClaude = e.target.value; return; }
+  if (e.target.id === 'ajtexte') { S.ajTexte = e.target.value; return; }
+  if (e.target.id === 'prop-titre' && S.prop) { S.prop.titre = e.target.value; S.prop.touche = true; return; }
   if (e.target.id === 'phrase') {
     S.brouillon = e.target.value;
     const p = lirePhrase(S.brouillon);
@@ -919,14 +1261,19 @@ app.addEventListener('input', (e) => {
     if (puces) puces.innerHTML = `<span class="puce">${libJour(p.jour)}</span>${p.heure ? `<span class="puce">${fmtHeure(p.heure).trim()}</span>` : ''}<span class="puce gris">${p.dossier ? esc(nomProjet(p.dossier)) : 'Sans dossier'}</span>`;
   }
 });
+app.addEventListener('change', (e) => {
+  if (e.target.id === 'prop-dossier' && S.prop) { S.prop.dossier = e.target.value || null; S.prop.touche = true; }
+});
 app.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
+  if (e.target.id === 'ajtexte' && !e.shiftKey) { e.preventDefault(); lancerProposition(e.target.value); return; }
+  if (e.target.id === 'prop-titre') { e.preventDefault(); e.target.blur(); return; }
   if (e.target.id === 'phrase') { e.preventDefault(); ajouter(); }
   if (e.target.id === 'ed-titre') { e.preventDefault(); const ok = app.querySelector('[data-act="ed:ok"]'); if (ok) ok.click(); }
 });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') charger(); });
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
-setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) rendu(); }, 60000);
+setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
 rendu();
 charger();

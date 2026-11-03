@@ -5,6 +5,7 @@ import { rangerTaches } from './_ranger.js';
 import { garderConnexion } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
+import { proposer } from './_proposer.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -53,6 +54,9 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = await readBody(req);
+      // « Ajouter » : une phrase -> une fiche proposée (rien n'est créé ici)
+      const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
+      if (op === 'proposer') return send(res, 200, { proposition: await proposer(body).catch(() => null) });
       const input = {
         title: body.title,
         type: body.type || 'À trier',
@@ -64,7 +68,8 @@ export default async function handler(req, res) {
         ...(body.duration ? { duration: body.duration } : {}),
         ...(body.frequence ? { frequence: body.frequence } : {}),
         ...(Array.isArray(body.jours) && body.jours.length ? { jours: body.jours } : {}),
-        ...(typeof body.order === 'number' ? { order: body.order } : {})
+        ...(typeof body.order === 'number' ? { order: body.order } : {}),
+        ...(body.reporte ? { reporte: body.reporte } : {})
       };
       const created = await notion('pages', 'POST', {
         parent: { type: 'data_source_id', data_source_id: dataSource },

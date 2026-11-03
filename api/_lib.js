@@ -22,7 +22,8 @@ export const P = {
   case: 'Case', // case du jour (1 à 4) dans le bloc « Ta journée »
   faitLe: 'Fait le', // habitudes : dernier jour où elle a été faite
   frequence: 'Fréquence', // habitudes : Chaque jour / Chaque semaine
-  jours: 'Jours' // habitudes : jours prévus (Lun … Dim), vide = tous les jours
+  jours: 'Jours', // habitudes : jours prévus (Lun … Dim), vide = tous les jours
+  reporte: 'Reporté au' // « Plus tard » : la fiche revient à cette date (tri des tâches sans date)
 };
 
 export const TYPES = ['Tâche', 'À trier', 'Agenda', 'Projet', 'Idée business', 'Idée', 'Objectif', 'Habitude'];
@@ -167,6 +168,7 @@ export function toItem(page) {
     faitLe: (p[P.faitLe] && p[P.faitLe].date && p[P.faitLe].date.start) || null,
     frequence: (p[P.frequence] && p[P.frequence].select && p[P.frequence].select.name) || '',
     jours: ((p[P.jours] && p[P.jours].multi_select) || []).map((o) => o.name),
+    reporte: (p[P.reporte] && p[P.reporte].date && p[P.reporte].date.start) || null,
     created: page.created_time,
     edited: page.last_edited_time
   };
@@ -228,6 +230,11 @@ export function toProperties(input) {
     if (j.some((x) => !JOURS.includes(x))) throw Object.assign(new Error('Jour inconnu.'), { status: 400 });
     props[P.jours] = { multi_select: j.map((name) => ({ name })) };
   }
+  if ('reporte' in input) {
+    const d = input.reporte;
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(String(d))) throw Object.assign(new Error('Date invalide.'), { status: 400 });
+    props[P.reporte] = { date: d ? { start: d } : null };
+  }
   if ('case' in input) {
     const n = input.case;
     if (n !== null && !CASES[n - 1]) throw Object.assign(new Error('Case inconnue.'), { status: 400 });
@@ -237,7 +244,7 @@ export function toProperties(input) {
 }
 
 // ---------- Modifier une fiche (avec contrôle : uniquement la base du QG) ----------
-export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence', 'jours'];
+export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence', 'jours', 'reporte'];
 const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
 
 export async function patchItem(id, body) {

@@ -51,3 +51,68 @@ export function relanceProps(row, today, next) {
     'Prochaine relance': { date: { start: isDay(next) ? next : addDays(today, 7) } }
   };
 }
+
+// ---------- J'attends (V2) ----------
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const clip = (s, n = 1900) => String(s || '').slice(0, n);
+const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+// Projets non archivés de la base « Liste » (id, titre, état)
+export async function projetsListe() {
+  const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
+  const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
+    page_size: 100,
+    filter: { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: false } }] }
+  }));
+  return (d.results || []).map((r) => {
+    const p = r.properties || {};
+    return { id: r.id, title: txt(p['Élément']), etat: sel(p['État projet']) };
+  });
+}
+// Le projet dont parle le texte « Projet » d'une relance (même nom, ou l'un contient l'autre)
+export function projetDe(nom, projets) {
+  const n = sansAcc(nom);
+  if (!n) return null;
+  return projets.find((p) => sansAcc(p.title) === n) || projets.find((p) => { const t = sansAcc(p.title); return t.length >= 4 && (n.includes(t) || t.includes(n)); }) || null;
+}
+
+// Nouvelle attente (depuis « Ajouter » ou un mail envoyé)
+export async function creerRelance(a) {
+  const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
+  const props = {
+    Dossier: { title: [{ text: { content: clip(a.dossier, 200) || 'Réponse attendue' } }] },
+    'Envoyé le': { date: { start: envoye } },
+    'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(envoye, 7) } },
+    Statut: { select: { name: 'En attente' } },
+    'Nombre de relances': { number: 0 }
+  };
+  if (a.contact) props.Contact = { rich_text: [{ text: { content: clip(a.contact, 200) } }] };
+  if (a.canal) props.Canal = { select: { name: a.canal } };
+  if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet, 200) } }] };
+  if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
+  const c = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
+  return relance(c);
+}
+
+// La réponse est arrivée (bouton « Reçu » ou mail reçu) : la relance passe à « Répondu »,
+// une carte « Réponse reçue, à toi de jouer » arrive dans le placard (tâche du jour),
+// et le dossier lié repasse « En cours » (À moi). Rien n'est supprimé.
+export async function reponseRecue(row, via = 'Reçu') {
+  await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: { Statut: { select: { name: 'Répondu' } } } }));
+  let projet = null;
+  try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }
+  const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
+  const titre = 'Réponse reçue' + (row.contact ? ' de ' + row.contact : '') + ' : ' + (row.dossier || 'à voir') + ' — à toi de jouer';
+  const props = {
+    'Élément': { title: [{ text: { content: clip(titre, 300) } }] },
+    Type: { select: { name: 'Tâche' } },
+    Date: { date: { start: dayParis(new Date()) } }
+  };
+  if (projet) props['Projet parent'] = { relation: [{ id: projet.id }] };
+  await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
+  if (projet && projet.etat !== 'En cours') {
+    await withRetry(() => notion('pages/' + projet.id, 'PATCH', { properties: { 'État projet': { select: { name: 'En cours' } } } })).catch((e) => console.warn('reçu état', e.message));
+  }
+  console.log('réponse reçue (' + via + ') :', row.dossier);
+  return { projet: projet && projet.id };
+}

@@ -82,7 +82,10 @@ export default async function handler(req, res) {
       dues: dues.slice(0, 8).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, canal: r.canal, statut: r.statut,
         envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, lien: r.lien })),
       nb_dues: dues.length,
-      attente: all.length - dues.length
+      attente: all.length - dues.length,
+      // J'attends (V2) : tout ce qu'on doit à Franck, le plus ancien en haut
+      toutes: all.slice().sort((a, b) => String(a.envoye_le || '9').localeCompare(String(b.envoye_le || '9'))).slice(0, 60)
+        .map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, projet: r.projet, lien: r.lien }))
     };
   }).catch(() => null);
   try {

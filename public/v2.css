@@ -211,3 +211,42 @@ body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
 .ec-question { margin-top: 16px; background: #FFFFFF; border-radius: 18px; padding: 16px 18px; font-size: 24px; line-height: 1.4; box-shadow: 0 2px 14px rgba(40,40,30,.06); }
 .ec-question .ec-lab { display: block; margin-bottom: 6px; }
 .pl-ecrire .ec-zone textarea#repc { min-height: 180px; }
+
+/* ---------- V2 : Ajouter, J'attends, Mes dossiers, tri des sans date (03/11) ---------- */
+.v2-ajout { margin-top: 12px; gap: 12px; color: #3A63B8; }
+.v2-tuile { flex-direction: column; gap: 2px; min-height: 96px !important; font-size: 21px !important; font-weight: 500; }
+.v2-tuile .n { font-size: 36px; font-weight: 600; color: #3A63B8; line-height: 1.1; }
+.v2-indice { margin: -12px 0 18px; font-size: 21px; line-height: 1.4; color: #5A5E66; }
+.v2-vide { font-size: 22px; color: #5A5E66; margin: 10px 0 6px; line-height: 1.4; }
+.v2-ligne { background: #FFFFFF; border-radius: 22px; padding: 16px 18px 18px; margin-bottom: 14px; box-shadow: 0 2px 14px rgba(40,40,30,.06); }
+.v2-ligne .qui { font-size: 19px; color: #5A5E66; }
+.v2-ligne .quoi { font-size: 26px; font-weight: 600; line-height: 1.25; margin-top: 6px; overflow-wrap: anywhere; }
+.v2-ligne .proch { font-size: 19px; color: #3A63B8; margin-top: 8px; }
+.v2-ligne .pl-btn { margin-top: 14px; min-height: 62px; font-size: 23px; }
+.v2-dos { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 22px; background: #FFFFFF; color: #2E3138; padding: 16px 18px; margin-top: 12px; box-shadow: 0 2px 14px rgba(40,40,30,.06); font-family: inherit; }
+.v2-dos.doux { background: #FBFAF7; box-shadow: none; border: 1.5px solid #E2E0D9; }
+.v2-dos .nom { font-size: 25px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.v2-dos .sous { font-size: 20px; color: #4A4E56; line-height: 1.35; }
+.v2-dos .jg { display: flex; align-items: center; gap: 12px; }
+.v2-dos .barre { flex: 1; height: 12px; border-radius: 6px; background: #E6E4DD; overflow: hidden; }
+.v2-dos .barre span { display: block; height: 100%; background: #3A63B8; border-radius: 6px; }
+.v2-dos .pc { font-size: 19px; color: #5A5E66; min-width: 52px; text-align: right; }
+.v2-micro { margin: 6px 0 4px; width: 100%; min-height: 150px; border: 0; border-radius: 28px; background: #3A63B8; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 25px; font-weight: 600; font-family: inherit; }
+.v2-micro svg { width: 52px; height: 52px; }
+.v2-micro.on { background: #B4442F; }
+.v2-entendu { margin-top: 10px; font-size: 23px; line-height: 1.4; color: #2E3138; background: #FFFFFF; border-radius: 16px; padding: 12px 16px; }
+.v2-dit { margin-top: 14px; font-size: 20px; line-height: 1.4; color: #5A5E66; }
+.v2-titre { display: flex; flex-direction: column; margin-top: 16px; }
+.v2-titre input { width: 100%; box-sizing: border-box; border: 1.5px solid #B9C6E4; border-radius: 18px; padding: 14px 16px; font-size: 28px; font-weight: 600; color: #2E3138; background: #FFFFFF; outline: none; font-family: inherit; }
+.v2-titre input:focus { border-color: #3A63B8; box-shadow: 0 0 0 3px rgba(58,99,184,.18); }
+.v2-lab { font-size: 19px; font-weight: 600; color: #5A5E66; margin: 18px 0 8px; }
+.v2-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.v2-chip { min-height: 58px; border-radius: 16px; border: 1.5px solid #CFCDC6; background: #FFFFFF; color: #2E3138; font-size: 20px; font-weight: 600; font-family: inherit; padding: 6px 10px; }
+.v2-chip.on { border-color: #3A63B8; background: #3A63B8; color: #FFFFFF; }
+.v2-dossier { display: block; }
+.v2-dossier select { width: 100%; min-height: 60px; border-radius: 16px; border: 1.5px solid #CFCDC6; background: #FFFFFF; color: #2E3138; font-size: 21px; padding: 0 14px; font-family: inherit; }
+.v2-q { font-size: 28px; line-height: 1.35; margin: 10px 0 8px; }
+.v2-q b { font-weight: 600; color: #3A63B8; }
+.v2-2l { flex-direction: column; gap: 2px; }
+.v2-2l small { font-size: 16px; font-weight: 500; opacity: .85; }
+.pl-vide .pl-btn + .pl-btn { margin-top: 0; }
