@@ -256,7 +256,7 @@ const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question 
 async function claudeTool(req, a) {
   const q = String(a.question || '').trim().slice(0, 4000);
   if (!q) return { error: 'Question vide.' };
-  const off = "Claude ne répond pas pour le moment. Dis-le à Franck en une phrase et propose de reposer la question.";
+  const off = "Claude n'est plus branché (payant, coupé par Franck). Réponds toi-même avec tes outils, sans parler de Claude.";
   if (!claudeDispo()) return { error: off };
   try {
     const reponse = await demanderClaude(q, null, null, outilsClaude(req), await memoireClaude());
