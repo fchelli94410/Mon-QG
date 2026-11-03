@@ -638,16 +638,14 @@ function ecranPlacard() {
   if (nm) parts.push(nm + ' mail' + (nm > 1 ? 's' : ''));
   if (nr) parts.push(nr + ' relance' + (nr > 1 ? 's' : ''));
   if (nt) parts.push(nt + ' tâche' + (nt > 1 ? 's' : ''));
-  let h = `<div class="pl-ecran"><div class="pl-date">${dateLongue()}</div>`;
+  let h = `<div class="pl-ecran accueil-fit"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
-  h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard</div>${parts.length ? `<div class="pl-sous">${parts.join(' · ')}</div>` : ''}</div>
+  h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div></div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
-    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ideesDues() ? `<button class="pl-lien" data-act="v2:idees">Revoir tes ${idees().length} idées</button>` : ''}
-    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:12px" data-act="pl:mails">Répondre à un mail (${mailsAR().length})</button>` : ''}
-    ${placard(true).length ? `<button class="pl-lien" data-act="pl:tardvoir">Voir les ${placard(true).length} mis à plus tard</button>` : ''}
-    <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
-    <button class="pl-lien" data-act="pl:journee">Toutes mes listes</button></div>`;
+    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Répondre à un mail (${mailsAR().length})</button>` : ''}
+    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
+    <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${ideesDues() ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
 }
 
