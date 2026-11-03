@@ -3,6 +3,7 @@
 
 const S = { outlook: 'off', items: [], home: null, ecran: 'placard', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
 const timers = {};
+S.brouil = {}; // réponses préparées par Claude, lues à la demande (modifiables en plein écran)
 const app = document.getElementById('app');
 const COUL = ['#1D5FD8', '#C2255C', '#C2410C', '#2F7A4F', '#6741D9', '#2B2B31', '#5F6B76'];
 
@@ -591,7 +592,7 @@ const IC = {
 const dateLongue = () => { const d = new Date(); return JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()]; };
 
 function texteCoach() {
-  if (S.ecran === 'carte') { const c = file()[0]; return c ? c.coach : ''; }
+  if (S.ecran === 'carte') { const c = file()[0]; if (c && c.genre === 'mail' && S.repOk === c.src.rowId) return 'Ta réponse est dans Outlook. Envoie-la, puis glisse la carte à droite.'; return c ? c.coach : ''; }
   const cs = placard();
   const pr = aHeureFixe().find((x) => new Date(x.date.start).getTime() > Date.now());
   const prTxt = pr ? ' Prochain rendez-vous :' + fmtHeure(heureDe(pr)) + ', ' + pr.title + '.' : '';
@@ -631,6 +632,9 @@ function ecranCarte() {
   const c = file()[0];
   if (!c) return ecranVide();
   const reste = placard().length;
+  const br = c.genre === 'mail' && c.src.brouillon ? chargerBrouillon(c.src) : null;
+  const modif = br && br.modifiable;
+  if (modif) c.pret = 'Réponse prête : « ' + court(br.texte, 220) + ' »';
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
@@ -641,8 +645,49 @@ function ecranCarte() {
     </article>
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
-    <a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>
+    ${modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
     <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : 'Fait'}</button></div></div>`;
+}
+
+function chargerBrouillon(m) {
+  const k = m.rowId;
+  if (!S.brouil[k]) {
+    S.brouil[k] = { etat: 'charge', modifiable: false };
+    api('/api/journal?id=' + encodeURIComponent(k) + '&op=brouillon')
+      .then((d) => { S.brouil[k] = { etat: 'ok', ...d }; if (S.ecran === 'carte') rendu(); })
+      .catch(() => { S.brouil[k] = { etat: 'non', modifiable: false }; });
+  }
+  return S.brouil[k];
+}
+
+function ecranEcrire() {
+  const c = file()[0];
+  const br = c && c.genre === 'mail' ? S.brouil[c.src.rowId] : null;
+  if (!br || !br.modifiable) { S.ecran = 'carte'; return ecranCarte(); }
+  if (S.repTexte == null) S.repTexte = br.texte || '';
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(c.titre, 26))}</span></div>
+    <div class="ec-sujet">${esc(court(c.pourquoi, 80))}</div>
+    <label class="ec-zone"><span class="ec-lab">Ta réponse (tu peux tout changer)</span><textarea id="rep" spellcheck="true" autocapitalize="sentences">${esc(S.repTexte)}</textarea></label>
+    <button class="pl-btn bleu" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Valider le brouillon'}</button>
+    <p class="ec-note">Rien n’est envoyé : le brouillon est mis à jour dans Outlook, tu l’envoies toi-même.</p>
+    ${br.lien ? `<a class="pl-lien" href="${esc(br.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
+}
+
+async function validerReponse() {
+  const c = file()[0];
+  if (!c || c.genre !== 'mail' || S.envoiEnCours) return;
+  const el = document.getElementById('rep');
+  const t = ((el && el.value) || S.repTexte || '').trim();
+  if (!t) { toast('La réponse est vide.', true); return; }
+  S.envoiEnCours = true; rendu();
+  try {
+    await api('/api/journal?id=' + encodeURIComponent(c.src.rowId), { method: 'PATCH', body: { brouillon: t } });
+    S.brouil[c.src.rowId].texte = t;
+    S.repTexte = null; S.ecran = 'carte'; S.repOk = c.src.rowId;
+    toast('Brouillon à jour dans Outlook. Rien n’est envoyé.');
+  } catch (e) {
+    if (e.message !== 'login') toast(e.message, true);
+  } finally { S.envoiEnCours = false; rendu(); }
 }
 
 function ecranVide() {
@@ -722,11 +767,11 @@ function rendu() {
     return;
   }
   const focusId = document.activeElement && document.activeElement.id;
-  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap }[S.ecran];
+  const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard') : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (S.ecran !== 'brief' ? bandeCoach() : '') + bandeToast();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (S.ecran !== 'brief' && S.ecran !== 'ecrire' ? bandeCoach() : '') + bandeToast();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
@@ -760,6 +805,9 @@ app.addEventListener('click', (e) => {
     }
     else if (arg === 'fait' || arg === 'tard') { const c = file()[0]; if (c) partir(c, arg); return; }
     else if (arg === 'annuler') { annuler(); return; }
+    else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
+    else if (arg === 'valider') { validerReponse(); return; }
+    else if (arg === 'carte') { S.repTexte = null; S.ecran = 'carte'; }
     rendu();
     return;
   }
@@ -832,6 +880,7 @@ app.addEventListener('click', (e) => {
 });
 
 app.addEventListener('input', (e) => {
+  if (e.target.id === 'rep') { S.repTexte = e.target.value; return; }
   if (e.target.id === 'phrase') {
     S.brouillon = e.target.value;
     const p = lirePhrase(S.brouillon);

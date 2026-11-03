@@ -295,3 +295,12 @@ export async function trierMails({ force = false, direct = false } = {}) {
     `${actions} à valider`, traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
+
+// Jeton Outlook gardé côté serveur (connexion du tri), pour les routes qui écrivent un brouillon
+export async function jetonServeur() {
+  const L = await ligneEtat();
+  const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
+  if (!j || !j.at) return null;
+  if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }
+  return j.at;
+}

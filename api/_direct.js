@@ -126,6 +126,8 @@ export async function mailsPourClaude(at) {
 
 // ---------- Enregistrer les réponses de Claude : brouillon Outlook + ligne Mon QG ----------
 const echappe = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const morceaux = (s) => { const out = []; for (let i = 0; i < s.length; i += 1900) out.push({ type: 'text', text: { content: s.slice(i, i + 1900) } }); return out; };
+const insere = (html, t) => (/<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + enHtml(t)) : enHtml(t) + html);
 const enHtml = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${echappe(t).replace(/\n/g, '<br>')}</div><br>`;
 export async function enregistrerReponses(at, reponses) {
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' };
@@ -139,9 +141,16 @@ export async function enregistrerReponses(at, reponses) {
       if (c.ok) {
         const d = await c.json();
         const html = String((d.body && d.body.content) || '');
-        const corps = /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + enHtml(x.reponse)) : enHtml(x.reponse) + html;
+        const corps = insere(html, x.reponse);
         const p = await fetch(`${G}/me/messages/${d.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: corps } }) });
-        if (p.ok) lien = d.webLink || null;
+        if (p.ok) {
+          lien = d.webLink || null;
+          // garde la réponse et l'historique d'origine : Franck pourra corriger la réponse dans Mon QG (brouillon réécrit, jamais envoyé)
+          if (html.length < 150000) {
+            await withRetry(() => notion(`blocks/${x.rowId}/children`, 'PATCH', { children: [{ object: 'block', type: 'code', code: { language: 'plain text', rich_text: morceaux(JSON.stringify({ did: d.id, lien, texte: String(x.reponse), base: html })) } }] }))
+              .catch((e) => console.warn('garde brouillon', e.message));
+          }
+        }
       } else console.warn('brouillon', c.status);
     }
     const props = { 'Étiquettes': { rich_text: [{ text: { content: 'Tri auto, Claude' } }] } };
@@ -152,4 +161,35 @@ export async function enregistrerReponses(at, reponses) {
     faits++;
   }
   return faits;
+}
+
+// ---------- Réponse modifiable dans Mon QG (écran plein écran) ----------
+// Le brouillon est réécrit dans Outlook : réponse de Franck + historique d'origine. Jamais envoyé.
+async function refBrouillon(rowId) {
+  const kids = await notion(`blocks/${rowId}/children?page_size=20`);
+  for (const b of kids.results || []) {
+    if (b.type !== 'code') continue;
+    try {
+      const j = JSON.parse((b.code.rich_text || []).map((t) => t.plain_text || '').join(''));
+      if (j && j.did) return { blocId: b.id, ...j };
+    } catch { /* bloc d'un autre type */ }
+  }
+  return null;
+}
+export async function lireBrouillon(rowId) {
+  const r = await refBrouillon(rowId);
+  return r && r.base ? { modifiable: true, texte: r.texte || '', lien: r.lien || null } : { modifiable: false };
+}
+export async function ecrireBrouillon(at, rowId, texte) {
+  const t = String(texte || '').trim();
+  if (!t) throw Object.assign(new Error('La réponse est vide.'), { status: 400 });
+  const r = await refBrouillon(rowId);
+  if (!r || !r.base) throw Object.assign(new Error('Cette réponse se corrige dans Outlook.'), { status: 409 });
+  const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' };
+  const p = await fetch(`${G}/me/messages/${encodeURIComponent(r.did)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: insere(r.base, t) } }) });
+  if (p.status === 404) throw Object.assign(new Error('Brouillon introuvable dans Outlook (déjà envoyé ou supprimé ?).'), { status: 404 });
+  if (!p.ok) throw Object.assign(new Error('Outlook refuse la modification (' + p.status + ').'), { status: 502 });
+  await withRetry(() => notion(`blocks/${r.blocId}`, 'PATCH', { code: { language: 'plain text', rich_text: morceaux(JSON.stringify({ did: r.did, lien: r.lien, texte: t, base: r.base })) } }))
+    .catch((e) => console.warn('garde brouillon', e.message));
+  return { ok: true, lien: r.lien || null };
 }

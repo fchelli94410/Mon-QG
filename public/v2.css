@@ -195,3 +195,16 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .br-points span { display: block; width: 10px; height: 10px; border-radius: 5px; background: #D5D3CC; }
 .br-points span.on { width: 26px; background: #3A63B8; }
 @media (prefers-reduced-motion: reduce) { .br-item, .pl-carte { transition: none !important; } }
+
+/* écrire / corriger la réponse d'un mail, en plein écran */
+.pl-ecrire { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.ec-sujet { margin-top: 14px; font-size: 20px; color: #5A5E66; line-height: 1.35; }
+.ec-zone { flex: 1; display: flex; flex-direction: column; margin: 14px 0; min-height: 280px; }
+.ec-lab { font-size: 18px; color: #3A63B8; font-weight: 500; margin-bottom: 8px; }
+.ec-zone textarea { flex: 1; width: 100%; min-height: 260px; border: 1.5px solid #B9C6E4; border-radius: 18px; padding: 16px; font-size: 24px; line-height: 1.45; color: #2E3138; background: #FFFFFF; resize: none; outline: none; }
+.ec-zone textarea:focus { border-color: #3A63B8; box-shadow: 0 0 0 3px rgba(58,99,184,.18); }
+.ec-note { margin: 10px 0 0; text-align: center; font-size: 18px; color: #5A5E66; line-height: 1.35; }
+.pl-btn[disabled] { opacity: .6; }
+#toast { font-size: 20px; }
+body.mode-placard #toast { top: calc(env(safe-area-inset-top) + 14px); bottom: auto; background: #DDEFE3; color: #1F5A39; font-weight: 600; box-shadow: 0 6px 20px rgba(40,40,30,.12); }
+body.mode-placard #toast.err { background: #F8E1DE; color: #8E2B21; }
