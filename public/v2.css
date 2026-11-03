@@ -189,7 +189,7 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .br-item.vu { opacity: 1; }
 .br-over { font-size: 22px; font-weight: 500; color: #3A63B8; }
 .br-text { font-weight: 600; line-height: 1.2; margin-top: 14px; overflow-wrap: anywhere; color: #2E3138; }
-.br-text.t-m { font-size: 40px; } .br-text.t-l { font-size: 54px; } .br-text.t-xl { font-size: 68px; }
+.br-text.t-xs { font-size: 26px; } .br-text.t-s { font-size: 32px; } .br-text.t-m { font-size: 40px; } .br-text.t-l { font-size: 54px; } .br-text.t-xl { font-size: 68px; }
 .br-sub { font-size: 24px; line-height: 1.45; margin-top: 16px; color: #4A4E56; }
 .br-points { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
 .br-points span { display: block; width: 10px; height: 10px; border-radius: 5px; background: #D5D3CC; }

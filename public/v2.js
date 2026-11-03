@@ -500,9 +500,9 @@ function etapesBrief() {
   const st = [{ over: JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()], text: 'Bonjour Franck', sub: 'Ta journée en 45 secondes.', taille: 'm' }];
   if (rv.length) rv.slice(0, 4).forEach((x) => st.push({ over: x.type === 'Agenda' ? 'Rendez-vous' : 'À heure fixe', text: fmtHeure(heureDe(x)).trim(), sub: x.title, taille: 'xl' }));
   else st.push({ over: 'Rendez-vous', text: 'Aucun', sub: 'Toute la journée pour vider ton placard.', taille: 'l' });
-  cs.slice(0, 3).forEach((c, i) => st.push({ over: 'Important n° ' + (i + 1), text: court(c.titre, 48), sub: i === 0 && c.genre === 'retard' ? 'En retard. On commence par lui.' : c.pourquoi, taille: 'm' }));
+  cs.slice(0, 3).forEach((c, i) => st.push({ over: 'Important n° ' + (i + 1), text: c.titre, sub: i === 0 && c.genre === 'retard' ? 'En retard. On commence par lui.' : c.pourquoi, taille: c.titre.length > 90 ? 'xs' : c.titre.length > 50 ? 's' : 'm' }));
   const reste = cs.length - 3;
-  if (reste > 0) st.push({ over: 'Et aussi', text: reste + ' petite' + (reste > 1 ? 's choses' : ' chose'), sub: (cs.slice(3, 5).map((c) => court(c.titre, 30)).join(', ') + (reste > 2 ? '…' : '.')).replace(/…[.…]$/, '…'), taille: 'm' });
+  if (reste > 0) st.push({ over: 'Et aussi', text: reste + ' petite' + (reste > 1 ? 's choses' : ' chose'), sub: (cs.slice(3, 5).map((c) => c.titre).join(', ') + (reste > 2 ? '…' : '.')).replace(/…[.…]$/, '…'), taille: 'm' });
   if (!cs.length) st.push({ over: 'Ton placard', text: 'Vide', sub: 'Rien à régler. Profite.', taille: 'l' });
   else {
     const f = heureVide(cs);
