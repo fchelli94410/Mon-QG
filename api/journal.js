@@ -1,9 +1,11 @@
 // PATCH /api/journal?id=...  { statut }  -> change le Statut d'une ligne du « Journal Mon QG »
 // GET   /api/journal?id=...&op=brouillon -> texte de la réponse préparée (si modifiable dans Mon QG)
-// PATCH /api/journal?id=...  { brouillon }  -> réécrit le brouillon Outlook avec ce texte (jamais envoyé)
+// PATCH /api/journal?id=...  { brouillon }  -> crée ou réécrit le brouillon Outlook avec ce texte (pas envoyé)
+// PATCH /api/journal?id=...  { envoyer: true, texte }  -> bouton « Envoyer » appuyé par Franck dans l'appli (jeton Outlook de son appareil)
 // (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
-import { lireBrouillon, ecrireBrouillon, reveillerClaude } from './_direct.js';
+import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
+import { readMsCookies, getSendToken } from './_ms.js';
 import { jetonServeur } from './_tri.js';
 
 // « Ce qu'il te dit » : le mail reçu, résumé en une ou deux phrases (Gemini gratuit), gardé dans la colonne Résumé de la ligne
@@ -93,6 +95,19 @@ export default async function handler(req, res) {
       const reveil = await reveillerClaude().catch(() => 'raté');
       return send(res, 200, { ok: true, reveil });
     } catch (e) { return send(res, 502, { error: 'notion', message: notionErrorMessage(e) }); }
+  }
+  if (b.envoyer === true) {
+    try {
+      if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
+      const at = await jetonServeur();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible. Reconnecte Outlook dans Mon QG.' });
+      const t = await getSendToken(readMsCookies(req).refresh);
+      if (!t || t.reconnect) return send(res, 403, { error: 'envoi', message: 'Pour envoyer depuis l’appli, reconnecte Outlook une fois : Réglages, puis « Reconnecter Outlook ».' });
+      return send(res, 200, await envoyerReponse(at, t.accessToken, id, b.texte));
+    } catch (e) {
+      if (e.status && e.status < 500) return send(res, e.status, { error: 'envoi', message: e.message });
+      return send(res, 502, { error: 'envoi', message: e.message || notionErrorMessage(e) });
+    }
   }
   if (b.brouillon !== undefined) {
     try {

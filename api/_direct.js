@@ -201,3 +201,17 @@ export async function ecrireBrouillon(at, rowId, texte) {
   if (lien) await withRetry(() => notion('pages/' + rowId, 'PATCH', { properties: { Brouillon: { url: lien } } })).catch((e) => console.warn('lien brouillon', e.message));
   return { ok: true, lien: lien || null };
 }
+
+// ---------- Bouton « Envoyer » de l'appli (appuyé par Franck, jamais par Claude) ----------
+// Met d'abord la réponse relue dans le brouillon (création ou mise à jour), puis l'envoie.
+export async function envoyerReponse(atServeur, atEnvoi, rowId, texte) {
+  await ecrireBrouillon(atServeur, rowId, texte);
+  const r = await refBrouillon(rowId);
+  if (!r || !r.did) throw Object.assign(new Error('Brouillon introuvable.'), { status: 404 });
+  const s = await fetch(`${G}/me/messages/${encodeURIComponent(r.did)}/send`, { method: 'POST', headers: { Authorization: 'Bearer ' + atEnvoi, Prefer: 'IdType="ImmutableId"' } });
+  if (s.status === 401 || s.status === 403) throw Object.assign(new Error('Pour envoyer depuis l’appli, reconnecte Outlook une fois : Réglages, puis « Reconnecter Outlook ».'), { status: 403 });
+  if (s.status === 404) throw Object.assign(new Error('Brouillon introuvable dans Outlook (déjà envoyé ?).'), { status: 404 });
+  if (!s.ok) throw Object.assign(new Error('Outlook refuse l’envoi (' + s.status + ').'), { status: 502 });
+  await withRetry(() => notion('pages/' + rowId, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch((e) => console.warn('traité', e.message));
+  return { ok: true, envoye: true };
+}

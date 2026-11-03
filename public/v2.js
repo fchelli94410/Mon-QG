@@ -724,8 +724,9 @@ function ecranEcrire() {
   return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(c.titre, 26))}</span></div>
     <div class="v2-bloc" style="margin-top:14px"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc((S.mailRecu[c.src.rowId] && S.mailRecu[c.src.rowId].resume) || court(c.pourquoi, 120))}</div></div>
     <label class="ec-zone"><span class="ec-lab">Ta réponse (tu peux tout changer)</span><textarea id="rep" spellcheck="true" autocapitalize="sentences">${esc(S.repTexte)}</textarea></label>
-    <button class="pl-btn bleu" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Valider le brouillon'}</button>
-    <p class="ec-note">Rien n’est envoyé : « Valider » met la réponse en brouillon dans Outlook, tu l’envoies toi-même.</p>
+    <button class="pl-btn vert" data-act="pl:envoyer"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Envoyer à ' + esc(court((c.titre || '').replace(/<.*$/, '').trim(), 22))}</button>
+    <button class="pl-btn blanc" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>Garder en brouillon</button>
+    <p class="ec-note">« Envoyer » part seulement quand tu appuies. « Garder en brouillon » le met dans Outlook sans l’envoyer.</p>
     ${br.lien ? `<a class="pl-lien" href="${esc(br.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
 }
 
@@ -769,6 +770,26 @@ async function validerReponse() {
     if (d && d.lien) { S.brouil[c.src.rowId].lien = d.lien; c.src.brouillon = d.lien; }
     S.repTexte = null; S.ecran = 'carte'; S.repOk = c.src.rowId;
     toast('Brouillon prêt dans Outlook. Rien n’est envoyé.');
+  } catch (e) {
+    if (e.message !== 'login') toast(e.message, true);
+  } finally { S.envoiEnCours = false; rendu(); }
+}
+
+// Bouton « Envoyer » : seul l'appui de Franck envoie (jeton Outlook de son appareil). Claude ne peut pas le faire.
+async function envoyerReponse() {
+  const c = file()[0];
+  if (!c || c.genre !== 'mail' || S.envoiEnCours) return;
+  const el = document.getElementById('rep');
+  const t = ((el && el.value) || S.repTexte || '').trim();
+  if (!t) { toast('La réponse est vide.', true); return; }
+  S.envoiEnCours = true; rendu();
+  try {
+    await api('/api/journal?id=' + encodeURIComponent(c.src.rowId), { method: 'PATCH', body: { envoyer: true, texte: t } });
+    S.repTexte = null;
+    retires.add(c.cle);
+    if (S.home && S.home.mails) S.home.mails.liste = (S.home.mails.liste || []).filter((m) => m.rowId !== c.src.rowId);
+    S.ecran = file().length ? 'carte' : 'vide';
+    toast('Mail envoyé.');
   } catch (e) {
     if (e.message !== 'login') toast(e.message, true);
   } finally { S.envoiEnCours = false; rendu(); }
@@ -1361,6 +1382,7 @@ app.addEventListener('click', (e) => {
     else if (arg === 'annuler') { annuler(); return; }
     else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
     else if (arg === 'valider') { validerReponse(); return; }
+    else if (arg === 'envoyer') { envoyerReponse(); return; }
     else if (arg === 'repondre') { S.ecran = 'repondre'; rendu(); const el = document.getElementById('repc'); if (el) el.focus(); return; }
     else if (arg === 'donner') { donnerReponse(); return; }
     else if (arg === 'carte') { S.repTexte = null; S.ecran = 'carte'; }
