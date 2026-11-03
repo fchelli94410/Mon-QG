@@ -1,6 +1,6 @@
 // Mails en direct : Outlook prévient Mon QG à chaque nouveau mail (abonnement Microsoft Graph),
 // le tri gratuit repère les mails qui demandent une action, puis Claude (abonnement Pro de Franck,
-// sur GitHub Actions) prépare la réponse. Mon QG crée alors le BROUILLON dans Outlook. Jamais d'envoi.
+// sur GitHub Actions) prépare la réponse, gardée dans Mon QG. Le brouillon Outlook n'est créé que quand Franck valide. Jamais d'envoi.
 import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 
@@ -124,72 +124,80 @@ export async function mailsPourClaude(at) {
   return out;
 }
 
-// ---------- Enregistrer les réponses de Claude : brouillon Outlook + ligne Mon QG ----------
+// ---------- Enregistrer les réponses de Claude : gardées dans Mon QG, PAS dans Outlook ----------
+// Décision du 03/11 : aucun brouillon Outlook tant que Franck n'a pas lu le mail et validé la réponse dans Mon QG
+// (sinon Outlook affiche « [Brouillon] » sur le mail reçu et Franck croit qu'il est traité).
 const echappe = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const morceaux = (s) => { const out = []; for (let i = 0; i < s.length; i += 1900) out.push({ type: 'text', text: { content: s.slice(i, i + 1900) } }); return out; };
 const insere = (html, t) => (/<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + enHtml(t)) : enHtml(t) + html);
-const enHtml = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${echappe(t).replace(/\n/g, '<br>')}</div><br>`;
+export const enHtml = (t) => `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${echappe(t).replace(/\n/g, '<br>')}</div><br>`;
+// une réponse avec un trou à remplir n'est pas « sûre » : on pose la question à la place
+const aTrou = (t) => /\[\s*(À|A) COMPL[ÉE]TER/i.test(String(t || ''));
 export async function enregistrerReponses(at, reponses) {
-  const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' };
   let faits = 0;
   for (const x of (reponses || []).slice(0, 10)) {
     if (!x || !x.rowId) continue;
     const ref = await refMail(x.rowId).catch(() => null);
-    let lien = null;
-    if (ref && ref.mid && String(x.reponse || '').trim()) {
-      const c = await fetch(`${G}/me/messages/${encodeURIComponent(ref.mid)}/createReply`, { method: 'POST', headers: h, body: '{}' });
-      if (c.ok) {
-        const d = await c.json();
-        const html = String((d.body && d.body.content) || '');
-        const corps = insere(html, x.reponse);
-        const p = await fetch(`${G}/me/messages/${d.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: corps } }) });
-        if (p.ok) {
-          lien = d.webLink || null;
-          // garde la réponse et l'historique d'origine : Franck pourra corriger la réponse dans Mon QG (brouillon réécrit, jamais envoyé)
-          if (html.length < 150000) {
-            await withRetry(() => notion(`blocks/${x.rowId}/children`, 'PATCH', { children: [{ object: 'block', type: 'code', code: { language: 'plain text', rich_text: morceaux(JSON.stringify({ did: d.id, lien, texte: String(x.reponse), base: html })) } }] }))
-              .catch((e) => console.warn('garde brouillon', e.message));
-          }
-        }
-      } else console.warn('brouillon', c.status);
-    }
+    const texte = String(x.reponse || '').trim();
+    const question = String(x.question || '').trim();
+    const sure = texte && !question && !aTrou(texte);
+    if (sure && ref && ref.mid) await garderReponse(x.rowId, { mid: ref.mid, texte });
     const props = { 'Étiquettes': { rich_text: [{ text: { content: 'Tri auto, Claude' } }] } };
-    if (lien) props.Brouillon = { url: lien };
-    if (x.question) props.Question = { rich_text: [{ text: { content: String(x.question).slice(0, 300) } }] };
-    else if (x.resume) props.Question = { rich_text: [{ text: { content: ('Réponse prête : ' + String(x.resume)).slice(0, 300) } }] };
+    if (question || (texte && aTrou(texte))) props.Question = { rich_text: [{ text: { content: (question || 'Que dois-je répondre ?').slice(0, 300) } }] };
+    else if (sure) props.Question = { rich_text: [{ text: { content: ('Réponse prête : ' + String(x.resume || '')).slice(0, 300) } }] };
     await withRetry(() => notion('pages/' + x.rowId, 'PATCH', { properties: props })).catch((e) => console.warn('ligne', e.message));
     faits++;
   }
   return faits;
 }
+// la réponse préparée est gardée dans la ligne du Journal (bloc caché), une seule par ligne
+async function garderReponse(rowId, data) {
+  const r = await refBrouillon(rowId).catch(() => null);
+  const rich = morceaux(JSON.stringify(data));
+  if (r && r.blocId) return withRetry(() => notion(`blocks/${r.blocId}`, 'PATCH', { code: { language: 'plain text', rich_text: rich } })).catch((e) => console.warn('garde réponse', e.message));
+  return withRetry(() => notion(`blocks/${rowId}/children`, 'PATCH', { children: [{ object: 'block', type: 'code', code: { language: 'plain text', rich_text: rich } }] })).catch((e) => console.warn('garde réponse', e.message));
+}
 
 // ---------- Réponse modifiable dans Mon QG (écran plein écran) ----------
-// Le brouillon est réécrit dans Outlook : réponse de Franck + historique d'origine. Jamais envoyé.
+// « Valider » crée le brouillon dans Outlook (1re fois) ou le réécrit. Jamais envoyé : c'est Franck qui envoie.
 async function refBrouillon(rowId) {
   const kids = await notion(`blocks/${rowId}/children?page_size=20`);
   for (const b of kids.results || []) {
     if (b.type !== 'code') continue;
     try {
       const j = JSON.parse((b.code.rich_text || []).map((t) => t.plain_text || '').join(''));
-      if (j && j.did) return { blocId: b.id, ...j };
+      if (j && (j.did || j.texte !== undefined) && !j.cid) return { blocId: b.id, ...j };
     } catch { /* bloc d'un autre type */ }
   }
   return null;
 }
 export async function lireBrouillon(rowId) {
   const r = await refBrouillon(rowId);
-  return r && r.base ? { modifiable: true, texte: r.texte || '', lien: r.lien || null } : { modifiable: false };
+  if (r && r.texte && (r.base || !r.did)) return { modifiable: true, texte: r.texte, lien: r.lien || null, dansOutlook: !!r.did };
+  return { modifiable: false };
 }
 export async function ecrireBrouillon(at, rowId, texte) {
   const t = String(texte || '').trim();
   if (!t) throw Object.assign(new Error('La réponse est vide.'), { status: 400 });
   const r = await refBrouillon(rowId);
-  if (!r || !r.base) throw Object.assign(new Error('Cette réponse se corrige dans Outlook.'), { status: 409 });
+  if (!r) throw Object.assign(new Error('Cette réponse se corrige dans Outlook.'), { status: 409 });
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' };
-  const p = await fetch(`${G}/me/messages/${encodeURIComponent(r.did)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: insere(r.base, t) } }) });
+  let { did, lien, base } = r;
+  if (!did) {
+    // 1re validation : le brouillon naît maintenant dans Outlook (réponse + historique d'origine)
+    const mid = r.mid || ((await refMail(rowId).catch(() => null)) || {}).mid;
+    if (!mid) throw Object.assign(new Error('Mail d’origine introuvable dans Outlook.'), { status: 404 });
+    const c = await fetch(`${G}/me/messages/${encodeURIComponent(mid)}/createReply`, { method: 'POST', headers: h, body: '{}' });
+    if (c.status === 404) throw Object.assign(new Error('Mail d’origine introuvable dans Outlook (supprimé ?).'), { status: 404 });
+    if (!c.ok) throw Object.assign(new Error('Outlook refuse le brouillon (' + c.status + ').'), { status: 502 });
+    const d = await c.json();
+    did = d.id; lien = d.webLink || null; base = String((d.body && d.body.content) || '');
+  } else if (!base) throw Object.assign(new Error('Cette réponse se corrige dans Outlook.'), { status: 409 });
+  const p = await fetch(`${G}/me/messages/${encodeURIComponent(did)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: insere(base, t) } }) });
   if (p.status === 404) throw Object.assign(new Error('Brouillon introuvable dans Outlook (déjà envoyé ou supprimé ?).'), { status: 404 });
   if (!p.ok) throw Object.assign(new Error('Outlook refuse la modification (' + p.status + ').'), { status: 502 });
-  await withRetry(() => notion(`blocks/${r.blocId}`, 'PATCH', { code: { language: 'plain text', rich_text: morceaux(JSON.stringify({ did: r.did, lien: r.lien, texte: t, base: r.base })) } }))
+  await withRetry(() => notion(`blocks/${r.blocId}`, 'PATCH', { code: { language: 'plain text', rich_text: morceaux(JSON.stringify({ mid: r.mid, did, lien, texte: t, base: base.length < 150000 ? base : '' })) } }))
     .catch((e) => console.warn('garde brouillon', e.message));
-  return { ok: true, lien: r.lien || null };
+  if (lien) await withRetry(() => notion('pages/' + rowId, 'PATCH', { properties: { Brouillon: { url: lien } } })).catch((e) => console.warn('lien brouillon', e.message));
+  return { ok: true, lien: lien || null };
 }

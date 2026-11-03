@@ -355,7 +355,7 @@ function liste() {
 function mails() {
   const ls = (S.home && S.home.mails && S.home.mails.liste) || [];
   let h = `<div class="liste"><button class="retour" data-act="accueil" aria-label="Retour à l'accueil">${ICO.ret}</button><h1 style="color:#C2410C">Mails à traiter</h1>
-    <div class="indice"><span>Réponse prête dans tes brouillons Outlook, ou une question de Claude</span></div>`;
+    <div class="indice"><span>Réponse prête dans Mon QG, ou une question de Claude</span></div>`;
   if (!ls.length) h += '<p class="vide">Mails à zéro</p>';
   for (const m of ls) {
     h += `<div class="fiche"><div class="de">${esc(m.de)}${m.heure ? ' · ' + esc(m.heure) : ''}</div><div class="sujet">${esc(m.sujet)}</div>
@@ -436,9 +436,9 @@ function placard() {
   const ml = ((S.home && S.home.mails && S.home.mails.liste) || []).map((m) => { if (m.question && /^Franck a répondu/.test(m.question)) { m.enPrepa = true; m.question = null; } return m; }).map((m) => ({
     cle: 'm:' + m.rowId, genre: 'mail', src: m, etiquette: 'Mail', coul: '#9A3412',
     titre: m.de || 'Mail', pourquoi: m.sujet || '',
-    pret: m.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.' : m.question ? 'Claude te demande : ' + m.question : m.brouillon ? 'Réponse prête dans tes brouillons Outlook.' : '',
+    pret: m.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.' : m.question ? 'Claude te demande : ' + m.question : m.brouillon ? 'Brouillon validé, dans Outlook.' : m.prete ? 'Réponse prête dans Mon QG.' : '',
     btn: m.brouillon ? 'Ouvrir la réponse' : 'Ouvrir la fiche', ouvrir: m.brouillon || notionUrl(m.rowId),
-    coach: m.enPrepa ? 'Claude écrit la réponse. Passe à la suivante, elle reviendra prête.' : m.question ? 'Claude a besoin d’une précision. Réponds-lui en une phrase.' : m.brouillon ? 'La réponse est prête. Relis, envoie, et glisse à droite.' : 'Lis-le, décide, et passe au suivant.'
+    coach: m.enPrepa ? 'Claude écrit la réponse. Passe à la suivante, elle reviendra prête.' : m.question ? 'Claude a besoin d’une précision. Réponds-lui en une phrase.' : m.brouillon ? 'Le brouillon est dans Outlook. Envoie-le, et glisse à droite.' : m.prete ? 'La réponse est prête. Relis, valide, et glisse à droite.' : 'Lis-le, décide, et passe au suivant.'
   }));
   const rl = (relances().dues || []).map((x) => {
     const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
@@ -651,9 +651,9 @@ function ecranCarte() {
   const c = file()[0];
   if (!c) return ecranVide();
   const reste = placard().length;
-  const br = c.genre === 'mail' && c.src.brouillon ? chargerBrouillon(c.src) : null;
+  const br = c.genre === 'mail' && (c.src.brouillon || c.src.prete) ? chargerBrouillon(c.src) : null;
   const modif = br && br.modifiable;
-  const question = c.genre === 'mail' && !c.src.brouillon && c.src.question && !c.src.enPrepa;
+  const question = c.genre === 'mail' && !c.src.brouillon && !c.src.prete && c.src.question && !c.src.enPrepa;
   if (modif) c.pret = 'Réponse prête : « ' + court(br.texte, 220) + ' »';
   // Mail : 1) ce qu'il te dit (résumé du mail reçu) 2) ma réponse 3) voir le mail entier
   let corpsMail = '';
@@ -663,7 +663,7 @@ function ecranCarte() {
     const rep = c.src.enPrepa ? 'Claude prépare la réponse avec ta précision. Elle arrive dans quelques minutes.'
       : question ? 'Claude te demande : ' + c.src.question
       : modif ? court(br.texte, 420)
-      : c.src.brouillon ? (br && br.etat === 'charge' ? 'Je charge la réponse…' : 'Réponse prête dans tes brouillons Outlook.') : 'Pas encore de réponse préparée.';
+      : (c.src.brouillon || c.src.prete) ? (br && br.etat === 'charge' ? 'Je charge la réponse…' : 'Réponse prête.') : 'Pas encore de réponse préparée.';
     corpsMail = `<div class="v2-bloc"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc(dit)}</div><div class="v2-sujet">Sujet : ${esc(court(c.pourquoi, 90))}</div></div>
       <div class="v2-bloc rep"><div class="v2-blab">${question ? 'CLAUDE A BESOIN DE TOI' : 'MA RÉPONSE'}</div><div class="v2-btxt">${esc(rep)}</div></div>
       <button class="v2-voir" data-act="v2:mailentier">Voir le mail entier</button>`;
@@ -725,7 +725,7 @@ function ecranEcrire() {
     <div class="v2-bloc" style="margin-top:14px"><div class="v2-blab">CE QU’IL TE DIT</div><div class="v2-btxt">${esc((S.mailRecu[c.src.rowId] && S.mailRecu[c.src.rowId].resume) || court(c.pourquoi, 120))}</div></div>
     <label class="ec-zone"><span class="ec-lab">Ta réponse (tu peux tout changer)</span><textarea id="rep" spellcheck="true" autocapitalize="sentences">${esc(S.repTexte)}</textarea></label>
     <button class="pl-btn bleu" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Valider le brouillon'}</button>
-    <p class="ec-note">Rien n’est envoyé : le brouillon est mis à jour dans Outlook, tu l’envoies toi-même.</p>
+    <p class="ec-note">Rien n’est envoyé : « Valider » met la réponse en brouillon dans Outlook, tu l’envoies toi-même.</p>
     ${br.lien ? `<a class="pl-lien" href="${esc(br.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
 }
 
@@ -764,10 +764,11 @@ async function validerReponse() {
   if (!t) { toast('La réponse est vide.', true); return; }
   S.envoiEnCours = true; rendu();
   try {
-    await api('/api/journal?id=' + encodeURIComponent(c.src.rowId), { method: 'PATCH', body: { brouillon: t } });
+    const d = await api('/api/journal?id=' + encodeURIComponent(c.src.rowId), { method: 'PATCH', body: { brouillon: t } });
     S.brouil[c.src.rowId].texte = t;
+    if (d && d.lien) { S.brouil[c.src.rowId].lien = d.lien; c.src.brouillon = d.lien; }
     S.repTexte = null; S.ecran = 'carte'; S.repOk = c.src.rowId;
-    toast('Brouillon à jour dans Outlook. Rien n’est envoyé.');
+    toast('Brouillon prêt dans Outlook. Rien n’est envoyé.');
   } catch (e) {
     if (e.message !== 'login') toast(e.message, true);
   } finally { S.envoiEnCours = false; rendu(); }

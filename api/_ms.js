@@ -332,12 +332,21 @@ export async function getDraftToken(refreshToken) {
 }
 export async function createDraft(accessToken, { repondreA = '', a = '', sujet = '', texte = '' }) {
   const h = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  // police de Franck dans chaque brouillon : Century Gothic 12 (son réglage Outlook ne s'applique pas aux brouillons créés ici)
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const corps = `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${esc(texte).replace(/\n/g, '<br>')}</div><br>`;
   let r;
   if (repondreA) {
-    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/createReply`, { method: 'POST', headers: h, body: JSON.stringify({ comment: texte }) });
+    r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/createReply`, { method: 'POST', headers: h, body: '{}' });
+    if (r.ok) {
+      const d = await r.json();
+      const html = String((d.body && d.body.content) || '');
+      const tout = /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (b) => b + corps) : corps + html;
+      r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${d.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body: { contentType: 'HTML', content: tout } }) });
+    }
   } else {
     const to = String(a).split(/[;,]/).map((x) => x.trim()).filter((x) => /@/.test(x)).map((address) => ({ emailAddress: { address } }));
-    r = await fetch('https://graph.microsoft.com/v1.0/me/messages', { method: 'POST', headers: h, body: JSON.stringify({ subject: sujet, body: { contentType: 'Text', content: texte }, toRecipients: to }) });
+    r = await fetch('https://graph.microsoft.com/v1.0/me/messages', { method: 'POST', headers: h, body: JSON.stringify({ subject: sujet, body: { contentType: 'HTML', content: corps }, toRecipients: to }) });
   }
   if (r.status === 401 || r.status === 403) return { reconnect: true };
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status);

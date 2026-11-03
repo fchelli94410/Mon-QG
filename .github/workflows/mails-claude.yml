@@ -1,5 +1,5 @@
 # Mails en direct : réveillé par Mon QG quand un nouveau mail demande une action.
-# Claude (abonnement Pro de Franck) prépare les réponses ; Mon QG crée les brouillons dans Outlook. Jamais d'envoi.
+# Claude (abonnement Pro de Franck) prépare les réponses, gardées dans Mon QG ; brouillon Outlook seulement quand Franck valide. Jamais d'envoi.
 name: Mails - réponses par Claude
 on:
   workflow_dispatch:
@@ -41,7 +41,10 @@ jobs:
             Style de Franck (obligatoire) : très court (1 à 3 phrases), « Bonjour, » ou « Bonjour Prénom, », direct et oral,
             tutoie les gens qu'il connaît, termine par « Sincères Salutations. » puis « Franck ». Jamais « Bien cordialement »,
             « N'hésitez pas », « Je reste à votre disposition », « J'espère que », « Par ailleurs », « Afin de », ni tiret long.
-            N'invente jamais une information que seul Franck connaît : écris [À COMPLÉTER] et pose la question.
+            RÈGLE ABSOLUE : ne prépare « reponse » que si elle est SÛRE et SIMPLE (accusé de réception, confirmation de ce que
+            le mail dit déjà, merci, info que le mail contient). Dès qu'il faut une décision ou une info que seul Franck connaît
+            (garder ou enlever, accepter ou refuser, un prix, une date, un oui ou un non sur une demande), laisse « reponse » vide
+            et écris la question courte dans « question ». Jamais de [À COMPLÉTER], jamais de décision à sa place.
             Si « action_attendue » commence par « Franck a répondu à ta question », utilise sa réponse pour écrire le mail
             et laisse « question » vide (ne repose pas la même question).
           claude_args: >-
@@ -49,7 +52,7 @@ jobs:
             --allowedTools Read
             --disallowedTools Bash,Write,Edit,WebFetch,WebSearch
             --json-schema '{"type":"object","properties":{"reponses":{"type":"array","items":{"type":"object","properties":{"rowId":{"type":"string"},"resume":{"type":"string"},"reponse":{"type":"string"},"question":{"type":"string"}},"required":["rowId","resume","reponse","question"]}}},"required":["reponses"]}'
-      - name: Envoyer les réponses à Mon QG (brouillons Outlook)
+      - name: Donner les réponses à Mon QG (gardées dans l'appli, rien dans Outlook)
         if: steps.mails.outputs.nombre != '0'
         env:
           OUT: ${{ steps.claude.outputs.structured_output }}

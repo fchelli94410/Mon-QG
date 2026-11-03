@@ -202,7 +202,7 @@ async function memoireClaude() {
 
 // Écrire : brouillon de mail (jamais envoyé) et « retenir » une chose sur Franck (sa mémoire, page Notion).
 const CLAUDE_PLUS = [
-  { name: 'brouillon_mail', description: "Prépare un brouillon dans Outlook (jamais envoyé : Franck l'envoie lui-même). Réponse à un mail : donne repondreA (id du mail trouvé avec chercher_mails) et texte. Nouveau mail : a (adresse), sujet, texte.", input_schema: { type: 'object', properties: { repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string' } }, required: ['texte'] } },
+  { name: 'brouillon_mail', description: "Prépare un brouillon dans Outlook, seulement après le « oui » de Franck sur le texte lu (jamais envoyé : Franck l'envoie lui-même). Réponse à un mail : donne repondreA (id du mail trouvé avec chercher_mails) et texte. Nouveau mail : a (adresse), sujet, texte.", input_schema: { type: 'object', properties: { repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, texte: { type: 'string' } }, required: ['texte'] } },
   { name: 'retenir', description: "Note pour toujours une chose utile apprise sur Franck (préférence, habitude, contact, décision) dans sa mémoire « Ce que Claude apprend de Franck ». Une phrase courte.", input_schema: { type: 'object', properties: { fait: { type: 'string' } }, required: ['fait'] } }
 ];
 async function retenir(fait) {

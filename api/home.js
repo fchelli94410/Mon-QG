@@ -109,8 +109,11 @@ export default async function handler(req, res) {
       const type = sel(p.Type);
       const quand = date(p.Quand);
       if (type === 'Mail' && home.mails.liste.length < 8) {
+        // « Réponse prête : … » = réponse gardée dans Mon QG (pas encore dans Outlook), ce n'est pas une question
+        const q = txt(p.Question);
+        const prete = /^Réponse prête/.test(q);
         home.mails.liste.push({
-          rowId: p.__id, de: txt(p.De), heure: hourParis(quand), sujet: txt(p.Titre), question: txt(p.Question) || null,
+          rowId: p.__id, de: txt(p.De), heure: hourParis(quand), sujet: txt(p.Titre), question: prete ? null : (q || null), prete,
           etiquettes: txt(p['Étiquettes']).split(',').map((s) => s.trim()).filter(Boolean),
           brouillon: (p.Brouillon && p.Brouillon.url) || null
         });
