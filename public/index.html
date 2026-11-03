@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon QG</title>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem("qg_theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
-<meta name="theme-color" content="#F3F2EF">
+<meta name="theme-color" content="#F6F5F1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,16 +12,11 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css?v=68">
+<link rel="stylesheet" href="/v2.css?v=12">
 </head>
 <body>
-<div id="app" aria-live="polite"></div>
-<div id="sheet-root"></div>
-<div id="toast-root" aria-live="assertive"></div>
-<script src="/vendor/dndkit.min.js?v=0.5.1-s"></script>
-<script type="module" src="/app.js?v=110"></script>
+<main id="app" aria-live="polite"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/v2.js?v=18"></script>
 </body>
 </html>

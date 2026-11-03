@@ -1387,3 +1387,6 @@ fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
 rendu();
 charger();
+
+// appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});

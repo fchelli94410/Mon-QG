@@ -1,7 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v115';
-const SHELL = ['/', '/index.html', '/app.css?v=68', '/app.js?v=110', '/voix.js?v=76', '/etire.js?v=1', '/vendor/dndkit.min.js?v=0.5.1-s', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'qg-v116';
+// V2 = page d'accueil depuis le 03/11 (l'ancien écran reste sur /ancien.html)
+const SHELL = ['/', '/index.html', '/v2.css?v=12', '/v2.js?v=18', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
