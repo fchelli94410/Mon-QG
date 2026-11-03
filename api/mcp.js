@@ -332,6 +332,25 @@ export const TOOLS = [
     }
   },
   {
+    name: 'mail_traite',
+    title: 'Mail traité',
+    description: "Passe un mail « À valider » de l'accueil Mon QG à « Traité » : il disparaît du placard et du brief. À faire TOUT DE SUITE dès que Franck a répondu, décidé, ou dit que le sujet est réglé ou qu'on n'en parle plus. Donne l'id, ou des mots de l'expéditeur ou du sujet ; sans id ni mots, renvoie la liste des mails à valider. Si plusieurs correspondent, renvoie la liste : demande alors lequel.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’expéditeur ou du sujet.' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const ds = journalDs();
+      const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
+      const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
+      let cible = [];
+      if (a.id) cible = lignes.filter((l) => cleanId(l.id) === cleanId(a.id));
+      else if (a.recherche) { const mots = norm(a.recherche).split(/\s+/).filter((w) => w.length >= 3); cible = lignes.filter((l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); }); }
+      else return { a_valider: lignes };
+      if (cible.length !== 1) return { trouve: cible.length, choix: cible.length ? cible : lignes, message: cible.length ? 'Plusieurs mails correspondent : demande lequel.' : 'Aucun mail à valider ne correspond.' };
+      await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } }));
+      return { ok: true, traite: cible[0] };
+    }
+  },
+  {
     name: 'mes_relances',
     title: 'Mes relances',
     description: "Dossiers où Franck attend une réponse (base Relances) : ceux à relancer aujourd'hui ou en retard d'abord, puis les autres en attente. Lecture seule.",
