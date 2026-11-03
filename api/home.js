@@ -3,7 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 
@@ -131,6 +131,11 @@ export default async function handler(req, res) {
       } else if (type === 'Objectif' && !home.objectif.titre) {
         home.objectif = { titre: txt(p.Titre), etape: num(p['Étape']), tour: num(p.Tour), note: txt(p['Résumé']) };
       }
+    }
+    // mails déjà répondus par Franck ailleurs (Outlook, iPhone) : retirés tout de suite, au plus 3 s d'attente
+    if (home.mails.liste.length) {
+      const faits = await Promise.race([dejaRepondus(home.mails.liste.map((m) => m.rowId)), new Promise((r) => setTimeout(() => r([]), 3000))]);
+      if (faits.length) home.mails.liste = home.mails.liste.filter((m) => !faits.includes(m.rowId));
     }
     home.relances = await relP;
     return send(res, 200, { home });

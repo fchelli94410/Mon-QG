@@ -207,6 +207,26 @@ async function refMail(rowId) {
   try { return b ? JSON.parse((b.code.rich_text || []).map((t) => t.plain_text || '').join('')) : null; } catch { return null; }
 }
 
+// ---------- À l'ouverture de l'appli : mails auxquels Franck a déjà répondu (depuis Outlook, l'iPhone…) ----------
+// Gratuit (Outlook seulement, pas de Claude). Les lignes trouvées passent en « Traité » et sortent du placard tout de suite.
+export async function dejaRepondus(rowIds) {
+  const at = await jetonServeur().catch(() => null);
+  if (!at || !rowIds.length) return [];
+  const faits = [];
+  await Promise.all(rowIds.slice(0, 10).map(async (id) => {
+    try {
+      const ref = await refMail(id);
+      if (!ref || !ref.cid || !ref.recu) return;
+      const env = await gget(at, `/me/mailFolders/sentitems/messages?$select=sentDateTime&$top=5&$filter=${encodeURIComponent(`conversationId eq '${ref.cid.replace(/'/g, "''")}'`)}`);
+      if ((env.value || []).some((x) => x.sentDateTime > ref.recu)) {
+        faits.push(id);
+        await withRetry(() => notion('pages/' + id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch(() => {});
+      }
+    } catch { /* on réessaiera à la prochaine ouverture */ }
+  }));
+  return faits;
+}
+
 // ---------- J'attends tout seul (V2, essai du 03/11) ----------
 // Mails ENVOYÉS par Franck où il demande quelque chose -> une attente (base Relances), sans rien lui demander.
 // Réponse reçue dans la même conversation -> « Répondu » + carte « Réponse reçue, à toi de jouer ».
