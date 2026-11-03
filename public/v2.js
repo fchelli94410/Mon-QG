@@ -683,7 +683,7 @@ function ecranCarte() {
     </article>
     <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
-    ${question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
+    ${(c.genre === 'retard' || c.genre === 'jour') ? '<button class="pl-btn bleu" data-act="pl:aide">Claude s’en occupe</button>' : question ? '<button class="pl-btn bleu" data-act="pl:repondre">Répondre à Claude</button>' : modif ? '<button class="pl-btn bleu" data-act="pl:ecrire">Je le règle</button>' : `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener" aria-label="Je le règle : ${esc(c.btn.toLowerCase())}">${c.genre === 'maintenant' ? esc(c.btn) : 'Je le règle'}</a>`}
     <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
 }
 
@@ -798,6 +798,50 @@ async function envoyerReponse() {
   } catch (e) {
     if (e.message !== 'login') toast(e.message, true);
   } finally { S.envoiEnCours = false; rendu(); }
+}
+
+// ---------- « Claude s'en occupe » (04/11, 0 h 05) : Claude fait tout ce qu'il peut sur la tâche avec ses outils,
+// puis dit en 2 phrases ce qui reste à Franck (une seule action) ou lui pose UNE question.
+function ecranAide() {
+  const A = S.aide || {};
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:carte" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Claude s’en occupe</span></div>
+    <div class="v2-bloc"><div class="v2-blab">LA TÂCHE</div><div class="v2-btxt">${esc(A.titre || '')}</div></div>
+    <div class="v2-bloc rep"><div class="v2-blab">${A.fini ? 'CLAUDE' : 'CLAUDE TRAVAILLE…'}</div><div class="v2-btxt">${esc(A.texte || (A.err ? 'Claude n’est pas joignable, réessaie.' : 'Je regarde ce que je peux faire.'))}</div></div>
+    ${A.fini ? `<label class="ec-zone"><span class="ec-lab">Ta réponse, si Claude te demande quelque chose</span><textarea id="aiderep" autocapitalize="sentences"></textarea></label>
+      <button class="pl-btn blanc" data-act="pl:aiderep">Répondre à Claude</button>
+      <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:carte">Retour</button><button class="pl-btn vert" data-act="pl:fait">Fait</button></div>` : ''}</div>`;
+}
+async function lancerAide(question) {
+  const A = S.aide; A.texte = ''; A.fini = false; A.err = null; rendu();
+  try {
+    const r = await fetch('/api/voix', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claude_flux', question, fil: A.fil.slice(-8) }) });
+    if (!r.ok || !r.body) throw new Error('injoignable');
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let l = '';
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      l += dec.decode(value, { stream: true });
+      let k;
+      while ((k = l.indexOf('\n')) >= 0) {
+        const x = l.slice(0, k); l = l.slice(k + 1);
+        let m; try { m = JSON.parse(x); } catch { continue; }
+        if (m.t) { A.texte += m.t; if (S.ecran === 'aide') rendu(); }
+        if (m.erreur) A.err = m.erreur;
+        if (m.fin && m.modif) charger().catch(() => {});
+      }
+    }
+  } catch (e) { A.err = e.message; }
+  A.fil.push({ role: 'user', text: question }, { role: 'assistant', text: A.texte });
+  A.fini = true; if (S.ecran === 'aide') rendu();
+}
+function demarrerAide() {
+  const c = file()[0];
+  if (!c) return;
+  S.aide = { titre: c.titre, fil: [] }; S.ecran = 'aide'; window.scrollTo(0, 0);
+  lancerAide(`Tâche de Franck à régler : « ${c.titre} »${c.src && c.src.parent ? ' (dossier ' + nomProjet(c.src.parent) + ')' : ''}.
+Fais toi-même, avec tes outils, tout ce que tu peux pour la régler (chercher l'info, préparer un brouillon de mail, mettre à jour Notion…). Rien d'envoyé, supprimé ou payé.
+Ensuite réponds en 2 phrases courtes maximum, en tutoyant : ce que tu as fait, puis la SEULE action concrète qui reste à Franck (ou une seule question si tu as besoin de lui). Pas de jargon. Si tout est réglé, coche la tâche et dis-le.`);
 }
 
 // ---------- Mails : liste « à répondre » + écran « Dicter la réponse » ----------
@@ -1394,11 +1438,11 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, dicter: ecranDicter, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
-  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'dicter', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
+  if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'dicter', 'aide', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
   else {
     h = S.ecran === 'accueil' ? `<button class="pl-retour" data-act="pl:home">${IC.ret}<span>Mon placard</span></button>` + accueil() : S.ecran === 'liste' ? liste() : S.ecran === 'mails' ? mails() : attentes();
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
@@ -1419,6 +1463,8 @@ app.addEventListener('click', (e) => {
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
     else if (arg === 'mails') { S.ecran = 'mails'; window.scrollTo(0, 0); }
+    else if (arg === 'aide') { demarrerAide(); return; }
+    else if (arg === 'aiderep') { const el = document.getElementById('aiderep'); const t = ((el && el.value) || '').trim(); if (!t) { toast('Écris ta réponse d’abord.', true); return; } lancerAide(t); return; }
     else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
     else if (arg === 'pasrep') { const id = S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; }
@@ -1437,7 +1483,7 @@ app.addEventListener('click', (e) => {
       parler((q ? q.texte : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
-    else if (arg === 'fait' || arg === 'tard') { const c = file()[0]; if (c) partir(c, arg); return; }
+    else if (arg === 'fait' || arg === 'tard') { if (S.ecran === 'aide') { S.ecran = 'carte'; rendu(); } const c = file()[0]; if (c) partir(c, arg); return; }
     else if (arg === 'annuler') { annuler(); return; }
     else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
     else if (arg === 'valider') { validerReponse(); return; }
