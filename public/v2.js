@@ -623,7 +623,7 @@ function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -641,11 +641,9 @@ function ecranPlacard() {
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard</div>${parts.length ? `<div class="pl-sous">${parts.join(' · ')}</div>` : ''}</div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
-    <button class="pl-btn blanc v2-ajout" data-act="v2:ajout">${IC.micro}<span>Ajouter</span></button>
-    <div class="pl-deux"><button class="pl-btn blanc v2-tuile" data-act="v2:attends"><span class="n">${attentesV2().length}</span><span>J’attends</span></button><button class="pl-btn blanc v2-tuile" data-act="v2:dossiers"><span class="n">${dossiersV2().moi.length}</span><span>Mes dossiers</span></button></div>
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ideesDues() ? `<button class="pl-lien" data-act="v2:idees">Revoir tes ${idees().length} idées</button>` : ''}
     <button class="pl-lien" data-act="pl:brief">Revoir le brief du matin</button>
-    <button class="pl-lien" data-act="pl:journee">Voir ma journée</button></div>`;
+    <button class="pl-lien" data-act="pl:journee">Toutes mes listes</button></div>`;
   return h;
 }
 
@@ -961,8 +959,8 @@ function ecranRange() {
 const ECRANS_BARRE = ['placard', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
-  const b = (act, ico, lab, on) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}"${on ? ' aria-current="page"' : ''}>${ico}<span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:ajout', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends')}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers')}</nav>`;
+  const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:ajout', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',

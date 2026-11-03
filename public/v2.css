@@ -272,3 +272,7 @@ body.avec-barre .pl-toast.v2-bas { bottom: calc(env(safe-area-inset-bottom) + 19
 .v2-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .v2-nav span { font-size: 21px; font-weight: 500; color: #5A5E66; text-align: center; }
 .v2-suiv svg { transform: scaleX(-1); }
+.v2-barre .ic { position: relative; display: inline-flex; }
+.v2-barre .nb { position: absolute; top: -6px; right: -14px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #3A63B8; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+body.avec-barre .pl-coach.libre { padding-bottom: 14px; border-radius: 22px; margin: 12px 8px 8px; }
+body.avec-barre .pl-centre { padding: 8px 0; }
