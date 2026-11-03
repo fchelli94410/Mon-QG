@@ -181,7 +181,7 @@ export const TOOLS = [
       type: 'object',
       required: ['titre'],
       properties: {
-        titre: { type: 'string', description: 'Ce qu’il faut faire, court.' },
+        titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de parenthèses, pas de nom de fichier ni d’outil.' },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
@@ -192,6 +192,7 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
       const input = { title: a.titre, type: a.type === 'Agenda' ? 'Agenda' : 'Tâche' };
       if (a.date) input.date = { start: parisDate(a.date) };
       if (a.domaine) input.domain = a.domaine;
@@ -223,7 +224,7 @@ export const TOOLS = [
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
-        nouveau_titre: { type: 'string' },
+        nouveau_titre: { type: 'string', maxLength: 60, description: '60 caractères maximum, mots simples, sans jargon.' },
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         domaine: { type: 'string', enum: DOMAINS }
@@ -242,6 +243,7 @@ export const TOOLS = [
       }
       const body = {};
       if (typeof a.fait === 'boolean') { body.archived = a.fait; body.faitLe = a.fait ? new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()) : null; }
+      if (a.nouveau_titre && String(a.nouveau_titre).trim().length > 60) throw new Error('Titre trop long : 60 caractères maximum, en mots simples. Réécris-le puis réessaie.');
       if (a.nouveau_titre) body.title = a.nouveau_titre;
       if (typeof a.date === 'string') body.date = a.date ? { start: parisDate(a.date) } : null;
       if (a.case) body.case = a.case;
