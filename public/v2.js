@@ -673,7 +673,7 @@ function ecranCarte() {
       <div class="v2-bloc rep"><div class="v2-blab">${question ? 'TU FAIS' : 'MA RÉPONSE'}</div><div class="v2-btxt">${esc(rep)}</div></div>
       <button class="v2-voir" data-act="v2:mailentier">Voir le mail entier</button>`;
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
+  return `<div class="pl-ecran carte-fit"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
