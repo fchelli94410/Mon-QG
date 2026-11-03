@@ -830,7 +830,7 @@ async function lancerAide(question) {
       }
     }
   } catch (e) { A.err = e.message; }
-  A.fil.push({ role: 'user', text: question }, { role: 'assistant', text: A.texte });
+  A.fil.push({ qui: 'moi', texte: question }, { qui: 'claude', texte: A.texte }); // format attendu par le serveur (qui/texte)
   A.fini = true; if (S.ecran === 'aide') rendu();
 }
 function demarrerAide() {
