@@ -53,7 +53,7 @@ export function relanceProps(row, today, next) {
 }
 
 // ---------- J'attends (V2) ----------
-const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const clip = (s, n = 1900) => String(s || '').slice(0, n);
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
@@ -73,7 +73,7 @@ export async function projetsListe() {
 export function projetDe(nom, projets) {
   const n = sansAcc(nom);
   if (!n) return null;
-  return projets.find((p) => sansAcc(p.title) === n) || projets.find((p) => { const t = sansAcc(p.title); return t.length >= 4 && (n.includes(t) || t.includes(n)); }) || null;
+  return projets.find((p) => sansAcc(p.title) === n) || null; // nom exact seulement : jamais de lien au hasard
 }
 
 // Nouvelle attente (depuis « Ajouter » ou un mail envoyé)
@@ -97,8 +97,9 @@ export async function creerRelance(a) {
 // La réponse est arrivée (bouton « Reçu » ou mail reçu) : la relance passe à « Répondu »,
 // une carte « Réponse reçue, à toi de jouer » arrive dans le placard (tâche du jour),
 // et le dossier lié repasse « En cours » (À moi). Rien n'est supprimé.
-export async function reponseRecue(row, via = 'Reçu') {
+export async function reponseRecue(row, via = 'Reçu', { sansCarte = false } = {}) {
   await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: { Statut: { select: { name: 'Répondu' } } } }));
+  if (sansCarte) { console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false }; }
   let projet = null;
   try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }
   const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();

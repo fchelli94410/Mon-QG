@@ -8,9 +8,10 @@ export const REGLES = [
   "Vérifie avant d'affirmer : Internet pour ce qui peut avoir changé, journal Mon QG pour un échange passé ; jamais « introuvable » sans avoir cherché partout.",
   "Une seule question à la fois, jamais sur ce que Franck a déjà dit.",
   "Chaque décision de Franck : noter_journal type « Décision » tout de suite, au moment où elle est prise (pas en fin de discussion).",
+  "Temps réel : dès qu'un sujet est réglé (mail envoyé, démarche faite, Franck dit que c'est fait), cocher À LA SECONDE la tâche Mon QG correspondante (modifier_tache fait=true) et passer la relance liée à « Répondu » ou « Clos ». Cocher seulement avec une preuve (mail envoyé, document, parole de Franck). Si l'écriture échoue, le dire à Franck tout de suite.",
   "Après un raté, corrige la règle existante au lieu d'en ajouter une ; en fin de sujet, une ligne Activité au journal.",
   "Plus de projets Claude : tout se fait dans des discussions normales.",
   "Explications très simples, sans jargon ; plusieurs étapes = toutes en une fois."
 ];
 
-export const RAPPEL = "Rappel des règles de Franck : réponse directe sans formule ; décision = noter_journal « Décision » tout de suite ; rien d'envoyé ni supprimé sans accord ; vérifier avant d'affirmer ; une question à la fois.";
+export const RAPPEL = "Rappel des règles de Franck : réponse directe sans formule ; sujet réglé = tâche cochée tout de suite (modifier_tache) ; décision = noter_journal « Décision » tout de suite ; rien d'envoyé ni supprimé sans accord ; vérifier avant d'affirmer ; une question à la fois.";
