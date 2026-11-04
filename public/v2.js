@@ -1826,6 +1826,8 @@ async function nouvelleVersion() {
   return true;
 }
 window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+// 04/11 : appli restée ouverte sur l'accueil -> nouvelles données toutes les 2 minutes (nouveaux mails, coach à jour), sans toucher aux autres écrans
+setInterval(() => { if (document.visibilityState === 'visible' && S.ecran === 'placard' && !document.body.classList.contains('parle')) charger(); }, 120000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { K.txt = ''; animerCoach(); if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
