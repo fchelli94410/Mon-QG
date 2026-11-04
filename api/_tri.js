@@ -19,11 +19,12 @@ const G = 'https://graph.microsoft.com/v1.0';
 // ancien préfixe d'ID de dossiers (plus utilisé)
 const P = 'AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OAAuAAAAAAAHK835-36qQ7UPuWWkz343AQCJKPLUCwo5Q6o7n5MkAfgjAA';
 
+// Règles de rangement (mails lus) : SECOURS seulement. La vraie liste est dans OneDrive « passages/mails.md » (fichier unique, 04/11), relue toutes les 10 min.
 // Règles de rangement (mails lus), dans l'ordre : la première qui correspond gagne.
 // Décision du 04/11 : 4 grands dossiers seulement (+ « Sans intérêt »). Mail sans règle = reste dans la boîte,
 // signalé « à classer » dans le résumé : Claude demande à Franck, sa réponse devient une règle ici.
 const IMMO = 'Immobilier', SOC = 'Sociétés', PRO = 'Pro et projets', PERSO = 'Perso';
-const REGLES = [
+let REGLES = [
   [['pouletimmobilier.fr', 'cabinet poulet', 'youtrust'], IMMO],
   [['etcgestion.fr', 'kolimmo.com', 'tryba', 'kereisfrance.com', 'ville-saint-maurice.fr', 'neos-immo.com', 'satisfeco'], IMMO],
   [['compagniefenetre@gmail.com', 'gedimat.fr', 'l-adb.fr', 'alain.boutry414@orange.fr'], IMMO],
@@ -41,7 +42,7 @@ const REGLES = [
   [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr', 'lcl.com', 'lcl.fr', 'amazon'], PERSO]
 ];
 // Pubs et newsletters connues : dossier « Sans intérêt » (jamais la corbeille directe).
-const POUBELLE = ['lefigaro.fr', 'people-addict.fr', 'bankin.com', 'actualitesinfo.fr', 'cheerz.com', 'groupon', 'malwarebytes.com',
+let POUBELLE = ['lefigaro.fr', 'people-addict.fr', 'bankin.com', 'actualitesinfo.fr', 'cheerz.com', 'groupon', 'malwarebytes.com',
   'destockagecroisieres.fr', 'liftfoils.com', 'temu', 'coffee-webstore.com', 'leprogrammetele.fr', 'netflix'];
 const SANS = 'Sans intérêt';
 const RANGE_MIN = 110; // rangement des mails lus : au plus toutes les 2 h (décision du 04/11)
@@ -198,9 +199,50 @@ async function deplacer(at, moves) {
   return ok;
 }
 
+// ---------- Règles des mails : fichier unique OneDrive « passages/mails.md » (décision du 04/11) ----------
+// Les sections « (lu par le code) » remplacent les listes ci-dessus ; si le fichier ne se lit pas, on garde les listes du code.
+const FICHIER_REGLES = '/me/drive/root:/05 - Projets/56.Mon QG appli/passages/mails.md:/content';
+let CONSIGNE_FICHIER = '';
+const REG = { le: 0, ok: false };
+const section = (md, titre) => { const i = md.indexOf('### ' + titre); if (i < 0) return ''; const r = md.slice(i).split('\n').slice(1); const k = r.findIndex((l) => /^#{1,3} /.test(l)); return (k < 0 ? r : r.slice(0, k)).join('\n').trim(); };
+export function lireRegles(md) {
+  const dossiers = { immobilier: 'Immobilier', 'sociétés': 'Sociétés', 'pro et projets': 'Pro et projets', perso: 'Perso' };
+  const regles = [];
+  for (const l of section(md, 'Rangement par expéditeur (lu par le code)').split('\n')) {
+    const m = l.match(/^-\s*([^:]+?)\s*:\s*(.+)$/); if (!m) continue;
+    const nom = dossiers[m[1].trim().toLowerCase()]; if (!nom) continue;
+    const morceaux = m[2].split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const exp = [];
+    for (const x of morceaux) {
+      const et = x.match(/^(.+?)\s*&\s*objet:(.+)$/);
+      if (et) regles.push([[et[1].trim()], nom, et[2].trim()]);
+      else if (x.startsWith('objet:')) regles.push([[], nom, x.slice(6).trim()]);
+      else exp.push(x);
+    }
+    if (exp.length) regles.push([exp, nom]);
+  }
+  const sans = section(md, 'Sans intérêt (lu par le code)').replace(/^-\s*/gm, '').split(/[,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return { regles, sans, consigne: section(md, 'Consigne du tri (lu par le code)') };
+}
+async function chargerRegles(rt) {
+  if (Date.now() - REG.le < 10 * 60 * 1000) return REG.ok; // relu au plus toutes les 10 minutes
+  REG.le = Date.now();
+  try {
+    const f = await jetonMail(rt, 'Files.Read.All offline_access');
+    if (!f || !f.at) throw new Error('jeton fichiers ' + ((f && f.erreur) || ''));
+    const r = await fetch(G + encodeURI(FICHIER_REGLES), { headers: { Authorization: 'Bearer ' + f.at } });
+    if (!r.ok) throw new Error('OneDrive ' + r.status);
+    const x = lireRegles(await r.text());
+    if (x.regles.length < 5 || !x.sans.length) throw new Error('fichier incomplet');
+    REGLES = x.regles; POUBELLE = x.sans; CONSIGNE_FICHIER = x.consigne;
+    REG.ok = true;
+  } catch (e) { console.warn('règles mails.md :', e.message, '(listes du code gardées)'); REG.ok = false; }
+  return REG.ok;
+}
+
 // ---------- Gemini (gratuit) : action, info ou pub ----------
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-const CONSIGNE = `Tu es l'assistante de direction de Franck Chelli (entrepreneur français : locations meublées Airbnb/Booking, immobilier locatif, sociétés FCI et Chelsy Invest, SCI, formation IA, vie perso).
+const CONSIGNE_BASE = `Tu es l'assistante de direction de Franck Chelli (entrepreneur français : locations meublées Airbnb/Booking, immobilier locatif, sociétés FCI et Chelsy Invest, SCI, formation IA, vie perso).
 Pour chaque mail reçu, décide :
 - "action" : Franck doit faire quelque chose (répondre, payer, signer, décider, rappeler, fournir un document, problème avec un voyageur ou un bien, échéance) ;
 - "info" : utile mais rien à faire (confirmation, reçu, notification, alerte de sécurité normale) ;
@@ -221,7 +263,7 @@ async function classer(mails) {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: CONSIGNE + '\n\nMails :\n' + liste }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: (CONSIGNE_FICHIER ? CONSIGNE_BASE.replace('Réponds UNIQUEMENT', 'Règles de Franck (fichier mails.md, elles passent avant tout) :\n' + CONSIGNE_FICHIER + '\nRéponds UNIQUEMENT') : CONSIGNE_BASE) + '\n\nMails :\n' + liste }] }], generationConfig: { temperature: 0, maxOutputTokens: 2000, responseMimeType: 'application/json' } })
       }), 30000);
       if (!r || !r.ok) { console.warn('tri gemini', model, r ? r.status : 'délai'); continue; }
       const d = await r.json();
@@ -397,6 +439,7 @@ export async function trierMails({ force = false, direct = false } = {}) {
   const j = await jetonMail(L.etat.rt);
   if (!j || !j.at) return fin('Raté', 'Connexion Outlook refusée (' + ((j && j.erreur) || 'réseau') + ') : reconnecte Outlook dans Réglages.');
   L.etat.rt = j.rt;
+  const regles = await chargerRegles(L.etat.rt);
 
   const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag&$orderby=receivedDateTime desc&$top=100';
   const inbox = (await gget(j.at, `/me/mailFolders/inbox/messages?${sel}`)).value || [];
@@ -491,7 +534,7 @@ export async function trierMails({ force = false, direct = false } = {}) {
   await ecrireEtat(L, L.etat);
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, !ranger ? 'rangement au passage des 2 h' : ranges ? `rangés : ${ranges}` : 'rien à ranger',
-    aClasser.length ? `à classer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
+    regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `à classer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`,
