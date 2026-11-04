@@ -135,6 +135,11 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .pl-maint { margin-top: 16px; width: 100%; border: 0; border-radius: 20px; background: #F6E3E8; color: #6E2238; text-align: left; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
 .pl-maint .e { font-size: 18px; font-weight: 600; }
 .pl-maint .t { font-size: 25px; font-weight: 600; line-height: 1.25; }
+/* rendez-vous en cours : la carte bat doucement pour qu'on voie qu'il se passe quelque chose (04/11) */
+.pl-maint.live { background: #C2255C; color: #fff; animation: rdvLive 1.6s ease-in-out infinite !important; }
+.pl-maint.live .e::before { content: '● '; animation: rdvPoint 1s steps(2) infinite !important; }
+@keyframes rdvLive { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(194, 37, 92, .45); } 50% { transform: scale(1.02); box-shadow: 0 0 0 12px rgba(194, 37, 92, 0); } }
+@keyframes rdvPoint { 50% { opacity: 0; } }
 .pl-retour { display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #3A63B8; font-size: 20px; font-weight: 600; min-height: 52px; margin: 0 0 4px; padding: 0 4px; }
 
 /* carte */

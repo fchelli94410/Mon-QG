@@ -695,8 +695,24 @@ function texteCoach() {
 
 // 04/11 : sur l'accueil, la bande du coach devient un fil d'infos qui tourne en boucle :
 // l'état du placard, le dernier passage des mails, puis chaque mail important pas traité (vrai document joint), touchable -> appli Mail
+// Rendez-vous vivants (décision du 04/11 22 h 32) : le coach prévient avant (« à préparer ? »), au moment même, puis demande après (« à noter ? »)
+const lienClaudeQ = (q) => (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(q.slice(0, 600));
+function coachRdv() {
+  const now = Date.now(), out = [];
+  for (const x of aHeureFixe().filter((y) => y.type === 'Agenda')) {
+    const d = new Date(x.date.start).getTime(); if (isNaN(d)) continue;
+    const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000;
+    const mn = Math.round((d - now) / 60000), h = fmtHeure(heureDe(x)).trim(), t = court(x.title, 60);
+    if (mn > 0 && mn <= 90) out.push({ rdv: 'avant', t: (mn >= 60 ? 'Dans 1 h' : 'Dans ' + mn + ' min') + ' : ' + t + '. Quelque chose à préparer ? Touche ici, on regarde ensemble.',
+      href: lienClaudeQ(`J'ai un rendez-vous à ${h} : « ${x.title} ». Regarde dans mes mails, mon agenda, Notion et le journal Mon QG ce qui le concerne, et dis-moi en 3 points max ce que je dois préparer ou ne pas oublier.`) });
+    else if (d <= now && fin > now) out.push({ rdv: 'pendant', t: 'C’est maintenant : ' + t + '. Bon rendez-vous !' });
+    else if (fin <= now && now - fin < 3 * 3600000 && !vus().cles.includes('apres:' + x.id)) out.push({ rdv: 'apres', t: t + ' : c’est fini. Quelque chose à noter ou à faire ? Touche ici et dis-le-moi.',
+      href: lienClaudeQ(`Je sors du rendez-vous « ${x.title} » (${h}). Voici ce qu'il faut retenir : `) });
+  }
+  return out;
+}
 function filCoach() {
-  const fil = [{ t: texteCoach() }];
+  const fil = [...coachRdv(), { t: texteCoach() }];
   const rt = (S.home && S.home.routines) || {};
   const tri = Object.keys(rt).filter((k) => /mail/i.test(k) && rt[k].resume && !rt[k].masquee).map((k) => rt[k]).sort((a, b) => String(b.dernier || '').localeCompare(String(a.dernier || '')))[0];
   if (tri) {
@@ -715,7 +731,7 @@ function coachCourant() { const f = filCoach(); return f[FIL.i % f.length] || { 
 function tournerFil() {
   clearInterval(FIL.timer);
   FIL.timer = setInterval(() => {
-    if (S.ecran !== 'placard' || (S.home && S.home.coach && S.home.coach[0]) || document.body.classList.contains('parle') || document.querySelector('.pl-coach.ecrit')) return;
+    if (S.ecran !== 'placard' || (!coachRdv().length && S.home && S.home.coach && S.home.coach[0]) || document.body.classList.contains('parle') || document.querySelector('.pl-coach.ecrit')) return;
     const f = filCoach(); if (f.length < 2) return;
     FIL.i = (FIL.i + 1) % f.length;
     const el = document.querySelector('.pl-coach .phr'); if (!el) return;
@@ -727,7 +743,7 @@ function tournerFil() {
 }
 
 function bandeCoach() {
-  const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
+  const q = S.ecran === 'placard' && !coachRdv().length && S.home && S.home.coach && S.home.coach[0]; // un rendez-vous passe avant les questions du coach
   if (S.ecran === 'placard' && !q) {
     const f = filCoach(), x = f[FIL.i % f.length] || { t: '' };
     if (!x.t) return '';
@@ -752,7 +768,7 @@ function ecranPlacard() {
   if (nt) parts.push(nt + ' tâche' + (nt > 1 ? 's' : ''));
   let h = `<div class="pl-ecran accueil-fit"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
-  if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
+  if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
   // les rendez-vous du jour comptent aussi (décision du 04/11 16 h 42) : passé = réglé, à venir = reste à faire
   const now = Date.now(), rdvs = aHeureFixe().filter((x) => x.type === 'Agenda');
@@ -1054,7 +1070,9 @@ function mailsAccueil() {
     const id = m.msgid || mr.msgid;
     const href = id && IOS ? 'message://' + encodeURIComponent(id) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
     const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
-    return `<a href="${esc(href)}"${ext} style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 16px;border:1.5px solid #CFCDC6;border-radius:16px;background:#fff;text-decoration:none;color:#23262B;font-size:19px;white-space:nowrap;overflow:hidden"><span aria-hidden="true">✉️</span><b style="font-weight:600">${esc(qui(m.de))}</b><span style="color:#5A5E66;overflow:hidden;text-overflow:ellipsis">· ${esc(objet(m.sujet))}</span></a>`;
+    // 2 choix (04/11 22 h 33) : la ligne ouvre le mail, le bouton ✦ ouvre Claude avec la demande prête (il lit le mail et prépare la suite)
+    const qc = lienClaudeQ(`Mail de ${m.de || 'quelqu’un'}, sujet « ${m.sujet || ''} »${m.heure ? ', reçu à ' + m.heure : ''}. Lis-le dans Outlook et prépare ce qu'il demande (réponse en brouillon, document à joindre…). Rien d'envoyé sans mon accord.`);
+    return `<div style="display:flex;gap:8px;margin-top:10px"><a href="${esc(href)}"${ext} style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:12px 16px;border:1.5px solid #CFCDC6;border-radius:16px;background:#fff;text-decoration:none;color:#23262B;font-size:19px;white-space:nowrap;overflow:hidden"><span aria-hidden="true">✉️</span><b style="font-weight:600">${esc(qui(m.de))}</b><span style="color:#5A5E66;overflow:hidden;text-overflow:ellipsis">· ${esc(objet(m.sujet))}</span></a><a href="${esc(qc)}" aria-label="Traiter ce mail avec Claude" style="flex:none;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:16px;background:#3A62B8;color:#fff;text-decoration:none;font-size:17px;font-weight:600">✦ Claude</a></div>`;
   }).join('');
 }
 function ecranMails() {
