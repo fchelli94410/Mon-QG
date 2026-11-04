@@ -1,6 +1,34 @@
 // « Ajouter » : Franck dit une phrase (voix ou clavier), Gemini (gratuit) propose une fiche rangée :
 // titre court, type (Tâche, Idée, Rendez-vous, J'attends), jour, heure, dossier, domaine, contact.
 // Jamais bloquant : si Gemini ne répond pas, l'appli garde sa lecture simple de la phrase.
+import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
+const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+const txtP = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
+
+// Corrections de rangement de Franck (décision du 04/11), gardées dans le Journal Mon QG (Type « Règle »).
+// Une règle porte sur un nom précis (une personne, une société, une adresse), jamais sur un métier en général.
+export async function garderCorrection({ phrase, dossier, avant }) {
+  const ph = String(phrase || '').trim().slice(0, 300), dos = String(dossier || '').trim().slice(0, 120);
+  if (!ph || !dos) return { ok: false };
+  await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: ('« ' + ph + ' » → ' + dos).slice(0, 200) } }] },
+    Type: { select: { name: 'Règle' } }, Quand: { date: { start: new Date().toISOString() } },
+    'Résumé': { rich_text: [{ text: { content: ('Correction de Franck : rangé dans « ' + dos + ' »' + (avant ? ' au lieu de « ' + String(avant).slice(0, 120) + ' »' : '') + '.').slice(0, 1900) } }] }
+  } }));
+  REGLES.at = 0;
+  return { ok: true };
+}
+const REGLES = { at: 0, liste: [] };
+async function regles() {
+  if (Date.now() - REGLES.at < 10 * 60000) return REGLES.liste;
+  try {
+    const d = await withRetry(() => notion(`data_sources/${journalDs()}/query`, 'POST', { page_size: 40, filter: { property: 'Type', select: { equals: 'Règle' } }, sorts: [{ property: 'Quand', direction: 'descending' }] }));
+    REGLES.liste = (d.results || []).map((r) => txtP(r.properties.Titre)).filter(Boolean);
+  } catch { /* pas de règle : on continue sans */ }
+  REGLES.at = Date.now();
+  return REGLES.liste;
+}
+
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 const KINDS = ['Tâche', 'Idée', 'Dossier', 'Rendez-vous', "J'attends"];
 const DOMS = ['Personnel', 'Immobilier', 'Professionnel', 'Formation'];
@@ -33,7 +61,9 @@ export async function proposer({ texte, aujourdhui, jour, dossiers }) {
   const ds = (Array.isArray(dossiers) ? dossiers : []).slice(0, 60)
     .map((d) => `- id=${String(d.id || '').slice(0, 40)} | ${String(d.title || '').slice(0, 80)}`).join('\n') || '(aucun)';
   const auj = /^\d{4}-\d{2}-\d{2}$/.test(aujourdhui) ? aujourdhui : new Date().toISOString().slice(0, 10);
-  const prompt = CONSIGNE.replace('{AUJ}', auj).replace('{JOUR}', String(jour || '').slice(0, 12)).replace('{DOSSIERS}', ds) + '\n\nPhrase : « ' + phrase + ' »';
+  const rg = await withTimeout(regles(), 1500) || [];
+  const corr = rg.length ? '\n\nCorrections déjà faites par Franck (phrase → bon dossier). Applique-les seulement quand la nouvelle phrase cite le MÊME nom précis (personne, société, adresse), jamais pour un métier en général :\n' + rg.slice(0, 30).map((x) => '- ' + x).join('\n') : '';
+  const prompt = CONSIGNE.replace('{AUJ}', auj).replace('{JOUR}', String(jour || '').slice(0, 12)).replace('{DOSSIERS}', ds) + corr + '\n\nPhrase : « ' + phrase + ' »';
   for (const model of [process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

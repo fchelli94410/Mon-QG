@@ -660,7 +660,10 @@ function ecranPlacard() {
   let h = `<div class="pl-ecran accueil-fit"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
-  h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div></div>
+  // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
+  const fj = jaugeJour().faites, tj = fj + cs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
+  h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
+    ${tj ? `<div class="pl-jauge" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${pj}%"></span></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui · " + pj + ' %' + (pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
@@ -1160,6 +1163,7 @@ function lancerProposition(texte) {
         p.jour = g.jour || (l.dit ? l.jour : null);
         p.heure = g.heure || p.heure;
         p.dossier = g.dossier || p.dossier;
+        p.dossierIA = p.dossier || null;
         p.domaine = g.domaine || null;
         p.contact = g.contact || null;
       }
@@ -1250,6 +1254,11 @@ async function rangerProposition() {
     }
     const quand = p.type === 'J’attends' || !p.jour ? '' : ' · ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure);
     const dos = p.dossier && p.type !== 'Dossier' ? ' · ' + nomProjet(p.dossier) : '';
+    // correction de rangement (décision du 04/11) : Franck a changé le dossier proposé -> gardée comme règle pour la suite
+    if (ancien && p.dossier && p.type !== 'Dossier' && (p.dossierIA || null) !== p.dossier) {
+      api('/api/items?op=correction', { method: 'POST', body: { phrase: p.phrase || titre, dossier: nomProjet(p.dossier), avant: p.dossierIA ? nomProjet(p.dossierIA) : '' } }).catch(() => {});
+      p.dossierIA = p.dossier;
+    }
     const sauve = { ...p, titre, ref, attente: false };
     clearTimeout(timers.range);
     S.range = { msg: 'Rangé : ' + NOM_RANGE[p.type].toLowerCase() + quand + dos + '. « ' + court(titre, 40) + ' »', prop: sauve };

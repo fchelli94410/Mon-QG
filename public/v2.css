@@ -323,3 +323,8 @@ body:has(.accueil-fit) .pl-coach .lab { font-size: 13px; }
 body:has(.accueil-fit) .pl-coach .phr { font-size: 16px; line-height: 1.3; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 body:has(.accueil-fit) .pl-coach .hp { width: 44px; height: 44px; }
 body:has(.accueil-fit) .pl-coach .on button { min-height: 40px; font-size: 16px; }
+
+/* jauge de la journée (accueil du placard) */
+.pl-jauge { width: 78%; max-width: 320px; height: 12px; border-radius: 6px; background: #E3EAF7; overflow: hidden; margin-top: 10px; }
+.pl-jauge span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #3A63B8, #2F9E6B); transition: width .8s ease; }
+.pl-jtxt { font-size: 15px; color: #5B6B85; margin-top: 4px; }

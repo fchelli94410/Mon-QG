@@ -5,7 +5,7 @@ import { rangerTaches } from './_ranger.js';
 import { garderConnexion } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
-import { proposer } from './_proposer.js';
+import { proposer, garderCorrection } from './_proposer.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -57,6 +57,7 @@ export default async function handler(req, res) {
       // « Ajouter » : une phrase -> une fiche proposée (rien n'est créé ici)
       const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
       if (op === 'proposer') return send(res, 200, { proposition: await proposer(body).catch(() => null) });
+      if (op === 'correction') return send(res, 200, await garderCorrection(body).catch((e) => ({ ok: false, message: e.message })));
       const input = {
         title: body.title,
         type: body.type || 'À trier',
