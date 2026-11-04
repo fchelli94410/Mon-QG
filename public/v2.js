@@ -723,8 +723,9 @@ function boutonOutlook(c) {
   if (c && c.genre === 'relance') {
     const r = chargerRappel(c.src);
     if (r.etat === 'charge') return '<span class="pl-btn bleu" style="opacity:.6">Outlook…</span>';
-    const q = (r.a ? 'to=' + encodeURIComponent(r.a) + '&' : '') + 'subject=' + encodeURIComponent(r.sujet || ('Relance : ' + c.src.dossier)) + '&body=' + encodeURIComponent(r.texte || '');
-    const h = IOS ? 'ms-outlook://compose?' + q : 'https://outlook.office.com/mail/deeplink/compose?' + q;
+    // l'appli Mail de l'iPhone (comme à l'ouverture du bouton), avec le compte par défaut fchelli@altedis.com
+    const q = 'subject=' + encodeURIComponent(r.sujet || ('Relance : ' + c.src.dossier)) + '&body=' + encodeURIComponent(r.texte || '');
+    const h = IOS ? 'mailto:' + encodeURIComponent(r.a || '') + '?' + q : 'https://outlook.office.com/mail/deeplink/compose?' + (r.a ? 'to=' + encodeURIComponent(r.a) + '&' : '') + q;
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
   }
   const href = IOS ? 'ms-outlook://' : 'https://outlook.office.com/mail/';

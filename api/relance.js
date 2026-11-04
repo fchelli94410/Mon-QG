@@ -15,9 +15,22 @@ const G = 'https://graph.microsoft.com/v1.0';
 const CID = /cid:(\S+)/;
 async function mailDOrigine(row) {
   const c = String(row.notes || '').match(CID);
-  if (!c) return null;
   const at = await jetonServeur().catch(() => null);
   if (!at) return null;
+  if (!c) {
+    // attente ajoutée à la main : on retrouve l'adresse dans les mails envoyés à ce contact
+    const mots = String(row.contact || '').replace(/["']/g, ' ').trim();
+    if (!mots) return null;
+    const r = await fetch(`${G}/me/mailFolders/sentitems/messages?$search=${encodeURIComponent('"' + mots + '"')}&$top=10&$select=subject,toRecipients,sentDateTime,bodyPreview`, { headers: { Authorization: 'Bearer ' + at } }).catch(() => null);
+    if (!r || !r.ok) return null;
+    const bas = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const cles = bas(mots).split(/\s+/).filter((w) => w.length >= 3);
+    const l = ((await r.json()).value || []).filter((m) => (m.toRecipients || []).some((t) => { const e = t.emailAddress || {}; const n = bas(e.name + ' ' + e.address); return cles.some((w) => n.includes(w)); }));
+    const m = l.sort((x, y) => String(y.sentDateTime).localeCompare(String(x.sentDateTime)))[0];
+    if (!m) return null;
+    const bon = (m.toRecipients || []).find((t) => { const e = t.emailAddress || {}; const n = bas(e.name + ' ' + e.address); return cles.some((w) => n.includes(w)); });
+    return { ...m, toRecipients: [bon], subject: m.subject };
+  }
   const f = encodeURIComponent(`conversationId eq '${c[1].replace(/'/g, "''")}'`);
   const r = await fetch(`${G}/me/mailFolders/sentitems/messages?$select=subject,toRecipients,sentDateTime,bodyPreview&$top=5&$filter=${f}`, { headers: { Authorization: 'Bearer ' + at } }).catch(() => null);
   if (!r || !r.ok) return null;
