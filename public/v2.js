@@ -539,10 +539,32 @@ function etapesBrief() {
 const JOURS_LONG = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
+// pendant que la voix parle, le haut-parleur du coach ondule (classe « parle » sur <body>)
 function parler(txt) {
-  try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.0; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { /* pas de voix */ }
+  try {
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.0;
+    const fin = () => document.body.classList.remove('parle');
+    u.onstart = () => document.body.classList.add('parle'); u.onend = fin; u.onerror = fin;
+    window.speechSynthesis.cancel(); document.body.classList.add('parle'); window.speechSynthesis.speak(u);
+  } catch { /* pas de voix */ }
 }
-function taire() { try { window.speechSynthesis.cancel(); } catch { /* rien */ } }
+function taire() { try { window.speechSynthesis.cancel(); document.body.classList.remove('parle'); } catch { /* rien */ } }
+
+// le texte du coach s'écrit lettre par lettre à chaque nouveau message (reprend où il en était si l'écran se redessine)
+const K = { txt: '', t0: 0, timer: null };
+function animerCoach() {
+  clearInterval(K.timer);
+  const el = document.querySelector('.pl-coach .phr'); if (!el) return;
+  const txt = el.textContent;
+  if (txt !== K.txt) { K.txt = txt; K.t0 = Date.now(); }
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const vit = 28; // ms par lettre
+  const pos = () => Math.floor((Date.now() - K.t0) / vit);
+  if (pos() >= txt.length) return;
+  el.setAttribute('aria-label', txt);
+  const peindre = () => { const n = pos(); if (n >= txt.length) { el.textContent = txt; el.classList.remove('tape'); clearInterval(K.timer); return; } el.textContent = txt.slice(0, n); };
+  el.classList.add('tape'); peindre(); K.timer = setInterval(peindre, vit);
+}
 
 function lancerBrief() {
   ecrireLoc('qg2_brief', auj());
@@ -1585,6 +1607,7 @@ function rendu() {
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
   }
   app.innerHTML = h;
+  animerCoach();
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
 }
 

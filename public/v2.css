@@ -337,3 +337,14 @@ body:has(.accueil-fit) .pl-coach .on button { min-height: 40px; font-size: 16px;
 .pl-rdvs .l { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
 .pl-rdvs .i { display: inline-flex; color: #C2255C; flex: none; }
 .pl-rdvs .plus { color: #8A4A62; font-size: 15px; padding-left: 28px; }
+
+/* coach vivant (04/11) : curseur pendant l'écriture, haut-parleur qui ondule quand il parle */
+.pl-coach .phr.tape::after { content: ''; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.12em; background: #3A63B8; animation: qg-curseur .8s steps(1) infinite; }
+@keyframes qg-curseur { 50% { opacity: 0; } }
+.pl-coach .hp { position: relative; }
+body.parle .pl-coach .hp { background: #3A63B8; color: #FFFFFF; animation: qg-voix .9s ease-in-out infinite; }
+body.parle .pl-coach .hp::before, body.parle .pl-coach .hp::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #3A63B8; animation: qg-onde 1.4s ease-out infinite; }
+body.parle .pl-coach .hp::after { animation-delay: .7s; }
+@keyframes qg-voix { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes qg-onde { from { transform: scale(1); opacity: .7; } to { transform: scale(1.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.parle .pl-coach .hp, body.parle .pl-coach .hp::before, body.parle .pl-coach .hp::after { animation: none; } }
