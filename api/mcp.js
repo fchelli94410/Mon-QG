@@ -9,6 +9,8 @@ import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
+import { jetonServeur } from './_tri.js';
+import { createDraft } from './_ms.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -350,6 +352,33 @@ export const TOOLS = [
       if (cible.length !== 1) return { trouve: cible.length, choix: cible.length ? cible : lignes, message: cible.length ? 'Plusieurs mails correspondent : demande lequel.' : 'Aucun mail à valider ne correspond.' };
       await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } }));
       return { ok: true, traite: cible[0] };
+    }
+  },
+  {
+    name: 'brouillon_mail',
+    title: 'Brouillon de mail',
+    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Seulement après que Franck a validé le texte. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel.",
+    inputSchema: { type: 'object', properties: { texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' } }, required: ['texte'] },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur();
+      if (!at) return { erreur: "Outlook non connecté côté serveur : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
+      let id = a.repondreA || '';
+      if (!id && a.recherche) {
+        const q = encodeURIComponent('"' + String(a.recherche).replace(/"/g, ' ') + '"');
+        const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=5&$select=id,subject,from,receivedDateTime`, { headers: { Authorization: 'Bearer ' + at } });
+        if (!r.ok) return { erreur: 'Recherche Outlook impossible (' + r.status + ').' };
+        const l = ((await r.json()).value || []).filter((m) => !/^(re|tr|fw)?\s*:?\s*\[?brouillon/i.test(m.subject || '')).sort((x, y) => String(y.receivedDateTime).localeCompare(String(x.receivedDateTime)));
+        if (!l.length) return { trouve: 0, message: 'Aucun mail ne correspond : demande des mots plus précis à Franck.' };
+        const choix = l.map((m) => ({ id: m.id, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), sujet: m.subject, recu: m.receivedDateTime }));
+        const sujets = new Set(l.map((m) => String(m.subject || '').replace(/^((re|tr|fw|fwd)\s*:\s*)+/i, '').trim().toLowerCase()));
+        if (sujets.size > 1) return { trouve: l.length, choix, message: 'Plusieurs conversations correspondent : demande laquelle, puis rappelle avec repondreA.' };
+        id = l[0].id;
+      }
+      if (!id && !a.a) return { erreur: 'Donne recherche ou repondreA (réponse), ou a + sujet (nouveau mail).' };
+      const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte });
+      if (r.reconnect) return { erreur: "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
+      return { ...r, police: 'Century Gothic 12', envoye: false };
     }
   },
   {
