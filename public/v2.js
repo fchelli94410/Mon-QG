@@ -412,6 +412,14 @@ function carteTache(x, genre) {
   const j = jourDe(x);
   const dossier = x.parent ? nomProjet(x.parent) : '';
   const c = { cle: 't:' + x.id, genre, src: x, titre: x.title, ouvrir: x.url || notionUrl(x.id), btn: 'Ouvrir la fiche' };
+  if (genre === 'traine') {
+    const n = joursDepuis(j);
+    c.etiquette = 'Ça traîne'; c.coul = '#B42318';
+    c.pourquoi = 'Prévu ' + libJour(j).toLowerCase() + ', repoussé depuis ' + n + ' jours.';
+    c.pret = 'Vraie date, ou abandon ?';
+    c.coach = 'Trois jours que ça repasse. Choisis une vraie date, ou abandonne-la : rien n’est supprimé.';
+    return c;
+  }
   if (genre === 'retard') {
     const n = joursDepuis(j);
     c.etiquette = 'En retard'; c.coul = '#B42318';
@@ -432,7 +440,7 @@ function placard(tard = false) {
   const garde = tard ? (c) => !!r[c.cle] : (c) => !retires.has(c.cle) && !r[c.cle];
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const enRetard = (x) => jourDe(x) < a || (heureDe(x) && heureDe(x) < maint && (now - new Date(x.date.start)) > 30 * 60000);
-  const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'retard'));
+  const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, joursDepuis(jourDe(x)) >= 3 ? 'traine' : 'retard'));
   const jour = ts.filter((x) => !enRetard(x) && !heureDe(x)).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'jour'));
   const ml = ((S.home && S.home.mails && S.home.mails.liste) || []).map((m) => { if (m.question && /^Franck a répondu/.test(m.question)) { m.enPrepa = true; m.question = null; } return m; }).map((m) => ({
     cle: 'm:' + m.rowId, genre: 'mail', src: m, etiquette: 'Mail', coul: '#9A3412',
@@ -458,7 +466,13 @@ function placard(tard = false) {
     coach: 'Glisse à droite quand c’est lancé : le dossier passe dans « À moi ».'
   }));
   // les mails se traitent dans l'appli Mail de l'iPhone (décision du 03/11, 23 h 55) : plus de carte Mail dans le placard
-  return [...retard, ...rl, ...jour, ...lan].filter(garde);
+  const ss = sansSuite().map((p) => ({
+    cle: 's:' + p.id, genre: 'sanssuite', src: p, etiquette: 'Sans suite', coul: '#8A5A00', titre: p.title,
+    pourquoi: 'Plus aucune tâche ni attente dans ce dossier.', pret: 'Quelle est la prochaine étape ?',
+    btn: 'Ouvrir la fiche', ouvrir: p.url || notionUrl(p.id),
+    coach: 'Un dossier sans prochaine étape, c’est un dossier qui dort. Donne-lui une suite, ou déclare-le fini.'
+  }));
+  return [...retard, ...rl, ...jour, ...lan, ...ss].filter(garde);
 }
 
 // Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
@@ -550,7 +564,7 @@ function partir(c, sens) {
   clearTimeout(P.timer);
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
   const msg = sens === 'fait'
-    ? (c.genre === 'relance' ? 'Réglé, sorti de tes attentes.' : c.genre === 'maintenant' ? 'Vu.' : 'Sorti du placard.')
+    ? (c.genre === 'relance' ? 'Réglé, sorti de tes attentes.' : c.genre === 'maintenant' ? 'Vu.' : c.genre === 'sanssuite' ? 'Dossier fini. Bravo !' : 'Sorti du placard.')
     : (c.genre === 'maintenant' ? 'Vu.' : 'Remis à demain matin.');
   const commit = () => { P.toast = null; enregistrer(c, sens); };
   P.toast = { msg, cle: c.cle, commit };
@@ -576,7 +590,13 @@ function enregistrer(c, sens) {
     setTimeout(() => retires.delete(c.cle), 8000);
     return;
   }
-  if (c.genre === 'retard' || c.genre === 'jour') {
+  if (c.genre === 'sanssuite') {
+    if (sens === 'fait') modifier(c.src.id, { archived: true }, 'Dossier fini.');
+    else { const r = reportes(); r[c.cle] = demain; ecrireLoc('qg2_reporte', r); }
+    setTimeout(() => retires.delete(c.cle), 8000);
+    return;
+  }
+  if (c.genre === 'retard' || c.genre === 'jour' || c.genre === 'traine') {
     const x = c.src;
     if (sens === 'fait') modifier(x.id, { archived: true, faitLe: auj() });
     else modifier(x.id, { date: { start: demain + ((x.date && x.date.start) || '').slice(10) } });
@@ -1036,6 +1056,13 @@ async function recu(id) {
 }
 
 /* ---------- Mes dossiers : À moi / En attente ---------- */
+// Dossier lancé sans aucune tâche ouverte ni attente : « sans suite » (décision du 04/11 : il y a toujours une prochaine étape)
+function sansSuite() {
+  const ts = taches(), att = attentesV2();
+  return projets().filter((p) => (p.projState === 'En cours' || p.projState === 'En attente')
+    && !ts.some((x) => x.parent === p.id && ouvert(x))
+    && !att.some((w) => { const q = projetDeNom(w.projet); return q && q.id === p.id; }));
+}
 function dossiersV2() {
   const ts = taches(), att = attentesV2();
   const moi = [], attente = [];
@@ -1051,9 +1078,9 @@ function dossiersV2() {
       const w = qui[0], n = w.envoye_le ? joursDepuis(w.envoye_le) : null;
       d.why = 'Attend ' + (w.contact || 'une réponse') + (n !== null ? ' depuis ' + n + ' jour' + (n > 1 ? 's' : '') : '');
       attente.push(d);
-    } else if (p.projState === 'En attente') { d.why = 'En attente'; attente.push(d); }
+    } else if (p.projState === 'En attente') { d.why = 'Sans suite : quelle prochaine étape ?'; moi.push(d); }
     else if (!p.projState || p.projState === 'À lancer') { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; attente.push(d); }
-    else moi.push(d);
+    else { d.next = 'Sans suite : quelle prochaine étape ?'; moi.push(d); }
   }
   moi.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || b.pc - a.pc || a.p.title.localeCompare(b.p.title, 'fr'));
   attente.sort((a, b) => a.p.title.localeCompare(b.p.title, 'fr'));
