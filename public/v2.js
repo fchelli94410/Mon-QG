@@ -555,15 +555,17 @@ const K = { txt: '', t0: 0, timer: null };
 function animerCoach() {
   clearInterval(K.timer);
   const el = document.querySelector('.pl-coach .phr'); if (!el) return;
-  const txt = el.textContent;
-  if (txt !== K.txt) { K.txt = txt; K.t0 = Date.now(); }
-  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const vit = 28; // ms par lettre
-  const pos = () => Math.floor((Date.now() - K.t0) / vit);
+  const txt = el.textContent, sec = el.closest('.pl-coach');
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { K.txt = txt; return; }
+  const neuf = txt !== K.txt;
+  if (neuf) { K.txt = txt; K.t0 = Date.now() + 500; } // une demi-seconde d'arrivée, puis il écrit
+  const vit = 50; // ms par lettre : environ 4 s pour une phrase
+  const pos = () => Math.max(0, Math.floor((Date.now() - K.t0) / vit));
   if (pos() >= txt.length) return;
+  if (neuf || Date.now() - K.t0 < 0) sec.classList.add('arrive');
   el.setAttribute('aria-label', txt);
-  const peindre = () => { const n = pos(); if (n >= txt.length) { el.textContent = txt; el.classList.remove('tape'); clearInterval(K.timer); return; } el.textContent = txt.slice(0, n); };
-  el.classList.add('tape'); peindre(); K.timer = setInterval(peindre, vit);
+  const peindre = () => { const n = pos(); if (n >= txt.length) { el.textContent = txt; el.classList.remove('tape'); sec.classList.remove('ecrit'); clearInterval(K.timer); return; } el.textContent = txt.slice(0, n); };
+  el.classList.add('tape'); sec.classList.add('ecrit'); peindre(); K.timer = setInterval(peindre, vit);
 }
 
 function lancerBrief() {
@@ -680,7 +682,7 @@ function bandeCoach() {
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
   const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
-  return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><div class="txt"><div class="lab">LE COACH</div><div class="phr">${esc(t)}</div>
+  return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab">LE COACH<span class="pts"><i></i><i></i><i></i></span></div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
@@ -1769,7 +1771,7 @@ async function nouvelleVersion() {
   return true;
 }
 window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { K.txt = ''; animerCoach(); if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
