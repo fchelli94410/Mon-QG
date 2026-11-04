@@ -26,6 +26,8 @@ const items = [
   { id: 't2', title: 'Tâche en retard', type: 'Tâche', date: { start: hier }, case: 2 },
   { id: 't3', title: 'Tâche à heure fixe', type: 'Tâche', date: { start: dans(2) } },
   { id: 't4', title: 'Tâche sans date', type: 'Tâche', date: null },
+  { id: 'h1', title: 'Anglais 15 min', type: 'Habitude', frequence: 'Chaque jour', date: null },
+  { id: 'h2', title: 'Sport', type: 'Habitude', frequence: 'Chaque jour', faitLe: jour, date: null },
   { id: 'a1', title: 'Rendez-vous test', type: 'Agenda', date: { start: dans(3), end: dans(4) } },
   { id: 'a2', title: 'Rendez-vous test', type: 'Agenda', date: { start: dans(3), end: dans(4) } },
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
@@ -59,6 +61,10 @@ await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAl
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 await verifier('accueil (fil du coach)', "!!document.querySelector('.pl-coach .fil')");
 await pg.screenshot({ path: 'tests/capture-accueil.png' });
+await clic('v2:journee');
+await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");
+await pg.screenshot({ path: 'tests/capture-journee.png' });
+await clic('pl:home');
 for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home', 'pl:go']) {
   await clic(act);
   await verifier(act, "document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50");

@@ -757,7 +757,8 @@ function ecranPlacard() {
   // les rendez-vous du jour comptent aussi (décision du 04/11 16 h 42) : passé = réglé, à venir = reste à faire
   const now = Date.now(), rdvs = aHeureFixe().filter((x) => x.type === 'Agenda');
   const rdvFaits = rdvs.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
-  const fj = jaugeJour().faites + rdvFaits, tj = jaugeJour().faites + cs.length + rdvs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
+  const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length; // les habitudes du jour comptent aussi (04/11 16 h 43)
+  const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvs.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
     ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
     ${rdvAccueil()}
@@ -1122,6 +1123,16 @@ function ecranBrief() {
 }
 
 // « Ta journée » : aujourd'hui, ou un autre jour en glissant (gauche = jour suivant, droite = jour d'avant)
+// Habitudes du jour (décision du 04/11 16 h 47) : seulement dans Journée, jamais dans le Placard ; elles comptent dans la jauge
+const JOURS_COURTS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+function lundiDe(iso) { const d = new Date(iso + 'T12:00:00'); return plusJours(iso, -((d.getDay() + 6) % 7)); }
+function habFaite(x) { return !!x.faitLe && (x.frequence === 'Chaque semaine' ? x.faitLe >= lundiDe(auj()) : x.faitLe === auj()); }
+function habitudesDuJour() {
+  const j = JOURS_COURTS[new Date(auj() + 'T12:00:00').getDay()];
+  return S.items.filter((x) => x.type === 'Habitude' && !x.archived && (!(x.jours && x.jours.length) || x.jours.includes(j)))
+    .filter((x) => x.frequence !== 'Chaque semaine' || !x.faitLe || x.faitLe === auj() || x.faitLe < lundiDe(auj()))
+    .sort((p, q) => (heureDe(p) || '99').localeCompare(heureDe(q) || '99') || (p.title || '').localeCompare(q.title || '', 'fr'));
+}
 function ecranRecap() {
   const dec = S.jourVu || 0;
   const iso = plusJours(auj(), dec);
@@ -1133,6 +1144,8 @@ function ecranRecap() {
     const cs = placard();
     const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
     h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
+    const hb = habitudesDuJour();
+    if (hb.length) h += '<div class="rc-lab bleu">HABITUDES</div>' + hb.map((x) => { const f = habFaite(x); return `<button class="rc-l" data-act="v2:hab:${esc(x.id)}" aria-pressed="${f}" style="display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding-left:0"><span style="flex:none;width:26px;height:26px;border-radius:50%;border:2px solid ${f ? '#2FA36B' : '#CFCDC6'};background:${f ? '#2FA36B' : '#fff'};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">${f ? '✓' : ''}</span><span${f ? ' style="color:#8A8E96;text-decoration:line-through"' : ''}>${esc(court(x.title, 38))}</span></button>`; }).join('');
     if (cs.length) {
       h += '<div class="rc-lab bleu">LES 3 IMPORTANTES</div>' + cs.slice(0, 3).map((c, i) => `<div class="rc-l">${i + 1}. ${esc(court(c.titre, 40))}</div>`).join('');
       if (cs.length > 3) h += `<div class="rc-et">Et ${cs.length - 3} petite${cs.length - 3 > 1 ? 's choses' : ' chose'} dans ton placard.</div>`;
@@ -1601,6 +1614,7 @@ function clicV2(arg) {
   else if (k === 't') { trier(v); return; }
   else if (k === 'mailentier') { S.ecran = 'mailentier'; window.scrollTo(0, 0); }
   else if (k === 'journee') { S.jourVu = 0; S.ecran = 'recap'; window.scrollTo(0, 0); }
+  else if (k === 'hab') { const x = S.items.find((y) => y.id === v); if (x) { const on = habFaite(x); modifier(x.id, { faitLe: on ? null : auj() }, on ? '' : 'Habitude faite.'); } return; }
   else if (k === 'jour') { S.jourVu = v === '0' ? 0 : (S.jourVu || 0) + Number(v); window.scrollTo(0, 0); }
   else if (k === 'idees') { ecrireLoc('qg2_idees', { fait: auj() }); S.revue = idees().map((x) => x.id); S.ecran = 'idee'; window.scrollTo(0, 0); }
   else if (k === 'ideesplus') { ecrireLoc('qg2_idees', { ...ideesEtat(), revient: Date.now() + 3 * 86400000 }); toast('D’accord, je te le repropose dans 3 jours.'); S.ecran = 'placard'; }
