@@ -738,7 +738,7 @@ function boutonOutlook(c) {
     const h = IOS ? 'mailto:' + encodeURIComponent(r.a || '') + '?' + q : 'https://outlook.office.com/mail/deeplink/compose?' + (r.a ? 'to=' + encodeURIComponent(r.a) + '&' : '') + q;
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
   }
-  const href = IOS ? 'ms-outlook://' : 'https://outlook.office.com/mail/';
+  const href = IOS ? 'message://' : 'https://outlook.office.com/mail/';
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
 }
 function boutonClaude(c) {
@@ -772,7 +772,7 @@ function ecranMailEntier() {
     <div class="v2-sujet" style="margin-top:14px">Sujet : ${esc(c.pourquoi)}</div>
     <div class="v2-mail">${mr.texte ? esc(mr.texte) : mr.etat === 'charge' ? 'Je charge le mail…' : 'Mail introuvable ici. Ouvre-le dans Outlook.'}</div>
     <div class="pl-pousse"></div>
-    ${mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('ms-outlook://')}">Ouvrir dans Outlook</a>` : mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    ${mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
     <button class="pl-lien" data-act="pl:carte">Revenir à la carte</button></div>`;
 }
 
@@ -922,7 +922,7 @@ function ecranMails() {
   const qui = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return nomCourt(m && !/\s/.test(t) ? m[1] : t); };
   for (const m of ms) {
     const mr = chargerMailRecu(m);
-    const lien = mr.msgid && IOS ? 'ms-outlook://' : '';
+    const lien = mr.msgid && IOS ? 'message://' + encodeURIComponent(mr.msgid) : '';
     h += `<div class="pl-carte" style="margin-top:10px;padding:12px 14px;display:flex;align-items:center;gap:10px">
       ${lien ? `<a href="${esc(lien)}" style="flex:1;min-width:0;text-decoration:none;color:inherit">` : `<button data-act="pl:dicter:${esc(m.rowId)}" style="flex:1;min-width:0;text-align:left;border:0;background:none;font-family:inherit;color:inherit;padding:0">`}
         <div style="font-size:19px;font-weight:600">${esc(qui(m.de))}</div><div style="font-size:17px;color:#4A4E56;margin-top:2px">${esc(objet(m.sujet))}</div>
@@ -936,7 +936,7 @@ function ecranDicter() {
   const m = mailsAR().find((x) => x.rowId === S.dicteId);
   if (!m) { S.ecran = 'mails'; return ecranMails(); }
   const mr = chargerMailRecu(m);
-  const ouvrir = mr.msgid && IOS ? `<a class="pl-btn bleu" style="margin-top:12px" href="${esc('ms-outlook://')}">Ouvrir dans Outlook</a>` : '';
+  const ouvrir = mr.msgid && IOS ? `<a class="pl-btn bleu" style="margin-top:12px" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : '';
   return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:mails" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(nomCourt(m.de))}</span></div>
     <div class="v2-bloc"><div class="v2-blab">IL VEUT</div><div class="v2-btxt">${esc(mr.resume || (mr.etat === 'charge' ? 'Je lis le mail…' : court(m.sujet || '', 120)))}</div></div>
     ${ouvrir || `<p class="ec-note">Ouvre l'appli Mail pour répondre.</p>`}
@@ -1703,12 +1703,12 @@ charger();
 // appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-// iPhone / iPad : les liens Outlook web ouvrent l'appli Outlook de l'iPhone (décision du 04/11, remplace celle du 03/11 sur Mail).
-// Un mail s'ouvre dans l'appli Outlook (ms-outlook://) ; le calendrier dans Calendrier.
+// iPhone / iPad : les liens Outlook web ouvrent l'appli Mail de l'iPhone (décision du 04/11 8 h 50, retour à celle du 03/11).
+// Un mail s'ouvre dans l'appli Mail (message://) ; le calendrier dans Calendrier.
 const OUTLOOK_WEB = /^https:\/\/(outlook\.(office365|office|live)\.com|outlook\.cloud\.microsoft)\//i;
 document.addEventListener('click', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!IOS || !a || !OUTLOOK_WEB.test(a.href)) return;
   e.preventDefault();
-  window.location.href = /calendar/i.test(a.href) ? 'calshow://' : 'ms-outlook://';
+  window.location.href = /calendar/i.test(a.href) ? 'calshow://' : 'message://';
 }, true);
