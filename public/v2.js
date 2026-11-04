@@ -644,7 +644,7 @@ function ecranPlacard() {
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
-    <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${ideesDues() ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button><button data-act="pl:maj">↻ Actualiser</button></div></div>`;
+    <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${ideesDues() ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
 }
 
@@ -1499,8 +1499,6 @@ app.addEventListener('click', (e) => {
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
-    else if (arg === 'maj') { // bouton « Actualiser » : vide la mémoire de l'iPhone et recharge la dernière version
-      (async () => { try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.update().catch(() => {}))); } catch { /* rien */ } location.reload(); })(); return; }
     else if (arg === 'mails') { S.ecran = 'mails'; window.scrollTo(0, 0); }
     else if (arg === 'aide') { demarrerAide(); return; }
     else if (arg === 'aiderep') { const el = document.getElementById('aiderep'); const t = ((el && el.value) || '').trim(); if (!t) { toast('Écris ta réponse d’abord.', true); return; } lancerAide(t); return; }
@@ -1628,7 +1626,22 @@ app.addEventListener('keydown', (e) => {
 // retour dans l'appli (ex. après avoir répondu dans Mail) : on recharge tout de suite, puis à 5, 15 et 30 s
 // (le temps que le mail envoyé arrive sur le serveur) -> le mail répondu disparaît tout seul
 let reCharge = null;
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
+// nouvelle version en ligne (décision du 04/11 : plus de bouton « Actualiser ») : au retour dans l'appli,
+// si le code a changé sur le serveur, l'appli se recharge toute seule avec la dernière version
+let versionVue = null;
+async function versionServeur() {
+  try { const r = await fetch('/v2.js', { method: 'HEAD', cache: 'no-store' }); return r.headers.get('etag') || r.headers.get('last-modified') || null; } catch { return null; }
+}
+versionServeur().then((v) => { versionVue = v; });
+async function nouvelleVersion() {
+  const v = await versionServeur();
+  if (!v || !versionVue || v === versionVue || P.drag) return false;
+  try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch { /* rien */ }
+  location.reload();
+  return true;
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
