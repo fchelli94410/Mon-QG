@@ -493,7 +493,16 @@ function cartesMaintenant() {
   });
 }
 
-const file = () => [...cartesMaintenant(), ...placard()];
+// carte « en cours » (décision du 04/11) : partie vers Outlook ou Claude, elle revient en premier au retour dans l'appli
+const focusCle = () => { const f = lireLoc('qg2_focus', null); return f && f.cle && Date.now() - f.t < 3 * 3600 * 1000 ? f.cle : null; };
+function retenirCarte(cle) { ecrireLoc('qg2_focus', { cle, t: Date.now() }); }
+const file = () => {
+  const l = [...cartesMaintenant(), ...placard()], f = focusCle();
+  const i = f ? l.findIndex((c) => c.cle === f) : -1;
+  if (i > 0) l.unshift(l.splice(i, 1)[0]);
+  return l;
+};
+(() => { const c = new URLSearchParams(location.search).get('carte'); if (c) { retenirCarte(c); S.ecran = 'carte'; history.replaceState(null, '', location.pathname); } })();
 
 // Estimation de l'heure où le placard sera vide (règle simple : mail 5 min, relance 3 min, tâche 15 min, vite fait 5 min)
 function heureVide(cartes) {
@@ -561,6 +570,7 @@ function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.jourVu 
 /* ---------- actions du placard (4 s pour annuler) ---------- */
 function partir(c, sens) {
   retires.add(c.cle);
+  if (focusCle() === c.cle) ecrireLoc('qg2_focus', null);
   clearTimeout(P.timer);
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
   const msg = sens === 'fait'
@@ -734,11 +744,11 @@ function boutonOutlook(c) {
 function boutonClaude(c) {
   if (c && c.genre === 'relance') {
     const x = c.src;
-    const demande = `Prépare une relance${x.contact ? ' à ' + x.contact : ''} pour : ${x.dossier}${x.nombre_relances ? ' (déjà relancé ' + x.nombre_relances + ' fois)' : ''}. Propose-moi d'abord le texte ici, dans mon style ; quand je dis ok, range-le en brouillon Outlook avec brouillon_mail (dans la même conversation si tu la trouves). N'envoie rien.`;
+    const demande = `Prépare une relance${x.contact ? ' à ' + x.contact : ''} pour : ${x.dossier}${x.nombre_relances ? ' (déjà relancé ' + x.nombre_relances + ' fois)' : ''}. Propose-moi d'abord le texte ici, dans mon style ; quand je dis ok, range-le en brouillon Outlook avec brouillon_mail (dans la même conversation si tu la trouves). N'envoie rien. Termine toujours par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)}`;
     const h = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(demande.slice(0, 600));
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
   }
-  const q = encodeURIComponent(String((c && (c.titre + (c.pourquoi ? ' : ' + c.pourquoi : ''))) || '').slice(0, 300));
+  const q = encodeURIComponent((String((c && (c.titre + (c.pourquoi ? ' : ' + c.pourquoi : ''))) || '').slice(0, 300)) + (c ? `\n\n(Termine ta réponse par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)})` : ''));
   const href = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + (q ? '?q=' + q : '');
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
 }
@@ -1652,6 +1662,11 @@ app.addEventListener('input', (e) => {
 app.addEventListener('change', (e) => {
   if (e.target.id === 'prop-dossier' && S.prop) { S.prop.dossier = e.target.value || null; S.prop.touche = true; }
 });
+app.addEventListener('click', (e) => {
+  const a = e.target.closest('a.pl-btn');
+  if (!a || S.ecran !== 'carte') return;
+  const c = file()[0]; if (c) retenirCarte(c.cle);
+}, true);
 app.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'ajtexte' && !e.shiftKey) { e.preventDefault(); lancerProposition(e.target.value); return; }
@@ -1678,7 +1693,7 @@ async function nouvelleVersion() {
   return true;
 }
 window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
