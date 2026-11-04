@@ -31,7 +31,7 @@ const items = [
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
   { id: 'h1', title: 'Habitude test', type: 'Habitude', frequence: 'Chaque jour', date: { start: jour } }
 ];
-const home = { mails: { liste: [] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
+const home = { mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});

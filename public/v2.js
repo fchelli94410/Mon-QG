@@ -759,7 +759,7 @@ function ecranPlacard() {
     ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
     ${rdvAccueil()}
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
-    ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
+    ${mailsAccueil()}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
     <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
@@ -885,7 +885,7 @@ function chargerMailRecu(m) {
   if (!S.mailRecu[k]) {
     S.mailRecu[k] = { etat: 'charge' };
     api('/api/journal?id=' + encodeURIComponent(k) + '&op=mail')
-      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire', 'mails', 'dicter'].includes(S.ecran)) rendu(); })
+      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire', 'mails', 'dicter', 'placard', 'vide'].includes(S.ecran)) rendu(); })
       .catch(() => { S.mailRecu[k] = { etat: 'non' }; if (S.ecran === 'carte') rendu(); });
   }
   return S.mailRecu[k];
@@ -1039,6 +1039,19 @@ Ensuite réponds en 2 phrases courtes maximum, en tutoyant : ce que tu as fait, 
 // ---------- Mails : liste « à répondre » + écran « Dicter la réponse » ----------
 const mailsAR = () => ((S.home && S.home.mails && S.home.mails.liste) || []).filter((m) => m && m.rowId);
 const nomCourt = (t) => court(String(t || 'Mail').replace(/^.*\bpour\s+/i, ''), 32);
+// Accueil (décision du 04/11 16 h 39) : une ligne simple par mail « Qui · sujet », un appui ouvre directement le mail sur l'iPhone, aucune page derrière
+function mailsAccueil() {
+  const ms = mailsAR().slice(0, 3);
+  if (!ms.length) return '';
+  const objet = (t) => court(String(t || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[*]+/g, '').replace(/^vous avez reçu une? /i, '').trim(), 30);
+  const qui = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return court(String(m && !/\s/.test(t) ? m[1] : t).replace(/^.*\bpour\s+/i, ''), 22); };
+  return ms.map((m) => {
+    const mr = chargerMailRecu(m);
+    const href = mr.msgid && IOS ? 'message://' + encodeURIComponent(mr.msgid) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
+    const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
+    return `<a href="${esc(href)}"${ext} style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 16px;border:1.5px solid #CFCDC6;border-radius:16px;background:#fff;text-decoration:none;color:#23262B;font-size:19px;white-space:nowrap;overflow:hidden"><span aria-hidden="true">✉️</span><b style="font-weight:600">${esc(qui(m.de))}</b><span style="color:#5A5E66;overflow:hidden;text-overflow:ellipsis">· ${esc(objet(m.sujet))}</span></a>`;
+  }).join('');
+}
 function ecranMails() {
   const ms = mailsAR();
   let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Mails à répondre : ${ms.length}</span></div>`;
