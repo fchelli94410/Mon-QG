@@ -754,7 +754,10 @@ function ecranPlacard() {
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   if (mt.length) h += `<button class="pl-maint" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
-  const fj = jaugeJour().faites, tj = fj + cs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
+  // les rendez-vous du jour comptent aussi (décision du 04/11 16 h 42) : passé = réglé, à venir = reste à faire
+  const now = Date.now(), rdvs = aHeureFixe().filter((x) => x.type === 'Agenda');
+  const rdvFaits = rdvs.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
+  const fj = jaugeJour().faites + rdvFaits, tj = jaugeJour().faites + cs.length + rdvs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
     ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
     ${rdvAccueil()}
