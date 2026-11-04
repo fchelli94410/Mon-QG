@@ -347,7 +347,6 @@ body.parle .pl-coach .hp::before, body.parle .pl-coach .hp::after { content: '';
 body.parle .pl-coach .hp::after { animation-delay: .7s; }
 @keyframes qg-voix { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes qg-onde { from { transform: scale(1); opacity: .7; } to { transform: scale(1.8); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { body.parle .pl-coach .hp, body.parle .pl-coach .hp::before, body.parle .pl-coach .hp::after { animation: none; } }
 
 /* coach bien visible (04/11) : avatar qui « parle », trois points, arrivée qui rebondit */
 .pl-coach .av { width: 50px; height: 50px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #3A63B8, #2FA36B); color: #fff; box-shadow: 0 4px 12px rgba(58,99,184,.35); }

@@ -556,7 +556,6 @@ function animerCoach() {
   clearInterval(K.timer);
   const el = document.querySelector('.pl-coach .phr'); if (!el) return;
   const txt = el.textContent, sec = el.closest('.pl-coach');
-  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { K.txt = txt; return; }
   const neuf = txt !== K.txt;
   if (neuf) { K.txt = txt; K.t0 = Date.now() + 500; } // une demi-seconde d'arrivée, puis il écrit
   const vit = 50; // ms par lettre : environ 4 s pour une phrase
@@ -720,7 +719,6 @@ function rdvAccueil() {
 /* ---------- petites fêtes : gros confettis pour les vraies victoires, étincelle pour une idée qui avance ---------- */
 function fete(gros) {
   try {
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (navigator.vibrate) navigator.vibrate(gros ? [40, 60, 40] : 25);
     const cv = document.createElement('canvas'), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = H * dpr;
