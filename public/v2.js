@@ -581,6 +581,7 @@ function partir(c, sens) {
   P.timer = setTimeout(() => { const t = P.toast; if (t && t.cle === c.cle) { commit(); rendu(); } }, 4000);
   S.ecran = file().length ? 'carte' : 'vide';
   rendu();
+  if (sens === 'fait' && (c.genre === 'sanssuite' || !placard().length)) fete(true);
   if (son() && S.ecran === 'carte') { const n = file()[0]; if (n) parler(n.titre + '. ' + n.pourquoi); }
 }
 function annuler() {
@@ -673,12 +674,56 @@ function ecranPlacard() {
   // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
   const fj = jaugeJour().faites, tj = fj + cs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
-    ${tj ? `<div class="pl-jauge" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${pj}%"></span></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui · " + pj + ' %' + (pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
+    ${tj ? `<div class="pl-jauge" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${pj}%"></span></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui · " + pj + ' %' + (pj >= 100 ? ' · journée bouclée' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
+    ${rdvAccueil()}
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
     ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
     <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
+}
+
+// Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
+function rdvAccueil() {
+  const now = Date.now();
+  const l = aHeureFixe().filter((x) => { const d = new Date(x.date.start).getTime(); const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000; return fin > now; });
+  if (!l.length) return '';
+  return `<button class="pl-rdvs" data-act="v2:journee" aria-label="Voir ta journée">${l.slice(0, 3).map((x) => `<span class="l"><span class="i">${ICO.rdv}</span><b>${fmtHeure(heureDe(x)).trim()}</b> · ${esc(court(x.title, 34))}</span>`).join('')}${l.length > 3 ? `<span class="l plus">+ ${l.length - 3} autre${l.length > 4 ? 's' : ''}</span>` : ''}</button>`;
+}
+
+/* ---------- petites fêtes : gros confettis pour les vraies victoires, étincelle pour une idée qui avance ---------- */
+function fete(gros) {
+  try {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (navigator.vibrate) navigator.vibrate(gros ? [40, 60, 40] : 25);
+    const cv = document.createElement('canvas'), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999';
+    document.body.appendChild(cv);
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const coul = ['#3A63B8', '#2FA36B', '#F2B705', '#E4572E', '#8E5BD8', '#1FB5C9'];
+    const n = gros ? 140 : 22, cx = W / 2, cy = gros ? H * 0.3 : H * 0.42;
+    const ps = Array.from({ length: n }, () => {
+      const a = gros ? Math.random() * Math.PI * 2 : Math.random() * Math.PI * 2, v = gros ? 4 + Math.random() * 9 : 2 + Math.random() * 4;
+      return { x: gros ? Math.random() * W : cx, y: gros ? -20 - Math.random() * H * 0.4 : cy, vx: gros ? (Math.random() - 0.5) * 3 : Math.cos(a) * v, vy: gros ? 2 + Math.random() * 3 : Math.sin(a) * v,
+        r: gros ? 5 + Math.random() * 5 : 2 + Math.random() * 2.5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: coul[Math.floor(Math.random() * coul.length)] };
+    });
+    const t0 = performance.now(), duree = gros ? 2600 : 900;
+    const pas = (t) => {
+      const k = (t - t0) / duree; g.clearRect(0, 0, W, H);
+      if (k >= 1) { cv.remove(); return; }
+      g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+      for (const p of ps) {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+        if (gros) { p.vy += 0.06; p.vx *= 0.99; } else { p.vx *= 0.92; p.vy *= 0.92; }
+        g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c;
+        if (gros) g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); else { g.beginPath(); g.arc(0, 0, p.r, 0, 7); g.fill(); }
+        g.restore();
+      }
+      requestAnimationFrame(pas);
+    };
+    requestAnimationFrame(pas);
+  } catch { /* une fête ratée ne bloque jamais l'appli */ }
 }
 
 function ecranCarte() {
@@ -1406,6 +1451,7 @@ function decideIdee(choix) {
   const id = (S.revue || []).find((i) => { const x = S.items.find((y) => y.id === i); return x && !x.archived && (x.type === 'Idée' || x.type === 'Idée business'); });
   if (!id) return;
   S.revue = S.revue.filter((i) => i !== id);
+  if (choix === 'tache' || choix === 'dossier') fete(false);
   if (choix === 'tache') modifier(id, { type: 'Tâche' }, 'C’est une tâche. Elle passera au prochain tri pour la dater.');
   else if (choix === 'dossier') modifier(id, { type: 'Projet', projState: 'À lancer' }, 'C’est un dossier. Il passera au tri : on le lance quand ?');
   else if (choix === 'plus') modifier(id, { archived: true }, 'Elle ne reviendra plus.');
