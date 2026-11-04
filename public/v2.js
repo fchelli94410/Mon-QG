@@ -405,7 +405,9 @@ const court = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, 
 function aHeureFixe() {
   const a = auj();
   return S.items.filter((x) => !x.archived && x.date && x.date.start && x.date.start.length > 10 && jourDe(x) === a && (x.type === 'Agenda' || x.type === 'Tâche'))
-    .sort((p, q) => heureDe(p).localeCompare(heureDe(q)));
+    .sort((p, q) => heureDe(p).localeCompare(heureDe(q)))
+    // un même rendez-vous peut venir de Notion et d'Outlook : on ne le montre qu'une fois
+    .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase() && heureDe(y) === heureDe(x)) === i);
 }
 
 function carteTache(x, genre) {
@@ -674,7 +676,7 @@ function ecranPlacard() {
   // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
   const fj = jaugeJour().faites, tj = fj + cs.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
-    ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui · " + pj + ' %' + (pj >= 100 ? ' · journée bouclée' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
+    ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
     ${rdvAccueil()}
     <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
     ${mailsAR().length ? `<button class="pl-btn blanc" style="margin-top:10px" data-act="pl:mails">Mails à répondre (${mailsAR().length})</button>` : ''}
