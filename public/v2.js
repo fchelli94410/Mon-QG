@@ -693,8 +693,48 @@ function texteCoach() {
   return cs.length + ' chose' + (cs.length > 1 ? 's' : '') + ' à régler' + (nr ? ', dont ' + nr + ' en retard' : nm ? ', dont ' + nm + ' mail' + (nm > 1 ? 's' : '') : '') + '.' + prTxt;
 }
 
+// 04/11 : sur l'accueil, la bande du coach devient un fil d'infos qui tourne en boucle :
+// l'état du placard, le dernier passage des mails, puis chaque mail important pas traité (vrai document joint), touchable -> appli Mail
+function filCoach() {
+  const fil = [{ t: texteCoach() }];
+  const rt = (S.home && S.home.routines) || {};
+  const tri = Object.keys(rt).filter((k) => /mail/i.test(k) && rt[k].resume && !rt[k].masquee).map((k) => rt[k]).sort((a, b) => String(b.dernier || '').localeCompare(String(a.dernier || '')))[0];
+  if (tri) {
+    const h = tri.dernier && tri.dernier.length > 10 ? new Date(tri.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : '';
+    fil.push({ t: 'Mails' + (h ? ' (' + h + ')' : '') + ' : ' + court(tri.resume.replace(/\s+/g, ' '), 150) });
+  }
+  const imp = (S.home && S.home.importants) || [];
+  imp.forEach((m) => fil.push({
+    t: '📎 ' + court(m.de, 28) + ' · ' + court(m.doc || m.sujet, 60) + (m.recu && jourIso(new Date(m.recu)) === auj() ? ', ' + new Date(m.recu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : '') + '. Pas encore traité.',
+    href: m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (m.lien || '')
+  }));
+  return fil.filter((x) => x.t);
+}
+const FIL = { i: 0, timer: null };
+function coachCourant() { const f = filCoach(); return f[FIL.i % f.length] || { t: '' }; }
+function tournerFil() {
+  clearInterval(FIL.timer);
+  FIL.timer = setInterval(() => {
+    if (S.ecran !== 'placard' || (S.home && S.home.coach && S.home.coach[0]) || document.body.classList.contains('parle') || document.querySelector('.pl-coach.ecrit')) return;
+    const f = filCoach(); if (f.length < 2) return;
+    FIL.i = (FIL.i + 1) % f.length;
+    const el = document.querySelector('.pl-coach .phr'); if (!el) return;
+    const x = f[FIL.i];
+    el.outerHTML = x.href ? `<a class="phr lien" href="${esc(x.href)}"${x.href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(x.t)}</a>` : `<div class="phr">${esc(x.t)}</div>`;
+    const pt = document.querySelector('.pl-coach .fil'); if (pt) pt.textContent = (FIL.i + 1) + '/' + f.length;
+    animerCoach();
+  }, 9000);
+}
+
 function bandeCoach() {
   const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
+  if (S.ecran === 'placard' && !q) {
+    const f = filCoach(), x = f[FIL.i % f.length] || { t: '' };
+    if (!x.t) return '';
+    const phr = x.href ? `<a class="phr lien" href="${esc(x.href)}"${x.href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(x.t)}</a>` : `<div class="phr">${esc(x.t)}</div>`;
+    return `<section class="pl-coach libre fil-coach" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab">LE COACH<span class="pts"><i></i><i></i><i></i></span>${f.length > 1 ? `<span class="fil">${(FIL.i % f.length) + 1}/${f.length}</span>` : ''}</div>${phr}</div>
+    <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
+  }
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
   const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
@@ -1624,7 +1664,7 @@ function rendu() {
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
   }
   app.innerHTML = h;
-  animerCoach();
+  animerCoach(); tournerFil();
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
 }
 
@@ -1657,7 +1697,7 @@ app.addEventListener('click', (e) => {
     else if (arg === 'lire') {
       const c = S.ecran === 'carte' ? file()[0] : null;
       const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
-      parler((q ? q.texte : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
+      parler((q ? q.texte : S.ecran === 'placard' ? coachCourant().t : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
     else if (arg === 'fait' || arg === 'tard') { if (S.ecran === 'aide') { S.ecran = 'carte'; rendu(); } const c = file()[0]; if (c) partir(c, arg); return; }

@@ -31,12 +31,12 @@ const items = [
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
   { id: 'h1', title: 'Habitude test', type: 'Habitude', frequence: 'Chaque jour', date: { start: jour } }
 ];
-const home = { mails: { liste: [] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null };
+const home = { mails: { liste: [] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-await ctx.addInitScript(`localStorage.setItem('qg2_brief', JSON.stringify('${jour}'))`);
+await ctx.addInitScript(`localStorage.setItem('qg2_brief', JSON.stringify('${jour}')); localStorage.setItem('qg2_tri', JSON.stringify({ fait: '${jour}', refus: 0, revient: 0 }))`); // test le même à toute heure (sans l'écran « on trie ? » de l'après-midi)
 const pg = await ctx.newPage();
 pg.on('pageerror', (e) => erreurs.push('Erreur JS : ' + e.message));
 pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|404/.test(m.text())) erreurs.push('Console : ' + m.text()); });
@@ -57,6 +57,8 @@ await verifier('accueil', "!!document.querySelector('.pl-nb')");
 await verifier('accueil (coach)', "!!document.querySelector('.pl-coach .av')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
+await verifier('accueil (fil du coach)', "!!document.querySelector('.pl-coach .fil')");
+await pg.screenshot({ path: 'tests/capture-accueil.png' });
 for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home', 'pl:go']) {
   await clic(act);
   await verifier(act, "document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50");

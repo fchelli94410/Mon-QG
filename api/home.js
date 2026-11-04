@@ -16,6 +16,30 @@ async function jetonTri() {
   return j.at;
 }
 
+// Mails importants pour la bande du coach : encore dans la Réception, avec un vrai document joint (PDF, zip, Word…),
+// drapeau pas « terminé », reçus ces 7 derniers jours. Les pubs sont déjà parties dans « Sans intérêt ». Lecture seule.
+async function mailsImportants() {
+  const at = await jetonTri();
+  if (!at) return [];
+  const depuis = new Date(Date.now() - 7 * 86400000).toISOString();
+  const url = 'https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=15'
+    + '&$select=subject,from,receivedDateTime,internetMessageId,flag,webLink,bodyPreview'
+    + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis} and hasAttachments eq true`)
+    + '&$orderby=receivedDateTime desc&$expand=' + encodeURIComponent('attachments($select=name,isInline)');
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) throw new Error('Outlook ' + r.status);
+  const d = await r.json();
+  const vraiDoc = (a) => a && !a.isInline && !/\.(png|jpe?g|gif|bmp|ics|vcf)$/i.test(a.name || '');
+  return (d.value || [])
+    .filter((m) => !(m.flag && m.flag.flagStatus === 'complete') && (m.attachments || []).some(vraiDoc))
+    .slice(0, 6)
+    .map((m) => {
+      const doc = (m.attachments || []).find(vraiDoc);
+      const de = (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '';
+      return { de, sujet: m.subject || '(sans sujet)', doc: doc ? doc.name : '', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '' };
+    });
+}
+
 const TZ = 'Europe/Paris';
 
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
@@ -176,6 +200,8 @@ export default async function handler(req, res) {
       if (faits.length) home.mails.liste = home.mails.liste.filter((m) => !faits.includes(m.rowId));
     }
     home.relances = await relP;
+    // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours
+    home.importants = await Promise.race([mailsImportants(), new Promise((r) => setTimeout(() => r([]), 3000))]).catch(() => []);
     return send(res, 200, { home });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });

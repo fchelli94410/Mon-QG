@@ -361,3 +361,11 @@ body.parle .pl-coach .hp::after { animation-delay: .7s; }
 @keyframes qg-pt { 0%, 100% { transform: translateY(0); opacity: .4; } 50% { transform: translateY(-5px); opacity: 1; } }
 @keyframes qg-av { from { transform: scale(1) rotate(-6deg); } to { transform: scale(1.14) rotate(6deg); } }
 @keyframes qg-arrive { from { transform: translateY(70%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+/* 04/11 : bande du coach agrandie sur l'accueil (message en entier, 3 lignes max) + fil d'infos touchable */
+body:has(.accueil-fit) .pl-coach.fil-coach { padding: 14px 16px; align-items: flex-start; min-height: 112px; }
+body:has(.accueil-fit) .pl-coach.fil-coach .lab { font-size: 14px; }
+body:has(.accueil-fit) .pl-coach.fil-coach .phr { font-size: 18px; line-height: 1.35; margin-top: 4px; -webkit-line-clamp: 3; }
+body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; align-self: center; }
+.pl-coach .phr.lien { display: block; color: inherit; text-decoration: none; }
+.pl-coach .phr.lien::after { content: ' ›'; color: #3A63B8; font-weight: 700; }
+.pl-coach .fil { float: right; font-weight: 500; color: #6B7A99; font-size: 13px; }
