@@ -453,7 +453,8 @@ function carteTache(x, genre) {
   return c;
 }
 
-const enCours = () => (S.home && Array.isArray(S.home.enCours) ? S.home.enCours : (S.home && S.home.enCours === null ? null : []));
+// [] = vraiment rien ; null = Outlook n'a pas répondu ; undefined = pas encore chargé (ancien cache) : jamais un faux 0
+const enCours = () => (S.home && Array.isArray(S.home.enCours) ? S.home.enCours : S.home && S.home.enCours === null ? null : undefined);
 const quiMail = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return court(String(m && !/\s/.test(t) ? m[1] : t), 26); };
 const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (m.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
 // Toutes les cartes du placard, la plus urgente d'abord
@@ -795,13 +796,13 @@ function photo() {
 }
 function ecranPlacard() {
   const ph = photo(), mt = cartesMaintenant(), f = file(), c = f[0];
-  const nbM = ph.mails === null ? '?' : ph.mails.length, nbR = ph.dues.length;
+  const nbM = ph.mails === undefined ? '…' : ph.mails === null ? '?' : ph.mails.length, nbR = ph.dues.length;
   const tuile = (cle, nb, lab, sous, alerte) => `<button class="ph-t${alerte ? ' alerte' : ''}" data-act="pl:photo:${cle}"><b>${nb}</b><span class="l">${lab}</span><span class="s">${esc(sous)}</span></button>`;
   let h = `<div class="pl-ecran accueil-fit ph"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   h += `<div class="ph-grille">
-    ${tuile('mails', S.charge && !S.home ? '…' : nbM, nbM === 1 ? 'mail' : 'mails', ph.mails === null ? 'Outlook pas joint' : ph.mails.length ? quiMail(ph.mails[0].de) : 'rien en cours', ph.mails && ph.mails.some((m) => m.drapeau))}
+    ${tuile('mails', nbM, nbM === 1 ? 'mail' : 'mails', ph.mails === undefined ? 'je regarde…' : ph.mails === null ? 'Outlook pas joint' : ph.mails.length ? quiMail(ph.mails[0].de) : 'rien en cours', ph.mails && ph.mails.some((m) => m.drapeau))}
     ${tuile('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
     ${tuile('relances', nbR, nbR === 1 ? 'relance' : 'relances', nbR ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', nbR > 0)}
   </div>`;
@@ -826,7 +827,7 @@ function ecranPhoto() {
   const ph = photo(), k = S.photo;
   const lab = { mails: 'Mails en cours', taches: 'Tâches du jour', relances: 'Relances' }[k] || '';
   let l = '';
-  if (k === 'mails') l = ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
+  if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<a class="ph-l" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
