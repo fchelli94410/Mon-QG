@@ -148,6 +148,44 @@ async function viderSansInteret(at, id) {
   const d = await gget(at, `/me/mailFolders/${id}/messages?$select=id&$top=50&$filter=${encodeURIComponent(`receivedDateTime lt ${avant}`)}`).catch(() => ({ value: [] }));
   return deplacer(at, (d.value || []).map((m) => ({ id: m.id, vers: 'deleteditems' })));
 }
+// Regroupement des anciens dossiers (décision du 04/11) : leurs mails vont dans les 4 grands dossiers,
+// un peu à chaque passage de rangement. Les dossiers vides restent (jamais de suppression). Un dossier inconnu n'est pas touché.
+const ANCIENS = [
+  [IMMO, /immobilier|le havre|saint-maurice|courbevoie|arles|mont[ée]vrain|les3m|othenys|sleeping|nogent|suffren|raspail|airbnb|booking|location/i],
+  [SOC, /\bsci\b|sas|fci|chelsy|soci[ée]t|compta|fideliance/i],
+  [PRO, /^ia$|carri[èe]re|projet|formation|prospection|altedis|stimlog/i],
+  [PERSO, /axa|saint-amour|famille|sant[ée]|voyage|retraite|administratif|amazon|perso|banque|imp[ôo]ts/i]
+];
+const NOUVEAUX = new Set([IMMO, SOC, PRO, PERSO, SANS]);
+async function regrouper(at, budget = 300) {
+  const cibles = {};
+  const aVider = [];
+  const inconnus = [];
+  async function parcours(id, herite, prof) {
+    const d = await gget(at, `/me/mailFolders/${id}/childFolders?$select=id,displayName,totalItemCount,childFolderCount&$top=100`).catch(() => ({ value: [] }));
+    for (const f of d.value || []) {
+      if (NOUVEAUX.has(f.displayName) && prof === 0) continue;
+      const m = (ANCIENS.find(([, re]) => re.test(f.displayName)) || [])[0] || herite;
+      if (m && f.totalItemCount > 0) aVider.push({ id: f.id, vers: m });
+      if (!m && prof === 0 && f.totalItemCount + f.childFolderCount > 0 && !/^(bo[îi]te de r[ée]ception|inbox|[ée]l[ée]ments|sent|brouillons|drafts|courrier ind[ée]sirable|junk|archive|bo[îi]te d'envoi|outbox|historique|conversation|notes|rss|sync|flux|journal|t[âa]ches|tasks|calendrier|contacts)/i.test(f.displayName)) inconnus.push(f.displayName);
+      if (f.childFolderCount && prof < 4) await parcours(f.id, m, prof + 1);
+    }
+  }
+  const racine = await gget(at, '/me/mailFolders/msgfolderroot?$select=id').catch(() => ({}));
+  if (!racine.id) return { deplaces: 0, reste: 0, inconnus };
+  await parcours(racine.id, null, 0);
+  let deplaces = 0;
+  for (const f of aVider) {
+    if (deplaces >= budget) break;
+    if (!(f.vers in cibles)) cibles[f.vers] = await dossierNom(at, f.vers);
+    if (!cibles[f.vers]) continue;
+    const l = await gget(at, `/me/mailFolders/${f.id}/messages?$select=id&$top=${Math.min(50, budget - deplaces)}`).catch(() => ({ value: [] }));
+    const n = await deplacer(at, (l.value || []).map((m) => ({ id: m.id, vers: cibles[f.vers] })));
+    deplaces += n;
+    if (n === (l.value || []).length && n === 50) aVider.push(f); // encore des mails : on y revient
+  }
+  return { deplaces, reste: Math.max(0, aVider.length), inconnus };
+}
 // Déplacements groupés (20 par appel) ; renvoie le nombre réussi
 async function deplacer(at, moves) {
   let ok = 0;
@@ -364,7 +402,14 @@ export async function trierMails({ force = false, direct = false } = {}) {
     if (ids[r.nom]) { moves.push({ id: m.id, vers: ids[r.nom] }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
   }
   let vides = 0;
-  if (ranger) { L.etat.rangeLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0); }
+  let regroupe = null;
+  if (ranger) {
+    L.etat.rangeLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
+    if (!L.etat.regroupeFini) {
+      regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });
+      if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;
+    }
+  }
 
   // Nouveaux mails non lus depuis le dernier tri réussi (au plus 25 par passage)
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
@@ -432,6 +477,8 @@ export async function trierMails({ force = false, direct = false } = {}) {
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, !ranger ? 'rangement au passage des 2 h' : ranges ? `rangés : ${ranges}` : 'rien à ranger',
     aClasser.length ? `à classer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
+    regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
+    regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`,
     `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
