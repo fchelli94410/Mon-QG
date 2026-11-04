@@ -448,7 +448,7 @@ function placard(tard = false) {
       titre: x.contact || x.dossier, pourquoi: (x.contact ? x.dossier + ' : ' : '') + (n !== null ? 'pas de réponse depuis ' + n + ' jour' + (n > 1 ? 's' : '') + '.' : 'pas encore de réponse.'),
       pret: x.nombre_relances ? 'Déjà relancé ' + x.nombre_relances + ' fois.' : '',
       btn: 'Ouvrir la fiche', ouvrir: x.lien || notionUrl(x.id),
-      coach: 'Relance, puis glisse à droite : je te le remets dans 7 jours s’il ne répond pas.'
+      coach: 'Pas de réponse : relance par Outlook ou Claude, la carte part toute seule quand ton mail est envoyé.'
     };
   });
   const lan = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && jourDe(x) && jourDe(x) <= a).map((x) => ({
@@ -550,7 +550,7 @@ function partir(c, sens) {
   clearTimeout(P.timer);
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
   const msg = sens === 'fait'
-    ? (c.genre === 'relance' ? 'Relancé. Il revient dans 7 jours.' : c.genre === 'maintenant' ? 'Vu.' : 'Sorti du placard.')
+    ? (c.genre === 'relance' ? 'Réglé, sorti de tes attentes.' : c.genre === 'maintenant' ? 'Vu.' : 'Sorti du placard.')
     : (c.genre === 'maintenant' ? 'Vu.' : 'Remis à demain matin.');
   const commit = () => { P.toast = null; enregistrer(c, sens); };
   P.toast = { msg, cle: c.cle, commit };
@@ -592,9 +592,8 @@ function enregistrer(c, sens) {
     const r = relances();
     r.dues = (r.dues || []).filter((x) => x.id !== c.src.id);
     r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1);
-    r.attente = (r.attente || 0) + 1;
     pastille();
-    api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'relance' } })
+    api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'repondu' } })
       .catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
   }
   retires.delete(c.cle);
@@ -673,24 +672,48 @@ function ecranCarte() {
   }
   return `<div class="pl-ecran carte-fit"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
-      <span class="pl-tampon fait">${c.genre === 'relance' ? 'RELANCÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
+      <span class="pl-tampon fait">${c.genre === 'relance' ? 'RÉGLÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
       <h1>${esc(c.genre === 'mail' ? court(String(c.titre).replace(/^.*\bpour\s+/i, ''), 32) : c.titre)}</h1>
       ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
-    <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'relancé' : 'fait'} · à gauche : plus tard</p>
+    <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'déjà réglé' : 'fait'} · à gauche : plus tard</p>
     <div class="pl-pousse"></div>
     <div class="pl-deux">${boutonOutlook(c)}${boutonClaude(c)}</div>
-    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Relancé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Déjà réglé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
 }
 
 // Cartes : « Je le règle » remplacé par deux boutons, Outlook (appli iPhone) et Claude (décision du 04/11, 7 h 54)
-function boutonOutlook() {
+// Relance (décision du 04/11) : Outlook s'ouvre sur un mail de rappel déjà écrit (Gemini, gratuit) ; Claude propose d'abord le texte dans la discussion
+S.rappel = {};
+function chargerRappel(x) {
+  if (!S.rappel[x.id]) {
+    S.rappel[x.id] = { etat: 'charge' };
+    api('/api/relance?id=' + encodeURIComponent(x.id) + '&op=rappel')
+      .then((d) => { S.rappel[x.id] = { etat: 'ok', ...d }; if (S.ecran === 'carte') rendu(); })
+      .catch(() => { S.rappel[x.id] = { etat: 'non' }; if (S.ecran === 'carte') rendu(); });
+  }
+  return S.rappel[x.id];
+}
+function boutonOutlook(c) {
+  if (c && c.genre === 'relance') {
+    const r = chargerRappel(c.src);
+    if (r.etat === 'charge') return '<span class="pl-btn bleu" style="opacity:.6">Outlook…</span>';
+    const q = (r.a ? 'to=' + encodeURIComponent(r.a) + '&' : '') + 'subject=' + encodeURIComponent(r.sujet || ('Relance : ' + c.src.dossier)) + '&body=' + encodeURIComponent(r.texte || '');
+    const h = IOS ? 'ms-outlook://compose?' + q : 'https://outlook.office.com/mail/deeplink/compose?' + q;
+    return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
+  }
   const href = IOS ? 'ms-outlook://' : 'https://outlook.office.com/mail/';
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
 }
 function boutonClaude(c) {
+  if (c && c.genre === 'relance') {
+    const x = c.src;
+    const demande = `Prépare une relance${x.contact ? ' à ' + x.contact : ''} pour : ${x.dossier}${x.nombre_relances ? ' (déjà relancé ' + x.nombre_relances + ' fois)' : ''}. Propose-moi d'abord le texte ici, dans mon style ; quand je dis ok, range-le en brouillon Outlook avec brouillon_mail (dans la même conversation si tu la trouves). N'envoie rien.`;
+    const h = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(demande.slice(0, 600));
+    return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
+  }
   const q = encodeURIComponent(String((c && (c.titre + (c.pourquoi ? ' : ' + c.pourquoi : ''))) || '').slice(0, 300));
   const href = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + (q ? '?q=' + q : '');
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;

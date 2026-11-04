@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
-import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc } from './_relances.js';
+import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps } from './_relances.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
@@ -319,7 +319,7 @@ async function classerEnvois(mails, dossiers) {
 const CID = /cid:(\S+)/;
 const ENVOI = /envoi:(\S+)/;
 async function suivreEnvois(at, etat, inbox, debut) {
-  let ajoutees = 0, recues = 0;
+  let ajoutees = 0, recues = 0, relancees = 0;
   const ouvertes = await openRelances();
   // 1. réponses reçues aux attentes créées depuis un mail
   const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId&$orderby=sentDateTime desc&$top=30')).value || [];
@@ -332,16 +332,31 @@ async function suivreEnvois(at, etat, inbox, debut) {
     // Franck a déjà répondu à cette réponse : rien à lui remettre dans le placard
     const dejaRepondu = env.some((e) => e.conversationId === c[1] && e.sentDateTime > rep.receivedDateTime);
     await reponseRecue(r, 'mail', { sansCarte: dejaRepondu }).catch((e) => console.warn('reçu auto', e.message)); recues++;
+    r.fini = true;
+  }
+  // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
+  // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard
+  const jourP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
+  const aujP = jourP(new Date().toISOString());
+  for (const r of ouvertes) {
+    const c = String(r.notes || '').match(CID);
+    if (r.fini || !c || !r.prochaine_relance || r.prochaine_relance > aujP) continue;
+    let orig = env.filter((e) => e.conversationId === c[1]).sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime)))[0];
+    if (!orig) orig = ((await gget(at, `/me/mailFolders/sentitems/messages?$select=toRecipients,sentDateTime&$top=1&$orderby=sentDateTime asc&$filter=${encodeURIComponent(`conversationId eq '${c[1].replace(/'/g, "''")}'`)}`).catch(() => ({ value: [] }))).value || [])[0];
+    const adr = new Set(((orig && orig.toRecipients) || []).map((x) => String((x.emailAddress || {}).address || '').toLowerCase()).filter(Boolean));
+    const fait = env.find((e) => jourP(e.sentDateTime) >= r.prochaine_relance && (e.conversationId === c[1] || (e.toRecipients || []).some((x) => adr.has(String((x.emailAddress || {}).address || '').toLowerCase()))));
+    if (!fait) continue;
+    await withRetry(() => notion('pages/' + r.id, 'PATCH', { properties: relanceProps(r, aujP) })).then(() => { relancees++; }).catch((e) => console.warn('relance auto', e.message));
   }
   // 2. nouveaux mails envoyés (au plus 20 par passage ; la 1re fois, seulement les dernières 24 h)
   const depuis = etat.envoisJusqua ? new Date(etat.envoisJusqua) : new Date(debut - 24 * 3600 * 1000);
   const neufs = env.filter((m) => new Date(m.sentDateTime) > depuis && (m.toRecipients || []).length).slice(0, 20).reverse();
-  if (!neufs.length) return { ajoutees, recues };
+  if (!neufs.length) return { ajoutees, recues, relancees };
   neufs.forEach((m, k) => { m.k = String(k + 1); });
   let dossiers = [];
   try { dossiers = await projetsListe(); } catch { /* sans dossiers */ }
   const out = await classerEnvois(neufs, dossiers);
-  if (!out) return { ajoutees, recues, ia: 'indisponible' };
+  if (!out) return { ajoutees, recues, relancees, ia: 'indisponible' };
   const deja = new Set(ouvertes.map((r) => (String(r.notes || '').match(CID) || [])[1]).filter(Boolean));
   // pas de doublon : une attente déjà ouverte pour la même personne ou le même organisme suffit
   const mots = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['mail', 'customer', 'contact', 'service', 'assistance'].includes(w));
@@ -360,7 +375,7 @@ async function suivreEnvois(at, etat, inbox, debut) {
     }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => console.warn('attente auto', e.message));
   }
   etat.envoisJusqua = neufs[neufs.length - 1].sentDateTime;
-  return { ajoutees, recues };
+  return { ajoutees, recues, relancees };
 }
 
 // ---------- Le passage ----------
@@ -480,7 +495,7 @@ export async function trierMails({ force = false, direct = false } = {}) {
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`,
-    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
+    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
 
