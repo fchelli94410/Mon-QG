@@ -325,8 +325,11 @@ body:has(.accueil-fit) .pl-coach .hp { width: 44px; height: 44px; }
 body:has(.accueil-fit) .pl-coach .on button { min-height: 40px; font-size: 16px; }
 
 /* jauge de la journée (accueil du placard) */
-.pl-jauge { width: 78%; max-width: 320px; height: 12px; border-radius: 6px; background: #E3EAF7; overflow: hidden; margin-top: 10px; }
-.pl-jauge span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #3A63B8, #2F9E6B); transition: width .8s ease; }
+.pl-jauge { position: relative; width: 86%; max-width: 340px; height: 28px; border-radius: 14px; background: #E6E4DF; box-shadow: inset 0 1px 3px rgba(0,0,0,.12); overflow: hidden; margin-top: 12px; }
+.pl-jauge span { display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; box-sizing: border-box; height: 100%; border-radius: 14px; color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; transition: width .8s ease, background .8s ease; }
+.pl-jauge .cpt { position: absolute; right: 12px; top: 0; line-height: 28px; font-size: 14px; color: #6B6B73; font-weight: 600; }
+.pl-jauge.fini .cpt { display: none; }
+.pl-jauge.fini span { justify-content: center; padding-right: 0; }
 .pl-jtxt { font-size: 15px; color: #5B6B85; margin-top: 4px; }
 
 /* rendez-vous du jour sur l'accueil (04/11) */
