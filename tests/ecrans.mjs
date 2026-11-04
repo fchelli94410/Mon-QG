@@ -33,7 +33,7 @@ const items = [
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
   { id: 'h1', title: 'Habitude test', type: 'Habitude', frequence: 'Chaque jour', date: { start: jour } }
 ];
-const home = { mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
+const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jour diagnostics pour signature', recu: new Date().toISOString(), msgid: '<c@test>', lien: '', apercu: 'Le notaire demande la mise à jour des diagnostics.', drapeau: true }], mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -55,12 +55,16 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
-await verifier('accueil', "!!document.querySelector('.pl-nb')");
+await verifier('accueil', "document.querySelectorAll('.ph-grille .ph-t').length === 3");
+await verifier('accueil (carte à régler)', "!!document.querySelector('.ph-carte') && !!document.querySelector('[data-act=\"pl:jamais\"]')");
+await verifier('accueil (mail en direct dans la photo)', "document.querySelector('.ph-grille .ph-t .s').textContent.includes('Cesare')");
 await verifier('accueil (coach)', "!!document.querySelector('.pl-coach .av')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
-await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 await verifier('accueil (fil du coach)', "!!document.querySelector('.pl-coach .fil')");
 await pg.screenshot({ path: 'tests/capture-accueil.png' });
+await clic('pl:photo:mails');
+await verifier('photo des mails', "document.querySelectorAll('.ph-l').length === 1");
+await clic('pl:home');
 await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");
 await pg.screenshot({ path: 'tests/capture-journee.png' });

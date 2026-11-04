@@ -453,6 +453,9 @@ function carteTache(x, genre) {
   return c;
 }
 
+const enCours = () => (S.home && Array.isArray(S.home.enCours) ? S.home.enCours : (S.home && S.home.enCours === null ? null : []));
+const quiMail = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return court(String(m && !/\s/.test(t) ? m[1] : t), 26); };
+const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (m.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
 // Toutes les cartes du placard, la plus urgente d'abord
 function placard(tard = false) {
   const a = auj(), r = reportes(), now = new Date(), maint = hm(now);
@@ -491,7 +494,13 @@ function placard(tard = false) {
     btn: 'Ouvrir la fiche', ouvrir: p.url || notionUrl(p.id),
     coach: 'Un dossier sans prochaine étape, c’est un dossier qui dort. Donne-lui une suite, ou déclare-le fini.'
   }));
-  return [...retard, ...rl, ...jour, ...lan, ...ss].filter(garde);
+  // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
+  const mo = (enCours() || []).map((m) => ({
+    cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: m.drapeau ? 'Mail · à répondre' : 'Mail', coul: '#9A3412',
+    titre: quiMail(m.de), pourquoi: m.sujet, pret: m.apercu ? court(m.apercu, 140) : '',
+    coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
+  }));
+  return [...retard, ...mo, ...rl, ...jour, ...lan, ...ss].filter(garde);
 }
 
 // Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
@@ -615,13 +624,14 @@ function partir(c, sens) {
   if (focusCle() === c.cle) ecrireLoc('qg2_focus', null);
   clearTimeout(P.timer);
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
-  const msg = sens === 'fait'
+  const resterAccueil = S.ecran === 'placard';
+  const msg = sens === 'jamais' ? 'Retiré, il ne reviendra plus.' : sens === 'fait'
     ? (c.genre === 'relance' ? 'Réglé, sorti de tes attentes.' : c.genre === 'maintenant' ? 'Vu.' : c.genre === 'sanssuite' ? 'Dossier fini. Bravo !' : 'Sorti du placard.')
     : (c.genre === 'maintenant' ? 'Vu.' : 'Remis à demain matin.');
   const commit = () => { P.toast = null; enregistrer(c, sens); };
   P.toast = { msg, cle: c.cle, commit };
   P.timer = setTimeout(() => { const t = P.toast; if (t && t.cle === c.cle) { commit(); rendu(); } }, 4000);
-  S.ecran = file().length ? 'carte' : 'vide';
+  S.ecran = resterAccueil ? 'placard' : file().length ? 'carte' : 'vide';
   rendu();
   if (sens === 'fait' && (c.genre === 'sanssuite' || !placard().length)) fete(true);
   if (son() && S.ecran === 'carte') { const n = file()[0]; if (n) parler(n.titre + '. ' + n.pourquoi); }
@@ -634,8 +644,25 @@ function annuler() {
   S.ecran = 'carte';
   rendu();
 }
+function mailFini(m) {
+  if (S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((x) => x.id !== m.id);
+  api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
+}
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
+  // « Jamais » (04/11 22 h 48) : la carte ne revient plus, rien n'est supprimé
+  if (sens === 'jamais') {
+    if (c.genre === 'mailo') mailFini(c.src);
+    else if (c.genre === 'maintenant') { const v = vus(); v.cles.push(c.cle); ecrireLoc('qg2_vus', v); }
+    else if (c.genre === 'relance') {
+      const r = relances(); r.dues = (r.dues || []).filter((x) => x.id !== c.src.id); r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1); pastille();
+      api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'clos' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+    } else if (c.genre === 'mail') { journal(c.src.rowId, { statut: 'Traité' }); }
+    else if (c.src && c.src.id) modifier(c.src.id, { archived: true });
+    setTimeout(() => retires.delete(c.cle), 8000);
+    return;
+  }
+  if (c.genre === 'mailo' && sens === 'fait') { mailFini(c.src); setTimeout(() => retires.delete(c.cle), 8000); return; }
   if (c.genre === 'maintenant') { const v = vus(); v.cles.push(c.cle); ecrireLoc('qg2_vus', v); return; }
   if (c.genre === 'lancer') {
     if (sens === 'fait') modifier(c.src.id, { projState: 'En cours' }, 'Dossier lancé.');
@@ -759,30 +786,56 @@ function bandeCoach() {
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
 
+// Accueil (décision du 04/11 22 h 48) : en haut, la photo de où j'en suis (mails, tâches, relances, en direct) ;
+// en bas, la carte à régler maintenant : elle revient tant que ce n'est pas fait, sauf « Plus tard » ou « Jamais »
+function photo() {
+  const a = auj(), ec = enCours(), r = relances();
+  const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
+  return { mails: ec, taches: ts, dues: r.dues || [], attente: (r.toutes || []).length };
+}
 function ecranPlacard() {
-  const cs = placard(), mt = cartesMaintenant();
-  const nm = cs.filter((c) => c.genre === 'mail').length, nr = cs.filter((c) => c.genre === 'relance').length, nt = cs.length - nm - nr;
-  const parts = [];
-  if (nm) parts.push(nm + ' mail' + (nm > 1 ? 's' : ''));
-  if (nr) parts.push(nr + ' relance' + (nr > 1 ? 's' : ''));
-  if (nt) parts.push(nt + ' tâche' + (nt > 1 ? 's' : ''));
-  let h = `<div class="pl-ecran accueil-fit"><div class="pl-date">${dateLongue()}</div>`;
+  const ph = photo(), mt = cartesMaintenant(), f = file(), c = f[0];
+  const nbM = ph.mails === null ? '?' : ph.mails.length, nbR = ph.dues.length;
+  const tuile = (cle, nb, lab, sous, alerte) => `<button class="ph-t${alerte ? ' alerte' : ''}" data-act="pl:photo:${cle}"><b>${nb}</b><span class="l">${lab}</span><span class="s">${esc(sous)}</span></button>`;
+  let h = `<div class="pl-ecran accueil-fit ph"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
-  // jauge de la journée (décision du 04/11) : ce qui est réglé aujourd'hui sur (réglé + placard), elle se remplit toute seule
-  // les rendez-vous du jour comptent aussi (décision du 04/11 16 h 42) : passé = réglé, à venir = reste à faire
-  const now = Date.now(), rdvs = aHeureFixe().filter((x) => x.type === 'Agenda');
-  const rdvFaits = rdvs.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
-  const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length; // les habitudes du jour comptent aussi (04/11 16 h 43)
-  const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvs.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
-  h += `<div class="pl-centre"><div class="pl-nb">${S.charge && !S.items.length ? '…' : cs.length}</div><div class="pl-dans">dans ton placard${parts.length ? ' · ' + parts.join(' · ') : ''}</div>
-    ${tj ? `<div class="pl-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>` : ''}</div>
-    ${rdvAccueil()}
-    <button class="pl-btn bleu" data-act="pl:go">${cs.length || mt.length ? 'Commencer' : 'Rien à régler'}</button>
-    ${mailsAccueil()}
-    ${triDu() && new Date().getHours() >= 15 ? `<button class="pl-lien" data-act="v2:triask">Trier tes ${sansDate().length} tâches sans date</button>` : ''}
-    <div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
+  h += `<div class="ph-grille">
+    ${tuile('mails', S.charge && !S.home ? '…' : nbM, nbM === 1 ? 'mail' : 'mails', ph.mails === null ? 'Outlook pas joint' : ph.mails.length ? quiMail(ph.mails[0].de) : 'rien en cours', ph.mails && ph.mails.some((m) => m.drapeau))}
+    ${tuile('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
+    ${tuile('relances', nbR, nbR === 1 ? 'relance' : 'relances', nbR ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', nbR > 0)}
+  </div>`;
+  h += rdvAccueil();
+  h += `<div class="ph-sep"><span>À régler maintenant</span>${f.length ? `<b>${f.length}</b>` : ''}</div>`;
+  if (!c) h += `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
+  else h += `<article class="pl-carte ph-carte" data-cle="${esc(c.cle)}">
+      <span class="pl-tampon fait">${c.genre === 'relance' ? 'RÉGLÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
+      <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
+      <h1>${esc(court(c.titre, 60))}</h1>
+      ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 120))}</p>` : ''}
+      ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}
+    </article>
+    <div class="pl-deux">${boutonOutlook(c)}${boutonClaude(c)}</div>
+    <div class="ph-trois"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn blanc" data-act="pl:jamais">Jamais</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Réglé' : c.genre === 'maintenant' ? 'Vu' : 'Fait'}</button></div>
+    <p class="pl-aide">Glisse à droite : fait · à gauche : plus tard</p>`;
+  h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   return h;
+}
+// Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
+function ecranPhoto() {
+  const ph = photo(), k = S.photo;
+  const lab = { mails: 'Mails en cours', taches: 'Tâches du jour', relances: 'Relances' }[k] || '';
+  let l = '';
+  if (k === 'mails') l = ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
+    : ph.mails.map((m) => `<a class="ph-l" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
+  else {
+    const t = (relances().toutes || []);
+    const dues = new Set(ph.dues.map((x) => x.id));
+    l = t.slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
+      .map((x) => `<a class="ph-l${dues.has(x.id) ? ' alerte' : ''}" href="${esc(x.lien || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
+  }
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div><div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -876,6 +929,8 @@ function chargerRappel(x) {
   return S.rappel[x.id];
 }
 function boutonOutlook(c) {
+  if (c && ['retard', 'jour', 'traine', 'lancer', 'sanssuite'].includes(c.genre) && S.ecran === 'placard') return `<a class="pl-btn bleu" href="${esc(c.ouvrir)}" target="_blank" rel="noopener">Voir la fiche</a>`;
+  if (c && c.genre === 'mailo') { const h = lienMail(c.src); return `<a class="pl-btn bleu" href="${esc(h)}"${/^https?:/.test(h) ? ' target="_blank" rel="noopener"' : ''}>Voir le mail</a>`; }
   if (c && c.genre === 'relance') {
     const r = chargerRappel(c.src);
     if (r.etat === 'charge') return '<span class="pl-btn bleu" style="opacity:.6">Outlook…</span>';
@@ -888,6 +943,11 @@ function boutonOutlook(c) {
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Outlook</a>`;
 }
 function boutonClaude(c) {
+  if (c && c.genre === 'mailo') {
+    const m = c.src;
+    const h = lienClaudeQ(`Mail de ${m.de || 'quelqu’un'}, sujet « ${m.sujet} », reçu le ${new Date(m.recu).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Lis-le dans Outlook et fais ce qu'il demande (réponse en brouillon, document à joindre…). Rien d'envoyé sans mon accord. Termine par ce lien : https://mon-qg.vercel.app`);
+    return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
+  }
   if (c && c.genre === 'relance') {
     const x = c.src;
     const demande = `Prépare une relance${x.contact ? ' à ' + x.contact : ''} pour : ${x.dossier}${x.nombre_relances ? ' (déjà relancé ' + x.nombre_relances + ' fois)' : ''}. Propose-moi d'abord le texte ici, dans mon style ; quand je dis ok, range-le en brouillon Outlook avec brouillon_mail (dans la même conversation si tu la trouves). N'envoie rien. Termine toujours par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)}`;
@@ -1365,7 +1425,7 @@ function ecranRange() {
 
 // Bandeau après rangement : « Rangé : … » + Changer (8 s)
 // Barre fixe en bas : les menus toujours à portée de pouce
-const ECRANS_BARRE = ['placard', 'tard', 'mails', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
+const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
@@ -1704,7 +1764,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
@@ -1750,7 +1810,8 @@ app.addEventListener('click', (e) => {
       parler((q ? q.texte : S.ecran === 'placard' ? coachCourant().t : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
-    else if (arg === 'fait' || arg === 'tard') { if (S.ecran === 'aide') { S.ecran = 'carte'; rendu(); } const c = file()[0]; if (c) partir(c, arg); return; }
+    else if (arg && arg.startsWith('photo:')) { S.photo = arg.slice(6); S.ecran = 'photo'; window.scrollTo(0, 0); }
+    else if (arg === 'fait' || arg === 'tard' || arg === 'jamais') { if (S.ecran === 'aide') { S.ecran = 'carte'; rendu(); } const c = file()[0]; if (c) partir(c, arg); return; }
     else if (arg === 'annuler') { annuler(); return; }
     else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
     else if (arg === 'valider') { validerReponse(); return; }
