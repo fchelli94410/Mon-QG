@@ -1,9 +1,9 @@
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
-// Déclenché toutes les 30 min (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
-// 1. Pubs connues → « Éléments supprimés » (récupérable), même non lues (règle METHODES).
-// 2. Mails LUS de la boîte de réception → leur dossier, selon les règles de Franck.
+// Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
+// 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
+// 2. Mails LUS sans drapeau → Immobilier, Sociétés, Pro et projets ou Perso, au plus toutes les 2 h, jamais en direct.
 // 3. Nouveaux mails non lus : Gemini (gratuit) dit si c'est une action à faire, une info ou une pub.
-//    Action → ligne « Mail » À valider sur l'accueil ; pub → dossier « Pub » (jamais la corbeille).
+//    Action → ligne « Mail » À valider sur l'accueil ; pub → dossier « Sans intérêt » (jamais la corbeille).
 // 4. Lignes « Mail » À valider dont Franck s'est occupé (répondu, supprimé) → « Traité ».
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
 import crypto from 'node:crypto';
@@ -16,40 +16,35 @@ export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const G = 'https://graph.microsoft.com/v1.0';
+// ancien préfixe d'ID de dossiers (plus utilisé)
 const P = 'AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OAAuAAAAAAAHK835-36qQ7UPuWWkz343AQCJKPLUCwo5Q6o7n5MkAfgjAA';
 
 // Règles de rangement (mails lus), dans l'ordre : la première qui correspond gagne.
+// Décision du 04/11 : 4 grands dossiers seulement (+ « Sans intérêt »). Mail sans règle = reste dans la boîte,
+// signalé « à classer » dans le résumé : Claude demande à Franck, sa réponse devient une règle ici.
+const IMMO = 'Immobilier', SOC = 'Sociétés', PRO = 'Pro et projets', PERSO = 'Perso';
 const REGLES = [
-  [['pouletimmobilier.fr', 'cabinet poulet'], 'M_pXK3AAA=', 'Le Havre'],
-  [['etcgestion.fr', 'kolimmo.com', 'tryba', 'kereisfrance.com', 'ville-saint-maurice.fr', 'neos-immo.com'], 'M_pXK7AAA=', 'Saint-Maurice'],
-  [['compagniefenetre@gmail.com', 'gedimat.fr'], 'M_pXK6AAA=', 'Courbevoie'],
-  [['michel.affentranger@wanadoo.fr', 'agglo-accm.fr'], 'M_pXK8AAA=', 'Arles'],
-  [['betty.maquigneau@gmail.com'], 'M_pXK5AAA=', 'Montévrain F2'],
-  [['ethicagestion.com', 'cabinet-mc.immo'], 'M_pXLFAAA=', 'Les3M'],
-  [['nitot.avocat.fr', 'joya.fr', 'imop.fr', 'parisattitudevente.com'], 'M_pXK9AAA=', 'Othenys'],
-  [['pandaservices.fr'], 'M_pXKyAAA=', 'SCI et SAS'],
-  [['crowe-fideliance.fr', 'pennylane.com', 'antinea-courtage.fr', 'kolecto.fr'], 'T09owPAAA=', 'FCI Administratif et financier'],
-  [['axa.fr'], 'M_pXLTAAA=', 'AXA'],
-  [['fc@saintam.fr'], 'M_pXK2AAA=', 'Saint-Amour'],
-  [['b-alexandre@hotmail.fr', 'saintamour13@yahoo.fr', 'stefy.gamby@icloud.com', 'contactstefygamby@gmail.com'], 'M_pXLAAAA=', 'Famille'],
-  [['medecins.gabrielle@gmail.com', 'kiro.bio', 'laservisionparis.com', 'aphp.fr'], 'M_pXLPAAA=', 'Santé'],
-  [['austrian.com', 'airfrance.com'], 'M_pXLKAAA=', 'Voyages'],
-  [['alegria.tech', 'limova.ai', 'walter-learning.com', 'alyra.fr', 'airtable', 'notion'], 'M_pXKgAAA=', 'IA'],
-  [['francetravail.fr'], 'M_pXLWAAA=', 'Carrière'],
-  [['ag2rlamondiale.fr'], 'T09owOAAA=', 'Retraite'],
-  [['airbnb.com', 'booking.com', 'abritel', 'vrbo.com', 'homeaway', 'pricelabs.co', 'igloohome'], 'M_pXKuAAA=', '01 - Immobilier'],
-  [[], 'M_pXK4AAA=', 'Montévrain Studio', '00100433'],
-  [[], 'M_pXK5AAA=', 'Montévrain F2', '00100435'],
-  [['immobaltard.com', 'matera.eu', 'citya'], 'T09owSAAA=', 'Montévrain Commun'],
-  [['l-adb.fr', 'alain.boutry414@orange.fr'], 'M_pXK6AAA=', 'Courbevoie'],
-  [['conciergeriearlesienne.com', 'saurclient.fr'], 'M_pXK8AAA=', 'Arles'],
-  [['nva.immobilier'], 'M_pXK_AAA=', 'SleepingParis'],
-  [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr', 'lcl.com', 'lcl.fr'], 'T1QdwPAAA=', 'Administratif'],
-  [['amazon'], 'T1QdwOAAA=', 'Achats Amazon']
+  [['pouletimmobilier.fr', 'cabinet poulet', 'youtrust'], IMMO],
+  [['etcgestion.fr', 'kolimmo.com', 'tryba', 'kereisfrance.com', 'ville-saint-maurice.fr', 'neos-immo.com', 'satisfeco'], IMMO],
+  [['compagniefenetre@gmail.com', 'gedimat.fr', 'l-adb.fr', 'alain.boutry414@orange.fr'], IMMO],
+  [['michel.affentranger@wanadoo.fr', 'agglo-accm.fr', 'conciergeriearlesienne.com', 'saurclient.fr'], IMMO],
+  [['betty.maquigneau@gmail.com', 'immobaltard.com', 'matera.eu', 'citya'], IMMO],
+  [['ethicagestion.com', 'cabinet-mc.immo', 'nva.immobilier'], IMMO],
+  [['nitot.avocat.fr', 'joya.fr', 'imop.fr', 'parisattitudevente.com'], IMMO],
+  [['airbnb.com', 'booking.com', 'abritel', 'vrbo.com', 'homeaway', 'pricelabs.co', 'igloohome', 'cleerz'], IMMO],
+  [[], IMMO, '00100433'], [[], IMMO, '00100435'],
+  [['pandaservices.fr', 'crowe-fideliance.fr', 'pennylane.com', 'antinea-courtage.fr', 'kolecto.fr', 'credit-agricole', 'ovh'], SOC],
+  [['paypal'], SOC, 'ovh'],
+  [['alegria.tech', 'limova.ai', 'walter-learning.com', 'alyra.fr', 'airtable', 'notion', 'francetravail.fr', 'unschool'], PRO],
+  [['axa.fr', 'fc@saintam.fr', 'b-alexandre@hotmail.fr', 'saintamour13@yahoo.fr', 'stefy.gamby@icloud.com', 'contactstefygamby@gmail.com'], PERSO],
+  [['medecins.gabrielle@gmail.com', 'kiro.bio', 'laservisionparis.com', 'aphp.fr', 'austrian.com', 'airfrance.com', 'ag2rlamondiale.fr'], PERSO],
+  [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr', 'lcl.com', 'lcl.fr', 'amazon'], PERSO]
 ];
-// Pubs et newsletters connues : rangées dans le dossier « Pub » (jamais la corbeille, décision du 03/11/2026).
+// Pubs et newsletters connues : dossier « Sans intérêt » (jamais la corbeille directe).
 const POUBELLE = ['lefigaro.fr', 'people-addict.fr', 'bankin.com', 'actualitesinfo.fr', 'cheerz.com', 'groupon', 'malwarebytes.com',
-  'destockagecroisieres.fr', 'liftfoils.com', 'temu', 'coffee-webstore.com', 'leprogrammetele.fr'];
+  'destockagecroisieres.fr', 'liftfoils.com', 'temu', 'coffee-webstore.com', 'leprogrammetele.fr', 'netflix'];
+const SANS = 'Sans intérêt';
+const RANGE_MIN = 110; // rangement des mails lus : au plus toutes les 2 h (décision du 04/11)
 
 const low = (s) => String(s || '').toLowerCase();
 const expediteur = (m) => low(((m.from || {}).emailAddress || {}).address) + ' ' + low(((m.from || {}).emailAddress || {}).name);
@@ -57,8 +52,9 @@ const nomDe = (m) => ((m.from || {}).emailAddress || {}).name || ((m.from || {})
 function regleDe(m) {
   const e = expediteur(m);
   const s = low(m.subject);
-  for (const [exp, suffixe, nom, objet] of REGLES) {
-    if ((objet && s.includes(objet)) || exp.some((x) => e.includes(x))) return { dossier: P + suffixe, nom };
+  for (const [exp, nom, objet] of REGLES) {
+    const okExp = !exp.length || exp.some((x) => e.includes(x));
+    if (objet ? (okExp && s.includes(objet)) || (!exp.length && s.includes(objet)) : exp.some((x) => e.includes(x))) return { nom };
   }
   return null;
 }
@@ -132,14 +128,25 @@ const gget = async (at, url) => {
   if (!r.ok) { const e = new Error('Outlook ' + r.status); e.status = r.status; throw e; }
   return r.json();
 };
-// Dossier « Pub » (créé s'il n'existe pas) : les pubs y vont, jamais à la corbeille
-async function dossierPub(at) {
-  const f = encodeURIComponent("displayName eq 'Pub'");
-  const d = await gget(at, `/me/mailFolders?$filter=${f}&$select=id`).catch(() => ({}));
-  if (d.value && d.value[0]) return d.value[0].id;
-  const r = await fetch(G + '/me/mailFolders', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ displayName: 'Pub' }) });
-  const c = await r.json().catch(() => ({}));
+// Dossier Outlook par nom (créé s'il manque) ; « Sans intérêt » reprend l'ancien dossier « Pub » (renommé, rien perdu)
+async function dossierNom(at, nom, ancien) {
+  const cherche = async (n) => { const d = await gget(at, `/me/mailFolders?$filter=${encodeURIComponent(`displayName eq '${n.replace(/'/g, "''")}'`)}&$select=id`).catch(() => ({})); return d.value && d.value[0] && d.value[0].id; };
+  let id = await cherche(nom);
+  if (id) return id;
+  const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' };
+  if (ancien && (id = await cherche(ancien))) {
+    await fetch(`${G}/me/mailFolders/${id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ displayName: nom }) }).catch(() => {});
+    return id;
+  }
+  const c = await (await fetch(G + '/me/mailFolders', { method: 'POST', headers: h, body: JSON.stringify({ displayName: nom }) })).json().catch(() => ({}));
   return c.id || null;
+}
+// « Sans intérêt » vidé tout seul : plus de 30 jours → « Éléments supprimés » (récupérable), 50 par passage
+async function viderSansInteret(at, id) {
+  if (!id) return 0;
+  const avant = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const d = await gget(at, `/me/mailFolders/${id}/messages?$select=id&$top=50&$filter=${encodeURIComponent(`receivedDateTime lt ${avant}`)}`).catch(() => ({ value: [] }));
+  return deplacer(at, (d.value || []).map((m) => ({ id: m.id, vers: 'deleteditems' })));
 }
 // Déplacements groupés (20 par appel) ; renvoie le nombre réussi
 async function deplacer(at, moves) {
@@ -159,7 +166,7 @@ const CONSIGNE = `Tu es l'assistante de direction de Franck Chelli (entrepreneur
 Pour chaque mail reçu, décide :
 - "action" : Franck doit faire quelque chose (répondre, payer, signer, décider, rappeler, fournir un document, problème avec un voyageur ou un bien, échéance) ;
 - "info" : utile mais rien à faire (confirmation, reçu, notification, alerte de sécurité normale) ;
-- "pub" : publicité, newsletter, promotion, prospection commerciale non sollicitée.
+- "pub" : publicité, newsletter, promotion, prospection commerciale non sollicitée, ou notification sans intérêt (carte expirée, nouvelle connexion, lien ou code de connexion).
   JAMAIS "pub" : signature électronique (Yousign, Youtrust, Docusign…), bail, contrat, notaire, agence immobilière, gestionnaire, banque, impôts, assurance, facture, ou tout mail qui s'adresse à Franck par son nom pour lui demander quelque chose. En cas de doute : "action".
 Pour "action", écris "question" : CE QUE FRANCK DOIT FAIRE, en 10 mots maximum, qui commence par un verbe à l'impératif (Réponds, Signe, Paie, Appelle, Envoie, Choisis, Va…) et dit concrètement quoi (ex. « Réponds oui ou non pour samedi à l'agence » ; « Signe le bail via le lien du mail » ; « Paie la facture de 120 € avant le 10 »). Ne répète jamais ce que dit le mail, ne pose jamais « tu confirmes ? ». Si Franck a lui-même proposé ce que l'expéditeur accepte, il n'a rien à répondre : type "info".
 Rôle de Franck : il est PROPRIÉTAIRE (bailleur) de ses biens ; ses agences et gestionnaires (Cabinet Poulet au Havre, 15 rue Raspail ; conciergeries ; Paris Attitude…) gèrent pour lui. Il n'est jamais le locataire ni le garant (caution) de ses locataires. Un bail envoyé à signer = Franck signe en tant que bailleur. Ne lui invente jamais un autre rôle ; si le rôle n'est pas clair, demande-le simplement.
@@ -343,13 +350,21 @@ export async function trierMails({ force = false, direct = false } = {}) {
   const moves = [];
   const parDossier = {};
   let pubs = 0;
-  const PUB = await dossierPub(j.at); // sans dossier Pub : la pub reste dans la boîte (jamais de corbeille)
+  const PUB = await dossierNom(j.at, SANS, 'Pub'); // sans ce dossier : la pub reste dans la boîte (jamais de corbeille)
+  // Arrivée d'un mail (direct) : seulement drapeaux et pubs. Mails lus rangés au plus toutes les 2 h (décision du 04/11).
+  const ranger = !direct && (!L.etat.rangeLe || debut - L.etat.rangeLe > RANGE_MIN * 60 * 1000);
+  const ids = {};
+  const aClasser = [];
   for (const m of inbox) {
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
-    // un mail avec drapeau reste dans la Réception tant que Franck n'a pas répondu (décision du 04/11)
-    const r = m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && regleDe(m);
-    if (r) { moves.push({ id: m.id, vers: r.dossier }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
+    if (!ranger || !m.isRead || (m.flag && m.flag.flagStatus === 'flagged')) continue; // drapeau = reste tant que pas répondu
+    const r = regleDe(m);
+    if (!r) { aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`); continue; }
+    if (!(r.nom in ids)) ids[r.nom] = await dossierNom(j.at, r.nom);
+    if (ids[r.nom]) { moves.push({ id: m.id, vers: ids[r.nom] }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
   }
+  let vides = 0;
+  if (ranger) { L.etat.rangeLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0); }
 
   // Nouveaux mails non lus depuis le dernier tri réussi (au plus 25 par passage)
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
@@ -415,7 +430,9 @@ export async function trierMails({ force = false, direct = false } = {}) {
   const claude = actions ? await reveillerClaude().catch((e) => 'raté ' + e.message) : '';
   await ecrireEtat(L, L.etat);
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
-  const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', `${pubs + pubsIA} pub${pubs + pubsIA > 1 ? 's' : ''} dans « Pub »`,
+  const resume = [`${inbox.length} mails vus`, !ranger ? 'rangement au passage des 2 h' : ranges ? `rangés : ${ranges}` : 'rien à ranger',
+    aClasser.length ? `à classer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
+    `${pubs + pubsIA} dans « Sans intérêt »`,
     `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
