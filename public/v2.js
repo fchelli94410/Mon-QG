@@ -47,6 +47,23 @@ function toast(msg, err) {
   timers.toast = setTimeout(() => { t.className = ''; }, 2800);
 }
 
+// Erreurs de l'appli envoyées à la maintenance (5 par jour max, une seule fois par message), sans jamais gêner l'écran
+function signalerErreur(msg, ou, pile) {
+  try {
+    const k = 'qg2_err', j = new Date().toISOString().slice(0, 10);
+    let e = {}; try { e = JSON.parse(localStorage.getItem(k) || '{}'); } catch { e = {}; }
+    if (e.j !== j) e = { j, vus: [] };
+    const cle = String(msg).slice(0, 80);
+    if (e.vus.length >= 5 || e.vus.includes(cle)) return;
+    e.vus.push(cle); localStorage.setItem(k, JSON.stringify(e));
+    const v = ((document.querySelector('script[src*="v2.js"]') || {}).src || '').split('v=')[1] || '';
+    fetch('/api/home?op=erreur', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true,
+      body: JSON.stringify({ msg: String(msg).slice(0, 300), ou: ou || '', pile: String(pile || '').slice(0, 1200), ecran: (typeof S !== 'undefined' && S.ecran) || '', v }) }).catch(() => {});
+  } catch { /* jamais bloquant */ }
+}
+window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
+window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'login' && !/Failed to fetch|Load failed|NetworkError|Pas de connexion/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
+
 async function api(path, opts = {}) {
   const r = await fetch(path, {
     method: opts.method || 'GET',

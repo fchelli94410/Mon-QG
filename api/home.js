@@ -56,6 +56,32 @@ export default async function handler(req, res) {
       return send(res, 500, { error: 'serveur' });
     }
   }
+  // Maintenance (robot GitHub de nuit) : GET = erreurs relevées dans l'appli sur les dernières heures demandées (8 jours max) ; POST = une ligne de bilan au Journal
+  if (op === 'maint') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+    try {
+      if (req.method === 'POST') {
+        const c = (req.body && typeof req.body === 'object') ? req.body : {};
+        const titre = String(c.titre || '').trim().slice(0, 300);
+        if (!titre) return send(res, 400, { error: 'titre' });
+        await notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: {
+          Titre: { title: [{ text: { content: 'Maintenance : ' + titre } }] },
+          'Résumé': { rich_text: [{ text: { content: String(c.resume || '').slice(0, 1900) } }] },
+          Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } } } });
+        return send(res, 200, { ok: true });
+      }
+      const h = Math.min(192, Math.max(1, Number(new URL(req.url, 'http://x').searchParams.get('heures')) || 192));
+      const depuis = new Date(Date.now() - h * 3600000).toISOString();
+      const d = await notion(`data_sources/${ds}/query`, 'POST', { page_size: 50,
+        filter: { and: [{ property: 'Titre', title: { starts_with: 'Erreur appli' } }, { property: 'Quand', date: { on_or_after: depuis } }] },
+        sorts: [{ property: 'Quand', direction: 'descending' }] });
+      return send(res, 200, { erreurs: (d.results || []).map((r) => ({ quand: date(r.properties.Quand), titre: txt(r.properties.Titre), detail: txt(r.properties['Résumé']) })) });
+    } catch (e) {
+      console.warn('maint', e.message);
+      return send(res, 500, { error: 'serveur' });
+    }
+  }
   if (op === 'tri') {
     try {
       const r = await trierMails();
@@ -66,6 +92,18 @@ export default async function handler(req, res) {
     }
   }
   if (!guard(req, res)) return;
+  // Erreur relevée dans l'appli de Franck (limitée côté appli : 5 par jour, une fois par message) -> une ligne au Journal pour la maintenance
+  if (op === 'erreur' && req.method === 'POST') {
+    try {
+      const c = (req.body && typeof req.body === 'object') ? req.body : {};
+      const msg = String(c.msg || 'inconnue').replace(/\s+/g, ' ').slice(0, 160);
+      await notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim() }, properties: {
+        Titre: { title: [{ text: { content: 'Erreur appli : ' + msg } }] },
+        'Résumé': { rich_text: [{ text: { content: JSON.stringify({ ou: c.ou, ecran: c.ecran, v: c.v, pile: String(c.pile || '').slice(0, 1200) }).slice(0, 1900) } }] },
+        Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } } } });
+    } catch (e) { console.warn('erreur appli', e.message); }
+    return send(res, 200, { ok: true });
+  }
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'method' });
