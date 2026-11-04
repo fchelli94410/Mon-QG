@@ -1194,7 +1194,7 @@ const ECRANS_BARRE = ['placard', 'tard', 'mails', 'recap', 'attends', 'dossiers'
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:ajout', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
@@ -1427,6 +1427,11 @@ function coachV2() {
 
 function clicV2(arg) {
   const [k, v] = String(arg || '').split(/:(.*)/s);
+  if (k === 'claude') { // 04/11 : « Ajouter » ouvre Claude, Franck dicte, Claude range dans Mon QG
+    const q = 'Mon QG, à ajouter (tâche, rendez-vous ou relance ; titre court, le détail dans la fiche ; invitation montrée d’abord, envoyée seulement si je dis « envoie-la ») : ';
+    location.href = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(q);
+    return;
+  }
   if (k === 'ajout') { if (V.reco) try { V.reco.abort(); } catch { /* rien */ } S.ecran = 'ajout'; S.ajTexte = S.prop ? S.prop.phrase : (S.ajTexte || ''); S.prop = null; rendu(); return; }
   if (k === 'stop') { if (V.reco) try { V.reco.abort(); } catch { /* rien */ } V.ecoute = false; S.ecran = 'placard'; rendu(); return; }
   if (k === 'micro') { micro(); return; }

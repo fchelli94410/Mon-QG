@@ -183,7 +183,8 @@ export const TOOLS = [
       type: 'object',
       required: ['titre'],
       properties: {
-        titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de parenthèses, pas de nom de fichier ni d’outil.' },
+        titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Frédéric (clé Paris) »). Tout le reste de ce que Franck a dit va dans detail.' },
+        detail: { type: 'string', description: 'Le contexte complet dit par Franck (pourquoi, enjeu), rangé dans la fiche Notion, pas dans le titre.' },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
@@ -208,7 +209,8 @@ export const TOOLS = [
       const { dataSource } = config();
       const created = await withRetry(() => notion('pages', 'POST', {
         parent: { type: 'data_source_id', data_source_id: dataSource },
-        properties: toProperties(input)
+        properties: toProperties(input),
+        ...(a.detail ? { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: String(a.detail).slice(0, 1900) } }] } }] } : {})
       }));
       const it = toItem(created);
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
