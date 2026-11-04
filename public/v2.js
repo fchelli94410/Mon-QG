@@ -889,7 +889,7 @@ function chargerMailRecu(m) {
   if (!S.mailRecu[k]) {
     S.mailRecu[k] = { etat: 'charge' };
     api('/api/journal?id=' + encodeURIComponent(k) + '&op=mail')
-      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire', 'mails', 'dicter', 'placard', 'vide'].includes(S.ecran)) rendu(); })
+      .then((d) => { S.mailRecu[k] = { etat: 'ok', ...d }; if (['carte', 'mailentier', 'ecrire', 'mails', 'dicter', 'placard', 'vide', 'accueil'].includes(S.ecran)) rendu(); })
       .catch(() => { S.mailRecu[k] = { etat: 'non' }; if (S.ecran === 'carte') rendu(); });
   }
   return S.mailRecu[k];
@@ -1051,7 +1051,8 @@ function mailsAccueil() {
   const qui = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return court(String(m && !/\s/.test(t) ? m[1] : t).replace(/^.*\bpour\s+/i, ''), 22); };
   return ms.map((m) => {
     const mr = chargerMailRecu(m);
-    const href = mr.msgid && IOS ? 'message://' + encodeURIComponent(mr.msgid) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
+    const id = m.msgid || mr.msgid;
+    const href = id && IOS ? 'message://' + encodeURIComponent(id) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
     const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
     return `<a href="${esc(href)}"${ext} style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 16px;border:1.5px solid #CFCDC6;border-radius:16px;background:#fff;text-decoration:none;color:#23262B;font-size:19px;white-space:nowrap;overflow:hidden"><span aria-hidden="true">✉️</span><b style="font-weight:600">${esc(qui(m.de))}</b><span style="color:#5A5E66;overflow:hidden;text-overflow:ellipsis">· ${esc(objet(m.sujet))}</span></a>`;
   }).join('');
@@ -1065,7 +1066,8 @@ function ecranMails() {
   const qui = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return nomCourt(m && !/\s/.test(t) ? m[1] : t); };
   for (const m of ms) {
     const mr = chargerMailRecu(m);
-    const lien = mr.msgid && IOS ? 'message://' + encodeURIComponent(mr.msgid) : '';
+    const id = m.msgid || mr.msgid;
+    const lien = id && IOS ? 'message://' + encodeURIComponent(id) : '';
     h += `<div class="pl-carte" style="margin-top:10px;padding:12px 14px;display:flex;align-items:center;gap:10px">
       ${lien ? `<a href="${esc(lien)}" style="flex:1;min-width:0;text-decoration:none;color:inherit">` : `<button data-act="pl:dicter:${esc(m.rowId)}" style="flex:1;min-width:0;text-align:left;border:0;background:none;font-family:inherit;color:inherit;padding:0">`}
         <div style="font-size:19px;font-weight:600">${esc(qui(m.de))}</div><div style="font-size:17px;color:#4A4E56;margin-top:2px">${esc(objet(m.sujet))}</div>

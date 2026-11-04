@@ -308,15 +308,17 @@ async function refMail(rowId) {
 
 // ---------- À l'ouverture de l'appli : mails auxquels Franck a déjà répondu (depuis Outlook, l'iPhone…) ----------
 // Gratuit (Outlook seulement, pas de Claude). Les lignes trouvées passent en « Traité » et sortent du placard tout de suite.
-export async function dejaRepondus(rowIds) {
+// ids (facultatif) reçoit l'identifiant du mail (internetMessageId) de chaque ligne : le lien de l'accueil ouvre ce mail précis dans Mail
+export async function dejaRepondus(rowIds, ids = {}) {
   const at = await jetonServeur().catch(() => null);
   if (!at || !rowIds.length) return [];
   const faits = [];
   await Promise.all(rowIds.slice(0, 10).map(async (id) => {
     try {
       const ref = await refMail(id);
-      if (!ref || !ref.cid || !ref.recu) return;
-      const env = await gget(at, `/me/mailFolders/sentitems/messages?$select=sentDateTime&$top=5&$filter=${encodeURIComponent(`conversationId eq '${ref.cid.replace(/'/g, "''")}'`)}`);
+      const pId = ref && ref.mid ? gget(at, `/me/messages/${encodeURIComponent(ref.mid)}?$select=internetMessageId`).then((m) => { if (m && m.internetMessageId) ids[id] = m.internetMessageId; }).catch(() => {}) : null;
+      if (!ref || !ref.cid || !ref.recu) { await pId; return; }
+      const [env] = await Promise.all([gget(at, `/me/mailFolders/sentitems/messages?$select=sentDateTime&$top=5&$filter=${encodeURIComponent(`conversationId eq '${ref.cid.replace(/'/g, "''")}'`)}`), pId]);
       if ((env.value || []).some((x) => x.sentDateTime > ref.recu)) {
         faits.push(id);
         await withRetry(() => notion('pages/' + id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch(() => {});
