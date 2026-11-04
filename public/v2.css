@@ -397,3 +397,5 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph-l b { font-size: 21px; }
 .ph-l span { font-size: 17px; color: #4A4E56; }
 .ph-l.alerte { border-color: #D9532F; }
+
+.ph-jauge { margin-top: 14px; }

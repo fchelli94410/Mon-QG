@@ -60,6 +60,7 @@ await verifier('accueil (carte à régler)', "!!document.querySelector('.ph-cart
 await verifier('accueil (mail en direct dans la photo)', "document.querySelector('.ph-grille .ph-t .s').textContent.includes('Cesare')");
 await verifier('accueil (coach)', "!!document.querySelector('.pl-coach .av')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
+await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 await verifier('accueil (fil du coach)', "!!document.querySelector('.pl-coach .fil')");
 await pg.screenshot({ path: 'tests/capture-accueil.png' });
 await clic('pl:photo:mails');

@@ -806,6 +806,12 @@ function ecranPlacard() {
     ${tuile('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
     ${tuile('relances', nbR, nbR === 1 ? 'relance' : 'relances', nbR ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', nbR > 0)}
   </div>`;
+  // jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
+  const cs = placard(), now = Date.now(), rdvj = aHeureFixe().filter((x) => x.type === 'Agenda');
+  const rdvFaits = rdvj.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
+  const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length;
+  const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvj.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
+  if (tj) h += `<div class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
   h += rdvAccueil();
   h += `<div class="ph-sep"><span>À régler maintenant</span>${f.length ? `<b>${f.length}</b>` : ''}</div>`;
   if (!c) h += `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
