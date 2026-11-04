@@ -6,6 +6,7 @@ import { garderConnexion } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { proposer, garderCorrection } from './_proposer.js';
+import { titresCourts, reformulerTitres } from './_titres.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {
@@ -47,6 +48,9 @@ export default async function handler(req, res) {
         else { outlook = 'ok'; items.push(...ms.events); }
       }
 
+      // titres illisibles : raccourcis (Outlook à l'affichage, Notion en arrière-plan avec le texte d'origine gardé dans la fiche)
+      titresCourts(items);
+      waitUntil(reformulerTitres(items).catch((e) => console.warn('titres :', e.message)));
       // rappels Outlook des tâches à heure fixe (au plus toutes les 5 min, sans faire attendre l'écran)
       waitUntil(syncRappels().catch((e) => console.warn('rappels :', e.message)));
       return send(res, 200, { items, at: new Date().toISOString(), outlook });
