@@ -544,7 +544,7 @@ function retenirCarte(cle) { ecrireLoc('qg2_focus', { cle, t: Date.now() }); }
 const memeCarte = (c, f) => !!(c && f) && (c.cle === f || (f[0] === '~' && String(c.cle).replace(/-/g, '').includes(f.slice(1))));
 const lienRetour = (cle) => { const m = String(cle).match(/[0-9a-f]{8}/i); return 'mon-qg.vercel.app/?' + (m ? 'c=' + m[0] : 'carte=' + encodeURIComponent(cle)); };
 // Message envoyé à Claude depuis Mon QG (05/11) : le titre seul + lien discret ; Claude attend que Franck écrive
-const msgClaude = (titre, cle) => `📌 ${String(titre || '').trim()}` + (cle ? `\n↩ ${lienRetour(cle)}` : '');
+const msgClaude = (titre) => `📌 ${String(titre || '').trim()}\n↩ mon-qg.vercel.app\n\n`; // 2 lignes vides : Franck écrit tout de suite en dessous
 const file = () => {
   const l = [...cartesMaintenant(), ...priorites()], f = focusCle();
   const i = f ? l.findIndex((c) => memeCarte(c, f)) : -1;
@@ -2162,7 +2162,10 @@ app.addEventListener('change', (e) => {
 });
 app.addEventListener('click', (e) => {
   const a = e.target.closest('a.pl-btn');
-  if (!a || S.ecran !== 'carte') return;
+  if (!a) return;
+  const art = a.closest('[data-cle]'); // la carte touchée revient en tête au retour (lien ↩ sans code)
+  if (art) return retenirCarte(art.dataset.cle);
+  if (S.ecran !== 'carte') return;
   const c = file()[0]; if (c) retenirCarte(c.cle);
 }, true);
 app.addEventListener('keydown', (e) => {
