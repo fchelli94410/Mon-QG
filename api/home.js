@@ -6,6 +6,7 @@ import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
+import { regrouper, resumer } from './_resume.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -57,6 +58,7 @@ async function mailsImportants() {
 // sans passer par le tri ni l'IA (qui peuvent rater ou planter). En cours = Réception, 14 derniers jours, drapeau pas « terminé »,
 // pas une notification automatique, et Franck n'a pas encore répondu dans la même conversation. Lecture seule.
 async function mailsEnCours() {
+  const tDebut = Date.now();
   const at = await jetonTri();
   if (!at) return null;
   const G = 'https://graph.microsoft.com/v1.0';
@@ -77,7 +79,7 @@ async function mailsEnCours() {
   const horsBoite = new Set(exclus.filter(Boolean));
   const envoi = {};
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
-  return ((await ri.json()).value || [])
+  const brut = ((await ri.json()).value || [])
     .filter((m) => !horsBoite.has(m.parentFolderId))
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
     // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
@@ -90,8 +92,15 @@ async function mailsEnCours() {
     .map((m) => ({
       id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
       sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
-      apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 160), drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), lu: !!m.isRead
+      apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), lu: !!m.isRead,
+      conv: m.conversationId || ''
     }));
+  // 05/11 19 h 14 (décision de Franck) : une ligne par conversation + une phrase de l'IA « qui : quoi faire » ;
+  // ce qui ne demande rien sort du compteur et passe en info du coach. L'IA attend au plus jusqu'à 8 s après le début.
+  const { groupes, suite } = await resumer(regrouper(brut), envoi, 8000 - (Date.now() - tDebut));
+  if (suite) waitUntil(suite);
+  for (const g of groupes) { delete g.conv; g.apercu = g.apercu.slice(0, 160); }
+  return { aFaire: groupes.filter((g) => g.afaire), info: groupes.filter((g) => !g.afaire) };
 }
 
 const TZ = 'Europe/Paris';
@@ -186,13 +195,15 @@ export default async function handler(req, res) {
   // Carte mail réglée ou « jamais » sur l'accueil : drapeau « terminé » dans Outlook (le mail ne revient plus, rien supprimé)
   if (op === 'mailfini' && req.method === 'POST') {
     const c = (req.body && typeof req.body === 'object') ? req.body : {};
-    const id = String(c.id || '');
-    if (!id || id.length > 300) return send(res, 400, { error: 'input' });
+    // 05/11 : une ligne = une conversation -> tous ses mails passent en traité
+    const ids = (Array.isArray(c.ids) && c.ids.length ? c.ids : [c.id]).map((x) => String(x || '')).slice(0, 20);
+    if (!ids.length || ids.some((id) => !id || id.length > 300)) return send(res, 400, { error: 'input' });
     try {
       const at = await jetonTri();
       if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible.' });
-      const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
-      if (!r.ok) return send(res, 502, { error: 'outlook', message: 'Outlook ' + r.status });
+      const rs = await Promise.all(ids.map((id) => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) })));
+      const ko = rs.find((r) => !r.ok);
+      if (ko) return send(res, 502, { error: 'outlook', message: 'Outlook ' + ko.status });
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
@@ -279,7 +290,9 @@ export default async function handler(req, res) {
     }
     home.relances = await relP;
     // tous les mails en cours, lus en direct dans Outlook (null = Outlook pas joint : l'appli le dit au lieu d'afficher 0)
-    home.enCours = await enCoursP;
+    const ec = await enCoursP;
+    home.enCours = ec ? ec.aFaire : null;
+    home.mailsInfo = ec ? ec.info : [];
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours
     home.importants = await importantsP;

@@ -514,7 +514,7 @@ function placard(tard = false) {
   // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
   const mo = (mailsConnus().liste || []).map((m) => ({
     cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: 'Mail à traiter', coul: '#9A3412',
-    titre: quiMail(m.de), pourquoi: m.sujet + (m.apercu ? ' — ' + m.apercu : ''), pret: m.apercu ? court(m.apercu, 140) : '',
+    titre: quiMail(m.de), pourquoi: m.resume || (m.sujet + (m.apercu ? ' — ' + m.apercu : '')), pret: m.resume ? '' : m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
   }));
   const gardeMail = tard ? () => false : (c) => !retires.has(c.cle); // 05/11 : pas de « plus tard » pour un mail
@@ -670,7 +670,7 @@ function annuler() {
 function mailFini(m) {
   if (S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((x) => x.id !== m.id);
   const mc = lireLoc('qg2_mails', null); if (mc && Array.isArray(mc.liste)) ecrireLoc('qg2_mails', { ...mc, liste: mc.liste.filter((x) => x.id !== m.id) });
-  api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
+  api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id, ids: m.ids || [m.id] } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
 }
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
@@ -977,6 +977,8 @@ function infos() {
   const rt = (S.home && S.home.routines) || {};
   const tri = Object.keys(rt).filter((k) => /mail/i.test(k) && rt[k].resume && !rt[k].masquee).map((k) => rt[k]).sort((a, b) => String(b.dernier || '').localeCompare(String(a.dernier || '')))[0];
   if (tri && tri.dernier) out.push({ k: 'tri:' + tri.dernier, t: 'Mails' + (tri.dernier.length > 10 ? ' (' + new Date(tri.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') + ')' : '') + ' : ' + court(tri.resume.replace(/\s+/g, ' '), 150) });
+  // 05/11 19 h 14 : mails qui ne demandent rien (phrase de l'IA), en simple info
+  ((S.home && S.home.mailsInfo) || []).forEach((m) => out.push({ k: 'mi:' + m.id, t: '✉︎ ' + m.resume, href: lienMail(m) }));
   ((S.home && S.home.importants) || []).forEach((m) => out.push({ k: 'imp:' + (m.msgid || m.sujet), t: '📎 ' + court(m.de, 28) + ' · ' + court(m.doc || m.sujet, 60) + '. Pas encore traité.', href: lienMail(m) }));
   return out;
 }
@@ -1021,7 +1023,7 @@ function ecranPhoto() {
   const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
-    : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+    : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de) + (m.drapeau ? ' · à répondre' : ''))}</b>${m.resume ? '' : `<span>${esc(court(m.sujet, 70))}</span>`}</a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
