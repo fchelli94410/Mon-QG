@@ -24,6 +24,7 @@ export const P = {
   frequence: 'Fréquence', // habitudes : Chaque jour / Chaque semaine
   jours: 'Jours', // habitudes : jours prévus (Lun … Dim), vide = tous les jours
   reporte: 'Reporté au', // « Plus tard » : la fiche revient à cette date (tri des tâches sans date)
+  detail: 'Détail', // 05/11 : de quoi parle la tâche, en une phrase (affiché sur la carte)
   noublie: 'N’oublie pas' // 05/11 : un seul rappel utile donné par Franck (ex. « les photos d'identité »), affiché sous la carte
 };
 
@@ -171,6 +172,7 @@ export function toItem(page) {
     jours: ((p[P.jours] && p[P.jours].multi_select) || []).map((o) => o.name),
     reporte: (p[P.reporte] && p[P.reporte].date && p[P.reporte].date.start) || null,
     noublie: plain(p[P.noublie] && p[P.noublie].rich_text).trim(),
+    detail: plain(p[P.detail] && p[P.detail].rich_text).trim(),
     created: page.created_time,
     edited: page.last_edited_time
   };
@@ -237,6 +239,10 @@ export function toProperties(input) {
     if (d && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(String(d))) throw Object.assign(new Error('Date invalide.'), { status: 400 });
     props[P.reporte] = { date: d ? { start: d } : null };
   }
+  if ('detail' in input) {
+    const t = String(input.detail || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    props[P.detail] = { rich_text: t ? [{ type: 'text', text: { content: t } }] : [] };
+  }
   if ('noublie' in input) {
     const t = String(input.noublie || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     props[P.noublie] = { rich_text: t ? [{ type: 'text', text: { content: t } }] : [] };
@@ -250,7 +256,7 @@ export function toProperties(input) {
 }
 
 // ---------- Modifier une fiche (avec contrôle : uniquement la base du QG) ----------
-export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence', 'jours', 'reporte', 'noublie'];
+export const EDITABLE = ['title', 'type', 'domain', 'date', 'archived', 'projState', 'parent', 'order', 'duration', 'case', 'faitLe', 'frequence', 'jours', 'reporte', 'noublie', 'detail'];
 
 // La colonne « N’oublie pas » est créée dans la base Notion la première fois qu'on en a besoin (rien d'autre ne change)
 let noublieOk = false;
@@ -258,7 +264,10 @@ export async function assurerNoublie() {
   if (noublieOk) return;
   const { dataSource } = config();
   const ds = await notion('data_sources/' + dataSource);
-  if (!(ds.properties && ds.properties[P.noublie])) await notion('data_sources/' + dataSource, 'PATCH', { properties: { [P.noublie]: { rich_text: {} } } });
+  const manque = {};
+  if (!(ds.properties && ds.properties[P.noublie])) manque[P.noublie] = { rich_text: {} };
+  if (!(ds.properties && ds.properties[P.detail])) manque[P.detail] = { rich_text: {} }; // 05/11 : colonne « Détail »
+  if (Object.keys(manque).length) await notion('data_sources/' + dataSource, 'PATCH', { properties: manque });
   noublieOk = true;
 }
 const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
@@ -269,7 +278,7 @@ export async function patchItem(id, body) {
   for (const k of EDITABLE) if (body && k in body) input[k] = body[k];
   if (!Object.keys(input).length) throw Object.assign(new Error('Rien à modifier.'), { status: 400 });
   const properties = toProperties(input);
-  if ('noublie' in input) await assurerNoublie();
+  if ('noublie' in input || 'detail' in input) await assurerNoublie();
   const { dataSource } = config();
   const current = await notion('pages/' + id);
   const parentDs = current.parent && (current.parent.data_source_id || '');

@@ -429,10 +429,8 @@ async function suivreEnvois(at, etat, inbox, debut) {
     etat.gardeFou = (etat.gardeFou || 0) + 1;
   }
   for (const [r, rep] of trouvees) {
-    // Franck a déjà répondu à cette réponse : rien à lui remettre dans le placard
-    const de = String(((rep.from || {}).emailAddress || {}).address || '').toLowerCase();
-    const dejaRepondu = env.some((e) => e.sentDateTime > rep.receivedDateTime && (e.conversationId === rep.conversationId || (e.toRecipients || []).some((x) => String((x.emailAddress || {}).address || '').toLowerCase() === de)));
-    await reponseRecue(r, 'mail', { sansCarte: dejaRepondu, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
+    // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
+    await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
   }
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard

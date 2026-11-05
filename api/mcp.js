@@ -182,10 +182,10 @@ export const TOOLS = [
     description: "Crée une tâche dans Notion (base Liste) pour Franck. Choisis toi-même la case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
     inputSchema: {
       type: 'object',
-      required: ['titre'],
+      required: ['titre', 'detail'],
       properties: {
         titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Frédéric (clé Paris) »). Tout le reste de ce que Franck a dit va dans detail.' },
-        detail: { type: 'string', description: 'Le contexte complet dit par Franck (pourquoi, enjeu), rangé dans la fiche Notion, pas dans le titre.' },
+        detail: { type: 'string', description: "OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : Franck doit comprendre sans rien ouvrir (ex. « Cesare (agence Suffren) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par Franck ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche." },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
         domaine: { type: 'string', enum: DOMAINS },
         case: { type: 'integer', minimum: 1, maximum: 4 },
@@ -197,13 +197,16 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      if (String(a.detail || '').trim().length < 15) throw new Error('Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que Franck comprenne la carte sans rien ouvrir.');
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
       const input = { title: a.titre, type: a.type === 'Agenda' ? 'Agenda' : 'Tâche' };
       if (a.date) input.date = { start: parisDate(a.date) };
       if (a.domaine) input.domain = a.domaine;
       if (a.case) input.case = a.case;
       if (a.duree_min) input.duration = a.duree_min;
-      if (a.noublie) { input.noublie = a.noublie; await assurerNoublie(); }
+      input.detail = a.detail;
+      if (a.noublie) input.noublie = a.noublie;
+      await assurerNoublie();
       let projetTrouve = null;
       if (a.projet) {
         const p = await findProject(a.projet);
@@ -235,7 +238,8 @@ export const TOOLS = [
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
         domaine: { type: 'string', enum: DOMAINS },
-        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; chaîne vide pour l'effacer." }
+        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; chaîne vide pour l'effacer." },
+        detail: { type: 'string', maxLength: 200, description: 'Une phrase qui dit de quoi parle la tâche (qui, quoi, pourquoi), affichée sur la carte. Faits seulement.' }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -257,6 +261,7 @@ export const TOOLS = [
       if (a.case) body.case = a.case;
       if (a.domaine) body.domain = a.domaine;
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
+      if (typeof a.detail === 'string') body.detail = a.detail;
       const it = await withRetry(() => patchItem(id, body));
       if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null };
@@ -374,7 +379,7 @@ export const TOOLS = [
       const fait = {};
       if (cible.length) { await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0]; }
       if (cibleO.length) {
-        const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) });
+        const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
         fait.outlook = r.ok ? { ...cibleO[0], drapeau: 'terminé' } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
       }
       return { ok: true, ...fait };

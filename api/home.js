@@ -65,7 +65,7 @@ async function mailsEnCours() {
   const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
   const tg = Date.now();
   const [ri, rs] = await Promise.all([
-    fetch(G + '/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview'
+    fetch(G + '/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
       + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h })
@@ -76,7 +76,11 @@ async function mailsEnCours() {
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
   return ((await ri.json()).value || [])
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
+    // 05/11 15 h 16 : le compteur = mails NON LUS de vraies personnes (plus ceux que Franck a marqués d'un drapeau)
+    .filter((m) => !m.isRead || (m.flag && m.flag.flagStatus === 'flagged'))
     .filter((m) => !AUTO.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))
+    // pubs et envois en masse : marqueurs standard posés par l'expéditeur lui-même (règle fixe, pas d'IA)
+    .filter((m) => !(m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value))))
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({
       id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
@@ -181,7 +185,7 @@ export default async function handler(req, res) {
     try {
       const at = await jetonTri();
       if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible.' });
-      const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) });
+      const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
       if (!r.ok) return send(res, 502, { error: 'outlook', message: 'Outlook ' + r.status });
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }

@@ -446,10 +446,11 @@ function carteTache(x, genre) {
   const j = jourDe(x);
   const dossier = x.parent ? nomProjet(x.parent) : '';
   const c = { cle: 't:' + x.id, genre, src: x, titre: x.title, ouvrir: x.url || notionUrl(x.id), btn: 'Ouvrir la fiche' };
+  const det = x.detail ? x.detail : ''; // 05/11 : de quoi parle la tâche, écrit à sa création
   if (genre === 'traine') {
     const n = joursDepuis(j);
     c.etiquette = 'Ça traîne'; c.coul = '#B42318';
-    c.pourquoi = 'Prévu ' + libJour(j).toLowerCase() + ', repoussé depuis ' + n + ' jours.';
+    c.pourquoi = det || 'Prévu ' + libJour(j).toLowerCase() + ', repoussé depuis ' + n + ' jours.';
     c.pret = 'Vraie date, ou abandon ?';
     c.coach = 'Trois jours que ça repasse. Choisis une vraie date, ou abandonne-la : rien n’est supprimé.';
     return c;
@@ -457,11 +458,11 @@ function carteTache(x, genre) {
   if (genre === 'retard') {
     const n = joursDepuis(j);
     c.etiquette = 'En retard'; c.coul = '#B42318';
-    c.pourquoi = 'Prévu ' + (n === 0 ? 'ce matin' : libJour(j).toLowerCase()) + ', pas encore fait.';
+    c.pourquoi = det || 'Prévu ' + (n === 0 ? 'ce matin' : libJour(j).toLowerCase()) + ', pas encore fait.';
     c.coach = n >= 3 ? 'Ça traîne depuis ' + n + ' jours. Soit tu le fais maintenant, soit tu le remets à une vraie date.' : 'Petit retard. Règle-le en premier, ça libère la tête.';
   } else {
     c.etiquette = "Aujourd'hui"; c.coul = '#0B3D91';
-    c.pourquoi = dossier ? 'Dossier ' + dossier + '.' : (x.case ? NOM_CASE[x.case] + '.' : 'Prévu pour aujourd’hui.');
+    c.pourquoi = det || (dossier ? 'Dossier ' + dossier + '.' : (x.case ? NOM_CASE[x.case] + '.' : 'Prévu pour aujourd’hui.'));
     c.coach = x.case === 3 ? 'Vite fait : deux minutes et c’est sorti du placard.' : x.case === 1 ? 'À faire tout de suite. C’est la priorité.' : 'Une carte à la fois. Celle-ci, puis la suivante.';
   }
   if (dossier && genre === 'retard') c.pret = 'Dossier : ' + dossier;
@@ -490,11 +491,11 @@ function placard(tard = false) {
   const rl = (relances().dues || []).map((x) => {
     const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
     return {
-      cle: 'r:' + x.id, genre: 'relance', src: x, etiquette: 'Relance', coul: '#5B2BB5',
+      cle: 'r:' + x.id, genre: 'relance', src: x, etiquette: 'Échéance', coul: '#5B2BB5',
       titre: x.contact || x.dossier, pourquoi: (x.contact ? x.dossier + ' : ' : '') + (n !== null ? 'pas de réponse depuis ' + n + ' jour' + (n > 1 ? 's' : '') + '.' : 'pas encore de réponse.'),
       pret: x.nombre_relances ? 'Déjà relancé ' + x.nombre_relances + ' fois.' : '',
       btn: 'Ouvrir la fiche', ouvrir: x.lien || notionUrl(x.id),
-      coach: 'Pas de réponse : relance par Outlook ou Claude, la carte part toute seule quand ton mail est envoyé.'
+      coach: 'Plus de nouvelles : relance (mail, appel) ou demande à Claude. Glisse à droite quand c’est fait : elle revient dans 7 jours si rien ne bouge.'
     };
   });
   const lan = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && jourDe(x) && jourDe(x) <= a).map((x) => ({
@@ -647,7 +648,7 @@ function partir(c, sens) {
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
   const resterAccueil = S.ecran === 'placard';
   const msg = sens === 'jamais' ? 'Retiré, il ne reviendra plus.' : sens === 'fait'
-    ? (c.genre === 'relance' ? 'Réglé, sorti de tes attentes.' : c.genre === 'maintenant' ? 'Vu.' : c.genre === 'sanssuite' ? 'Dossier fini. Bravo !' : 'Sorti du placard.')
+    ? (c.genre === 'relance' ? 'Fait. Revient dans 7 jours si rien ne bouge.' : c.genre === 'maintenant' ? 'Vu.' : c.genre === 'sanssuite' ? 'Dossier fini. Bravo !' : 'Sorti du placard.')
     : (c.genre === 'maintenant' ? 'Vu.' : tardDemain(c.cle) ? 'Remis à demain matin.' : 'Revient dans une heure.');
   const commit = () => { P.toast = null; enregistrer(c, sens); };
   P.toast = { msg, cle: c.cle, commit };
@@ -723,7 +724,8 @@ function enregistrer(c, sens) {
     r.dues = (r.dues || []).filter((x) => x.id !== c.src.id);
     r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1);
     pastille();
-    api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'repondu' } })
+    // 05/11 15 h 16 : échéance glissée à droite = action faite -> repart à 7 jours, revient si rien ne bouge
+    api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'relance' } })
       .catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
   }
   retires.delete(c.cle);
@@ -842,7 +844,7 @@ function ecranPlacard() {
   h += `<div class="ph-grille">
     ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste && mc.liste.some((m) => m.drapeau), !mc.frais && mc.liste !== null)}
     ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
-    ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'relance' : 'relances', ph.dues.length ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', ph.dues.length > 0)}
+    ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', ph.dues.length > 0)}
   </div>`;
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
@@ -943,7 +945,7 @@ function cartePriorite(c, i) {
       <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
       <div class="pr-haut"><span class="pr-num">${i + 1}</span><span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span></div>
       <h2>${esc(court(c.titre, 70))}</h2>
-      ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 110))}</p>` : ''}
+      ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 170))}</p>` : ''}
       ${nb ? `<p class="pr-noublie">N’oublie pas : ${esc(court(nb, 100))}</p>` : ''}
       <div class="pr-btns${c.genre === 'mailo' ? ' deux' : ''}">${boutonsCarte(c)}</div>
     </article>`;
@@ -1015,18 +1017,15 @@ function ecranReste() {
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
 function ecranPhoto() {
   const ph = photo(), k = S.photo;
-  const lab = { mails: 'Mails en cours', taches: 'Tâches du jour', relances: 'Relances' }[k] || '';
+  const lab = { mails: 'Mails non lus', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
-  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
+  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
-    const t = (relances().toutes || []);
-    const dues = new Set(ph.dues.map((x) => x.id));
-    const rp = reportes();
-    l = t.filter((x) => !retires.has('pr:' + x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > auj()))
-      .slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
-      .map((x) => `<a class="ph-l ph-gl${dues.has(x.id) ? ' alerte' : ''}" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
+    // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
+    l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
+      .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
 }
@@ -1983,12 +1982,12 @@ function lacherLigne(el, d) {
       if (droite) { modifier(id, { archived: true, faitLe: auj() }); toast('Réglé.'); }
       else if (pauseUneHeure('pt:' + id)) toast('Revient dans une heure.'); else { modifier(id, { date: { start: demain + ((x && x.date && x.date.start) || '').slice(10) } }); toast('Remis à demain matin.'); }
       setTimeout(() => retires.delete('pt:' + id), 8000);
-    } else if (k === 'r') { // 05/11 : relances aussi (droite = réglé, sorti des attentes ; gauche = plus tard)
+    } else if (k === 'r') { // 05/11 : échéances (droite = action faite, revient dans 7 jours ; gauche = plus tard)
       retires.add('pr:' + id);
       if (droite) {
         const r = relances(), etaitDue = (r.dues || []).some((x) => x.id === id); r.dues = (r.dues || []).filter((x) => x.id !== id); if (etaitDue) r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1); retirerRelance(id); pastille();
-        api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'repondu' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
-        toast('Réglé, sorti de tes attentes.');
+        api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'relance' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+        toast('Fait. Revient dans 7 jours si rien ne bouge.');
       } else {
         if (pauseUneHeure('r:' + id)) toast('Revient dans une heure.'); else { const r = reportes(); r['r:' + id] = demain; ecrireLoc('qg2_reporte', r); toast('Remis à demain matin.'); }
         setTimeout(() => retires.delete('pr:' + id), 1000);
