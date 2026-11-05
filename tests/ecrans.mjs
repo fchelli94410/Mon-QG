@@ -127,7 +127,7 @@ await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp
 for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(bc.x + 250 - i * 30, bc.y + 12) }); if (i === 4) await pg3.evaluate('window.dispatchEvent(new Event("focus"))'); }
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await pg3.waitForTimeout(600);
-if (!(await pg3.evaluate("document.body.textContent.includes('Remis à demain')"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
+if (!(await pg3.evaluate("/Revient dans une heure|Remis à demain/.test(document.body.textContent)"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
 // toucher une priorité ouvre la carte en grand
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
 await pg3.click('.pr-carte h2'); await pg3.waitForTimeout(300);
