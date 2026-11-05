@@ -143,8 +143,14 @@ if (!(await pg3.evaluate("location.href.startsWith('http://localhost')"))) erreu
 await pg3.click('[data-act="pl:home"]'); await pg3.waitForTimeout(300);
 await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(300);
 const nT = await pg3.evaluate("document.querySelectorAll('.ph-gl').length");
+const titreT = await pg3.evaluate("(document.querySelector('.ph-gl b') || {}).textContent || ''");
+
 await glisserLigne('.ph-gl', -160);
 if (await pg3.evaluate(`document.querySelectorAll('.ph-gl').length !== ${nT} - 1`)) erreurs.push('Liste tâches : glisser à gauche ne retire pas la tâche');
+await pg3.reload(); await pg3.waitForTimeout(1200);
+await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(300);
+if (await pg3.evaluate(`[...document.querySelectorAll('.ph-gl b')].some((b) => b.textContent === ${JSON.stringify(titreT)})`)) erreurs.push('Liste tâches : la tâche remise à plus tard revient en rouvrant l’appli');
+if (!(await pg3.evaluate("[...document.querySelectorAll('a.ph-gl[data-k=\"t\"]')].every((a) => a.href.includes('claude'))"))) erreurs.push('Liste tâches : toucher une tâche doit ouvrir Claude');
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');

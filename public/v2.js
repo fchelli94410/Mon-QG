@@ -411,10 +411,14 @@ const enPause = (cle) => { const p = pauses().cles[idPause(cle)]; return !!(p &&
 const tardDemain = (cle) => (((pauses().cles[idPause(cle)] || {}).n || 0) + 1 >= 4) || new Date().getHours() >= 21;
 function pauseUneHeure(cle) { // vrai = revient dans 1 h ; faux = c'est le 4e report : à demain
   if (tardDemain(cle)) return false;
-  const v = pauses(), k = idPause(cle), n = ((v.cles[k] || {}).n || 0) + 1;
-  v.cles[k] = { n, jusqua: Date.now() + 3600000 }; ecrireLoc('qg2_pause', v);
+  const v = pauses(), k = idPause(cle), n = ((v.cles[k] || {}).n || 0) + 1, jusqua = Date.now() + 3600000;
+  v.cles[k] = { n, jusqua }; ecrireLoc('qg2_pause', v);
+  // 05/11 12 h 32 : pour une tâche, l'heure de retour est aussi écrite dans Notion (« Reporté au ») :
+  // elle reste cachée partout (appli de l'écran d'accueil, lien depuis Claude, autre appareil)
+  if (S.items.some((x) => x.id === k && x.type === 'Tâche')) modifier(k, { reporte: new Date(jusqua).toISOString() });
   return true;
 }
+const tachePause = (x) => !!(x.reporte && x.reporte.length > 10 && new Date(x.reporte).getTime() > Date.now());
 const reportes = () => { const r = lireLoc('qg2_reporte', {}); const a = auj(); for (const k of Object.keys(r)) if (r[k] <= a) delete r[k]; return r; };
 // rendez-vous déjà vus aujourd'hui (la carte « Maintenant » ne revient pas)
 const vus = () => { const v = lireLoc('qg2_vus', {}); return v.jour === auj() ? v : { jour: auj(), cles: [] }; };
@@ -472,7 +476,7 @@ const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msg
 function placard(tard = false) {
   const a = auj(), r = reportes(), now = new Date(), maint = hm(now);
   const garde = tard ? (c) => !!r[c.cle] : (c) => !retires.has(c.cle) && !r[c.cle] && !enPause(c.cle);
-  const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
+  const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a && (tard || !tachePause(x)));
   const enRetard = (x) => jourDe(x) < a || (heureDe(x) && heureDe(x) < maint && (now - new Date(x.date.start)) > 30 * 60000);
   const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, joursDepuis(jourDe(x)) >= 3 ? 'traine' : 'retard'));
   const jour = ts.filter((x) => !enRetard(x) && !heureDe(x)).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, 'jour'));
@@ -815,7 +819,7 @@ function photo() {
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const rp = reportes(); // 05/11 : mail glissé (vu ou plus tard) = sort du compteur
   const mails = Array.isArray(ec) ? ec.filter((m) => !rp['pm:' + m.id] && !retires.has('pm:' + m.id) && !enPause('pm:' + m.id)) : ec;
-  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id)), dues: r.dues || [], attente: (r.toutes || []).length };
+  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id) && !tachePause(x)), dues: r.dues || [], attente: (r.toutes || []).length };
 }
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
@@ -1009,7 +1013,7 @@ function ecranPhoto() {
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
-  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
+  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     const t = (relances().toutes || []);
     const dues = new Set(ph.dues.map((x) => x.id));
