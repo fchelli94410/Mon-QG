@@ -19,10 +19,13 @@ function jetonTri() {
   return jetonP;
 }
 async function jetonTri0() {
+  const t0 = Date.now();
   const L = await ligneEtat();
+  const t1 = Date.now();
   const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
+  console.log('outlook jeton : notion', t1 - t0, 'ms, microsoft', Date.now() - t1, 'ms');
   if (!j || !j.at) return null;
-  if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }
+  if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; waitUntil(ecrireEtat(L, L.etat).catch(() => {})); } // 05/11 : écrit après, sans faire attendre l'accueil
   return j.at;
 }
 
@@ -60,12 +63,14 @@ async function mailsEnCours() {
   const G = 'https://graph.microsoft.com/v1.0';
   const depuis = new Date(Date.now() - 14 * 86400000).toISOString();
   const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
+  const tg = Date.now();
   const [ri, rs] = await Promise.all([
     fetch(G + '/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
       + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h })
   ]);
+  console.log('outlook boîte :', Date.now() - tg, 'ms');
   if (!ri.ok) throw new Error('Outlook ' + ri.status);
   const envoi = {};
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
