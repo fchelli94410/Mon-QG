@@ -37,7 +37,7 @@ jobs:
       - name: Tests des écrans (fausses données)
         id: tests
         run: |
-          ( bash tests/syntaxe.sh && node tests/ecrans.mjs ) > rapport-tests.txt 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          ( bash tests/syntaxe.sh && node tests/relances.mjs && node tests/ecrans.mjs ) > rapport-tests.txt 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
           cat rapport-tests.txt
       - name: Erreurs relevées dans l'appli
         id: erreurs
@@ -70,7 +70,7 @@ jobs:
           rm -f rapport-tests.txt erreurs.json
           git checkout -- .github .claude api/_regles.js 2>/dev/null || true
           if git diff --quiet; then echo "etat=rien" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if bash tests/syntaxe.sh && node tests/ecrans.mjs; then
+          if bash tests/syntaxe.sh && node tests/relances.mjs && node tests/ecrans.mjs; then
             git config user.name "Maintenance Mon QG"; git config user.email "maintenance@mon-qg.local"
             git add -A -- . ':!bilan.txt' ':!tests/derniere-capture.png'
             git commit -m "Maintenance de nuit : $(head -c 150 bilan.txt 2>/dev/null || echo corrections)"

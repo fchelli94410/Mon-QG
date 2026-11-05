@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
-import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps } from './_relances.js';
+import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
@@ -362,21 +362,59 @@ async function classerEnvois(mails, dossiers) {
 }
 const CID = /cid:(\S+)/;
 const ENVOI = /envoi:(\S+)/;
+// ---------- Réponse à une relance (règles fixes, décision du 05/11) ----------
+const MOI = /fchelli@altedis\.com|@fci-consulting\.fr|chelli/i;
+const GENERIQUES = new Set(['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.fr', 'hotmail.com', 'hotmail.fr', 'live.com', 'live.fr', 'yahoo.com', 'yahoo.fr', 'icloud.com', 'me.com', 'orange.fr', 'wanadoo.fr', 'free.fr', 'sfr.fr', 'laposte.net', 'bbox.fr', 'neuf.fr', 'gmx.fr', 'gmx.com', 'protonmail.com', 'proton.me', 'yousign.app', 'docusign.net', 'mailjet.com']);
+const MOTS_VIDES = new Set(['cabinet', 'societe', 'groupe', 'agence', 'immobilier', 'immobiliere', 'service', 'services', 'contact', 'madame', 'monsieur', 'mail', 'customer', 'assistance', 'notification', 'notifications', 'equipe', 'gestion', 'conseil', 'france', 'pour', 'avec', 'noreply', 'reply', 'info', 'infos']);
+const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
+const motsDe = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !MOTS_VIDES.has(w));
+// Le premier mail reçu après l'envoi qui répond à la relance r (ou null). Exporté pour les tests.
+export function reponsePour(r, recus, adresses = []) {
+  const c = (String(r.notes || '').match(CID) || [])[1];
+  const envoi = (String(r.notes || '').match(ENVOI) || [])[1] || (r.envoye_le ? r.envoye_le + 'T00:00:00Z' : '');
+  const adr = new Set(adresses.map((a) => String(a).toLowerCase()).filter((a) => a && !MOI.test(a)));
+  const doms = new Set([...adr].map(domaine).filter((d) => d && !GENERIQUES.has(d)));
+  const mots = new Set(motsDe(r.contact));
+  const ok = (recus || []).filter((m) => {
+    const e = (m.from || {}).emailAddress || {};
+    const a = String(e.address || '').toLowerCase();
+    if (!a || MOI.test(a) || !(m.receivedDateTime > envoi)) return false;
+    if (c && m.conversationId === c) return true;
+    if (adr.has(a) || doms.has(domaine(a))) return true;
+    return motsDe((e.name || '') + ' ' + domaine(a).split('.')[0]).some((w) => mots.has(w));
+  });
+  return ok.sort((x, y) => String(x.receivedDateTime).localeCompare(String(y.receivedDateTime)))[0] || null;
+}
+// Destinataires du mail d'origine d'une relance (dans les 30 derniers envoyés, sinon recherche dans Outlook)
+async function adressesDe(at, env, cid) {
+  let orig = env.filter((e) => e.conversationId === cid).sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime)))[0];
+  if (!orig) orig = ((await gget(at, `/me/mailFolders/sentitems/messages?$select=toRecipients,sentDateTime&$top=1&$orderby=sentDateTime asc&$filter=${encodeURIComponent(`conversationId eq '${cid.replace(/'/g, "''")}'`)}`).catch(() => ({ value: [] }))).value || [])[0];
+  return ((orig && orig.toRecipients) || []).map((x) => String((x.emailAddress || {}).address || '').toLowerCase()).filter(Boolean);
+}
 async function suivreEnvois(at, etat, inbox, debut) {
   let ajoutees = 0, recues = 0, relancees = 0;
   const ouvertes = await openRelances();
-  // 1. réponses reçues aux attentes créées depuis un mail
+  // 1. réponses reçues (décision du 05/11) : tout mail reçu après l'envoi, dans N'IMPORTE QUEL dossier, qui vient
+  // de la même conversation, de la même adresse, du même domaine (hors Gmail & co) ou dont l'expéditeur porte le nom du contact
+  // (ex. « Youtrust pour Cabinet POULET Immobilier ») -> « Répondu » + carte « Réponse reçue ». Règles fixes, pas d'IA, gratuit.
   const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId&$orderby=sentDateTime desc&$top=30')).value || [];
+  const plusVieux = ouvertes.map((r) => (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le).filter(Boolean).sort()[0];
+  const limite = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString();
+  const depuisTous = !plusVieux || plusVieux < limite ? limite : (isDay(plusVieux) ? plusVieux + 'T00:00:00Z' : plusVieux);
+  let recus = inbox;
+  try {
+    const f = encodeURIComponent(`receivedDateTime ge ${new Date(depuisTous).toISOString()}`);
+    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
+  } catch (e) { console.warn('reçus tous dossiers', e.message); }
   for (const r of ouvertes) {
     const c = String(r.notes || '').match(CID);
-    if (!c) continue;
-    const depuis = (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le || '';
-    const rep = inbox.find((m) => m.conversationId === c[1] && !/fchelli@altedis\.com/i.test(((m.from || {}).emailAddress || {}).address || '') && m.receivedDateTime > depuis);
+    const adresses = c ? await adressesDe(at, env, c[1]) : [];
+    const rep = reponsePour(r, recus, adresses);
     if (!rep) continue;
     // Franck a déjà répondu à cette réponse : rien à lui remettre dans le placard
-    const dejaRepondu = env.some((e) => e.conversationId === c[1] && e.sentDateTime > rep.receivedDateTime);
-    await reponseRecue(r, 'mail', { sansCarte: dejaRepondu }).catch((e) => console.warn('reçu auto', e.message)); recues++;
-    r.fini = true;
+    const de = String(((rep.from || {}).emailAddress || {}).address || '').toLowerCase();
+    const dejaRepondu = env.some((e) => e.sentDateTime > rep.receivedDateTime && (e.conversationId === rep.conversationId || (e.toRecipients || []).some((x) => String((x.emailAddress || {}).address || '').toLowerCase() === de)));
+    await reponseRecue(r, 'mail', { sansCarte: dejaRepondu }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
   }
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard
