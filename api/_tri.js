@@ -1,3 +1,4 @@
+import { regrouper as regrouperConv, resumer } from './_resume.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -528,10 +529,25 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     for (const e of env.value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
     archive = (await gget(j.at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
   }
+  // 05/11 21 h 50 (décision de Franck) : la nuit, un mail que l'IA juge « rien à faire » (accusé de réception, merci,
+  // confirmation…) se range aussi. Jamais un mail avec drapeau. Si l'IA ne répond pas, rien de plus n'est rangé.
+  // Rien n'est supprimé : le mail part dans son dossier, et la liste est écrite dans le résumé du passage.
+  const rienAFaire = new Set(), rangesIA = [];
+  if (ranger) {
+    const cands = inbox.filter((m) => !estPub(m) && debut - new Date(m.receivedDateTime).getTime() >= 30 * 60 * 1000
+      && aTraiter(m, envoi) && !(m.flag && m.flag.flagStatus === 'flagged'))
+      .map((m) => ({ id: m.id, conv: m.conversationId || '', de: nomDe(m), sujet: m.subject || '', recu: m.receivedDateTime || '',
+        apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim(), drapeau: false }));
+    if (cands.length) {
+      const { groupes, suite } = await resumer(regrouperConv(cands), envoi, 20000);
+      if (suite) await Promise.race([suite, new Promise((r) => setTimeout(r, 5000))]);
+      for (const g of groupes) if (g.afaire === false) { for (const id of g.ids) rienAFaire.add(id); rangesIA.push(g.resume || g.de); }
+    }
+  }
   for (const m of inbox) {
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
     if (!ranger || debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) continue; // arrivé il y a moins de 30 min : reste
-    if (aTraiter(m, envoi)) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; } // à traiter : reste jusqu'à « Traité »
+    if (aTraiter(m, envoi) && !rienAFaire.has(m.id)) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; } // à traiter : reste jusqu'à « Traité »
     const r = regleDe(m);
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
       aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`);
@@ -614,8 +630,15 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? await reveillerClaude().catch((e) => 'raté ' + e.message) : '';
   await ecrireEtat(L, L.etat);
+  // la liste des mails rangés par l'IA va au Journal (bulle du coach) : Franck peut vérifier pendant le test
+  if (rangesIA.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: `Cette nuit, ${rienAFaire.size} mail${rienAFaire.size > 1 ? 's' : ''} « rien à faire » rangé${rienAFaire.size > 1 ? 's' : ''} hors de la boîte` } }] },
+    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
+    'Résumé': { rich_text: [{ text: { content: rangesIA.map((x) => '• ' + String(x).slice(0, 120)).join('\n').slice(0, 1900) } }] }
+  } })).catch((e) => console.warn('journal IA nuit', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, !ranger ? 'rangement cette nuit' : ranges ? `nuit, rangés : ${ranges}` : 'nuit : rien à ranger', ranger ? `${gardes} à traiter gardés dans la boîte${vieux ? ` (dont ${vieux} de plus de 3 jours)` : ''}` : '',
+    rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
