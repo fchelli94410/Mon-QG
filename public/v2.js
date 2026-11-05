@@ -1875,24 +1875,43 @@ function clicV2(arg) {
 }
 
 /* ---------- glisser la carte ---------- */
-app.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('.pl-carte');
-  if (!el || e.target.closest('button, a')) return; // un bouton dans la carte reste un bouton
-  P.drag = true; P.el = el; P.x0 = e.clientX; P.y0 = e.clientY; P.dx = 0;
+// 05/11 : le doigt (touch) d'abord, la souris (pointer) sinon ; l'écran n'est jamais redessiné pendant un glissement
+function debutGlisse(el, x, y) {
+  P.drag = true; P.el = el; P.x0 = x; P.y0 = y; P.dx = 0; P.sens = '';
   el.style.transition = 'none';
+}
+function bougerGlisse(x, y) {
+  if (!P.drag || !P.el) return false;
+  const dx = x - P.x0, dy = y - P.y0;
+  if (!P.sens) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false; P.sens = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v'; }
+  if (P.sens === 'v') { P.dx = 0; return false; } // on fait défiler la page, pas la carte
+  P.dx = dx;
+  P.el.style.transform = `translateX(${P.dx}px) rotate(${(P.dx / 30).toFixed(2)}deg)`;
+  const tf = P.el.querySelector('.pl-tampon.fait'), tt = P.el.querySelector('.pl-tampon.tard');
+  if (tf) tf.style.opacity = Math.max(0, Math.min(1, P.dx / 100));
+  if (tt) tt.style.opacity = Math.max(0, Math.min(1, -P.dx / 100));
+  return true;
+}
+app.addEventListener('touchstart', (e) => {
+  const el = e.target.closest('.pl-carte');
+  if (!el || e.target.closest('button, a') || e.touches.length > 1) return;
+  P.touche = true; const t = e.touches[0]; debutGlisse(el, t.clientX, t.clientY);
+}, { passive: true });
+app.addEventListener('touchmove', (e) => { if (!P.touche) return; const t = e.touches[0]; if (bougerGlisse(t.clientX, t.clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+app.addEventListener('touchend', () => { if (P.touche) lacher(); });
+app.addEventListener('touchcancel', () => { if (P.touche) lacher(); });
+app.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || P.touche) return; // le doigt passe par touchstart
+  const el = e.target.closest('.pl-carte');
+  if (!el || e.target.closest('button, a')) return;
+  debutGlisse(el, e.clientX, e.clientY);
   try { el.setPointerCapture(e.pointerId); } catch { /* rien */ }
 });
-app.addEventListener('pointermove', (e) => {
-  if (!P.drag || !P.el) return;
-  P.dx = e.clientX - P.x0;
-  P.el.style.transform = `translateX(${P.dx}px) rotate(${(P.dx / 30).toFixed(2)}deg)`;
-  P.el.querySelector('.pl-tampon.fait').style.opacity = Math.max(0, Math.min(1, P.dx / 100));
-  P.el.querySelector('.pl-tampon.tard').style.opacity = Math.max(0, Math.min(1, -P.dx / 100));
-});
+app.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || P.touche) return; bougerGlisse(e.clientX, e.clientY); });
 function lacher() {
   if (!P.drag || !P.el) return;
   const d = P.dx, el = P.el;
-  P.drag = false; P.el = null; P.dx = 0;
+  P.drag = false; P.el = null; P.dx = 0; P.touche = false; P.sens = '';
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
@@ -1900,10 +1919,12 @@ function lacher() {
   } else {
     el.style.transition = 'transform .25s ease'; el.style.transform = '';
     el.querySelectorAll('.pl-tampon').forEach((t) => { t.style.opacity = 0; });
+    if (P.attente) { P.attente = false; rendu(); }
   }
+  P.attente = false;
 }
-app.addEventListener('pointerup', lacher);
-app.addEventListener('pointercancel', lacher);
+app.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });
+app.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });
 
 const G = { x: 0, y: 0 };
 app.addEventListener('touchstart', (e) => { if (S.ecran !== 'recap') return; const t = e.touches[0]; G.x = t.clientX; G.y = t.clientY; }, { passive: true });
@@ -1916,6 +1937,7 @@ app.addEventListener('touchend', (e) => {
 }, { passive: true });
 
 function rendu() {
+  if (P.drag) { P.attente = true; return; } // pas de redessin pendant un glissement (sinon la carte disparaît sous le doigt)
   if (S.login) {
     app.innerHTML = `<form class="connexion" id="connexion"><div style="font-size:20px;font-weight:800;margin-bottom:6px">Mon QG</div>
       <label class="champ">Ton mot de passe Mon QG<input id="mdp" type="password" autocomplete="current-password" style="border-bottom-color:#D6D6DC"></label>
@@ -1932,7 +1954,7 @@ function rendu() {
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
     ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
-  if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
+  if (S.ecran === 'carte' && !file().length && !S.charge) S.ecran = 'vide'; // 05/11 : pas « placard vide » avant d'avoir lu les données
   let h;
   if (pl) h = (S.ecran === 'carte' && !file().length ? ecranVide() : pl()) + (!['brief', 'ecrire', 'repondre', 'dicter', 'aide', 'ajout', 'propose', 'range'].includes(S.ecran) ? bandeCoach() : '') + (P.toast ? bandeToast() : bandeRange()) + barre();
   else {

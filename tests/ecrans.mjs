@@ -110,6 +110,23 @@ await pg2.waitForTimeout(1200);
 if (await pg2.evaluate("document.body.textContent.includes('Tout est réglé')")) erreurs.push('Outlook muet : « Tout est réglé » affiché (faux zéro)');
 if (!(await pg2.evaluate("document.querySelector('.ph-grille .ph-t b.nv').textContent.trim() === '?'"))) erreurs.push('Outlook muet : le compteur des mails devrait afficher « ? »');
 if (!(await pg2.evaluate("document.querySelector('.ph-maj.alerte') !== null"))) erreurs.push('Outlook muet : pas d’alerte « Outlook ne répond pas »');
+// 05/11 : carte ouverte par lien (?carte=), glissée au doigt vers la gauche = plus tard
+const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+await ctx3.addInitScript(`localStorage.setItem('qg2_brief', JSON.stringify('${jour}')); localStorage.setItem('qg2_tri', JSON.stringify({ fait: '${jour}', refus: 0, revient: 0 }))`);
+const pg3 = await ctx3.newPage();
+pg3.on('pageerror', (e) => erreurs.push('Erreur JS (carte par lien) : ' + e.message));
+await pg3.route('**/sw.js', (r) => r.abort());
+await pg3.route('**/api/**', (r) => { const u = r.request().url(); if (u.includes('/api/items')) return r.fulfill({ json: { items, outlook: 'ok' } }); if (u.includes('/api/home')) return r.fulfill({ json: { home } }); return r.fulfill({ json: { ok: true, items: [] } }); });
+await pg3.goto(`http://localhost:${PORT}/?carte=t%3At1`);
+await pg3.waitForTimeout(1200);
+const bc = await (await pg3.$('.pl-carte h1')).boundingBox();
+const cdp = await ctx3.newCDPSession(pg3);
+const tp = (x, y) => [{ x, y }];
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(bc.x + 250, bc.y + 10) });
+for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(bc.x + 250 - i * 30, bc.y + 12) }); if (i === 4) await pg3.evaluate('window.dispatchEvent(new Event("focus"))'); }
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+await pg3.waitForTimeout(600);
+if (!(await pg3.evaluate("document.body.textContent.includes('Remis à demain')"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');
