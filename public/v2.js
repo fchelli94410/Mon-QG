@@ -1021,10 +1021,12 @@ function ecranPhoto() {
   else {
     const t = (relances().toutes || []);
     const dues = new Set(ph.dues.map((x) => x.id));
-    l = t.slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
-      .map((x) => `<a class="ph-l${dues.has(x.id) ? ' alerte' : ''}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
+    const rp = reportes();
+    l = t.filter((x) => !retires.has('pr:' + x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > auj()))
+      .slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
+      .map((x) => `<a class="ph-l ph-gl${dues.has(x.id) ? ' alerte' : ''}" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${k !== 'relances' && l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1979,6 +1981,16 @@ function lacherLigne(el, d) {
       if (droite) { modifier(id, { archived: true, faitLe: auj() }); toast('Réglé.'); }
       else if (pauseUneHeure('pt:' + id)) toast('Revient dans une heure.'); else { modifier(id, { date: { start: demain + ((x && x.date && x.date.start) || '').slice(10) } }); toast('Remis à demain matin.'); }
       setTimeout(() => retires.delete('pt:' + id), 8000);
+    } else if (k === 'r') { // 05/11 : relances aussi (droite = réglé, sorti des attentes ; gauche = plus tard)
+      retires.add('pr:' + id);
+      if (droite) {
+        const r = relances(), etaitDue = (r.dues || []).some((x) => x.id === id); r.dues = (r.dues || []).filter((x) => x.id !== id); if (etaitDue) r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1); retirerRelance(id); pastille();
+        api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'repondu' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+        toast('Réglé, sorti de tes attentes.');
+      } else {
+        if (pauseUneHeure('r:' + id)) toast('Revient dans une heure.'); else { const r = reportes(); r['r:' + id] = demain; ecrireLoc('qg2_reporte', r); toast('Remis à demain matin.'); }
+        setTimeout(() => retires.delete('pr:' + id), 1000);
+      }
     }
     rendu();
   }, 180);
