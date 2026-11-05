@@ -58,6 +58,7 @@ async function boiteOutlook(at) {
   const r = await fetch('https://graph.microsoft.com/v1.0/me/messages?$top=150&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
   if (!r.ok) throw new Error('Outlook ' + r.status);
   return ((await r.json()).value || []).filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
+    .filter((m) => !/fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i.test(((m.from || {}).emailAddress || {}).address || '')) // jamais un mail de Franck
     .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
 }
 export async function marquerTraite(cle) {
