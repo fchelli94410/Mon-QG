@@ -540,13 +540,18 @@ function cartesMaintenant() {
 // carte « en cours » (décision du 04/11) : partie vers Outlook ou Claude, elle revient en premier au retour dans l'appli
 const focusCle = () => { const f = lireLoc('qg2_focus', null); return f && f.cle && Date.now() - f.t < 3 * 3600 * 1000 ? f.cle : null; };
 function retenirCarte(cle) { ecrireLoc('qg2_focus', { cle, t: Date.now() }); }
+// Lien court de retour (05/11) : ?c=8 caractères de l'id, retrouvé par memeCarte
+const memeCarte = (c, f) => !!(c && f) && (c.cle === f || (f[0] === '~' && String(c.cle).replace(/-/g, '').includes(f.slice(1))));
+const lienRetour = (cle) => { const m = String(cle).match(/[0-9a-f]{8}/i); return 'mon-qg.vercel.app/?' + (m ? 'c=' + m[0] : 'carte=' + encodeURIComponent(cle)); };
+// Message envoyé à Claude depuis Mon QG (05/11) : le titre seul + lien discret ; Claude attend que Franck écrive
+const msgClaude = (titre, cle) => `📌 ${String(titre || '').trim()}` + (cle ? `\n↩ ${lienRetour(cle)}` : '');
 const file = () => {
   const l = [...cartesMaintenant(), ...priorites()], f = focusCle();
-  const i = f ? l.findIndex((c) => c.cle === f) : -1;
+  const i = f ? l.findIndex((c) => memeCarte(c, f)) : -1;
   if (i > 0) l.unshift(l.splice(i, 1)[0]);
   return l;
 };
-(() => { const c = new URLSearchParams(location.search).get('carte'); if (c) { retenirCarte(c); S.ecran = 'carte'; history.replaceState(null, '', location.pathname); } })();
+(() => { const u = new URLSearchParams(location.search), c = u.get('carte') || (u.get('c') ? '~' + u.get('c') : ''); if (c) { retenirCarte(c); S.ecran = 'carte'; history.replaceState(null, '', location.pathname); } })();
 
 // Estimation de l'heure où le placard sera vide (règle simple : mail 5 min, relance 3 min, tâche 15 min, vite fait 5 min)
 function heureVide(cartes) {
@@ -637,7 +642,7 @@ function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.jourVu 
 /* ---------- actions du placard (4 s pour annuler) ---------- */
 function partir(c, sens) {
   retires.add(c.cle);
-  if (focusCle() === c.cle) ecrireLoc('qg2_focus', null);
+  if (memeCarte(c, focusCle())) ecrireLoc('qg2_focus', null);
   clearTimeout(P.timer);
   if (P.toast && P.toast.commit) P.toast.commit(); // l'action précédente part tout de suite
   const resterAccueil = S.ecran === 'placard';
@@ -914,17 +919,16 @@ function cartesBientot() {
 }
 function priorites() {
   const l = [...placard(), ...cartesPrep(), ...cartesBientot()].sort((a, b) => poids(b) - poids(a));
-  const f = focusCle(), i = f ? l.findIndex((c) => c.cle === f) : -1;
+  const f = focusCle(), i = f ? l.findIndex((c) => memeCarte(c, f)) : -1;
   if (i > 0) l.unshift(l.splice(i, 1)[0]); // la carte partie vers Outlook ou Claude revient en tête
   return l;
 }
 const trouverCarte = (cle) => [...cartesMaintenant(), ...priorites()].find((c) => c.cle === cle);
 // Boutons (décision du 05/11) : carte mail = Mail + Claude ; toute autre carte = Claude ; le reste se fait en glissant
 function lienClaudeCarte(c) {
-  const s = c.src || {}, retour = ` Termine par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)}`;
+  const s = c.src || {}, retour = `\n↩ ${lienRetour(c.cle)}`;
   if (c.genre === 'prep') return lienClaudeQ(`Prépare mon rendez-vous de demain${heureDe(s) ? ' à' + fmtHeure(heureDe(s)) : ''} : « ${s.title} ».${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''} Regarde mes mails, Notion et le journal Mon QG, puis donne-moi en 5 points max : ce qui a été dit, ce que je veux obtenir, les points à ne pas oublier.` + retour);
-  const nb = s.noublie ? ` À ne pas oublier : ${s.noublie}.` : '';
-  return lienClaudeQ(`${c.titre}${c.pourquoi ? ' : ' + c.pourquoi : ''}${nb} Aide-moi à le régler maintenant.${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''}` + retour);
+  return lienClaudeQ(msgClaude(c.titre, c.cle));
 }
 function boutonsCarte(c) {
   if (c.genre === 'mailo') return boutonOutlook(c).replace('Voir le mail', 'Mail') + boutonClaude(c);
@@ -1131,17 +1135,15 @@ function boutonOutlook(c) {
 function boutonClaude(c) {
   if (c && c.genre === 'mailo') {
     const m = c.src;
-    const h = lienClaudeQ(`Mail de ${m.de || 'quelqu’un'}, sujet « ${m.sujet} », reçu le ${new Date(m.recu).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Lis-le dans Outlook et fais ce qu'il demande (réponse en brouillon, document à joindre…). Rien d'envoyé sans mon accord. Termine par ce lien : https://mon-qg.vercel.app`);
+    const h = lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »`, c.cle));
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
   }
   if (c && c.genre === 'relance') {
     const x = c.src;
-    const demande = `Prépare une relance${x.contact ? ' à ' + x.contact : ''} pour : ${x.dossier}${x.nombre_relances ? ' (déjà relancé ' + x.nombre_relances + ' fois)' : ''}. Propose-moi d'abord le texte ici, dans mon style ; quand je dis ok, range-le en brouillon Outlook avec brouillon_mail (dans la même conversation si tu la trouves). N'envoie rien. Termine toujours par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)}`;
-    const h = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(demande.slice(0, 600));
+    const h = lienClaudeQ(msgClaude(`Relance${x.contact ? ' ' + x.contact : ''} · ${x.dossier || ''}`, c.cle));
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
   }
-  const q = encodeURIComponent((String((c && (c.titre + (c.pourquoi ? ' : ' + c.pourquoi : ''))) || '').slice(0, 300)) + (c ? `\n\n(Termine ta réponse par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)})` : ''));
-  const href = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + (q ? '?q=' + q : '');
+  const href = c ? lienClaudeQ(msgClaude(c.titre, c.cle)) : (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new');
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
 }
 
@@ -1317,7 +1319,7 @@ function mailsAccueil() {
     const href = id && IOS ? 'message://' + encodeURIComponent(id) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
     const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
     // 2 choix (04/11 22 h 33) : la ligne ouvre le mail, le bouton ✦ ouvre Claude avec la demande prête (il lit le mail et prépare la suite)
-    const qc = lienClaudeQ(`Mail de ${m.de || 'quelqu’un'}, sujet « ${m.sujet || ''} »${m.heure ? ', reçu à ' + m.heure : ''}. Lis-le dans Outlook et prépare ce qu'il demande (réponse en brouillon, document à joindre…). Rien d'envoyé sans mon accord.`);
+    const qc = lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »${m.heure ? ' (' + m.heure + ')' : ''}`));
     return `<div style="display:flex;gap:8px;margin-top:10px"><a href="${esc(href)}"${ext} style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:12px 16px;border:1.5px solid #CFCDC6;border-radius:16px;background:#fff;text-decoration:none;color:#23262B;font-size:19px;white-space:nowrap;overflow:hidden"><span aria-hidden="true">✉️</span><b style="font-weight:600">${esc(qui(m.de))}</b><span style="color:#5A5E66;overflow:hidden;text-overflow:ellipsis">· ${esc(objet(m.sujet))}</span></a><a href="${esc(qc)}" aria-label="Traiter ce mail avec Claude" style="flex:none;display:flex;align-items:center;justify-content:center;padding:0 14px;border-radius:16px;background:#3A62B8;color:#fff;text-decoration:none;font-size:17px;font-weight:600">✦ Claude</a></div>`;
   }).join('');
 }
