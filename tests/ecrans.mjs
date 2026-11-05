@@ -119,7 +119,8 @@ await pg3.route('**/sw.js', (r) => r.abort());
 await pg3.route('**/api/**', (r) => { const u = r.request().url(); if (u.includes('/api/items')) return r.fulfill({ json: { items, outlook: 'ok' } }); if (u.includes('/api/home')) return r.fulfill({ json: { home } }); return r.fulfill({ json: { ok: true, items: [] } }); });
 await pg3.goto(`http://localhost:${PORT}/?carte=t%3At1`);
 await pg3.waitForTimeout(1200);
-const bc = await (await pg3.$('.pl-carte h1')).boundingBox();
+await pg3.screenshot({ path: 'tests/capture-carte.png' });
+const bc0 = await (await pg3.$('.pl-carte')).boundingBox(); const bc = { x: bc0.x, y: bc0.y + bc0.height + 60 }; // sous la carte : marche aussi
 const cdp = await ctx3.newCDPSession(pg3);
 const tp = (x, y) => [{ x, y }];
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(bc.x + 250, bc.y + 10) });

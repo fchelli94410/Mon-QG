@@ -1069,6 +1069,7 @@ function ecranCarte() {
       <button class="v2-voir" data-act="v2:mailentier">Voir le mail entier</button>`;
   }
   return `<div class="pl-ecran carte-fit"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
+    <div class="pl-pousse"></div><!-- 05/11 : carte au milieu de la page -->
     <article class="pl-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
@@ -1900,9 +1901,11 @@ function bougerGlisse(x, y) {
   if (tt) tt.style.opacity = Math.max(0, Math.min(1, -P.dx / 100));
   return true;
 }
+// 05/11 : sur la carte en grand, on peut glisser n'importe où sur la page, pas seulement sur la carte
+const carteSous = (t) => t.closest('.pl-carte') || (S.ecran === 'carte' && t.closest('.carte-fit') ? document.querySelector('.carte-fit .pl-carte') : null);
 app.addEventListener('touchstart', (e) => {
-  const el = e.target.closest('.pl-carte');
-  if (!el || e.target.closest('button, a') || e.touches.length > 1) return;
+  const el = carteSous(e.target);
+  if (!el || e.target.closest('button, a, input, textarea') || e.touches.length > 1) return;
   P.touche = true; const t = e.touches[0]; debutGlisse(el, t.clientX, t.clientY);
 }, { passive: true });
 app.addEventListener('touchmove', (e) => { if (!P.touche) return; const t = e.touches[0]; if (bougerGlisse(t.clientX, t.clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -1910,8 +1913,8 @@ app.addEventListener('touchend', () => { if (P.touche) lacher(); });
 app.addEventListener('touchcancel', () => { if (P.touche) lacher(); });
 app.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || P.touche) return; // le doigt passe par touchstart
-  const el = e.target.closest('.pl-carte');
-  if (!el || e.target.closest('button, a')) return;
+  const el = carteSous(e.target);
+  if (!el || e.target.closest('button, a, input, textarea')) return;
   debutGlisse(el, e.clientX, e.clientY);
   try { el.setPointerCapture(e.pointerId); } catch { /* rien */ }
 });
