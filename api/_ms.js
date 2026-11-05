@@ -9,7 +9,8 @@ export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // À la connexion, on demande aussi la lecture des mails et des documents OneDrive (pour la voix).
 // Mail.ReadWrite : pour les brouillons préparés par Claude (jamais d'envoi).
 // Mail.Send : seulement pour le bouton « Envoyer » de l'appli, appuyé par Franck (Claude ne peut pas l'utiliser).
-export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Mail.Send Files.Read.All offline_access';
+// Files.ReadWrite : ranger les pièces jointes dans OneDrive, sans limite de taille (décision du 05/11).
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Mail.Send Files.Read.All Files.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
