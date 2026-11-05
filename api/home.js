@@ -3,7 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 
@@ -56,8 +56,6 @@ async function mailsImportants() {
 // 04/11 22 h 48 (décision de Franck) : l'accueil montre TOUS les mails en cours, lus directement dans la Réception Outlook,
 // sans passer par le tri ni l'IA (qui peuvent rater ou planter). En cours = Réception, 14 derniers jours, drapeau pas « terminé »,
 // pas une notification automatique, et Franck n'a pas encore répondu dans la même conversation. Lecture seule.
-const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|notification@|mailer-daemon|newsletter|marketing@|news@|alerts?@|info-abonne@|invoicing\.|headsup\.)/i;
-const MOI_MAIL = /fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i; // mails de Franck à lui-même : jamais à traiter
 async function mailsEnCours() {
   const at = await jetonTri();
   if (!at) return null;
@@ -164,7 +162,8 @@ export default async function handler(req, res) {
   }
   if (op === 'tri') {
     try {
-      const r = await trierMails();
+      const nuit = /[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1';
+      const r = await trierMails({ nuit });
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
     } catch (e) {
       console.warn('tri :', e.message);
