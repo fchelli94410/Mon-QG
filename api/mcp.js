@@ -11,7 +11,7 @@ import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { jetonServeur } from './_tri.js';
 import { createDraft } from './_ms.js';
-import { listerPJ, dossierExiste, rangerPJ } from './_pj.js';
+import { listerPJ, dossierExiste, rangerPJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -364,8 +364,8 @@ export const TOOLS = [
   {
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
-    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Seulement après que Franck a validé le texte. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel.",
-    inputSchema: { type: 'object', properties: { texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' } }, required: ['texte'] },
+    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Seulement après que Franck a validé le texte. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
+    inputSchema: { type: 'object', properties: { texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur();
@@ -383,7 +383,7 @@ export const TOOLS = [
         id = l[0].id;
       }
       if (!id && !a.a) return { erreur: 'Donne recherche ou repondreA (réponse), ou a + sujet (nouveau mail).' };
-      const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte });
+      const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte, copie: a.copie });
       if (r.reconnect) return { erreur: "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
       return { ...r, police: 'Century Gothic 12', envoye: false };
     }
@@ -415,6 +415,32 @@ export const TOOLS = [
         return { mailId: id, ...(await rangerPJ(at, { messageId: id, dossier: a.dossier, seulement: a.seulement })) };
       } catch (e) {
         if (e.reconnect) return { erreur: "OneDrive refuse l'écriture : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
+        throw e;
+      }
+    }
+  },
+  {
+    name: 'joindre_fichier',
+    title: 'Joindre un fichier OneDrive à un brouillon',
+    description: "Ajoute un ou plusieurs fichiers du OneDrive de Franck en pièce jointe d'un BROUILLON Outlook, sans limite de taille. Jamais d'envoi : c'est Franck qui envoie. Donne brouillonId (renvoyé par brouillon_mail) ou recherche (mots du sujet ou du destinataire du brouillon), et fichiers = chemins OneDrive complets depuis la racine (ex. « 01 - Immobilier/…/fichier.pdf », trouvés avec la recherche OneDrive). Si plusieurs brouillons correspondent, renvoie la liste : demande alors lequel.",
+    inputSchema: { type: 'object', properties: { brouillonId: { type: 'string' }, recherche: { type: 'string', description: 'Mots du sujet ou du destinataire du brouillon.' }, fichiers: { type: 'array', items: { type: 'string' }, description: 'Chemins OneDrive complets des fichiers à joindre.' } }, required: ['fichiers'] },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
+      if (!at) return { erreur: "Outlook / OneDrive non autorisés : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
+      if (!Array.isArray(a.fichiers) || !a.fichiers.length) return { erreur: 'Donne au moins un fichier (chemin OneDrive).' };
+      try {
+        let id = a.brouillonId || '';
+        if (!id) {
+          if (!a.recherche) return { erreur: 'Donne brouillonId ou recherche.' };
+          const l = await trouverBrouillons(at, a.recherche);
+          if (!l.length) return { trouve: 0, message: 'Aucun brouillon ne correspond : demande des mots plus précis.' };
+          if (l.length > 1) return { trouve: l.length, choix: l, message: 'Plusieurs brouillons : rappelle avec le bon brouillonId.' };
+          id = l[0].brouillonId;
+        }
+        return await joindreFichiers(at, id, a.fichiers);
+      } catch (e) {
+        if (e.reconnect) return { erreur: "Outlook / OneDrive refusent : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
         throw e;
       }
     }

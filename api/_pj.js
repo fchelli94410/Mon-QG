@@ -91,3 +91,64 @@ export async function rangerPJ(at, { messageId, dossier, seulement, avecImages =
   }
   return { ranges, echecs, dossier: propre(dossier) };
 }
+
+// ---------- Fichiers OneDrive → pièces jointes d'un brouillon Outlook (décision du 05/11) ----------
+// Sans limite de taille : jusqu'à 3 Mo en une fois, au-delà envoi par morceaux (« upload session », 150 Mo max par fichier).
+// Ne touche qu'aux BROUILLONS : jamais d'envoi.
+const PJ_PETIT = 3 * 1024 * 1024;
+const PJ_MORCEAU = 4 * 1024 * 1024;
+
+// Retrouve un brouillon par mots du sujet ou du destinataire (le plus récent d'abord)
+export async function trouverBrouillons(at, recherche) {
+  const r = await g(at, `/me/mailFolders/drafts/messages?$top=25&$orderby=lastModifiedDateTime desc&$select=id,subject,toRecipients,lastModifiedDateTime`);
+  if (!r.ok) throw new Error('Outlook a répondu ' + r.status + ' (brouillons)');
+  const mots = String(recherche || '').toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
+  return ((await r.json()).value || [])
+    .map((m) => ({ brouillonId: m.id, sujet: m.subject, a: (m.toRecipients || []).map((x) => x.emailAddress && x.emailAddress.address).join(', '), modifie: m.lastModifiedDateTime }))
+    .filter((m) => { const t = (m.sujet + ' ' + m.a).toLowerCase(); return mots.length && mots.every((w) => t.includes(w)); });
+}
+
+// Joint des fichiers OneDrive (chemins depuis la racine) à un brouillon
+export async function joindreFichiers(at, brouillonId, fichiers) {
+  const m = await g(at, `/me/messages/${encodeURIComponent(brouillonId)}?$select=id,isDraft,subject,webLink`);
+  if (m.status === 404) return { erreur: 'Brouillon introuvable.' };
+  if (!m.ok) throw new Error('Outlook a répondu ' + m.status);
+  const msg = await m.json();
+  if (!msg.isDraft) return { erreur: "Ce mail n'est pas un brouillon : rien joint." };
+  const joints = [];
+  const echecs = [];
+  for (const f of fichiers || []) {
+    const p = propre(f);
+    const nom = p.split('/').pop();
+    try {
+      const d = await g(at, '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/') + ':/content');
+      if (d.status === 404) throw new Error('fichier OneDrive introuvable');
+      if (!d.ok) throw new Error('OneDrive a répondu ' + d.status);
+      const buf = Buffer.from(await d.arrayBuffer());
+      const type = d.headers.get('content-type') || 'application/octet-stream';
+      if (buf.length <= PJ_PETIT) {
+        const r = await g(at, `/me/messages/${encodeURIComponent(brouillonId)}/attachments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: nom, contentType: type, contentBytes: buf.toString('base64') }) });
+        if (!r.ok) throw new Error('Outlook a refusé la pièce jointe (' + r.status + ')');
+      } else {
+        const s = await g(at, `/me/messages/${encodeURIComponent(brouillonId)}/attachments/createUploadSession`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name: nom, size: buf.length, contentType: type } }) });
+        if (!s.ok) throw new Error('Outlook : envoi par morceaux impossible (' + s.status + ')');
+        const { uploadUrl } = await s.json();
+        for (let debut = 0; debut < buf.length; debut += PJ_MORCEAU) {
+          const bout = buf.subarray(debut, Math.min(debut + PJ_MORCEAU, buf.length));
+          let r = null;
+          for (let essai = 0; essai < 3; essai++) {
+            r = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bout.length), 'Content-Range': `bytes ${debut}-${debut + bout.length - 1}/${buf.length}` }, body: bout }).catch(() => null);
+            if (r && (r.ok || r.status === 201)) break;
+            await new Promise((ok) => setTimeout(ok, 800 * (essai + 1)));
+          }
+          if (!r || !(r.ok || r.status === 201)) throw new Error('Outlook : envoi coupé (' + (r ? r.status : 'réseau') + ')');
+        }
+      }
+      joints.push({ nom, taille_ko: Math.round(buf.length / 1024) });
+    } catch (e) {
+      if (e.reconnect) throw e;
+      echecs.push({ fichier: p, erreur: e.message });
+    }
+  }
+  return { sujet: msg.subject, lien: msg.webLink, joints, echecs, envoye: false };
+}
