@@ -513,7 +513,7 @@ function placard(tard = false) {
   }));
   // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
   const mo = (mailsConnus().liste || []).map((m) => ({
-    cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: 'Mail non lu', coul: '#9A3412',
+    cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: 'Mail à traiter', coul: '#9A3412',
     titre: quiMail(m.de), pourquoi: m.sujet + (m.apercu ? ' — ' + m.apercu : ''), pret: m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
   }));
@@ -1017,7 +1017,7 @@ function ecranReste() {
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
 function ecranPhoto() {
   const ph = photo(), k = S.photo;
-  const lab = { mails: 'Mails non lus', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
+  const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';

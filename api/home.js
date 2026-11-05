@@ -56,7 +56,8 @@ async function mailsImportants() {
 // 04/11 22 h 48 (décision de Franck) : l'accueil montre TOUS les mails en cours, lus directement dans la Réception Outlook,
 // sans passer par le tri ni l'IA (qui peuvent rater ou planter). En cours = Réception, 14 derniers jours, drapeau pas « terminé »,
 // pas une notification automatique, et Franck n'a pas encore répondu dans la même conversation. Lecture seule.
-const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|mailer-daemon|newsletter|marketing@|news@|alerts?@)/i;
+const AUTO = /(no-?reply|do-?not-?reply|ne-?pas-?repondre|notifications?@|notification@|mailer-daemon|newsletter|marketing@|news@|alerts?@|info-abonne@|invoicing\.|headsup\.)/i;
+const MOI_MAIL = /fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i; // mails de Franck à lui-même : jamais à traiter
 async function mailsEnCours() {
   const at = await jetonTri();
   if (!at) return null;
@@ -76,8 +77,9 @@ async function mailsEnCours() {
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
   return ((await ri.json()).value || [])
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
-    // 05/11 15 h 16 : le compteur = mails NON LUS de vraies personnes (le drapeau ne compte plus : le tri en pose aussi)
-    .filter((m) => !m.isRead)
+    // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
+    // Traité = répondu dans la même conversation (filtre plus bas), ou drapeau « terminé » (glissé à droite, ou marqué par Claude)
+    .filter((m) => !MOI_MAIL.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))
     .filter((m) => !AUTO.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))
     // pubs et envois en masse : marqueurs standard posés par l'expéditeur lui-même (règle fixe, pas d'IA)
     .filter((m) => !(m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value))))

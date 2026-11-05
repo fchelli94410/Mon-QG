@@ -51,6 +51,41 @@ async function allItems() {
 
 
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+// 05/11 : « traité » = drapeau terminé sur le mail dans Outlook (+ ligne À valider du Journal). Utilisé par mail_traite
+// et par les outils qui transforment un mail en tâche, relance ou réponse : le mail sort de l'accueil dans la même action.
+async function boiteOutlook(at) {
+  const depuis = new Date(Date.now() - 30 * 86400000).toISOString();
+  const r = await fetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
+  if (!r.ok) throw new Error('Outlook ' + r.status);
+  return ((await r.json()).value || []).filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
+    .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
+}
+export async function marquerTraite(cle) {
+  const ds = journalDs();
+  const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
+  const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
+  const at = await jetonServeur().catch(() => null);
+  let boite = [];
+  if (at) { try { boite = await boiteOutlook(at); } catch (e) { console.warn('traité boîte', e.message); } }
+  const parId = cle && /^[A-Za-z0-9_=+\/-]{20,}$/.test(cle) && !/\s/.test(cle);
+  const mots = parId ? [] : norm(cle).split(/\s+/).filter((w) => w.length >= 3);
+  const colle = (l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); };
+  if (!parId && !mots.length) return { a_valider: lignes, boite_outlook: boite.slice(0, 30) };
+  const cible = parId ? lignes.filter((l) => cleanId(l.id) === cleanId(cle)) : lignes.filter(colle);
+  const cibleO = parId ? boite.filter((m) => m.id === cle) : boite.filter(colle);
+  if (cible.length > 1 || cibleO.length > 1) return { trouve: cible.length + cibleO.length, choix: { journal: cible, outlook: cibleO }, message: 'Plusieurs mails correspondent : demande lequel (ou donne l’id).' };
+  if (!cible.length && !cibleO.length) return { trouve: 0, message: 'Aucun mail ne correspond (ni à valider, ni dans la boîte Outlook).' };
+  const fait = { ok: true };
+  if (cible.length) { await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0]; }
+  if (cibleO.length) {
+    const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) });
+    fait.outlook = r.ok ? { ...cibleO[0], traite: true } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
+    if (!r.ok) fait.ok = false;
+  }
+  return fait;
+}
+const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et du sujet (ou id du mail). Le mail est alors marqué traité dans la même action et sort de l'accueil." };
+const avecMail = async (a, res) => { if (!a.mail) return res; let t; try { t = await marquerTraite(a.mail); } catch (e) { t = { ok: false, erreur: e.message }; } return { ...res, mail_traite: t }; };
 
 // « 2026-11-03T14:00 » (heure de Paris) -> date Notion avec le bon décalage horaire.
 export function parisDate(s) {
@@ -183,7 +218,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       required: ['titre', 'detail'],
-      properties: {
+      properties: { mail: MAIL_PARAM,
         titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Frédéric (clé Paris) »). Tout le reste de ce que Franck a dit va dans detail.' },
         detail: { type: 'string', description: "OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : Franck doit comprendre sans rien ouvrir (ex. « Cesare (agence Suffren) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par Franck ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche." },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
@@ -220,8 +255,8 @@ export const TOOLS = [
       }));
       const it = toItem(created);
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-      return { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
-        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url };
+      return avecMail(a, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
+        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url });
     }
   },
   {
@@ -230,7 +265,7 @@ export const TOOLS = [
     description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck.",
     inputSchema: {
       type: 'object',
-      properties: {
+      properties: { mail: MAIL_PARAM,
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
@@ -264,7 +299,7 @@ export const TOOLS = [
       if (typeof a.detail === 'string') body.detail = a.detail;
       const it = await withRetry(() => patchItem(id, body));
       if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-      return { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null };
+      return avecMail(a, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null });
     }
   },
   {
@@ -350,46 +385,16 @@ export const TOOLS = [
   {
     name: 'mail_traite',
     title: 'Mail traité',
-    description: "Mail réglé (Franck a répondu, décidé, ou dit que c'est réglé / qu'on n'en parle plus) : le fait sortir de l'accueil Mon QG TOUT DE SUITE. Passe la ligne « À valider » du Journal à « Traité » ET met le drapeau « terminé » sur le mail dans Outlook (c'est de là que viennent les cartes « Mail · à répondre » ; rien n'est supprimé). Donne des mots de l'expéditeur ou du sujet (ou l'id) ; sans rien, renvoie la liste. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel.",
+    description: "Mail réglé (Franck a répondu, décidé, ou dit que c'est réglé / qu'on n'en parle plus) : le fait sortir de l'accueil Mon QG TOUT DE SUITE. Met le drapeau « terminé » sur le mail dans Outlook (c'est ce qui définit « traité » ; lu ou non lu ne compte pas ; rien n'est supprimé) et passe la ligne « À valider » du Journal à « Traité ». Donne des mots de l'expéditeur et du sujet (ou l'id) ; sans rien, renvoie la liste. Si plusieurs mails correspondent, demande lequel.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’expéditeur ou du sujet.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
-    async run(a) {
-      const ds = journalDs();
-      const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
-      const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
-      // 05/11 : les cartes mail de l'accueil viennent de la boîte Outlook (mails sans drapeau « terminé ») -> on les règle aussi
-      const at = await jetonServeur().catch(() => null);
-      let boite = [];
-      if (at) {
-        try {
-          const depuis = new Date(Date.now() - 30 * 86400000).toISOString();
-          const r = await fetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
-          if (r.ok) boite = ((await r.json()).value || []).filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
-            .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
-        } catch (e) { console.warn('mail_traite boîte', e.message); }
-      }
-      const mots = a.recherche ? norm(a.recherche).split(/\s+/).filter((w) => w.length >= 3) : [];
-      const colle = (l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); };
-      let cible = [], cibleO = [];
-      if (a.id) { cible = lignes.filter((l) => cleanId(l.id) === cleanId(a.id)); cibleO = boite.filter((m) => m.id === a.id); }
-      else if (mots.length) { cible = lignes.filter(colle); cibleO = boite.filter(colle); }
-      else return { a_valider: lignes, boite_outlook: boite.slice(0, 30) };
-      if (cible.length > 1 || cibleO.length > 1) return { trouve: cible.length + cibleO.length, choix: { journal: cible, outlook: cibleO }, message: 'Plusieurs mails correspondent : demande lequel (ou donne l’id).' };
-      if (!cible.length && !cibleO.length) return { trouve: 0, message: 'Aucun mail ne correspond (ni à valider, ni dans la boîte Outlook).' };
-      const fait = {};
-      if (cible.length) { await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0]; }
-      if (cibleO.length) {
-        const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
-        fait.outlook = r.ok ? { ...cibleO[0], drapeau: 'terminé' } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
-      }
-      return { ok: true, ...fait };
-    }
+    async run(a) { return marquerTraite(a.id || a.recherche || ''); }
   },
   {
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
     description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Seulement après que Franck a validé le texte. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
-    inputSchema: { type: 'object', properties: { texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' } }, required: ['texte'] },
+    inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur();
@@ -409,7 +414,7 @@ export const TOOLS = [
       if (!id && !a.a) return { erreur: 'Donne recherche ou repondreA (réponse), ou a + sujet (nouveau mail).' };
       const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte, copie: a.copie });
       if (r.reconnect) return { erreur: "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
-      return { ...r, police: 'Century Gothic 12', envoye: false };
+      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false });
     }
   },
   {
@@ -487,7 +492,7 @@ export const TOOLS = [
     description: "Ajoute un dossier à suivre dans la base Relances (Franck attend une réponse de quelqu'un). Par défaut : envoyé aujourd'hui, prochaine relance dans 7 jours.",
     inputSchema: {
       type: 'object', required: ['dossier'],
-      properties: {
+      properties: { mail: MAIL_PARAM,
         dossier: { type: 'string', description: 'Ce qu’on attend, court.' },
         contact: { type: 'string' },
         envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
@@ -512,7 +517,7 @@ export const TOOLS = [
       if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet) } }] };
       if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
       const c = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
-      return Object.assign({ cree: true }, relance(c));
+      return avecMail(a, Object.assign({ cree: true }, relance(c)));
     }
   },
   {
