@@ -3,7 +3,7 @@
 // Jamais de suppression : « fait » = case Archivé cochée.
 // Accès protégé par une clé secrète (réglage Vercel MCP_KEY), passée dans l'adresse : /api/mcp?key=...
 import crypto from 'node:crypto';
-import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
+import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
@@ -190,7 +190,8 @@ export const TOOLS = [
         case: { type: 'integer', minimum: 1, maximum: 4 },
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
         projet: { type: 'string', description: 'Nom (ou début du nom) du projet parent, si la tâche en fait partie.' },
-        type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' }
+        type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' },
+        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile." }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -201,6 +202,7 @@ export const TOOLS = [
       if (a.domaine) input.domain = a.domaine;
       if (a.case) input.case = a.case;
       if (a.duree_min) input.duration = a.duree_min;
+      if (a.noublie) { input.noublie = a.noublie; await assurerNoublie(); }
       let projetTrouve = null;
       if (a.projet) {
         const p = await findProject(a.projet);
@@ -221,7 +223,7 @@ export const TOOLS = [
   {
     name: 'modifier_tache',
     title: 'Modifier ou cocher une tâche',
-    description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine ou son titre. Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck.",
+    description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -231,7 +233,8 @@ export const TOOLS = [
         nouveau_titre: { type: 'string', maxLength: 60, description: '60 caractères maximum, mots simples, sans jargon.' },
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
-        domaine: { type: 'string', enum: DOMAINS }
+        domaine: { type: 'string', enum: DOMAINS },
+        noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; chaîne vide pour l'effacer." }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -252,6 +255,7 @@ export const TOOLS = [
       if (typeof a.date === 'string') body.date = a.date ? { start: parisDate(a.date) } : null;
       if (a.case) body.case = a.case;
       if (a.domaine) body.domain = a.domaine;
+      if (typeof a.noublie === 'string') body.noublie = a.noublie;
       const it = await withRetry(() => patchItem(id, body));
       if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null };

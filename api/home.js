@@ -8,7 +8,9 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
-async function jetonTri() {
+let jetonP = null; // une seule lecture du jeton par appel (avant : une par fonction, d'où des lenteurs)
+function jetonTri() { if (!jetonP) jetonP = jetonTri0().finally(() => setTimeout(() => { jetonP = null; }, 1000)); return jetonP; }
+async function jetonTri0() {
   const L = await ligneEtat();
   const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
   if (!j || !j.at) return null;
@@ -175,6 +177,11 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'method' });
   }
+  // 05/11 (bug « 0 alors que le mail de Cesare attendait ») : Outlook est lu dès le début, en même temps que Notion,
+  // avec 9 s au lieu de 4 s ; si Outlook ne répond pas, enCours = null et l'appli le dit (jamais « tout est réglé »)
+  const delai = (p, ms, v) => Promise.race([p, new Promise((r) => setTimeout(() => r(v), ms))]);
+  const enCoursP = delai(mailsEnCours(), 9000, null).catch((e) => { console.warn('en cours :', e.message); return null; });
+  const importantsP = delai(mailsImportants(), 9000, []).catch(() => []);
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   const now = new Date();
   const today = dayParis(now);
@@ -233,8 +240,10 @@ export default async function handler(req, res) {
       } else if (type === 'Bilan' && !home.bilan.pour_aujourdhui && quand && quand.slice(0, 10) <= today) {
         // le bilan d'hier soir s'affiche aujourd'hui (Quand = jour d'affichage)
         if (quand.slice(0, 10) === today) home.bilan = { pour_aujourdhui: txt(p.Titre), reponse: txt(p['Résumé']), affilee: num(p['Série']) };
-      } else if (type === 'Objectif' && !home.objectif.titre) {
-        home.objectif = { titre: txt(p.Titre), etape: num(p['Étape']), tour: num(p.Tour), note: txt(p['Résumé']) };
+      } else if (type === 'Objectif') {
+        const o = { id: p.__id, titre: txt(p.Titre), etape: num(p['Étape']), tour: num(p.Tour), note: txt(p['Résumé']), quand };
+        if (!home.objectif.titre) home.objectif = o;
+        (home.objectifs = home.objectifs || []).push(o);
       }
     }
     // mails déjà répondus par Franck ailleurs (Outlook, iPhone) : retirés tout de suite, au plus 3 s d'attente
@@ -246,9 +255,10 @@ export default async function handler(req, res) {
     }
     home.relances = await relP;
     // tous les mails en cours, lus en direct dans Outlook (null = Outlook pas joint : l'appli le dit au lieu d'afficher 0)
-    home.enCours = await Promise.race([mailsEnCours(), new Promise((r) => setTimeout(() => r(null), 4000))]).catch((e) => { console.warn('en cours :', e.message); return null; });
+    home.enCours = await enCoursP;
+    if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours
-    home.importants = await Promise.race([mailsImportants(), new Promise((r) => setTimeout(() => r([]), 3000))]).catch(() => []);
+    home.importants = await importantsP;
     return send(res, 200, { home });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });

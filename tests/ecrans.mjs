@@ -22,7 +22,8 @@ const hier = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).form
 const dans = (h) => new Date(Date.now() + h * 3600000).toISOString();
 const items = [
   { id: 'p1', title: 'Dossier test', type: 'Projet', projState: 'En cours', date: null },
-  { id: 't1', title: 'Appeler le notaire', type: 'Tâche', date: { start: jour }, case: 1, parent: 'p1' },
+  { id: 't1', title: 'Appeler le notaire', type: 'Tâche', date: { start: jour }, case: 1, parent: 'p1', noublie: 'les photos d’identité' },
+  { id: 'o9', title: 'Winner 10 : 3/10 rendez-vous', type: 'Objectif', date: { start: dans(24 * 20).slice(0, 10) } },
   { id: 't2', title: 'Tâche en retard', type: 'Tâche', date: { start: hier }, case: 2 },
   { id: 't3', title: 'Tâche à heure fixe', type: 'Tâche', date: { start: dans(2) } },
   { id: 't4', title: 'Tâche sans date', type: 'Tâche', date: null },
@@ -33,7 +34,7 @@ const items = [
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
   { id: 'h1', title: 'Habitude test', type: 'Habitude', frequence: 'Chaque jour', date: { start: jour } }
 ];
-const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jour diagnostics pour signature', recu: new Date().toISOString(), msgid: '<c@test>', lien: '', apercu: 'Le notaire demande la mise à jour des diagnostics.', drapeau: true }], mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [], bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
+const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jour diagnostics pour signature', recu: new Date().toISOString(), msgid: '<c@test>', lien: '', apercu: 'Le notaire demande la mise à jour des diagnostics.', drapeau: true }], mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [{ quand: new Date().toISOString(), texte: 'Fideliance a confirmé le rendez-vous du 25' }], enCoursLu: new Date().toISOString(), bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -55,14 +56,32 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
-await verifier('accueil', "document.querySelectorAll('.ph-grille .ph-t').length === 3");
-await verifier('accueil (carte à régler)', "!!document.querySelector('.ph-carte') && !!document.querySelector('[data-act=\"pl:jamais\"]')");
-await verifier('accueil (mail en direct dans la photo)', "document.querySelector('.ph-grille .ph-t .s').textContent.includes('Cesare')");
-await verifier('accueil (coach)', "!!document.querySelector('.pl-coach .av')");
+await verifier('accueil (3 compteurs)', "document.querySelectorAll('.ph-grille .ph-t').length === 3");
+await verifier('accueil (3 priorités au plus)', "document.querySelectorAll('.pr-carte').length >= 1 && document.querySelectorAll('.pr-carte').length <= 3");
+await verifier('accueil (carte mail = Mail + Claude)', "[...document.querySelectorAll('.pr-carte')].some((c) => c.querySelectorAll('.pr-btns .pl-btn').length === 2 && c.textContent.includes('Cesare'))");
+await verifier('accueil (autre carte = Claude seul)', "[...document.querySelectorAll('.pr-carte')].some((c) => !c.textContent.includes('Cesare') && c.querySelectorAll('.pr-btns .pl-btn').length === 1)");
+await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
+await verifier('accueil (mail en direct dans les compteurs)', "document.querySelector('.ph-grille .ph-t .s').textContent.includes('Cesare')");
+await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
+await verifier('accueil (bulle d’infos)', "!!document.querySelector('.bulle .neuf')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
-await verifier('accueil (fil du coach)', "!!document.querySelector('.pl-coach .fil')");
-await pg.screenshot({ path: 'tests/capture-accueil.png' });
+await verifier('accueil (objectif)', "!!document.querySelector('.obj .barre')");
+await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
+await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
+// bulle : « Vu » passe à l'info suivante
+const nInfos = await pg.evaluate("(document.querySelector('.bulle .fil') || {}).textContent || ''");
+await pg.click('.bulle .vu'); await pg.waitForTimeout(300);
+await verifier('bulle (info suivante)', `((document.querySelector('.bulle .fil') || {}).textContent || '') !== ${JSON.stringify(nInfos)} || !!document.querySelector('.bulle.mini')`);
+// glisser une priorité à droite : elle part (réglé)
+const avant = await pg.evaluate("document.querySelector('.pr-carte').dataset.cle");
+await pg.evaluate('window.scrollTo(0, 0)'); await (await pg.$('.pr-carte h2')).scrollIntoViewIfNeeded(); const bx = await (await pg.$('.pr-carte h2')).boundingBox();
+await pg.mouse.move(bx.x + 20, bx.y + 5); await pg.mouse.down(); await pg.mouse.move(bx.x + 260, bx.y + 8, { steps: 8 }); await pg.mouse.up();
+await pg.waitForTimeout(600);
+await verifier('glisser à droite (la carte part)', `document.querySelector('.pr-carte') === null || document.querySelector('.pr-carte').dataset.cle !== ${JSON.stringify(avant)}`);
+await verifier('glisser (annuler possible)', "!!document.querySelector('[data-act=\"pl:annuler\"]')");
+await clic('pl:annuler');
+await clic('pl:home');
 await clic('pl:photo:mails');
 await verifier('photo des mails', "document.querySelectorAll('.ph-l').length === 1");
 await clic('pl:home');
@@ -70,11 +89,27 @@ await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");
 await pg.screenshot({ path: 'tests/capture-journee.png' });
 await clic('pl:home');
-for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home', 'pl:go']) {
+for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home', 'pl:reste']) {
   await clic(act);
   await verifier(act, "document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50");
 }
 await pg.screenshot({ path: 'tests/derniere-capture.png' });
+// Bug du 04/11 : Outlook muet ne doit jamais donner « Tout est réglé » ni 0 mail
+const pg2 = await ctx.newPage();
+pg2.on('pageerror', (e) => erreurs.push('Erreur JS (Outlook muet) : ' + e.message));
+await pg2.route('**/sw.js', (r) => r.abort());
+await pg2.route('**/api/**', (r) => {
+  const u = r.request().url();
+  if (u.includes('/api/items')) return r.fulfill({ json: { items: [], outlook: 'ok' } });
+  if (u.includes('/api/home')) return r.fulfill({ json: { home: { ...home, enCours: null, enCoursLu: undefined, importants: [], relances: { dues: [], nb_dues: 0, attente: 0, toutes: [] } } } });
+  return r.fulfill({ json: { ok: true, items: [] } });
+});
+await pg2.addInitScript("localStorage.removeItem('qg2_mails'); localStorage.removeItem('qg2_cache')");
+await pg2.goto(`http://localhost:${PORT}/`);
+await pg2.waitForTimeout(1200);
+if (await pg2.evaluate("document.body.textContent.includes('Tout est réglé')")) erreurs.push('Outlook muet : « Tout est réglé » affiché (faux zéro)');
+if (!(await pg2.evaluate("document.querySelector('.ph-grille .ph-t b.nv').textContent.trim() === '?'"))) erreurs.push('Outlook muet : le compteur des mails devrait afficher « ? »');
+if (!(await pg2.evaluate("document.querySelector('.ph-maj.alerte') !== null"))) erreurs.push('Outlook muet : pas d’alerte « Outlook ne répond pas »');
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');

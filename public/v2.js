@@ -496,7 +496,7 @@ function placard(tard = false) {
     coach: 'Un dossier sans prochaine étape, c’est un dossier qui dort. Donne-lui une suite, ou déclare-le fini.'
   }));
   // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
-  const mo = (enCours() || []).map((m) => ({
+  const mo = (mailsConnus().liste || []).map((m) => ({
     cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: m.drapeau ? 'Mail · à répondre' : 'Mail', coul: '#9A3412',
     titre: quiMail(m.de), pourquoi: m.sujet, pret: m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
@@ -526,7 +526,7 @@ function cartesMaintenant() {
 const focusCle = () => { const f = lireLoc('qg2_focus', null); return f && f.cle && Date.now() - f.t < 3 * 3600 * 1000 ? f.cle : null; };
 function retenirCarte(cle) { ecrireLoc('qg2_focus', { cle, t: Date.now() }); }
 const file = () => {
-  const l = [...cartesMaintenant(), ...placard()], f = focusCle();
+  const l = [...cartesMaintenant(), ...priorites()], f = focusCle();
   const i = f ? l.findIndex((c) => c.cle === f) : -1;
   if (i > 0) l.unshift(l.splice(i, 1)[0]);
   return l;
@@ -547,7 +547,7 @@ function heureVide(cartes) {
 /* ---------- brief du matin ---------- */
 function etapesBrief() {
   const d = new Date();
-  const cs = placard();
+  const cs = priorites();
   const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
   const st = [{ over: JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()], text: 'Bonjour Franck', sub: 'Ta journée en 45 secondes.', taille: 'm' }];
   if (rv.length) rv.slice(0, 4).forEach((x) => st.push({ over: x.type === 'Agenda' ? 'Rendez-vous' : 'À heure fixe', text: fmtHeure(heureDe(x)).trim(), sub: x.title, taille: 'xl' }));
@@ -647,10 +647,18 @@ function annuler() {
 }
 function mailFini(m) {
   if (S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((x) => x.id !== m.id);
+  const mc = lireLoc('qg2_mails', null); if (mc && Array.isArray(mc.liste)) ecrireLoc('qg2_mails', { ...mc, liste: mc.liste.filter((x) => x.id !== m.id) });
   api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
 }
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
+  if (c.genre === 'prep' || (c.genre === 'bientot' && sens !== 'fait')) {
+    if (sens === 'tard') { const r = reportes(); r[c.cle] = demain; ecrireLoc('qg2_reporte', r); }
+    else { const v = lireLoc('qg2_prep', {}); for (const k of Object.keys(v)) if (v[k] < plusJours(auj(), -3)) delete v[k]; v[c.cle] = auj(); ecrireLoc('qg2_prep', v); }
+    setTimeout(() => retires.delete(c.cle), 8000);
+    return;
+  }
+  if (c.genre === 'bientot') { modifier(c.src.id, { archived: true, faitLe: auj() }); setTimeout(() => retires.delete(c.cle), 8000); return; }
   // « Jamais » (04/11 22 h 48) : la carte ne revient plus, rien n'est supprimé
   if (sens === 'jamais') {
     if (c.genre === 'mailo') mailFini(c.src);
@@ -771,6 +779,7 @@ function tournerFil() {
 }
 
 function bandeCoach() {
+  if (S.ecran === 'placard') return ''; // 05/11 : bulle d'infos dans l'accueil
   const q = S.ecran === 'placard' && !coachRdv().length && S.home && S.home.coach && S.home.coach[0]; // un rendez-vous passe avant les questions du coach
   if (S.ecran === 'placard' && !q) {
     const f = filCoach(), x = f[FIL.i % f.length] || { t: '' };
@@ -794,39 +803,189 @@ function photo() {
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   return { mails: ec, taches: ts, dues: r.dues || [], attente: (r.toutes || []).length };
 }
+// Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
+// puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
+// la jauge, les rendez-vous du jour et tes 2 objectifs. Rien n'est caché : si Outlook ne répond pas, c'est écrit.
 function ecranPlacard() {
-  const ph = photo(), mt = cartesMaintenant(), f = file(), c = f[0];
-  const nbM = ph.mails === undefined ? '…' : ph.mails === null ? '?' : ph.mails.length, nbR = ph.dues.length;
-  const tuile = (cle, nb, lab, sous, alerte) => `<button class="ph-t${alerte ? ' alerte' : ''}" data-act="pl:photo:${cle}"><b>${nb}</b><span class="l">${lab}</span><span class="s">${esc(sous)}</span></button>`;
+  const ph = photo(), mt = cartesMaintenant(), pr = priorites(), top = pr.slice(0, 3), reste = pr.slice(3);
+  const mc = mailsConnus();
   let h = `<div class="pl-ecran accueil-fit ph"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
-  if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:go"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
+  if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
+  // 1) les 3 priorités
+  h += `<div class="ph-sep"><span>Tes priorités du jour</span>${pr.length ? `<b>${pr.length}</b>` : ''}</div>`;
+  if (!top.length) h += mc.liste === null && !mc.frais ? `<div class="ph-vide alerte">Je n’ai pas pu lire Outlook : je ne peux pas te dire que tout est réglé. Rouvre l’appli dans une minute.</div>` : `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
+  else h += `<div class="pr-liste">${top.map(cartePriorite).join('')}</div><p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (demain)</p>`;
+  if (reste.length) h += `<button class="pr-reste" data-act="pl:reste">Et aussi ${reste.length} autre${reste.length > 1 ? 's' : ''} à régler ›</button>`;
+  // 2) la bulle d'infos
+  h += bulleInfos();
+  // 3) les compteurs
+  const nbM = mc.liste === null ? (mc.frais === false && mc.t === null && enCours() === undefined ? '…' : '?') : mc.liste.length;
   h += `<div class="ph-grille">
-    ${tuile('mails', nbM, nbM === 1 ? 'mail' : 'mails', ph.mails === undefined ? 'je regarde…' : ph.mails === null ? 'Outlook pas joint' : ph.mails.length ? quiMail(ph.mails[0].de) : 'rien en cours', ph.mails && ph.mails.some((m) => m.drapeau))}
-    ${tuile('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
-    ${tuile('relances', nbR, nbR === 1 ? 'relance' : 'relances', nbR ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', nbR > 0)}
+    ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste && mc.liste.some((m) => m.drapeau), !mc.frais && mc.liste !== null)}
+    ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
+    ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'relance' : 'relances', ph.dues.length ? 'à faire · ' + ph.attente + ' en attente' : ph.attente + ' en attente', ph.dues.length > 0)}
   </div>`;
-  // jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
+  h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
+  // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
   const cs = placard(), now = Date.now(), rdvj = aHeureFixe().filter((x) => x.type === 'Agenda');
   const rdvFaits = rdvj.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
   const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length;
   const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvj.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   if (tj) h += `<div class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+  // 5) rendez-vous du jour, 6) objectifs
   h += rdvAccueil();
-  h += `<div class="ph-sep"><span>À régler maintenant</span>${f.length ? `<b>${f.length}</b>` : ''}</div>`;
-  if (!c) h += `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
-  else h += `<article class="pl-carte ph-carte" data-cle="${esc(c.cle)}">
-      <span class="pl-tampon fait">${c.genre === 'relance' ? 'RÉGLÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
-      <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
-      <h1>${esc(court(c.titre, 60))}</h1>
-      ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 120))}</p>` : ''}
-      ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}
-    </article>
-    <div class="pl-deux">${boutonOutlook(c)}${boutonClaude(c)}</div>
-    <div class="ph-trois"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn blanc" data-act="pl:jamais">Jamais</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Réglé' : c.genre === 'maintenant' ? 'Vu' : 'Fait'}</button></div>
-    <p class="pl-aide">Glisse à droite : fait · à gauche : plus tard</p>`;
+  h += ligneObjectifs();
   h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
+  setTimeout(retenirCompteurs, 0);
   return h;
+}
+
+/* ---------- 05/11 : priorités, compteurs, bulle d'infos, objectifs ---------- */
+const ilYa = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return isNaN(m) ? '' : m < 1 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : m < 24 * 60 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' j'; };
+// Mails : la dernière lecture réussie d'Outlook est gardée sur le téléphone. Si Outlook ne répond pas, on garde cette liste
+// (marquée « pas à jour ») au lieu d'afficher 0 : c'était le bug du 04/11 (mail de Cesare caché, « tout est réglé » affiché)
+function mailsConnus() {
+  const ec = enCours();
+  if (Array.isArray(ec)) {
+    const t = (S.home && S.home.enCoursLu) || (S.home && S.home.luA) || new Date().toISOString();
+    const m = lireLoc('qg2_mails', null);
+    if (!m || m.t !== t || m.liste.length !== ec.length) ecrireLoc('qg2_mails', { liste: ec, t });
+    return { liste: ec, t, frais: true };
+  }
+  const m = lireLoc('qg2_mails', null);
+  return m && Array.isArray(m.liste) ? { liste: m.liste, t: m.t, frais: false } : { liste: null, t: null, frais: false };
+}
+// Importance d'une carte : ce qui coûte cher si ce n'est pas fait aujourd'hui passe devant
+function poids(c) {
+  const s = c.src || {};
+  switch (c.genre) {
+    case 'retard': return 96 + Math.min(4, joursDepuis(jourDe(s) || auj()));
+    case 'traine': return 92;
+    case 'jour': return s.case === 1 ? 86 : s.case === 2 ? 60 : s.case === 3 ? 52 : s.case === 4 ? 30 : 56;
+    case 'mailo': return (s.drapeau ? 80 : 58) + Math.min(6, s.recu ? joursDepuis(s.recu) : 0);
+    case 'prep': return 76;
+    case 'bientot': return 74;
+    case 'relance': return 64 + Math.min(8, s.prochaine_relance ? joursDepuis(s.prochaine_relance) : 0);
+    case 'lancer': return 44;
+    case 'sanssuite': return 24;
+    default: return 40;
+  }
+}
+// La veille d'un rendez-vous : « Préparer le RDV » (décision du 05/11), avec la fiche du dossier
+function cartesPrep() {
+  const dm = plusJours(auj(), 1), r = reportes(), v = lireLoc('qg2_prep', {});
+  return S.items.filter((x) => x.type === 'Agenda' && !x.archived && jourDe(x) === dm)
+    .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase()) === i)
+    .map((x) => {
+      const dos = x.parent ? S.items.find((y) => y.id === x.parent) : null;
+      return {
+        cle: 'p:' + x.id, genre: 'prep', src: x, etiquette: 'Demain' + (heureDe(x) ? ' ·' + fmtHeure(heureDe(x)) : ''), coul: '#7A1F3D',
+        titre: 'Préparer : ' + x.title, pourquoi: 'Rendez-vous demain' + (heureDe(x) ? ' à' + fmtHeure(heureDe(x)) : '') + (dos ? ' · dossier ' + dos.title : '') + '.',
+        ouvrir: dos ? (dos.url || notionUrl(dos.id)) : (x.url || (x.source === 'outlook' ? '' : notionUrl(x.id)))
+      };
+    }).filter((c) => !v[c.cle] && !retires.has(c.cle) && !r[c.cle]);
+}
+// Échéance demain : une tâche urgente ou « avant le… » prévue demain remonte dès aujourd'hui
+function cartesBientot() {
+  const dm = plusJours(auj(), 1), r = reportes();
+  return taches().filter((x) => !x.archived && jourDe(x) === dm && (x.case === 1 || /\b(avant|limite|dernier d[ée]lai|[ée]ch[ée]ance)\b/i.test(x.title)))
+    .map((x) => ({ ...carteTache(x, 'jour'), cle: 'b:' + x.id, genre: 'bientot', etiquette: 'Pour demain', coul: '#B45309', pourquoi: 'Échéance demain : mieux vaut le faire aujourd’hui.' }))
+    .filter((c) => !retires.has(c.cle) && !r[c.cle]);
+}
+function priorites() {
+  const l = [...placard(), ...cartesPrep(), ...cartesBientot()].sort((a, b) => poids(b) - poids(a));
+  const f = focusCle(), i = f ? l.findIndex((c) => c.cle === f) : -1;
+  if (i > 0) l.unshift(l.splice(i, 1)[0]); // la carte partie vers Outlook ou Claude revient en tête
+  return l;
+}
+const trouverCarte = (cle) => [...cartesMaintenant(), ...priorites()].find((c) => c.cle === cle);
+// Boutons (décision du 05/11) : carte mail = Mail + Claude ; toute autre carte = Claude ; le reste se fait en glissant
+function lienClaudeCarte(c) {
+  const s = c.src || {}, retour = ` Termine par ce lien pour revenir à la carte : https://mon-qg.vercel.app/?carte=${encodeURIComponent(c.cle)}`;
+  if (c.genre === 'prep') return lienClaudeQ(`Prépare mon rendez-vous de demain${heureDe(s) ? ' à' + fmtHeure(heureDe(s)) : ''} : « ${s.title} ».${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''} Regarde mes mails, Notion et le journal Mon QG, puis donne-moi en 5 points max : ce qui a été dit, ce que je veux obtenir, les points à ne pas oublier.` + retour);
+  const nb = s.noublie ? ` À ne pas oublier : ${s.noublie}.` : '';
+  return lienClaudeQ(`${c.titre}${c.pourquoi ? ' : ' + c.pourquoi : ''}${nb} Aide-moi à le régler maintenant.${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''}` + retour);
+}
+function boutonsCarte(c) {
+  if (c.genre === 'mailo') return boutonOutlook(c).replace('Voir le mail', 'Mail') + boutonClaude(c);
+  if (c.genre === 'relance') return boutonClaude(c);
+  return `<a class="pl-btn bleu" href="${esc(lienClaudeCarte(c))}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
+}
+function cartePriorite(c, i) {
+  const nb = c.src && c.src.noublie;
+  return `<article class="pl-carte pr-carte" data-cle="${esc(c.cle)}">
+      <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
+      <div class="pr-haut"><span class="pr-num">${i + 1}</span><span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span></div>
+      <h2>${esc(court(c.titre, 70))}</h2>
+      ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 110))}</p>` : ''}
+      ${nb ? `<p class="pr-noublie">N’oublie pas : ${esc(court(nb, 100))}</p>` : ''}
+      <div class="pr-btns${c.genre === 'mailo' ? ' deux' : ''}">${boutonsCarte(c)}</div>
+    </article>`;
+}
+// Compteurs façon horloge à volets : quand un chiffre baisse, l'ancien bascule et laisse place au nouveau (une fois)
+function compteur(cle, nb, lab, sous, alerte, vieux) {
+  const prec = lireLoc('qg2_cpt', {})[cle];
+  const baisse = typeof prec === 'number' && typeof nb === 'number' && nb < prec;
+  return `<button class="ph-t${alerte ? ' alerte' : ''}${vieux ? ' vieux' : ''}" data-act="pl:photo:${cle}"><span class="volet${baisse ? ' tourne' : ''}">${baisse ? `<b class="av" aria-hidden="true">${prec}</b>` : ''}<b class="nv">${nb}</b></span><span class="l">${lab}</span><span class="s">${esc(sous)}</span></button>`;
+}
+function retenirCompteurs() {
+  const ph = photo(), mc = mailsConnus(), c = lireLoc('qg2_cpt', {});
+  if (mc.liste) c.mails = mc.liste.length;
+  if (S.items.length) c.taches = ph.taches.length;
+  c.relances = ph.dues.length;
+  ecrireLoc('qg2_cpt', c);
+}
+// Bulle d'infos du coach (décision du 05/11) : seulement ce qui est à savoir, une info à la fois, pastille « Nouveau »,
+// elle reste jusqu'à ce que tu la touches ; plus rien de nouveau = une petite ligne
+function infos() {
+  const out = [];
+  const q = S.home && S.home.coach && S.home.coach[0];
+  if (q) out.push({ k: 'q:' + q.rowId, t: q.texte, q });
+  coachRdv().forEach((x) => out.push({ k: 'rdv:' + x.rdv + ':' + x.t.slice(0, 50), t: x.t, href: x.href }));
+  const veille = plusJours(auj(), -1);
+  ((S.home && S.home.activite) || []).filter((a) => a.texte && a.quand && jourIso(new Date(a.quand)) >= veille).slice(0, 6)
+    .forEach((a) => out.push({ k: 'a:' + a.quand + ':' + a.texte.slice(0, 50), t: a.texte }));
+  const rt = (S.home && S.home.routines) || {};
+  const tri = Object.keys(rt).filter((k) => /mail/i.test(k) && rt[k].resume && !rt[k].masquee).map((k) => rt[k]).sort((a, b) => String(b.dernier || '').localeCompare(String(a.dernier || '')))[0];
+  if (tri && tri.dernier) out.push({ k: 'tri:' + tri.dernier, t: 'Mails' + (tri.dernier.length > 10 ? ' (' + new Date(tri.dernier).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') + ')' : '') + ' : ' + court(tri.resume.replace(/\s+/g, ' '), 150) });
+  ((S.home && S.home.importants) || []).forEach((m) => out.push({ k: 'imp:' + (m.msgid || m.sujet), t: '📎 ' + court(m.de, 28) + ' · ' + court(m.doc || m.sujet, 60) + '. Pas encore traité.', href: lienMail(m) }));
+  return out;
+}
+const infosVues = () => lireLoc('qg2_infos', []);
+function bulleInfos() {
+  const tout = infos(), vues = new Set(infosVues()), neuves = tout.filter((x) => x.q || !vues.has(x.k));
+  if (!neuves.length) {
+    const tri = tout.find((x) => x.k.startsWith('tri:'));
+    return `<section class="bulle mini" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><span class="t">Rien de nouveau${tri ? ' · ' + esc(court(tri.t, 70)) : ''}</span></section>`;
+  }
+  const x = neuves[0];
+  const txt = x.href ? `<a class="phr lien" href="${esc(x.href)}"${/^https?:/.test(x.href) ? ' target="_blank" rel="noopener"' : ''} data-info="${esc(x.k)}">${esc(x.t)}</a>` : `<div class="phr">${esc(x.t)}</div>`;
+  return `<section class="bulle" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab"><span class="neuf">Nouveau</span>${neuves.length > 1 ? `<span class="fil">1/${neuves.length}</span>` : ''}</div>${txt}
+    ${x.q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : `<button class="vu" data-act="pl:info:${esc(x.k)}">${neuves.length > 1 ? 'Suivante ›' : 'Vu'}</button>`}</div>
+    <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
+}
+function infoVue(k) { const v = infosVues().filter((x) => x !== k); v.push(k); ecrireLoc('qg2_infos', v.slice(-300)); }
+// Objectifs (décision du 05/11) : 2 au plus, une ligne avec une barre ; atteint = fête, puis Franck choisit le suivant
+function objectifs() {
+  const out = [];
+  for (const x of S.items.filter((y) => y.type === 'Objectif' && !y.archived)) out.push({ titre: x.title, note: '', fin: jourDe(x), lien: x.url || notionUrl(x.id) });
+  for (const o of (S.home && S.home.objectifs) || []) if (!out.some((y) => y.titre.toLowerCase() === String(o.titre || '').toLowerCase())) out.push({ titre: o.titre, note: o.note || '', etape: o.etape, lien: notionUrl(o.id) });
+  return out.filter((o) => o.titre).slice(0, 2).map((o) => {
+    const m = (o.titre + ' ' + o.note).match(/(\d+)\s*(?:\/|sur)\s*(\d+)/i);
+    const n = m ? Number(m[1]) : o.etape || 0, tot = m ? Number(m[2]) : o.etape ? 4 : 0;
+    const j = o.fin && o.fin >= auj() ? Math.round((new Date(o.fin + 'T12:00:00') - new Date(auj() + 'T12:00:00')) / 86400000) : null;
+    return { ...o, n, tot, pct: tot ? Math.min(100, Math.round((n / tot) * 100)) : 0, j, titreCourt: court(o.titre.replace(/\s*[:(]?\s*\d+\s*(?:\/|sur)\s*\d+\)?/i, ''), 40) };
+  });
+}
+function ligneObjectifs() {
+  const l = objectifs(); if (!l.length) return '';
+  return `<div class="objs">${l.map((o) => `<a class="obj" href="${esc(o.lien)}" target="_blank" rel="noopener"><span class="h"><span class="t">🎯 ${esc(o.titreCourt)}</span><span class="v">${o.tot ? o.n + ' sur ' + o.tot : ''}${o.j !== null ? (o.tot ? ' · ' : '') + 'J-' + o.j : ''}</span></span>${o.tot ? `<span class="barre"><span style="width:${Math.max(o.pct, 4)}%"></span></span>` : ''}</a>`).join('')}</div>`;
+}
+// Le reste de ce qui est à régler, une ligne par carte ; toucher = la carte en grand
+function ecranReste() {
+  const l = priorites().slice(3);
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Et aussi</span></div><div class="ph-liste">${l.map((c) => `<button class="ph-l" data-act="pl:voir:${esc(c.cle)}"><b>${esc(court(c.titre, 50))}</b><span>${esc(c.etiquette)}${c.pourquoi ? ' · ' + esc(court(c.pourquoi, 60)) : ''}</span></button>`).join('') || '<p class="ph-vide">Rien d’autre.</p>'}</div></div>`;
 }
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
 function ecranPhoto() {
@@ -911,16 +1070,16 @@ function ecranCarte() {
   }
   return `<div class="pl-ecran carte-fit"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">Placard : ${reste}</span></div>
     <article class="pl-carte" data-cle="${esc(c.cle)}">
-      <span class="pl-tampon fait">${c.genre === 'relance' ? 'RÉGLÉ' : 'FAIT'}</span><span class="pl-tampon tard">PLUS TARD</span>
+      <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
       <h1>${esc(c.genre === 'mail' ? court(String(c.titre).replace(/^.*\bpour\s+/i, ''), 32) : c.titre)}</h1>
       ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
-    <p class="pl-aide">Glisse à droite : ${c.genre === 'relance' ? 'déjà réglé' : 'fait'} · à gauche : plus tard</p>
+    <p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (demain)</p>
+    ${c.src && c.src.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(c.src.noublie, 100))}</p>` : ''}
     <div class="pl-pousse"></div>
-    <div class="pl-deux">${boutonOutlook(c)}${boutonClaude(c)}</div>
-    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:tard">Plus tard</button><button class="pl-btn vert" data-act="pl:fait">${c.genre === 'relance' ? 'Déjà réglé' : c.genre === 'maintenant' ? 'Vu' : c.genre === 'lancer' ? 'Lancé' : 'Fait'}</button></div></div>`;
+    ${c.genre === 'maintenant' ? `<div class="pl-deux un"><button class="pl-btn vert" data-act="pl:fait">Vu</button></div>` : `<div class="pl-deux${c.genre === 'mailo' ? '' : ' un'}">${boutonsCarte(c)}</div>`}</div>`;
 }
 
 // Cartes : « Je le règle » remplacé par deux boutons, Outlook (appli iPhone) et Claude (décision du 04/11, 7 h 54)
@@ -1736,7 +1895,7 @@ function lacher() {
   P.drag = false; P.el = null; P.dx = 0;
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
-    const c = file()[0];
+    const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
     setTimeout(() => { if (c) partir(c, d > 0 ? 'fait' : 'tard'); }, 180);
   } else {
     el.style.transition = 'transform .25s ease'; el.style.transform = '';
@@ -1771,7 +1930,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length) S.ecran = 'vide';
   let h;
@@ -1814,10 +1973,14 @@ app.addEventListener('click', (e) => {
     else if (arg === 'lire') {
       const c = S.ecran === 'carte' ? file()[0] : null;
       const q = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
-      parler((q ? q.texte : S.ecran === 'placard' ? coachCourant().t : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
+      const inf = S.ecran === 'placard' ? infos().filter((x) => x.q || !infosVues().includes(x.k))[0] : null;
+      parler((q ? q.texte : S.ecran === 'placard' ? (inf ? inf.t : 'Rien de nouveau.') : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
     else if (arg && arg.startsWith('photo:')) { S.photo = arg.slice(6); S.ecran = 'photo'; window.scrollTo(0, 0); }
+    else if (arg && arg.startsWith('voir:')) { retenirCarte(arg.slice(5)); S.ecran = 'carte'; window.scrollTo(0, 0); }
+    else if (arg === 'reste') { S.ecran = 'reste'; window.scrollTo(0, 0); }
+    else if (arg && arg.startsWith('info:')) { infoVue(arg.slice(5)); }
     else if (arg === 'fait' || arg === 'tard' || arg === 'jamais') { if (S.ecran === 'aide') { S.ecran = 'carte'; rendu(); } const c = file()[0]; if (c) partir(c, arg); return; }
     else if (arg === 'annuler') { annuler(); return; }
     else if (arg === 'ecrire') { S.repTexte = null; S.ecran = 'ecrire'; rendu(); const el = document.getElementById('rep'); if (el) el.focus(); return; }
@@ -1955,6 +2118,9 @@ charger();
 
 // appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+// bulle d'infos : toucher le lien d'une info la marque comme vue
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-info]'); if (a) { infoVue(a.dataset.info); setTimeout(rendu, 300); } }, true);
 
 // iPhone / iPad : les liens Outlook web ouvrent l'appli Mail de l'iPhone (décision du 04/11 8 h 50, retour à celle du 03/11).
 // Un mail s'ouvre dans l'appli Mail (message://) ; le calendrier dans Calendrier.
