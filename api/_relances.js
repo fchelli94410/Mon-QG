@@ -95,22 +95,42 @@ export async function creerRelance(a) {
 }
 
 // La réponse est arrivée (bouton « Reçu » ou mail reçu) : la relance passe à « Répondu »,
-// une carte « Réponse reçue, à toi de jouer » arrive dans le placard (tâche du jour),
+// une carte « Lire la réponse de … : sujet » arrive dans le placard (tâche du jour, avec le mail relié),
 // et le dossier lié repasse « En cours » (À moi). Rien n'est supprimé.
-export async function reponseRecue(row, via = 'Reçu', { sansCarte = false } = {}) {
+export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail = null } = {}) {
   await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: { Statut: { select: { name: 'Répondu' } } } }));
   if (sansCarte) { console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false }; }
   let projet = null;
   try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }
   const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
-  const titre = 'Réponse reçue' + (row.contact ? ' de ' + row.contact : '') + ' : ' + (row.dossier || 'à voir') + ' — à toi de jouer';
+  // 05/11 : la carte dit qui a répondu et à quel mail (plus de « à toi de jouer » sans mail relié)
+  const e = (mail && mail.from && mail.from.emailAddress) || {};
+  const qui = e.name || e.address || row.contact || '';
+  const titre = mail
+    ? 'Lire la réponse de ' + qui + (mail.subject ? ' : ' + mail.subject : '')
+    : 'Lire la réponse' + (row.contact ? ' de ' + row.contact : '') + ' : ' + (row.dossier || 'à voir');
   const props = {
-    'Élément': { title: [{ text: { content: clip(titre, 300) } }] },
+    'Élément': { title: [{ text: { content: clip(titre, 68) } }] },
     Type: { select: { name: 'Tâche' } },
     Date: { date: { start: dayParis(new Date()) } }
   };
+  if (mail && mail.id) props['Id Outlook'] = { rich_text: [{ text: { content: clip(mail.id, 1900) } }] };
   if (projet) props['Projet parent'] = { relation: [{ id: projet.id }] };
-  await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
+  const quand = mail && mail.receivedDateTime ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(mail.receivedDateTime)) : '';
+  const lignes = [
+    'Créée par : le tri des mails (Mon QG), ' + via + '.',
+    'Relance : ' + (row.dossier || '') + (row.contact ? ' (' + row.contact + ')' : ''),
+    mail ? 'Mail : « ' + (mail.subject || '') + ' » de ' + (e.address || qui) + (quand ? ', reçu le ' + quand : '') : 'Pas de mail relié (bouton « Reçu »).'
+  ];
+  const children = lignes.map((t) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: clip(t, 1900) } }] } }));
+  if (mail && mail.webLink) children.push({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Ouvrir le mail', link: { url: mail.webLink } } }] } });
+  const creer = (pr) => withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: pr, children }));
+  await creer(props).catch(async (err) => { // colonne « Id Outlook » absente ou d'un autre type : la carte sort quand même
+    if (!props['Id Outlook']) throw err;
+    console.warn('carte reçue sans Id Outlook', err.message);
+    delete props['Id Outlook'];
+    await creer(props);
+  });
   if (projet && projet.etat !== 'En cours') {
     await withRetry(() => notion('pages/' + projet.id, 'PATCH', { properties: { 'État projet': { select: { name: 'En cours' } } } })).catch((e) => console.warn('reçu état', e.message));
   }

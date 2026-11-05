@@ -369,19 +369,28 @@ const MOTS_VIDES = new Set(['cabinet', 'societe', 'groupe', 'agence', 'immobilie
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
 const motsDe = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !MOTS_VIDES.has(w));
 // Le premier mail reçu après l'envoi qui répond à la relance r (ou null). Exporté pour les tests.
+// 05/11 après-midi : règles resserrées après le raté du 05/11 07 h 10 (10 relances passées « Répondu » à tort,
+// à cause des mails de Franck lui-même dont l'adresse n'est pas un vrai mail, et des noms trop larges comme « Chelli », « Franck », « Cleerz »).
+// Ne compte plus que : la même conversation, l'adresse exacte (mail d'origine ou adresse écrite dans la fiche),
+// le même domaine (hors Gmail & co), ou une plateforme de signature qui écrit au nom du contact (Yousign, Docusign).
+const SIGNATURE = /(^|\.)(yousign\.app|yousign\.com|docusign\.net|docusign\.com)$/;
+const MAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 export function reponsePour(r, recus, adresses = []) {
   const c = (String(r.notes || '').match(CID) || [])[1];
   const envoi = (String(r.notes || '').match(ENVOI) || [])[1] || (r.envoye_le ? r.envoye_le + 'T00:00:00Z' : '');
-  const adr = new Set(adresses.map((a) => String(a).toLowerCase()).filter((a) => a && !MOI.test(a)));
+  const ecrites = String(r.contact || '').match(MAIL_RE) || [];
+  const adr = new Set([...adresses, ...ecrites].map((a) => String(a).toLowerCase()).filter((a) => a && !MOI.test(a)));
   const doms = new Set([...adr].map(domaine).filter((d) => d && !GENERIQUES.has(d)));
-  const mots = new Set(motsDe(r.contact));
+  const mots = new Set(motsDe(r.contact).filter((w) => !/chelli|franck/.test(w)));
   const ok = (recus || []).filter((m) => {
     const e = (m.from || {}).emailAddress || {};
     const a = String(e.address || '').toLowerCase();
-    if (!a || MOI.test(a) || !(m.receivedDateTime > envoi)) return false;
+    // un vrai mail seulement (les mails de Franck ont parfois une adresse interne « /O=EXCHANGELABS… »), jamais Franck lui-même
+    if (!a || !a.includes('@') || MOI.test(a) || /chelli/i.test(e.name || '') || !(m.receivedDateTime > envoi)) return false;
     if (c && m.conversationId === c) return true;
     if (adr.has(a) || doms.has(domaine(a))) return true;
-    return motsDe((e.name || '') + ' ' + domaine(a).split('.')[0]).some((w) => mots.has(w));
+    // plateforme de signature au nom du contact (ex. « Youtrust pour Cabinet POULET Immobilier »)
+    return SIGNATURE.test(domaine(a)) && motsDe(e.name || '').some((w) => mots.has(w));
   });
   return ok.sort((x, y) => String(x.receivedDateTime).localeCompare(String(y.receivedDateTime)))[0] || null;
 }
@@ -404,17 +413,26 @@ async function suivreEnvois(at, etat, inbox, debut) {
   let recus = inbox;
   try {
     const f = encodeURIComponent(`receivedDateTime ge ${new Date(depuisTous).toISOString()}`);
-    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
+    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,webLink&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
   } catch (e) { console.warn('reçus tous dossiers', e.message); }
+  const trouvees = [];
   for (const r of ouvertes) {
     const c = String(r.notes || '').match(CID);
     const adresses = c ? await adressesDe(at, env, c[1]) : [];
     const rep = reponsePour(r, recus, adresses);
-    if (!rep) continue;
+    if (rep) trouvees.push([r, rep]);
+  }
+  // garde-fou (05/11) : plus de 3 « réponses » d'un coup = règle qui s'emballe -> on ne touche à rien et on le signale
+  if (trouvees.length > 3) {
+    console.warn('réponses aux relances : ' + trouvees.length + ' d’un coup, rien appliqué (garde-fou)');
+    trouvees.length = 0;
+    etat.gardeFou = (etat.gardeFou || 0) + 1;
+  }
+  for (const [r, rep] of trouvees) {
     // Franck a déjà répondu à cette réponse : rien à lui remettre dans le placard
     const de = String(((rep.from || {}).emailAddress || {}).address || '').toLowerCase();
     const dejaRepondu = env.some((e) => e.sentDateTime > rep.receivedDateTime && (e.conversationId === rep.conversationId || (e.toRecipients || []).some((x) => String((x.emailAddress || {}).address || '').toLowerCase() === de)));
-    await reponseRecue(r, 'mail', { sansCarte: dejaRepondu }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
+    await reponseRecue(r, 'mail', { sansCarte: dejaRepondu, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
   }
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard

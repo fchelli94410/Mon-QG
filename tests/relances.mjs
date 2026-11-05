@@ -13,9 +13,25 @@ const cas = [
   ['Gmail générique', [m('jean@gmail.com', 'Jean', '2026-11-02T10:00:00Z')], ['paul@gmail.com'], false],
   ['mot vide seul (« Cabinet »)', [m('a@x.fr', 'Cabinet Dupont', '2026-11-02T10:00:00Z')], [], false]
 ];
+// Ratés réels du 05/11 07 h 10 : ces mails ne sont PAS des réponses
+const rc = { contact: 'Céline Chelli (Conciergerie Arlésienne)', envoye_le: '2026-11-04', notes: '' };
+const rf = { contact: 'Franck', envoye_le: '2026-11-04', notes: '' };
+const rz = { contact: 'Fabien Ayet (f.ayet@cleerz.com)', envoye_le: '2026-11-05', notes: '' };
+const rg = { contact: 'Elisabeth Gaspard (Elisabeth.GASPARD@ag2rlamondiale.fr)', envoye_le: '2026-11-03', notes: '' };
+const X500 = '/o=exchangelabs/ou=exchange administrative group (fydibohf23spdlt)/cn=recipients/cn=250cda-franck';
+const cas2 = [
+  ['Céline : mail de Franck (adresse interne)', rc, [m(X500, 'Franck Chelli', '2026-11-04T10:00:00Z')], false],
+  ['RDV Franck : mail de Franck (adresse interne)', rf, [m(X500, 'Franck Chelli', '2026-11-04T10:00:00Z')], false],
+  ['RDV Franck : autre Franck qui écrit', rf, [m('franck@banque.fr', 'Franck Martin', '2026-11-04T10:00:00Z')], false],
+  ['Cleerz : facture Pennylane', rz, [m('cleerz@invoicing.pennylane.com', 'Facturation CLEERZ', '2026-11-05T07:09:06Z')], false],
+  ['Cleerz : vraie réponse de Fabien', rz, [m('f.ayet@cleerz.com', 'Fabien Ayet', '2026-11-06T10:00:00Z')], true],
+  ['Gaspard : vraie réponse (adresse écrite dans la fiche)', rg, [m('elisabeth.gaspard@ag2rlamondiale.fr', 'GASPARD Elisabeth', '2026-11-06T10:00:00Z')], true],
+  ['Gaspard : mail du Crédit Agricole', rg, [m('contact@ca-paris.fr', 'Crédit Agricole', '2026-11-05T07:23:50Z')], false]
+];
+for (const [nom, rr, recus, attendu] of cas2) cas.push([nom, recus, [], attendu, rr]);
 let ko = 0;
-for (const [nom, recus, adr, attendu] of cas) {
-  const ok = !!reponsePour(r, recus, adr) === attendu;
+for (const [nom, recus, adr, attendu, rr] of cas) {
+  const ok = !!reponsePour(rr || r, recus, adr) === attendu;
   if (!ok) { ko++; console.log('ÉCHEC :', nom); }
 }
 console.log(ko ? `ÉCHEC : ${ko} cas` : `OK : relances (${cas.length} cas)`);
