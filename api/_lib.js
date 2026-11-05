@@ -233,8 +233,8 @@ export function toProperties(input) {
     props[P.jours] = { multi_select: j.map((name) => ({ name })) };
   }
   if ('reporte' in input) {
-    const d = input.reporte;
-    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(String(d))) throw Object.assign(new Error('Date invalide.'), { status: 400 });
+    const d = input.reporte; // jour seul ou jour + heure (« Plus tard » = dans 1 h)
+    if (d && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(String(d))) throw Object.assign(new Error('Date invalide.'), { status: 400 });
     props[P.reporte] = { date: d ? { start: d } : null };
   }
   if ('noublie' in input) {
