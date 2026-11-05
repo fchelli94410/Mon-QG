@@ -825,15 +825,8 @@ function ecranPlacard() {
   const mc = mailsConnus();
   let h = `<div class="pl-ecran accueil-fit ph"><div class="pl-date">${dateLongue()}</div>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
-  if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
-  // 1) les 3 priorités
-  h += `<div class="ph-sep"><span>Tes priorités du jour</span>${pr.length ? `<b>${pr.length}</b>` : ''}</div>`;
-  if (!top.length) h += mc.liste === null && !mc.frais ? `<div class="ph-vide alerte">Je n’ai pas pu lire Outlook : je ne peux pas te dire que tout est réglé. Rouvre l’appli dans une minute.</div>` : `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
-  else h += `<div class="pr-liste">${top.map(cartePriorite).join('')}</div><p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>`;
-  if (reste.length) h += `<button class="pr-reste" data-act="pl:reste">Et aussi ${reste.length} autre${reste.length > 1 ? 's' : ''} à régler ›</button>`;
-  // 2) la bulle d'infos
-  h += bulleInfos();
-  // 3) les compteurs
+  // 05/11 12 h 28 : en premier, le repère « où j'en suis » : les 3 compteurs et la jauge de la journée
+  // 1) les compteurs
   const nbM = mc.liste === null ? (mc.frais === false && mc.t === null && enCours() === undefined ? '…' : '?') : mc.liste.length;
   h += `<div class="ph-grille">
     ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste && mc.liste.some((m) => m.drapeau), !mc.frais && mc.liste !== null)}
@@ -847,6 +840,14 @@ function ecranPlacard() {
   const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length;
   const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvj.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
   if (tj) h += `<div class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+  if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
+  // 2) les 3 priorités
+  h += `<div class="ph-sep"><span>Tes priorités du jour</span>${pr.length ? `<b>${pr.length}</b>` : ''}</div>`;
+  if (!top.length) h += mc.liste === null && !mc.frais ? `<div class="ph-vide alerte">Je n’ai pas pu lire Outlook : je ne peux pas te dire que tout est réglé. Rouvre l’appli dans une minute.</div>` : `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
+  else h += `<div class="pr-liste">${top.map(cartePriorite).join('')}</div><p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>`;
+  if (reste.length) h += `<button class="pr-reste" data-act="pl:reste">Et aussi ${reste.length} autre${reste.length > 1 ? 's' : ''} à régler ›</button>`;
+  // 3) la bulle d'infos
+  h += bulleInfos();
   // 5) rendez-vous du jour, 6) objectifs
   h += rdvAccueil();
   h += ligneObjectifs();
