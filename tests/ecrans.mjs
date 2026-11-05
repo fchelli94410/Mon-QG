@@ -132,6 +132,19 @@ if (!(await pg3.evaluate("document.body.textContent.includes('Remis à demain')"
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
 await pg3.click('.pr-carte h2'); await pg3.waitForTimeout(300);
 if (!(await pg3.evaluate("!!document.querySelector('.carte-fit .pl-carte')"))) erreurs.push('Toucher une priorité n’ouvre pas la carte en grand');
+// 05/11 : listes des compteurs : glisser une ligne (mail à droite = vu, tâche à gauche = demain)
+await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
+const glisserLigne = async (sel, dx) => { const b = await (await pg3.$(sel)).boundingBox(); const y = b.y + b.height / 2, x = b.x + b.width / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x, y) }); for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x + (dx * i) / 8, y + 2) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pg3.waitForTimeout(500); };
+await pg3.click('[data-act="pl:photo:mails"]'); await pg3.waitForTimeout(300);
+const nM = await pg3.evaluate("document.querySelectorAll('.ph-gl').length");
+await glisserLigne('.ph-gl', 160);
+if (await pg3.evaluate(`document.querySelectorAll('.ph-gl').length !== ${nM} - 1`)) erreurs.push('Liste mails : glisser à droite ne retire pas le mail');
+if (!(await pg3.evaluate("location.href.startsWith('http://localhost')"))) erreurs.push('Liste mails : le glissement a ouvert le lien');
+await pg3.click('[data-act="pl:home"]'); await pg3.waitForTimeout(300);
+await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(300);
+const nT = await pg3.evaluate("document.querySelectorAll('.ph-gl').length");
+await glisserLigne('.ph-gl', -160);
+if (await pg3.evaluate(`document.querySelectorAll('.ph-gl').length !== ${nT} - 1`)) erreurs.push('Liste tâches : glisser à gauche ne retire pas la tâche');
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');

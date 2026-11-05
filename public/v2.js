@@ -801,7 +801,9 @@ function bandeCoach() {
 function photo() {
   const a = auj(), ec = enCours(), r = relances();
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
-  return { mails: ec, taches: ts, dues: r.dues || [], attente: (r.toutes || []).length };
+  const rp = reportes(); // 05/11 : mail glissé (vu ou plus tard) = sort du compteur
+  const mails = Array.isArray(ec) ? ec.filter((m) => !rp['pm:' + m.id] && !retires.has('pm:' + m.id)) : ec;
+  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id)), dues: r.dues || [], attente: (r.toutes || []).length };
 }
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
@@ -993,15 +995,15 @@ function ecranPhoto() {
   const lab = { mails: 'Mails en cours', taches: 'Tâches du jour', relances: 'Relances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
-    : ph.mails.map((m) => `<a class="ph-l" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
-  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
+    : ph.mails.map((m) => `<a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.drapeau ? ' · à répondre' : ''}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(x.url || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(x.title)}</b><span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     const t = (relances().toutes || []);
     const dues = new Set(ph.dues.map((x) => x.id));
     l = t.slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => `<a class="ph-l${dues.has(x.id) ? ' alerte' : ''}" href="${esc(x.lien || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div><div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${k !== 'relances' && l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (demain)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1903,7 +1905,11 @@ function bougerGlisse(x, y) {
 }
 // 05/11 : sur la carte en grand, on peut glisser n'importe où sur la page, pas seulement sur la carte
 const carteSous = (t) => t.closest('.pl-carte') || (S.ecran === 'carte' && t.closest('.carte-fit') ? document.querySelector('.carte-fit .pl-carte') : null);
+// 05/11 : une ligne de liste (mails, tâches du jour) se glisse aussi
+const ligneSous = (t) => t.closest('.ph-gl');
 app.addEventListener('touchstart', (e) => {
+  const lg = ligneSous(e.target);
+  if (lg && e.touches.length === 1) { P.touche = true; P.ligne = true; const t = e.touches[0]; debutGlisse(lg, t.clientX, t.clientY); return; }
   const el = carteSous(e.target);
   if (!el || e.target.closest('button, a, input, textarea') || e.touches.length > 1) return;
   P.touche = true; const t = e.touches[0]; debutGlisse(el, t.clientX, t.clientY);
@@ -1913,6 +1919,8 @@ app.addEventListener('touchend', () => { if (P.touche) lacher(); });
 app.addEventListener('touchcancel', () => { if (P.touche) lacher(); });
 app.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || P.touche) return; // le doigt passe par touchstart
+  const lg = ligneSous(e.target);
+  if (lg) { P.ligne = true; debutGlisse(lg, e.clientX, e.clientY); try { lg.setPointerCapture(e.pointerId); } catch { /* rien */ } return; }
   const el = carteSous(e.target);
   if (!el || e.target.closest('button, a, input, textarea')) return;
   debutGlisse(el, e.clientX, e.clientY);
@@ -1924,6 +1932,7 @@ function lacher() {
   const d = P.dx, el = P.el;
   if (P.sens) P.finGlisse = Date.now(); // un glissement n'est pas un toucher
   P.drag = false; P.el = null; P.dx = 0; P.touche = false; P.sens = '';
+  if (P.ligne) { P.ligne = false; lacherLigne(el, d); if (P.attente) { P.attente = false; rendu(); } return; }
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
@@ -1935,6 +1944,28 @@ function lacher() {
   }
   P.attente = false;
 }
+
+function lacherLigne(el, d) {
+  if (Math.abs(d) <= 90) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; return; }
+  el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px)`;
+  const k = el.dataset.k, id = el.dataset.id, demain = plusJours(auj(), 1), droite = d > 0;
+  setTimeout(() => {
+    if (k === 'm') {
+      retires.add('pm:' + id);
+      if (droite) { const m = (enCours() || []).find((x) => x.id === id); if (m) mailFini(m); toast('Vu, sorti des mails.'); }
+      else { const r = reportes(); r['pm:' + id] = demain; ecrireLoc('qg2_reporte', r); toast('Remis à demain matin.'); }
+    } else if (k === 't') {
+      retires.add('pt:' + id);
+      const x = taches().find((y) => y.id === id);
+      if (droite) { modifier(id, { archived: true, faitLe: auj() }); toast('Réglé.'); }
+      else { modifier(id, { date: { start: demain + ((x && x.date && x.date.start) || '').slice(10) } }); toast('Remis à demain matin.'); }
+      setTimeout(() => retires.delete('pt:' + id), 8000);
+    }
+    rendu();
+  }, 180);
+}
+// un glissement sur une ligne n'ouvre pas le lien
+document.addEventListener('click', (e) => { if (e.target.closest('.ph-gl') && Date.now() - (P.finGlisse || 0) < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
 app.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });
 app.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });
 
