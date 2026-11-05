@@ -345,20 +345,39 @@ export const TOOLS = [
   {
     name: 'mail_traite',
     title: 'Mail traité',
-    description: "Passe un mail « À valider » de l'accueil Mon QG à « Traité » : il disparaît du placard et du brief. À faire TOUT DE SUITE dès que Franck a répondu, décidé, ou dit que le sujet est réglé ou qu'on n'en parle plus. Donne l'id, ou des mots de l'expéditeur ou du sujet ; sans id ni mots, renvoie la liste des mails à valider. Si plusieurs correspondent, renvoie la liste : demande alors lequel.",
+    description: "Mail réglé (Franck a répondu, décidé, ou dit que c'est réglé / qu'on n'en parle plus) : le fait sortir de l'accueil Mon QG TOUT DE SUITE. Passe la ligne « À valider » du Journal à « Traité » ET met le drapeau « terminé » sur le mail dans Outlook (c'est de là que viennent les cartes « Mail · à répondre » ; rien n'est supprimé). Donne des mots de l'expéditeur ou du sujet (ou l'id) ; sans rien, renvoie la liste. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’expéditeur ou du sujet.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const ds = journalDs();
       const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
       const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
-      let cible = [];
-      if (a.id) cible = lignes.filter((l) => cleanId(l.id) === cleanId(a.id));
-      else if (a.recherche) { const mots = norm(a.recherche).split(/\s+/).filter((w) => w.length >= 3); cible = lignes.filter((l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); }); }
-      else return { a_valider: lignes };
-      if (cible.length !== 1) return { trouve: cible.length, choix: cible.length ? cible : lignes, message: cible.length ? 'Plusieurs mails correspondent : demande lequel.' : 'Aucun mail à valider ne correspond.' };
-      await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } }));
-      return { ok: true, traite: cible[0] };
+      // 05/11 : les cartes mail de l'accueil viennent de la boîte Outlook (mails sans drapeau « terminé ») -> on les règle aussi
+      const at = await jetonServeur().catch(() => null);
+      let boite = [];
+      if (at) {
+        try {
+          const depuis = new Date(Date.now() - 30 * 86400000).toISOString();
+          const r = await fetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
+          if (r.ok) boite = ((await r.json()).value || []).filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
+            .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
+        } catch (e) { console.warn('mail_traite boîte', e.message); }
+      }
+      const mots = a.recherche ? norm(a.recherche).split(/\s+/).filter((w) => w.length >= 3) : [];
+      const colle = (l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); };
+      let cible = [], cibleO = [];
+      if (a.id) { cible = lignes.filter((l) => cleanId(l.id) === cleanId(a.id)); cibleO = boite.filter((m) => m.id === a.id); }
+      else if (mots.length) { cible = lignes.filter(colle); cibleO = boite.filter(colle); }
+      else return { a_valider: lignes, boite_outlook: boite.slice(0, 30) };
+      if (cible.length > 1 || cibleO.length > 1) return { trouve: cible.length + cibleO.length, choix: { journal: cible, outlook: cibleO }, message: 'Plusieurs mails correspondent : demande lequel (ou donne l’id).' };
+      if (!cible.length && !cibleO.length) return { trouve: 0, message: 'Aucun mail ne correspond (ni à valider, ni dans la boîte Outlook).' };
+      const fait = {};
+      if (cible.length) { await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0]; }
+      if (cibleO.length) {
+        const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) });
+        fait.outlook = r.ok ? { ...cibleO[0], drapeau: 'terminé' } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
+      }
+      return { ok: true, ...fait };
     }
   },
   {
