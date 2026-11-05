@@ -997,6 +997,7 @@ function bulleInfos() {
 }
 function infoVue(k) { const v = infosVues().filter((x) => x !== k); v.push(k); ecrireLoc('qg2_infos', v.slice(-300)); }
 // Objectifs (décision du 05/11) : 2 au plus, une ligne avec une barre ; atteint = fête, puis Franck choisit le suivant
+const OBJECTIFS_CACHES = true;
 function objectifs() {
   const out = [];
   for (const x of S.items.filter((y) => y.type === 'Objectif' && !y.archived)) out.push({ titre: x.title, note: '', fin: jourDe(x), lien: x.url || notionUrl(x.id) });
@@ -1009,6 +1010,8 @@ function objectifs() {
   });
 }
 function ligneObjectifs() {
+  // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté pour l'instant, plus rien sur l'accueil (rien d'archivé)
+  if (OBJECTIFS_CACHES) return '';
   const l = objectifs(); if (!l.length) return '';
   return `<div class="objs">${l.map((o) => `<a class="obj" href="${esc(o.lien)}" target="_blank" rel="noopener"><span class="h"><span class="t">🎯 ${esc(o.titreCourt)}</span><span class="v">${o.tot ? o.n + ' sur ' + o.tot : ''}${o.j !== null ? (o.tot ? ' · ' : '') + 'J-' + o.j : ''}</span></span>${o.tot ? `<span class="barre"><span style="width:${Math.max(o.pct, 4)}%"></span></span>` : ''}</a>`).join('')}</div>`;
 }
