@@ -85,6 +85,20 @@ export async function marquerTraite(cle) {
   }
   return fait;
 }
+// 05/11 15 h 48 : une échéance traitée avec Claude (tâche ou décision prise) est décalée DANS LA MÊME ACTION, jamais « de mémoire »
+const ECHEANCE_PARAM = { type: 'string', description: "Si cette tâche règle une échéance (relance arrivée à date) : mots du dossier ou du contact, ou id de la relance. La relance est décalée dans la même action à la date de la tâche (sinon +7 jours) et sort des Échéances." };
+async function decalerEcheance(cle, jour) {
+  const ouvertes = await openRelances();
+  const id = /^[0-9a-f-]{32,36}$/i.test(String(cle || '')) ? cle : null;
+  const mots = id ? [] : norm(cle).split(/\s+/).filter((w) => w.length >= 3);
+  const l = id ? ouvertes.filter((r) => cleanId(r.id) === cleanId(id)) : ouvertes.filter((r) => { const t = norm((r.dossier || '') + ' ' + (r.contact || '')); return mots.length && mots.every((w) => t.includes(w)); });
+  if (l.length !== 1) return { ok: false, trouve: l.length, choix: l.slice(0, 6).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact })), message: l.length ? 'Plusieurs relances : redonne l’id.' : 'Aucune relance ouverte ne correspond.' };
+  const auj = dayParis(new Date());
+  const j = isDay(jour) && jour > auj ? jour : addDays(auj, 7);
+  await withRetry(() => notion('pages/' + l[0].id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j } } } }));
+  return { ok: true, id: l[0].id, dossier: l[0].dossier, prochaine_relance: j };
+}
+const avecEcheance = async (a, jour, res) => { if (!a.echeance) return res; let e; try { e = await decalerEcheance(a.echeance, jour); } catch (er) { e = { ok: false, erreur: er.message }; } return { ...res, echeance: e }; };
 const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et du sujet (ou id du mail). Le mail est alors marqué traité dans la même action et sort de l'accueil." };
 const avecMail = async (a, res) => { if (!a.mail) return res; let t; try { t = await marquerTraite(a.mail); } catch (e) { t = { ok: false, erreur: e.message }; } return { ...res, mail_traite: t }; };
 
@@ -215,11 +229,11 @@ export const TOOLS = [
   {
     name: 'ajouter_tache',
     title: 'Ajouter une tâche',
-    description: "Crée une tâche dans Notion (base Liste) pour Franck. Choisis toi-même la case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
+    description: "Crée une tâche dans Notion (base Liste) pour Franck. Jamais pour « répondre à un mail » : un mail non traité est déjà compté dans Mails. Choisis toi-même la case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
     inputSchema: {
       type: 'object',
       required: ['titre', 'detail'],
-      properties: { mail: MAIL_PARAM,
+      properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         titre: { type: 'string', maxLength: 60, description: 'Ce qu’il faut faire : 60 caractères maximum, un verbe + quoi, en mots simples que Franck comprend tout de suite (ex. « Demander à Anaïs les recettes 2026 d’Arles »). Pas de jargon, pas de nom de fichier ni d’outil. Une courte précision entre parenthèses est permise (ex. « Appeler Frédéric (clé Paris) »). Tout le reste de ce que Franck a dit va dans detail.' },
         detail: { type: 'string', description: "OBLIGATOIRE. Une phrase claire qui dit de quoi on parle (qui, quoi, pourquoi), affichée sur la carte dans Mon QG : Franck doit comprendre sans rien ouvrir (ex. « Cesare (agence Suffren) demande si le technicien Orange peut passer le 17/11 et quand récupérer les clés »). Seulement des faits dits par Franck ou lus dans un mail, jamais une évidence ni un conseil. Le contexte complet va aussi dans la fiche." },
         date: { type: 'string', description: 'AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM pour une heure précise (heure de Paris).' },
@@ -256,8 +270,8 @@ export const TOOLS = [
       }));
       const it = toItem(created);
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-      return avecMail(a, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
-        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url });
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
+        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }));
     }
   },
   {
@@ -266,7 +280,7 @@ export const TOOLS = [
     description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck.",
     inputSchema: {
       type: 'object',
-      properties: { mail: MAIL_PARAM,
+      properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
@@ -300,7 +314,7 @@ export const TOOLS = [
       if (typeof a.detail === 'string') body.detail = a.detail;
       const it = await withRetry(() => patchItem(id, body));
       if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-      return avecMail(a, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null });
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null }));
     }
   },
   {

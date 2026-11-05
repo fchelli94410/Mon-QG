@@ -517,7 +517,8 @@ function placard(tard = false) {
     titre: quiMail(m.de), pourquoi: m.sujet + (m.apercu ? ' — ' + m.apercu : ''), pret: m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
   }));
-  return [...retard, ...mo, ...rl, ...jour, ...lan, ...ss].filter(garde);
+  const gardeMail = tard ? () => false : (c) => !retires.has(c.cle); // 05/11 : pas de « plus tard » pour un mail
+  return [...retard, ...mo.filter(gardeMail), ...rl, ...jour, ...lan, ...ss].filter((c) => c.genre === 'mailo' || garde(c));
 }
 
 // Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
@@ -825,7 +826,7 @@ function photo() {
   const a = auj(), ec = enCours(), r = relances();
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const rp = reportes(); // 05/11 : mail glissé (vu ou plus tard) = sort du compteur
-  const mails = Array.isArray(ec) ? ec.filter((m) => !rp['pm:' + m.id] && !retires.has('pm:' + m.id) && !enPause('pm:' + m.id)) : ec;
+  const mails = Array.isArray(ec) ? ec.filter((m) => !retires.has('pm:' + m.id) && !retires.has('o:' + m.id)) : ec; // 05/11 : seul « traité » le sort
   // 05/11 14 h 21 : le compteur Relances ne compte que les relances à faire aujourd'hui (ou en retard) et pas encore glissées
   const dues = (r.dues || []).filter((x) => !retires.has('pr:' + x.id) && !retires.has('r:' + x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > a));
   return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id) && !tachePause(x)), dues, attente: (r.toutes || []).length };
@@ -1027,7 +1028,7 @@ function ecranPhoto() {
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Glisse à droite : traité (un mail ne se repousse pas)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1958,6 +1959,7 @@ function lacher() {
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
+    if (c && c.genre === 'mailo' && d < 0) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; el.querySelectorAll('.pl-tampon').forEach((t) => { t.style.opacity = 0; }); toast('Un mail reste là tant qu’il n’est pas traité.'); P.attente = false; return; }
     setTimeout(() => { if (c) partir(c, d > 0 ? 'fait' : 'tard'); }, 180);
   } else {
     el.style.transition = 'transform .25s ease'; el.style.transform = '';
@@ -1969,13 +1971,14 @@ function lacher() {
 
 function lacherLigne(el, d) {
   if (Math.abs(d) <= 90) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; return; }
+  // 05/11 15 h 48 : un mail non traité reste affiché et compté, pas de « plus tard »
+  if (el.dataset.k === 'm' && d < 0) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; toast('Un mail reste là tant qu’il n’est pas traité.'); return; }
   el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px)`;
   const k = el.dataset.k, id = el.dataset.id, demain = plusJours(auj(), 1), droite = d > 0;
   setTimeout(() => {
     if (k === 'm') {
       retires.add('pm:' + id);
-      if (droite) { const m = (enCours() || []).find((x) => x.id === id); if (m) mailFini(m); toast('Vu, sorti des mails.'); }
-      else if (pauseUneHeure('pm:' + id)) toast('Revient dans une heure.'); else { const r = reportes(); r['pm:' + id] = demain; ecrireLoc('qg2_reporte', r); toast('Remis à demain matin.'); }
+      const m = (enCours() || []).find((x) => x.id === id); if (m) mailFini(m); toast('Traité, sorti des mails.');
     } else if (k === 't') {
       retires.add('pt:' + id);
       const x = taches().find((y) => y.id === id);
