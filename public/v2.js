@@ -1022,7 +1022,7 @@ function ecranPhoto() {
     const t = (relances().toutes || []);
     const dues = new Set(ph.dues.map((x) => x.id));
     l = t.slice().sort((a, b) => (dues.has(b.id) - dues.has(a.id)) || String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
-      .map((x) => `<a class="ph-l${dues.has(x.id) ? ' alerte' : ''}" href="${esc(x.lien || notionUrl(x.id))}" target="_blank" rel="noopener"><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
+      .map((x) => `<a class="ph-l${dues.has(x.id) ? ' alerte' : ''}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${dues.has(x.id) ? 'À relancer · ' : ''}${esc(court(x.dossier, 70))}</span></a>`).join('') || '<p class="ph-vide">Tu n’attends rien.</p>';
   }
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${k !== 'relances' && l.includes('ph-gl') ? '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>' : ''}<div class="ph-liste">${l}</div></div>`;
 }
