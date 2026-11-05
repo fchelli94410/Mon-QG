@@ -2,3 +2,4 @@ node_modules/
 tests/derniere-capture.png
 node_modules
 tests/capture-accueil.png
+tests/capture-*.png
