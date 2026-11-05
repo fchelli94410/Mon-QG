@@ -8,8 +8,16 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
-let jetonP = null; // une seule lecture du jeton par appel (avant : une par fonction, d'où des lenteurs)
-function jetonTri() { if (!jetonP) jetonP = jetonTri0().finally(() => setTimeout(() => { jetonP = null; }, 1000)); return jetonP; }
+// 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
+// donc Outlook répond plus vite et ne dépasse plus le délai (« Outlook ne répond pas »)
+let jetonP = null, jetonT = 0;
+function jetonTri() {
+  if (!jetonP || Date.now() - jetonT > 40 * 60000) {
+    jetonT = Date.now();
+    jetonP = jetonTri0().then((at) => { if (!at) { console.warn('outlook : pas de jeton'); jetonP = null; } return at; }, (e) => { console.warn('outlook : jeton', e.message); jetonP = null; return null; });
+  }
+  return jetonP;
+}
 async function jetonTri0() {
   const L = await ligneEtat();
   const j = L.etat.rt ? await jetonMail(L.etat.rt) : null;
@@ -180,7 +188,8 @@ export default async function handler(req, res) {
   // 05/11 (bug « 0 alors que le mail de Cesare attendait ») : Outlook est lu dès le début, en même temps que Notion,
   // avec 9 s au lieu de 4 s ; si Outlook ne répond pas, enCours = null et l'appli le dit (jamais « tout est réglé »)
   const delai = (p, ms, v) => Promise.race([p, new Promise((r) => setTimeout(() => r(v), ms))]);
-  const enCoursP = delai(mailsEnCours(), 9000, null).catch((e) => { console.warn('en cours :', e.message); return null; });
+  const t0 = Date.now();
+  const enCoursP = delai(mailsEnCours(), 9000, null).then((v) => { if (v === null) console.warn('en cours : pas de réponse d’Outlook en', Date.now() - t0, 'ms'); return v; }).catch((e) => { console.warn('en cours :', e.message); return null; });
   const importantsP = delai(mailsImportants(), 9000, []).catch(() => []);
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   const now = new Date();

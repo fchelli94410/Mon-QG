@@ -1874,6 +1874,14 @@ function clicV2(arg) {
   rendu();
 }
 
+
+// 05/11 : toucher une carte priorité = l'ouvre en grand (là, on glisse : gauche = plus tard, droite = réglé)
+app.addEventListener('click', (e) => {
+  const el = e.target.closest('.pr-carte');
+  if (!el || e.target.closest('button, a') || Date.now() - (P.finGlisse || 0) < 400 || !el.dataset.cle) return;
+  retenirCarte(el.dataset.cle); S.ecran = 'carte'; window.scrollTo(0, 0); rendu();
+});
+
 /* ---------- glisser la carte ---------- */
 // 05/11 : le doigt (touch) d'abord, la souris (pointer) sinon ; l'écran n'est jamais redessiné pendant un glissement
 function debutGlisse(el, x, y) {
@@ -1911,6 +1919,7 @@ app.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || P.
 function lacher() {
   if (!P.drag || !P.el) return;
   const d = P.dx, el = P.el;
+  if (P.sens) P.finGlisse = Date.now(); // un glissement n'est pas un toucher
   P.drag = false; P.el = null; P.dx = 0; P.touche = false; P.sens = '';
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
