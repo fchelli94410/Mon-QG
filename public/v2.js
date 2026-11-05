@@ -824,7 +824,9 @@ function photo() {
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const rp = reportes(); // 05/11 : mail glissé (vu ou plus tard) = sort du compteur
   const mails = Array.isArray(ec) ? ec.filter((m) => !rp['pm:' + m.id] && !retires.has('pm:' + m.id) && !enPause('pm:' + m.id)) : ec;
-  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id) && !tachePause(x)), dues: r.dues || [], attente: (r.toutes || []).length };
+  // 05/11 14 h 21 : le compteur Relances ne compte que les relances à faire aujourd'hui (ou en retard) et pas encore glissées
+  const dues = (r.dues || []).filter((x) => !retires.has('pr:' + x.id) && !retires.has('r:' + x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > a));
+  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id) && !tachePause(x)), dues, attente: (r.toutes || []).length };
 }
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
@@ -1619,7 +1621,7 @@ const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', '
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', photo().dues.length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
