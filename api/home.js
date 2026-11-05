@@ -76,8 +76,8 @@ async function mailsEnCours() {
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
   return ((await ri.json()).value || [])
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
-    // 05/11 15 h 16 : le compteur = mails NON LUS de vraies personnes (plus ceux que Franck a marqués d'un drapeau)
-    .filter((m) => !m.isRead || (m.flag && m.flag.flagStatus === 'flagged'))
+    // 05/11 15 h 16 : le compteur = mails NON LUS de vraies personnes (le drapeau ne compte plus : le tri en pose aussi)
+    .filter((m) => !m.isRead)
     .filter((m) => !AUTO.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))
     // pubs et envois en masse : marqueurs standard posés par l'expéditeur lui-même (règle fixe, pas d'IA)
     .filter((m) => !(m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value))))

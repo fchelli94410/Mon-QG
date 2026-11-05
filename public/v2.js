@@ -513,8 +513,8 @@ function placard(tard = false) {
   }));
   // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
   const mo = (mailsConnus().liste || []).map((m) => ({
-    cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: m.drapeau ? 'Mail · à répondre' : 'Mail', coul: '#9A3412',
-    titre: quiMail(m.de), pourquoi: m.sujet, pret: m.apercu ? court(m.apercu, 140) : '',
+    cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: 'Mail non lu', coul: '#9A3412',
+    titre: quiMail(m.de), pourquoi: m.sujet + (m.apercu ? ' — ' + m.apercu : ''), pret: m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
   }));
   return [...retard, ...mo, ...rl, ...jour, ...lan, ...ss].filter(garde);
