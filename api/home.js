@@ -65,17 +65,22 @@ async function mailsEnCours() {
   const depuis = new Date(Date.now() - 14 * 86400000).toISOString();
   const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
   const tg = Date.now();
-  const [ri, rs] = await Promise.all([
-    fetch(G + '/me/mailFolders/inbox/messages?$top=50&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders'
+  // 05/11 : le tri range les mails dans des dossiers (Immobilier, Sociétés…) -> on lit TOUTE la boîte,
+  // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable et « Sans intérêt »
+  const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
+  const [ri, rs, ...exclus] = await Promise.all([
+    fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
-      + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h })
+      + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h }),
+    dossierId('sentitems'), dossierId('drafts'), dossierId('deleteditems'), dossierId('junkemail'), dossierId('outbox'),
+    fetch(G + '/me/mailFolders?$top=100&$select=id,displayName&$filter=' + encodeURIComponent("displayName eq 'Sans intérêt'"), { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => ((d.value || [])[0] || {}).id || null).catch(() => null)
   ]);
-  console.log('outlook boîte :', Date.now() - tg, 'ms');
-  if (!ri.ok) throw new Error('Outlook ' + ri.status);
+  const horsBoite = new Set(exclus.filter(Boolean));
   const envoi = {};
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
   return ((await ri.json()).value || [])
+    .filter((m) => !horsBoite.has(m.parentFolderId))
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
     // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
     // Traité = répondu dans la même conversation (filtre plus bas), ou drapeau « terminé » (glissé à droite, ou marqué par Claude)

@@ -55,7 +55,7 @@ const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 // et par les outils qui transforment un mail en tâche, relance ou réponse : le mail sort de l'accueil dans la même action.
 async function boiteOutlook(at) {
   const depuis = new Date(Date.now() - 30 * 86400000).toISOString();
-  const r = await fetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
+  const r = await fetch('https://graph.microsoft.com/v1.0/me/messages?$top=150&$select=id,subject,from,flag,receivedDateTime&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
   if (!r.ok) throw new Error('Outlook ' + r.status);
   return ((await r.json()).value || []).filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
     .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
