@@ -66,14 +66,14 @@ async function mailsEnCours() {
   const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
   const tg = Date.now();
   // 05/11 : le tri range les mails dans des dossiers (Immobilier, Sociétés…) -> on lit TOUTE la boîte,
-  // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable et « Sans intérêt »
+  // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable, Archives et « Sans intérêt »
   const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
   const [ri, rs, ...exclus] = await Promise.all([
     fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
       + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h }),
-    dossierId('sentitems'), dossierId('drafts'), dossierId('deleteditems'), dossierId('junkemail'), dossierId('outbox'),
+    dossierId('sentitems'), dossierId('drafts'), dossierId('deleteditems'), dossierId('junkemail'), dossierId('outbox'), dossierId('archive'), // 05/11 19 h 21 : archivé (glissé à gauche dans Outlook) = traité
     fetch(G + '/me/mailFolders?$top=100&$select=id,displayName&$filter=' + encodeURIComponent("displayName eq 'Sans intérêt'"), { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => ((d.value || [])[0] || {}).id || null).catch(() => null)
   ]);
   const horsBoite = new Set(exclus.filter(Boolean));
