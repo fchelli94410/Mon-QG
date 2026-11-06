@@ -1480,7 +1480,9 @@ const KINDS = ['Tâche', 'Idée', 'Dossier', 'Rendez-vous', 'J’attends'];
 /* ---------- J'attends ---------- */
 function attentesV2() {
   const r = relances();
-  return (r.toutes || []).filter((x) => !retires.has('w:' + x.id));
+  // 06/11 10 h : classées par date de relance, la plus proche (ou en retard) en haut ; sans date à la fin
+  const cle = (x) => (x.prochaine_relance || '9999').slice(0, 10) + (x.envoye_le || '');
+  return (r.toutes || []).filter((x) => !retires.has('w:' + x.id)).sort((p, q) => cle(p).localeCompare(cle(q)));
 }
 function projetDeNom(nom) {
   const n = sansAcc2(nom);
@@ -1492,7 +1494,7 @@ function projetDeNom(nom) {
 function ecranAttends() {
   const ls = attentesV2();
   let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${ls.length} en attente</span></div>
-    <h1 class="pl-h1">J’attends</h1><p class="v2-indice">Tout ce qu’on te doit. Le plus ancien en haut.</p>`;
+    <h1 class="pl-h1">J’attends</h1><p class="v2-indice">Tout ce qu’on te doit. La prochaine relance en haut.</p>`;
   if (!ls.length) h += '<div class="v2-vide">Personne ne te doit rien en ce moment.</div>';
   for (const x of ls) {
     const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
