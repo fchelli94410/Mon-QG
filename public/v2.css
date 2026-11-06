@@ -400,7 +400,7 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph-l.alerte { border-color: #D9532F; }
 .ph-gl { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
-.ph-jauge { margin-top: 14px; }
+.ph-jauge { margin-top: 14px; width: 100%; max-width: none; box-sizing: border-box; }
 
 /* ===== Accueil du 05/11 : 3 priorités, bulle d'infos, compteurs à volets, objectifs ===== */
 .pr-liste { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
