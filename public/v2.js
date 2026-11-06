@@ -852,7 +852,8 @@ function ecranPlacard() {
   h += jaugeHtml(true);
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // 2) les 3 priorités
-  h += `<div class="ph-sep"><span>Tes priorités du jour</span>${pr.length ? `<b>${pr.length}</b>` : ''}</div>`;
+  // 06/11 10 h 02 : plus de chiffre ici (il ne collait jamais aux 3 compteurs du haut et embrouillait)
+  h += `<div class="ph-sep"><span>Tes priorités du jour</span></div>`;
   if (!top.length) h += mc.liste === null && !mc.frais ? `<div class="ph-vide alerte">Je n’ai pas pu lire Outlook : je ne peux pas te dire que tout est réglé. Rouvre l’appli dans une minute.</div>` : `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
   else h += `<div class="pr-liste">${top.map(cartePriorite).join('')}</div><p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>`;
   if (reste.length) h += `<button class="pr-reste" data-act="pl:reste">Et aussi ${reste.length} autre${reste.length > 1 ? 's' : ''} à régler ›</button>`;
