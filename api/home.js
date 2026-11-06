@@ -69,7 +69,7 @@ async function mailsEnCours() {
   // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable, Archives et « Sans intérêt »
   const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
   const [ri, rs, ...exclus] = await Promise.all([
-    fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
+    fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,lastModifiedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
       + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h }),
@@ -82,13 +82,16 @@ async function mailsEnCours() {
   const tous = (await ri.json()).value || [];
   // 06/11 10 h 09 (décision de Franck) : mails traités AUJOURD'HUI par Franck = comptés « réglés » dans la jauge.
   // Traité aujourd'hui = réponse envoyée aujourd'hui dans la conversation, ou drapeau « terminé » posé aujourd'hui
-  // (glissé à droite, ou marqué par Claude). Les mails rangés la nuit ne comptent pas. Une conversation = 1.
+  // (glissé à droite, ou marqué par Claude), ou archivé / supprimé aujourd'hui. Les mails rangés la nuit ne comptent pas. Une conversation = 1.
   const jourP = dayParis(new Date()), ajd = (iso) => !!iso && dayParis(new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z')) === jourP;
   const deQui = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
   const convTraitees = new Set(tous
     .filter((m) => !MOI_MAIL.test(deQui(m)) && !AUTO.test(deQui(m)))
     .filter((m) => !(m.internetMessageHeaders || []).some((x) => /^list-unsubscribe$/i.test(x.name) || (/^precedence$/i.test(x.name) && /bulk|list/i.test(x.value))))
-    .filter((m) => (m.flag && m.flag.flagStatus === 'complete' && ajd(m.flag.completedDateTime && m.flag.completedDateTime.dateTime))
+    // 06/11 10 h 13 : n'importe quelle façon compte, y compris archivé ou supprimé dans Outlook aujourd'hui
+    // (le rangement de nuit tourne à 23 h 47, donc la veille : il ne compte pas)
+    .filter((m) => ((m.parentFolderId === exclus[5] || m.parentFolderId === exclus[2]) && ajd(m.lastModifiedDateTime))
+      || (m.flag && m.flag.flagStatus === 'complete' && ajd(m.flag.completedDateTime && m.flag.completedDateTime.dateTime))
       || (envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime && ajd(envoi[m.conversationId])))
     .map((m) => m.conversationId || m.id));
   const brut = tous
