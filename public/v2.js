@@ -126,9 +126,22 @@ try { const c = JSON.parse(localStorage.getItem('qg2_cache') || 'null'); if (c) 
 
 function compteMails() { return (S.home && S.home.mails && S.home.mails.liste ? S.home.mails.liste.length : 0); }
 function relances() { return (S.home && S.home.relances) || { dues: [], nb_dues: 0, attente: 0 }; }
+// 06/11 15 h : chiffre sur l'icône de l'iPhone = ce qui reste à faire = total des 3 compteurs de l'accueil (mails + tâches + échéances).
+// iPhone : l'appli doit être sur l'écran d'accueil et les notifications autorisées (bouton « Afficher le chiffre sur l'icône »).
+let dernierBadge = -1;
 function pastille() {
-  const n = compteMails() + (relances().nb_dues || 0);
-  try { if (navigator.setAppBadge) { n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch { /* pas pris en charge */ }
+  try {
+    if (!navigator.setAppBadge) return;
+    const ph = photo();
+    const n = (Array.isArray(ph.mails) ? ph.mails.length : 0) + ph.taches.length + ph.dues.length;
+    if (n === dernierBadge) return;
+    dernierBadge = n;
+    (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { dernierBadge = -1; });
+  } catch { /* pas pris en charge */ }
+}
+function badgeAProposer() {
+  const seul = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  return !!(seul && navigator.setAppBadge && 'Notification' in window && Notification.permission === 'default' && !lireLoc('qg2_badge_non', false));
 }
 
 /* ---------- phrase -> tâche ---------- */
@@ -850,6 +863,7 @@ function ecranPlacard() {
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
   h += jaugeHtml(true);
+  if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // 2) les 3 priorités
   // 06/11 10 h 02 : plus de chiffre ici (il ne collait jamais aux 3 compteurs du haut et embrouillait)
@@ -2075,6 +2089,7 @@ function rendu() {
     if (S.ecran === 'accueil' || S.ecran === 'liste') h += `<button class="plus" data-act="plus" aria-label="Ajouter en une phrase">${ICO.plus}</button>`;
   }
   app.innerHTML = h;
+  pastille();
   animerCoach(); tournerFil();
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
 }
@@ -2097,6 +2112,10 @@ app.addEventListener('click', (e) => {
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
     else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
+    else if (arg === 'badge') {
+      Notification.requestPermission().then((r) => { if (r !== 'granted') ecrireLoc('qg2_badge_non', true); else { dernierBadge = -1; toast('Le chiffre s’affiche sur l’icône.'); } rendu(); }).catch(() => {});
+      return;
+    }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }
     else if (arg === 'suivant') { pasBrief(B.pas + 1); return; }
