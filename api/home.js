@@ -79,7 +79,19 @@ async function mailsEnCours() {
   const horsBoite = new Set(exclus.filter(Boolean));
   const envoi = {};
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
-  const brut = ((await ri.json()).value || [])
+  const tous = (await ri.json()).value || [];
+  // 06/11 10 h 09 (décision de Franck) : mails traités AUJOURD'HUI par Franck = comptés « réglés » dans la jauge.
+  // Traité aujourd'hui = réponse envoyée aujourd'hui dans la conversation, ou drapeau « terminé » posé aujourd'hui
+  // (glissé à droite, ou marqué par Claude). Les mails rangés la nuit ne comptent pas. Une conversation = 1.
+  const jourP = dayParis(new Date()), ajd = (iso) => !!iso && dayParis(new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z')) === jourP;
+  const deQui = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
+  const convTraitees = new Set(tous
+    .filter((m) => !MOI_MAIL.test(deQui(m)) && !AUTO.test(deQui(m)))
+    .filter((m) => !(m.internetMessageHeaders || []).some((x) => /^list-unsubscribe$/i.test(x.name) || (/^precedence$/i.test(x.name) && /bulk|list/i.test(x.value))))
+    .filter((m) => (m.flag && m.flag.flagStatus === 'complete' && ajd(m.flag.completedDateTime && m.flag.completedDateTime.dateTime))
+      || (envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime && ajd(envoi[m.conversationId])))
+    .map((m) => m.conversationId || m.id));
+  const brut = tous
     .filter((m) => !horsBoite.has(m.parentFolderId))
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
     // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
@@ -100,7 +112,7 @@ async function mailsEnCours() {
   const { groupes, suite } = await resumer(regrouper(brut), envoi, 8000 - (Date.now() - tDebut));
   if (suite) waitUntil(suite);
   for (const g of groupes) { delete g.conv; g.apercu = g.apercu.slice(0, 160); }
-  return { aFaire: groupes.filter((g) => g.afaire), info: groupes.filter((g) => !g.afaire) };
+  return { aFaire: groupes.filter((g) => g.afaire), info: groupes.filter((g) => !g.afaire), traitesAuj: convTraitees.size };
 }
 
 const TZ = 'Europe/Paris';
@@ -293,6 +305,7 @@ export default async function handler(req, res) {
     const ec = await enCoursP;
     home.enCours = ec ? ec.aFaire : null;
     home.mailsInfo = ec ? ec.info : [];
+    home.mailsTraitesAuj = ec ? ec.traitesAuj || 0 : 0; // 06/11 : comptés « réglés » dans la jauge
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours
     home.importants = await importantsP;

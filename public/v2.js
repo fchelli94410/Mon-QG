@@ -1415,9 +1415,11 @@ function jaugeDetail() {
   const passe = (x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; };
   const hb = habitudesDuJour();
   const cochees = taches().filter((x) => x.archived && x.faitLe === a);
-  const fj = cochees.length + rdvj.filter(passe).length + hb.filter(habFaite).length;
-  const tj = cochees.length + cs.length + rdvj.length + hb.length;
-  return { cs, rdvj, hb, cochees, passe, fj, tj, pj: tj ? Math.round((fj / tj) * 100) : 0 };
+  // 06/11 10 h 09 : chaque mail traité aujourd'hui par Franck compte comme réglé (pas les mails rangés la nuit)
+  const mailsFaits = (S.home && S.home.mailsTraitesAuj) || 0;
+  const fj = cochees.length + mailsFaits + rdvj.filter(passe).length + hb.filter(habFaite).length;
+  const tj = cochees.length + mailsFaits + cs.length + rdvj.length + hb.length;
+  return { cs, rdvj, hb, cochees, mailsFaits, passe, fj, tj, pj: tj ? Math.round((fj / tj) * 100) : 0 };
 }
 function jaugeHtml(cliquable) {
   const { fj, tj, pj } = jaugeDetail();
@@ -1440,6 +1442,7 @@ function ecranRecap() {
       const ok = (t) => `<div class="rc-l doux">✓ ${esc(court(t, 40))}</div>`, ko = (t) => `<div class="rc-l">· ${esc(court(t, 40))}</div>`;
       h += jaugeHtml(false) + `<div class="rc-lab bleu">LA JAUGE COMPTE (${jd.tj})</div>`
         + jd.cochees.map((x) => ok(x.title)).join('')
+        + (jd.mailsFaits ? ok(jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui') : '')
         + jd.rdvj.map((x) => (jd.passe(x) ? ok : ko)(fmtHeure(heureDe(x)).trim() + ' · ' + x.title)).join('')
         + jd.hb.map((x) => (habFaite(x) ? ok : ko)(x.title)).join('')
         + jd.cs.map((c) => ko((c.genre === 'mail' ? 'Mail · ' : '') + c.titre)).join('');
