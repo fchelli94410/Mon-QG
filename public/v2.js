@@ -856,7 +856,7 @@ function ecranPlacard() {
   h += `<div class="ph-sep"><span>Tes priorités du jour</span></div>`;
   if (!top.length) h += mc.liste === null && !mc.frais ? `<div class="ph-vide alerte">Je n’ai pas pu lire Outlook : je ne peux pas te dire que tout est réglé. Rouvre l’appli dans une minute.</div>` : `<div class="ph-vide">Tout est réglé. Rien ne t’attend.</div>`;
   else h += `<div class="pr-liste">${top.map(cartePriorite).join('')}</div><p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>`;
-  if (reste.length) h += `<button class="pr-reste" data-act="pl:reste">Et aussi ${reste.length} autre${reste.length > 1 ? 's' : ''} à régler ›</button>`;
+  // 06/11 10 h 04 : seulement 3 priorités, plus de « Et aussi X autres » ; la suivante monte quand une est réglée
   // 3) la bulle d'infos
   h += bulleInfos();
   // 5) rendez-vous du jour, 6) objectifs
