@@ -849,11 +849,7 @@ function ecranPlacard() {
   </div>`;
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
-  const cs = placard(), now = Date.now(), rdvj = aHeureFixe().filter((x) => x.type === 'Agenda');
-  const rdvFaits = rdvj.filter((x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; }).length;
-  const hb = habitudesDuJour(), hbFaites = hb.filter(habFaite).length;
-  const fj = jaugeJour().faites + rdvFaits + hbFaites, tj = jaugeJour().faites + cs.length + rdvj.length + hb.length, pj = tj ? Math.round((fj / tj) * 100) : 0;
-  if (tj) h += `<div class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}" role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></div><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+  h += jaugeHtml(true);
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // 2) les 3 priorités
   h += `<div class="ph-sep"><span>Tes priorités du jour</span>${pr.length ? `<b>${pr.length}</b>` : ''}</div>`;
@@ -1410,6 +1406,24 @@ function habitudesDuJour() {
     .filter((x) => x.frequence !== 'Chaque semaine' || !x.faitLe || x.faitLe === auj() || x.faitLe < lundiDe(auj()))
     .sort((p, q) => (heureDe(p) || '99').localeCompare(heureDe(q) || '99') || (p.title || '').localeCompare(q.title || '', 'fr'));
 }
+// Jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris.
+// 06/11 : la même jauge en haut de « Journée », avec la liste de tout ce qu'elle compte ; toucher la jauge de l'accueil ouvre Journée.
+function jaugeDetail() {
+  const a = auj(), now = Date.now();
+  const cs = placard(), rdvj = aHeureFixe().filter((x) => x.type === 'Agenda');
+  const passe = (x) => { const d = new Date(x.date.start).getTime(); return (x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000) <= now; };
+  const hb = habitudesDuJour();
+  const cochees = taches().filter((x) => x.archived && x.faitLe === a);
+  const fj = cochees.length + rdvj.filter(passe).length + hb.filter(habFaite).length;
+  const tj = cochees.length + cs.length + rdvj.length + hb.length;
+  return { cs, rdvj, hb, cochees, passe, fj, tj, pj: tj ? Math.round((fj / tj) * 100) : 0 };
+}
+function jaugeHtml(cliquable) {
+  const { fj, tj, pj } = jaugeDetail();
+  if (!tj) return '';
+  const tag = cliquable ? 'button' : 'div';
+  return `<${tag} class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}"${cliquable ? ' data-act="v2:journee" style="border:0;padding:0;display:block;font:inherit;cursor:pointer;text-align:left"' : ''} role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui${cliquable ? ', toucher pour voir le détail' : ''}"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></${tag}><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+}
 function ecranRecap() {
   const dec = S.jourVu || 0;
   const iso = plusJours(auj(), dec);
@@ -1419,6 +1433,16 @@ function ecranRecap() {
   let h = `<div class="pl-ecran v2-glisse">${nav}<h1 class="pl-h1">${titreJour}</h1>`;
   if (dec === 0) {
     const cs = placard();
+    // 06/11 : la jauge et ce qu'elle compte, ligne par ligne (✓ = réglé)
+    const jd = jaugeDetail();
+    if (jd.tj) {
+      const ok = (t) => `<div class="rc-l doux">✓ ${esc(court(t, 40))}</div>`, ko = (t) => `<div class="rc-l">· ${esc(court(t, 40))}</div>`;
+      h += jaugeHtml(false) + `<div class="rc-lab bleu">LA JAUGE COMPTE (${jd.tj})</div>`
+        + jd.cochees.map((x) => ok(x.title)).join('')
+        + jd.rdvj.map((x) => (jd.passe(x) ? ok : ko)(fmtHeure(heureDe(x)).trim() + ' · ' + x.title)).join('')
+        + jd.hb.map((x) => (habFaite(x) ? ok : ko)(x.title)).join('')
+        + jd.cs.map((c) => ko((c.genre === 'mail' ? 'Mail · ' : '') + c.titre)).join('');
+    }
     const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
     h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
     const hb = habitudesDuJour();
