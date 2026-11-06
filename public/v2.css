@@ -168,6 +168,14 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .rc-lab.rose { color: #8A3550; } .rc-lab.bleu { color: #3A63B8; margin-top: 22px; }
 .rc-l { font-size: 24px; font-weight: 500; line-height: 1.35; margin-top: 8px; }
 .rc-l.doux { color: #5A5E66; }
+.rc-lab.vert { color: #2F7A4F; margin-top: 18px; }
+.jl-bloc { background: #fff; border-radius: 14px; margin-top: 8px; overflow: hidden; }
+.jl { display: flex; align-items: center; gap: 10px; padding: 11px 14px; font-size: 17px; line-height: 1.3; border-top: 1px solid #EEECE6; }
+.jl:first-child { border-top: 0; }
+.jl-h { flex: none; width: 46px; font-size: 15px; font-weight: 600; color: #3A63B8; }
+.jl-tag { flex: none; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 8px; background: #EEF2FB; color: #3A63B8; }
+.jl-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.jl.fait { color: #8A8E96; } .jl.fait .jl-h { color: #2FA36B; } .jl.fait .jl-t { font-weight: 400; }
 .rc-et { font-size: 22px; color: #4A4E56; margin-top: 20px; }
 
 /* bande du coach : douce, claire */

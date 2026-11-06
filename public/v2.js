@@ -1453,13 +1453,20 @@ function ecranRecap() {
     // 06/11 : la jauge et ce qu'elle compte, ligne par ligne (✓ = réglé)
     const jd = jaugeDetail();
     if (jd.tj) {
-      const ok = (t) => `<div class="rc-l doux">✓ ${esc(court(t, 40))}</div>`, ko = (t) => `<div class="rc-l">· ${esc(court(t, 40))}</div>`;
-      h += jaugeHtml(false) + `<div class="rc-lab bleu">LA JAUGE COMPTE (${jd.tj})</div>`
-        + jd.cochees.map((x) => ok(x.title)).join('')
-        + (jd.mailsFaits ? ok(jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui') : '')
-        + jd.rdvj.map((x) => (jd.passe(x) ? ok : ko)(fmtHeure(heureDe(x)).trim() + ' · ' + x.title)).join('')
-        + jd.hb.map((x) => (habFaite(x) ? ok : ko)(x.title)).join('')
-        + jd.cs.map((c) => ko((c.genre === 'mail' ? 'Mail · ' : '') + c.titre)).join('');
+      // 06/11 15 h : liste plus lisible — une ligne courte par élément (heure, étiquette, titre), « à faire » d'abord, « réglé » en gris en dessous
+      const TAG = { mail: 'Mail', mailo: 'Mail', relance: 'Relance', rdv: 'RDV', hab: 'Habitude' };
+      const ligne = (o, fait) => `<div class="jl${fait ? ' fait' : ''}"><span class="jl-h">${fait ? '✓' : esc(o.h || '')}</span>${o.tag ? `<span class="jl-tag">${o.tag}</span>` : ''}<span class="jl-t">${esc(o.t)}</span></div>`;
+      const titreC = (c) => c.genre === 'relance' && c.src ? (c.src.contact ? c.src.contact + (c.src.dossier ? ' · ' + c.src.dossier : '') : c.src.dossier || c.titre) : c.titre;
+      const afaire = [], faits = [];
+      jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push({ h: fmtHeure(heureDe(x)).trim(), tag: TAG.rdv, t: x.title }));
+      jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push({ h: heureDe(x) ? fmtHeure(heureDe(x)).trim() : '', tag: TAG.hab, t: x.title }));
+      jd.cs.forEach((c) => afaire.push({ h: c.src && heureDe(c.src) ? fmtHeure(heureDe(c.src)).trim() : '', tag: TAG[c.genre] || '', t: titreC(c) }));
+      jd.cochees.forEach((x) => faits.push({ t: x.title }));
+      if (jd.mailsFaits) faits.push({ t: jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui' });
+      afaire.sort((p, q) => (p.h || '99').localeCompare(q.h || '99'));
+      h += jaugeHtml(false)
+        + `<div class="rc-lab bleu">À FAIRE (${afaire.length})</div><div class="jl-bloc">` + (afaire.map((o) => ligne(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
+        + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ (${faits.length})</div><div class="jl-bloc">` + faits.map((o) => ligne(o, true)).join('') + '</div>' : '');
     }
     const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
     h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
