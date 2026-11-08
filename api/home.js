@@ -69,6 +69,10 @@ async function mailsEnCours() {
   // 05/11 : le tri range les mails dans des dossiers (Immobilier, Sociétés…) -> on lit TOUTE la boîte,
   // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable, Archives et « Sans intérêt »
   const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
+  // 08/11 (décision de Franck) : le compteur Mails = EXACTEMENT les mails avec drapeau rouge dans Outlook (posé par Franck ou par le robot),
+  // tous dossiers sauf Supprimés et Courrier indésirable, quel que soit l'âge. Plus d'IA pour décider de ce qui compte (fini le 0/1 qui bascule).
+  const rf = fetch(G + '/me/messages?$top=100&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,parentFolderId'
+    + '&$filter=' + encodeURIComponent("flag/flagStatus eq 'flagged'"), { headers: h });
   const [ri, rs, ...exclus] = await Promise.all([
     fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,lastModifiedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
@@ -113,10 +117,25 @@ async function mailsEnCours() {
     }));
   // 05/11 19 h 14 (décision de Franck) : une ligne par conversation + une phrase de l'IA « qui : quoi faire » ;
   // ce qui ne demande rien sort du compteur et passe en info du coach. L'IA attend au plus jusqu'à 8 s après le début.
-  const { groupes, suite } = await resumer(regrouper(brut), envoi, 8000 - (Date.now() - tDebut));
+  const rfr = await rf.catch(() => null);
+  if (!rfr || !rfr.ok) return null; // Outlook ne répond pas : l'appli le dit (jamais « 0 » faux)
+  const corbeille = new Set([exclus[2], exclus[3]].filter(Boolean));
+  const versLigne = (m) => ({
+    id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
+    sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+    apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: true, lu: !!m.isRead, conv: m.conversationId || ''
+  });
+  const drapeaux = ((await rfr.json()).value || []).filter((m) => !corbeille.has(m.parentFolderId)).map(versLigne)
+    .sort((a, b) => String(b.recu).localeCompare(String(a.recu)));
+  const avecDrapeau = new Set(drapeaux.map((m) => m.id));
+  // une ligne par mail avec drapeau (pas de regroupement : le chiffre = le nombre de drapeaux qu'il voit dans Outlook) ; phrase de l'IA si dispo
+  const { groupes: gd, suite } = await resumer(drapeaux.map((m) => ({ ...m, ids: [m.id], nb: 1, _l: [m] })), envoi, 8000 - (Date.now() - tDebut));
   if (suite) waitUntil(suite);
-  for (const g of groupes) { delete g.conv; g.apercu = g.apercu.slice(0, 160); }
-  return { aFaire: groupes.filter((g) => g.afaire), info: groupes.filter((g) => !g.afaire), traitesAuj: convTraitees.size };
+  const aFaire = gd.map((g) => { const x = { ...g, afaire: true }; delete x.conv; x.apercu = String(x.apercu || '').slice(0, 160); return x; });
+  // infos du coach : mails sans drapeau que l'IA juge « rien à faire » (ne comptent jamais dans le chiffre)
+  const { groupes: gi } = await resumer(regrouper(brut.filter((m) => !avecDrapeau.has(m.id))), envoi, 1500).catch(() => ({ groupes: [] }));
+  const info = gi.filter((g) => !g.afaire).map((g) => { delete g.conv; g.apercu = String(g.apercu || '').slice(0, 160); return g; });
+  return { aFaire, info, traitesAuj: convTraitees.size };
 }
 
 const TZ = 'Europe/Paris';
@@ -199,6 +218,11 @@ export default async function handler(req, res) {
       console.warn(op, e.message);
       return send(res, 500, { error: 'serveur', message: e.message });
     }
+  }
+  if (op === 'drapeaux') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    const v = await mailsEnCours().catch((e) => ({ erreur: e.message }));
+    return send(res, 200, v ? { nb: (v.aFaire || []).length, mails: (v.aFaire || []).map((m) => ({ de: m.de, sujet: m.sujet, resume: m.resume || '' })) } : { erreur: 'outlook' });
   }
   if (op === 'regrouper') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
