@@ -1041,14 +1041,14 @@ function ecranPhoto() {
   const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
-    : ph.mails.map((m) => `<div style="display:flex;gap:8px;align-items:stretch"><a class="ph-l ph-gl" style="flex:1;min-width:0" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a><button data-act="v2:mtache:${esc(m.id)}" aria-label="En faire une tâche" style="flex:none;border:1.5px solid #CFCDC6;background:#fff;border-radius:16px;padding:0 12px;font-size:16px;font-weight:600;color:#3A62B8">→ Tâche</button></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+    : ph.mails.map((m) => `<div style="display:flex;gap:8px;align-items:stretch"><a class="ph-l ph-gl" style="flex:1;min-width:0" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a><a href="${esc(lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »`)))}"${IOS ? '' : ' target="_blank" rel="noopener"'} aria-label="Demander à Claude pour ce mail" style="flex:none;display:flex;align-items:center;border-radius:16px;padding:0 14px;background:#3A62B8;color:#fff;text-decoration:none;font-size:16px;font-weight:600">✦ Claude</a></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Mails avec drapeau rouge dans Outlook · glisse à droite : traité · « → Tâche » : pour plus tard</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge dans Outlook · glisse à droite : réglé (le drapeau s’enlève) · ✦ Claude : une demande spéciale</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1135,7 +1135,6 @@ function ecranCarte() {
 // mail : « À faire un autre jour » = une tâche datée de ce jour (le mail sort du compteur et revient ce jour-là). Le glissement ne change pas.
 const DATABLE = ['retard', 'jour', 'lancer'];
 function autreJourBoutons(c) {
-  if (c.genre === 'mailo') return `<div class="pl-deux un" style="margin-top:6px"><button class="pl-btn blanc" data-act="v2:mtache:${esc(c.src.id)}">En faire une tâche</button></div>`;
   if (DATABLE.includes(c.genre) && c.src && c.src.id) return `<div class="pl-deux" style="margin-top:6px"><button class="pl-btn blanc" data-act="v2:cjour">Choisir un jour</button><button class="pl-btn blanc" data-act="v2:csans">Sans date</button></div>`;
   return '';
 }
@@ -2111,6 +2110,8 @@ function lacherLigne(el, d) {
   }, 180);
 }
 // un glissement sur une ligne n'ouvre pas le lien
+// 08/11 : sur l'ordinateur, la souris faisait « glisser le lien » au lieu de la ligne -> on bloque ce glisser natif
+document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('.ph-gl, .pl-carte')) e.preventDefault(); }, true);
 document.addEventListener('click', (e) => { if (e.target.closest('.ph-gl') && Date.now() - (P.finGlisse || 0) < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
 app.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });
 app.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch' && !P.touche) lacher(); });

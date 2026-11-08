@@ -489,3 +489,6 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 @keyframes bf-main { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 75% { transform: rotate(-10deg); } }
 @keyframes bf-temps { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .bf *, .bf-p { animation: none !important; } }
+
+/* 08/11 : glisser à la souris sur ordinateur */
+.ph-gl, .pl-carte { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
