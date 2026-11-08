@@ -3,7 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
@@ -182,6 +182,21 @@ export default async function handler(req, res) {
     } catch (e) {
       console.warn('maint', e.message);
       return send(res, 500, { error: 'serveur' });
+    }
+  }
+  // Regroupement des anciens dossiers mails (workflow GitHub lancé à la main, décision du 08/11) : GET = inventaire seul ;
+  // POST { carte, supprimer } = déplace un lot de mails selon la carte, puis supprime les dossiers vides si demandé
+  if (op === 'regrouper') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try {
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook' });
+      if (req.method !== 'POST') return send(res, 200, { dossiers: (await inventaireDossiers(at)).map(({ chemin, total, nonLus, enfants, systeme }) => ({ chemin, total, nonLus, enfants, systeme })) });
+      const c = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, await regrouperTout(at, { carte: c.carte || {}, supprimer: c.supprimer === true, budget: Math.min(400, Number(c.budget) || 300) }));
+    } catch (e) {
+      console.warn('regrouper', e.message);
+      return send(res, 500, { error: 'serveur', message: e.message });
     }
   }
   if (op === 'tri') {

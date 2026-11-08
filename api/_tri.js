@@ -75,6 +75,10 @@ function regleDe(m) {
   return null;
 }
 const estPub = (m) => { const e = expediteur(m); return POUBELLE.some((x) => e.includes(x)); };
+// Mails de connexion (lien, code, vérification : Anthropic, banques, sites…), décision du 08/11 : restent dans la Réception
+// tant qu'ils ne sont pas lus, puis partent dans « Sans intérêt ». Règle fixe : expéditeur automatique + sujet de connexion.
+const SUJET_CONNEXION = /(lien|code|link|connexion|connecter|connectez|sign[- ]?in|log[- ]?in|login|v[ée]rifi|verify|one[- ]time|otp|magic|mot de passe|password|authentifi|authenticat|2fa|s[ée]curit)/i;
+export const estConnexion = (m) => AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.subject || '');
 
 // ---------- Jeton Outlook gardé sur le serveur (chiffré, dans la ligne « Tâche auto » du Journal) ----------
 const cle = () => crypto.createHash('sha256').update('mon-qg-tri-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '')).digest();
@@ -201,6 +205,76 @@ async function regrouper(at, budget = 300) {
     if (n === (l.value || []).length && n === 50) aVider.push(f); // encore des mails : on y revient
   }
   return { deplaces, reste: Math.max(0, aVider.length), inconnus };
+}
+// ---------- Regroupement complet des anciens dossiers (décision du 08/11 : « go rangement boîte mail ») ----------
+// Lancé à la main par le workflow GitHub « Regroupement des dossiers mails ». carte = { "chemin du dossier": "Immobilier" | "Sociétés"
+// | "Pro et projets" | "Perso" | "Sans intérêt" | "Archive" | "garder" } ; le chemin le plus long qui correspond gagne.
+// Rien n'est supprimé définitivement : un dossier vide supprimé part dans « Éléments supprimés » (récupérable), et seulement si supprimer = true.
+const SYSTEME = /^(bo[îi]te de r[ée]ception|inbox|[ée]l[ée]ments (envoy|supprim)|deleted items|sent items|brouillons|drafts|courrier ind[ée]sirable|junk|archive|bo[îi]te d'envoi|outbox|historique d|conversation history|flux rss|rss|probl[èe]mes de synchronisation|sync issues|notes|journal|t[âa]ches|tasks|calendrier|contacts)/i;
+export async function inventaireDossiers(at) {
+  const out = [];
+  async function parcours(id, chemin, prof) {
+    let url = `/me/mailFolders/${id}/childFolders?$select=id,displayName,totalItemCount,unreadItemCount,childFolderCount&$top=100`;
+    while (url) {
+      const d = await gget(at, url);
+      for (const f of d.value || []) {
+        const c = chemin ? chemin + '/' + f.displayName : f.displayName;
+        out.push({ id: f.id, chemin: c, prof, total: f.totalItemCount, nonLus: f.unreadItemCount, enfants: f.childFolderCount, systeme: prof === 0 && SYSTEME.test(f.displayName) });
+        if (f.childFolderCount && prof < 6) await parcours(f.id, c, prof + 1);
+      }
+      url = d['@odata.nextLink'] || null;
+    }
+  }
+  const racine = await gget(at, '/me/mailFolders/msgfolderroot?$select=id');
+  await parcours(racine.id, '', 0);
+  return out;
+}
+export async function regrouperTout(at, { carte = {}, budget = 400, supprimer = false } = {}) {
+  const dossiers = await inventaireDossiers(at);
+  const cles = Object.keys(carte).sort((a, b) => b.length - a.length);
+  const cible = (ch) => { const k = cles.find((x) => ch === x || ch.startsWith(x + '/')); return k ? carte[k] : null; };
+  const ids = {};
+  const idDe = async (nom) => {
+    if (nom in ids) return ids[nom];
+    if (nom === 'Archive') ids[nom] = (await gget(at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
+    else ids[nom] = await dossierNom(at, nom);
+    return ids[nom];
+  };
+  let deplaces = 0;
+  const sansCarte = [];
+  for (const f of dossiers) {
+    if (f.systeme || (f.prof === 0 && NOUVEAUX.has(f.chemin))) continue;
+    const v = cible(f.chemin);
+    if (!v) { if (f.total) sansCarte.push(f.chemin); continue; }
+    if (v === 'garder' || !f.total) continue;
+    const dest = await idDe(v);
+    if (!dest || dest === f.id) continue;
+    while (deplaces < budget) {
+      const l = await gget(at, `/me/mailFolders/${f.id}/messages?$select=id&$top=${Math.min(50, budget - deplaces)}`).catch(() => ({ value: [] }));
+      const n = (l.value || []).length;
+      if (!n) break;
+      const ok = await deplacer(at, (l.value || []).map((m) => ({ id: m.id, vers: dest })));
+      deplaces += ok;
+      if (ok < n) break; // refus d'Outlook : on n'insiste pas, on y reviendra au prochain lancement
+    }
+    if (deplaces >= budget) break;
+  }
+  // dossiers vides de la carte (hors « garder ») : supprimés du plus profond au moins profond, seulement si supprimer = true
+  const supprimes = [];
+  if (supprimer && deplaces < budget) {
+    const apres = await inventaireDossiers(at);
+    const vides = apres.filter((f) => !f.systeme && !(f.prof === 0 && NOUVEAUX.has(f.chemin)) && cible(f.chemin) && cible(f.chemin) !== 'garder')
+      .sort((a, b) => b.prof - a.prof);
+    const restants = new Set(apres.map((f) => f.chemin));
+    for (const f of vides) {
+      const encore = apres.some((x) => x.chemin.startsWith(f.chemin + '/') && restants.has(x.chemin)) || f.total > 0;
+      if (encore) continue;
+      const r = await fetch(`${G}/me/mailFolders/${f.id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + at } }).catch(() => null);
+      if (r && r.ok) { supprimes.push(f.chemin); restants.delete(f.chemin); }
+    }
+  }
+  const fin = await inventaireDossiers(at);
+  return { deplaces, fini: deplaces < budget, sansCarte, supprimes, dossiers: fin.map(({ chemin, total, nonLus, enfants, systeme }) => ({ chemin, total, nonLus, enfants, systeme })) };
 }
 // Déplacements groupés (20 par appel) ; renvoie le nombre réussi
 async function deplacer(at, moves) {
@@ -545,6 +619,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     }
   }
   for (const m of inbox) {
+    if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
     if (!ranger || debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) continue; // arrivé il y a moins de 30 min : reste
     if (aTraiter(m, envoi) && !rienAFaire.has(m.id)) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; } // à traiter : reste jusqu'à « Traité »
@@ -571,7 +646,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
   // lus ou non : un mail lu peut aussi demander une action (il sera rangé, mais signalé sur l'accueil)
   const moi = (m) => /fchelli@altedis\.com/i.test(((m.from || {}).emailAddress || {}).address || '');
-  const nouveaux = inbox.filter((m) => !estPub(m) && !moi(m) && new Date(m.receivedDateTime) > depuis).slice(0, 25).reverse();
+  const nouveaux = inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m) && new Date(m.receivedDateTime) > depuis).slice(0, 25).reverse();
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
   let actions = 0, gemini = '—', pubsIA = 0;
   if (nouveaux.length) {

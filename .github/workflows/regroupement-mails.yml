@@ -1,0 +1,42 @@
+# Regroupement des anciens dossiers mails dans les 5 nouveaux (décision du 08/11). Lancé à la main par Claude.
+# mode = inventaire (lecture seule) | ranger (déplace selon la carte) | ranger-et-supprimer (puis supprime les dossiers vides, récupérables)
+name: Regroupement des dossiers mails
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: inventaire, ranger ou ranger-et-supprimer
+        default: inventaire
+      carte:
+        description: 'JSON {"chemin": "dossier"}'
+        default: '{}'
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: regroupement-mails
+jobs:
+  regrouper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Passages
+        env:
+          MODE: ${{ inputs.mode }}
+          CARTE: ${{ inputs.carte }}
+        run: |
+          jeton() { curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value; }
+          URL="https://mon-qg.vercel.app/api/home?op=regrouper"
+          if [ "$MODE" = "inventaire" ]; then
+            curl -sS --fail-with-body -H "Authorization: Bearer $(jeton)" "$URL" | jq -c '.dossiers[]'
+            exit 0
+          fi
+          SUPP=false; [ "$MODE" = "ranger-et-supprimer" ] && SUPP=true
+          for i in $(seq 1 60); do
+            BODY=$(jq -nc --argjson carte "$CARTE" --argjson s $SUPP '{carte:$carte, supprimer:$s, budget:300}')
+            R=$(curl -sS --max-time 70 -X POST -H "Authorization: Bearer $(jeton)" -H "Content-Type: application/json" -d "$BODY" "$URL")
+            echo "$R" | jq -c '{deplaces, fini, sansCarte, supprimes}' || echo "$R"
+            [ "$(echo "$R" | jq -r .fini)" = "true" ] && break
+          done
+          echo "--- état final ---"
+          echo "$R" | jq -c '.dossiers[]?'
