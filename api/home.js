@@ -7,6 +7,7 @@ import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_M
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
+import { reponsesSecours, briefSecours } from './_secours.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -186,6 +187,19 @@ export default async function handler(req, res) {
   }
   // Regroupement des anciens dossiers mails (workflow GitHub lancé à la main, décision du 08/11) : GET = inventaire seul ;
   // POST { carte, supprimer } = déplace un lot de mails selon la carte, puis supprime les dossiers vides si demandé
+  // Secours Gemini quand la limite Claude est atteinte (décision du 08/11) : workflows GitHub seulement
+  if (op === 'secours-mails' || op === 'secours-brief') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try {
+      if (op === 'secours-brief') return send(res, 200, await briefSecours());
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook' });
+      return send(res, 200, await reponsesSecours(at));
+    } catch (e) {
+      console.warn(op, e.message);
+      return send(res, 500, { error: 'serveur', message: e.message });
+    }
+  }
   if (op === 'regrouper') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try {

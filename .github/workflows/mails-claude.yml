@@ -27,6 +27,7 @@ jobs:
       - name: Claude prépare les réponses
         id: claude
         if: steps.mails.outputs.nombre != '0'
+        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -53,10 +54,17 @@ jobs:
             --disallowedTools Bash,Write,Edit,WebFetch,WebSearch
             --json-schema '{"type":"object","properties":{"reponses":{"type":"array","items":{"type":"object","properties":{"rowId":{"type":"string"},"resume":{"type":"string"},"reponse":{"type":"string"},"question":{"type":"string"}},"required":["rowId","resume","reponse","question"]}}},"required":["reponses"]}'
       - name: Donner les réponses à Mon QG (gardées dans l'appli, rien dans Outlook)
-        if: steps.mails.outputs.nombre != '0'
+        if: steps.mails.outputs.nombre != '0' && steps.claude.outcome == 'success' && steps.claude.outputs.structured_output != ''
         env:
           OUT: ${{ steps.claude.outputs.structured_output }}
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           echo "$OUT" | curl -sS --fail-with-body -X POST -H "Authorization: Bearer $JWT" -H 'Content-Type: application/json' --data-binary @- https://mon-qg.vercel.app/api/claude-reponses
+          rm -f mails.json
+      # Secours (décision du 08/11) : limite Claude atteinte ou Claude en panne -> Gemini prépare les réponses à sa place
+      - name: Secours Gemini si Claude n'a pas répondu
+        if: steps.mails.outputs.nombre != '0' && (steps.claude.outcome != 'success' || steps.claude.outputs.structured_output == '')
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --fail-with-body --max-time 70 -X POST -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=secours-mails"
           rm -f mails.json
