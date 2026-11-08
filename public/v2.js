@@ -1641,7 +1641,8 @@ function dossiersV2() {
       .sort((a, b) => String(a.envoye_le || '9').localeCompare(String(b.envoye_le || '9')));
     const d = { p, pc, total: lies.length, next: ouvertes[0] ? ouvertes[0].title : '' };
     if (qui.length) { const w = qui[0], n = w.envoye_le ? joursDepuis(w.envoye_le) : null; d.attend = 'Attend ' + (w.contact || 'une réponse') + (n !== null ? ' depuis ' + n + ' jour' + (n > 1 ? 's' : '') : ''); }
-    if ((!p.projState || p.projState === 'À lancer') && !ouvertes.length && !qui.length) { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; pasLances.push(d); }
+    // 08/11 : le bloc suit l'état du dossier (Franck le change en glissant d'un bloc à l'autre)
+    if (!p.projState || p.projState === 'À lancer') { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; pasLances.push(d); }
     else encours.push(d);
   }
   encours.sort((a, b) => b.pc - a.pc || a.p.title.localeCompare(b.p.title, 'fr'));
@@ -1660,11 +1661,12 @@ function ecranDossiers() {
     ${sous ? `<span class="dl-sous">${sous}</span>` : ''}${!doux && d.attend ? `<span class="dl-sous dl-att">${esc(d.attend)}</span>` : ''}</button>`;
   };
   let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${enc.length + pas.length} dossiers</span></div>
-    <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 6px">Appui long puis glisse pour changer l'ordre</p>`;
-  h += `<div class="rc-lab bleu" style="margin-top:0">EN COURS (${enc.length})</div>`;
-  h += enc.length ? `<div class="dl-liste">${enc.map((d) => ligne(d, false)).join('')}</div>` : '<div class="v2-vide">Aucun dossier en cours.</div>';
-  h += `<div class="rc-lab rose" style="margin-top:20px">PAS LANCÉS (${pas.length})</div>`;
-  h += pas.length ? `<div class="dl-liste">${pas.map((d) => ligne(d, true)).join('')}</div>` : '<div class="v2-vide">Tous tes dossiers sont lancés.</div>';
+    <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 6px">Appui long puis glisse : change l'ordre, ou passe le dossier dans l'autre bloc</p><div class="dl-liste">`;
+  h += `<div class="rc-lab bleu dl-sep" data-bloc="encours" style="margin-top:0">EN COURS (${enc.length})</div>`;
+  h += enc.map((d) => ligne(d, false).replace('class="dl', 'data-bloc="encours" class="dl')).join('');
+  h += `<div class="rc-lab rose dl-sep" data-bloc="pas" style="margin-top:14px">PAS LANCÉS (${pas.length})</div>`;
+  h += pas.map((d) => ligne(d, true).replace('class="dl', 'data-bloc="pas" class="dl')).join('');
+  h += '</div>';
   return h + '</div>';
 }
 const DL = { t: null, el: null, y0: 0, fin: 0 };
@@ -1677,7 +1679,7 @@ function dlDebut(el, y) {
 }
 function dlBouge(y) {
   const el = DL.el; if (!el) return false;
-  const liste = el.parentNode, autres = [...liste.querySelectorAll('.dl')].filter((x) => x !== el);
+  const liste = el.parentNode, autres = [...liste.children].filter((x) => x !== el && (x.classList.contains('dl') || (x.classList.contains('dl-sep') && x !== liste.firstElementChild)));
   el.style.transform = `translateY(${y - DL.y0}px)`;
   const r = el.getBoundingClientRect(), mil = r.top + r.height / 2;
   const apres = autres.find((o) => { const q = o.getBoundingClientRect(); return mil < q.top + q.height / 2; }) || null;
@@ -1693,14 +1695,18 @@ function dlFin() {
   const el = DL.el; if (!el) return;
   DL.el = null; DL.fin = Date.now();
   el.classList.remove('dl-prise'); el.style.transform = '';
-  const ids = [...el.parentNode.querySelectorAll('.dl')].map((x) => x.dataset.pid);
-  const appels = [];
-  ids.forEach((id, i) => {
-    const it = S.items.find((x) => x.id === id);
-    if (it && it.order !== i + 1) { it.order = i + 1; appels.push(api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: { order: i + 1 } })); }
-  });
+  const appels = [], rang = { encours: 0, pas: 0 }; let bloc = 'encours', change = false;
+  for (const x of el.parentNode.children) {
+    if (x.classList.contains('dl-sep')) { bloc = x.dataset.bloc; continue; }
+    const it = S.items.find((y) => y.id === x.dataset.pid); if (!it) continue;
+    const corps = {}, n = ++rang[bloc];
+    if (it.order !== n) { it.order = n; corps.order = n; }
+    if (x.dataset.bloc !== bloc) { it.projState = bloc === 'pas' ? 'À lancer' : 'En cours'; corps.projState = it.projState; change = true; }
+    if (Object.keys(corps).length) appels.push(api('/api/item?id=' + encodeURIComponent(it.id), { method: 'PATCH', body: corps }));
+  }
+  if (change) DL.attente = true; // redessine : compteurs et style du bloc
   if (DL.attente) { DL.attente = false; rendu(); }
-  if (appels.length) Promise.all(appels).then(() => toast('Ordre gardé.')).catch((e) => { if (e.message !== 'login') toast('Ordre pas enregistré : ' + e.message, true); });
+  if (appels.length) Promise.all(appels).then(() => toast(change ? 'Dossier déplacé.' : 'Ordre gardé.')).catch((e) => { if (e.message !== 'login') toast('Ordre pas enregistré : ' + e.message, true); });
 }
 app.addEventListener('touchstart', (e) => { const el = e.target.closest && e.target.closest('.dl'); if (el) dlDebut(el, e.touches[0].clientY); }, { passive: true });
 app.addEventListener('touchmove', (e) => { if (DL.el) { if (e.cancelable) e.preventDefault(); dlBouge(e.touches[0].clientY); } else clearTimeout(DL.t); }, { passive: false });
