@@ -1181,7 +1181,7 @@ function bandeauDate(id, opts = {}) {
   b.innerHTML = `<div class="bd-txt">${opts.tache ? 'Plus tard' : 'Tâche créée'}</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
   document.body.appendChild(b);
   const fermer = () => { clearTimeout(b._t); b._sans = null; b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); };
-  b._t = setTimeout(() => { sansDate(); fermer(); }, 3000);
+  b._t = setTimeout(() => { sansDate(); fermer(); }, 4000); // 08/11 8 h 41 : 4 s (3 s trop court)
   b.addEventListener('pointerdown', () => clearTimeout(b._t));
   b.addEventListener('click', (e) => {
     const k = e.target.dataset && e.target.dataset.bd;
