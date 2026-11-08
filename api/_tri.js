@@ -595,7 +595,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const parDossier = {};
   let pubs = 0;
   const PUB = await dossierNom(j.at, SANS, 'Pub'); // sans ce dossier : la pub reste dans la boîte (jamais de corbeille)
-  // Dans la journée : seulement pubs (et drapeaux plus bas). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
+  // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
   const ranger = nuit;
   const ids = {};
   const aClasser = [];
@@ -623,7 +623,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   for (const m of inbox) {
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
-    if (!ranger || debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) continue; // arrivé il y a moins de 30 min : reste
+    // 08/11 12 h 40 (demande de Franck) : dans la journée, chaque passage range aussi les mails traités (drapeau terminé)
+    const fini = m.flag && m.flag.flagStatus === 'complete';
+    if (!ranger && !fini) continue;
+    if (ranger && debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) continue; // arrivé il y a moins de 30 min : reste
     if (aTraiter(m, envoi) && !rienAFaire.has(m.id)) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; } // à traiter : reste jusqu'à « Traité »
     const r = regleDe(m);
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
@@ -728,7 +731,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     'Résumé': { rich_text: [{ text: { content: rangesIA.map((x) => '• ' + String(x).slice(0, 120)).join('\n').slice(0, 1900) } }] }
   } })).catch((e) => console.warn('journal IA nuit', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
-  const resume = [`${inbox.length} mails vus`, !ranger ? 'rangement cette nuit' : ranges ? `nuit, rangés : ${ranges}` : 'nuit : rien à ranger', ranger ? `${gardes} à traiter gardés dans la boîte${vieux ? ` (dont ${vieux} de plus de 3 jours)` : ''}` : '',
+  const resume = [`${inbox.length} mails vus`, !ranger ? (ranges ? `traités rangés : ${ranges}` : 'aucun mail traité à ranger') : ranges ? `nuit, rangés : ${ranges}` : 'nuit : rien à ranger', ranger ? `${gardes} à traiter gardés dans la boîte${vieux ? ` (dont ${vieux} de plus de 3 jours)` : ''}` : '',
     rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
