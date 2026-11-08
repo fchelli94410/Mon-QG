@@ -70,8 +70,9 @@ async function mailsEnCours() {
   // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable, Archives et « Sans intérêt »
   const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
   // 08/11 (décision de Franck) : le compteur Mails = EXACTEMENT les mails avec drapeau rouge dans Outlook (posé par Franck ou par le robot),
-  // tous dossiers sauf Supprimés et Courrier indésirable, quel que soit l'âge. Plus d'IA pour décider de ce qui compte (fini le 0/1 qui bascule).
-  const rf = fetch(G + '/me/messages?$top=100&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,parentFolderId'
+  // dans la Boîte de réception, quel que soit l'âge. Plus d'IA pour décider de ce qui compte (fini le 0/1 qui bascule).
+  // Seulement la Boîte de réception : c'est ce que Franck voit dans Outlook (les vieux drapeaux des archives ne comptent pas).
+  const rf = fetch(G + '/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,parentFolderId'
     + '&$filter=' + encodeURIComponent("flag/flagStatus eq 'flagged'"), { headers: h });
   const [ri, rs, ...exclus] = await Promise.all([
     fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,lastModifiedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
