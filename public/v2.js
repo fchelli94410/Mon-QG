@@ -1655,22 +1655,19 @@ function dossiersV2() {
 // 08/11 (décision de Franck) : une ligne fine par dossier (nom, état, prochaine étape), tout visible sans défiler.
 // Ordre : celui de Franck (champ « Ordre » dans Notion, même ordre sur l'iPhone et l'ordinateur), sinon le tri par avancement.
 // Appui long (0,4 s) sur une ligne puis glisser = changer l'ordre.
-function listeDossiers() {
-  const { moi, attente } = dossiersV2();
-  const l = [...moi.map((d) => ({ ...d, moi: true })), ...attente.map((d) => ({ ...d, moi: false }))];
-  l.forEach((d, i) => { d.i = i; });
-  return l.sort((a, b) => (typeof a.p.order === 'number' ? a.p.order : 1e9 + a.i) - (typeof b.p.order === 'number' ? b.p.order : 1e9 + b.i));
-}
+const parOrdre = (l) => l.map((d, i) => ({ ...d, i })).sort((a, b) => (typeof a.p.order === 'number' ? a.p.order : 1e9 + a.i) - (typeof b.p.order === 'number' ? b.p.order : 1e9 + b.i));
 function ecranDossiers() {
-  const l = listeDossiers();
-  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${l.length} dossiers</span></div>
-    <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 8px">Bleu : à toi · rose : en attente · appui long puis glisse pour changer l'ordre</p><div class="dl-liste">`;
-  if (!l.length) h += '<div class="v2-vide">Aucun dossier.</div>';
-  for (const d of l) {
-    const sous = d.moi ? (d.next ? esc(court(d.next, 60)) : (d.why ? esc(d.why) : 'Prochaine étape à décider')) : esc(d.why || '');
-    h += `<button class="dl ${d.moi ? 'moi' : 'att'}" data-act="v2:dos:${d.p.id}" data-pid="${d.p.id}"><span class="dl-pt" aria-hidden="true"></span><span class="dl-txt"><span class="dl-nom">${esc(d.p.title)}</span><span class="dl-sous">${sous}</span></span>${d.total ? `<span class="dl-pc">${d.pc} %</span>` : ''}</button>`;
-  }
-  return h + '</div></div>';
+  const r = dossiersV2(), moi = parOrdre(r.moi), attente = parOrdre(r.attente);
+  const ligne = (d, doux) => `<button class="dl${doux ? ' doux' : ''}" data-act="v2:dos:${d.p.id}" data-pid="${d.p.id}"><span class="dl-nom">${esc(d.p.title)}</span>
+    ${!doux && d.total ? `<span class="dl-jg"><span class="dl-barre" aria-hidden="true"><span style="width:${d.pc}%"></span></span><span class="dl-pc">${d.pc} %</span></span>` : ''}
+    <span class="dl-sous">${doux ? esc(d.why || '') : d.next ? 'À faire : ' + esc(court(d.next, 70)) : 'Prochaine étape à décider'}</span></button>`;
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${moi.length + attente.length} dossiers</span></div>
+    <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 6px">Appui long puis glisse pour changer l'ordre</p>`;
+  h += `<div class="rc-lab bleu" style="margin-top:0">À MOI (${moi.length})</div>`;
+  h += moi.length ? `<div class="dl-liste">${moi.map((d) => ligne(d, false)).join('')}</div>` : '<div class="v2-vide">Rien ne dépend de toi en ce moment.</div>';
+  h += `<div class="rc-lab rose" style="margin-top:20px">EN ATTENTE (${attente.length})</div>`;
+  h += attente.length ? `<div class="dl-liste">${attente.map((d) => ligne(d, true)).join('')}</div>` : '<div class="v2-vide">Aucun dossier en attente.</div>';
+  return h + '</div>';
 }
 const DL = { t: null, el: null, y0: 0, fin: 0 };
 function dlDebut(el, y) {
