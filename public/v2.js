@@ -79,13 +79,15 @@ async function api(path, opts = {}) {
 }
 
 /* ---------- données ---------- */
-const taches = () => S.items.filter((x) => x.type === 'Tâche');
+// 08/11 : une habitude (fréquence, jours, ou même titre qu'une Habitude) n'est jamais une tâche dans les listes
+const habLike = (x) => !!(x.frequence || (x.jours && x.jours.length)) || S.items.some((y) => y.type === 'Habitude' && y.id !== x.id && String(y.title || '').trim().toLowerCase() === String(x.title || '').trim().toLowerCase());
+const taches = () => S.items.filter((x) => x.type === 'Tâche' && !habLike(x));
 const ouvert = (x) => !x.archived;
 const effaceAvant = () => { try { return localStorage.getItem('qg2_efface') || ''; } catch { return ''; } };
 const VUES = {
-  today: { titre: "Aujourd'hui", coul: '#1D5FD8', indice: 'Tes tâches du jour et celles en retard', test: (x) => ouvert(x) && jourDe(x) && jourDe(x) <= auj() },
-  prog: { titre: 'Avec date', coul: '#C2255C', indice: 'Tout ce qui a une date, jour par jour', test: (x) => ouvert(x) && !!jourDe(x) },
-  all: { titre: 'Tout', coul: '#2B2B31', indice: 'Toutes les tâches à faire', test: (x) => ouvert(x) },
+  today: { titre: "Tâches aujourd'hui", coul: '#1D5FD8', indice: 'Tes tâches du jour et celles en retard', test: (x) => ouvert(x) && jourDe(x) && jourDe(x) <= auj() },
+  prog: { titre: 'Tâches avec date', coul: '#C2255C', indice: 'Tout ce qui a une date, jour par jour', test: (x) => ouvert(x) && !!jourDe(x) },
+  all: { titre: 'Toutes les tâches', coul: '#2B2B31', indice: 'Toutes les tâches à faire', test: (x) => ouvert(x) },
   done: { titre: 'Terminés', coul: '#5F6B76', indice: 'Touche un rond pour remettre', test: (x) => x.archived && (x.edited || '') > effaceAvant() && (x.edited || '') >= plusJours(auj(), -7) },
   dossier: { titre: '', coul: '#1D5FD8', indice: 'Tout ce qui concerne ce dossier', test: (x) => ouvert(x) && x.parent === S.dossier }
 };
@@ -291,9 +293,9 @@ function accueil() {
   let h = `<div class="entete"><h1>Mon QG</h1><span>${JOURS[d.getDay()].replace('.', '')} ${d.getDate()} ${MOIS[d.getMonth()]}</span></div>`;
   if (S.erreur) h += `<div class="connexion">${esc(S.erreur)}</div>`;
   h += '<div class="tuiles">'
-    + tuile('v:today', '#1D5FD8', ICO.cal, n('today'), "Aujourd'hui", jaugeJour())
-    + tuile('v:prog', '#C2255C', ICO.prog, n('prog'), 'Avec date')
-    + tuile('v:all', '#2B2B31', ICO.tout, n('all'), 'Tout')
+    + tuile('v:today', '#1D5FD8', ICO.cal, n('today'), "Tâches aujourd'hui", jaugeJour())
+    + tuile('v:prog', '#C2255C', ICO.prog, n('prog'), 'Tâches avec date')
+    + tuile('v:all', '#2B2B31', ICO.tout, n('all'), 'Toutes les tâches')
     + tuile('e:mails', '#C2410C', ICO.mail, nMails, 'Mails à traiter')
     + tuile('e:attente', '#6741D9', ICO.att, nAtt, "J'attends")
     + tuile('v:done', '#5F6B76', ICO.fait, null, 'Terminés')
@@ -1717,7 +1719,7 @@ const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', '
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', projets().length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
