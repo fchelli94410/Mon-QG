@@ -511,3 +511,4 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .dl-pc { font-size: 13px; color: #5A5E66; font-weight: 600; min-width: 38px; text-align: right; }
 .dl-sous { font-size: 14px; color: #5A5E66; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl.dl-prise { position: relative; z-index: 5; background: #F2F6FF; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.dl-sous.dl-att { color: #B04A72; }

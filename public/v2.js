@@ -1628,9 +1628,11 @@ function sansSuite() {
     && !ts.some((x) => x.parent === p.id && ouvert(x))
     && !att.some((w) => { const q = projetDeNom(w.projet); return q && q.id === p.id; }));
 }
+// 08/11 (décision de Franck) : deux blocs. « En cours » = tout dossier lancé, jusqu'à ce qu'il soit fini, qu'il soit à Franck
+// d'agir ou qu'il attende quelqu'un (« Attend Untel » écrit dessous). « Pas lancés » = dossiers pas encore démarrés.
 function dossiersV2() {
   const ts = taches(), att = attentesV2();
-  const moi = [], attente = [];
+  const encours = [], pasLances = [];
   for (const p of projets()) {
     const lies = ts.filter((x) => x.parent === p.id);
     const ouvertes = lies.filter(ouvert).sort(trierDate);
@@ -1638,35 +1640,31 @@ function dossiersV2() {
     const qui = att.filter((w) => { const q = projetDeNom(w.projet); return q && q.id === p.id; })
       .sort((a, b) => String(a.envoye_le || '9').localeCompare(String(b.envoye_le || '9')));
     const d = { p, pc, total: lies.length, next: ouvertes[0] ? ouvertes[0].title : '' };
-    if (ouvertes.length) { moi.push(d); continue; } // il reste quelque chose à Franck : À moi, même s'il attend quelqu'un
-    if (qui.length) {
-      const w = qui[0], n = w.envoye_le ? joursDepuis(w.envoye_le) : null;
-      d.why = 'Attend ' + (w.contact || 'une réponse') + (n !== null ? ' depuis ' + n + ' jour' + (n > 1 ? 's' : '') : '');
-      attente.push(d);
-    } else if (p.projState === 'En attente') { d.why = 'Sans suite : quelle prochaine étape ?'; moi.push(d); }
-    else if (!p.projState || p.projState === 'À lancer') { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; attente.push(d); }
-    else { d.next = 'Sans suite : quelle prochaine étape ?'; moi.push(d); }
+    if (qui.length) { const w = qui[0], n = w.envoye_le ? joursDepuis(w.envoye_le) : null; d.attend = 'Attend ' + (w.contact || 'une réponse') + (n !== null ? ' depuis ' + n + ' jour' + (n > 1 ? 's' : '') : ''); }
+    if ((!p.projState || p.projState === 'À lancer') && !ouvertes.length && !qui.length) { d.why = jourDe(p) ? 'À lancer ' + libJour(jourDe(p)).toLowerCase() : 'Pas encore lancé'; pasLances.push(d); }
+    else encours.push(d);
   }
-  moi.sort((a, b) => (b.next ? 1 : 0) - (a.next ? 1 : 0) || b.pc - a.pc || a.p.title.localeCompare(b.p.title, 'fr'));
-  attente.sort((a, b) => a.p.title.localeCompare(b.p.title, 'fr'));
-  return { moi, attente };
+  encours.sort((a, b) => b.pc - a.pc || a.p.title.localeCompare(b.p.title, 'fr'));
+  pasLances.sort((a, b) => a.p.title.localeCompare(b.p.title, 'fr'));
+  return { encours, pasLances };
 }
 
-// 08/11 (décision de Franck) : une ligne fine par dossier (nom, état, prochaine étape), tout visible sans défiler.
-// Ordre : celui de Franck (champ « Ordre » dans Notion, même ordre sur l'iPhone et l'ordinateur), sinon le tri par avancement.
-// Appui long (0,4 s) sur une ligne puis glisser = changer l'ordre.
+// 08/11 : lignes fines (barre, %, « À faire ») ; ordre de Franck (champ « Ordre » Notion) sinon avancement ; appui long + glisser
 const parOrdre = (l) => l.map((d, i) => ({ ...d, i })).sort((a, b) => (typeof a.p.order === 'number' ? a.p.order : 1e9 + a.i) - (typeof b.p.order === 'number' ? b.p.order : 1e9 + b.i));
 function ecranDossiers() {
-  const r = dossiersV2(), moi = parOrdre(r.moi), attente = parOrdre(r.attente);
-  const ligne = (d, doux) => `<button class="dl${doux ? ' doux' : ''}" data-act="v2:dos:${d.p.id}" data-pid="${d.p.id}"><span class="dl-nom">${esc(d.p.title)}</span>
+  const r = dossiersV2(), enc = parOrdre(r.encours), pas = parOrdre(r.pasLances);
+  const ligne = (d, doux) => {
+    const sous = doux ? esc(d.why || '') : (d.next ? 'À faire : ' + esc(court(d.next, 70)) : d.attend ? '' : 'Prochaine étape à décider');
+    return `<button class="dl${doux ? ' doux' : ''}" data-act="v2:dos:${d.p.id}" data-pid="${d.p.id}"><span class="dl-nom">${esc(d.p.title)}</span>
     ${!doux && d.total ? `<span class="dl-jg"><span class="dl-barre" aria-hidden="true"><span style="width:${d.pc}%"></span></span><span class="dl-pc">${d.pc} %</span></span>` : ''}
-    <span class="dl-sous">${doux ? esc(d.why || '') : d.next ? 'À faire : ' + esc(court(d.next, 70)) : 'Prochaine étape à décider'}</span></button>`;
-  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${moi.length + attente.length} dossiers</span></div>
+    ${sous ? `<span class="dl-sous">${sous}</span>` : ''}${!doux && d.attend ? `<span class="dl-sous dl-att">${esc(d.attend)}</span>` : ''}</button>`;
+  };
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${enc.length + pas.length} dossiers</span></div>
     <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 6px">Appui long puis glisse pour changer l'ordre</p>`;
-  h += `<div class="rc-lab bleu" style="margin-top:0">À MOI (${moi.length})</div>`;
-  h += moi.length ? `<div class="dl-liste">${moi.map((d) => ligne(d, false)).join('')}</div>` : '<div class="v2-vide">Rien ne dépend de toi en ce moment.</div>';
-  h += `<div class="rc-lab rose" style="margin-top:20px">EN ATTENTE (${attente.length})</div>`;
-  h += attente.length ? `<div class="dl-liste">${attente.map((d) => ligne(d, true)).join('')}</div>` : '<div class="v2-vide">Aucun dossier en attente.</div>';
+  h += `<div class="rc-lab bleu" style="margin-top:0">EN COURS (${enc.length})</div>`;
+  h += enc.length ? `<div class="dl-liste">${enc.map((d) => ligne(d, false)).join('')}</div>` : '<div class="v2-vide">Aucun dossier en cours.</div>';
+  h += `<div class="rc-lab rose" style="margin-top:20px">PAS LANCÉS (${pas.length})</div>`;
+  h += pas.length ? `<div class="dl-liste">${pas.map((d) => ligne(d, true)).join('')}</div>` : '<div class="v2-vide">Tous tes dossiers sont lancés.</div>';
   return h + '</div>';
 }
 const DL = { t: null, el: null, y0: 0, fin: 0 };
@@ -1787,7 +1785,7 @@ const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', '
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', projets().length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().encours.length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
