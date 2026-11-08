@@ -84,7 +84,7 @@ const ouvert = (x) => !x.archived;
 const effaceAvant = () => { try { return localStorage.getItem('qg2_efface') || ''; } catch { return ''; } };
 const VUES = {
   today: { titre: "Aujourd'hui", coul: '#1D5FD8', indice: 'Tes tâches du jour et celles en retard', test: (x) => ouvert(x) && jourDe(x) && jourDe(x) <= auj() },
-  prog: { titre: 'Programmés', coul: '#C2255C', indice: 'Tout ce qui a une date, jour par jour', test: (x) => ouvert(x) && !!jourDe(x) },
+  prog: { titre: 'Avec date', coul: '#C2255C', indice: 'Tout ce qui a une date, jour par jour', test: (x) => ouvert(x) && !!jourDe(x) },
   all: { titre: 'Tout', coul: '#2B2B31', indice: 'Toutes les tâches à faire', test: (x) => ouvert(x) },
   done: { titre: 'Terminés', coul: '#5F6B76', indice: 'Touche un rond pour remettre', test: (x) => x.archived && (x.edited || '') > effaceAvant() && (x.edited || '') >= plusJours(auj(), -7) },
   dossier: { titre: '', coul: '#1D5FD8', indice: 'Tout ce qui concerne ce dossier', test: (x) => ouvert(x) && x.parent === S.dossier }
@@ -276,7 +276,8 @@ function accueil() {
   const ts = taches();
   const n = (k) => ts.filter(VUES[k].test).length;
   const rel = relances();
-  const nMails = compteMails();
+  const mcL = mailsConnus().liste; // 08/11 : même chiffre que le compteur Mails du placard (Outlook en direct)
+  const nMails = Array.isArray(mcL) ? photo().mails.length : compteMails();
   const nAtt = (rel.nb_dues || 0) + (rel.attente || 0);
   const d = new Date();
   const coach = (S.home && S.home.coach) || [];
@@ -291,7 +292,7 @@ function accueil() {
   if (S.erreur) h += `<div class="connexion">${esc(S.erreur)}</div>`;
   h += '<div class="tuiles">'
     + tuile('v:today', '#1D5FD8', ICO.cal, n('today'), "Aujourd'hui", jaugeJour())
-    + tuile('v:prog', '#C2255C', ICO.prog, n('prog'), 'Programmés')
+    + tuile('v:prog', '#C2255C', ICO.prog, n('prog'), 'Avec date')
     + tuile('v:all', '#2B2B31', ICO.tout, n('all'), 'Tout')
     + tuile('e:mails', '#C2410C', ICO.mail, nMails, 'Mails à traiter')
     + tuile('e:attente', '#6741D9', ICO.att, nAtt, "J'attends")
@@ -580,22 +581,17 @@ function heureVide(cartes) {
 }
 
 /* ---------- brief du matin ---------- */
+// 08/11 (décision de Franck) : brief court et punchy, 2 écrans seulement : le rendez-vous du jour et la priorité n° 1
 function etapesBrief() {
   const d = new Date();
   const cs = priorites();
   const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
-  const st = [{ over: JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()], text: 'Bonjour Franck', sub: 'Ta journée en 45 secondes.', taille: 'm' }];
-  if (rv.length) rv.slice(0, 4).forEach((x) => st.push({ over: x.type === 'Agenda' ? 'Rendez-vous' : 'À heure fixe', text: fmtHeure(heureDe(x)).trim(), sub: x.title, taille: 'xl' }));
-  else st.push({ over: 'Rendez-vous', text: 'Aucun', sub: 'Toute la journée pour vider ton placard.', taille: 'l' });
-  cs.slice(0, 3).forEach((c, i) => st.push({ over: 'Important n° ' + (i + 1), text: c.titre, sub: i === 0 && c.genre === 'retard' ? 'En retard. On commence par lui.' : c.pourquoi, taille: c.titre.length > 90 ? 'xs' : c.titre.length > 50 ? 's' : 'm' }));
-  const reste = cs.length - 3;
-  if (reste > 0) st.push({ over: 'Et aussi', text: reste + ' petite' + (reste > 1 ? 's choses' : ' chose'), sub: cs.slice(3, 5).map((c) => '• ' + c.titre).join('\n') + (reste > 2 ? '\n• et ' + (reste - 2) + ' autre' + (reste > 3 ? 's' : '') : ''), taille: 'm', liste: true });
-  if (!cs.length) st.push({ over: 'Ton placard', text: 'Vide', sub: 'Rien à régler. Profite.', taille: 'l' });
-  else {
-    const f = heureVide(cs);
-    const lourd = f.getHours() >= 19 || cs.length > 12;
-    st.push({ over: 'Ta journée', text: lourd ? 'Journée chargée' : 'Journée faisable', sub: lourd ? 'Les 3 importantes d’abord. Le reste peut attendre.' : 'Ton placard peut être vide vers ' + fmtHeure(hm(f)).trim() + '.', taille: 'm' });
-  }
+  const jour = JOURS_LONG[d.getDay()] + ' ' + d.getDate();
+  const st = [];
+  if (rv.length) st.push({ over: 'Bonjour Franck · ' + jour, text: fmtHeure(heureDe(rv[0])).trim(), sub: rv[0].title + (rv.length > 1 ? ' (+' + (rv.length - 1) + ')' : ''), taille: 'xl' });
+  else st.push({ over: 'Bonjour Franck · ' + jour, text: 'Aucun RDV', sub: '', taille: 'l' });
+  if (cs.length) st.push({ over: 'Priorité n° 1', text: cs[0].titre, sub: '', taille: cs[0].titre.length > 60 ? 's' : 'm' });
+  else st.push({ over: 'Placard', text: 'Vide', sub: 'Profite.', taille: 'l' });
   return st;
 }
 const JOURS_LONG = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -604,7 +600,7 @@ const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juill
 // pendant que la voix parle, le haut-parleur du coach ondule (classe « parle » sur <body>)
 function parler(txt) {
   try {
-    const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.0;
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.15;
     const fin = () => document.body.classList.remove('parle');
     u.onstart = () => document.body.classList.add('parle'); u.onend = fin; u.onerror = fin;
     window.speechSynthesis.cancel(); document.body.classList.add('parle'); window.speechSynthesis.speak(u);
@@ -641,16 +637,14 @@ function pasBrief(i) {
   B.pas = i; B.visible = false; rendu();
   B.t2 = setTimeout(() => { B.visible = true; const el = app.querySelector('.br-item'); if (el) el.classList.add('vu'); }, 60);
   const s = B.steps[i];
-  if (son()) parler(s.text + '. ' + s.sub);
+  if (son()) parler(s.text + (s.sub ? '. ' + s.sub : ''));
   B.t1 = setTimeout(() => pasBrief(i + 1), dureeBrief(i));
 }
 // Temps de lecture de chaque étape selon la longueur du texte (vue faible), environ 45 s en tout
 function dureeBrief(i) {
-  const mots = (st) => (st.over + ' ' + st.text + ' ' + st.sub).split(/\s+/).filter(Boolean).length;
-  const brut = B.steps.map((st) => 2500 + mots(st) * 450);
-  const total = brut.reduce((a, b) => a + b, 0);
-  const k = total > 48000 ? 48000 / total : 1;
-  return Math.max(4000, Math.round(brut[i] * k));
+  const st = B.steps[i] || {};
+  const mots = (st.over + ' ' + st.text + ' ' + st.sub).split(/\s+/).filter(Boolean).length;
+  return Math.min(4500, 2200 + mots * 220); // 08/11 : rapide, environ 3 à 4 s par écran
 }
 function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.jourVu = 0; S.ecran = 'recap'; rendu(); }
 
@@ -1710,7 +1704,7 @@ const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', '
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', photo().dues.length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().moi.length)}</nav>`;
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
@@ -2159,7 +2153,7 @@ app.addEventListener('click', (e) => {
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
-    else if (arg === 'mails') { S.ecran = 'mails'; window.scrollTo(0, 0); }
+    else if (arg === 'mails') { S.photo = 'mails'; S.ecran = 'photo'; window.scrollTo(0, 0); } // 08/11 : même liste que le compteur Mails du placard
     else if (arg === 'aide') { demarrerAide(); return; }
     else if (arg === 'aiderep') { const el = document.getElementById('aiderep'); const t = ((el && el.value) || '').trim(); if (!t) { toast('Écris ta réponse d’abord.', true); return; } lancerAide(t); return; }
     else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
