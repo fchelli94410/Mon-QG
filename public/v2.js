@@ -1161,9 +1161,35 @@ async function mailEnTache(m) {
     const r = await api('/api/items', { method: 'POST', body: corps });
     if (r.item) S.items.push(r.item);
     mailFini(m);
-    toast('Tâche créée (sans date). Le mail sort du compteur.');
+    if (r.item && r.item.id) bandeauDate(r.item.id); else toast('Tâche créée (sans date). Le mail sort du compteur.');
   } catch (e) { retires.delete('o:' + m.id); retires.delete('pm:' + m.id); if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true); }
   rendu();
+}
+
+// 08/11 (décision de Franck) : après un mail glissé à gauche, petite bande en bas « Sans date » / « Choisir un jour ».
+// Sans geste, elle disparaît au bout de 2 s et la tâche reste sans date. Toucher la bande arrête le compte à rebours.
+function bandeauDate(id) {
+  let b = document.getElementById('bd-date');
+  if (b) b.remove();
+  b = document.createElement('div'); b.id = 'bd-date'; b.className = 'bd-date';
+  b.innerHTML = `<div class="bd-txt">Tâche créée</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
+  document.body.appendChild(b);
+  const fermer = () => { clearTimeout(b._t); b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); };
+  b._t = setTimeout(fermer, 2000);
+  b.addEventListener('pointerdown', () => clearTimeout(b._t));
+  b.addEventListener('click', (e) => {
+    const k = e.target.dataset && e.target.dataset.bd;
+    if (k === 'sans') { fermer(); toast('Tâche sans date.'); }
+    else if (k === 'jour') {
+      clearTimeout(b._t);
+      b.innerHTML = `<div class="bd-txt">Je le fais le</div><div class="bd-btns"><input type="date" class="bd-in" min="${auj()}" value="${plusJours(auj(), 1)}"><button data-bd="ok">OK</button></div>`;
+      const inp = b.querySelector('.bd-in'); try { inp.showPicker && inp.showPicker(); } catch { /* iPhone : le calendrier s'ouvre au toucher */ }
+    } else if (k === 'ok') {
+      const v = (b.querySelector('.bd-in') || {}).value;
+      fermer();
+      if (v) modifier(id, { date: { start: v } }, 'Tâche prévue le ' + v.split('-').reverse().slice(0, 2).join('/') + '.');
+    }
+  });
 }
 
 // Cartes : « Je le règle » remplacé par deux boutons, Outlook (appli iPhone) et Claude (décision du 04/11, 7 h 54)

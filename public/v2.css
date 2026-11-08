@@ -492,3 +492,11 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 
 /* 08/11 : glisser à la souris sur ordinateur */
 .ph-gl, .pl-carte { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+/* 08/11 : bande « Sans date / Choisir un jour » après un mail glissé à gauche */
+.bd-date { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; background: #2E3138; color: #fff; border-radius: 18px; padding: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: opacity .25s, transform .25s; max-width: 520px; margin: 0 auto; }
+.bd-date.bd-out { opacity: 0; transform: translateY(12px); }
+.bd-txt { font-size: 16px; opacity: .8; margin: 0 4px 8px; }
+.bd-btns { display: flex; gap: 8px; }
+.bd-btns button, .bd-in { flex: 1; min-height: 50px; border: 0; border-radius: 14px; font-size: 18px; font-weight: 600; background: #fff; color: #2E3138; padding: 0 10px; }
+.bd-btns button[data-bd="jour"], .bd-btns button[data-bd="ok"] { background: #2F6FED; color: #fff; }
+.bd-btns button[data-bd="ok"] { flex: 0 0 80px; }
