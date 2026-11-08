@@ -951,7 +951,7 @@ function lienClaudeCarte(c) {
   return lienClaudeQ(msgClaude(c.titre, c.cle));
 }
 function boutonsCarte(c) {
-  if (c.genre === 'mailo') return boutonOutlook(c).replace('Voir le mail', 'Mail') + boutonClaude(c);
+  if (c.genre === 'mailo') return boutonOutlook(c).replace('Voir le mail', 'Ouvrir le mail'); // 08/11 : plus de bouton Claude sur un mail
   if (c.genre === 'relance') return boutonClaude(c);
   return `<a class="pl-btn bleu" href="${esc(lienClaudeCarte(c))}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
 }
@@ -963,7 +963,7 @@ function cartePriorite(c, i) {
       <h2>${esc(court(c.titre, 70))}</h2>
       ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 170))}</p>` : ''}
       ${nb ? `<p class="pr-noublie">N’oublie pas : ${esc(court(nb, 100))}</p>` : ''}
-      <div class="pr-btns${c.genre === 'mailo' ? ' deux' : ''}">${boutonsCarte(c)}</div>
+      <div class="pr-btns">${boutonsCarte(c)}</div>
     </article>`;
 }
 // Compteurs façon horloge à volets : quand un chiffre baisse, l'ancien bascule et laisse place au nouveau (une fois)
@@ -1041,14 +1041,14 @@ function ecranPhoto() {
   const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
   let l = '';
   if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
-    : ph.mails.map((m) => `<div style="display:flex;gap:8px;align-items:stretch"><a class="ph-l ph-gl" style="flex:1;min-width:0" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a><a href="${esc(lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »`)))}"${IOS ? '' : ' target="_blank" rel="noopener"'} aria-label="Demander à Claude pour ce mail" style="flex:none;display:flex;align-items:center;border-radius:16px;padding:0 14px;background:#3A62B8;color:#fff;text-decoration:none;font-size:16px;font-weight:600">✦ Claude</a></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+    : ph.mails.map((m) => `<div style="display:flex;gap:8px;align-items:stretch"><a class="ph-l ph-gl" style="flex:1;min-width:0" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge dans Outlook · glisse à droite : réglé (le drapeau s’enlève) · ✦ Claude : une demande spéciale</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge · à droite : réglé · à gauche : plus tard (devient une tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1124,11 +1124,11 @@ function ecranCarte() {
       ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
-    <p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>
+    <p class="pl-aide pr-aide">${c.genre === 'mailo' ? 'Glisse à droite : réglé · à gauche : plus tard (devient une tâche)' : 'Glisse à droite : réglé · à gauche : plus tard (dans 1 h)'}</p>
     ${autreJourBoutons(c)}
     ${c.src && c.src.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(c.src.noublie, 100))}</p>` : ''}
     <div class="pl-pousse"></div>
-    ${c.genre === 'maintenant' ? `<div class="pl-deux un"><button class="pl-btn vert" data-act="pl:fait">Vu</button></div>` : `<div class="pl-deux${c.genre === 'mailo' ? '' : ' un'}">${boutonsCarte(c)}</div>`}</div>`;
+    ${c.genre === 'maintenant' ? `<div class="pl-deux un"><button class="pl-btn vert" data-act="pl:fait">Vu</button></div>` : `<div class="pl-deux un">${boutonsCarte(c)}</div>`}</div>`;
 }
 
 // 08/11 (décision de Franck) : carte ouverte en grand -> tâche : « Choisir un jour » ou « Sans date » ;
@@ -2069,7 +2069,7 @@ function lacher() {
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
-    if (c && c.genre === 'mailo' && d < 0) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; el.querySelectorAll('.pl-tampon').forEach((t) => { t.style.opacity = 0; }); toast('Un mail reste là tant qu’il n’est pas traité.'); P.attente = false; return; }
+    if (c && c.genre === 'mailo' && d < 0) { P.attente = false; setTimeout(() => mailEnTache(c.src), 180); return; } // 08/11 : mail à gauche = tâche sans date
     setTimeout(() => { if (c) partir(c, d > 0 ? 'fait' : 'tard'); }, 180);
   } else {
     el.style.transition = 'transform .25s ease'; el.style.transform = '';
@@ -2082,13 +2082,15 @@ function lacher() {
 function lacherLigne(el, d) {
   if (Math.abs(d) <= 90) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; return; }
   // 05/11 15 h 48 : un mail non traité reste affiché et compté, pas de « plus tard »
-  if (el.dataset.k === 'm' && d < 0) { el.style.transition = 'transform .25s ease'; el.style.transform = ''; toast('Un mail reste là tant qu’il n’est pas traité.'); return; }
   el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px)`;
   const k = el.dataset.k, id = el.dataset.id, demain = plusJours(auj(), 1), droite = d > 0;
   setTimeout(() => {
     if (k === 'm') {
+      // 08/11 7 h 45 (décision de Franck) : à droite = réglé ; à gauche = plus tard, le mail devient une tâche sans date
+      const m = (enCours() || []).find((x) => x.id === id);
+      if (!droite) { if (m) mailEnTache(m); return; }
       retires.add('pm:' + id);
-      const m = (enCours() || []).find((x) => x.id === id); if (m) mailFini(m); toast('Traité, sorti des mails.');
+      if (m) mailFini(m); toast('Réglé, drapeau enlevé.');
     } else if (k === 't') {
       retires.add('pt:' + id);
       const x = taches().find((y) => y.id === id);
