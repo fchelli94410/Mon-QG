@@ -636,7 +636,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let regroupe = null;
   if (ranger) {
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
-    if (!L.etat.regroupeFini) {
+    if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
       regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });
       if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;
     }
