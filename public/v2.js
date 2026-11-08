@@ -827,7 +827,7 @@ function bandeCoach() {
   }
   const t = q ? q.texte : texteCoach();
   if (!t) return '';
-  const libre = ['tri', 'tridate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
+  const libre = ['tri', 'tridate', 'cartedate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab">LE COACH<span class="pts"><i></i><i></i><i></i></span></div><div class="phr">${esc(t)}</div>
     ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
@@ -1121,9 +1121,42 @@ function ecranCarte() {
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
     <p class="pl-aide pr-aide">Glisse à droite : réglé · à gauche : plus tard (dans 1 h)</p>
+    ${autreJourBoutons(c)}
     ${c.src && c.src.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(c.src.noublie, 100))}</p>` : ''}
     <div class="pl-pousse"></div>
     ${c.genre === 'maintenant' ? `<div class="pl-deux un"><button class="pl-btn vert" data-act="pl:fait">Vu</button></div>` : `<div class="pl-deux${c.genre === 'mailo' ? '' : ' un'}">${boutonsCarte(c)}</div>`}</div>`;
+}
+
+// 08/11 (décision de Franck) : carte ouverte en grand -> tâche : « Choisir un jour » ou « Sans date » ;
+// mail : « À faire un autre jour » = une tâche datée de ce jour (le mail sort du compteur et revient ce jour-là). Le glissement ne change pas.
+const DATABLE = ['retard', 'jour', 'lancer'];
+function autreJourBoutons(c) {
+  if (c.genre === 'mailo') return `<div class="pl-deux un" style="margin-top:6px"><button class="pl-btn blanc" data-act="v2:cjour">À faire un autre jour</button></div>`;
+  if (DATABLE.includes(c.genre) && c.src && c.src.id) return `<div class="pl-deux" style="margin-top:6px"><button class="pl-btn blanc" data-act="v2:cjour">Choisir un jour</button><button class="pl-btn blanc" data-act="v2:csans">Sans date</button></div>`;
+  return '';
+}
+const carteParCle = (cle) => [...file(), ...placard(), ...placard(true)].find((c) => c.cle === cle);
+function ecranCarteDate() {
+  const c = carteParCle(S.carteCle);
+  if (!c) { S.ecran = 'carte'; return ecranCarte(); }
+  const mail = c.genre === 'mailo';
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="v2:cretour" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${mail ? 'Mail à faire un autre jour' : 'Autre jour'}</span></div>
+    <h1 class="pl-h1" style="margin-top:16px">${esc(mail ? quiMail(c.src.de) + ' · ' + court(c.src.sujet, 40) : c.titre)}</h1>
+    <label class="v2-dossier"><span class="v2-lab">Je le fais le</span><input type="date" id="carte-date" class="v2-date" min="${auj()}" value="${plusJours(auj(), 1)}"></label>
+    <div class="pl-pousse"></div>
+    <button class="pl-btn bleu" data-act="v2:cdatok">OK, à cette date</button></div>`;
+}
+async function mailAutreJour(c, d) {
+  const m = c.src;
+  const corps = { title: ('Mail ' + quiMail(m.de) + ' : ' + String(m.sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '')).slice(0, 150), type: 'Tâche', date: { start: d },
+    detail: ('Répondre au mail de ' + (m.de || '') + ' (« ' + (m.sujet || '') + ' »)').slice(0, 200) };
+  try {
+    const r = await api('/api/items', { method: 'POST', body: corps });
+    if (r.item) S.items.push(r.item);
+    retires.add(c.cle); mailFini(m);
+    toast(('Mail prévu ' + libJour(d).toLowerCase() + '.').replace('..', '.'));
+  } catch (e) { if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true); }
+  rendu();
 }
 
 // Cartes : « Je le règle » remplacé par deux boutons, Outlook (appli iPhone) et Claude (décision du 04/11, 7 h 54)
@@ -1948,6 +1981,20 @@ function clicV2(arg) {
   else if (k === 'ideesplus') { ecrireLoc('qg2_idees', { ...ideesEtat(), revient: Date.now() + 3 * 86400000 }); toast('D’accord, je te le repropose dans 3 jours.'); S.ecran = 'placard'; }
   else if (k === 'i') { decideIdee(v); return; }
   else if (k === 'autre') { S.ecran = 'tridate'; window.scrollTo(0, 0); }
+  else if (k === 'cjour') { const c = file()[0]; if (!c) return; S.carteCle = c.cle; S.ecran = 'cartedate'; window.scrollTo(0, 0); }
+  else if (k === 'cretour') { S.ecran = 'carte'; }
+  else if (k === 'csans') {
+    const c = file()[0]; if (!c || !c.src || !c.src.id) return;
+    retires.add(c.cle); modifier(c.src.id, { date: null, reporte: null }, 'Sans date : rangée dans tes tâches non planifiées.'); return;
+  }
+  else if (k === 'cdatok') {
+    const d = (document.getElementById('carte-date') || {}).value || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Choisis une date.', true); return; }
+    const c = carteParCle(S.carteCle); S.ecran = 'carte';
+    if (!c) { rendu(); return; }
+    if (c.genre === 'mailo') { mailAutreJour(c, d); return; }
+    retires.add(c.cle); modifier(c.src.id, { date: { start: d }, reporte: null }, ('Prévu ' + libJour(d).toLowerCase() + '.').replace('..', '.')); return;
+  }
   else if (k === 'datok') {
     const d = (document.getElementById('tri-date') || {}).value || '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Choisis une date.', true); return; }
@@ -2086,7 +2133,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, cartedate: ecranCarteDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length && !S.charge) S.ecran = 'vide'; // 05/11 : pas « placard vide » avant d'avoir lu les données
   let h;
