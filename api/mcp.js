@@ -10,7 +10,7 @@ import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { jetonServeur } from './_tri.js';
-import { createDraft } from './_ms.js';
+import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 
 const TZ = 'Europe/Paris';
@@ -157,7 +157,7 @@ export const TOOLS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Tâches et rendez-vous Notion de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
+    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -173,7 +173,18 @@ export const TOOLS = [
       const dated = items.filter((i) => i.date && ['Tâche', 'Agenda', 'À trier'].includes(i.type));
       const ofDay = dated.filter((i) => i.date.start.slice(0, 10) === day).sort((a, b) => (a.case || 9) - (b.case || 9));
       const late = dated.filter((i) => i.type !== 'Agenda' && i.date.start.slice(0, 10) < day);
-      return { jour: day, du_jour: ofDay.map(short), en_retard: late.map(short), note: 'Rendez-vous Outlook : utiliser le connecteur Microsoft 365.' };
+      // Rendez-vous Outlook du jour (acceptés et provisoires), avec le jeton gardé côté serveur
+      let outlook = [], note = null;
+      try {
+        const at = await jetonServeur('Calendars.ReadWrite offline_access');
+        const debut = new Date(day + 'T00:00:00Z'); debut.setUTCHours(debut.getUTCHours() - 14);
+        const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
+        const r = at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' };
+        if (r.events) outlook = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day)
+          .map((e) => ({ titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end }));
+        else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
+      } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
+      return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), ...(note ? { note } : {}) };
     }
   },
   {
