@@ -468,3 +468,24 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .obj .v { flex: none; color: #5B5F66; font-weight: 600; }
 .obj .barre { display: block; height: 10px; margin-top: 8px; border-radius: 5px; background: #E6E4DF; overflow: hidden; }
 .obj .barre span { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #2FA36B, #7DB843); transition: width .8s ease; }
+
+/* 08/11 : brief animé sur une page (jingle, rendez-vous, 3 priorités qui rebondissent) */
+.bf { cursor: pointer; }
+.bf-milieu { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 0; }
+.bf-salut { font-size: 36px; font-weight: 700; color: #2E3138; animation: bf-pop .5s ease-out both; }
+.bf-salut span { display: inline-block; animation: bf-main 1s ease-in-out .3s 2; transform-origin: 70% 80%; }
+.bf-jour { font-size: 20px; color: #3A63B8; font-weight: 500; animation: bf-pop .5s ease-out .1s both; }
+.bf-bloc { margin-top: 6px; animation: bf-pop .55s cubic-bezier(.2,1.4,.4,1) .4s both; }
+.bf-rv { display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; border-radius: 20px; background: #1D5FD8; color: #fff; margin-top: 8px; }
+.bf-h { font-size: 34px; font-weight: 700; } .bf-rt { font-size: 21px; font-weight: 500; }
+.bf-lab { margin-top: 10px; font-size: 18px; font-weight: 600; color: #5A5E66; letter-spacing: .04em; text-transform: uppercase; animation: bf-pop .4s ease-out .7s both; }
+.bf-p { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: #fff; border-left: 8px solid var(--c); box-shadow: 0 3px 12px rgba(0,0,0,.07); animation: bf-tombe .7s cubic-bezier(.25,1.6,.45,1) both; }
+.bf-n { flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--c); color: #fff; font-size: 21px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.bf-pt { font-size: 21px; font-weight: 600; line-height: 1.25; color: #2E3138; }
+.bf-barre { height: 6px; border-radius: 3px; background: #E3E1DA; overflow: hidden; margin-bottom: 18px; }
+.bf-barre span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #E8590C, #7048E8, #0CA678); transform-origin: left; animation: bf-temps 6.5s linear both; }
+@keyframes bf-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes bf-tombe { 0% { opacity: 0; transform: translateY(-60px) scale(.9); } 60% { opacity: 1; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+@keyframes bf-main { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(18deg); } 75% { transform: rotate(-10deg); } }
+@keyframes bf-temps { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .bf *, .bf-p { animation: none !important; } }

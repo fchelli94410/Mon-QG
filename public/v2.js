@@ -581,18 +581,28 @@ function heureVide(cartes) {
 }
 
 /* ---------- brief du matin ---------- */
-// 08/11 (décision de Franck) : brief court et punchy, 2 écrans seulement : le rendez-vous du jour et la priorité n° 1
+// 08/11 (décision de Franck) : brief animé sur une seule page — petit jingle, le rendez-vous en grand,
+// puis les 3 priorités qui tombent l'une après l'autre en rebondissant, chacune dans sa couleur. ~6 s, un appui pour passer.
 function etapesBrief() {
   const d = new Date();
-  const cs = priorites();
   const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
-  const jour = JOURS_LONG[d.getDay()] + ' ' + d.getDate();
-  const st = [];
-  if (rv.length) st.push({ over: 'Bonjour Franck · ' + jour, text: fmtHeure(heureDe(rv[0])).trim(), sub: rv[0].title + (rv.length > 1 ? ' (+' + (rv.length - 1) + ')' : ''), taille: 'xl' });
-  else st.push({ over: 'Bonjour Franck · ' + jour, text: 'Aucun RDV', sub: '', taille: 'l' });
-  if (cs.length) st.push({ over: 'Priorité n° 1', text: cs[0].titre, sub: '', taille: cs[0].titre.length > 60 ? 's' : 'm' });
-  else st.push({ over: 'Placard', text: 'Vide', sub: 'Profite.', taille: 'l' });
-  return st;
+  const cs = priorites().slice(0, 3);
+  const jour = JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()];
+  const txt = (rv.length ? 'Rendez-vous à ' + fmtHeure(heureDe(rv[0])).trim() + ', ' + rv[0].title : 'Aucun rendez-vous') + '. ' + cs.map((c, i) => 'Priorité ' + (i + 1) + ' : ' + c.titre).join('. ');
+  return [{ anime: true, jour, rv: rv.slice(0, 2), cs, over: '', text: txt, sub: '' }];
+}
+// jingle de 1 s (notes jouées par le téléphone, aucun fichier, gratuit) ; si le téléphone bloque le son, rien ne se passe
+function jingle() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = jingle.ctx || (jingle.ctx = new C()); if (ctx.state === 'suspended') ctx.resume();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.13;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.6 : 0.25));
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.7);
+    });
+  } catch { /* pas de son */ }
 }
 const JOURS_LONG = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -629,6 +639,7 @@ function lancerBrief() {
   ecrireLoc('qg2_brief', auj());
   B.steps = etapesBrief();
   S.ecran = 'brief';
+  jingle();
   pasBrief(0);
 }
 function pasBrief(i) {
@@ -643,8 +654,7 @@ function pasBrief(i) {
 // Temps de lecture de chaque étape selon la longueur du texte (vue faible), environ 45 s en tout
 function dureeBrief(i) {
   const st = B.steps[i] || {};
-  const mots = (st.over + ' ' + st.text + ' ' + st.sub).split(/\s+/).filter(Boolean).length;
-  return Math.min(4500, 2200 + mots * 220); // 08/11 : rapide, environ 3 à 4 s par écran
+  return st.anime ? 6500 : 3500; // 08/11 : brief animé, environ 6 s puis Journée
 }
 function finBrief() { clearTimeout(B.t1); clearTimeout(B.t2); taire(); S.jourVu = 0; S.ecran = 'recap'; rendu(); }
 
@@ -1429,12 +1439,14 @@ function ecranVide() {
 }
 
 function ecranBrief() {
-  const s = B.steps[Math.min(B.pas, B.steps.length - 1)] || { over: '', text: '', sub: '' };
-  return `<div class="br"><div class="br-haut"><button class="br-son" data-act="br:son">${son() ? 'Son : activé' : 'Son : coupé'}</button><button class="br-passer" data-act="br:passer">Passer</button></div>
-    <div class="br-milieu"><div class="br-item${B.visible ? ' vu' : ''}"><div class="br-over">${esc(s.over)}</div><div class="br-text t-${s.taille}">${esc(s.text)}</div><div class="br-sub${s.liste ? ' liste' : ''}">${esc(s.sub)}</div></div></div>
-    <div class="br-points" aria-hidden="true">${B.steps.map((_, i) => `<span class="${i === B.pas ? 'on' : ''}"></span>`).join('')}</div>
-    <button class="pl-btn bleu" data-act="br:suivant">${B.pas >= B.steps.length - 1 ? 'Voir le récap' : 'Suivant'}</button>
-    ${B.pas > 0 ? '<button class="pl-lien" data-act="br:avant">Revenir</button>' : '<div style="height:58px"></div>'}</div>`;
+  const s = B.steps[0] || { rv: [], cs: [], jour: '' };
+  const COULS = ['#E8590C', '#7048E8', '#0CA678'];
+  const rv = s.rv && s.rv.length ? s.rv.map((x) => `<div class="bf-rv"><span class="bf-h">${esc(fmtHeure(heureDe(x)).trim())}</span><span class="bf-rt">${esc(court(x.title, 60))}</span></div>`).join('') : '<div class="bf-rv"><span class="bf-rt">Aucun rendez-vous</span></div>';
+  const cs = (s.cs || []).map((c, i) => `<div class="bf-p" style="--c:${COULS[i]};animation-delay:${0.9 + i * 0.45}s"><span class="bf-n">${i + 1}</span><span class="bf-pt">${esc(court(c.titre, 80))}</span></div>`).join('') || '<div class="bf-p" style="--c:#0CA678;animation-delay:.9s"><span class="bf-n">✓</span><span class="bf-pt">Placard vide. Profite.</span></div>';
+  return `<div class="br bf" data-act="br:passer"><div class="br-haut"><button class="br-son" data-act="br:son">${son() ? 'Son : activé' : 'Son : coupé'}</button><button class="br-passer" data-act="br:passer">Passer</button></div>
+    <div class="bf-milieu"><div class="bf-salut">Bonjour Franck <span>👋</span></div><div class="bf-jour">${esc(s.jour)}</div>
+    <div class="bf-bloc">${rv}</div><div class="bf-lab">Tes 3 priorités</div>${cs}</div>
+    <div class="bf-barre"><span></span></div></div>`;
 }
 
 // « Ta journée » : aujourd'hui, ou un autre jour en glissant (gauche = jour suivant, droite = jour d'avant)
