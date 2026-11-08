@@ -1167,7 +1167,7 @@ async function mailEnTache(m) {
 }
 
 // 08/11 (décision de Franck) : après un mail glissé à gauche, petite bande en bas « Sans date » / « Choisir un jour ».
-// Sans geste, elle disparaît au bout de 2 s et la tâche reste sans date. Toucher la bande arrête le compte à rebours.
+// Sans geste, elle disparaît au bout de 3 s (2 s trop court, 08/11) et la tâche reste sans date. Toucher la bande arrête le compte à rebours.
 function bandeauDate(id) {
   let b = document.getElementById('bd-date');
   if (b) b.remove();
@@ -1175,7 +1175,7 @@ function bandeauDate(id) {
   b.innerHTML = `<div class="bd-txt">Tâche créée</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
   document.body.appendChild(b);
   const fermer = () => { clearTimeout(b._t); b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); };
-  b._t = setTimeout(fermer, 2000);
+  b._t = setTimeout(fermer, 3000);
   b.addEventListener('pointerdown', () => clearTimeout(b._t));
   b.addEventListener('click', (e) => {
     const k = e.target.dataset && e.target.dataset.bd;
