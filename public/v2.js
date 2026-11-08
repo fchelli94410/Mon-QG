@@ -1652,24 +1652,69 @@ function dossiersV2() {
   return { moi, attente };
 }
 
-function ecranDossiers() {
+// 08/11 (décision de Franck) : une ligne fine par dossier (nom, état, prochaine étape), tout visible sans défiler.
+// Ordre : celui de Franck (champ « Ordre » dans Notion, même ordre sur l'iPhone et l'ordinateur), sinon le tri par avancement.
+// Appui long (0,4 s) sur une ligne puis glisser = changer l'ordre.
+function listeDossiers() {
   const { moi, attente } = dossiersV2();
-  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${moi.length + attente.length} dossiers</span></div>
-    <h1 class="pl-h1">Mes dossiers</h1>`;
-  h += `<div class="rc-lab bleu" style="margin-top:0">À MOI (${moi.length})</div>`;
-  if (!moi.length) h += '<div class="v2-vide">Rien ne dépend de toi en ce moment.</div>';
-  for (const d of moi) {
-    h += `<button class="v2-dos" data-act="v2:dos:${d.p.id}"><span class="nom">${esc(d.p.title)}</span>
-      ${d.total ? `<span class="jg"><span class="barre" aria-hidden="true"><span style="width:${d.pc}%"></span></span><span class="pc">${d.pc} %</span></span>` : ''}
-      <span class="sous">${d.next ? 'À faire : ' + esc(court(d.next, 70)) : 'Prochaine étape à décider'}</span></button>`;
-  }
-  h += `<div class="rc-lab rose" style="margin-top:26px">EN ATTENTE (${attente.length})</div>`;
-  if (!attente.length) h += '<div class="v2-vide">Aucun dossier en attente.</div>';
-  for (const d of attente) {
-    h += `<button class="v2-dos doux" data-act="v2:dos:${d.p.id}"><span class="nom">${esc(d.p.title)}</span><span class="sous">${esc(d.why)}</span></button>`;
-  }
-  return h + '</div>';
+  const l = [...moi.map((d) => ({ ...d, moi: true })), ...attente.map((d) => ({ ...d, moi: false }))];
+  l.forEach((d, i) => { d.i = i; });
+  return l.sort((a, b) => (typeof a.p.order === 'number' ? a.p.order : 1e9 + a.i) - (typeof b.p.order === 'number' ? b.p.order : 1e9 + b.i));
 }
+function ecranDossiers() {
+  const l = listeDossiers();
+  let h = `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${l.length} dossiers</span></div>
+    <h1 class="pl-h1">Mes dossiers</h1><p class="pl-aide" style="margin:0 0 8px">Bleu : à toi · rose : en attente · appui long puis glisse pour changer l'ordre</p><div class="dl-liste">`;
+  if (!l.length) h += '<div class="v2-vide">Aucun dossier.</div>';
+  for (const d of l) {
+    const sous = d.moi ? (d.next ? esc(court(d.next, 60)) : (d.why ? esc(d.why) : 'Prochaine étape à décider')) : esc(d.why || '');
+    h += `<button class="dl ${d.moi ? 'moi' : 'att'}" data-act="v2:dos:${d.p.id}" data-pid="${d.p.id}"><span class="dl-pt" aria-hidden="true"></span><span class="dl-txt"><span class="dl-nom">${esc(d.p.title)}</span><span class="dl-sous">${sous}</span></span>${d.total ? `<span class="dl-pc">${d.pc} %</span>` : ''}</button>`;
+  }
+  return h + '</div></div>';
+}
+const DL = { t: null, el: null, y0: 0, fin: 0 };
+function dlDebut(el, y) {
+  clearTimeout(DL.t);
+  DL.t = setTimeout(() => {
+    DL.el = el; DL.y0 = y; el.classList.add('dl-prise');
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* rien */ }
+  }, 400);
+}
+function dlBouge(y) {
+  const el = DL.el; if (!el) return false;
+  const liste = el.parentNode, autres = [...liste.querySelectorAll('.dl')].filter((x) => x !== el);
+  el.style.transform = `translateY(${y - DL.y0}px)`;
+  const r = el.getBoundingClientRect(), mil = r.top + r.height / 2;
+  const apres = autres.find((o) => { const q = o.getBoundingClientRect(); return mil < q.top + q.height / 2; }) || null;
+  if (el.nextElementSibling !== apres || (apres === null && liste.lastElementChild !== el)) {
+    const avant = el.offsetTop;
+    liste.insertBefore(el, apres);
+    DL.y0 += el.offsetTop - avant; el.style.transform = `translateY(${y - DL.y0}px)`;
+  }
+  return true;
+}
+function dlFin() {
+  clearTimeout(DL.t);
+  const el = DL.el; if (!el) return;
+  DL.el = null; DL.fin = Date.now();
+  el.classList.remove('dl-prise'); el.style.transform = '';
+  const ids = [...el.parentNode.querySelectorAll('.dl')].map((x) => x.dataset.pid);
+  const appels = [];
+  ids.forEach((id, i) => {
+    const it = S.items.find((x) => x.id === id);
+    if (it && it.order !== i + 1) { it.order = i + 1; appels.push(api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: { order: i + 1 } })); }
+  });
+  if (DL.attente) { DL.attente = false; rendu(); }
+  if (appels.length) Promise.all(appels).then(() => toast('Ordre gardé.')).catch((e) => { if (e.message !== 'login') toast('Ordre pas enregistré : ' + e.message, true); });
+}
+app.addEventListener('touchstart', (e) => { const el = e.target.closest && e.target.closest('.dl'); if (el) dlDebut(el, e.touches[0].clientY); }, { passive: true });
+app.addEventListener('touchmove', (e) => { if (DL.el) { if (e.cancelable) e.preventDefault(); dlBouge(e.touches[0].clientY); } else clearTimeout(DL.t); }, { passive: false });
+app.addEventListener('touchend', dlFin); app.addEventListener('touchcancel', dlFin);
+app.addEventListener('mousedown', (e) => { const el = e.target.closest && e.target.closest('.dl'); if (el) dlDebut(el, e.clientY); });
+document.addEventListener('mousemove', (e) => { if (DL.el) dlBouge(e.clientY); });
+document.addEventListener('mouseup', dlFin);
+app.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.dl')) e.preventDefault(); });
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.dl') && Date.now() - DL.fin < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- Ajouter : voix ou clavier → « Je propose » ---------- */
 const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2157,6 +2202,7 @@ app.addEventListener('touchend', (e) => {
 }, { passive: true });
 
 function rendu() {
+  if (DL.el) { DL.attente = true; return; } // 08/11 : pas de redessin pendant qu'on déplace un dossier
   if (P.drag) { P.attente = true; return; } // pas de redessin pendant un glissement (sinon la carte disparaît sous le doigt)
   if (S.login) {
     app.innerHTML = `<form class="connexion" id="connexion"><div style="font-size:20px;font-weight:800;margin-bottom:6px">Mon QG</div>
