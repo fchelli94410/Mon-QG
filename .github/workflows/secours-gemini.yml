@@ -3,7 +3,7 @@
 name: Secours Gemini (brief du matin)
 on:
   schedule:
-    - cron: '41 2 * * *'
+    - cron: '41 7 * * *'
   workflow_dispatch:
 permissions:
   contents: read
