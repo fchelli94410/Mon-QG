@@ -862,9 +862,9 @@ function ecranPlacard() {
   // 1) les compteurs
   const nbM = mc.liste === null ? (mc.frais === false && mc.t === null && enCours() === undefined ? '…' : '?') : mc.liste.length;
   h += `<div class="ph-grille">
-    ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste && mc.liste.some((m) => m.drapeau), !mc.frais && mc.liste !== null)}
-    ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', ph.taches.some((x) => jourDe(x) < auj()))}
-    ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', ph.dues.length > 0)}
+    ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste === null && enCours() !== undefined, !mc.frais && mc.liste !== null)}
+    ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', false)}
+    ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', false)}
   </div>`;
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
@@ -1514,7 +1514,7 @@ function jaugeHtml(cliquable) {
   const { fj, tj, pj } = jaugeDetail();
   if (!tj) return '';
   const tag = cliquable ? 'button' : 'div';
-  return `<${tag} class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}"${cliquable ? ' data-act="v2:journee" style="border:0;padding:0;display:block;font:inherit;cursor:pointer;text-align:left"' : ''} role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui${cliquable ? ', toucher pour voir le détail' : ''}"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : pj >= 67 ? '#7DB843' : pj >= 34 ? '#E8912D' : '#D64545'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></${tag}><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+  return `<${tag} class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}"${cliquable ? ' data-act="v2:journee" style="border:0;padding:0;display:block;font:inherit;cursor:pointer;text-align:left"' : ''} role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui${cliquable ? ', toucher pour voir le détail' : ''}"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : '#3F64C4'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></${tag}><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
 }
 function ecranRecap() {
   const dec = S.jourVu || 0;
