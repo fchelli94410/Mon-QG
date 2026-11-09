@@ -419,10 +419,10 @@ export default async function handler(req, res) {
         (home.objectifs = home.objectifs || []).push(o);
       }
     }
-    // mails déjà répondus par Franck ailleurs (Outlook, iPhone) : retirés tout de suite, au plus 3 s d'attente
+    // mails déjà répondus par Franck ailleurs (Outlook, iPhone) : retirés tout de suite, au plus 9 s d'attente
     if (home.mails.liste.length) {
       const ids = {};
-      const faits = await Promise.race([dejaRepondus(home.mails.liste.map((m) => m.rowId), ids), new Promise((r) => setTimeout(() => r([]), 3000))]);
+      const faits = await Promise.race([dejaRepondus(home.mails.liste.map((m) => m.rowId), ids), new Promise((r) => setTimeout(() => r([]), 9000))]);
       if (faits.length) home.mails.liste = home.mails.liste.filter((m) => !faits.includes(m.rowId));
       for (const m of home.mails.liste) if (ids[m.rowId]) m.msgid = ids[m.rowId]; // ouvre ce mail précis dans Mail
     }
