@@ -31,6 +31,7 @@ export const REGLES = [
   { de: /l-adb\.fr/i, type: 'Copropriété L\'ADB', bien: 'Courbevoie' },
   { de: /cleerz/i, type: 'Cleerz', bien: 'Courbevoie' },
   { de: /conciergeriearlesienne\.com/i, type: 'Conciergerie arlésienne', bien: 'Arles' },
+  { de: /c[ée]line\s+chelli/i, type: 'Céline (conciergerie)', bien: 'Arles' },
   { de: /agglo-accm|\baccm\b/i, type: 'Eau ACCM', bien: 'Arles' },
   { de: /lehavremetro|le havre seine m[ée]tropole|lehavre\.fr/i, type: 'Eau', bien: 'Le Havre' },
   { de: /ohm-energie\.com/i, type: 'Électricité OHM', bien: parContrat },
@@ -41,6 +42,11 @@ export const REGLES = [
 
 const BIEN_DOSSIER = { 'Le Havre': 'Le Havre', 'Montévrain': 'Montévrain', 'Saint-Maurice': 'Saint-Maurice', 'Arles': 'Arles', 'Courbevoie': 'Courbevoie', 'Commun': 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
 const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip)$/i.test(pj.nom || '');
+// 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.
+// Hors règles LMNP : « 04 - Quotidien/Pièces jointes reçues/AAAA-MM » (photos de tickets comprises, pas les logos ni signatures)
+const PJ_TOUT = (pj) => !pj.inline && (/\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt|heic)$/i.test(pj.nom || '') || (pj.image && (pj.taille_ko || 0) >= 30));
+export const RECUES = '04 - Quotidien/Pièces jointes reçues';
+export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 
@@ -69,25 +75,40 @@ export function nomFichier(m, dest, pj) {
 // etat : objet persistant du tri (garde la liste des mails déjà rangés)
 export async function rangerMailsLMNP(at, mails, etat) {
   const faits = new Set(etat.lmnpFaits || []);
-  const ranges = [], aClasser = [], echecs = [];
+  const ranges = [], aClasser = [], autres = [], echecs = [];
   const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
-  const cands = mails.filter((m) => m.hasAttachments && new Date(m.receivedDateTime).getTime() >= depuis
-    && !faits.has(cleMail(m)) && REGLES.some((r) => r.de.test(adresse(m))));
-  for (const m of cands.slice(0, 10)) {
+  const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
+  const vus = new Set();
+  const cands = mails.filter((m) => {
+    if (!m.hasAttachments || faits.has(cleMail(m)) || vus.has(cleMail(m))) return false;
+    vus.add(cleMail(m));
+    const t = new Date(m.receivedDateTime).getTime();
+    return REGLES.some((r) => r.de.test(adresse(m))) ? t >= depuis : t >= depuisTout;
+  });
+  for (const m of cands.slice(0, 20)) {
     try {
       let texte = String(m.bodyPreview || '');
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
       if (r.ok) texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
-      const pjs = (await listerPJ(at, m.id)).filter(VRAI_DOC);
-      const dest = destination(m, texte + ' ' + pjs.map((p) => p.nom).join(' '));
+      const toutes = await listerPJ(at, m.id);
+      const pjsLmnp = toutes.filter(VRAI_DOC);
+      const dest = destination(m, texte + ' ' + pjsLmnp.map((p) => p.nom).join(' '));
+      const pjs = dest ? pjsLmnp : toutes.filter(PJ_TOUT);
       faits.add(cleMail(m));
-      if (!dest || !pjs.length) continue;
+      if (!pjs.length) continue;
       for (const pj of pjs) {
         const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
         if (!d.ok) throw new Error('téléchargement ' + d.status);
-        const nom = nomFichier(m, dest, pj);
-        await envoyerOneDrive(at, dest.dossier, nom, Buffer.from(await d.arrayBuffer()));
-        (dest.bien ? ranges : aClasser).push(nom);
+        const buf = Buffer.from(await d.arrayBuffer());
+        if (dest) {
+          const nom = nomFichier(m, dest, pj);
+          await envoyerOneDrive(at, dest.dossier, nom, buf);
+          (dest.bien ? ranges : aClasser).push(nom);
+        } else {
+          const nom = nomRecu(m, pj);
+          await envoyerOneDrive(at, `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
+          autres.push(nom);
+        }
       }
     } catch (e) {
       if (e.reconnect) throw e;
@@ -95,8 +116,17 @@ export async function rangerMailsLMNP(at, mails, etat) {
       echecs.push(`${String(m.subject || '').slice(0, 40)} : ${e.message}`);
     }
   }
-  etat.lmnpFaits = [...faits].slice(-200);
-  return { ranges, aClasser, echecs };
+  etat.lmnpFaits = [...faits].slice(-400);
+  return { ranges, aClasser, autres, echecs };
+}
+
+// Nom d'une pièce jointe hors LMNP : « AAAA-MM-JJ - Expéditeur - Sujet (nom d'origine).ext »
+export function nomRecu(m, pj) {
+  const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);
+  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+  const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || 'Inconnu';
+  const sujet = net(String(m.subject || '').replace(/^((re|tr|fwd?)\s*:\s*)+/i, ''), 50) || 'Sans objet';
+  return `${jourParis(m.receivedDateTime)} - ${net(de, 30)} - ${sujet} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
 }
 
 // ---------- Dépôt par les robots des sites (GitHub Actions) ----------

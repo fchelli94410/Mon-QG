@@ -691,7 +691,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
 
   // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
-  let lmnp = { ranges: [], aClasser: [], echecs: [] };
+  let lmnp = { ranges: [], aClasser: [], autres: [], echecs: [] };
   try {
     const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
     if (jf && jf.at) {
@@ -749,7 +749,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
-    lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
+    lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', (lmnp.autres || []).length ? `Pièces jointes rangées : ${lmnp.autres.length}` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
     `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
