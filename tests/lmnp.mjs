@@ -1,7 +1,7 @@
 // Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BIENS, cases, dateDuNom, calculerChiffres, centimes } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -82,5 +82,15 @@ assert.deepEqual([un(10000, 2000, 9000, 0, 0).imposable, un(10000, 2000, 9000, 0
 assert.deepEqual([un(1000, 3000, 500, 0, 0).reportsFin.deficits, un(1000, 3000, 500, 0, 0).reportsFin.ard], [200000, 50000]);
 assert.equal(un(10000, 2000, 5000, 4000, 0).imposable, 0); // 8 000 − 5 000 − 3 000 de déficit (sur 4 000)
 assert.equal(un(10000, 2000, 5000, 4000, 0).reportsFin.deficits, 100000);
+
+// Projection : rythme moyen par bien, ou montants saisis
+const pr = projeter(ch, { tmi: 30 });
+assert.equal(pr.biens.find((b) => b.nom === 'Le Havre').moisCouverts, 9);
+assert.equal(pr.biens.find((b) => b.nom === 'Le Havre').auto.recettes, 198000); // 5 940 / 9 × 3
+const zero = projeter(ch, { tmi: 30, plus: Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])) });
+assert.equal(zero.fiscal.imposable, ch.fiscal.imposable);
+const beaucoup = projeter(ch, { tmi: 30, plus: { ...Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])), Arles: { recettes: 1835175 + 100000, charges: 0 } } });
+assert.equal(beaucoup.fiscal.imposable, 100000); // 1 000 € au-delà de la marge
+assert.equal(beaucoup.impot.total, 30000 + 18600);
 
 console.log('OK : règles LMNP');

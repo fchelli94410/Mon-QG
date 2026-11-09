@@ -8,7 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
-import { etatLMNP, chiffresLMNP } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter } from './_lmnp.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -174,6 +174,16 @@ export default async function handler(req, res) {
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
       const q = new URL(req.url, 'http://x').searchParams;
       const opts = { an: q.get('an'), frais: q.get('frais') === '1' };
+      if (q.get('vue') === 'impot') {
+        const ch = await chiffresLMNP(at, opts);
+        if (ch.absent) return send(res, 200, ch);
+        let plus = {};
+        try { // montants saisis en euros → centimes
+          const brut = JSON.parse(q.get('plus') || '{}');
+          for (const [nom, v] of Object.entries(brut)) plus[nom] = Object.fromEntries(['recettes', 'charges'].filter((k) => v[k] !== '' && v[k] != null && isFinite(Number(v[k]))).map((k) => [k, Math.round(Number(v[k]) * 100)]));
+        } catch { plus = {}; }
+        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }) });
+      }
       return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
     } catch (e) {
       console.warn('lmnp', e.message);

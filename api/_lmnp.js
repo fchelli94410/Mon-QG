@@ -238,6 +238,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 // =====================================================================
 export const registreChemin = (an) => `${COMPTA(an)}/LMNP ${an} - Registre.xlsx`;
 const ORDRE_BIENS = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie'];
+// Charges qui reviennent chaque mois (servent à prévoir la fin d'année) ; les autres (taxe foncière, assurance, achats…) sont déjà payées ou ponctuelles
+const RECURRENTES = new Set(['Gestion', 'Commissions', 'Énergie', 'Internet']);
 
 // Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
 export function centimes(v) {
@@ -259,7 +261,7 @@ function enObjets(values) {
 // Calcul pur (testable sans réseau) à partir des 4 onglets déjà lus
 export function calculerChiffres({ charges, recettes, amortissements, reports }) {
   const erreurs = [];
-  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parCategorie: {}, aVerifier: [] }]));
+  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
   const bien = (nom, ou) => {
     const n = String(nom || '').trim();
     if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
@@ -270,7 +272,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
     if (m === null) { erreurs.push(`Recettes ligne ${i + 2} : montant illisible`); return; }
     if (!b) return;
     const compte = String(r['Compté'] || '').trim().toLowerCase() === 'oui';
-    if (compte) b.recettes += m;
+    if (compte) { b.recettes += m; const d = dateDuNom(String(r.Date || '')); if (d && d.mois) b.moisCouverts = Math.max(b.moisCouverts, d.mois); }
     b.lignesRecettes.push({ source: r.Source, objet: r.Objet, montant: m, compte });
     if (/à vérifier|à confirmer|non comptée/i.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
   });
@@ -283,6 +285,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
     if (Math.abs(d) > Math.abs(m)) erreurs.push(`Charges ligne ${i + 2} : déductible plus grand que le montant`);
     b.charges += d;
     const cat = String(c['Catégorie'] || 'Divers').trim();
+    if (RECURRENTES.has(cat)) b.recurrentes += d;
     b.parCategorie[cat] = (b.parCategorie[cat] || 0) + d;
   });
   amortissements.forEach((a, i) => {
@@ -304,34 +307,73 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
   const C = liste.reduce((s, b) => s + b.charges, 0);
   const A = liste.reduce((s, b) => s + b.amort, 0);
 
-  // Règles LMNP au réel (une seule activité pour tous les biens) :
-  // 1) l'amortissement ne peut pas créer de déficit (art. 39 C du CGI) : il est limité au résultat avant amortissement ;
-  // 2) les amortissements reportés des années passées s'utilisent ensuite, dans la même limite (sans limite de durée) ;
-  // 3) les déficits des années passées (10 ans) s'imputent sur le bénéfice qui reste.
-  const avant = R - C;
+  const fiscal = fiscalite(R - C, A, deficits, ard);
+  return {
+    biens: liste,
+    total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
+    fiscal,
+    erreurs
+  };
+}
+
+
+// Règles LMNP au réel (une seule activité pour tous les biens), en centimes :
+// 1) l'amortissement ne peut pas créer de déficit (art. 39 C du CGI) : il est limité au résultat avant amortissement ;
+// 2) les amortissements reportés des années passées s'utilisent ensuite, dans la même limite (sans limite de durée) ;
+// 3) les déficits des années passées (10 ans) s'imputent sur le bénéfice qui reste.
+export function fiscalite(avant, A, deficits, ard) {
   const etapes = [];
   let res = avant;
   const amortDeduit = Math.max(0, Math.min(A, res)); res -= amortDeduit;
-  etapes.push({ libelle: "Amortissements de l'année déduits", montant: -amortDeduit });
+  etapes.push({ libelle: "Amortissements de l'année déduits", montant: -amortDeduit || 0 });
   const ardUtilise = Math.max(0, Math.min(ard, res)); res -= ardUtilise;
-  etapes.push({ libelle: 'Amortissements reportés utilisés', montant: -ardUtilise });
+  etapes.push({ libelle: 'Amortissements reportés utilisés', montant: -ardUtilise || 0 });
   let defUtilise = 0;
   if (res > 0) { defUtilise = Math.min(deficits, res); res -= defUtilise; }
-  etapes.push({ libelle: 'Déficits passés utilisés', montant: -defUtilise });
+  etapes.push({ libelle: 'Déficits passés utilisés', montant: -defUtilise || 0 });
   const nouveauDeficit = avant < 0 ? -avant : 0;
   const ardFin = ard - ardUtilise + (A - amortDeduit);
   const deficitsFin = deficits - defUtilise + nouveauDeficit;
   return {
-    biens: liste,
-    total: { recettes: R, charges: C, avantAmort: avant, amort: A },
-    fiscal: {
-      etapes, imposable: Math.max(0, res),
-      reportsDebut: { deficits, ard },
-      reportsFin: { deficits: deficitsFin, ard: ardFin },
-      // Bénéfice (recettes − charges) qu'il est encore possible de faire cette année sans résultat imposable
-      marge: res > 0 ? 0 : ardFin + deficitsFin
-    },
-    erreurs
+    etapes, imposable: Math.max(0, res),
+    reportsDebut: { deficits, ard },
+    reportsFin: { deficits: deficitsFin, ard: ardFin },
+    // Bénéfice (recettes − charges) qu'il est encore possible de faire sans résultat imposable
+    marge: res > 0 ? 0 : ardFin + deficitsFin
+  };
+}
+
+// Prélèvements sociaux sur les revenus LMNP perçus en 2026 : 18,6 % (LFSS 2026, CSG 10,6 % + CRDS 0,5 % + solidarité 7,5 %)
+export const PRELEVEMENTS_SOCIAUX = 18.6;
+export const TRANCHES = [0, 11, 30, 41, 45];
+
+// Projection au 31/12 + impôt dû au titre du LMNP.
+// plus : { [bien]: { recettes, charges } } en centimes, saisis par Franck ; sinon, rythme moyen des mois déjà connus.
+export function projeter(ch, { tmi = 30, plus = {} } = {}) {
+  const tauxIR = TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
+  const biens = ch.biens.map((b) => {
+    const restants = b.moisCouverts ? 12 - b.moisCouverts : 0;
+    const auto = {
+      recettes: b.moisCouverts ? Math.round(b.recettes / b.moisCouverts * restants) : 0,
+      charges: b.moisCouverts ? Math.round(b.recurrentes / b.moisCouverts * restants) : 0
+    };
+    const p = plus[b.nom] || {};
+    const recettes = Number.isInteger(p.recettes) ? p.recettes : auto.recettes;
+    const charges = Number.isInteger(p.charges) ? p.charges : auto.charges;
+    return { nom: b.nom, moisCouverts: b.moisCouverts, auto, recettes, charges, saisi: Number.isInteger(p.recettes) || Number.isInteger(p.charges) };
+  });
+  const dR = biens.reduce((s, b) => s + b.recettes, 0);
+  const dC = biens.reduce((s, b) => s + b.charges, 0);
+  const R = ch.total.recettes + dR, C = ch.total.charges + dC;
+  const f = fiscalite(R - C, ch.total.amort, ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard);
+  const impotIR = Math.round(f.imposable * tauxIR / 100);
+  const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
+  return {
+    tmi: tauxIR, ps: PRELEVEMENTS_SOCIAUX, biens,
+    fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
+    fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
+    // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
+    coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX
   };
 }
 

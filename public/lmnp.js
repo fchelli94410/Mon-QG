@@ -8,6 +8,9 @@
   let donnees = null;
   let onglet = 'manque';
   let chiffres = null;
+  let impot = null;
+  let tmi = 30;
+  const saisies = {};
   const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
   async function charger(frais) {
@@ -46,14 +49,23 @@
       <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
-      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt<small>bientôt</small></button></nav>`;
+      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button></nav>`;
   }
 
   function brancher() {
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); }; });
     const a = document.getElementById('actu');
-    if (a) a.onclick = () => (onglet === 'chiffres' ? chargerChiffres(true) : charger(true));
+    if (a) a.onclick = () => (onglet === 'chiffres' ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
+    const t = document.getElementById('tmi');
+    if (t) t.onchange = () => { tmi = +t.value; chargerImpot(); };
+    const rc = document.getElementById('recalc');
+    if (rc) rc.onclick = () => {
+      app.querySelectorAll('input[data-bien]').forEach((i) => { (saisies[i.dataset.bien] = saisies[i.dataset.bien] || {})[i.dataset.k] = i.value.replace(/\s/g, '').replace(',', '.'); });
+      chargerImpot();
+    };
+    const rz = document.getElementById('raz');
+    if (rz) rz.onclick = () => { for (const k of Object.keys(saisies)) delete saisies[k]; chargerImpot(); };
   }
 
   // Liste « à récupérer » : un document manquant par ligne, avec les périodes manquantes regroupées
@@ -142,6 +154,60 @@
       <p class="sous">Source : ${esc(c.registre)}</p>`;
   }
 
+  async function chargerImpot(frais) {
+    impot = { an, charge: true };
+    rendu();
+    try {
+      const q = new URLSearchParams({ vue: 'impot', an, tmi, plus: JSON.stringify(saisies) });
+      if (frais) q.set('frais', '1');
+      const r = await fetch('/api/lmnp?' + q, { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
+      impot = d;
+    } catch (e) { impot = { an, erreur: e.message }; }
+    if (onglet === 'impot') rendu();
+  }
+
+  function vueImpot() {
+    const c = impot;
+    if (!c || c.charge) return '<p class="charge">Calcul en cours…</p>';
+    if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
+    if (c.absent) return `<div class="bloc"><p>Pas encore de registre pour ${c.an}.</p></div>`;
+    const f = c.fiscal, fin = c.fin;
+    const tuile = (nb, nom, coul) => `<div class="tuile" style="--c:var(${coul})"><div class="nb">${eur(nb)}</div><div class="nom">${nom}</div></div>`;
+    const val = (x) => String(Math.round(x / 100));
+    const lignes = c.biens.map((b) => `<tr><td class="doc">${esc(b.nom)}<small>connu jusqu'à fin ${b.moisCouverts ? MOIS[b.moisCouverts - 1] : '—'}</small></td>
+      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" value="${val(b.recettes)}"> €</td>
+      <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="charges" value="${val(b.charges)}"> €</td></tr>`).join('');
+    const recettesLMP = fin.recettes;
+    return `<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
+      ${tuile(f.imposable, 'Résultat LMNP imposable prévu', f.imposable ? '--manque' : '--ok')}
+      ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', c.impot.total ? '--manque' : '--ok')}
+      ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
+      ${tuile(fin.recettes, 'Recettes prévues sur l\'année', '--ok')}
+      ${tuile(f.reportsFin.ard + f.reportsFin.deficits, 'Reports gardés pour 2027', '--verif')}</div>
+      <section class="bloc"><h2>Ce qu'il faut retenir</h2><p class="phrase">${f.imposable
+        ? `Au rythme actuel, ton LMNP serait imposable sur <b>${eur(f.imposable)}</b>, soit environ <b>${eur(c.impot.total)}</b> d'impôt. Chaque euro de bénéfice en plus coûte ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`
+        : `Au rythme actuel, tu ne paieras <b>aucun impôt</b> sur ton LMNP en ${c.an}. Tu peux encore faire <b>${eur(f.marge)}</b> de bénéfice (recettes moins charges) avant de payer quoi que ce soit ; au-delà, chaque euro coûterait ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`}</p></section>
+      <section class="bloc"><h2>Ce qui reste à encaisser et à payer d'ici le 31/12</h2>
+      <p class="sous">Rempli avec le rythme moyen des mois connus. Modifie les montants si tu sais mieux, puis recalcule.</p>
+      <div class="defile"><table class="chiffres saisie"><thead><tr><th class="doc"></th><th>Recettes encore attendues</th><th>Charges courantes encore à payer</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <div class="boutons-l"><label>Ta tranche d'impôt <select id="tmi">${[0, 11, 30, 41, 45].map((x) => `<option value="${x}" ${x === c.tmi ? 'selected' : ''}>${x} %</option>`).join('')}</select></label>
+      <button class="btn plein" id="recalc">Recalculer</button>${Object.keys(saisies).length ? '<button class="btn" id="raz">Revenir au rythme moyen</button>' : ''}</div></section>
+      <section class="bloc"><h2>Calcul au 31/12</h2><table class="calcul"><tbody>
+      <tr><td>Recettes de l'année</td><td>${eur(fin.recettes)}</td></tr><tr><td>Charges déductibles</td><td>${eur(-fin.charges)}</td></tr>
+      <tr><td>Résultat avant amortissements</td><td>${eur(fin.avantAmort)}</td></tr>${f.etapes.map((e) => `<tr><td>${esc(e.libelle)}</td><td>${eur(e.montant)}</td></tr>`).join('')}
+      <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr>
+      <tr><td>Impôt sur le revenu (tranche ${c.tmi} %)</td><td>${eur(c.impot.ir)}</td></tr><tr><td>Prélèvements sociaux (${String(c.ps).replace('.', ',')} %)</td><td>${eur(c.impot.ps)}</td></tr>
+      <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
+      <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
+      <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser à Fideliance le 16/11.</li>
+      <li><b>En cas de vente d'un bien</b> (sauf Saint-Maurice, ta résidence principale) : depuis 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
+      <li><b>Reports 2025</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de la plaquette Fideliance 2025, leur utilisation en 2026 est à confirmer le 16/11.</li>
+      <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
+  }
+
   function rendu() {
     if (!donnees && onglet === 'manque') return;
     const d = donnees;
@@ -162,7 +228,7 @@
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();
     } else {
-      corps = '<p class="bientot">Impôt prévu à fin d\'année et marge avant impôt : prochaine étape.</p>';
+      corps = vueImpot();
     }
     app.innerHTML = entete() + corps;
     brancher();

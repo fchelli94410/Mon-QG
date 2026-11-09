@@ -102,3 +102,12 @@ table.calcul { width: 100%; max-width: 560px; border-collapse: collapse; font-si
 .calcul td:last-child { text-align: right; }
 ul.points { margin: 0; padding-left: 18px; }
 ul.points li { margin: 6px 0; font-size: 14px; line-height: 1.4; }
+
+/* Impôt */
+.phrase { margin: 0; font-size: 17px; line-height: 1.5; }
+table.saisie td { text-align: right; }
+table.saisie td.doc small { display: block; font-weight: 500; color: var(--doux); font-size: 12px; }
+table.saisie input { width: 110px; text-align: right; padding: 7px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); font-variant-numeric: tabular-nums; }
+.boutons-l { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.boutons-l select { margin-left: 6px; padding: 7px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); }
+.btn.plein { background: var(--accent); color: #fff; border-color: var(--accent); }
