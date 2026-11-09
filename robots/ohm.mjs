@@ -24,10 +24,11 @@ if (!comptes.length) { log("Aucun compte OHM : à saisir dans l'appli LMNP, ongl
 const contratsVisibles = (texte) => CONTRATS.filter((c) => c.reperes.some((r) => r.test(texte)));
 
 async function allerAuxFactures(page) {
-  const lien = page.getByRole('link', { name: /factures|documents/i }).first();
+  // « Mes factures & paiements » (/mes-paiements) ; « Documents & Contrats » ne contient pas les factures
+  const lien = page.getByRole('link', { name: /mes factures/i }).first();
   if (await lien.count()) { await lien.click(); await page.waitForLoadState('networkidle'); }
-  else for (const u of ['/factures', '/mes-factures', '/documents']) { await page.goto(SITE + u, { waitUntil: 'networkidle' }); if (!/login|404/.test(page.url())) break; }
-  await page.waitForTimeout(2500);
+  else await page.goto(SITE + '/mes-paiements', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(3000);
 }
 
 async function telechargerFactures(page, bien) {
