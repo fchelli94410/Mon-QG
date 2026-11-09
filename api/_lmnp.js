@@ -263,6 +263,47 @@ export async function attendusMonQG() {
 
 // ---------- Point complet ----------
 let cache = null; // { cle, t, data }
+// ---------- Pointage bancaire (robot GitHub lmnp-pointage, chaque mois) ----------
+// Relevés des comptes des biens + noms de tous les justificatifs LMNP + décisions de Franck → le robot pointe, puis dépose le résultat.
+const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 'Crédit Agricole'], ['bunq', 'bunq']];
+export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
+export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
+async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
+export async function sourcesPointage(at, an) {
+  an = Number(an);
+  const releves = [];
+  for (const [dossier, compte] of COMPTES_POINTES) {
+    for (const a of [an, an + 1]) {
+      const r = await g(at, cheminApi(`${BANQUES}/${dossier}/${a}`) + ':/children?$top=999&$select=name,file,@microsoft.graph.downloadUrl');
+      for (const it of (r && r.value) || []) {
+        if (!it.file || !/\.pdf$/i.test(it.name)) continue;
+        if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
+        const sous = compte === 'bunq' ? (/bunq (\w+)/i.exec(it.name) || [])[1] : null;
+        releves.push({ nom: it.name, compte: sous ? `bunq ${sous}` : compte, bunq: compte === 'bunq', url: it['@microsoft.graph.downloadUrl'] });
+      }
+    }
+  }
+  const { fichiers } = await fichiersDe(at, LMNP);
+  const justifs = fichiers.map((f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''));
+  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  return { an, releves, justifs, decisions };
+}
+export async function deposerPointage(at, an, data) {
+  an = Number(an);
+  if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
+  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000) });
+  const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: corps });
+  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  cache = null;
+  return { ok: true };
+}
+async function lirePointage(at, an) {
+  const p = await contenuJson(at, pointageChemin(an));
+  if (!p || !Array.isArray(p.lignes)) return null;
+  const aJustifier = p.lignes.filter((l) => l.statut === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
+  return { maj: p.maj, compte: p.compte, aJustifier };
+}
+
 export async function etatLMNP(at, { an, frais = false } = {}) {
   const auj = aujourdhuiParis();
   an = Number(an) || Number(auj.slice(0, 4));
@@ -299,8 +340,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
   for (const b of biens) for (const k of Object.keys(total)) total[k] += b.compte[k];
-  const attendus = await attendusMonQG();
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus };
+  const [attendus, pointage] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; })]);
+  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage };
   cache = { cle, t: Date.now(), data };
   return data;
 }

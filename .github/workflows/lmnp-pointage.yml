@@ -1,0 +1,25 @@
+# Pointage bancaire LMNP : chaque débit des comptes des biens doit avoir un justificatif dans OneDrive.
+# Le 10 de chaque mois (relevés arrivés vers le 5), ou à la demande. Résultat affiché dans l'outil LMNP.
+name: Pointage bancaire LMNP
+on:
+  schedule:
+    - cron: '41 6 10 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  pointage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: robots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null
+      - name: Pointer les relevés
+        run: node pointage-run.mjs

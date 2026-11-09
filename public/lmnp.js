@@ -87,6 +87,19 @@
       <span>${l.lien ? `<a href="${esc(l.lien)}" target="_blank" rel="noopener">${esc(l.doc)}</a>` : esc(l.doc)}<br><span class="ou">${esc(l.ou)}</span></span><span class="quand">${esc(l.quand)}</span></li>`).join('')}</ul>`;
   }
 
+  // Pointage bancaire : chaque débit des comptes des biens doit avoir un justificatif (robot du 10 de chaque mois)
+  function paiements(d) {
+    const p = d.pointage;
+    if (!p) return '<p class="vide">Pointage pas encore fait (robot du 10 de chaque mois).</p>';
+    const maj = new Date(p.maj).toLocaleDateString('fr-FR');
+    const c = p.compte || {};
+    const tete = `<p class="sous">Relevés pointés le ${maj} : ${c['justifié'] || 0} justifiés, ${c['sans facture'] || 0} sans facture nécessaire (prêts, virements, frais), ${p.aJustifier.length} sans justificatif.</p>`;
+    if (!p.aJustifier.length) return tete + '<p class="vide">Chaque paiement a son justificatif.</p>';
+    const eur = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
+    return tete + `<ul class="afaire">${p.aJustifier.map((l) => `<li><span class="bien">${esc(l.compte)}</span>
+      <span>${esc(l.libelle.slice(0, 80))}<br><span class="ou">${esc(eur(l.montant))} — facture à ranger, ou dire « perso »</span></span><span class="quand">${esc(l.date.split('-').reverse().slice(0, 2).join('/'))}</span></li>`).join('')}</ul>`;
+  }
+
   function caseHtml(c, span) {
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const sp = span > 1 ? ` colspan="${span}"` : '';
@@ -302,6 +315,7 @@
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${t.a_verifier}</div><div class="nom">À vérifier</div></div>
         <div class="tuile" style="--c:var(--venir)"><div class="nb">${t.a_venir}</div><div class="nom">À venir</div></div></div>
         <section class="bloc"><h2>À récupérer</h2><p class="sous">Documents en retard au ${d.aujourdhui.split('-').reverse().join('/')}, et où les trouver.</p>${aRecuperer(d)}</section>
+        <section class="bloc"><h2>Paiements sans justificatif</h2>${paiements(d)}</section>
         <div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
         <span><i style="background:var(--manque-fond);border:1px solid var(--manque)"></i>Manquant</span>
         <span><i style="background:var(--verif-fond);border:1px solid var(--verif)"></i>À vérifier (aucune réservation ce mois-là ?)</span>

@@ -1,0 +1,44 @@
+// Robot « pointage bancaire » (GitHub Actions, chaque mois) : télécharge les relevés des comptes des biens,
+// extrait le texte (pdftotext -layout), pointe chaque débit contre les justificatifs OneDrive, dépose le résultat.
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { lireColonnes, lireBunq, pointer } from './pointage.mjs';
+
+const QG = 'https://mon-qg.vercel.app/api/home';
+const an = Number(process.env.AN) || new Date().getFullYear();
+const r0 = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: 'bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+const jwt = (await r0.json()).value;
+const H = { Authorization: 'Bearer ' + jwt };
+
+const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H });
+if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
+const { releves, justifs, decisions } = await rs.json();
+console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
+
+fs.mkdirSync('rel', { recursive: true });
+let ops = [];
+for (const rel of releves) {
+  const pdf = `rel/${rel.nom}`;
+  const r = await fetch(rel.url);
+  if (!r.ok) { console.log('ÉCHEC téléchargement', rel.nom, r.status); continue; }
+  fs.writeFileSync(pdf, Buffer.from(await r.arrayBuffer()));
+  let texte = '';
+  try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); continue; }
+  const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
+  const lues = rel.bunq ? lireBunq(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
+  console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
+  ops.push(...lues.map((o) => ({ ...o, compte: rel.compte })));
+}
+// un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
+const vus = new Set();
+ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
+const lignes = pointer(ops, justifs, decisions);
+const compte = {};
+for (const l of lignes) compte[l.statut] = (compte[l.statut] || 0) + 1;
+console.log(JSON.stringify(compte));
+for (const l of lignes.filter((x) => x.statut === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
+
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes }) });
+const d = await rd.json().catch(() => ({}));
+if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
+console.log('Résultat déposé dans OneDrive.');
