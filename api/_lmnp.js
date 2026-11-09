@@ -13,7 +13,7 @@ const MARGE_JOURS = 7; // un document est « en retard » 7 jours après sa date
 const ELEC = /\b(edf|ohm)\b|[ée]lectricit/i;
 const TF = /taxe fonci|\bTF\b|avis.*fonci/i;
 const ASSU = /assurance|\baxa\b|\bpno\b|multirisque/i;
-const COPRO = /syndic|appel de fonds|\bAF T\d|copro|charges de copro/i;
+const COPRO = /syndic|appel de fonds|appels? (de )?provisions?|\bAF T\d|copro|charges de copro/i;
 const PRET = /int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t/i;
 const BOOKING = /booking.*commission|commission.*booking/i;
 // Fichiers à ne jamais compter comme justificatif
@@ -55,7 +55,7 @@ export const BIENS = [
     dossiers: [`${LMNP}/114-Montévrain - Studio FM`, (an) => `${COMPTA(an)}/Montévrain`],
     docs: [
       { id: 'crg', nom: 'Compte rendu de gérance Baltard', freq: 'mois', mois: TOUS, jour: 20, mots: /baltard|\bcrg\b/i, collecte: 'mail', ou: 'Immo Baltard' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /matera|citya|syndic|appel de fonds|copro/i, collecte: 'mail', ou: 'Citya' },
+      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /matera|citya|syndic|appel de fonds|appels? (de )?provisions?|copro/i, collecte: 'mail', ou: 'Citya' },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'Citya' },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 10, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er octobre)' },
@@ -107,7 +107,7 @@ export const BIENS = [
       { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
       { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie' },
       { id: 'box', nom: 'Box internet Orange', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b/i, collecte: 'robot:orange', ou: 'Orange' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
+      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 4, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er avril)' },
