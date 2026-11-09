@@ -33,7 +33,7 @@ async function allerAuxFactures(page) {
 
 async function telechargerFactures(page, bien) {
   const noms = await dejaRanges(bien, AN);
-  const boutons = page.locator('a[href$=".pdf"], a:has-text("PDF"), button:text-is("PDF"), button:has-text("Télécharger"), a:has-text("Télécharger"), [aria-label*="élécharg"]');
+  const boutons = page.locator('a[href$=".pdf"], a:has-text("PDF"), button:has-text("PDF"), button:has-text("Télécharger"), a:has-text("Télécharger"), [aria-label*="élécharg"]');
   const n = await boutons.count();
   log(`${bien} : ${n} bouton(s) de téléchargement`);
   for (let i = 0; i < n; i++) {
@@ -42,8 +42,21 @@ async function telechargerFactures(page, bien) {
     const refLigne = (REF.exec(ligne) || [])[0];
     if (refLigne && noms.some((x) => x.includes(refLigne))) { bilan.deja++; continue; }
     try {
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), b.click()]);
-      const nomFichier = dl.suggestedFilename();
+      // le PDF arrive soit en téléchargement, soit dans un nouvel onglet
+      const quoi = await Promise.race([
+        page.waitForEvent('download', { timeout: 20000 }).then((d) => ({ d })),
+        page.context().waitForEvent('page', { timeout: 20000 }).then((p) => ({ p })),
+        b.click({ force: true }).then(() => new Promise(() => {}))
+      ]);
+      let nomFichier, chemin;
+      if (quoi.d) { nomFichier = quoi.d.suggestedFilename(); chemin = await quoi.d.path(); }
+      else {
+        await quoi.p.waitForLoadState().catch(() => {});
+        const u = quoi.p.url(); const rep = await page.context().request.get(u);
+        nomFichier = decodeURIComponent(u.split('/').pop().split('?')[0] || 'facture.pdf'); chemin = `${TRACES}/tmp-${i}.pdf`;
+        fs.writeFileSync(chemin, await rep.body()); await quoi.p.close();
+      }
+      const dl = { path: async () => chemin };
       const ref = refLigne || (REF.exec(nomFichier) || [])[0] || '';
       if (ref && noms.some((x) => x.includes(ref))) { bilan.deja++; continue; }
       const mois = moisDe(ligne) || (ref ? `20${ref.slice(1, 3)}-${ref.slice(3, 5)}` : null);
@@ -111,7 +124,7 @@ for (const { c, contrat, choisir } of sessions) {
       let choisi = false;
       for (const r of contrat.reperes) {
         const el = page.getByText(r).first();
-        if (await el.count() && await el.isVisible().catch(() => false)) { await el.click({ force: true }).catch(() => {}); choisi = true; break; }
+        if (await el.count() && await el.isVisible().catch(() => false)) { log(`  clic sur « ${(await el.innerText().catch(() => '')).slice(0, 60)} »`); await el.click({ force: true }).catch(() => {}); choisi = true; break; }
       }
       if (!choisi) {
         const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
@@ -126,6 +139,9 @@ for (const { c, contrat, choisir } of sessions) {
     await page.waitForTimeout(2000);
     await trace(page, `${contrat.bien}-apres-connexion`);
     if (/login/.test(page.url())) {
+      log('  appels API vus : ' + api.map((x) => `${x.statut} ${x.url.replace(/\?.*/, '').replace(SITE, '')}`).join(' ; ').slice(0, 800));
+      const corpsLogin = (api.find((x) => /\/api\/login/.test(x.url)) || {}).extrait || '';
+      log('  comptes proposés : ' + (corpsLogin.match(/CM-\d+/g) || []).join(', ') + ' — champs : ' + [...new Set((corpsLogin.match(/"([a-z_]+)":/gi) || []))].join(' ').slice(0, 400));
       const auth = api.filter((x) => /login|auth|token|signin|session/i.test(x.url)).map((x) => `${x.statut} ${x.url.replace(/\?.*/, '')} ${x.extrait.replace(/"(password|token|access_token|refresh_token)"\s*:\s*"[^"]*"/gi, '').slice(0, 160)}`);
       const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
       throw new Error('connexion pas aboutie — réponses : ' + (auth.join(' || ') || 'aucune') + ' — page : ' + texte);
