@@ -111,40 +111,32 @@ for (const { c, contrat, choisir } of sessions) {
       if (await b.count() && await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); break; }
     }
     await page.evaluate(() => document.querySelectorAll('#axeptio_overlay, .axeptio_mount').forEach((e) => e.remove())).catch(() => {});
-    // compte à plusieurs contrats : on se connecte directement avec la référence client du contrat (même mot de passe), ce qui évite l'écran de choix
-    const identifiant = choisir && contrat.cm ? contrat.cm : /@/.test(c.identifiant) ? String(c.identifiant).trim().toLowerCase() : String(c.identifiant).trim();
+    // connexion toujours avec l'e-mail ; OHM affiche ensuite « Veuillez sélectionner votre contrat » (une carte par contrat, bouton « Sélectionner »)
+    const identifiant = /@/.test(c.identifiant) ? String(c.identifiant).trim().toLowerCase() : String(c.identifiant).trim();
     await page.click('#email'); await page.keyboard.type(identifiant, { delay: 25 });
     await page.click('#password'); await page.keyboard.type(c.motdepasse, { delay: 25 });
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: /je me connecte/i }).click({ force: true });
     await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 12000 }).catch(() => {});
-    // plusieurs comptes clients : on clique celui du contrat (n° CM-… ou adresse)
-    if (/\/login/.test(page.url()) && choisir) {
-      await page.waitForTimeout(1500);
-      await trace(page, `${contrat.bien}-choix-compte`);
-      let choisi = false;
-      for (const r of contrat.reperes) {
-        const el = page.getByText(r).first();
-        if (await el.count() && await el.isVisible().catch(() => false)) {
-          // on clique la carte du compte (bouton, case ou ligne qui contient le n° client), pas seulement le texte
-          const carte = el.locator('xpath=ancestor-or-self::*[self::button or self::label or self::a or @role="button" or @role="radio" or @role="option" or self::li][1]');
-          const cible = (await carte.count()) ? carte.first() : el;
-          log(`  clic sur « ${(await cible.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)} »`);
-          await cible.click({ force: true }).catch(() => {});
-          await page.waitForTimeout(1500);
-          const radio = cible.locator('input[type=radio], input[type=checkbox]');
-          if (await radio.count()) await radio.first().check({ force: true }).catch(() => {});
-          choisi = true; break;
+    if (/\/login/.test(page.url())) {
+      const SEL = { name: /s[ée]lectionner/i };
+      await page.getByRole('button', SEL).first().waitFor({ timeout: 10000 }).catch(() => {});
+      const n = await page.getByRole('button', SEL).count();
+      await trace(page, `${contrat.bien}-choix-contrat`);
+      if (n) {
+        let cible = null;
+        if (n === 1) cible = page.getByRole('button', SEL).first();
+        else for (const r of [contrat.cm ? new RegExp(contrat.cm) : null, ...contrat.reperes].filter(Boolean)) {
+          // carte la plus intérieure qui contient le repère et un bouton « Sélectionner »
+          const carte = page.locator('div, li, article, section').filter({ hasText: r }).filter({ has: page.getByRole('button', SEL) }).last();
+          if (await carte.count()) { cible = carte.getByRole('button', SEL).first(); break; }
         }
+        if (!cible) throw new Error(`contrat ${contrat.cm || contrat.bien} absent de l'écran de choix`);
+        log(`  contrat choisi (${n} proposé(s))`);
+        await cible.click();
+        // la sélection reconnecte : on attend la sortie de /login avant d'aller plus loin
+        await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 25000 }).catch(() => {});
       }
-      if (!choisi) {
-        const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
-        throw new Error('choix du compte client introuvable — page : ' + texte);
-      }
-      const valider = page.getByRole('button', { name: /valider|continuer|acc[ée]der|confirmer|je me connecte/i }).first();
-      await page.waitForTimeout(800);
-      if (/\/login/.test(page.url()) && await valider.count()) await valider.click({ force: true }).catch(() => {});
-      await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 15000 }).catch(() => {});
     }
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
