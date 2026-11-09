@@ -91,17 +91,19 @@ for (const c of comptes) {
       if (await b.count() && await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); break; }
     }
     await page.evaluate(() => document.querySelectorAll('#axeptio_overlay, .axeptio_mount').forEach((e) => e.remove())).catch(() => {});
-    await page.fill('#email', c.identifiant);
-    await page.fill('#password', c.motdepasse);
-    await page.press('#password', 'Enter');
-    await page.waitForTimeout(1500);
-    if (/login/.test(page.url())) await page.getByRole('button', { name: /je me connecte/i }).click({ force: true }).catch(() => {});
+    const identifiant = /@/.test(c.identifiant) ? String(c.identifiant).trim().toLowerCase() : String(c.identifiant).trim();
+    await page.click('#email'); await page.keyboard.type(identifiant, { delay: 25 });
+    await page.click('#password'); await page.keyboard.type(c.motdepasse, { delay: 25 });
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /je me connecte/i }).click({ force: true });
+    await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 20000 }).catch(() => {});
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(4000);
+    await page.waitForTimeout(2000);
     await trace(page, 'apres-connexion');
     if (/login/.test(page.url())) {
       const message = (await page.locator('[role="alert"], .text-red-500, .text-destructive, [class*="error"], [class*="toast"], section[aria-label*="Notifications"]').allInnerTexts().catch(() => [])).join(' | ').slice(0, 300);
-      throw new Error('connexion refusée' + (message ? ' — message du site : ' + message : ' (aucun message affiché)'));
+      const auth = api.filter((x) => /login|auth|token|signin|session/i.test(x.url)).map((x) => `${x.statut} ${x.url.replace(/\?.*/, '')} ${x.extrait.replace(/"(password|token|access_token|refresh_token)"\s*:\s*"[^"]*"/gi, '').slice(0, 160)}`);
+      throw new Error('connexion refusée' + (message ? ' — message du site : ' + message : ' (aucun message affiché)') + (auth.length ? ' — réponses : ' + auth.join(' || ') : ' — aucune réponse de connexion'));
     }
 
     // compte d'un seul bien (ancien format) : pas de choix de contrat
