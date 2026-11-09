@@ -175,6 +175,8 @@ export function pointer(ops, justifs, decisions = {}) {
       if (somme) { resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + '), approx: true }); continue; }
       if (o.montant < 60 && cands.some((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant)) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands.find((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant).j, approx: true }); continue; }
     }
+    // Amazon sur un compte mixte : les achats LMNP 2026 ont été triés commande par commande (26/10) ; ce qui ne correspond à aucune facture rangée est perso
+    if (MIXTES.test(o.compte || '') && /amazon|amzn/.test(lib)) { resultat.push({ ...o, cle, statut: 'sans facture', raison: 'perso probable (Amazon : achats LMNP déjà triés le 26/10)' }); continue; }
     resultat.push({ ...o, cle, statut: 'à justifier', fournisseur: f ? 'connu' : null });
   }
   return resultat;
