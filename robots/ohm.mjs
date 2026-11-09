@@ -82,7 +82,7 @@ for (const c of comptes) {
     if (/json/.test(r.headers()['content-type'] || '') && !/google|facebook|hotjar|sentry/.test(r.url())) api.push({ url: r.url(), statut: r.status(), extrait: (await r.text().catch(() => '')).slice(0, 1500) });
   });
   try {
-    log('— connexion OHM');
+    log(`— connexion OHM (compte « ${c.bien} », identifiant ${String(c.identifiant).replace(/^(.{3}).*(.{4})$/, '$1…$2')})`);
     await page.goto(SITE + '/login', { waitUntil: 'networkidle' });
     // bandeau des cookies (Axeptio) : on le ferme, sinon il bloque les clics
     for (const t of [/continuer sans accepter/i, /tout refuser/i, /refuser/i, /accepter/i, /ok pour moi/i]) {
@@ -98,7 +98,10 @@ for (const c of comptes) {
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(4000);
     await trace(page, 'apres-connexion');
-    if (/login/.test(page.url())) throw new Error('connexion refusée (e-mail ou mot de passe ?)');
+    if (/login/.test(page.url())) {
+      const message = (await page.locator('[role="alert"], .text-red-500, .text-destructive, [class*="error"], [class*="toast"], section[aria-label*="Notifications"]').allInnerTexts().catch(() => [])).join(' | ').slice(0, 300);
+      throw new Error('connexion refusée' + (message ? ' — message du site : ' + message : ' (aucun message affiché)'));
+    }
 
     // compte d'un seul bien (ancien format) : pas de choix de contrat
     const cibles = c.bien && c.bien !== 'Tous' ? CONTRATS.filter((x) => x.bien === c.bien) : CONTRATS.filter((x) => !x.seul);
