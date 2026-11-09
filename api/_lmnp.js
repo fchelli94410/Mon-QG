@@ -283,7 +283,7 @@ export async function attendusMonQG() {
 let cache = null; // { cle, t, data }
 // ---------- Pointage bancaire (robot GitHub lmnp-pointage, chaque mois) ----------
 // Relevés des comptes des biens + noms de tous les justificatifs LMNP + décisions de Franck → le robot pointe, puis dépose le résultat.
-const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 'Crédit Agricole'], ['bunq', 'bunq']];
+const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 'Crédit Agricole'], ['bunq', 'bunq'], ['N26', 'N26'], ['Société Générale', 'Société Générale'], ['Trade Republic', 'Trade Republic']];
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }

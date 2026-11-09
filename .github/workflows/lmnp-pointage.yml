@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: '41 6 10 * *'
   workflow_dispatch:
+    inputs:
+      dump:
+        description: 'compte dont afficher le texte (diagnostic)'
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -22,4 +26,7 @@ jobs:
           node-version: 22
       - run: sudo apt-get install -y -qq poppler-utils >/dev/null
       - name: Pointer les relevés
+        env:
+          DUMP: ${{ inputs.dump }}
+          DEPOSER: ${{ inputs.dump == '' && '1' || '' }}
         run: node pointage-run.mjs

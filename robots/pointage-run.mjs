@@ -24,6 +24,7 @@ for (const rel of releves) {
   fs.writeFileSync(pdf, Buffer.from(await r.arrayBuffer()));
   let texte = '';
   try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); continue; }
+  if (process.env.DUMP && rel.compte === process.env.DUMP) { console.log('=== ' + rel.nom); console.log(texte.split('\n').slice(0, 90).join('\n')); }
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
   const lues = rel.bunq ? lireBunq(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
@@ -38,6 +39,7 @@ for (const l of lignes) compte[l.statut] = (compte[l.statut] || 0) + 1;
 console.log(JSON.stringify(compte));
 for (const l of lignes.filter((x) => x.statut === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
 
+if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
 const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes }) });
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
