@@ -121,6 +121,10 @@ for (const c of comptes) {
         log(`${contrat.bien} : impossible de confirmer le contrat affiché (${vus.map((v) => v.bien).join(', ') || 'aucun repère'}) : rien rangé`);
         bilan.erreurs++; continue;
       }
+      // repérage de la page (adresse, liens, boutons) pour adapter le robot si besoin
+      log(`  page : ${page.url()}`);
+      const elements = await page.locator('a, button').evaluateAll((els) => els.map((e) => `${e.tagName}:${(e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)}${e.getAttribute('href') ? ' → ' + e.getAttribute('href') : ''}`).filter((x) => x.length > 2).slice(0, 60)).catch(() => []);
+      log('  éléments : ' + elements.join(' ; '));
       await telechargerFactures(page, contrat.bien);
     }
   } catch (e) {
