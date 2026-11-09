@@ -274,7 +274,7 @@ export async function sourcesPointage(at, an) {
   const releves = [];
   for (const [dossier, compte] of COMPTES_POINTES) {
     for (const a of [an, an + 1]) {
-      const r = await g(at, cheminApi(`${BANQUES}/${dossier}/${a}`) + ':/children?$top=999&$select=name,file,@microsoft.graph.downloadUrl');
+      const r = await g(at, cheminApi(`${BANQUES}/${dossier}/${a}`) + ':/children?$top=999');
       for (const it of (r && r.value) || []) {
         if (!it.file || !/\.pdf$/i.test(it.name)) continue;
         if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
