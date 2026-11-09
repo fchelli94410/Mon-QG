@@ -71,7 +71,7 @@ export const BIENS = [
       { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
       { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
       { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
-      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: TOUS, jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie' },
+      { id: 'elec', nom: 'Électricité (échéancier OHM + régularisation annuelle)', freq: 'an', limite: 12, mots: /ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier/i, collecte: 'robot:ohm', ou: 'OHM Énergie (mensualisé : pas de facture mensuelle)' },
       { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août)' },
       { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, collecte: 'robot:etcgestion', ou: 'ETC Gestion (Orchestra)' },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'robot:etcgestion', ou: 'ETC Gestion (exercice au 30/09)' },
