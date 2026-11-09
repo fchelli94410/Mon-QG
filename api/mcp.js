@@ -12,6 +12,7 @@ import { syncRappels } from './_rappels.js';
 import { jetonServeur } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
+import { chercherDocument } from './_chercher.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -523,6 +524,14 @@ export const TOOLS = [
         throw e;
       }
     }
+  },
+  {
+    name: 'chercher_document',
+    title: 'Chercher un document partout',
+    description: "OBLIGATOIRE avant de dire qu'un document manque ou de le demander à Franck : fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
+    inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
+    annotations: { readOnlyHint: true },
+    async run(a) { return chercherDocument(a.requetes); }
   },
   {
     name: 'mes_relances',
