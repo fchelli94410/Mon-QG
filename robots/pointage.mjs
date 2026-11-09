@@ -1,0 +1,118 @@
+// Pointage bancaire LMNP (09/11, décision de Franck) : chaque sortie d'argent des comptes des biens doit avoir un justificatif.
+// Le robot lit les relevés (texte extrait par pdftotext -layout), trouve les débits, et cherche un justificatif dans OneDrive.
+// Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
+
+const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
+const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
+const euros = (n) => n.toFixed(2).replace('.', ',');
+
+// Relevé « à colonnes » (LCL, BRED, Crédit Agricole) : débit ou crédit selon la colonne où tombe le montant
+export function lireColonnes(texte, an) {
+  const lignes = texte.split('\n');
+  const ops = [];
+  let colDeb = -1, colCre = -1, cur = null;
+  for (const l of lignes) {
+    const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
+    if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
+    const m = /^\s*(\d{2})\.(\d{2})\s+(.*)$/.exec(l);
+    if (m && colDeb > 0) {
+      const nums = [...l.matchAll(NB)];
+      if (!nums.length || /SOLDE|Solde|Total des mouvements|Nouveau solde/.test(l)) { cur = null; continue; }
+      const dern = nums[nums.length - 1];
+      const fin = dern.index + dern[0].length;
+      const sens = Math.abs(fin - colDeb) <= Math.abs(fin - colCre) ? 'debit' : 'credit';
+      let libelle = l.slice(m.index + m[0].indexOf(m[3]), dern.index).replace(/\d{2}\.\d{2}(\.\d{2})?/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      const mois = Number(m[2]);
+      cur = { date: `${mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens };
+      ops.push(cur);
+      continue;
+    }
+    // ligne de détail sous l'opération (nom du créancier, référence)
+    if (cur && /^\s{6,}\S/.test(l) && !/\d{1,3},\d{2}\s*$/.test(l) && cur.libelle.length < 160) {
+      const t = l.trim();
+      if (t.length > 2 && !/^[¨þ]+$/.test(t) && !/Page|RELEVE|Crédit Lyonnais|BRED Banque/.test(t)) cur.libelle += ' / ' + t.slice(0, 80);
+    } else if (!l.trim()) cur = cur && cur.libelle.includes(' / ') ? null : cur;
+  }
+  return ops;
+}
+
+// Relevé bunq : montants signés « - 24,46 € »
+export function lireBunq(texte) {
+  const ops = [];
+  const lignes = texte.split('\n');
+  for (let i = 0; i < lignes.length; i++) {
+    const m = /^(20\d\d-\d\d-\d\d)\s+20\d\d-\d\d-\d\d\s+(.*?)\s+([+-])\s?(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*€/.exec(lignes[i]);
+    if (!m) continue;
+    const suite = (lignes[i + 1] || '').trim(), suite2 = (lignes[i + 2] || '').trim();
+    ops.push({ date: m[1], libelle: `${m[2]} / ${suite} ${/^[a-z]/i.test(suite2) && !/^20\d\d/.test(suite2) ? suite2 : ''}`.replace(/\s{2,}/g, ' ').trim(), montant: montant(m[4]), sens: m[3] === '-' ? 'debit' : 'credit' });
+  }
+  return ops;
+}
+
+// Sorties qui n'ont pas besoin d'une facture : virements entre tes comptes, échéances de prêt (tableau d'amortissement),
+// assurance emprunteur, frais bancaires (le relevé suffit), et opérations clairement personnelles.
+const SANS_FACTURE = [
+  [/vir(ement)?( inst)?( sepa)?( vers| emis| émis)? .*(franck chelli|chelli franck|m\.? franck|f\.?s\.? chelli|chelli sg)|^f\.?s\.? chelli|^franck\b|vir inst f\.s\./i, 'virement entre tes comptes'],
+  [/^franck chelli \/.*(echeance pret|pret immobilier|assurance pret|prelvt sepa recu)/i, 'virement entre tes comptes'],
+  [/pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat/i, 'échéance de prêt (tableau d\'amortissement)'],
+  [/caae pr[êe]t|multi impact|caci non life|assurance de pret/i, 'assurance emprunteur (relevé + tableau)'],
+  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais|bunq bv \/ invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
+  [/basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue/i, 'personnel']
+];
+
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Fournisseur reconnu dans le libellé bancaire → mots du justificatif rangé (même fournisseur, date proche)
+const FOURNISSEURS = [
+  [/sdc 26 blvd|l.?adb/, /appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie/i, 100],
+  [/sdc 144 mal leclerc|c0381/, /etc gestion|\bAF T\d/i, 100],
+  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 100],
+  [/edf|electricite de france/, /\bedf\b/i, 70],
+  [/ohm energie/, /\bohm\b/i, 70],
+  [/canal\+|canal abonnement/, /canal/i, 45],
+  [/accm/, /accm/i, 200],
+  [/\baxa\b/, /\baxa\b/i, 200],
+  [/fideliance/, /fideliance.*(facture|honoraires)/i, 120],
+  [/dkair/, /dkair/i, 45],
+  [/orange/, /\borange\b/i, 45],
+  [/\bsfr\b/, /\bsfr\b|red by sfr/i, 45],
+  [/free telecom|freebox/, /\bfree\b/i, 45],
+  [/assurance lcl|pacifica/, /assurance.*(lcl|pacifica|pno)|pno/i, 365],
+  [/cleerz/, /cleerz/i, 45]
+];
+// Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
+const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|\bCBV\b|\bARL\b/i],
+  [/^bunq Arles/, /arles|\bARL\b/i], [/^bunq Courbevoie/, /courbevoie|\bCBV\b/i], [/^bunq LeHavre/, /havre/i], [/^bunq Montevrain/, /mont[ée]vrain/i]];
+const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
+const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
+
+// justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
+export function pointer(ops, justifs, decisions = {}) {
+  const parMontant = new Map();
+  for (const j of justifs) for (const x of j.matchAll(/(\d{1,3}(?:[ .]\d{3})*[,.]\d{2})\s*(€|EUR|eur)/g)) {
+    const k = montant(x[1].replace(/\.(\d{2})$/, ',$1'));
+    if (!parMontant.has(k)) parMontant.set(k, []);
+    parMontant.get(k).push(j);
+  }
+  const resultat = [];
+  for (const o of ops.filter((x) => x.sens === 'debit')) {
+    const cle = `${o.compte}|${o.date}|${euros(o.montant)}`;
+    const lib = norm(o.libelle);
+    if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
+    const regle = SANS_FACTURE.find(([re]) => re.test(lib));
+    if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
+    const cands = parMontant.get(o.montant) || [];
+    if (cands.length) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands[0] }); continue; }
+    const ref = /\bR\d{9}\b/.exec(o.libelle);
+    const parRef = ref && justifs.find((j) => j.includes(ref[0]));
+    if (parRef) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef }); continue; }
+    const f = FOURNISSEURS.find(([re]) => re.test(lib));
+    const bienRe = (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
+    const proche = f && justifs.find((j) => f[1].test(j) && bienRe.test(j) && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
+    if (proche) { resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
+    resultat.push({ ...o, cle, statut: 'à justifier', fournisseur: f ? 'connu' : null });
+  }
+  return resultat;
+}
+
+export { euros };
