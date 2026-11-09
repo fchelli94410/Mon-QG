@@ -33,7 +33,7 @@ async function allerAuxFactures(page) {
 
 async function telechargerFactures(page, bien) {
   const noms = await dejaRanges(bien, AN);
-  const boutons = page.locator('a[href$=".pdf"], a:has-text("PDF"), button:has-text("Télécharger"), a:has-text("Télécharger"), [aria-label*="élécharg"]');
+  const boutons = page.locator('a[href$=".pdf"], a:has-text("PDF"), button:text-is("PDF"), button:has-text("Télécharger"), a:has-text("Télécharger"), [aria-label*="élécharg"]');
   const n = await boutons.count();
   log(`${bien} : ${n} bouton(s) de téléchargement`);
   for (let i = 0; i < n; i++) {
@@ -75,7 +75,14 @@ async function choisirContrat(page, contrat) {
 }
 
 const navigateur = await chromium.launch();
+// Une session par contrat : avec un compte e-mail à plusieurs contrats, OHM demande de choisir le compte client juste après la connexion
+const sessions = [];
 for (const c of comptes) {
+  if (c.bien && c.bien !== 'Tous') sessions.push({ c, contrat: CONTRATS.find((x) => x.bien === c.bien), choisir: false });
+  else for (const contrat of CONTRATS.filter((x) => !x.seul)) sessions.push({ c, contrat, choisir: true });
+}
+for (const { c, contrat, choisir } of sessions) {
+  if (!contrat) continue;
   const ctx = await navigateur.newContext({ acceptDownloads: true, locale: 'fr-FR' });
   const page = await ctx.newPage();
   const api = [];
@@ -83,7 +90,7 @@ for (const c of comptes) {
     if (/json/.test(r.headers()['content-type'] || '') && !/google|facebook|hotjar|sentry/.test(r.url())) api.push({ url: r.url(), statut: r.status(), extrait: (await r.text().catch(() => '')).slice(0, 1500) });
   });
   try {
-    log(`— connexion OHM (compte « ${c.bien} », identifiant ${String(c.identifiant).replace(/^(.{3}).*(.{4})$/, '$1…$2')})`);
+    log(`— ${contrat.bien} : connexion (identifiant ${String(c.identifiant).replace(/^(.{3}).*(.{4})$/, '$1…$2')})`);
     await page.goto(SITE + '/login', { waitUntil: 'networkidle' });
     // bandeau des cookies (Axeptio) : on le ferme, sinon il bloque les clics
     for (const t of [/continuer sans accepter/i, /tout refuser/i, /refuser/i, /accepter/i, /ok pour moi/i]) {
@@ -96,45 +103,44 @@ for (const c of comptes) {
     await page.click('#password'); await page.keyboard.type(c.motdepasse, { delay: 25 });
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: /je me connecte/i }).click({ force: true });
-    await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 20000 }).catch(() => {});
+    await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 12000 }).catch(() => {});
+    // plusieurs comptes clients : on clique celui du contrat (n° CM-… ou adresse)
+    if (/\/login/.test(page.url()) && choisir) {
+      await page.waitForTimeout(1500);
+      await trace(page, `${contrat.bien}-choix-compte`);
+      let choisi = false;
+      for (const r of contrat.reperes) {
+        const el = page.getByText(r).first();
+        if (await el.count() && await el.isVisible().catch(() => false)) { await el.click({ force: true }).catch(() => {}); choisi = true; break; }
+      }
+      if (!choisi) {
+        const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
+        throw new Error('choix du compte client introuvable — page : ' + texte);
+      }
+      const valider = page.getByRole('button', { name: /valider|continuer|acc[ée]der|confirmer|je me connecte/i }).first();
+      await page.waitForTimeout(800);
+      if (/\/login/.test(page.url()) && await valider.count()) await valider.click({ force: true }).catch(() => {});
+      await page.waitForURL((u) => !/\/login/.test(u.pathname), { timeout: 15000 }).catch(() => {});
+    }
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
-    await trace(page, 'apres-connexion');
+    await trace(page, `${contrat.bien}-apres-connexion`);
     if (/login/.test(page.url())) {
-      const message = (await page.locator('[role="alert"], .text-red-500, .text-destructive, [class*="error"], [class*="toast"], section[aria-label*="Notifications"]').allInnerTexts().catch(() => [])).join(' | ').slice(0, 300);
       const auth = api.filter((x) => /login|auth|token|signin|session/i.test(x.url)).map((x) => `${x.statut} ${x.url.replace(/\?.*/, '')} ${x.extrait.replace(/"(password|token|access_token|refresh_token)"\s*:\s*"[^"]*"/gi, '').slice(0, 160)}`);
-      throw new Error('connexion refusée' + (message ? ' — message du site : ' + message : ' (aucun message affiché)') + (auth.length ? ' — réponses : ' + auth.join(' || ') : ' — aucune réponse de connexion'));
+      const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+      throw new Error('connexion pas aboutie — réponses : ' + (auth.join(' || ') || 'aucune') + ' — page : ' + texte);
     }
-
-    // compte d'un seul bien (ancien format) : pas de choix de contrat
-    const cibles = c.bien && c.bien !== 'Tous' ? CONTRATS.filter((x) => x.bien === c.bien) : CONTRATS.filter((x) => !x.seul);
-    for (const contrat of cibles) {
-      const accueil = SITE + '/';
-      if (cibles.length > 1) {
-        await page.goto(accueil, { waitUntil: 'networkidle' }); await page.waitForTimeout(1500);
-        const ok = await choisirContrat(page, contrat);
-        await trace(page, `${contrat.bien}-choix`);
-        if (!ok) { log(`${contrat.bien} : contrat introuvable sur la page (voir captures)`); bilan.erreurs++; continue; }
-      }
-      await allerAuxFactures(page);
-      await trace(page, `${contrat.bien}-factures`);
-      // sécurité : la page doit montrer ce contrat et pas l'autre, sinon on ne range rien (pas de facture dans le mauvais bien)
-      const vus = contratsVisibles(await page.locator('body').innerText().catch(() => ''));
-      if (cibles.length > 1 && !(vus.length === 1 && vus[0].bien === contrat.bien)) {
-        log(`${contrat.bien} : impossible de confirmer le contrat affiché (${vus.map((v) => v.bien).join(', ') || 'aucun repère'}) : rien rangé`);
-        bilan.erreurs++; continue;
-      }
-      // repérage de la page (adresse, liens, boutons) pour adapter le robot si besoin
-      log(`  page : ${page.url()}`);
-      const elements = await page.locator('a, button').evaluateAll((els) => els.map((e) => `${e.tagName}:${(e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)}${e.getAttribute('href') ? ' → ' + e.getAttribute('href') : ''}`).filter((x) => x.length > 2).slice(0, 60)).catch(() => []);
-      log('  éléments : ' + elements.join(' ; '));
-      await telechargerFactures(page, contrat.bien);
-    }
+    await allerAuxFactures(page);
+    await trace(page, `${contrat.bien}-factures`);
+    log(`  page : ${page.url()}`);
+    const elements = await page.locator('a, button').evaluateAll((els) => els.map((e) => `${e.tagName}:${(e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)}`).filter((x) => x.length > 2).slice(10, 70)).catch(() => []);
+    log('  éléments : ' + elements.join(' ; '));
+    await telechargerFactures(page, contrat.bien);
   } catch (e) {
-    bilan.erreurs++; log(`OHM : ${e.message}`);
-    await trace(page, 'erreur');
+    bilan.erreurs++; log(`${contrat.bien} : ${e.message}`);
+    await trace(page, `${contrat.bien}-erreur`);
   }
-  fs.writeFileSync(`${TRACES}/api-ohm.json`, JSON.stringify(api.map((x) => ({ ...x, extrait: x.extrait.replace(/"(password|motdepasse|token|access_token|refresh_token)"\s*:\s*"[^"]*"/gi, '"$1":"***"') })), null, 1));
+  fs.writeFileSync(`${TRACES}/api-${contrat.bien}.json`, JSON.stringify(api.map((x) => ({ ...x, extrait: x.extrait.replace(/"(password|motdepasse|token|access_token|refresh_token)"\s*:\s*"[^"]*"/gi, '"$1":"***"') })), null, 1));
   await ctx.close();
 }
 await navigateur.close();
