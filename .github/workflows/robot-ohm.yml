@@ -26,6 +26,7 @@ jobs:
           OHM_COMPTES: ${{ secrets.OHM_COMPTES }}
         run: node ohm.mjs
       - name: Garder les traces (captures, sans mot de passe)
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v4
         with:
