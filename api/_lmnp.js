@@ -139,7 +139,6 @@ export const BIENS = [
     docs: [
       { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
       { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
-      { id: 'ar', nom: 'Accusé de dépôt de la liasse (impots.gouv)', freq: 'an-1', limite: 6, mots: /accus[ée].{0,15}(d[ée]p[ôo]t|r[ée]ception)|(^|[^a-z])AR[^a-z].{0,5}t[ée]l[ée]d[ée]claration/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
       { id: 'amort', nom: 'Tableau des amortissements et des déficits reportés', freq: 'an-1', limite: 6, mots: /amortissements?|d[ée]ficits?|plaquette|liasse/i, collecte: 'mail', ou: 'Fideliance, puis calculé par l’outil' },
       { id: 'siret', nom: 'Avis de situation SIRENE (n° SIRET de l’activité)', freq: 'unique', mots: /siret|siren|sirene|avis de situation|\bp0i\b|insee/i, collecte: 'toi', ou: 'avis-situation-sirene.insee.fr (gratuit)' }
     ]
