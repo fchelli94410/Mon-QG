@@ -78,7 +78,7 @@ function regleDe(m) {
 const estPub = (m) => { const e = expediteur(m); return POUBELLE.some((x) => e.includes(x)); };
 // Mails de connexion (lien, code, vérification : Anthropic, banques, sites…), décision du 08/11 : restent dans la Réception
 // tant qu'ils ne sont pas lus, puis partent dans « Sans intérêt ». Règle fixe : expéditeur automatique + sujet de connexion.
-const SUJET_CONNEXION = /(lien|code|link|connexion|connecter|connectez|sign[- ]?in|log[- ]?in|login|v[ée]rifi|verify|one[- ]time|otp|magic|mot de passe|password|authentifi|authenticat|2fa|s[ée]curit)/i;
+const SUJET_CONNEXION = /(lien|code|link|connexion|connecter|connectez|sign[- ]?in|log[- ]?in|login|v[ée]rifi|verify|one[- ]time|otp|magic|mot de passe|password|authentifi|authenticat|2fa|s[ée]curit|activ(ez|er|ation)|valid(ez|er|ation) (votre|ton|mon)? ?(compte|adresse|e-?mail)|confirm(ez|er|ation) (votre|ton)? ?(compte|adresse|e-?mail|inscription)|cr[ée]ation de (votre|ton) compte|welcome|bienvenue sur)/i;
 // 08/11 : avis « vous avez reçu un message » (banques, espaces clients) : même règle (lu -> « Sans intérêt »)
 const SUJET_AVIS = /(vous avez re[çc]u un (nouveau )?(message|document)|nouveau message (dans|sur)|message s[ée]curis[ée]|nouveau document disponible)/i;
 export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.subject || '')) || SUJET_AVIS.test(m.subject || '');
