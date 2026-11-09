@@ -254,6 +254,7 @@ export const TOOLS = [
         duree_min: { type: 'number', description: 'Durée estimée en minutes.' },
         projet: { type: 'string', description: 'Nom (ou début du nom) du projet parent, si la tâche en fait partie.' },
         type: { type: 'string', enum: ['Tâche', 'Agenda'], description: 'Par défaut : Tâche.' },
+        forcer: { type: 'boolean', description: 'À mettre à true seulement si Franck confirme que c’est une AUTRE tâche qu’une tâche proche déjà existante.' },
         noublie: { type: 'string', maxLength: 140, description: "Un seul rappel vraiment utile que Franck a donné pour cette tâche (ex. « prendre les photos d'identité » pour le passeport), affiché sous la carte dans Mon QG. Jamais un rappel évident ; vide si rien d'utile." }
       }
     },
@@ -261,6 +262,18 @@ export const TOOLS = [
     async run(a) {
       if (String(a.detail || '').trim().length < 15) throw new Error('Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que Franck comprenne la carte sans rien ouvrir.');
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
+      if (!a.forcer) {
+        // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
+        const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
+        const mien = mots(a.titre);
+        const vu = norm(a.titre);
+        const proches = (await allItems()).filter((i) => i.type !== 'Projet' && !i.archived && i.title).filter((i) => {
+          const n = norm(i.title);
+          const com = mots(i.title).filter((m) => mien.includes(m));
+          return (n && (n.includes(vu) || vu.includes(n))) || com.length >= 2;
+        });
+        if (proches.length) return { cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Si c’est la même, ne la recrée pas. Si c’est une autre, renvoie avec forcer=true.', proches: proches.slice(0, 5).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
+      }
       const input = { title: a.titre, type: a.type === 'Agenda' ? 'Agenda' : 'Tâche' };
       if (a.date) input.date = { start: parisDate(a.date) };
       if (a.domaine) input.domain = a.domaine;
