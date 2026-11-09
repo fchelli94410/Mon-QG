@@ -91,6 +91,8 @@ export function lireTradeRepublic(texte) {
 const SANS_FACTURE = [
   [/vir(ement)?( inst)?( sepa)?( vers| emis| émis)? .*(franck chelli|chelli franck|m\.? franck|f\.?s\.? chelli|chelli sg)|^f\.?s\.? chelli|^franck\b|vir inst f\.s\./i, 'virement entre tes comptes'],
   [/^franck chelli \/.*(echeance pret|pret immobilier|assurance pret|prelvt sepa recu)/i, 'virement entre tes comptes'],
+  [/pour: (lcl|bred|bunq|sg|n26) chelli|pour: (m\.? )?franck chelli|vers chelli/i, 'virement entre tes comptes'],
+  [/pour: cabinet poulet/i, 'apport au gestionnaire (dans le relevé de gérance)'],
   [/pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat/i, 'échéance de prêt (tableau d\'amortissement)'],
   [/caae pr[êe]t|multi impact|caci non life|assurance de pret/i, 'assurance emprunteur (relevé + tableau)'],
   [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais|bunq bv \/ invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
@@ -121,12 +123,20 @@ const FOURNISSEURS = [
 const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|\bCBV\b|\bARL\b/i],
   [/^bunq Arles/, /arles|\bARL\b/i], [/^bunq Courbevoie/, /courbevoie|\bCBV\b/i], [/^bunq LeHavre/, /havre/i], [/^bunq Montevrain/, /mont[ée]vrain/i]];
 const PAS_JUSTIF = /\bpv\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\bperso\b|devis|historique/i;
+const GROUPES = [[/amazon|amzn/i, /amazon/i], [/brico|mr bricolage|leroy|castorama/i, /brico|leroy|castorama/i], [/ikea/i, /ikea/i], [/boulanger/i, /boulanger/i]];
+const montantNom = (j) => { const m = /(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*€/.exec(j); return m ? montant(m[1]) : null; };
+// indices d'au plus k montants dont la somme vaut cible (au centime près)
+function sousSomme(ms, cible, k) {
+  const c = Math.round(cible * 100), v = ms.map((x) => Math.round(x * 100)).slice(0, 40);
+  const go = (i, reste, pris) => { if (reste === 0 && pris.length) return pris; if (pris.length === k || i >= v.length || reste < 0) return null; return go(i + 1, reste - v[i], [...pris, i]) || go(i + 1, reste, pris); };
+  return go(0, c, []);
+}
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
 const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
 
 // Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
 export const MIXTES = /^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)/;
-const PISTE_LMNP = /amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|booking|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing/i;
+const PISTE_LMNP = /amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing/i;
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
 export function pointer(ops, justifs, decisions = {}) {
   const parMontant = new Map();
@@ -140,7 +150,7 @@ export function pointer(ops, justifs, decisions = {}) {
     const cle = `${o.compte}|${o.date}|${euros(o.montant)}`;
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
-    const regle = SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
+    const regle = (/^FCI/.test(o.compte || '') ? [null, 'compte de FCI (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const cands = parMontant.get(o.montant) || [];
     if (cands.length) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands[0] }); continue; }
@@ -156,6 +166,15 @@ export function pointer(ops, justifs, decisions = {}) {
       && !j.includes(`LMNP${Number(o.date.slice(2, 4)) - 1}/`) && !new RegExp(`(janv?|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c)[a-z]*${Number(o.date.slice(2, 4)) - 1}\\b`, 'i').test(j)
       && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
     if (proche) { resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
+    // achats en ligne ou en magasin : une commande = plusieurs factures (une par article), ou un ticket groupé = plusieurs paiements
+    const groupe = GROUPES.find(([re]) => re.test(lib));
+    if (groupe) {
+      const cands = justifs.filter((j) => groupe[1].test(j) && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= 6)
+        .map((j) => ({ j, m: montantNom(j) })).filter((x) => x.m);
+      const somme = sousSomme(cands.map((x) => x.m), o.montant, 4);
+      if (somme) { resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + '), approx: true }); continue; }
+      if (o.montant < 60 && cands.some((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant)) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands.find((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant).j, approx: true }); continue; }
+    }
     resultat.push({ ...o, cle, statut: 'à justifier', fournisseur: f ? 'connu' : null });
   }
   return resultat;
