@@ -8,7 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
-import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 
@@ -198,6 +198,16 @@ export default async function handler(req, res) {
       if (req.method === 'POST') { const b = (req.body && typeof req.body === 'object') ? req.body : {}; return send(res, 200, await enregistrerCoffre(b.site, b.comptes)); }
       return send(res, 200, await resumeCoffre());
     } catch (e) { console.warn('coffre', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
+  }
+  // Arbitrage d'un paiement sans justificatif (outil LMNP, mot de passe Mon QG)
+  if (op === 'lmnp-decision') {
+    if (!guard(req, res)) return;
+    try {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
+      const b = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, await deciderPointage(at, b.an, b.cle, b.decision));
+    } catch (e) { console.warn('decision', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {

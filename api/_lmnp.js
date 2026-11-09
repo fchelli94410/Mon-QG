@@ -297,6 +297,24 @@ export async function deposerPointage(at, an, data) {
   cache = null;
   return { ok: true };
 }
+// Arbitrage de Franck depuis l'outil (ex. « perso ») : gardé dans les décisions, appliqué tout de suite au dernier pointage
+export async function deciderPointage(at, an, cle, decision) {
+  an = Number(an);
+  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40})$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+    .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
+  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  decisions[cle] = decision;
+  await ecrire(decisionsChemin(an), decisions);
+  const p = await contenuJson(at, pointageChemin(an));
+  if (p && Array.isArray(p.lignes)) {
+    for (const l of p.lignes) if (l.cle === cle && l.statut === 'à justifier') { l.statut = 'décidé'; l.raison = decision; }
+    p.compte = {}; for (const l of p.lignes) p.compte[l.statut] = (p.compte[l.statut] || 0) + 1;
+    await ecrire(pointageChemin(an), p);
+  }
+  cache = null;
+  return { ok: true };
+}
 async function lirePointage(at, an) {
   const p = await contenuJson(at, pointageChemin(an));
   if (!p || !Array.isArray(p.lignes)) return null;

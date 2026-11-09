@@ -56,6 +56,7 @@
   }
 
   function brancher() {
+    app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
     const a = document.getElementById('actu');
@@ -97,7 +98,19 @@
     if (!p.aJustifier.length) return tete + '<p class="vide">Chaque paiement a son justificatif.</p>';
     const eur = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
     return tete + `<ul class="afaire">${p.aJustifier.map((l) => `<li><span class="bien">${esc(l.compte)}</span>
-      <span>${esc(l.libelle.slice(0, 80))}<br><span class="ou">${esc(eur(l.montant))} — facture à ranger, ou dire « perso »</span></span><span class="quand">${esc(l.date.split('-').reverse().slice(0, 2).join('/'))}</span></li>`).join('')}</ul>`;
+      <span>${esc(l.libelle.slice(0, 80))}<br><span class="ou">${esc(eur(l.montant))} — range la facture, ou :</span>
+      <button class="btn petit" data-perso="${esc(l.cle)}">Perso</button></span><span class="quand">${esc(l.date.split('-').reverse().slice(0, 2).join('/'))}</span></li>`).join('')}</ul>`;
+  }
+  async function decider(cle, decision, bouton) {
+    bouton.disabled = true; bouton.textContent = '…';
+    try {
+      const r = await fetch('/api/lmnp-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ an, cle, decision }) });
+      if (r.status === 401) return connexion();
+      const d = await r.json();
+      if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
+      donnees.pointage.aJustifier = donnees.pointage.aJustifier.filter((l) => l.cle !== cle);
+      rendu();
+    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
   }
 
   function caseHtml(c, span) {

@@ -119,3 +119,4 @@ table.acces td { text-align: left; }
 .pastille.robot { background: #E6EEFB; color: #1D4FA8; } .pastille.toi { background: var(--verif-fond); color: var(--verif); }
 table.docs th.txt, table.docs td.txt { text-align: left; } table.docs td.txt .pastille { margin: 0 6px 0 0; vertical-align: 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pastille.robot { background: #1B2A44; color: #93B4F5; } }
+.btn.petit { padding: 3px 10px; font-size: 13px; margin-left: 6px; }
