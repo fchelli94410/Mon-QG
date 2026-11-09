@@ -1180,7 +1180,7 @@ function bandeauDate(id, opts = {}) {
   b._sans = sansDate;
   b.innerHTML = `<div class="bd-txt">${opts.tache ? 'Plus tard' : 'Tâche créée'}</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
   document.body.appendChild(b);
-  const fermer = () => { clearTimeout(b._t); b._sans = null; b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); };
+  const fermer = () => { clearTimeout(b._t); b._sans = null; b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); if (opts.fin) opts.fin(); };
   b._t = setTimeout(() => { sansDate(); fermer(); }, 4000); // 08/11 8 h 41 : 4 s (3 s trop court)
   b.addEventListener('pointerdown', () => clearTimeout(b._t));
   b.addEventListener('click', (e) => {
@@ -1190,6 +1190,8 @@ function bandeauDate(id, opts = {}) {
       clearTimeout(b._t);
       b.innerHTML = `<div class="bd-txt">Je le fais le</div><div class="bd-btns"><input type="date" class="bd-in" min="${auj()}" value="${plusJours(auj(), 1)}"><button data-bd="ok">OK</button></div>`;
       const inp = b.querySelector('.bd-in'); try { inp.showPicker && inp.showPicker(); } catch { /* iPhone : le calendrier s'ouvre au toucher */ }
+      // 09/11 21 h 59 : choisir un jour dans le calendrier suffit (avant, sans « OK » rien n'était enregistré et la tâche revenait)
+      inp.addEventListener('change', () => { if (!fini && inp.value) b.querySelector('[data-bd="ok"]').click(); });
     } else if (k === 'ok') {
       const v = (b.querySelector('.bd-in') || {}).value;
       if (!v) return;
@@ -2180,8 +2182,9 @@ function lacherLigne(el, d) {
       retires.add('pt:' + id);
       const x = taches().find((y) => y.id === id);
       if (droite) { modifier(id, { archived: true, faitLe: auj() }); toast('Réglé.'); }
-      else bandeauDate(id, { tache: true }); // 08/11 : comme les mails
-      setTimeout(() => retires.delete('pt:' + id), 8000);
+      else bandeauDate(id, { tache: true, fin: () => setTimeout(() => retires.delete('pt:' + id), 8000) }); // 08/11 : comme les mails
+      // 09/11 21 h 59 : la ligne restait cachée 8 s seulement, puis revenait pendant que Franck choisissait le jour -> cachée tant que la bande est ouverte
+      if (droite) setTimeout(() => retires.delete('pt:' + id), 8000);
     } else if (k === 'r') { // 05/11 : échéances (droite = action faite, revient dans 7 jours ; gauche = plus tard)
       retires.add('pr:' + id);
       if (droite) {
