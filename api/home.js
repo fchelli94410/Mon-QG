@@ -8,7 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
-import { etatLMNP } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP } from './_lmnp.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -173,7 +173,8 @@ export default async function handler(req, res) {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
       const q = new URL(req.url, 'http://x').searchParams;
-      return send(res, 200, await etatLMNP(at, { an: q.get('an'), frais: q.get('frais') === '1' }));
+      const opts = { an: q.get('an'), frais: q.get('frais') === '1' };
+      return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
     } catch (e) {
       console.warn('lmnp', e.message);
       return send(res, e.reconnect ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : 'OneDrive ne répond pas, réessaie dans une minute.' });

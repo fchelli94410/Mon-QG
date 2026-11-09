@@ -231,3 +231,124 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   cache = { cle, t: Date.now(), data };
   return data;
 }
+
+// =====================================================================
+// Écran « Les chiffres » — lu dans le registre OneDrive « LMNP AAAA - Registre.xlsx » (LMNPaa).
+// Tous les calculs en centimes entiers (aucune erreur d'arrondi), règles fiscales écrites ici.
+// =====================================================================
+export const registreChemin = (an) => `${COMPTA(an)}/LMNP ${an} - Registre.xlsx`;
+const ORDRE_BIENS = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie'];
+
+// Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
+export function centimes(v) {
+  if (typeof v === 'number' && isFinite(v)) return Math.round(v * 100);
+  const s = String(v == null ? '' : v).replace(/[\s  €]/g, '').replace(',', '.');
+  if (!s) return 0;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return null;
+  return Math.round(Number(s) * 100);
+}
+
+// Lignes d'un onglet → objets { titre de colonne: valeur }
+function enObjets(values) {
+  const [tete, ...lignes] = values || [];
+  if (!tete) return [];
+  const cols = tete.map((t) => String(t).trim());
+  return lignes.filter((l) => l.some((x) => x !== '' && x != null)).map((l) => Object.fromEntries(cols.map((c, i) => [c, l[i]])));
+}
+
+// Calcul pur (testable sans réseau) à partir des 4 onglets déjà lus
+export function calculerChiffres({ charges, recettes, amortissements, reports }) {
+  const erreurs = [];
+  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parCategorie: {}, aVerifier: [] }]));
+  const bien = (nom, ou) => {
+    const n = String(nom || '').trim();
+    if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
+    return biens.get(n);
+  };
+  recettes.forEach((r, i) => {
+    const b = bien(r.Bien, `Recettes ligne ${i + 2}`); const m = centimes(r.Montant);
+    if (m === null) { erreurs.push(`Recettes ligne ${i + 2} : montant illisible`); return; }
+    if (!b) return;
+    const compte = String(r['Compté'] || '').trim().toLowerCase() === 'oui';
+    if (compte) b.recettes += m;
+    b.lignesRecettes.push({ source: r.Source, objet: r.Objet, montant: m, compte });
+    if (/à vérifier|à confirmer|non comptée/i.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
+  });
+  charges.forEach((c, i) => {
+    const b = bien(c.Bien, `Charges ligne ${i + 2}`); const d = centimes(c['Déductible']); const m = centimes(c['Montant TTC']);
+    if (d === null || m === null) { erreurs.push(`Charges ligne ${i + 2} : montant illisible`); return; }
+    if (!b) return;
+    if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '')) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque}`);
+    if (String(c.Traitement || '').trim() !== 'Charge') return;
+    if (Math.abs(d) > Math.abs(m)) erreurs.push(`Charges ligne ${i + 2} : déductible plus grand que le montant`);
+    b.charges += d;
+    const cat = String(c['Catégorie'] || 'Divers').trim();
+    b.parCategorie[cat] = (b.parCategorie[cat] || 0) + d;
+  });
+  amortissements.forEach((a, i) => {
+    const b = bien(a.Bien, `Amortissements ligne ${i + 2}`); const cle = Object.keys(a).find((k) => /^montant/i.test(k)); const m = centimes(cle ? a[cle] : null);
+    if (m === null) { erreurs.push(`Amortissements ligne ${i + 2} : montant illisible`); return; }
+    if (b) b.amort += m;
+  });
+  let deficits = 0, ard = 0;
+  reports.forEach((r) => {
+    const m = centimes(r.Montant) || 0;
+    if (/d[ée]ficit/i.test(r.Nature)) deficits += m; else if (/amortissement/i.test(r.Nature)) ard += m;
+  });
+
+  const liste = [...biens.values()].map((b) => ({
+    ...b, avantAmort: b.recettes - b.charges, apresAmort: b.recettes - b.charges - b.amort,
+    parCategorie: Object.entries(b.parCategorie).map(([nom, montant]) => ({ nom, montant })).sort((x, y) => y.montant - x.montant)
+  }));
+  const R = liste.reduce((s, b) => s + b.recettes, 0);
+  const C = liste.reduce((s, b) => s + b.charges, 0);
+  const A = liste.reduce((s, b) => s + b.amort, 0);
+
+  // Règles LMNP au réel (une seule activité pour tous les biens) :
+  // 1) l'amortissement ne peut pas créer de déficit (art. 39 C du CGI) : il est limité au résultat avant amortissement ;
+  // 2) les amortissements reportés des années passées s'utilisent ensuite, dans la même limite (sans limite de durée) ;
+  // 3) les déficits des années passées (10 ans) s'imputent sur le bénéfice qui reste.
+  const avant = R - C;
+  const etapes = [];
+  let res = avant;
+  const amortDeduit = Math.max(0, Math.min(A, res)); res -= amortDeduit;
+  etapes.push({ libelle: "Amortissements de l'année déduits", montant: -amortDeduit });
+  const ardUtilise = Math.max(0, Math.min(ard, res)); res -= ardUtilise;
+  etapes.push({ libelle: 'Amortissements reportés utilisés', montant: -ardUtilise });
+  let defUtilise = 0;
+  if (res > 0) { defUtilise = Math.min(deficits, res); res -= defUtilise; }
+  etapes.push({ libelle: 'Déficits passés utilisés', montant: -defUtilise });
+  const nouveauDeficit = avant < 0 ? -avant : 0;
+  const ardFin = ard - ardUtilise + (A - amortDeduit);
+  const deficitsFin = deficits - defUtilise + nouveauDeficit;
+  return {
+    biens: liste,
+    total: { recettes: R, charges: C, avantAmort: avant, amort: A },
+    fiscal: {
+      etapes, imposable: Math.max(0, res),
+      reportsDebut: { deficits, ard },
+      reportsFin: { deficits: deficitsFin, ard: ardFin },
+      // Bénéfice (recettes − charges) qu'il est encore possible de faire cette année sans résultat imposable
+      marge: res > 0 ? 0 : ardFin + deficitsFin
+    },
+    erreurs
+  };
+}
+
+async function lireOnglet(at, chemin, onglet) {
+  const r = await g(at, cheminApi(chemin) + `:/workbook/worksheets('${encodeURIComponent(onglet)}')/usedRange(valuesOnly=true)?$select=values`);
+  if (!r) return null;
+  return enObjets(r.values);
+}
+
+let cacheChiffres = null;
+export async function chiffresLMNP(at, { an, frais = false } = {}) {
+  an = Number(an) || Number(aujourdhuiParis().slice(0, 4));
+  if (!frais && cacheChiffres && cacheChiffres.an === an && Date.now() - cacheChiffres.t < 5 * 60000) return cacheChiffres.data;
+  const chemin = registreChemin(an);
+  const [charges, recettes, amortissements, reports] = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports'].map((o) => lireOnglet(at, chemin, o)));
+  if (!charges || !recettes) return { an, absent: true, registre: chemin };
+  const data = { an, registre: chemin, maj: new Date().toISOString(), ...calculerChiffres({ charges, recettes, amortissements: amortissements || [], reports: reports || [] }) };
+  cacheChiffres = { an, t: Date.now(), data };
+  return data;
+}

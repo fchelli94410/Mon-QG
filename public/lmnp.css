@@ -86,3 +86,19 @@ table.grille { border-collapse: separate; border-spacing: 3px; width: 100%; min-
 .connexion .btn { width: 100%; background: var(--accent); color: #fff; border: 0; padding: 12px; }
 .erreur { color: var(--manque); font-size: 14px; }
 .bientot { color: var(--doux); padding: 30px 0; }
+
+/* Chiffres */
+.resume.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.resume.six .nb { font-size: 26px; }
+@media (max-width: 640px) { .resume.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } .resume.six .nb { font-size: 21px; } }
+table.chiffres { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 15px; }
+.chiffres th { text-align: right; font-size: 13px; color: var(--doux); padding: 6px 8px; border-bottom: 1px solid var(--trait); }
+.chiffres td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--trait); font-variant-numeric: tabular-nums; }
+.chiffres th.doc, .chiffres td.doc { text-align: left; font-weight: 700; }
+.chiffres tr.tot td, table.calcul tr.tot td { font-weight: 800; border-top: 2px solid var(--texte); border-bottom: 0; }
+td.neg { color: var(--manque); }
+table.calcul { width: 100%; max-width: 560px; border-collapse: collapse; font-size: 15px; }
+.calcul td { padding: 8px 0; border-bottom: 1px solid var(--trait); font-variant-numeric: tabular-nums; }
+.calcul td:last-child { text-align: right; }
+ul.points { margin: 0; padding-left: 18px; }
+ul.points li { margin: 6px 0; font-size: 14px; line-height: 1.4; }

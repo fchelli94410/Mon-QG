@@ -1,6 +1,7 @@
 // Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
 import assert from 'node:assert/strict';
-import { BIENS, cases, dateDuNom } from '../api/_lmnp.js';
+import fs from 'node:fs';
+import { BIENS, cases, dateDuNom, calculerChiffres, centimes } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -50,5 +51,36 @@ assert.equal(cases(doc('lehavre', 'pret'), [], 2026, '2027-03-10')[0].etat, 'man
 assert.equal(cases(doc('lehavre', 'tf'), [], 2026, '2026-10-31')[0].etat, 'a_venir');
 assert.equal(cases(doc('lehavre', 'tf'), [], 2026, AUJ)[0].etat, 'manque');
 assert.equal(cases(doc('lehavre', 'tf'), f('2026-09-01 - Taxe foncière 2026 - 734 € - Le Havre.pdf'), 2026, AUJ)[0].etat, 'ok');
+
+// ---------- Chiffres ----------
+assert.equal(centimes(1234.5), 123450);
+assert.equal(centimes('1 234,56 €'), 123456);
+assert.equal(centimes('-13,13'), -1313);
+assert.equal(centimes('abc'), null);
+
+// Registre 2026 (copie du 09/11) : totaux identiques aux listes de dépenses par bien
+const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url)));
+const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
+const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports) });
+const parNom = Object.fromEntries(ch.biens.map((b) => [b.nom, b]));
+assert.equal(parNom['Saint-Maurice'].charges, 996553);
+assert.equal(parNom.Courbevoie.charges, 1806360);
+assert.equal(parNom.Arles.charges, 725147);
+assert.equal(parNom['Saint-Maurice'].recettes, 2376474); // Gervais (Compté = Non) exclu
+assert.equal(ch.total.avantAmort, 2708425);
+assert.equal(ch.fiscal.imposable, 0);
+assert.equal(ch.fiscal.reportsFin.ard, 1051075);
+assert.equal(ch.fiscal.marge, 1835175);
+assert.deepEqual(ch.erreurs, []);
+
+// Cas simples : l'amortissement ne crée jamais de déficit ; déficit passé imputé en dernier
+const un = (rec, chg, am, def, ard) => calculerChiffres({
+  recettes: [{ Bien: 'Arles', Montant: rec, 'Compté': 'Oui' }], charges: [{ Bien: 'Arles', 'Montant TTC': chg, 'Déductible': chg, Traitement: 'Charge' }],
+  amortissements: [{ Bien: 'Arles', Montant: am }], reports: [{ Nature: 'Déficits antérieurs', Montant: def }, { Nature: 'Amortissements reportés', Montant: ard }] }).fiscal;
+assert.deepEqual([un(10000, 2000, 5000, 1000, 0).imposable, un(10000, 2000, 5000, 1000, 0).marge], [200000, 0]);
+assert.deepEqual([un(10000, 2000, 9000, 0, 0).imposable, un(10000, 2000, 9000, 0, 0).reportsFin.ard], [0, 100000]);
+assert.deepEqual([un(1000, 3000, 500, 0, 0).reportsFin.deficits, un(1000, 3000, 500, 0, 0).reportsFin.ard], [200000, 50000]);
+assert.equal(un(10000, 2000, 5000, 4000, 0).imposable, 0); // 8 000 − 5 000 − 3 000 de déficit (sur 4 000)
+assert.equal(un(10000, 2000, 5000, 4000, 0).reportsFin.deficits, 100000);
 
 console.log('OK : règles LMNP');

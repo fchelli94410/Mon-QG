@@ -7,6 +7,8 @@
   let an = new Date().getFullYear();
   let donnees = null;
   let onglet = 'manque';
+  let chiffres = null;
+  const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
   async function charger(frais) {
     const btn = document.getElementById('actu');
@@ -43,15 +45,15 @@
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
       <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
-      <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres<small>bientôt</small></button>
+      <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt<small>bientôt</small></button></nav>`;
   }
 
   function brancher() {
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); }; });
     const a = document.getElementById('actu');
-    if (a) a.onclick = () => charger(true);
+    if (a) a.onclick = () => (onglet === 'chiffres' ? chargerChiffres(true) : charger(true));
   }
 
   // Liste « à récupérer » : un document manquant par ligne, avec les périodes manquantes regroupées
@@ -101,8 +103,47 @@
       <tbody>${b.docs.map(ligneDoc).join('')}</tbody></table></div></section>`;
   }
 
+
+  async function chargerChiffres(frais) {
+    chiffres = { an, charge: true };
+    rendu();
+    try {
+      const r = await fetch('/api/lmnp?vue=chiffres&an=' + an + (frais ? '&frais=1' : ''), { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
+      chiffres = d;
+    } catch (e) { chiffres = { an, erreur: e.message }; }
+    if (onglet === 'chiffres') rendu();
+  }
+
+  function vueChiffres() {
+    const c = chiffres;
+    if (!c || c.charge) return '<p class="charge">Lecture du registre…</p>';
+    if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
+    if (c.absent) return `<div class="bloc"><p>Pas encore de registre pour ${c.an}.</p><p class="sous">Attendu dans OneDrive : ${esc(c.registre)}</p></div>`;
+    const t = c.total, f = c.fiscal;
+    const tuile = (nb, nom, coul) => `<div class="tuile" style="--c:var(${coul})"><div class="nb">${eur(nb)}</div><div class="nom">${nom}</div></div>`;
+    const lignes = c.biens.map((b) => `<tr><td class="doc">${esc(b.nom)}</td><td>${eur(b.recettes)}</td><td>${eur(b.charges)}</td>
+      <td class="${b.avantAmort < 0 ? 'neg' : ''}">${eur(b.avantAmort)}</td><td>${eur(b.amort)}</td><td class="${b.apresAmort < 0 ? 'neg' : ''}">${eur(b.apresAmort)}</td></tr>`).join('');
+    const etapes = f.etapes.map((e) => `<tr><td>${esc(e.libelle)}</td><td>${eur(e.montant)}</td></tr>`).join('');
+    const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`))];
+    return `<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
+      ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
+      ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
+      <section class="bloc"><h2>Par bien</h2><p class="sous">Chiffres connus à ce jour (la plupart des recettes vont jusqu'à septembre ou octobre).</p>
+      <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th><th>Recettes</th><th>Charges</th><th>Avant amort.</th><th>Amortissements</th><th>Après amort.</th></tr></thead>
+      <tbody>${lignes}<tr class="tot"><td class="doc">Total</td><td>${eur(t.recettes)}</td><td>${eur(t.charges)}</td><td>${eur(t.avantAmort)}</td><td>${eur(t.amort)}</td><td>${eur(t.avantAmort - t.amort)}</td></tr></tbody></table></div></section>
+      <section class="bloc"><h2>Calcul du résultat imposable</h2><p class="sous">Tous les biens forment une seule activité LMNP. L'amortissement ne peut pas créer de déficit : le surplus est reporté.</p>
+      <table class="calcul"><tbody><tr><td>Résultat avant amortissements</td><td>${eur(t.avantAmort)}</td></tr>${etapes}
+      <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr></tbody></table>
+      <p class="sous" style="margin-top:12px">Reste à reporter sur les années suivantes : ${eur(f.reportsFin.ard)} d'amortissements et ${eur(f.reportsFin.deficits)} de déficits.</p></section>
+      ${points.length ? `<section class="bloc"><h2>Points à vérifier</h2><ul class="points">${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
+      <p class="sous">Source : ${esc(c.registre)}</p>`;
+  }
+
   function rendu() {
-    if (!donnees) return;
+    if (!donnees && onglet === 'manque') return;
     const d = donnees;
     let corps = '';
     if (onglet === 'manque') {
@@ -118,8 +159,10 @@
         <span><i style="background:var(--verif-fond);border:1px solid var(--verif)"></i>À vérifier (aucune réservation ce mois-là ?)</span>
         <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span></div>
         ${d.biens.map(carteBien).join('')}`;
+    } else if (onglet === 'chiffres') {
+      corps = vueChiffres();
     } else {
-      corps = `<p class="bientot">${onglet === 'chiffres' ? 'Recettes, charges, crédit et reste en poche par bien : prochaine étape.' : 'Résultat LMNP, impôt prévu et marge avant impôt : prochaine étape.'}</p>`;
+      corps = '<p class="bientot">Impôt prévu à fin d\'année et marge avant impôt : prochaine étape.</p>';
     }
     app.innerHTML = entete() + corps;
     brancher();
