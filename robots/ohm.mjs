@@ -84,11 +84,19 @@ for (const c of comptes) {
   try {
     log('— connexion OHM');
     await page.goto(SITE + '/login', { waitUntil: 'networkidle' });
+    // bandeau des cookies (Axeptio) : on le ferme, sinon il bloque les clics
+    for (const t of [/continuer sans accepter/i, /tout refuser/i, /refuser/i, /accepter/i, /ok pour moi/i]) {
+      const b = page.getByRole('button', { name: t }).first();
+      if (await b.count() && await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); break; }
+    }
+    await page.evaluate(() => document.querySelectorAll('#axeptio_overlay, .axeptio_mount').forEach((e) => e.remove())).catch(() => {});
     await page.fill('#email', c.identifiant);
     await page.fill('#password', c.motdepasse);
-    await page.getByRole('button', { name: /je me connecte/i }).click();
+    await page.press('#password', 'Enter');
+    await page.waitForTimeout(1500);
+    if (/login/.test(page.url())) await page.getByRole('button', { name: /je me connecte/i }).click({ force: true }).catch(() => {});
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(4000);
     await trace(page, 'apres-connexion');
     if (/login/.test(page.url())) throw new Error('connexion refusée (e-mail ou mot de passe ?)');
 
