@@ -1,6 +1,7 @@
 // Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { destination, nomFichier } from '../api/_lmnp_mails.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
@@ -92,5 +93,20 @@ assert.equal(zero.fiscal.imposable, ch.fiscal.imposable);
 const beaucoup = projeter(ch, { tmi: 30, plus: { ...Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])), Arles: { recettes: 1835175 + 100000, charges: 0 } } });
 assert.equal(beaucoup.fiscal.imposable, 100000); // 1 000 € au-delà de la marge
 assert.equal(beaucoup.impot.total, 30000 + 18600);
+
+// ---------- Collecte des mails ----------
+const mail = (adr, sujet, recu = '2026-11-12T09:00:00Z') => ({ from: { emailAddress: { address: adr, name: '' } }, subject: sujet, receivedDateTime: recu });
+assert.equal(destination(mail('elg@pouletimmobilier.fr', 'Relevé de gérance octobre')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Le Havre');
+assert.equal(destination(mail('agence@immobaltard.com', 'CRG novembre'), 'compte 00435').bien, 'Montévrain F2 (Pinel, hors LMNP)');
+assert.equal(destination(mail('agence@immobaltard.com', 'CRG novembre'), 'compte 00433').bien, 'Montévrain');
+assert.equal(destination(mail('service-client@ohm-energie.com', 'Votre facture'), 'PDL 22487698879756').bien, 'Saint-Maurice');
+assert.equal(destination(mail('service-client@ohm-energie.com', 'Votre facture'), 'rien').dossier.endsWith('Justificatifs à classer'), true);
+assert.equal(destination(mail('contact@axa.fr', 'Votre avis d\'échéance'), 'contrat 10473214904').bien, 'Arles');
+assert.equal(destination(mail('contact@axa.fr', 'Votre attestation'), 'contrat auto 999'), null); // AXA perso : ignoré
+assert.equal(destination(mail('ami@gmail.com', 'Facture')), null);
+assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
+const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
+assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
+assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'ok'); // reconnu par « Ce qui manque »
 
 console.log('OK : règles LMNP');

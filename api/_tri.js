@@ -1,4 +1,5 @@
 import { regrouper as regrouperConv, resumer } from './_resume.js';
+import { rangerMailsLMNP } from './_lmnp_mails.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -589,7 +590,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   L.etat.rt = j.rt;
   const regles = await chargerRegles(L.etat.rt);
 
-  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag' + (nuit ? ',internetMessageHeaders' : '') + '&$orderby=receivedDateTime desc&$top=' + (nuit ? 250 : 100);
+  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag,hasAttachments,internetMessageId' + (nuit ? ',internetMessageHeaders' : '') + '&$orderby=receivedDateTime desc&$top=' + (nuit ? 250 : 100);
   const inbox = (await gget(j.at, `/me/mailFolders/inbox/messages?${sel}`)).value || [];
   const moves = [];
   const parDossier = {};
@@ -689,6 +690,18 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     } else gemini = 'indisponible (réessai au prochain passage)';
   }
 
+  // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
+  let lmnp = { ranges: [], aClasser: [], echecs: [] };
+  try {
+    const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
+    if (jf && jf.at) {
+      if (jf.rt) L.etat.rt = jf.rt;
+      const immoId = await dossierNom(j.at, IMMO).catch(() => null);
+      const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
+      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat);
+    }
+  } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); }
+
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
   try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); }
@@ -736,6 +749,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
+    lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
     `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
