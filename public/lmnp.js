@@ -296,6 +296,7 @@
     const c = doc.collecte || '';
     if (c === 'mail') return { auto: 'oui', texte: `Arrive par mail, rangé tout seul (${doc.ou})` };
     if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
+    if (c === 'pointage') return { auto: 'robot', texte: `Contrôlé chaque mois sur les relevés bancaires : ${doc.ou}` };
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
     return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }

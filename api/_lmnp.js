@@ -33,10 +33,19 @@ const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const ACTE = /\bacte\b|notari|attestation de (vente|propri)/i;
 const TABLEAU = /tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t/i;
 const DECOMPTE = /d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro/i;
-const UNIQUES = (banque) => [
+// Documents « à vie » (à garder tant qu'on a le bien, puis 6 ans après la vente) : base des amortissements, du prix de revient et de la plus-value
+const UNIQUES = (banque, { copro = true, gestion = null, tourisme = false } = {}) => [
   { id: 'acte', nom: "Acte d'achat (notaire)", freq: 'unique', mots: ACTE, collecte: 'toi', ou: 'notaire (une seule fois)' },
-  { id: 'tableau', nom: "Tableau d'amortissement du prêt", freq: 'unique', mots: TABLEAU, collecte: 'toi', ou: banque }
+  { id: 'offre', nom: 'Offre de prêt (contrat signé)', freq: 'unique', mots: /offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t/i, collecte: 'toi', ou: banque },
+  { id: 'tableau', nom: "Tableau d'amortissement du prêt", freq: 'unique', mots: TABLEAU, collecte: 'toi', ou: banque },
+  { id: 'origine', nom: "Factures ou devis des meubles et travaux d'origine", freq: 'unique', mots: /devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire/i, collecte: 'toi', ou: 'vendeur ou entreprises (base des amortissements)' },
+  { id: 'diag', nom: 'Diagnostics (DPE…)', freq: 'unique', mots: /\bdpe\b|diagnostic|\berp\b/i, collecte: 'toi', ou: 'notaire (annexe de l’acte) ou diagnostiqueur' },
+  ...(copro ? [{ id: 'reglement', nom: 'Règlement de copropriété', freq: 'unique', mots: /r[èe]glement de copro|[ée]tat descriptif de division/i, collecte: 'toi', ou: 'syndic ou notaire' }] : []),
+  ...(gestion ? [{ id: 'mandat', nom: gestion.nom, freq: 'unique', mots: gestion.mots || /mandat|contrat de (gestion|conciergerie)/i, collecte: 'toi', ou: gestion.ou }] : []),
+  ...(tourisme ? [{ id: 'tourisme', nom: 'Déclaration en mairie du meublé de tourisme (n° d’enregistrement)', freq: 'unique', mots: /meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage/i, collecte: 'toi', ou: 'mairie (téléservice)' }] : [])
 ];
+// Copropriété : PV de l'assemblée générale de l'année (décide les travaux, approuve les comptes)
+const PV_AG = (ou) => ({ id: 'pvag', nom: "PV d'assemblée générale de copropriété", freq: 'an', limite: 12, mots: /\bpv\b.{0,10}\bag\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale/i, collecte: 'mail', ou });
 export const BIENS = [
   {
     id: 'lehavre', nom: 'Le Havre', gestion: 'Agence Poulet (longue durée)',
@@ -48,9 +57,10 @@ export const BIENS = [
       { id: 'eau', nom: "Facture d'eau", freq: 'an', limite: 6, mots: /\beau\b/i, collecte: 'mail', ou: 'Le Havre Métropole' },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance propriétaire (PNO)', freq: 'an', limite: 6, mots: ASSU, collecte: 'toi', ou: 'LCL (Pacifica)' },
-      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
+      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
       { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Cabinet Poulet' },
-      ...UNIQUES('LCL')
+      PV_AG('YS Immobilier'),
+      ...UNIQUES('LCL', { gestion: { nom: 'Mandat de gestion Poulet', ou: 'Cabinet Poulet' } })
     ]
   },
   {
@@ -62,9 +72,11 @@ export const BIENS = [
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'Citya' },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 10, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er octobre)' },
-      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
+      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
       { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Immo Baltard' },
-      ...UNIQUES('LCL')
+      PV_AG('Citya'),
+      { id: 'programme', nom: 'Clé de répartition studio / F2 (document du programme)', freq: 'unique', mots: /programme|cl[ée] de r[ée]partition|modulable/i, collecte: 'toi', ou: 'promoteur ou notaire' },
+      ...UNIQUES('LCL', { gestion: { nom: 'Mandat de gestion Baltard', ou: 'Immo Baltard' } })
     ]
   },
   {
@@ -80,8 +92,10 @@ export const BIENS = [
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'robot:etcgestion', ou: 'ETC Gestion (exercice au 30/09)' },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance habitation', freq: 'an', limite: 3, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mars)' },
-      { id: 'pret', nom: 'Attestation intérêts prêt BRED', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'BRED' },
-      ...UNIQUES('BRED')
+      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt BRED', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'BRED' },
+      PV_AG('ETC Gestion'),
+      { id: 'conventions', nom: 'Conventions de location FCI et Chelsy Invest', freq: 'unique', mots: /convention|pr[êe]t [àa] usage/i, collecte: 'toi', ou: 'toi (2013 + avenants)' },
+      ...UNIQUES('BRED', { tourisme: true })
     ]
   },
   {
@@ -98,8 +112,8 @@ export const BIENS = [
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 5, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mai)' },
       { id: 'concierge', nom: 'Relevé annuel conciergerie', freq: 'an+1', limite: 1, mots: /conciergerie/i, collecte: 'mail', ou: 'Conciergerie arlésienne' },
-      { id: 'pret', nom: 'Attestation intérêts prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
-      ...UNIQUES('Crédit Agricole')
+      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
+      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de la Conciergerie arlésienne', ou: 'Céline' }, tourisme: true })
     ]
   },
   {
@@ -114,8 +128,9 @@ export const BIENS = [
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 4, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er avril)' },
-      { id: 'pret', nom: 'Attestation intérêts prêts Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
-      ...UNIQUES('Crédit Agricole')
+      { id: 'pret', nom: 'Attestation intérêts et assurance des prêts Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
+      PV_AG("L'ADB"),
+      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de gestion Cleerz', mots: /mandat|contrat.{0,20}(gestion|conciergerie|cleerz)|cleerz.{0,20}contrat/i, ou: 'Cleerz' }, tourisme: true })
     ]
   },
   {
@@ -123,7 +138,10 @@ export const BIENS = [
     dossiers: [`${LMNP}/116-Comptabilité & Fiscalité LMNP`],
     docs: [
       { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' }
+      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
+      { id: 'ar', nom: 'Accusé de dépôt de la liasse (impots.gouv)', freq: 'an-1', limite: 6, mots: /accus[ée].{0,15}(d[ée]p[ôo]t|r[ée]ception)|\bAR\b.{0,5}t[ée]l[ée]d[ée]claration/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
+      { id: 'amort', nom: 'Tableau des amortissements et des déficits reportés', freq: 'an-1', limite: 6, mots: /amortissements?|d[ée]ficits?|plaquette|liasse/i, collecte: 'mail', ou: 'Fideliance, puis calculé par l’outil' },
+      { id: 'siret', nom: 'Avis de situation SIRENE (n° SIRET de l’activité)', freq: 'unique', mots: /siret|siren|sirene|avis de situation|\bp0i\b|insee/i, collecte: 'toi', ou: 'avis-situation-sirene.insee.fr (gratuit)' }
     ]
   },
   {
@@ -356,9 +374,23 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     return { id: b.id, nom: b.nom, gestion: b.gestion, docs, compte, dossiersAbsents: absents };
   });
 
+  const [attendus, pointage] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; })]);
+  // Dépenses ponctuelles (achats, travaux, réparations, notes de frais) : contrôlées par le pointage des relevés, mois par mois
+  const banques = biens.find((b) => b.id === 'banques');
+  if (banques) {
+    const dernier = pointage && pointage.maj ? pointage.maj.slice(0, 7) : null; // relevés pointés jusqu'au mois précédent le pointage
+    const cs = TOUS.map((m) => {
+      const periode = `${an}-${p2(m)}`;
+      const n = pointage ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).length : 0;
+      if (!pointage || periode >= dernier) return { periode, libelle: MOIS_NOMS[m - 1], etat: 'a_venir' };
+      return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok' };
+    });
+    banques.docs.unshift({ id: 'depenses', nom: 'Justificatifs de toutes les dépenses (achats, travaux, frais)', freq: 'mois', collecte: 'pointage', source: 'toi', ou: 'factures, tickets ou notes de frais, à ranger dans le dossier du bien', activite: false, cases: cs });
+    banques.compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
+    for (const d of banques.docs) for (const c of d.cases) banques.compte[c.etat]++;
+  }
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
   for (const b of biens) for (const k of Object.keys(total)) total[k] += b.compte[k];
-  const [attendus, pointage] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; })]);
   const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage };
   cache = { cle, t: Date.now(), data };
   return data;
