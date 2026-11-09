@@ -9,8 +9,8 @@ import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre } from
 const SITE = 'https://espace-client.ohm-energie.com';
 // Repères d'un contrat (fiche « LMNP - Accès et contacts ») : n° client, n° de contrat, compteur (PDL), adresse
 const CONTRATS = [
-  { bien: 'Courbevoie', reperes: [/26030544680125/, /2603059932402/, /21470043410650/, /\bpaix\b/i, /courbevoie/i] },
-  { bien: 'Saint-Maurice', reperes: [/260217958786883/, /2602179868298/, /22487698879756/, /leclerc/i, /saint[- ]maurice/i] },
+  { bien: 'Courbevoie', cm: 'CM-26030544680125', reperes: [/26030544680125/, /2603059932402/, /21470043410650/, /\bpaix\b/i, /courbevoie/i] },
+  { bien: 'Saint-Maurice', cm: 'CM-260217958786883', reperes: [/260217958786883/, /2602179868298/, /22487698879756/, /leclerc/i, /saint[- ]maurice/i] },
   { bien: 'Arles', seul: true, reperes: [/\barles\b/i, /andr[ée] beno[iî]t/i] } // compte OHM à part
 ];
 const REF = /\bR\d{9}\b/;
@@ -111,7 +111,8 @@ for (const { c, contrat, choisir } of sessions) {
       if (await b.count() && await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); break; }
     }
     await page.evaluate(() => document.querySelectorAll('#axeptio_overlay, .axeptio_mount').forEach((e) => e.remove())).catch(() => {});
-    const identifiant = /@/.test(c.identifiant) ? String(c.identifiant).trim().toLowerCase() : String(c.identifiant).trim();
+    // compte à plusieurs contrats : on se connecte directement avec la référence client du contrat (même mot de passe), ce qui évite l'écran de choix
+    const identifiant = choisir && contrat.cm ? contrat.cm : /@/.test(c.identifiant) ? String(c.identifiant).trim().toLowerCase() : String(c.identifiant).trim();
     await page.click('#email'); await page.keyboard.type(identifiant, { delay: 25 });
     await page.click('#password'); await page.keyboard.type(c.motdepasse, { delay: 25 });
     await page.waitForTimeout(500);
