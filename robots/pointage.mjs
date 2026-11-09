@@ -64,9 +64,9 @@ const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Fournisseur reconnu dans le libellé bancaire → mots du justificatif rangé (même fournisseur, date proche)
 const FOURNISSEURS = [
-  [/sdc 26 blvd|l.?adb/, /appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie/i, 100],
-  [/sdc 144 mal leclerc|c0381/, /etc gestion|\bAF T\d/i, 100],
-  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 100],
+  [/sdc 26 blvd|l.?adb/, /appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie/i, 45],
+  [/sdc 144 mal leclerc|c0381/, /etc gestion|\bAF T\d/i, 45],
+  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 45],
   [/edf|electricite de france/, /\bedf\b/i, 70],
   [/ohm energie/, /\bohm\b/i, 70],
   [/canal\+|canal abonnement/, /canal/i, 45],
@@ -83,6 +83,7 @@ const FOURNISSEURS = [
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
 const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|\bCBV\b|\bARL\b/i],
   [/^bunq Arles/, /arles|\bARL\b/i], [/^bunq Courbevoie/, /courbevoie|\bCBV\b/i], [/^bunq LeHavre/, /havre/i], [/^bunq Montevrain/, /mont[ée]vrain/i]];
+const PAS_JUSTIF = /\bpv\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\bperso\b|devis|historique/i;
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
 const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
 
@@ -108,7 +109,12 @@ export function pointer(ops, justifs, decisions = {}) {
     if (parRef) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef }); continue; }
     const f = FOURNISSEURS.find(([re]) => re.test(lib));
     const bienRe = (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
-    const proche = f && justifs.find((j) => f[1].test(j) && bienRe.test(j) && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
+    // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
+    // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
+    const tri = /\bappel (\d)\b/.exec(lib);
+    const proche = f && justifs.find((j) => (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && !/\d,\d{2}\s*(€|EUR)/i.test(j)
+      && !j.includes(`LMNP${Number(o.date.slice(2, 4)) - 1}/`) && !new RegExp(`(janv?|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c)[a-z]*${Number(o.date.slice(2, 4)) - 1}\\b`, 'i').test(j)
+      && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
     if (proche) { resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
     resultat.push({ ...o, cle, statut: 'à justifier', fournisseur: f ? 'connu' : null });
   }
