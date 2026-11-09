@@ -39,7 +39,7 @@ export const REGLES = [
   { de: /orange\.(fr|com)/i, type: 'Box Orange', bien: (t) => (/9078470130/.test(t) ? 'Courbevoie' : null), sinonIgnorer: true, sujet: /facture/i }
 ];
 
-const BIEN_DOSSIER = { 'Le Havre': 'Le Havre', 'Montévrain': 'Montévrain', 'Saint-Maurice': 'Saint-Maurice', 'Arles': 'Arles', 'Courbevoie': 'Courbevoie' };
+const BIEN_DOSSIER = { 'Le Havre': 'Le Havre', 'Montévrain': 'Montévrain', 'Saint-Maurice': 'Saint-Maurice', 'Arles': 'Arles', 'Courbevoie': 'Courbevoie', 'Commun': 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
 const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip)$/i.test(pj.nom || '');
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));

@@ -66,8 +66,7 @@
       app.querySelectorAll('input[data-bien]').forEach((i) => { (saisies[i.dataset.bien] = saisies[i.dataset.bien] || {})[i.dataset.k] = i.value.replace(/\s/g, '').replace(',', '.'); });
       chargerImpot();
     };
-    const ok = document.getElementById('coffre-ok');
-    if (ok) ok.onclick = enregistrerCoffre;
+    app.querySelectorAll('[data-enregistrer]').forEach((b) => { b.onclick = () => enregistrerCoffre(b.dataset.enregistrer); });
     const rz = document.getElementById('raz');
     if (rz) rz.onclick = () => { for (const k of Object.keys(saisies)) delete saisies[k]; chargerImpot(); };
   }
@@ -212,7 +211,17 @@
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 
-  const OHM_DEFAUT = [{ bien: 'Tous', identifiant: '' }, { bien: 'Arles', identifiant: '' }]; // un seul compte OHM (e-mail) qui donne accès aux contrats de Courbevoie et Saint-Maurice
+  // Sites des robots : une section par site, une ligne par compte (bien « Tous » = un compte pour plusieurs biens)
+  const SITES_ROBOTS = [
+    { id: 'ohm', nom: 'OHM Énergie', quoi: "factures d'électricité", lignes: [{ bien: 'Tous', libelle: 'Compte Courbevoie + Saint-Maurice', aide: 'ton e-mail' }, { bien: 'Arles', libelle: 'Compte Arles', aide: 'ton e-mail' }] },
+    { id: 'orange', nom: 'Orange', quoi: 'factures de la box de Courbevoie', lignes: [{ bien: 'Courbevoie', libelle: 'Courbevoie', aide: 'e-mail ou n° de mobile' }] },
+    { id: 'redsfr', nom: 'RED by SFR', quoi: "factures de la box d'Arles", lignes: [{ bien: 'Arles', libelle: 'Arles', aide: 'e-mail ou identifiant' }] },
+    { id: 'cleerz', nom: 'Cleerz', quoi: 'rapports de gestion et factures de Courbevoie', lignes: [{ bien: 'Courbevoie', libelle: 'Courbevoie', aide: 'e-mail' }] },
+    { id: 'airbnb', nom: 'Airbnb', quoi: 'relevés des versements et frais de service', lignes: [{ bien: 'Tous', libelle: 'Ton compte hôte', aide: 'e-mail' }] },
+    { id: 'abritel', nom: 'Abritel', quoi: 'relevés des paiements et commissions', lignes: [{ bien: 'Tous', libelle: 'Ton compte propriétaire', aide: 'e-mail' }] },
+    { id: 'etcgestion', nom: 'ETC Gestion', quoi: 'appels de fonds du syndic de Saint-Maurice', lignes: [{ bien: 'Saint-Maurice', libelle: 'Saint-Maurice', aide: 'identifiant (ETCPUCSF)', defaut: 'ETCPUCSF' }] },
+    { id: 'axa', nom: 'AXA', quoi: "avis d'échéance des assurances (4 biens)", lignes: [{ bien: 'Tous', libelle: 'Ton espace client AXA', aide: 'e-mail' }] }
+  ];
   async function chargerCoffre() {
     coffre = { charge: true }; rendu();
     try {
@@ -222,31 +231,36 @@
     } catch (e) { coffre = { erreur: e.message }; }
     if (onglet === 'acces') rendu();
   }
-  async function enregistrerCoffre() {
-    const comptes = [...app.querySelectorAll('tr[data-bien]')].map((tr) => ({ bien: tr.dataset.bien, identifiant: tr.querySelector('[data-k=id]').value.trim(), motdepasse: tr.querySelector('[data-k=mdp]').value }));
-    const msg = document.getElementById('coffre-msg');
-    msg.textContent = 'Enregistrement…';
-    const r = await fetch('/api/lmnp-coffre', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ site: 'ohm', comptes }) });
+  async function enregistrerCoffre(site) {
+    const sec = app.querySelector(`section[data-site="${site}"]`);
+    const comptes = [...sec.querySelectorAll('tr[data-bien]')].map((tr) => ({ bien: tr.dataset.bien, identifiant: tr.querySelector('[data-k=id]').value.trim(), motdepasse: tr.querySelector('[data-k=mdp]').value }));
+    const msg = sec.querySelector('.coffre-msg');
+    msg.textContent = 'Enregistrement…'; msg.className = 'coffre-msg';
+    const r = await fetch('/api/lmnp-coffre', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ site, comptes }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.erreur) { msg.textContent = d.erreur || d.message || 'Erreur'; msg.className = 'erreur'; return; }
+    if (!r.ok || d.erreur) { msg.textContent = d.erreur || d.message || 'Erreur'; msg.className = 'coffre-msg erreur'; return; }
     chargerCoffre();
   }
   function vueAcces() {
     const c = coffre;
     if (!c || c.charge) return '<p class="charge">Chargement…</p>';
     if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
-    const ohm = (c.sites || []).find((x) => x.id === 'ohm') || { comptes: [] };
-    const lignes = OHM_DEFAUT.map((d) => {
-      const s = ohm.comptes.find((x) => x.bien === d.bien);
-      return `<tr data-bien="${esc(d.bien)}"><td class="doc">${d.bien === 'Tous' ? 'Compte Courbevoie + Saint-Maurice' : 'Compte ' + esc(d.bien)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
-        <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : 'ton e-mail OHM'}" value="${esc(s ? '' : d.identifiant)}"></td>
-        <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
+    const enregistres = SITES_ROBOTS.filter((x) => ((c.sites || []).find((y) => y.id === x.id) || { comptes: [] }).comptes.length).length;
+    const sections = SITES_ROBOTS.map((site) => {
+      const sauve = ((c.sites || []).find((x) => x.id === site.id) || { comptes: [] }).comptes;
+      const lignes = site.lignes.map((d) => {
+        const s = sauve.find((x) => x.bien === d.bien);
+        return `<tr data-bien="${esc(d.bien)}"><td class="doc">${esc(d.libelle)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
+          <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : esc(d.aide)}" value="${esc(s ? '' : d.defaut || '')}"></td>
+          <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
+      }).join('');
+      return `<section class="bloc" data-site="${site.id}"><h2>${esc(site.nom)} ${sauve.length ? '<span class="pastille ok">enregistré</span>' : '<span class="pastille">à remplir</span>'}</h2>
+        <p class="sous">Le robot récupère les ${esc(site.quoi)}.</p>
+        <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <div class="boutons-l"><button class="btn plein" data-enregistrer="${site.id}">Enregistrer</button><span class="coffre-msg"></span></div></section>`;
     }).join('');
-    return `<section class="bloc"><h2>OHM Énergie</h2>
-      <p class="sous">Le robot se connecte le 8 de chaque mois, passe sur chaque contrat et range seul les factures d'électricité. Ton mot de passe est chiffré et ne s'affiche plus jamais ici.</p>
-      <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>E-mail</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
-      <div class="boutons-l"><button class="btn plein" id="coffre-ok">Enregistrer</button><span id="coffre-msg">${ohm.comptes.length ? `${ohm.comptes.length} compte(s) enregistré(s).` : ''}</span></div></section>
-      <p class="sous">Bientôt ici : Orange, RED by SFR, Cleerz.</p>`;
+    return `<section class="bloc"><h2>Accès des robots</h2><p class="phrase">${enregistres} site(s) sur ${SITES_ROBOTS.length} enregistré(s). Les robots passent le 8 de chaque mois et rangent seuls les documents dans le bon dossier. Tes mots de passe sont chiffrés et ne s'affichent plus jamais ici.</p>
+      <p class="sous">Pas de robot pour Booking ni pour les banques BRED, LCL et Crédit Agricole : un code par SMS est demandé à chaque connexion. bunq passera par son accès officiel.</p></section>${sections}`;
   }
 
   function rendu() {

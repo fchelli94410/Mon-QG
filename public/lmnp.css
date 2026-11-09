@@ -114,3 +114,5 @@ table.saisie input { width: 110px; text-align: right; padding: 7px 8px; border: 
 
 table.acces input { width: 100%; max-width: 260px; text-align: left; }
 table.acces td { text-align: left; }
+.pastille { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--venir-fond); color: var(--doux); vertical-align: 3px; margin-left: 6px; }
+.pastille.ok { background: var(--ok-fond); color: var(--ok); }

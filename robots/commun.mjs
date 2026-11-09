@@ -31,9 +31,13 @@ export async function trace(page, nom) {
 }
 export const log = (...a) => { console.log(...a); fs.appendFileSync(`${TRACES}/journal.txt`, a.join(' ') + '\n'); };
 // « 21/08/2026 » ou « 2026-08-21 » → « 2026-08 »
+const MOIS = ['janv', 'f[ée]v', 'mars', 'avr', 'mai', 'juin', 'juil', 'ao[ûu]', 'sept', 'oct', 'nov', 'd[ée]c'];
 export function moisDe(texte) {
-  let m = /(\d{2})\/(\d{2})\/(20\d\d)/.exec(texte || ''); if (m) return `${m[3]}-${m[2]}`;
-  m = /(20\d\d)-(\d{2})-\d{2}/.exec(texte || ''); if (m) return `${m[1]}-${m[2]}`;
+  const t = String(texte || '');
+  let m = /(\d{2})\/(\d{2})\/(20\d\d)/.exec(t); if (m) return `${m[3]}-${m[2]}`;
+  m = /(20\d\d)-(\d{2})(-\d{2})?/.exec(t); if (m) return `${m[1]}-${m[2]}`;
+  for (let i = 0; i < 12; i++) { const r = new RegExp(MOIS[i] + '[a-zéû.]*\\s+(20\\d\\d)', 'i').exec(t); if (r) return `${r[1]}-${String(i + 1).padStart(2, '0')}`; }
+  m = /\b(0[1-9]|1[0-2])[-_/](20\d\d)\b/.exec(t); if (m) return `${m[2]}-${m[1]}`;
   return null;
 }
 export async function comptesDuCoffre(site) {

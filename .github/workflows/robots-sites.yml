@@ -1,0 +1,25 @@
+# Robots des sites LMNP (Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA) : documents rangés dans OneDrive via Mon QG.
+# Le 8 de chaque mois, ou à la demande. Un site sans accès enregistré dans l'appli LMNP est sauté.
+name: Robots des sites LMNP
+on:
+  schedule:
+    - cron: '41 6 8 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: robots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Récupérer les documents
+        run: node sites.mjs
