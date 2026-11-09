@@ -116,3 +116,6 @@ table.acces input { width: 100%; max-width: 260px; text-align: left; }
 table.acces td { text-align: left; }
 .pastille { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--venir-fond); color: var(--doux); vertical-align: 3px; margin-left: 6px; }
 .pastille.ok { background: var(--ok-fond); color: var(--ok); }
+.pastille.robot { background: #E6EEFB; color: #1D4FA8; } .pastille.toi { background: var(--verif-fond); color: var(--verif); }
+table.docs th.txt, table.docs td.txt { text-align: left; } table.docs td.txt .pastille { margin: 0 6px 0 0; vertical-align: 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pastille.robot { background: #1B2A44; color: #93B4F5; } }

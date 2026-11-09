@@ -51,6 +51,7 @@
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
+      <button data-o="documents" class="${onglet === 'documents' ? 'actif' : ''}">Documents</button>
       <button data-o="acces" class="${onglet === 'acces' ? 'actif' : ''}">Accès des robots</button></nav>`;
   }
 
@@ -77,7 +78,7 @@
     for (const b of d.biens) for (const doc of b.docs) {
       const manque = doc.cases.filter((c) => c.etat === 'manque');
       if (!manque.length) continue;
-      const ou = doc.source === 'site' ? `Sur le site : ${doc.ou}` : doc.source === 'mail' ? 'Arrive normalement par mail' : 'À fournir par toi';
+      const ou = collecte(doc).texte;
       lignes.push({ bien: b.nom, doc: doc.nom, ou, quand: manque.map((c) => c.libelle).join(', '), n: manque.length });
     }
     if (!lignes.length) return '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
@@ -104,7 +105,7 @@
     } else {
       cellules = caseHtml(doc.cases[0], 12);
     }
-    const ou = doc.source === 'site' ? doc.ou : doc.source === 'mail' ? 'par mail' : 'par toi';
+    const ou = collecte(doc).texte;
     return `<tr><td class="doc">${esc(doc.nom)}<small>${esc(ou)}</small></td>${cellules}</tr>`;
   }
 
@@ -263,6 +264,31 @@
       <p class="sous">Pas de robot pour Booking ni pour les banques BRED, LCL et Crédit Agricole : un code par SMS est demandé à chaque connexion. bunq passera par son accès officiel.</p></section>${sections}`;
   }
 
+  const NOMS_SITES = { ohm: 'OHM Énergie', orange: 'Orange', redsfr: 'RED by SFR', cleerz: 'Cleerz', airbnb: 'Airbnb', abritel: 'Abritel', etcgestion: 'ETC Gestion', axa: 'AXA' };
+  function collecte(doc) {
+    const c = doc.collecte || '';
+    if (c === 'mail') return { auto: 'oui', texte: `Arrive par mail, rangé tout seul (${doc.ou})` };
+    if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
+    if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
+    return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
+  }
+  const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", unique: 'Une fois' };
+  function vueDocuments() {
+    const d = donnees;
+    if (!d) return '<p class="charge">Lecture de OneDrive…</p>';
+    let nAuto = 0, nRobot = 0, nToi = 0, nUne = 0;
+    const sections = d.biens.map((b) => {
+      const lignes = b.docs.map((doc) => {
+        const c = collecte(doc); if (c.auto === 'oui') nAuto++; else if (c.auto === 'robot') nRobot++; else if (doc.freq === 'unique') nUne++; else nToi++;
+        const att = doc.cases.filter((x) => x.etat !== 'a_venir'); const ok = att.filter((x) => x.etat === 'ok').length;
+        const badge = c.auto === 'oui' ? '<span class="pastille ok">automatique</span>' : c.auto === 'robot' ? '<span class="pastille robot">robot</span>' : '<span class="pastille toi">toi</span>';
+        return `<tr><td class="doc">${esc(doc.nom)}</td><td>${QUAND[doc.freq] || ''}</td><td class="txt">${badge} ${esc(c.texte)}</td><td>${att.length ? `${ok}/${att.length}` : '—'}</td></tr>`;
+      }).join('');
+      return `<section class="bloc"><h2>${esc(b.nom)}</h2><div class="defile"><table class="chiffres docs"><thead><tr><th class="doc">Document</th><th>Quand</th><th class="txt">Comment il arrive</th><th>Reçus ${d.an}</th></tr></thead><tbody>${lignes}</tbody></table></div></section>`;
+    }).join('');
+    return `<section class="bloc"><h2>Tous les documents de ton LMNP</h2><p class="phrase">${nAuto + nRobot + nToi + nUne} documents suivis : <b>${nAuto}</b> arrivent tout seuls par mail, <b>${nRobot}</b> par un robot (accès à saisir à la fin), <b>${nToi}</b> restent à télécharger par toi chaque mois ou chaque année (sites avec code SMS, impots.gouv), et <b>${nUne}</b> sont à fournir une seule fois (actes, baux, tableaux de prêt).</p></section>${sections}`;
+  }
+
   function rendu() {
     if (!donnees && onglet === 'manque') return;
     const d = donnees;
@@ -282,6 +308,8 @@
         ${d.biens.map(carteBien).join('')}`;
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();
+    } else if (onglet === 'documents') {
+      corps = vueDocuments();
     } else if (onglet === 'impot') {
       corps = vueImpot();
     } else {

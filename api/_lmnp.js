@@ -24,81 +24,114 @@ const EXCLU = /pas une facture|doublon|\bbon de livraison\b/i;
 // source : 'mail' (arrive dans Outlook), 'site' (à télécharger sur le site « ou »), 'toi' (fourni par Franck).
 // activite : true = n'existe que s'il y a eu des réservations ce mois-là (absence = « à vérifier », pas « manquant »).
 const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+// collecte : comment le document arrive dans OneDrive
+//   'mail' = rangé seul à l'arrivée du mail (robot du tri) ; 'robot:<site>' = robot du site (accès dans l'onglet « Accès des robots ») ;
+//   'api:bunq' = accès officiel bunq (à brancher) ; 'toi' = à télécharger par Franck (code SMS à chaque connexion), « ou » dit où
+const ACTE = /\bacte\b|notari|attestation de (vente|propri)/i;
+const TABLEAU = /tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t/i;
+const DECOMPTE = /d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro/i;
+const UNIQUES = (banque) => [
+  { id: 'acte', nom: "Acte d'achat (notaire)", freq: 'unique', mots: ACTE, collecte: 'toi', ou: 'notaire (une seule fois)' },
+  { id: 'tableau', nom: "Tableau d'amortissement du prêt", freq: 'unique', mots: TABLEAU, collecte: 'toi', ou: banque }
+];
 export const BIENS = [
   {
     id: 'lehavre', nom: 'Le Havre', gestion: 'Agence Poulet (longue durée)',
     dossiers: [`${LMNP}/111-Le Havre - Raspail`, (an) => `${COMPTA(an)}/Le Havre`],
     docs: [
-      { id: 'crg', nom: 'Relevé de gérance Poulet', freq: 'mois', mois: TOUS, jour: 10, mots: /poulet|g[ée]rance/i, source: 'mail' },
-      { id: 'copro', nom: 'Appel de fonds copropriété (YS)', freq: 'trimestre', mots: COPRO, source: 'mail' },
-      { id: 'eau', nom: "Facture d'eau", freq: 'an', limite: 6, mots: /\beau\b/i, source: 'mail' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, source: 'site', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance propriétaire (PNO)', freq: 'an', limite: 6, mots: ASSU, source: 'mail' },
-      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, source: 'site', ou: 'LCL' }
+      { id: 'crg', nom: 'Relevé de gérance Poulet', freq: 'mois', mois: TOUS, jour: 10, mots: /poulet|g[ée]rance/i, collecte: 'mail', ou: 'Cabinet Poulet' },
+      { id: 'copro', nom: 'Appel de fonds copropriété (YS)', freq: 'trimestre', mots: COPRO, collecte: 'mail', ou: 'YS Immobilier' },
+      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'YS Immobilier' },
+      { id: 'eau', nom: "Facture d'eau", freq: 'an', limite: 6, mots: /\beau\b/i, collecte: 'mail', ou: 'Le Havre Métropole' },
+      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
+      { id: 'assu', nom: 'Assurance propriétaire (PNO)', freq: 'an', limite: 6, mots: ASSU, collecte: 'toi', ou: 'LCL (Pacifica)' },
+      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
+      { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Cabinet Poulet' },
+      ...UNIQUES('LCL')
     ]
   },
   {
     id: 'montevrain', nom: 'Montévrain (studio)', gestion: 'Immo Baltard (longue durée)',
     dossiers: [`${LMNP}/114-Montévrain - Studio FM`, (an) => `${COMPTA(an)}/Montévrain`],
     docs: [
-      { id: 'crg', nom: 'Compte rendu de gérance Baltard', freq: 'mois', mois: TOUS, jour: 20, mots: /baltard|\bcrg\b/i, source: 'mail' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /matera|citya|syndic|appel de fonds|copro/i, source: 'mail' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, source: 'site', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 6, mots: ASSU, source: 'mail' },
-      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, source: 'site', ou: 'LCL' }
+      { id: 'crg', nom: 'Compte rendu de gérance Baltard', freq: 'mois', mois: TOUS, jour: 20, mots: /baltard|\bcrg\b/i, collecte: 'mail', ou: 'Immo Baltard' },
+      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /matera|citya|syndic|appel de fonds|copro/i, collecte: 'mail', ou: 'Citya' },
+      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'Citya' },
+      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
+      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 10, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er octobre)' },
+      { id: 'pret', nom: 'Attestation intérêts prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
+      { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Immo Baltard' },
+      ...UNIQUES('LCL')
     ]
   },
   {
     id: 'saintmaurice', nom: 'Saint-Maurice', gestion: 'Toi (courte durée)',
     dossiers: [`${LMNP}/113-Saint-Maurice - Résidence principale`, (an) => `${COMPTA(an)}/Saint-Maurice`],
     docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, source: 'site', ou: 'Booking (extranet)', activite: true },
-      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: TOUS, jour: 15, mots: ELEC, source: 'site', ou: 'EDF puis OHM Énergie' },
-      { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, source: 'site', ou: 'Free' },
-      { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, source: 'mail' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, source: 'site', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance habitation', freq: 'an', limite: 6, mots: ASSU, source: 'mail' },
-      { id: 'pret', nom: 'Attestation intérêts prêt BRED', freq: 'an+1', limite: 2, mots: PRET, source: 'site', ou: 'BRED' }
+      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
+      { id: 'airbnb', nom: 'Relevé Airbnb', freq: 'mois', mois: TOUS, jour: 10, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb', activite: true },
+      { id: 'abritel', nom: 'Relevé Abritel', freq: 'mois', mois: TOUS, jour: 10, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel', activite: true },
+      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: TOUS, jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie' },
+      { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août)' },
+      { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, collecte: 'robot:etcgestion', ou: 'ETC Gestion (Orchestra)' },
+      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'robot:etcgestion', ou: 'ETC Gestion (exercice au 30/09)' },
+      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
+      { id: 'assu', nom: 'Assurance habitation', freq: 'an', limite: 3, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mars)' },
+      { id: 'pret', nom: 'Attestation intérêts prêt BRED', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'BRED' },
+      ...UNIQUES('BRED')
     ]
   },
   {
     id: 'arles', nom: 'Arles', gestion: 'Conciergerie arlésienne (courte durée)',
     dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`],
     docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, source: 'site', ou: 'Booking (extranet)', activite: true },
+      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
+      { id: 'airbnb', nom: 'Relevé Airbnb', freq: 'mois', mois: TOUS, jour: 10, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb', activite: true },
+      { id: 'abritel', nom: 'Relevé Abritel', freq: 'mois', mois: TOUS, jour: 10, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel', activite: true },
       // EDF facturait tous les 2 mois jusqu'en juillet, puis OHM chaque mois
-      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: [1, 3, 5, 7, 8, 9, 10, 11, 12], jour: 20, mots: ELEC, source: 'site', ou: 'EDF puis OHM Énergie' },
-      { id: 'box', nom: 'Box internet RED by SFR', freq: 'mois', mois: TOUS, jour: 20, mots: /red by sfr|\bsfr\b/i, source: 'site', ou: 'RED by SFR' },
-      { id: 'eau', nom: "Facture d'eau (ACCM)", freq: 'an', limite: 6, mots: /\baccm\b|\beau\b/i, source: 'mail' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, source: 'site', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 6, mots: ASSU, source: 'mail' },
-      { id: 'concierge', nom: 'Relevé annuel conciergerie', freq: 'an+1', limite: 1, mots: /conciergerie/i, source: 'mail' },
-      { id: 'pret', nom: 'Attestation intérêts prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, source: 'site', ou: 'Crédit Agricole' }
+      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: [1, 3, 5, 7, 8, 9, 10, 11, 12], jour: 20, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie' },
+      { id: 'box', nom: 'Box internet RED by SFR', freq: 'mois', mois: TOUS, jour: 20, mots: /red by sfr|\bsfr\b/i, collecte: 'robot:redsfr', ou: 'RED by SFR' },
+      { id: 'eau', nom: "Facture d'eau (ACCM)", freq: 'an', limite: 6, mots: /\baccm\b|\beau\b/i, collecte: 'mail', ou: 'ACCM' },
+      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
+      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 5, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mai)' },
+      { id: 'concierge', nom: 'Relevé annuel conciergerie', freq: 'an+1', limite: 1, mots: /conciergerie/i, collecte: 'mail', ou: 'Conciergerie arlésienne' },
+      { id: 'pret', nom: 'Attestation intérêts prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
+      ...UNIQUES('Crédit Agricole')
     ]
   },
   {
     id: 'courbevoie', nom: 'Courbevoie', gestion: 'Cleerz (courte durée)',
     dossiers: [`${LMNP}/112-Courbevoie`, (an) => `${COMPTA(an)}/Courbevoie`],
     docs: [
-      { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /rapport.*cleerz|cleerz.*rapport/i, source: 'site', ou: 'Cleerz' },
-      { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, source: 'site', ou: 'Cleerz' },
-      { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 15, mots: ELEC, source: 'site', ou: 'OHM Énergie' },
-      { id: 'box', nom: 'Box internet Orange', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b/i, source: 'site', ou: 'Orange' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|copro|\bAF T\d/i, source: 'site', ou: 'espace syndic Estale' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, source: 'site', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 4, mots: ASSU, source: 'mail' },
-      { id: 'pret', nom: 'Attestation intérêts prêts Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, source: 'site', ou: 'Crédit Agricole' }
+      { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /rapport.*cleerz|cleerz.*rapport/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
+      { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
+      { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie' },
+      { id: 'box', nom: 'Box internet Orange', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b/i, collecte: 'robot:orange', ou: 'Orange' },
+      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
+      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
+      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
+      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 4, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er avril)' },
+      { id: 'pret', nom: 'Attestation intérêts prêts Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
+      ...UNIQUES('Crédit Agricole')
+    ]
+  },
+  {
+    id: 'fiscal', nom: 'Impôts et comptable (tous les biens)', gestion: 'Déclarations de l\'activité LMNP',
+    dossiers: [`${LMNP}/116-Comptabilité & Fiscalité LMNP`],
+    docs: [
+      { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
+      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' }
     ]
   },
   {
     id: 'banques', nom: 'Relevés bancaires', gestion: 'Un relevé par mois et par banque',
     dossiers: [],
     docs: [
-      { id: 'bred', nom: 'BRED (Saint-Maurice)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/BRED`, source: 'site', ou: 'BRED' },
-      { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/LCL`, source: 'site', ou: 'LCL' },
-      { id: 'ca', nom: 'Crédit Agricole (Arles, Courbevoie)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Crédit Agricole`, source: 'site', ou: 'Crédit Agricole' },
-      { id: 'sg', nom: 'Société Générale (recettes)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Société Générale`, source: 'site', ou: 'Société Générale' },
-      { id: 'bunq', nom: 'bunq (sous-comptes par bien)', freq: 'mois', mois: [7, 8, 9, 10, 11, 12], jour: 5, mots: /./, dossier: `${BANQUES}/bunq`, source: 'site', ou: 'bunq' }
+      { id: 'bred', nom: 'BRED (Saint-Maurice)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/BRED`, collecte: 'toi', ou: 'BRED (code SMS)' },
+      { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/LCL`, collecte: 'toi', ou: 'LCL (code SMS)' },
+      { id: 'ca', nom: 'Crédit Agricole (Arles, Courbevoie)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Crédit Agricole`, collecte: 'toi', ou: 'Crédit Agricole (code SMS)' },
+      { id: 'sg', nom: 'Société Générale (recettes)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Société Générale`, collecte: 'toi', ou: 'Société Générale (code SMS)' },
+      { id: 'bunq', nom: 'bunq (sous-comptes par bien)', freq: 'mois', mois: [7, 8, 9, 10, 11, 12], jour: 5, mots: /./, dossier: `${BANQUES}/bunq`, collecte: 'api:bunq', ou: 'bunq (accès officiel)' }
     ]
   }
 ];
@@ -182,6 +215,10 @@ export function cases(doc, fichiers, an, auj) {
     const t = bons.filter((f) => f.d.an === an);
     return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
   }
+  if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
+    const t = fichiers.filter((f) => doc.mots.test(f.nom) && !EXCLU.test(f.nom));
+    return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
+  }
   if (doc.freq === 'an+1') {
     const t = bons.filter((f) => f.d.an === an + 1 && (f.d.mois || 1) <= 6);
     return [{ periode: String(an), libelle: `reçu en ${an + 1}`, ...etat(t, finMois(an + 1, doc.limite || 3)) }];
@@ -218,7 +255,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     const docs = b.docs.map((doc) => {
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []) : fichiersBien;
       const cs = cases(doc, src, an, auj);
-      return { id: doc.id, nom: doc.nom, freq: doc.freq, source: doc.source, ou: doc.ou || '', activite: !!doc.activite, cases: cs };
+      return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, cases: cs };
     });
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
