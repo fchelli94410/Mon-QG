@@ -212,7 +212,7 @@
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 
-  const OHM_DEFAUT = [{ bien: 'Courbevoie', identifiant: 'CM-26030544680125' }, { bien: 'Saint-Maurice', identifiant: 'CM-260217958786883' }, { bien: 'Arles', identifiant: '' }];
+  const OHM_DEFAUT = [{ bien: 'Tous', identifiant: '' }, { bien: 'Arles', identifiant: '' }]; // un seul compte OHM (e-mail) qui donne accès aux contrats de Courbevoie et Saint-Maurice
   async function chargerCoffre() {
     coffre = { charge: true }; rendu();
     try {
@@ -238,13 +238,13 @@
     const ohm = (c.sites || []).find((x) => x.id === 'ohm') || { comptes: [] };
     const lignes = OHM_DEFAUT.map((d) => {
       const s = ohm.comptes.find((x) => x.bien === d.bien);
-      return `<tr data-bien="${esc(d.bien)}"><td class="doc">${esc(d.bien)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
-        <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : 'Identifiant'}" value="${esc(s ? '' : d.identifiant)}"></td>
+      return `<tr data-bien="${esc(d.bien)}"><td class="doc">${d.bien === 'Tous' ? 'Compte Courbevoie + Saint-Maurice' : 'Compte ' + esc(d.bien)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
+        <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : 'ton e-mail OHM'}" value="${esc(s ? '' : d.identifiant)}"></td>
         <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
     }).join('');
     return `<section class="bloc"><h2>OHM Énergie</h2>
-      <p class="sous">Le robot se connecte le 8 de chaque mois et range seul les factures d'électricité. Tes mots de passe sont chiffrés et ne s'affichent plus jamais ici. Laisse vide un bien sans compte OHM.</p>
-      <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>Identifiant (référence client ou e-mail)</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <p class="sous">Le robot se connecte le 8 de chaque mois, passe sur chaque contrat et range seul les factures d'électricité. Ton mot de passe est chiffré et ne s'affiche plus jamais ici.</p>
+      <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>E-mail</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
       <div class="boutons-l"><button class="btn plein" id="coffre-ok">Enregistrer</button><span id="coffre-msg">${ohm.comptes.length ? `${ohm.comptes.length} compte(s) enregistré(s).` : ''}</span></div></section>
       <p class="sous">Bientôt ici : Orange, RED by SFR, Cleerz.</p>`;
   }

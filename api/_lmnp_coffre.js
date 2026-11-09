@@ -8,7 +8,7 @@ const NOM = 'Coffre LMNP (robots)';
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const cle = () => crypto.createHash('sha256').update('mon-qg-coffre-lmnp-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '') + '|' + (process.env.APP_PASSWORD || '')).digest();
 export const SITES = { ohm: 'OHM Énergie' };
-const BIENS = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie'];
+const BIENS = ['Tous', 'Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie']; // « Tous » = un seul compte pour plusieurs biens
 
 function chiffre(obj) {
   const iv = crypto.randomBytes(12);
