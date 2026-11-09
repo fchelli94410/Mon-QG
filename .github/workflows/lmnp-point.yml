@@ -15,4 +15,5 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 90 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/lmnp?frais=1" > etat.json
           jq -r '.biens[] as $b | $b.docs[] as $d | ($d.cases | map(select(.etat=="manque" or .etat=="a_verifier")) | map(.libelle) | join(", ")) as $m | select($m != "") | "\($b.nom) | \($d.nom) | \($d.collecte) | \($d.ou) | \($m)"' etat.json
+          jq -r '.attendus[]? | "ATTENDU | \(.bien) | \(.titre) | \(.source)"' etat.json
           jq -c '.total' etat.json

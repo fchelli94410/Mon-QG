@@ -3,6 +3,9 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
+import { notion, config, toItem, withRetry } from './_lib.js';
+import { openRelances } from './_relances.js';
+
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
 const COMPTA = (an) => `${LMNP}/116-Comptabilité & Fiscalité LMNP/LMNP${String(an).slice(2)}`;
@@ -230,6 +233,34 @@ export function cases(doc, fichiers, an, auj) {
   return [];
 }
 
+// ---------- Documents attendus (09/11, décision de Franck) ----------
+// Tout document qu'on attend (tâche ou relance Mon QG ouverte qui parle d'un document) apparaît dans « Ce qui manque »
+// tant que la tâche n'est pas faite : l'outil ne dépend plus de la mémoire de Claude.
+const DOC_ATTENDU = /attestation|facture|relev[ée]|\bavis\b|appels? de (fonds|provisions)|contrat|justificatif|[ée]ch[ée]ancier|tableau d.amortissement|certificat|quittance|\bbail\b|documents?/i;
+const BIEN_DE = [['Le Havre', /havre|poulet/i], ['Montévrain', /mont[ée]vrain|baltard|citya|matera/i], ['Saint-Maurice', /saint[- ]?maurice|st[- ]maurice|leclerc/i],
+  ['Arles', /arles|allovoisins|conciergerie|ana[iï]s/i], ['Courbevoie', /courbevoie|cleerz|l.?adb|estale|\bpaix\b/i]];
+export function bienDe(texte) { for (const [b, re] of BIEN_DE) if (re.test(texte)) return b; return 'Tous les biens'; }
+export async function attendusMonQG() {
+  const sortie = [];
+  try {
+    const d = await withRetry(() => notion(`data_sources/${config().dataSource}/query`, 'POST', {
+      page_size: 100, filter: { and: [{ property: 'Domaine', select: { equals: 'Immobilier' } }, { property: 'Archivé', checkbox: { equals: false } }, { property: 'Type', select: { equals: 'Tâche' } }] }
+    }));
+    for (const t of (d.results || []).map(toItem)) {
+      const texte = `${t.title} ${t.detail || ''}`;
+      if (DOC_ATTENDU.test(texte) && !/suffren|othenys|nogent/i.test(texte)) sortie.push({ bien: bienDe(texte), titre: t.title, source: 'Tâche Mon QG', date: t.date ? String(t.date.start).slice(0, 10) : null, lien: t.url });
+    }
+  } catch (e) { sortie.push({ bien: 'Tous les biens', titre: 'Tâches Mon QG illisibles : ' + e.message, source: 'erreur' }); }
+  try {
+    for (const r of await openRelances()) {
+      const texte = `${r.dossier} ${r.contact || ''} ${r.projet || ''}`;
+      if ((r.projet === 'LMNP' || /lmnp|copro|syndic|loyer|appel de|fideliance/i.test(texte)) && DOC_ATTENDU.test(texte + ' ' + (r.notes || '')))
+        sortie.push({ bien: bienDe(texte), titre: r.dossier, source: `Relance (${r.contact || '?'})`, date: r.prochaine_relance, lien: r.lien });
+    }
+  } catch (e) { sortie.push({ bien: 'Tous les biens', titre: 'Relances Mon QG illisibles : ' + e.message, source: 'erreur' }); }
+  return sortie;
+}
+
 // ---------- Point complet ----------
 let cache = null; // { cle, t, data }
 export async function etatLMNP(at, { an, frais = false } = {}) {
@@ -268,7 +299,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
   for (const b of biens) for (const k of Object.keys(total)) total[k] += b.compte[k];
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens };
+  const attendus = await attendusMonQG();
+  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus };
   cache = { cle, t: Date.now(), data };
   return data;
 }

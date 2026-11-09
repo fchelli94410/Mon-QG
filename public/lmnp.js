@@ -81,9 +81,10 @@
       const ou = collecte(doc).texte;
       lignes.push({ bien: b.nom, doc: doc.nom, ou, quand: manque.map((c) => c.libelle).join(', '), n: manque.length });
     }
+    for (const a of (d.attendus || [])) lignes.push({ bien: a.bien, doc: a.titre, ou: a.source, quand: a.date ? 'relance ' + a.date.split('-').reverse().slice(0, 2).join('/') : 'attendu', lien: a.lien });
     if (!lignes.length) return '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
     return `<ul class="afaire">${lignes.map((l) => `<li><span class="bien">${esc(l.bien)}</span>
-      <span>${esc(l.doc)}<br><span class="ou">${esc(l.ou)}</span></span><span class="quand">${esc(l.quand)}</span></li>`).join('')}</ul>`;
+      <span>${l.lien ? `<a href="${esc(l.lien)}" target="_blank" rel="noopener">${esc(l.doc)}</a>` : esc(l.doc)}<br><span class="ou">${esc(l.ou)}</span></span><span class="quand">${esc(l.quand)}</span></li>`).join('')}</ul>`;
   }
 
   function caseHtml(c, span) {
