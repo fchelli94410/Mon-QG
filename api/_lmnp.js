@@ -120,7 +120,7 @@ export const BIENS = [
     dossiers: [`${LMNP}/116-Comptabilité & Fiscalité LMNP`],
     docs: [
       { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' }
+      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' }
     ]
   },
   {
@@ -216,8 +216,12 @@ export function cases(doc, fichiers, an, auj) {
     return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
-    const t = fichiers.filter((f) => doc.mots.test(f.nom) && !EXCLU.test(f.nom));
+    const t = fichiers.filter((f) => doc.mots.test(`${f.dossier || ''}/${f.nom}`) && !EXCLU.test(f.nom));
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
+  }
+  if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : nommé avec l'année de l'exercice, ou reçu en début d'année
+    const t = bons.filter((f) => f.d.an === an - 1 || (f.d.an === an && (f.d.mois || 1) <= 6));
+    return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
   }
   if (doc.freq === 'an+1') {
     const t = bons.filter((f) => f.d.an === an + 1 && (f.d.mois || 1) <= 6);

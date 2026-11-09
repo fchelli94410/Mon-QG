@@ -272,7 +272,7 @@
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
     return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }
-  const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", unique: 'Une fois' };
+  const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", 'an-1': "Chaque année (exercice précédent)", unique: 'Une fois' };
   function vueDocuments() {
     const d = donnees;
     if (!d) return '<p class="charge">Lecture de OneDrive…</p>';
