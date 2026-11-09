@@ -14,16 +14,16 @@ export function lireColonnes(texte, an) {
   for (const l of lignes) {
     const h = /\b(D[ÉEé]BIT|D[ée]bit)\b.*\b(CR[ÉEé]DIT|Cr[ée]dit)\b/.exec(l);
     if (h && !/A DEBITER|perçus|Total/i.test(l)) { colDeb = l.search(/D[ÉEé]BIT|D[ée]bit/) + 5; colCre = l.search(/CR[ÉEé]DIT|Cr[ée]dit/) + 6; continue; }
-    const m = /^\s*(\d{2})\.(\d{2})\s+(.*)$/.exec(l);
+    const m = /^\s*(\d{2})[./](\d{2})(?:\/(20\d\d))?\s+(?:\d{2}\/\d{2}\/20\d\d\s+)?(.*)$/.exec(l);
     if (m && colDeb > 0) {
       const nums = [...l.matchAll(NB)];
-      if (!nums.length || /SOLDE|Solde|Total des mouvements|Nouveau solde/.test(l)) { cur = null; continue; }
+      if (!nums.length || /SOLDE|Solde|Total des mouvements|Nouveau solde|TOTAUX/.test(l)) { cur = null; continue; }
       const dern = nums[nums.length - 1];
       const fin = dern.index + dern[0].length;
       const sens = Math.abs(fin - colDeb) <= Math.abs(fin - colCre) ? 'debit' : 'credit';
-      let libelle = l.slice(m.index + m[0].indexOf(m[3]), dern.index).replace(/\d{2}\.\d{2}(\.\d{2})?/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      let libelle = l.slice(m.index + m[0].lastIndexOf(m[4]), dern.index).replace(/\d{2}\.\d{2}(\.\d{2})?/g, ' ').replace(/\s{2,}/g, ' ').trim();
       const mois = Number(m[2]);
-      cur = { date: `${mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens };
+      cur = { date: `${m[3] || (mois > 10 && an.moisFin < 3 ? an.an - 1 : an.an)}-${m[2]}-${m[1]}`, libelle, montant: montant(dern[1]), sens };
       ops.push(cur);
       continue;
     }
@@ -45,6 +45,43 @@ export function lireBunq(texte) {
     if (!m) continue;
     const suite = (lignes[i + 1] || '').trim(), suite2 = (lignes[i + 2] || '').trim();
     ops.push({ date: m[1], libelle: `${m[2]} / ${suite} ${/^[a-z]/i.test(suite2) && !/^20\d\d/.test(suite2) ? suite2 : ''}`.replace(/\s{2,}/g, ' ').trim(), montant: montant(m[4]), sens: m[3] === '-' ? 'debit' : 'credit' });
+  }
+  return ops;
+}
+
+// Relevé N26 : « LIBELLÉ   jj.mm.aaaa   -12,34€ », catégorie sur la ligne suivante
+export function lireN26(texte) {
+  const ops = [];
+  const lignes = texte.split('\n');
+  for (let i = 0; i < lignes.length; i++) {
+    const m = /^(\S.*?)\s{2,}(\d{2})\.(\d{2})\.(20\d\d)\s+([+-])(\d{1,3}(?:[ .]\d{3})*,\d{2})€/.exec(lignes[i]);
+    if (!m) continue;
+    const cat = (lignes[i + 1] || '').trim();
+    ops.push({ date: `${m[4]}-${m[3]}-${m[2]}`, libelle: `${m[1].trim()} / ${cat}`, montant: montant(m[6]), sens: m[5] === '-' ? 'debit' : 'credit' });
+  }
+  return ops;
+}
+
+// Relevé Trade Republic : date « 08 janv. » (année sur une ligne voisine), colonnes ENTRÉE / SORTIE puis solde
+const MOIS_TR = { janv: 1, 'févr': 2, fevr: 2, mars: 3, avr: 4, mai: 5, juin: 6, juil: 7, 'août': 8, aout: 8, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 };
+export function lireTradeRepublic(texte) {
+  const ops = [];
+  const lignes = texte.split('\n');
+  let colE = -1, colS = -1;
+  for (let i = 0; i < lignes.length; i++) {
+    const l = lignes[i];
+    if (/ENTR[ÉE]E\s+SORTIE/.test(l)) { colE = l.search(/ENTR[ÉE]E/); colS = l.search(/SORTIE/); continue; }
+    const nums = [...l.matchAll(/(\d+(?:[ .]\d{3})*,\d{2}) €/g)];
+    if (colE < 0 || nums.length < 2) continue;
+    let d = null, an = null;
+    for (let k = i; k >= Math.max(0, i - 2) && !d; k--) d = /^(\d{2}) (janv|f[ée]vr|mars|avr|mai|juin|juil|ao[ûu]t|sept|oct|nov|d[ée]c)\./i.exec(lignes[k]);
+    for (let k = i; k <= Math.min(lignes.length - 1, i + 2) && !an; k++) an = /^(20\d\d)\b/.exec(lignes[k]);
+    if (!d || !an) continue;
+    const mt = nums[nums.length - 2];
+    const sens = Math.abs(mt.index - colE) < Math.abs(mt.index - colS) ? 'credit' : 'debit';
+    const mois = MOIS_TR[d[2].toLowerCase().normalize('NFC')] || MOIS_TR[norm(d[2])];
+    const libelle = l.slice(0, mt.index).replace(/^\s*\d{2} \S+\.?/, '').replace(/\s{2,}/g, ' ').trim();
+    ops.push({ date: `${an[1]}-${String(mois).padStart(2, '0')}-${d[1]}`, libelle, montant: montant(mt[1]), sens });
   }
   return ops;
 }
@@ -87,6 +124,9 @@ const PAS_JUSTIF = /\bpv\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] 
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
 const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
 
+// Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
+export const MIXTES = /^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)/;
+const PISTE_LMNP = /amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|booking|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing/i;
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
 export function pointer(ops, justifs, decisions = {}) {
   const parMontant = new Map();
@@ -100,7 +140,7 @@ export function pointer(ops, justifs, decisions = {}) {
     const cle = `${o.compte}|${o.date}|${euros(o.montant)}`;
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
-    const regle = SANS_FACTURE.find(([re]) => re.test(lib));
+    const regle = SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const cands = parMontant.get(o.montant) || [];
     if (cands.length) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands[0] }); continue; }

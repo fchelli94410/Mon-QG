@@ -290,11 +290,12 @@ async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chem
 export async function sourcesPointage(at, an) {
   an = Number(an);
   const releves = [];
-  for (const [dossier, compte] of COMPTES_POINTES) {
+  const sources = [...COMPTES_POINTES.map(([d, c]) => [`${BANQUES}/${d}`, c, null]), ['02 - Activités Professionnelles/21.FCI/215 - Banque', 'FCI', /compte courant/i]];
+  for (const [dossier, compte, filtre] of sources) {
     for (const a of [an, an + 1]) {
-      const r = await g(at, cheminApi(`${BANQUES}/${dossier}/${a}`) + ':/children?$top=999');
+      const r = await g(at, cheminApi(`${dossier}/${a}`) + ':/children?$top=999');
       for (const it of (r && r.value) || []) {
-        if (!it.file || !/\.pdf$/i.test(it.name)) continue;
+        if (!it.file || !/\.pdf$/i.test(it.name) || (filtre && !filtre.test(it.name))) continue;
         if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
         const sous = compte === 'bunq' ? (/bunq (\w+)/i.exec(it.name) || [])[1] : null;
         releves.push({ nom: it.name, compte: sous ? `bunq ${sous}` : compte, bunq: compte === 'bunq', url: it['@microsoft.graph.downloadUrl'] });

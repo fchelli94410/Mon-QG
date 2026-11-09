@@ -2,7 +2,7 @@
 // extrait le texte (pdftotext -layout), pointe chaque débit contre les justificatifs OneDrive, dépose le résultat.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { lireColonnes, lireBunq, pointer } from './pointage.mjs';
+import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -26,7 +26,7 @@ for (const rel of releves) {
   try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); continue; }
   if (process.env.DUMP && rel.compte === process.env.DUMP) { console.log('=== ' + rel.nom); console.log(texte.split('\n').slice(0, 90).join('\n')); }
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
-  const lues = rel.bunq ? lireBunq(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
+  const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
   ops.push(...lues.map((o) => ({ ...o, compte: rel.compte })));
 }
