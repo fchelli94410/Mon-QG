@@ -48,6 +48,10 @@
       "destination": "/api/home?op=lmnp"
     },
     {
+      "source": "/api/lmnp-coffre",
+      "destination": "/api/home?op=lmnp-coffre"
+    },
+    {
       "source": "/lmnp",
       "destination": "/lmnp.html"
     },

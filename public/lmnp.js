@@ -11,6 +11,7 @@
   let impot = null;
   let tmi = 30;
   const saisies = {};
+  let coffre = null;
   const eur = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
   async function charger(frais) {
@@ -49,12 +50,13 @@
       <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
-      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button></nav>`;
+      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
+      <button data-o="acces" class="${onglet === 'acces' ? 'actif' : ''}">Accès des robots</button></nav>`;
   }
 
   function brancher() {
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
     const a = document.getElementById('actu');
     if (a) a.onclick = () => (onglet === 'chiffres' ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
     const t = document.getElementById('tmi');
@@ -64,6 +66,8 @@
       app.querySelectorAll('input[data-bien]').forEach((i) => { (saisies[i.dataset.bien] = saisies[i.dataset.bien] || {})[i.dataset.k] = i.value.replace(/\s/g, '').replace(',', '.'); });
       chargerImpot();
     };
+    const ok = document.getElementById('coffre-ok');
+    if (ok) ok.onclick = enregistrerCoffre;
     const rz = document.getElementById('raz');
     if (rz) rz.onclick = () => { for (const k of Object.keys(saisies)) delete saisies[k]; chargerImpot(); };
   }
@@ -208,6 +212,43 @@
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 
+  const OHM_DEFAUT = [{ bien: 'Courbevoie', identifiant: 'CM-26030544680125' }, { bien: 'Saint-Maurice', identifiant: 'CM-260217958786883' }, { bien: 'Arles', identifiant: '' }];
+  async function chargerCoffre() {
+    coffre = { charge: true }; rendu();
+    try {
+      const r = await fetch('/api/lmnp-coffre', { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      coffre = await r.json();
+    } catch (e) { coffre = { erreur: e.message }; }
+    if (onglet === 'acces') rendu();
+  }
+  async function enregistrerCoffre() {
+    const comptes = [...app.querySelectorAll('tr[data-bien]')].map((tr) => ({ bien: tr.dataset.bien, identifiant: tr.querySelector('[data-k=id]').value.trim(), motdepasse: tr.querySelector('[data-k=mdp]').value }));
+    const msg = document.getElementById('coffre-msg');
+    msg.textContent = 'Enregistrement…';
+    const r = await fetch('/api/lmnp-coffre', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ site: 'ohm', comptes }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.erreur) { msg.textContent = d.erreur || d.message || 'Erreur'; msg.className = 'erreur'; return; }
+    chargerCoffre();
+  }
+  function vueAcces() {
+    const c = coffre;
+    if (!c || c.charge) return '<p class="charge">Chargement…</p>';
+    if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
+    const ohm = (c.sites || []).find((x) => x.id === 'ohm') || { comptes: [] };
+    const lignes = OHM_DEFAUT.map((d) => {
+      const s = ohm.comptes.find((x) => x.bien === d.bien);
+      return `<tr data-bien="${esc(d.bien)}"><td class="doc">${esc(d.bien)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
+        <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : 'Identifiant'}" value="${esc(s ? '' : d.identifiant)}"></td>
+        <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
+    }).join('');
+    return `<section class="bloc"><h2>OHM Énergie</h2>
+      <p class="sous">Le robot se connecte le 8 de chaque mois et range seul les factures d'électricité. Tes mots de passe sont chiffrés et ne s'affichent plus jamais ici. Laisse vide un bien sans compte OHM.</p>
+      <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>Identifiant (référence client ou e-mail)</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
+      <div class="boutons-l"><button class="btn plein" id="coffre-ok">Enregistrer</button><span id="coffre-msg">${ohm.comptes.length ? `${ohm.comptes.length} compte(s) enregistré(s).` : ''}</span></div></section>
+      <p class="sous">Bientôt ici : Orange, RED by SFR, Cleerz.</p>`;
+  }
+
   function rendu() {
     if (!donnees && onglet === 'manque') return;
     const d = donnees;
@@ -227,8 +268,10 @@
         ${d.biens.map(carteBien).join('')}`;
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();
-    } else {
+    } else if (onglet === 'impot') {
       corps = vueImpot();
+    } else {
+      corps = vueAcces();
     }
     app.innerHTML = entete() + corps;
     brancher();

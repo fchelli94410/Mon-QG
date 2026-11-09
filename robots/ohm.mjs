@@ -1,12 +1,13 @@
 // Robot OHM Énergie : se connecte à chaque espace client, télécharge les factures absentes de OneDrive et les dépose dans Mon QG.
-// Comptes : secret GitHub OHM_COMPTES = [{"bien":"Courbevoie","identifiant":"…","motdepasse":"…"}, …]
 // Premier passage = découverte : captures d'écran et adresses de l'API gardées dans les traces (artefact GitHub).
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { dejaRanges, deposer, trace, log, moisDe, TRACES } from './commun.mjs';
+import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre } from './commun.mjs';
 
-const comptes = JSON.parse(process.env.OHM_COMPTES || '[]');
-if (!comptes.length) { log('Aucun compte OHM (secret OHM_COMPTES vide).'); process.exit(1); }
+// Comptes : saisis par Franck dans l'appli LMNP (« Accès des robots »), ou secret GitHub OHM_COMPTES
+let comptes = JSON.parse(process.env.OHM_COMPTES || '[]');
+if (!comptes.length) comptes = await comptesDuCoffre('ohm');
+if (!comptes.length) { log('Aucun compte OHM : à saisir dans l\'appli LMNP, onglet « Accès des robots ».'); process.exit(1); }
 const AN = new Date().getFullYear();
 const REF = /\bR\d{9}\b/;
 let deposes = 0, deja = 0, erreurs = 0;

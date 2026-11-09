@@ -36,3 +36,8 @@ export function moisDe(texte) {
   m = /(20\d\d)-(\d{2})-\d{2}/.exec(texte || ''); if (m) return `${m[1]}-${m[2]}`;
   return null;
 }
+export async function comptesDuCoffre(site) {
+  const r = await fetch(`${QG}?op=lmnp-identifiants&site=${site}`, { headers: { Authorization: 'Bearer ' + await jeton() } });
+  if (!r.ok) throw new Error('Mon QG (accès) ' + r.status);
+  return (await r.json()).comptes || [];
+}

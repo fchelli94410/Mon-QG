@@ -111,3 +111,6 @@ table.saisie input { width: 110px; text-align: right; padding: 7px 8px; border: 
 .boutons-l { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; font-size: 14px; font-weight: 600; }
 .boutons-l select { margin-left: 6px; padding: 7px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); }
 .btn.plein { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+table.acces input { width: 100%; max-width: 260px; text-align: left; }
+table.acces td { text-align: left; }
