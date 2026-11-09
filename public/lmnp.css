@@ -1,0 +1,88 @@
+/* Outil LMNP — page séparée de Mon QG */
+:root {
+  --fond: #F3F3EF; --carte: #FFFFFF; --texte: #15171A; --doux: #5D6168; --trait: #E3E3DD;
+  --ok: #1F7A45; --ok-fond: #E3F3E8; --manque: #C2261D; --manque-fond: #FCE8E6;
+  --verif: #B45309; --verif-fond: #FDF0DC; --venir: #9AA0A6; --venir-fond: #F0F0EC; --accent: #14532D;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #111312; --carte: #1B1E1C; --texte: #ECEDEA; --doux: #A3A8A4; --trait: #2C302D;
+    --ok: #4ADE80; --ok-fond: #183324; --manque: #F87171; --manque-fond: #3A1D1B;
+    --verif: #FBBF24; --verif-fond: #3A2C12; --venir: #6B716D; --venir-fond: #232724; --accent: #4ADE80;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+#app { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+.charge { color: var(--doux); }
+
+/* En-tête */
+.entete { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.entete h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+.entete .an { display: flex; gap: 4px; background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 3px; }
+.entete .an button { border: 0; background: none; border-radius: 7px; padding: 5px 12px; font-weight: 700; color: var(--doux); }
+.entete .an button.actif { background: var(--accent); color: #fff; }
+.entete .droite { margin-left: auto; display: flex; align-items: center; gap: 12px; color: var(--doux); font-size: 14px; }
+.btn { border: 1px solid var(--trait); background: var(--carte); border-radius: 10px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
+.btn:disabled { opacity: .5; }
+
+/* Onglets */
+.onglets { display: flex; gap: 6px; border-bottom: 1px solid var(--trait); margin-bottom: 20px; overflow-x: auto; }
+.onglets button { border: 0; background: none; padding: 10px 14px; font-weight: 700; color: var(--doux); border-bottom: 3px solid transparent; white-space: nowrap; }
+.onglets button.actif { color: var(--texte); border-color: var(--accent); }
+.onglets small { font-weight: 600; font-size: 12px; margin-left: 6px; color: var(--venir); }
+
+/* Chiffres du haut */
+.resume { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.tuile { background: var(--carte); border-radius: 14px; padding: 14px 16px; border-left: 5px solid var(--c); }
+.tuile .nb { font-size: 30px; font-weight: 800; line-height: 1; color: var(--c); }
+.tuile .nom { margin-top: 6px; font-size: 14px; color: var(--doux); font-weight: 600; }
+@media (max-width: 640px) { .resume { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* À récupérer */
+.bloc { background: var(--carte); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+.bloc h2 { margin: 0 0 4px; font-size: 19px; }
+.bloc .sous { margin: 0 0 12px; color: var(--doux); font-size: 14px; }
+.afaire { list-style: none; margin: 0; padding: 0; }
+.afaire li { display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--trait); font-size: 15px; align-items: baseline; }
+.afaire li:first-child { border-top: 0; }
+.afaire .bien { font-weight: 700; }
+.afaire .quand { color: var(--manque); font-weight: 700; font-size: 14px; text-align: right; }
+.afaire .ou { color: var(--doux); font-size: 13px; }
+@media (max-width: 640px) { .afaire li { grid-template-columns: 1fr auto; } .afaire .bien { grid-column: 1 / -1; } }
+.vide { color: var(--ok); font-weight: 700; }
+
+/* Grille par bien */
+.bien-carte { background: var(--carte); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; }
+.bien-tete { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.bien-tete h3 { margin: 0; font-size: 19px; }
+.bien-tete .gestion { color: var(--doux); font-size: 14px; }
+.bien-tete .jauge { margin-left: auto; font-size: 14px; font-weight: 700; }
+.alerte { color: var(--manque); font-size: 13px; margin: 0 0 8px; }
+.defile { overflow-x: auto; }
+table.grille { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 760px; table-layout: fixed; }
+.grille th { font-size: 12px; font-weight: 700; color: var(--doux); text-align: center; padding-bottom: 2px; }
+.grille th.doc, .grille td.doc { width: 250px; text-align: left; }
+.grille td.doc { font-size: 14px; font-weight: 600; padding-right: 8px; }
+.grille td.doc small { display: block; font-weight: 500; color: var(--doux); font-size: 12px; }
+.c { height: 30px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 700; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c a { color: inherit; text-decoration: none; display: block; line-height: 30px; }
+.c span { line-height: 30px; }
+.c.ok { background: var(--ok-fond); color: var(--ok); }
+.c.ok a:hover { text-decoration: underline; }
+.c.manque { background: var(--manque-fond); color: var(--manque); }
+.c.a_verifier { background: var(--verif-fond); color: var(--verif); }
+.c.a_venir { background: var(--venir-fond); color: var(--venir); }
+.c.rien { background: transparent; }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--doux); margin: 4px 0 18px; }
+.legende i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 6px; }
+
+/* Connexion */
+.connexion { max-width: 360px; margin: 12vh auto 0; background: var(--carte); border-radius: 16px; padding: 24px; }
+.connexion h1 { margin: 0 0 14px; font-size: 24px; }
+.connexion input { width: 100%; padding: 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); margin-bottom: 12px; }
+.connexion .btn { width: 100%; background: var(--accent); color: #fff; border: 0; padding: 12px; }
+.erreur { color: var(--manque); font-size: 14px; }
+.bientot { color: var(--doux); padding: 30px 0; }

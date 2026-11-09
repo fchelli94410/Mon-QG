@@ -3,11 +3,12 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout, jetonServeur } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
+import { etatLMNP } from './_lmnp.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -164,6 +165,19 @@ export default async function handler(req, res) {
     if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
     res.statusCode = 202;
     return res.end();
+  }
+  // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
+  if (op === 'lmnp') {
+    if (!guard(req, res)) return;
+    try {
+      const at = await jetonServeur('Files.Read.All offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
+      const q = new URL(req.url, 'http://x').searchParams;
+      return send(res, 200, await etatLMNP(at, { an: q.get('an'), frais: q.get('frais') === '1' }));
+    } catch (e) {
+      console.warn('lmnp', e.message);
+      return send(res, e.reconnect ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : 'OneDrive ne répond pas, réessaie dans une minute.' });
+    }
   }
   // Routes réservées au workflow GitHub de Franck (jeton GitHub vérifié) : mails à préparer, puis réponses de Claude
   if (op === 'amails' || op === 'reponses') {

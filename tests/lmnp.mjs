@@ -1,0 +1,54 @@
+// Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
+import assert from 'node:assert/strict';
+import { BIENS, cases, dateDuNom } from '../api/_lmnp.js';
+
+const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
+const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
+const etats = (cs) => cs.map((c) => c.etat);
+const AUJ = '2026-11-09';
+
+// Dates lues dans les noms
+assert.deepEqual(dateDuNom('2026-05-19 - EDF - Arles.pdf'), { an: 2026, mois: 5, jour: 19 });
+assert.deepEqual(dateDuNom('2026-03 - Ohm Energie - Courbevoie.pdf'), { an: 2026, mois: 3, jour: null });
+assert.deepEqual(dateDuNom('2026 - Liste depenses Arles.xlsx'), { an: 2026, mois: null, jour: null });
+assert.equal(dateDuNom('courbevoie.pdf'), null);
+assert.equal(dateDuNom('20261 - x'), null);
+
+// Box RED Arles : janv.–oct. présents, novembre pas encore dû (20/11 + 7 j), décembre à venir
+const red = f(...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((m) => `2026-${String(m).padStart(2, '0')}-20 - RED by SFR - Box internet - 24,46 € - Arles.pdf`));
+assert.deepEqual(etats(cases(doc('arles', 'box'), red, 2026, AUJ)), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'a_venir', 'a_venir']);
+
+// Électricité Arles : EDF tous les 2 mois puis OHM ; le relevé d'eau « pas une facture » ne compte jamais
+const elec = f('2026-01-19 - EDF facture electricite - Arles.pdf', '2026-03-19 - EDF facture electricite - Arles.pdf',
+  '2026-05-19 - EDF facture electricite - Arles.pdf', '2026-07 - Ohm Energie facture electricite R1 - Arles.pdf',
+  '2026-08 - Ohm Energie facture electricite R2 - Arles.pdf', '2026-10 - Ohm Energie facture electricite R4 - Arles.pdf');
+const ce = cases(doc('arles', 'elec'), elec, 2026, AUJ);
+assert.deepEqual(ce.map((c) => c.libelle + ':' + c.etat), ['janv.:ok', 'mars:ok', 'mai:ok', 'juil.:ok', 'août:ok', 'sept.:manque', 'oct.:ok', 'nov.:a_venir', 'déc.:a_venir']);
+const eau = cases(doc('arles', 'eau'), f('2026-02-28 - ACCM Eau - Relevé compteur (info, pas une facture) - Arles.msg'), 2026, AUJ);
+assert.equal(eau[0].etat, 'manque');
+
+// Booking : absence = « à vérifier » (pas de réservation possible), jamais « manquant »
+const bk = cases(doc('saintmaurice', 'booking'), f('2026-02-03 - Booking - Commission janvier - 56,45 € - Saint-Maurice.pdf'), 2026, AUJ);
+assert.equal(bk[0].etat, 'a_verifier');
+assert.equal(bk[1].etat, 'ok');
+
+// Cleerz : rapport et facture ne se confondent pas
+const cl = f('2026-01 Rapport gestion Cleerz Courbevoie (fiche1).pdf', '2026-01 - CBV Cleerz Facture FAC-2026-02-623 (janvier).pdf', '2026-02 Facture Cleerz Courbevoie F-554.pdf');
+assert.deepEqual(etats(cases(doc('courbevoie', 'rapport'), cl, 2026, AUJ)).slice(0, 2), ['ok', 'manque']);
+assert.deepEqual(etats(cases(doc('courbevoie', 'facture'), cl, 2026, AUJ)).slice(0, 2), ['ok', 'ok']);
+
+// Copro par trimestre (Saint-Maurice, ETC Gestion)
+const co = f('2026-01-15 - AF T1 2026 - ETC Gestion - Saint-Maurice.pdf', '2026-04-24 - AF T2 2026 - ETC Gestion - Saint-Maurice.pdf', '2026-10-05 - AF T4 2026 - ETC Gestion - Saint-Maurice.pdf');
+assert.deepEqual(etats(cases(doc('saintmaurice', 'copro'), co, 2026, AUJ)), ['ok', 'ok', 'manque', 'ok']);
+
+// Attestation d'intérêts 2026 : attendue début 2027 → à venir
+assert.equal(cases(doc('lehavre', 'pret'), [], 2026, AUJ)[0].etat, 'a_venir');
+assert.equal(cases(doc('lehavre', 'pret'), f('2027-01-15 - LCL attestation intérêts 2026 - Le Havre.pdf'), 2026, '2027-03-10')[0].etat, 'ok');
+assert.equal(cases(doc('lehavre', 'pret'), [], 2026, '2027-03-10')[0].etat, 'manque');
+
+// Taxe foncière : à venir jusqu'au 31/10, manquante ensuite
+assert.equal(cases(doc('lehavre', 'tf'), [], 2026, '2026-10-31')[0].etat, 'a_venir');
+assert.equal(cases(doc('lehavre', 'tf'), [], 2026, AUJ)[0].etat, 'manque');
+assert.equal(cases(doc('lehavre', 'tf'), f('2026-09-01 - Taxe foncière 2026 - 734 € - Le Havre.pdf'), 2026, AUJ)[0].etat, 'ok');
+
+console.log('OK : règles LMNP');

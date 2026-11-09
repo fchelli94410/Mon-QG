@@ -44,6 +44,14 @@
   },
   "rewrites": [
     {
+      "source": "/api/lmnp",
+      "destination": "/api/home?op=lmnp"
+    },
+    {
+      "source": "/lmnp",
+      "destination": "/lmnp.html"
+    },
+    {
       "source": "/api/tri",
       "destination": "/api/home?op=tri"
     },
