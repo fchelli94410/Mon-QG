@@ -124,7 +124,17 @@ for (const { c, contrat, choisir } of sessions) {
       let choisi = false;
       for (const r of contrat.reperes) {
         const el = page.getByText(r).first();
-        if (await el.count() && await el.isVisible().catch(() => false)) { log(`  clic sur « ${(await el.innerText().catch(() => '')).slice(0, 60)} »`); await el.click({ force: true }).catch(() => {}); choisi = true; break; }
+        if (await el.count() && await el.isVisible().catch(() => false)) {
+          // on clique la carte du compte (bouton, case ou ligne qui contient le n° client), pas seulement le texte
+          const carte = el.locator('xpath=ancestor-or-self::*[self::button or self::label or self::a or @role="button" or @role="radio" or @role="option" or self::li][1]');
+          const cible = (await carte.count()) ? carte.first() : el;
+          log(`  clic sur « ${(await cible.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)} »`);
+          await cible.click({ force: true }).catch(() => {});
+          await page.waitForTimeout(1500);
+          const radio = cible.locator('input[type=radio], input[type=checkbox]');
+          if (await radio.count()) await radio.first().check({ force: true }).catch(() => {});
+          choisi = true; break;
+        }
       }
       if (!choisi) {
         const texte = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400);
