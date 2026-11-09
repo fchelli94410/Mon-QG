@@ -1,0 +1,34 @@
+# Robot OHM Énergie : récupère les factures d'électricité (Courbevoie, Saint-Maurice, Arles) sur l'espace client
+# et les range dans OneDrive via Mon QG. Le 8 de chaque mois (factures émises vers le 5), ou à la demande.
+name: Robot OHM Énergie
+on:
+  schedule:
+    - cron: '23 6 8 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  ohm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: robots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Récupérer les factures
+        env:
+          OHM_COMPTES: ${{ secrets.OHM_COMPTES }}
+        run: node ohm.mjs
+      - name: Garder les traces (captures, sans mot de passe)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-ohm
+          path: robots/traces
+          retention-days: 7

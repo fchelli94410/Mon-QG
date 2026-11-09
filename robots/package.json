@@ -1,0 +1,7 @@
+{
+  "name": "mon-qg-robots",
+  "private": true,
+  "type": "module",
+  "description": "Robots qui récupèrent les factures sur les sites (GitHub Actions)",
+  "dependencies": { "playwright": "1.49.1" }
+}

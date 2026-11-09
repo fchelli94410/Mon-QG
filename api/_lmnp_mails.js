@@ -98,3 +98,32 @@ export async function rangerMailsLMNP(at, mails, etat) {
   etat.lmnpFaits = [...faits].slice(-200);
   return { ranges, aClasser, echecs };
 }
+
+// ---------- Dépôt par les robots des sites (GitHub Actions) ----------
+const BIENS_OK = new Set(Object.keys(BIEN_DOSSIER));
+const propreNom = (s) => String(s || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+// Noms des fichiers déjà présents pour un bien et une année (le robot saute les factures déjà rangées)
+export async function existants(at, bien, an) {
+  if (!BIENS_OK.has(bien)) return { erreur: 'bien inconnu' };
+  const chemin = `${dossierAn(an)}/${BIEN_DOSSIER[bien]}`;
+  const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/children?$top=999&$select=name`, { headers: { Authorization: 'Bearer ' + at } });
+  if (r.status === 404) return { noms: [] };
+  if (!r.ok) throw new Error('OneDrive ' + r.status);
+  return { noms: ((await r.json()).value || []).map((x) => x.name) };
+}
+
+// Un document téléchargé par un robot : rangé sous « AAAA-MM - Type (réf) - Bien.pdf », jamais écrasé
+export async function deposer(at, { bien, type, date, ref, ext = 'pdf', contenu }) {
+  if (!BIENS_OK.has(bien)) return { erreur: 'bien inconnu' };
+  if (!/^20\d\d-(0[1-9]|1[0-2])(-\d\d)?$/.test(String(date || ''))) return { erreur: 'date illisible' };
+  const buf = Buffer.from(String(contenu || ''), 'base64');
+  if (buf.length < 500 || buf.length > 4 * 1024 * 1024) return { erreur: 'fichier vide ou trop gros' };
+  if (/^pdf$/i.test(ext) && buf.subarray(0, 4).toString() !== '%PDF') return { erreur: "ce n'est pas un PDF" };
+  const nom = `${date} - ${propreNom(type)}${ref ? ' (' + propreNom(ref) + ')' : ''} - ${bien}.${String(ext).toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf'}`;
+  const chemin = `${dossierAn(Number(date.slice(0, 4)))}/${BIEN_DOSSIER[bien]}/${nom}`;
+  const r = await fetch(`${G}/me/drive/root:/${chemin.split('/').map(encodeURIComponent).join('/')}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/octet-stream' }, body: buf });
+  if (r.status === 409) return { deja: true, nom };
+  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  return { ok: true, nom };
+}

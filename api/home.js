@@ -9,6 +9,7 @@ import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { etatLMNP, chiffresLMNP, projeter } from './_lmnp.js';
+import { existants, deposer } from './_lmnp_mails.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -165,6 +166,17 @@ export default async function handler(req, res) {
     if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
     res.statusCode = 202;
     return res.end();
+  }
+  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture
+  if (op === 'lmnp-existants' || op === 'lmnp-depot') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive' });
+      if (op === 'lmnp-existants') { const q = new URL(req.url, 'http://x').searchParams; return send(res, 200, await existants(at, q.get('bien'), Number(q.get('an')))); }
+      const corps = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, await deposer(at, corps));
+    } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {
