@@ -39,8 +39,8 @@ const UNIQUES = (banque, { copro = true, gestion = null, tourisme = false } = {}
   { id: 'offre', nom: 'Offre de prêt (contrat signé)', freq: 'unique', mots: /offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t/i, collecte: 'toi', ou: banque },
   { id: 'tableau', nom: "Tableau d'amortissement du prêt", freq: 'unique', mots: TABLEAU, collecte: 'toi', ou: banque },
   { id: 'origine', nom: "Factures ou devis des meubles et travaux d'origine", freq: 'unique', mots: /devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire/i, collecte: 'toi', ou: 'vendeur ou entreprises (base des amortissements)' },
-  { id: 'diag', nom: 'Diagnostics (DPE…)', freq: 'unique', mots: /\bdpe\b|diagnostic|\berp\b/i, collecte: 'toi', ou: 'notaire (annexe de l’acte) ou diagnostiqueur' },
-  ...(copro ? [{ id: 'reglement', nom: 'Règlement de copropriété', freq: 'unique', mots: /r[èe]glement de copro|[ée]tat descriptif de division/i, collecte: 'toi', ou: 'syndic ou notaire' }] : []),
+  { id: 'diag', nom: 'Diagnostics (DPE…)', freq: 'unique', mots: /\bdpe\b|diagnostic|\berp\b|\bddt\b|(^|[^a-z])DDT[^a-z]/i, collecte: 'toi', ou: 'notaire (annexe de l’acte) ou diagnostiqueur' },
+  ...(copro ? [{ id: 'reglement', nom: 'Règlement de copropriété', freq: 'unique', mots: /r[èe]glement.{0,8}copro|\bEDD\b|[ée]tat descriptif/i, collecte: 'toi', ou: 'syndic ou notaire' }] : []),
   ...(gestion ? [{ id: 'mandat', nom: gestion.nom, freq: 'unique', mots: gestion.mots || /mandat|contrat de (gestion|conciergerie)/i, collecte: 'toi', ou: gestion.ou }] : []),
   ...(tourisme ? [{ id: 'tourisme', nom: 'Déclaration en mairie du meublé de tourisme (n° d’enregistrement)', freq: 'unique', mots: /meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage/i, collecte: 'toi', ou: 'mairie (téléservice)' }] : [])
 ];
@@ -139,7 +139,7 @@ export const BIENS = [
     docs: [
       { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
       { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
-      { id: 'ar', nom: 'Accusé de dépôt de la liasse (impots.gouv)', freq: 'an-1', limite: 6, mots: /accus[ée].{0,15}(d[ée]p[ôo]t|r[ée]ception)|\bAR\b.{0,5}t[ée]l[ée]d[ée]claration/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
+      { id: 'ar', nom: 'Accusé de dépôt de la liasse (impots.gouv)', freq: 'an-1', limite: 6, mots: /accus[ée].{0,15}(d[ée]p[ôo]t|r[ée]ception)|(^|[^a-z])AR[^a-z].{0,5}t[ée]l[ée]d[ée]claration/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
       { id: 'amort', nom: 'Tableau des amortissements et des déficits reportés', freq: 'an-1', limite: 6, mots: /amortissements?|d[ée]ficits?|plaquette|liasse/i, collecte: 'mail', ou: 'Fideliance, puis calculé par l’outil' },
       { id: 'siret', nom: 'Avis de situation SIRENE (n° SIRET de l’activité)', freq: 'unique', mots: /siret|siren|sirene|avis de situation|\bp0i\b|insee/i, collecte: 'toi', ou: 'avis-situation-sirene.insee.fr (gratuit)' }
     ]
