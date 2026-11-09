@@ -190,7 +190,8 @@ export default async function handler(req, res) {
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {
-    if (!guard(req, res)) return;
+    // lecture seule : l'appli (mot de passe) ou un robot GitHub de Franck (point des documents manquants)
+    if (!(await vientDeGithub(req)) && !guard(req, res)) return;
     try {
       const at = await jetonServeur('Files.Read.All offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
