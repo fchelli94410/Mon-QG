@@ -66,11 +66,11 @@ export const BIENS = [
   },
   {
     id: 'saintmaurice', nom: 'Saint-Maurice', gestion: 'Toi (courte durée)',
-    dossiers: [`${LMNP}/113-Saint-Maurice - Résidence principale`, (an) => `${COMPTA(an)}/Saint-Maurice`],
+    dossiers: [`${LMNP}/113-Saint-Maurice - Résidence principale`, (an) => `${COMPTA(an)}/Saint-Maurice`, (an) => `${COMPTA(an)}/Recettes`],
     docs: [
       { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
-      { id: 'airbnb', nom: 'Relevé Airbnb', freq: 'mois', mois: TOUS, jour: 10, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb', activite: true },
-      { id: 'abritel', nom: 'Relevé Abritel', freq: 'mois', mois: TOUS, jour: 10, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel', activite: true },
+      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
+      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
       { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: TOUS, jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie' },
       { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août)' },
       { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, collecte: 'robot:etcgestion', ou: 'ETC Gestion (Orchestra)' },
@@ -83,11 +83,11 @@ export const BIENS = [
   },
   {
     id: 'arles', nom: 'Arles', gestion: 'Conciergerie arlésienne (courte durée)',
-    dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`],
+    dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`, (an) => `${COMPTA(an)}/Recettes`],
     docs: [
       { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
-      { id: 'airbnb', nom: 'Relevé Airbnb', freq: 'mois', mois: TOUS, jour: 10, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb', activite: true },
-      { id: 'abritel', nom: 'Relevé Abritel', freq: 'mois', mois: TOUS, jour: 10, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel', activite: true },
+      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
+      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
       // EDF facturait tous les 2 mois jusqu'en juillet, puis OHM chaque mois
       { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: [1, 3, 5, 7, 8, 9, 10, 11, 12], jour: 20, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie' },
       { id: 'box', nom: 'Box internet RED by SFR', freq: 'mois', mois: TOUS, jour: 20, mots: /red by sfr|\bsfr\b/i, collecte: 'robot:redsfr', ou: 'RED by SFR' },
