@@ -98,11 +98,12 @@ export function appliquerEffets(etat, effets) {
       if (x) Object.assign(x, e.set);
     } else if (e.k === 'relance' && etat.home && etat.home.relances) {
       const R = etat.home.relances;
-      const maj = (l) => (l || []).map((r) => (r.id === e.id ? { ...r, ...(e.set.statut ? { statut: e.set.statut } : {}), ...(e.set.prochaine ? { prochaine_relance: e.set.prochaine } : {}), ...(e.set.projet ? { projet: e.set.projet } : {}) } : r));
+      const maj = (l) => (l || []).map((r) => (r.id === e.id ? { ...r, ...(e.set.statut ? { statut: e.set.statut } : {}), ...('prochaine' in e.set ? { prochaine_relance: e.set.prochaine || null } : {}), ...(e.set.projet ? { projet: e.set.projet } : {}) } : r));
       const avantDues = (R.dues || []).length;
       const etaitDue = (R.dues || []).some((r) => r.id === e.id), etaitLa = (R.toutes || []).some((r) => r.id === e.id);
       R.toutes = maj(R.toutes); R.dues = maj(R.dues);
       if (e.set.statut && !OUVERTE({ statut: e.set.statut })) { R.toutes = R.toutes.filter((r) => r.id !== e.id); R.dues = R.dues.filter((r) => r.id !== e.id); }
+      if ('prochaine' in e.set && !e.set.prochaine) R.dues = R.dues.filter((r) => r.id !== e.id); // 10/11 : échéance « sans date » = sort du compteur, reste dans J'attends
       if (e.set.prochaine && etat.aujourdhui) R.dues = R.dues.filter((r) => r.id !== e.id || String(r.prochaine_relance).slice(0, 10) <= etat.aujourdhui);
       const sortiesDues = avantDues - R.dues.length;
       if (typeof R.nb_dues === 'number') R.nb_dues = Math.max(R.dues.length, R.nb_dues - sortiesDues); else R.nb_dues = R.dues.length;

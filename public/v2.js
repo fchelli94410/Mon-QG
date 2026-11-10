@@ -1143,7 +1143,7 @@ function ecranPhoto() {
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge · à droite : réglé · à gauche : plus tard (devient une tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge · à droite : réglé · à gauche : plus tard (devient une tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -1269,16 +1269,19 @@ function bandeauDate(id, opts = {}) {
   if (b) { clearTimeout(b._t); if (b._sans) b._sans(); b.remove(); }
   b = document.createElement('div'); b.id = 'bd-date'; b.className = 'bd-date';
   let fini = false;
-  const sansDate = () => { if (fini) return; fini = true; if (opts.tache) modifier(id, { date: null, reporte: null }, 'Sans date : rangée dans tes tâches non planifiées.'); };
+  // 10/11 : même bande pour une échéance (opts.sans / opts.jour fournis par l'appelant) ; tâche par défaut
+  const actSans = opts.sans || (opts.tache ? () => modifier(id, { date: null, reporte: null }, 'Sans date : rangée dans tes tâches non planifiées.') : null);
+  const actJour = opts.jour || ((v) => modifier(id, { date: { start: v }, reporte: null }, 'Tâche prévue le ' + v.split('-').reverse().slice(0, 2).join('/') + '.'));
+  const sansDate = () => { if (fini) return; fini = true; if (actSans) actSans(); };
   b._sans = sansDate;
-  b.innerHTML = `<div class="bd-txt">${opts.tache ? 'Plus tard' : 'Tâche créée'}</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
+  b.innerHTML = `<div class="bd-txt">${actSans ? 'Plus tard' : 'Tâche créée'}</div><div class="bd-btns"><button data-bd="sans">Sans date</button><button data-bd="jour">Choisir un jour</button></div>`;
   document.body.appendChild(b);
   const fermer = () => { clearTimeout(b._t); b._sans = null; b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); if (opts.fin) opts.fin(); };
   b._t = setTimeout(() => { sansDate(); fermer(); }, 4000); // 08/11 8 h 41 : 4 s (3 s trop court)
   b.addEventListener('pointerdown', () => { clearTimeout(b._t); b._touchee = true; });
   b.addEventListener('click', (e) => {
     const k = e.target.dataset && e.target.dataset.bd;
-    if (k === 'sans') { fermer(); if (opts.tache) sansDate(); else toast('Tâche sans date.'); }
+    if (k === 'sans') { fermer(); if (actSans) sansDate(); else toast('Tâche sans date.'); }
     else if (k === 'jour') {
       clearTimeout(b._t);
       b.innerHTML = `<div class="bd-txt">Je le fais le</div><div class="bd-btns"><input type="date" class="bd-in" min="${auj()}" value="${plusJours(auj(), 1)}"><button data-bd="ok">OK</button></div>`;
@@ -1289,8 +1292,19 @@ function bandeauDate(id, opts = {}) {
       const v = (b.querySelector('.bd-in') || {}).value;
       if (!v) return;
       fini = true; fermer();
-      modifier(id, { date: { start: v }, reporte: null }, 'Tâche prévue le ' + v.split('-').reverse().slice(0, 2).join('/') + '.');
+      actJour(v);
     }
+  });
+}
+
+// 10/11 (décision de Franck du 08/11) : échéance glissée à gauche = même bande « Sans date / Choisir un jour » que les tâches et les mails.
+// « Sans date » (ou sans geste au bout de 4 s) = plus de date de relance : l'échéance quitte le compteur et reste dans « J'attends ».
+function reporterRelance(id, cle) {
+  retires.add(cle); rendu();
+  bandeauDate(id, {
+    sans: () => { agirRelance(id, 'tard', { prochaine: null }).catch(erreurToast); toast('Sans date : elle reste dans « J’attends ».'); },
+    jour: (v) => { agirRelance(id, 'tard', { prochaine: v }).catch(erreurToast); toast('Échéance reportée au ' + v.split('-').reverse().slice(0, 2).join('/') + '.'); },
+    fin: () => setTimeout(() => retires.delete(cle), 8000)
   });
 }
 
@@ -2240,6 +2254,7 @@ function lacher() {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
     if (c && c.genre === 'mailo' && d < 0) { P.attente = false; setTimeout(() => mailEnTache(c.src), 180); return; } // 08/11 : mail à gauche = tâche sans date
+    if (c && d < 0 && c.genre === 'relance' && c.src && c.src.id) { P.attente = false; setTimeout(() => reporterRelance(c.src.id, c.cle), 180); return; } // 10/11 : échéance à gauche = même bande
     if (c && d < 0 && TACHE_G.includes(c.genre) && c.src && c.src.id) { P.attente = false; setTimeout(() => { retires.add(c.cle); rendu(); bandeauDate(c.src.id, { tache: true }); }, 180); return; } // 08/11 : tâche à gauche = bande « Sans date / Choisir un jour »
     setTimeout(() => { if (c) partir(c, d > 0 ? 'fait' : 'tard'); }, 180);
   } else {
@@ -2272,15 +2287,12 @@ function lacherLigne(el, d) {
       else bandeauDate(id, { tache: true, fin: () => setTimeout(() => retires.delete('pt:' + id), 8000) }); // 08/11 : comme les mails
       // 09/11 21 h 59 : la ligne restait cachée 8 s seulement, puis revenait pendant que Franck choisissait le jour -> cachée tant que la bande est ouverte
       if (droite) setTimeout(() => retires.delete('pt:' + id), 8000);
-    } else if (k === 'r') { // 05/11 : échéances (droite = action faite, revient dans 7 jours ; gauche = plus tard)
-      retires.add('pr:' + id);
+    } else if (k === 'r') { // 05/11 : échéances (droite = action faite, revient dans 7 jours) ; 10/11 : gauche = bande « Sans date / Choisir un jour »
       if (droite) {
+        retires.add('pr:' + id);
         agirRelance(id, 'relance').catch(erreurToast);
         toast('Fait. Revient dans 7 jours si rien ne bouge.');
-      } else {
-        if (pauseUneHeure('r:' + id)) toast('Revient dans une heure.'); else { agirRelance(id, 'tard', { prochaine: demain }).catch(erreurToast); toast('Remis à demain matin.'); }
-        setTimeout(() => retires.delete('pr:' + id), 1000);
-      }
+      } else reporterRelance(id, 'pr:' + id);
     }
     rendu();
   }, 180);
