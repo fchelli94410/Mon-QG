@@ -398,6 +398,30 @@ async function refMail(rowId) {
   try { return b ? JSON.parse((b.code.rich_text || []).map((t) => t.plain_text || '').join('')) : null; } catch { return null; }
 }
 
+// ---------- Dominos des mails (10/11) ----------
+// Une ligne « Mail » du Journal réglée (réponse envoyée, « Traité », déjà répondu) -> le mail Outlook perd son drapeau
+// (drapeau « terminé » + lu) : il sort du compteur Mails partout. Et l'inverse : mail réglé dans Mon QG -> sa ligne passe « Traité ».
+export async function drapeauTermine(rowId, at) {
+  const jeton = at || await jetonServeur().catch(() => null);
+  const ref = await refMail(rowId).catch(() => null);
+  if (!jeton || !ref || !ref.mid) return false;
+  const r = await fetch(`${G}/me/messages/${encodeURIComponent(ref.mid)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) }).catch(() => null);
+  return !!(r && r.ok);
+}
+export async function lignesDesMails(ids) {
+  const voulus = new Set((ids || []).map(String));
+  if (!voulus.size) return [];
+  const faits = [];
+  for (const l of await mailsAValider()) {
+    const ref = await refMail(l.id).catch(() => null);
+    if (ref && ref.mid && voulus.has(String(ref.mid))) {
+      await withRetry(() => notion('pages/' + l.id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch(() => {});
+      faits.push(l.id);
+    }
+  }
+  return faits;
+}
+
 // ---------- À l'ouverture de l'appli : mails auxquels Franck a déjà répondu (depuis Outlook, l'iPhone…) ----------
 // Gratuit (Outlook seulement, pas de Claude). Les lignes trouvées passent en « Traité » et sortent du placard tout de suite.
 // ids (facultatif) reçoit l'identifiant du mail (internetMessageId) de chaque ligne : le lien de l'accueil ouvre ce mail précis dans Mail
@@ -414,6 +438,7 @@ export async function dejaRepondus(rowIds, ids = {}) {
       if ((env.value || []).some((x) => x.sentDateTime > ref.recu)) {
         faits.push(id);
         await withRetry(() => notion('pages/' + id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch(() => {});
+        if (ref.mid) await fetch(`${G}/me/messages/${encodeURIComponent(ref.mid)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) }).catch(() => {}); // domino : sort du compteur Mails
       }
     } catch { /* on réessaiera à la prochaine ouverture */ }
   }));

@@ -1,10 +1,19 @@
 // Mon QG V2 — sprint 1 : accueil façon Rappels (tuiles-filtres, Mes dossiers, carte du coach, listes, ajout en une phrase).
 // Lit et écrit avec les routes existantes (/api/items, /api/item, /api/home, /api/journal, /api/relance). Ne supprime jamais rien.
 
+import { effetsItem, effetsRelance, appliquerEffets, OUVERTE } from './dominos.js?v=2';
+import { creerJournal } from './etat.js?v=2';
+
 const S = { outlook: 'off', items: [], home: null, ecran: 'placard', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
 const timers = {};
 S.brouil = {}; // réponses préparées par Claude, lues à la demande (modifiables en plein écran)
 const app = document.getElementById('app');
+// 10/11 : changements en vol (voir etat.js) — un rechargement ne fait plus revenir ce qui vient d'être réglé
+const JV = creerJournal(() => JSON.parse(localStorage.getItem('qg2_envol') || '{}'), (v) => localStorage.setItem('qg2_envol', JSON.stringify(v)));
+// 10/11 : les autres onglets ouverts (ordinateur) se mettent à jour tout de suite
+const CANAL = (() => { try { return new BroadcastChannel('mon-qg'); } catch { return null; } })();
+let SORTIE = false; // vrai pendant l'enregistrement d'urgence (appli qui se ferme)
+const diffuser = () => { try { CANAL && CANAL.postMessage('maj'); } catch { /* rien */ } };
 const COUL = ['#1D5FD8', '#C2255C', '#C2410C', '#2F7A4F', '#6741D9', '#2B2B31', '#5F6B76'];
 
 /* ---------- outils ---------- */
@@ -65,11 +74,13 @@ window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(
 window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'login' && !/Failed to fetch|Load failed|NetworkError|Pas de connexion/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
 
 async function api(path, opts = {}) {
+  const corps = opts.body ? JSON.stringify(opts.body) : undefined;
   const r = await fetch(path, {
     method: opts.method || 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : {},
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-    credentials: 'same-origin'
+    body: corps,
+    credentials: 'same-origin',
+    keepalive: SORTIE && !!corps && corps.length < 16000 // 10/11 : appli en train de se fermer -> l'écriture part quand même (petits envois seulement)
   });
   let data = {};
   try { data = await r.json(); } catch { /* rien */ }
@@ -105,12 +116,17 @@ function prochainRdv() {
 const projets = () => S.items.filter((x) => x.type === 'Projet' && !x.archived);
 const nomProjet = (id) => { const p = S.items.find((x) => x.id === id); return p ? p.title : ''; };
 
-async function charger() {
+// 10/11 : un rechargement plus ancien qui arrive après un plus récent est ignoré (avant : il remettait l'état d'avant)
+let tourItems = 0, tourHome = 0;
+const etatEcran = () => ({ items: S.items, home: S.home, aujourdhui: auj() });
+const mondeEcran = () => ({ items: S.items.filter((x) => !x.archived), relances: (S.home && S.home.relances && S.home.relances.toutes) || [], aujourdhui: auj() });
+async function charger(quoi = { items: true, home: true }) {
+  const ni = quoi.items ? ++tourItems : 0, nh = quoi.home ? ++tourHome : 0;
   try {
-    const [d, h] = await Promise.all([api('/api/items'), api('/api/home').catch(() => ({ home: S.home }))]);
-    S.items = d.items || [];
-    S.outlook = d.outlook || 'off';
-    S.home = h.home || null;
+    const [d, h] = await Promise.all([quoi.items ? api('/api/items') : null, quoi.home ? api('/api/home').catch(() => null) : null]);
+    if (d && ni === tourItems) { S.items = d.items || []; S.outlook = d.outlook || 'off'; }
+    if (h && nh === tourHome) S.home = h.home || null;
+    JV.appliquer(S, auj()); // ce qui vient d'être fait reste fait, même si Notion n'a pas encore suivi
     S.erreur = null;
     try { localStorage.setItem('qg2_cache', JSON.stringify({ items: S.items, home: S.home })); } catch { /* plein */ }
     pastille();
@@ -191,21 +207,79 @@ function lirePhrase(texte) {
 const dateNotion = (jour, heure) => ({ start: heure ? jour + 'T' + heure + ':00' + decalage() : jour });
 
 /* ---------- actions ---------- */
-async function modifier(id, corps, msgOk) {
+// 10/11 : PORTE UNIQUE côté écran. Le changement ET ses dominos (attentes liées, tâches du dossier…) s'affichent
+// tout de suite sur tous les écrans ; le serveur fait la même chose pour de vrai (mêmes règles : dominos.js).
+async function modifier(id, corps, msgOk, { dominos = true } = {}) {
   const it = S.items.find((x) => x.id === id);
   const avant = it ? { ...it } : null;
-  if (it) Object.assign(it, corps.date !== undefined ? { ...corps } : corps);
+  let locaux = [];
+  if (it) {
+    Object.assign(it, corps);
+    locaux = dominos ? effetsItem(avant, it, mondeEcran()) : [];
+    appliquerEffets(etatEcran(), locaux);
+    for (const e of locaux) JV.noter(e.k === 'item' ? 'i' : 'r', e.id, e.set);
+  }
+  JV.noter('i', id, corps);
+  pastille();
   rendu();
   try {
-    const d = await api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: corps });
-    if (d.item) { const i = S.items.findIndex((x) => x.id === id); if (i > -1) S.items[i] = d.item; }
-    if (msgOk) toast(msgOk);
+    const d = await api('/api/item?id=' + encodeURIComponent(id), { method: 'PATCH', body: dominos ? corps : { ...corps, sansDominos: true } });
+    if (d.item) { const i = S.items.findIndex((x) => x.id === id); if (i > -1) S.items[i] = Object.assign(d.item, corps); }
+    const eff = d.effets || [];
+    appliquerEffets(etatEcran(), eff);
+    for (const e of [...locaux, ...eff]) { const k = e.k === 'item' ? 'i' : 'r'; if (!locaux.includes(e)) JV.noter(k, e.id, e.set); JV.confirmer(k, e.id); }
+    JV.confirmer('i', id);
+    const autres = eff.filter((e) => !locaux.some((l) => l.id === e.id));
+    if (msgOk || eff.length) toast((msgOk || 'Enregistré.') + (eff.length ? ' ' + resumeEffets(eff) : ''));
+    if (autres.length) charger(); // le serveur a vu plus de dominos que l'écran : on recharge pour tout montrer
+    diffuser();
   } catch (e) {
-    if (avant) { const i = S.items.findIndex((x) => x.id === id); if (i > -1) S.items[i] = avant; }
+    JV.retirer('i', id, Object.keys(corps));
+    for (const l of locaux) JV.retirer(l.k === 'item' ? 'i' : 'r', l.id, Object.keys(l.set));
+    if (avant) { const x = S.items.find((y) => y.id === id); if (x) for (const k of Object.keys(corps)) x[k] = avant[k]; }
     if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true);
+    if (locaux.length) charger();
   }
   rendu();
 }
+// Phrase courte pour dire ce qui a suivi (ex. « Relance Dupont fermée aussi. »)
+function resumeEffets(eff) {
+  const r = eff.filter((e) => e.k === 'relance' && e.set.statut === 'Clos').length;
+  const t = eff.filter((e) => e.k === 'item' && e.set.archived).length;
+  const d = eff.filter((e) => e.k === 'relance' && e.set.prochaine).length;
+  const b = [];
+  if (r) b.push(r === 1 ? 'L’attente liée est fermée aussi.' : r + ' attentes liées fermées aussi.');
+  if (t) b.push(t === 1 ? 'La tâche liée est rangée aussi.' : t + ' tâches liées rangées aussi.');
+  if (d) b.push('La relance liée suit la nouvelle date.');
+  return b.join(' ');
+}
+// Toute action sur une attente (relance) passe ici : effet immédiat + dominos + serveur
+function agirRelance(id, action, extra = {}, { dominos = true } = {}) {
+  const R = relances();
+  const avant = [...(R.toutes || []), ...(R.dues || [])].find((r) => r.id === id) || { id, statut: 'En attente' };
+  const set = action === 'relance' ? { statut: 'Relancé', prochaine: plusJours(auj(), 7) }
+    : action === 'clos' ? { statut: 'Clos' }
+      : action === 'repondu' || action === 'recu' ? { statut: 'Répondu' }
+        : { prochaine: extra.prochaine };
+  const locaux = [{ k: 'relance', id, set }];
+  if (dominos && set.statut && !OUVERTE({ statut: set.statut })) locaux.push(...effetsRelance(avant, { ...avant, statut: set.statut }, mondeEcran()));
+  appliquerEffets(etatEcran(), locaux);
+  for (const e of locaux) JV.noter(e.k === 'item' ? 'i' : 'r', e.id, e.set);
+  pastille(); rendu();
+  return api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action, ...extra, ...(action === 'relance' ? { prochaine: set.prochaine } : {}), ...(dominos ? {} : { sansDominos: true }) } }).then((d) => {
+    const eff = d.effets || [];
+    appliquerEffets(etatEcran(), eff);
+    for (const e of [...locaux, ...eff]) { const k = e.k === 'item' ? 'i' : 'r'; if (!locaux.includes(e)) JV.noter(k, e.id, e.set); JV.confirmer(k, e.id); }
+    if (eff.length) toast(resumeEffets(eff));
+    diffuser(); rendu();
+    return d;
+  }).catch((er) => {
+    for (const l of locaux) JV.retirer(l.k === 'item' ? 'i' : 'r', l.id, Object.keys(l.set));
+    charger();
+    throw er;
+  });
+}
+const erreurToast = (er) => { if (er && er.message !== 'login') toast('Pas enregistré : ' + er.message, true); };
 
 function cocher(id) {
   const it = S.items.find((x) => x.id === id);
@@ -232,6 +306,7 @@ async function ajouter() {
     const d = await api('/api/items', { method: 'POST', body: corps });
     const i = S.items.findIndex((x) => x.id === tmp.id);
     if (i > -1 && d.item) S.items[i] = d.item;
+    if (d.item) { JV.noter('n', d.item.id, d.item); JV.confirmer('n', d.item.id); diffuser(); }
     if (p.jour !== auj()) toast('Ajouté pour ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure) + (p.dossier ? ' · ' + nomProjet(p.dossier) : ''));
   } catch (e) {
     S.items = S.items.filter((x) => x.id !== tmp.id);
@@ -492,7 +567,7 @@ const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msg
 // Toutes les cartes du placard, la plus urgente d'abord
 function placard(tard = false) {
   const a = auj(), r = reportes(), now = new Date(), maint = hm(now);
-  const garde = tard ? (c) => !!r[c.cle] : (c) => !retires.has(c.cle) && !r[c.cle] && !enPause(c.cle);
+  const garde = tard ? (c) => !!r[c.cle] : (c) => !retires.has(c.cle) && !(c.src && c.src.id && part(c.src.id)) && !r[c.cle] && !enPause(c.cle);
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a && (tard || !tachePause(x)));
   const enRetard = (x) => jourDe(x) < a || (heureDe(x) && heureDe(x) < maint && (now - new Date(x.date.start)) > 30 * 60000);
   const retard = ts.filter(enRetard).sort((p, q) => (p.case || 5) - (q.case || 5) || trierDate(p, q)).map((x) => carteTache(x, joursDepuis(jourDe(x)) >= 3 ? 'traine' : 'retard'));
@@ -687,9 +762,10 @@ function annuler() {
   rendu();
 }
 function mailFini(m) {
+  JV.noter('m', m.id, {}); // reste caché le temps qu'Outlook enlève le drapeau (sinon il revenait au rechargement)
   if (S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((x) => x.id !== m.id);
   const mc = lireLoc('qg2_mails', null); if (mc && Array.isArray(mc.liste)) ecrireLoc('qg2_mails', { ...mc, liste: mc.liste.filter((x) => x.id !== m.id) });
-  api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id, ids: m.ids || [m.id] } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
+  api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id, ids: m.ids || [m.id] } }).then(() => { JV.confirmer('m', m.id); diffuser(); }).catch((er) => { JV.oublier('m', m.id); if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
 }
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
@@ -705,10 +781,7 @@ function enregistrer(c, sens) {
   if (sens === 'jamais') {
     if (c.genre === 'mailo') mailFini(c.src);
     else if (c.genre === 'maintenant') { const v = vus(); v.cles.push(c.cle); ecrireLoc('qg2_vus', v); }
-    else if (c.genre === 'relance') {
-      const r = relances(); r.dues = (r.dues || []).filter((x) => x.id !== c.src.id); r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1); pastille();
-      api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'clos' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
-    } else if (c.genre === 'mail') { journal(c.src.rowId, { statut: 'Traité' }); }
+    else if (c.genre === 'relance') agirRelance(c.src.id, 'clos').catch(erreurToast); else if (c.genre === 'mail') { journal(c.src.rowId, { statut: 'Traité' }); }
     else if (c.src && c.src.id) modifier(c.src.id, { archived: true });
     setTimeout(() => retires.delete(c.cle), 8000);
     return;
@@ -734,19 +807,16 @@ function enregistrer(c, sens) {
     setTimeout(() => retires.delete(c.cle), 8000);
     return;
   }
+  // 10/11 : relance remise à demain = écrit dans Notion (vu sur tous les appareils, plus seulement ce téléphone)
+  if (sens === 'tard' && c.genre === 'relance') { agirRelance(c.src.id, 'tard', { prochaine: demain }).catch(erreurToast); retires.delete(c.cle); return; }
   if (sens === 'tard') { const r = reportes(); r[c.cle] = demain; ecrireLoc('qg2_reporte', r); retires.delete(c.cle); return; }
   if (c.genre === 'mail') {
     S.home.mails.liste = S.home.mails.liste.filter((m) => m.rowId !== c.src.rowId);
     pastille();
     journal(c.src.rowId, { statut: 'Traité' });
   } else if (c.genre === 'relance') {
-    const r = relances();
-    r.dues = (r.dues || []).filter((x) => x.id !== c.src.id);
-    r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1);
-    pastille();
     // 05/11 15 h 16 : échéance glissée à droite = action faite -> repart à 7 jours, revient si rien ne bouge
-    api('/api/relance?id=' + encodeURIComponent(c.src.id), { method: 'PATCH', body: { action: 'relance' } })
-      .catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+    agirRelance(c.src.id, 'relance').catch(erreurToast);
   }
   retires.delete(c.cle);
 }
@@ -841,14 +911,16 @@ function bandeCoach() {
 
 // Accueil (décision du 04/11 22 h 48) : en haut, la photo de où j'en suis (mails, tâches, relances, en direct) ;
 // en bas, la carte à régler maintenant : elle revient tant que ce n'est pas fait, sauf « Plus tard » ou « Jamais »
+// 10/11 : une fiche glissée (n'importe quelle carte : t:, b:, pt:, r:, pr:…) ne compte plus nulle part pendant les 4 s d'« Annuler »
+const part = (id) => { for (const k of retires) if (k.slice(k.indexOf(':') + 1) === id) return true; return false; };
 function photo() {
   const a = auj(), ec = enCours(), r = relances();
   const ts = taches().filter((x) => !x.archived && jourDe(x) && jourDe(x) <= a);
   const rp = reportes(); // 05/11 : mail glissé (vu ou plus tard) = sort du compteur
-  const mails = Array.isArray(ec) ? ec.filter((m) => !retires.has('pm:' + m.id) && !retires.has('o:' + m.id)) : ec; // 05/11 : seul « traité » le sort
+  const mails = Array.isArray(ec) ? ec.filter((m) => !part(m.id)) : ec; // 05/11 : seul « traité » le sort
   // 05/11 14 h 21 : le compteur Relances ne compte que les relances à faire aujourd'hui (ou en retard) et pas encore glissées
-  const dues = (r.dues || []).filter((x) => !retires.has('pr:' + x.id) && !retires.has('r:' + x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > a));
-  return { mails, taches: ts.filter((x) => !retires.has('pt:' + x.id) && !enPause('pt:' + x.id) && !tachePause(x)), dues, attente: (r.toutes || []).length };
+  const dues = (r.dues || []).filter((x) => !part(x.id) && !enPause('r:' + x.id) && !(rp['r:' + x.id] > a));
+  return { mails, taches: ts.filter((x) => !part(x.id) && !enPause('pt:' + x.id) && !enPause('t:' + x.id) && !tachePause(x)), dues, attente: (r.toutes || []).length };
 }
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
@@ -1160,7 +1232,7 @@ async function mailEnTache(m) {
   retires.add('o:' + m.id); retires.add('pm:' + m.id); rendu();
   try {
     const r = await api('/api/items', { method: 'POST', body: corps });
-    if (r.item) S.items.push(r.item);
+    if (r.item) { S.items.push(r.item); JV.noter('n', r.item.id, r.item); JV.confirmer('n', r.item.id); }
     mailFini(m);
     if (r.item && r.item.id) bandeauDate(r.item.id); else toast('Tâche créée (sans date). Le mail sort du compteur.');
   } catch (e) { retires.delete('o:' + m.id); retires.delete('pm:' + m.id); if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true); }
@@ -1182,7 +1254,7 @@ function bandeauDate(id, opts = {}) {
   document.body.appendChild(b);
   const fermer = () => { clearTimeout(b._t); b._sans = null; b.classList.add('bd-out'); setTimeout(() => b.remove(), 250); if (opts.fin) opts.fin(); };
   b._t = setTimeout(() => { sansDate(); fermer(); }, 4000); // 08/11 8 h 41 : 4 s (3 s trop court)
-  b.addEventListener('pointerdown', () => clearTimeout(b._t));
+  b.addEventListener('pointerdown', () => { clearTimeout(b._t); b._touchee = true; });
   b.addEventListener('click', (e) => {
     const k = e.target.dataset && e.target.dataset.bd;
     if (k === 'sans') { fermer(); if (opts.tache) sansDate(); else toast('Tâche sans date.'); }
@@ -1611,22 +1683,12 @@ function ecranAttends() {
 
 async function recu(id) {
   const r = relances();
-  const x = (r.toutes || []).find((w) => w.id === id);
-  if (!x) return;
-  retires.add('w:' + id);
-  r.toutes = r.toutes.filter((w) => w.id !== id);
-  r.dues = (r.dues || []).filter((w) => w.id !== id);
-  rendu();
+  if (!(r.toutes || []).some((w) => w.id === id)) return;
   try {
-    await api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'recu' } });
+    await agirRelance(id, 'recu');
     toast('Reçu. Une carte t’attend dans le placard.');
-    charger();
-  } catch (e) {
-    retires.delete('w:' + id);
-    r.toutes.push(x);
-    if (e.message !== 'login') toast('Pas enregistré : ' + e.message, true);
-    rendu();
-  }
+    charger({ items: true }); // la carte « Lire la réponse » créée par le serveur
+  } catch (e) { erreurToast(e); }
 }
 
 /* ---------- Mes dossiers : À moi / En attente ---------- */
@@ -1711,7 +1773,7 @@ function dlFin() {
     const corps = {}, n = ++rang[bloc];
     if (it.order !== n) { it.order = n; corps.order = n; }
     if (x.dataset.bloc !== bloc) { it.projState = bloc === 'pas' ? 'À lancer' : 'En cours'; corps.projState = it.projState; change = true; }
-    if (Object.keys(corps).length) appels.push(api('/api/item?id=' + encodeURIComponent(it.id), { method: 'PATCH', body: corps }));
+    if (Object.keys(corps).length) { JV.noter('i', it.id, corps); appels.push(api('/api/item?id=' + encodeURIComponent(it.id), { method: 'PATCH', body: corps }).then(() => JV.confirmer('i', it.id))); }
   }
   if (change) DL.attente = true; // redessine : compteurs et style du bloc
   if (DL.attente) { DL.attente = false; rendu(); }
@@ -1845,29 +1907,30 @@ async function rangerProposition() {
   try {
     let ref;
     if (p.type === 'J’attends') {
-      if (ancien && ancien.kind === 'relance') { await api('/api/relance?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { action: 'clos' } }); retirerRelance(ancien.id); }
+      if (ancien && ancien.kind === 'relance') await agirRelance(ancien.id, 'clos');
       const d = await api('/api/relance', { method: 'POST', body: { dossier: titre, contact: p.contact || '', projet: p.dossier ? nomProjet(p.dossier) : '' } });
       const r = relances(); r.toutes = [...(r.toutes || []), d.relance]; r.attente = (r.attente || 0) + 1;
+      JV.noter('rn', d.relance.id, d.relance); JV.confirmer('rn', d.relance.id); diffuser();
       ref = { kind: 'relance', id: d.relance.id };
     } else {
       const type = p.type === 'Rendez-vous' ? 'Agenda' : p.type === 'Dossier' ? 'Projet' : p.type;
       const corps = { title: titre, type, date: p.jour ? dateNotion(p.jour, p.heure) : null, parent: p.type === 'Dossier' ? null : (p.dossier || null), ...(p.domaine ? { domain: p.domaine } : {}), ...(type === 'Projet' ? { projState: 'À lancer' } : {}) };
       if (ancien && ancien.kind === 'item') {
-        const d = await api('/api/item?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: corps });
-        const i = S.items.findIndex((x) => x.id === ancien.id); if (i > -1 && d.item) S.items[i] = d.item;
+        await modifier(ancien.id, corps); // porte unique : dominos + mémoire en vol
         ref = ancien;
       } else {
         if (!corps.date) delete corps.date;
         if (!corps.parent) delete corps.parent;
         const d = await api('/api/items', { method: 'POST', body: corps });
-        if (d.item) S.items.push(d.item);
+        if (d.item) { S.items.push(d.item); JV.noter('n', d.item.id, d.item); JV.confirmer('n', d.item.id); diffuser(); }
         ref = { kind: 'item', id: d.item && d.item.id };
       }
     }
     // changé de famille (fiche ↔ attente) : l'ancienne est rangée, jamais supprimée
     if (ancien && ancien.kind !== ref.kind) {
-      if (ancien.kind === 'item') { await api('/api/item?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { archived: true } }); S.items = S.items.filter((x) => x.id !== ancien.id); }
-      else { await api('/api/relance?id=' + encodeURIComponent(ancien.id), { method: 'PATCH', body: { action: 'clos' } }); retirerRelance(ancien.id); }
+      // changement de famille : l'ancienne fiche est rangée SANS dominos (sinon elle fermait la nouvelle tout de suite)
+      if (ancien.kind === 'item') await modifier(ancien.id, { archived: true }, '', { dominos: false });
+      else await agirRelance(ancien.id, 'clos', {}, { dominos: false });
     }
     const quand = p.type === 'J’attends' || !p.jour ? '' : ' · ' + libJour(p.jour).toLowerCase() + fmtHeure(p.heure);
     const dos = p.dossier && p.type !== 'Dossier' ? ' · ' + nomProjet(p.dossier) : '';
@@ -2188,11 +2251,10 @@ function lacherLigne(el, d) {
     } else if (k === 'r') { // 05/11 : échéances (droite = action faite, revient dans 7 jours ; gauche = plus tard)
       retires.add('pr:' + id);
       if (droite) {
-        const r = relances(), etaitDue = (r.dues || []).some((x) => x.id === id); r.dues = (r.dues || []).filter((x) => x.id !== id); if (etaitDue) r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1); retirerRelance(id); pastille();
-        api('/api/relance?id=' + encodeURIComponent(id), { method: 'PATCH', body: { action: 'relance' } }).catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+        agirRelance(id, 'relance').catch(erreurToast);
         toast('Fait. Revient dans 7 jours si rien ne bouge.');
       } else {
-        if (pauseUneHeure('r:' + id)) toast('Revient dans une heure.'); else { const r = reportes(); r['r:' + id] = demain; ecrireLoc('qg2_reporte', r); toast('Remis à demain matin.'); }
+        if (pauseUneHeure('r:' + id)) toast('Revient dans une heure.'); else { agirRelance(id, 'tard', { prochaine: demain }).catch(erreurToast); toast('Remis à demain matin.'); }
         setTimeout(() => retires.delete('pr:' + id), 1000);
       }
     }
@@ -2357,14 +2419,9 @@ app.addEventListener('click', (e) => {
     journal(arg, { statut: 'Traité' }, 'Mail traité.');
   }
   else if (a === 'rl' || a === 'rr') {
-    const r = relances();
-    r.dues = (r.dues || []).filter((x) => x.id !== arg);
-    r.nb_dues = Math.max(0, (r.nb_dues || 0) - 1);
-    if (a === 'rl') r.attente = (r.attente || 0) + 1;
-    pastille();
-    api('/api/relance?id=' + encodeURIComponent(arg), { method: 'PATCH', body: { action: a === 'rl' ? 'relance' : 'repondu' } })
-      .then(() => toast(a === 'rl' ? 'Noté, prochaine relance dans 7 jours.' : 'Bien noté, sorti de J\'attends.'))
-      .catch((er) => { if (er.message !== 'login') toast('Pas enregistré : ' + er.message, true); });
+    agirRelance(arg, a === 'rl' ? 'relance' : 'repondu')
+      .then(() => { toast(a === 'rl' ? 'Noté, prochaine relance dans 7 jours.' : 'Bien noté, sorti de J’attends.'); if (a === 'rr') charger({ items: true }); })
+      .catch(erreurToast);
   }
   rendu();
 });
@@ -2420,6 +2477,36 @@ async function nouvelleVersion() {
 window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 // 04/11 : appli restée ouverte sur l'accueil -> nouvelles données toutes les 2 minutes (nouveaux mails, coach à jour), sans toucher aux autres écrans
 setInterval(() => { if (document.visibilityState === 'visible' && S.ecran === 'placard' && !document.body.classList.contains('parle')) charger(); }, 120000);
+// 10/11 : « pouls » toutes les 10 s (appli visible) : si une base a bougé (Claude, robots, autre appareil), on recharge
+// seulement ce qui a changé. Gratuit : 3 petites lectures Notion, pas de lecture Outlook.
+const POULS = { l: null, r: null, j: null, enCours: false };
+async function pouls() {
+  if (POULS.enCours || document.visibilityState !== 'visible' || P.drag || DL.el || S.login) return;
+  POULS.enCours = true;
+  try {
+    const d = await api('/api/items?op=pouls');
+    const items = POULS.l !== null && d.l && d.l !== POULS.l;
+    const home = POULS.r !== null && ((d.r && d.r !== POULS.r) || (d.j && d.j !== POULS.j));
+    if (d.l) POULS.l = d.l; if (d.r) POULS.r = d.r; if (d.j) POULS.j = d.j;
+    if (items || home) await charger({ items, home });
+  } catch { /* réseau : on réessaiera */ } finally { POULS.enCours = false; }
+}
+setInterval(pouls, 10000);
+pouls();
+if (CANAL) CANAL.onmessage = () => setTimeout(() => charger(), 800);
+// 10/11 : appli fermée ou mise en arrière-plan pendant les 4 s d'« Annuler » (ou les 2 s d'une case cochée, ou la bande
+// « Plus tard ») : l'action est enregistrée TOUT DE SUITE. Avant, elle était perdue et la tâche revenait.
+function toutEnregistrer() {
+  SORTIE = true;
+  try {
+    if (P.toast && P.toast.commit) { clearTimeout(P.timer); P.toast.commit(); }
+    for (const id of Object.keys(S.attente || {})) { clearTimeout(timers['c' + id]); delete S.attente[id]; modifier(id, { archived: true, faitLe: auj() }); }
+    // 12. bande « Plus tard » : seulement si Franck ne l'a pas touchée (s'il choisit un jour, on ne force pas « Sans date »)
+    const b = document.getElementById('bd-date'); if (b && b._sans && !b._touchee) { clearTimeout(b._t); b._sans(); }
+  } finally { SORTIE = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') toutEnregistrer(); });
+window.addEventListener('pagehide', toutEnregistrer);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { K.txt = ''; animerCoach(); if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
 setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
@@ -2442,3 +2529,6 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   window.location.href = /calendar/i.test(a.href) ? 'calshow://' : 'message://';
 }, true);
+
+// Accès réservé aux tests automatiques (tests/ecran.test.js) : rien ne change pour Franck
+if (globalThis.__QG_TEST__) globalThis.__QG__ = { S, JV, P, retires, placard, priorites, photo, VUES, dossiersV2, attentesV2, sansSuite, sansDate, modifier, agirRelance, cocher, partir, charger, cartesMaintenant, file, toutEnregistrer, recu, pouls, POULS, mailFini, auj, annuler, jaugeDetail, enregistrer, trier, decideIdee, aHeureFixe, cartesPrep, habitudesDuJour, ajouter };

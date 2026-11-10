@@ -1,8 +1,7 @@
 // PATCH /api/item?id=...  -> modifie une fiche existante (titre, type, date, domaine, terminé, état, projet, ordre)
 // Aucune suppression possible : « terminer » ou « archiver » coche simplement la case Archivé.
-import { guard, send, readBody, notionErrorMessage, patchItem, withRetry } from './_lib.js';
-import { waitUntil } from '@vercel/functions';
-import { syncRappels } from './_rappels.js';
+import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import { modifierItem } from './_cascade.js';
 
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
@@ -13,9 +12,9 @@ export default async function handler(req, res) {
   const id = String((req.query && req.query.id) || new URL(req.url, 'http://x').searchParams.get('id') || '');
   try {
     const body = await readBody(req);
-    const item = await withRetry(() => patchItem(id, body));
-    if (['date', 'archived', 'title'].some((k) => k in (body || {}))) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-    return send(res, 200, { item });
+    // porte unique : la fiche + tous ses dominos (attentes liées, tâches du dossier, rappels Outlook)
+    const { item, effets } = await modifierItem(id, body, { dominos: !(body && body.sansDominos) }); // sansDominos : « Changer » tâche <-> attente
+    return send(res, 200, { item, effets });
   } catch (e) {
     if (e.scope) return send(res, 403, { error: 'scope', message: e.message });
     if (e.status === 400 && !e.code) return send(res, 400, { error: 'input', message: e.message });

@@ -1,6 +1,8 @@
 // GET  /api/items  -> toutes les fiches de la base (projets, tâches, idées, agenda, à trier) + Outlook (si connecté sur cet appareil)
 // POST /api/items  -> crée une nouvelle fiche
-import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties } from './_lib.js';
+import crypto from 'node:crypto';
+import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties, DEFAULT_JOURNAL } from './_lib.js';
+import { relancesDs } from './_relances.js';
 import { rangerTaches } from './_ranger.js';
 import { garderConnexion } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
@@ -9,12 +11,28 @@ import { proposer, garderCorrection } from './_proposer.js';
 import { titresCourts, reformulerTitres } from './_titres.js';
 import { getMsEventsAuto, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
+// Empreinte des 10 fiches modifiées en dernier (heure + contenu) : Notion arrondit l'heure à la minute, l'heure seule
+// ne voit pas un 2e changement dans la même minute. Le Journal ignore les lignes des robots (« Tâche auto »),
+// réécrites à chaque connexion Outlook : sinon l'écran rechargerait en boucle.
+const empreinte = (ds, filter) => notion(`data_sources/${ds}/query`, 'POST', { page_size: 10, ...(filter ? { filter } : {}), sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }] })
+  .then((d) => crypto.createHash('sha1').update(JSON.stringify((d.results || []).map((r) => [r.id, r.last_edited_time, r.properties]))).digest('base64').slice(0, 16))
+  .catch(() => null);
+const SANS_ROBOTS = { property: 'Type', select: { does_not_equal: 'Tâche auto' } };
+export async function pouls() {
+  const { dataSource } = config();
+  const [l, r, j] = await Promise.all([empreinte(dataSource), empreinte(relancesDs()), empreinte((process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim(), SANS_ROBOTS)]);
+  return { l, r, j, at: new Date().toISOString() };
+}
+
 export default async function handler(req, res) {
   if (!guard(req, res)) return;
   const { dataSource } = config();
 
   try {
     if (req.method === 'GET') {
+      // « pouls » (10/11) : 3 petites lectures -> l'heure du dernier changement de chaque base.
+      // L'écran le demande toutes les 10 s et ne recharge que si quelque chose a bougé (Claude, robots, autre appareil).
+      if ((new URL(req.url, 'http://x').searchParams.get('op') || '') === 'pouls') return send(res, 200, await pouls());
       const items = [];
       let cursor;
       let guardLoops = 0;

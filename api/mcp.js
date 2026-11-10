@@ -5,11 +5,12 @@
 import crypto from 'node:crypto';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
+import { modifierItem, changerRelance } from './_cascade.js';
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
-import { jetonServeur } from './_tri.js';
+import { jetonServeur, drapeauTermine, lignesDesMails } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
@@ -78,9 +79,13 @@ export async function marquerTraite(cle) {
   if (cible.length > 1 || cibleO.length > 1) return { trouve: cible.length + cibleO.length, choix: { journal: cible, outlook: cibleO }, message: 'Plusieurs mails correspondent : demande lequel (ou donne l’id).' };
   if (!cible.length && !cibleO.length) return { trouve: 0, message: 'Aucun mail ne correspond (ni à valider, ni dans la boîte Outlook).' };
   const fait = { ok: true };
-  if (cible.length) { await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0]; }
+  if (cible.length) {
+    await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0];
+    if (!cibleO.length) await drapeauTermine(cible[0].id, at).catch(() => {}); // domino : le mail perd aussi son drapeau
+  }
   if (cibleO.length) {
-    const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' } }) });
+    const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
+    if (r.ok && !cible.length) await lignesDesMails([cibleO[0].id]).catch(() => {}); // domino : sa ligne du Journal passe « Traité »
     fait.outlook = r.ok ? { ...cibleO[0], traite: true } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
     if (!r.ok) fait.ok = false;
   }
@@ -337,9 +342,8 @@ export const TOOLS = [
       if (a.domaine) body.domain = a.domaine;
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
-      const it = await withRetry(() => patchItem(id, body));
-      if ('date' in body || 'archived' in body || 'title' in body) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
-      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null }));
+      const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }));
     }
   },
   {
@@ -619,18 +623,11 @@ export const TOOLS = [
         if (found.length > 1) return { modifie: false, raison: 'Plusieurs relances correspondent, demande laquelle.', choix: found.slice(0, 8) };
         row = found[0];
       }
-      const today = dayParis(new Date());
-      const props = {};
-      if (a.action === 'relance') {
-        Object.assign(props, relanceProps(row, today, a.prochaine_relance));
-      } else if (a.action === 'repondu' || a.action === 'clos') {
-        props.Statut = { select: { name: a.action === 'repondu' ? 'Répondu' : 'Clos' } };
-      }
-      if (a.action !== 'relance' && isDay(a.prochaine_relance)) props['Prochaine relance'] = { date: { start: a.prochaine_relance } };
-      if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(((row.notes ? row.notes + '\n' : '') + today + ' : ' + a.notes)) } }] };
-      if (!Object.keys(props).length) throw new Error('Rien à modifier.');
-      const u = await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: props }));
-      return Object.assign({ modifie: true }, relance(u));
+      // porte unique (10/11) : mêmes dominos que dans l'appli (tâche « relancer X » liée rangée quand l'attente finit)
+      const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
+      if (!action) throw new Error('Rien à modifier.');
+      const r = await changerRelance(row.id, action, { row, prochaine: a.prochaine_relance, notes: a.notes });
+      return Object.assign({ modifie: true, effets: r.effets }, r.relance);
     }
   }
 ];

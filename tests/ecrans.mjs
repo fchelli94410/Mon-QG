@@ -58,7 +58,8 @@ await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 await verifier('accueil (3 compteurs)', "document.querySelectorAll('.ph-grille .ph-t').length === 3");
 await verifier('accueil (3 priorités au plus)', "document.querySelectorAll('.pr-carte').length >= 1 && document.querySelectorAll('.pr-carte').length <= 3");
-await verifier('accueil (carte mail = Mail + Claude)', "[...document.querySelectorAll('.pr-carte')].some((c) => c.querySelectorAll('.pr-btns .pl-btn').length === 2 && c.textContent.includes('Cesare'))");
+// 08/11 (décision de Franck) : plus de bouton Claude sur un mail -> la carte mail n'a que « Ouvrir le mail »
+await verifier('accueil (carte mail = Ouvrir le mail seul)', "[...document.querySelectorAll('.pr-carte')].some((c) => c.querySelectorAll('.pr-btns .pl-btn').length === 1 && c.textContent.includes('Cesare') && c.textContent.includes('Ouvrir le mail'))");
 await verifier('accueil (autre carte = Claude seul)', "[...document.querySelectorAll('.pr-carte')].some((c) => !c.textContent.includes('Cesare') && c.querySelectorAll('.pr-btns .pl-btn').length === 1)");
 await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
 await verifier('accueil (mail en direct dans les compteurs)', "document.querySelector('.ph-grille .ph-t .s').textContent.includes('Cesare')");
@@ -66,7 +67,8 @@ await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj')
 await verifier('accueil (bulle d’infos)', "!!document.querySelector('.bulle .neuf')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
-await verifier('accueil (objectif)', "!!document.querySelector('.obj .barre')");
+// 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
+await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 // bulle : « Vu » passe à l'info suivante
@@ -89,7 +91,7 @@ await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");
 await pg.screenshot({ path: 'tests/capture-journee.png' });
 await clic('pl:home');
-for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home', 'pl:reste']) {
+for (const act of ['v2:journee', 'pl:home', 'v2:attends', 'pl:home', 'v2:dossiers', 'pl:home', 'v2:idees', 'pl:home']) { // « pl:reste » retiré le 05/11 (3 priorités seulement)
   await clic(act);
   await verifier(act, "document.querySelector('#app') && document.querySelector('#app').innerHTML.length > 50");
 }
@@ -120,18 +122,20 @@ await pg3.route('**/api/**', (r) => { const u = r.request().url(); if (u.include
 await pg3.goto(`http://localhost:${PORT}/?carte=t%3At1`);
 await pg3.waitForTimeout(1200);
 await pg3.screenshot({ path: 'tests/capture-carte.png' });
-const bc0 = await (await pg3.$('.pl-carte')).boundingBox(); const bc = { x: bc0.x, y: bc0.y + bc0.height + 60 }; // sous la carte : marche aussi
+const bc0 = await (await pg3.$('.pl-carte h1, .pl-carte h2, .pl-carte')).boundingBox(); const bc = { x: bc0.x, y: bc0.y }; // 10/11 : sur le titre de la carte (sous la carte, ce sont maintenant les boutons)
 const cdp = await ctx3.newCDPSession(pg3);
 const tp = (x, y) => [{ x, y }];
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(bc.x + 250, bc.y + 10) });
 for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(bc.x + 250 - i * 30, bc.y + 12) }); if (i === 4) await pg3.evaluate('window.dispatchEvent(new Event("focus"))'); }
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await pg3.waitForTimeout(600);
-if (!(await pg3.evaluate("/Revient dans une heure|Remis à demain/.test(document.body.textContent)"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
+// 08/11 8 h 35 (décision de Franck) : tâche glissée à gauche = bande « Plus tard : Sans date / Choisir un jour »
+if (!(await pg3.evaluate("!!document.getElementById('bd-date') || /Revient dans une heure|Remis à demain/.test(document.body.textContent)"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
 // toucher une priorité ouvre la carte en grand
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
-await pg3.click('.pr-carte h2'); await pg3.waitForTimeout(300);
-if (!(await pg3.evaluate("!!document.querySelector('.carte-fit .pl-carte')"))) erreurs.push('Toucher une priorité n’ouvre pas la carte en grand');
+// 08/11 8 h 35 : toucher une TÂCHE ouvre Claude ; toucher une autre carte (mail, échéance) l'ouvre en grand
+await pg3.click('.pr-carte:not([data-cle^="t:"]) h2'); await pg3.waitForTimeout(300);
+if (!(await pg3.evaluate("!!document.querySelector('.carte-fit .pl-carte')"))) erreurs.push('Toucher une priorité (pas une tâche) n’ouvre pas la carte en grand');
 // 05/11 : listes des compteurs : glisser une ligne (mail à droite = vu, tâche à gauche = demain)
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
 const glisserLigne = async (sel, dx) => { const b = await (await pg3.$(sel)).boundingBox(); const y = b.y + b.height / 2, x = b.x + b.width / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x, y) }); for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x + (dx * i) / 8, y + 2) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pg3.waitForTimeout(500); };

@@ -19,7 +19,7 @@ export function relance(page) {
   return {
     id: page.id, dossier: txt(p.Dossier), contact: txt(p.Contact) || null, statut: sel(p.Statut) || null, canal: sel(p.Canal) || null,
     envoye_le: day(p['Envoyé le']), prochaine_relance: day(p['Prochaine relance']),
-    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url
+    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url, lienQG: txt(p['Lien QG']) || ''
   };
 }
 
@@ -97,9 +97,11 @@ export async function creerRelance(a) {
 // La réponse est arrivée (bouton « Reçu » ou mail reçu) : la relance passe à « Répondu »,
 // une carte « Lire la réponse de … : sujet » arrive dans le placard (tâche du jour, avec le mail relié),
 // et le dossier lié repasse « En cours » (À moi). Rien n'est supprimé.
+// 10/11 : passe par la porte unique (api/_cascade.js) -> la tâche « relancer X » liée est rangée aussi ;
+// la carte est créée AVANT le statut « Répondu » (avant : si la carte ratait, elle n'était jamais recréée).
+const marquerRepondu = async (row) => { const { changerRelance } = await import('./_cascade.js'); return changerRelance(row.id, 'recu', { row }); };
 export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail = null } = {}) {
-  await withRetry(() => notion('pages/' + row.id, 'PATCH', { properties: { Statut: { select: { name: 'Répondu' } } } }));
-  if (sansCarte) { console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false }; }
+  if (sansCarte) { const r = await marquerRepondu(row); console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false, effets: r.effets }; }
   let projet = null;
   try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }
   const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
@@ -125,15 +127,19 @@ export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail
   const children = lignes.map((t) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: clip(t, 1900) } }] } }));
   if (mail && mail.webLink) children.push({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Ouvrir le mail', link: { url: mail.webLink } } }] } });
   const creer = (pr) => withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: pr, children }));
+  // 10/11 : carte déjà créée par un essai précédent (statut pas encore écrit) -> on ne la recrée pas
+  const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Élément', title: { equals: clip(titre, 68) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
+  if ((deja.results || []).length) { const f = await marquerRepondu(row); return { projet: projet && projet.id, effets: f.effets, deja: true }; }
   await creer(props).catch(async (err) => { // colonne « Id Outlook » absente ou d'un autre type : la carte sort quand même
     if (!props['Id Outlook']) throw err;
     console.warn('carte reçue sans Id Outlook', err.message);
     delete props['Id Outlook'];
     await creer(props);
   });
+  const fin = await marquerRepondu(row);
   if (projet && projet.etat !== 'En cours') {
     await withRetry(() => notion('pages/' + projet.id, 'PATCH', { properties: { 'État projet': { select: { name: 'En cours' } } } })).catch((e) => console.warn('reçu état', e.message));
   }
   console.log('réponse reçue (' + via + ') :', row.dossier);
-  return { projet: projet && projet.id };
+  return { projet: projet && projet.id, effets: fin.effets };
 }

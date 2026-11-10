@@ -213,5 +213,6 @@ export async function envoyerReponse(atServeur, atEnvoi, rowId, texte) {
   if (s.status === 404) throw Object.assign(new Error('Brouillon introuvable dans Outlook (déjà envoyé ?).'), { status: 404 });
   if (!s.ok) throw Object.assign(new Error('Outlook refuse l’envoi (' + s.status + ').'), { status: 502 });
   await withRetry(() => notion('pages/' + rowId, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })).catch((e) => console.warn('traité', e.message));
+  await import('./_tri.js').then((t) => t.drapeauTermine(rowId, atServeur)).catch(() => {}); // domino : le mail répondu sort du compteur Mails
   return { ok: true, envoye: true };
 }

@@ -3,7 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout, jetonServeur } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
@@ -342,6 +342,8 @@ export default async function handler(req, res) {
       const rs = await Promise.all(ids.map((id) => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) })));
       const ko = rs.find((r) => !r.ok);
       if (ko) return send(res, 502, { error: 'outlook', message: 'Outlook ' + ko.status });
+      // domino (10/11) : la ligne « Mail » du Journal de ce même mail passe « Traité » (plus de double carte)
+      waitUntil(lignesDesMails(ids).catch((e) => console.warn('lignes mail', e.message)));
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
@@ -365,12 +367,12 @@ export default async function handler(req, res) {
     const dues = all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today);
     return {
       dues: dues.slice(0, 8).map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, canal: r.canal, statut: r.statut,
-        envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, lien: r.lien })),
+        envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, projet: r.projet, lien: r.lien, lienQG: r.lienQG })),
       nb_dues: dues.length,
       attente: all.length - dues.length,
       // J'attends (V2) : tout ce qu'on doit à Franck, le plus ancien en haut
       toutes: all.slice().sort((a, b) => String(a.envoye_le || '9').localeCompare(String(b.envoye_le || '9'))).slice(0, 60)
-        .map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, projet: r.projet, lien: r.lien }))
+        .map((r) => ({ id: r.id, dossier: r.dossier, contact: r.contact, statut: r.statut, envoye_le: r.envoye_le, prochaine_relance: r.prochaine_relance, nombre_relances: r.nombre_relances, projet: r.projet, lien: r.lien, lienQG: r.lienQG }))
     };
   }).catch(() => null);
   try {

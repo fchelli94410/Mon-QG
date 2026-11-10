@@ -50,7 +50,7 @@ export async function reformulerTitres(items) {
   for (const x of a) {
     deja.add(x.id);
     const court = await resumer(x.title);
-    if (!court) continue;
+    if (!court || illisible(court)) continue; // 10/11 : sinon chaque nouvelle instance le réécrivait (et ajoutait un bloc)
     if (x.source === 'outlook') { cache.set(x.title, court); continue; }
     const long = String(x.title);
     try {
@@ -60,7 +60,8 @@ export async function reformulerTitres(items) {
         { object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: 'Titre d’origine (raccourci par Mon QG le ' + new Date().toISOString().slice(0, 10) + ') :' } }] } },
         ...morceaux.slice(0, 20).map((m) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: m } }] } }))
       ] }));
-      await withRetry(() => notion('pages/' + x.id, 'PATCH', { properties: { 'Élément': { title: [{ text: { content: court } }] } } }));
+      if (x.type === 'Projet') { const { modifierItem } = await import('./_cascade.js'); await modifierItem(x.id, { title: court }); } // les attentes suivent le nouveau nom
+      else await withRetry(() => notion('pages/' + x.id, 'PATCH', { properties: { 'Élément': { title: [{ text: { content: court } }] } } }));
     } catch (e) { console.warn('titre court', e.message); }
   }
 }

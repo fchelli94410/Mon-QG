@@ -37,7 +37,7 @@ jobs:
       - name: Tests des écrans (fausses données)
         id: tests
         run: |
-          ( bash tests/syntaxe.sh && node tests/relances.mjs && node tests/ecrans.mjs ) > rapport-tests.txt 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          ( bash tests/syntaxe.sh && node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs && node tests/ecrans.mjs ) > rapport-tests.txt 2>&1 && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
           cat rapport-tests.txt
       - name: Erreurs relevées dans l'appli
         id: erreurs

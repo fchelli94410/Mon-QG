@@ -3,11 +3,11 @@
 // action « repondu » : la réponse est arrivée.
 // action « retour »  : « Annuler » — remet les valeurs d'avant (statut, dates, compteur) envoyées par l'écran.
 // Uniquement les fiches de cette base ; rien n'est supprimé.
-import { guard, send, readBody, notion, notionErrorMessage, withRetry } from './_lib.js';
-import { getRelance, relanceProps, isDay, STATUTS, creerRelance, reponseRecue } from './_relances.js';
+import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import { getRelance, creerRelance, reponseRecue } from './_relances.js';
+import { changerRelance } from './_cascade.js';
 import { jetonServeur } from './_tri.js';
 
-const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 
 // Mail de rappel tout prêt pour le bouton Outlook de la carte relance (décision du 04/11 : écrit par Gemini, gratuit ; modèle simple en secours).
@@ -97,28 +97,17 @@ export default async function handler(req, res) {
   const id = String((req.query && req.query.id) || new URL(req.url, 'http://x').searchParams.get('id') || '');
   if (!/^[0-9a-f-]{32,36}$/i.test(id)) return send(res, 400, { error: 'input', message: 'Identifiant invalide.' });
   const b = await readBody(req);
-  if (!['relance', 'repondu', 'recu', 'clos', 'retour'].includes(b.action)) return send(res, 400, { error: 'input', message: 'Action inconnue.' });
+  if (!['relance', 'repondu', 'recu', 'clos', 'retour', 'tard', 'date'].includes(b.action)) return send(res, 400, { error: 'input', message: 'Action inconnue.' });
   try {
     const row = await getRelance(id);
-    // « Reçu » : réponse arrivée -> carte dans le placard + dossier repasse « À moi »
+    // « Reçu » : réponse arrivée -> carte dans le placard + dossier repasse « À moi » (+ dominos)
     if (b.action === 'recu') {
-      if (row.statut === 'Répondu' || row.statut === 'Clos') return send(res, 200, { ok: true, deja: true });
+      if (row.statut === 'Répondu' || row.statut === 'Clos') return send(res, 200, { ok: true, deja: true, effets: [] });
       return send(res, 200, { ok: true, ...(await reponseRecue(row, 'Reçu')) });
     }
-    let props;
-    if (b.action === 'relance') props = relanceProps(row, dayParis(new Date()));
-    else if (b.action === 'repondu') props = { Statut: { select: { name: 'Répondu' } } };
-    else if (b.action === 'clos') props = { Statut: { select: { name: 'Clos' } } }; // « Changer » après Ajouter : rangé ailleurs, rien supprimé
-    else {
-      const a = b.avant || {};
-      if (!STATUTS.includes(a.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });
-      props = { Statut: { select: { name: a.statut } } };
-      if (isDay(a.envoye_le)) props['Envoyé le'] = { date: { start: a.envoye_le } };
-      if (isDay(a.prochaine_relance)) props['Prochaine relance'] = { date: { start: a.prochaine_relance } };
-      if (Number.isInteger(a.nombre_relances) && a.nombre_relances >= 0) props['Nombre de relances'] = { number: a.nombre_relances };
-    }
-    await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
-    return send(res, 200, { ok: true });
+    // porte unique : l'attente + ses dominos (tâche « relancer X » liée rangée si l'attente est finie)
+    const r = await changerRelance(id, b.action, { row, avant: b.avant, prochaine: b.prochaine, dominos: !b.sansDominos });
+    return send(res, 200, { ok: true, relance: r.relance, effets: r.effets });
   } catch (e) {
     if (e.status === 403) return send(res, 403, { error: 'scope', message: e.message });
     if (e.status === 400 && !e.code) return send(res, 400, { error: 'input', message: e.message });

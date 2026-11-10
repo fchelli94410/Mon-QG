@@ -272,7 +272,7 @@ export async function assurerNoublie() {
 }
 const cleanId = (id) => String(id || '').replace(/-/g, '').toLowerCase();
 
-export async function patchItem(id, body) {
+export async function patchItem(id, body, out) {
   if (!/^[0-9a-f-]{32,36}$/i.test(String(id))) throw Object.assign(new Error('Identifiant invalide.'), { status: 400 });
   const input = {};
   for (const k of EDITABLE) if (body && k in body) input[k] = body[k];
@@ -283,6 +283,7 @@ export async function patchItem(id, body) {
   const current = await notion('pages/' + id);
   const parentDs = current.parent && (current.parent.data_source_id || '');
   if (cleanId(parentDs) !== cleanId(dataSource)) throw Object.assign(new Error('Cette fiche n’appartient pas à la base du QG.'), { status: 403, scope: true });
+  if (out && !out.avant) out.avant = toItem(current); // 1er essai seulement : un nouvel essai lirait la fiche déjà modifiée // état d'avant : sert aux dominos (api/_cascade.js)
   const updated = await notion('pages/' + id, 'PATCH', { properties });
   return toItem(updated);
 }

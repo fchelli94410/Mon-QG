@@ -6,7 +6,8 @@
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
 import { readMsCookies, getSendToken } from './_ms.js';
-import { jetonServeur } from './_tri.js';
+import { jetonServeur, drapeauTermine } from './_tri.js';
+import { waitUntil } from '@vercel/functions';
 import { brouillonDicte } from './_dicte.js';
 
 // « Ce qu'il te dit » : le mail reçu, résumé en une ou deux phrases (Gemini gratuit), gardé dans la colonne Résumé de la ligne
@@ -145,6 +146,9 @@ export default async function handler(req, res) {
     const props = { Statut: { select: { name: b.statut } } };
     if (b.reponse) props['Étiquettes'] = { rich_text: [{ text: { content: 'Réponse de Franck : ' + b.reponse } }] };
     await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
+    // domino (10/11) : ligne Mail réglée -> le mail Outlook perd son drapeau (sort du compteur Mails partout)
+    const type = page.properties && page.properties.Type && page.properties.Type.select && page.properties.Type.select.name;
+    if (type === 'Mail' && b.statut === 'Traité') waitUntil(drapeauTermine(id).catch((e) => console.warn('drapeau', e.message)));
     return send(res, 200, { ok: true });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });
