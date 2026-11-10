@@ -3,7 +3,7 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
-import { notion, config, toItem, withRetry } from './_lib.js';
+import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -333,6 +333,42 @@ export async function deciderPointage(at, an, cle, decision) {
   cache = null;
   return { ok: true };
 }
+// Mode « On en est où ? » : réponse de Franck sur un document manquant.
+// cle = doc|<bien>|<doc>|<période>  ;  decision = 'sansobjet' (n'existe pas cette fois) ou 'depose' (mis dans A TRAITER, le rangement le classe)
+export function cleDoc(bien, doc, periode) { return `doc|${bien}|${doc}|${periode}`; }
+export async function deciderDoc(at, an, cle, decision) {
+  an = Number(an);
+  if (!/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(String(cle || '')) || !/^(sansobjet|depose)$/.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : 'sansobjet';
+  const r = await fetch(`${G}${cheminApi(decisionsChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  cache = null;
+  return { ok: true };
+}
+// Applique les réponses de Franck aux cases d'un document (pur, testable) :
+// « sans objet » → la case compte comme réglée ; « déposé » → reste manquante 3 jours au plus, marquée « déposé » (le rangement du soir la classe)
+export function appliquerDecisions(bienId, doc, cs, decisions, auj) {
+  return cs.map((c) => {
+    const d = decisions[cleDoc(bienId, doc.id, c.periode)];
+    if (!d || c.etat === 'ok' || c.etat === 'a_venir') return c;
+    if (d === 'sansobjet') return { ...c, etat: 'ok', decision: 'sansobjet' };
+    const m = /^depose\|(\d{4}-\d\d-\d\d)$/.exec(d);
+    if (m && (Date.parse(auj) - Date.parse(m[1])) / 86400000 <= 3) return { ...c, depose: m[1] };
+    return c;
+  });
+}
+// Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
+export async function questionsLMNP() {
+  try {
+    const d = await withRetry(() => notion(`data_sources/${(process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim()}/query`, 'POST', {
+      page_size: 30, sorts: [{ property: 'Quand', direction: 'ascending' }],
+      filter: { and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }, { property: 'Titre', title: { starts_with: 'LMNP' } }] }
+    }));
+    const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((x) => x.plain_text).join('');
+    return (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
+  } catch { return []; }
+}
 async function lirePointage(at, an) {
   const p = await contenuJson(at, pointageChemin(an));
   if (!p || !Array.isArray(p.lignes)) return null;
@@ -360,13 +396,15 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     lot.forEach((c, k) => lus.set(c, r[k]));
   }
 
+  const decisionsP = contenuJson(at, decisionsChemin(an)).catch(() => null);
+  const decisions = (await decisionsP) || {};
   const biens = BIENS.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     const fichiersBien = dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []);
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
     const docs = b.docs.map((doc) => {
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []) : fichiersBien;
-      const cs = cases(doc, src, an, auj);
+      const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj);
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, cases: cs };
     });
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
@@ -374,7 +412,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     return { id: b.id, nom: b.nom, gestion: b.gestion, docs, compte, dossiersAbsents: absents };
   });
 
-  const [attendus, pointage] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; })]);
+  const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP()]);
   // Dépenses ponctuelles (achats, travaux, réparations, notes de frais) : contrôlées par le pointage des relevés, mois par mois
   const banques = biens.find((b) => b.id === 'banques');
   if (banques) {
@@ -391,7 +429,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   }
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
   for (const b of biens) for (const k of Object.keys(total)) total[k] += b.compte[k];
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage };
+  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions };
   cache = { cle, t: Date.now(), data };
   return data;
 }

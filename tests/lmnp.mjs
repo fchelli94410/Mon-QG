@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier } from '../api/_lmnp_mails.js';
-import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -146,6 +146,16 @@ const beaucoup = projeter(ch, { tmi: 30, plus: { ...Object.fromEntries(ch.biens.
 assert.equal(beaucoup.fiscal.imposable, 100000); // 1 000 € au-delà de la marge
 assert.equal(beaucoup.impot.total, 30000 + 18600);
 
+
+// ---------- Réponses de Franck dans « On en est où ? » ----------
+{
+  const cs = [{ periode: '2026-09', etat: 'manque' }, { periode: '2026-10', etat: 'manque' }, { periode: '2026-11', etat: 'a_venir' }];
+  const dec = { [cleDoc('arles', 'box', '2026-09')]: 'sansobjet', [cleDoc('arles', 'box', '2026-10')]: 'depose|2026-11-09', [cleDoc('arles', 'box', '2026-11')]: 'sansobjet' };
+  const r = appliquerDecisions('arles', { id: 'box' }, cs, dec, '2026-11-10');
+  assert.deepEqual(r.map((c) => c.etat), ['ok', 'manque', 'a_venir']); // sans objet → réglé ; déposé → reste « manque » mais marqué ; à venir inchangé
+  assert.equal(r[1].depose, '2026-11-09');
+  assert.equal(appliquerDecisions('arles', { id: 'box' }, cs, dec, '2026-11-20')[1].depose, undefined); // déposé il y a plus de 3 jours et toujours pas rangé : redemandé
+}
 // ---------- Collecte des mails ----------
 const mail = (adr, sujet, recu = '2026-11-12T09:00:00Z') => ({ from: { emailAddress: { address: adr, name: '' } }, subject: sujet, receivedDateTime: recu });
 assert.equal(destination(mail('elg@pouletimmobilier.fr', 'Relevé de gérance octobre')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Le Havre');

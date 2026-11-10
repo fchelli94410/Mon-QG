@@ -64,6 +64,8 @@
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
     const a = document.getElementById('actu');
     if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
+    const jg = document.getElementById('jeu-go');
+    if (jg && window.LMNPJeu) jg.onclick = () => window.LMNPJeu.ouvrir({ donnees, an, recharger: () => charger(true) });
     const fb = document.getElementById('filtre-bien');
     if (fb) fb.onchange = () => { filtreBien = fb.value; rendu(); };
     const t = document.getElementById('tmi');
@@ -432,7 +434,9 @@
     let corps = '';
     if (onglet === 'manque') {
       const t = d.total;
-      corps = `<div class="resume">
+      const nJeu = window.LMNPJeu ? window.LMNPJeu.cartes(d).length : 0;
+      corps = `<button class="lance-jeu" id="jeu-go"><span class="e">${nJeu ? '🎯' : '🏆'}</span><span><b>On en est où ?</b><span>${nJeu ? 'Je te montre ce qui manque, une carte à la fois.' : 'Tout est à jour. Viens voir !'}</span></span><span class="nb">${nJeu}</span></button>
+        <div class="resume">
         <div class="tuile" style="--c:var(--ok)"><div class="nb">${t.ok}</div><div class="nom">Reçus</div></div>
         <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${t.a_verifier}</div><div class="nom">À vérifier</div></div>
