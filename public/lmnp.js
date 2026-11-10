@@ -468,10 +468,11 @@
           <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
       }).join('');
       const testId = site.id === 'ohm' ? 'ohm' : 'sites';
-      return `<section class="bloc site" data-site="${site.id}"><h2>${esc(site.nom)} ${sauve.comptes.length ? '<span class="pastille ok">mot de passe enregistré</span>' : '<span class="pastille">à remplir</span>'}</h2>
+      const marche = sauve.comptes.length || (b && !b.sansAcces && !b.erreur); // OHM : accès gardés ailleurs, mais le robot passe bien
+      return `<section class="bloc site" data-site="${site.id}"><h2>${esc(site.nom)} ${sauve.comptes.length ? '<span class="pastille ok">mot de passe enregistré</span>' : marche ? '<span class="pastille ok">fonctionne</span>' : '<span class="pastille">à remplir</span>'}</h2>
         <p class="sous">Récupère les ${esc(site.quoi)}. Dernier passage : ${esc(etatSite)}</p>
         <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
-        <div class="boutons-l"><button class="btn plein" data-enregistrer="${site.id}">Enregistrer</button>${c.peutTester && sauve.comptes.length ? `<button class="btn" data-tester="${testId}" data-site="${site.id}">▶ Tester ce site</button>` : ''}<span class="coffre-msg"></span></div></section>`;
+        <div class="boutons-l"><button class="btn plein" data-enregistrer="${site.id}">Enregistrer</button>${c.peutTester && marche ? `<button class="btn" data-tester="${testId}" data-site="${site.id}">▶ Tester ce site</button>` : ''}<span class="coffre-msg"></span></div></section>`;
     }).join('');
     // 3. Documents : méthode modifiable
     const d = donnees;
