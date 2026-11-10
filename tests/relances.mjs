@@ -28,6 +28,10 @@ const cas2 = [
   ['Gaspard : vraie réponse (adresse écrite dans la fiche)', rg, [m('elisabeth.gaspard@ag2rlamondiale.fr', 'GASPARD Elisabeth', '2026-11-06T10:00:00Z')], true],
   ['Gaspard : mail du Crédit Agricole', rg, [m('contact@ca-paris.fr', 'Crédit Agricole', '2026-11-05T07:23:50Z')], false]
 ];
+// 10/11 : relance créée par Claude, adresse seulement dans les notes (EDF)
+const re = { contact: 'EDF service client', envoye_le: '2026-11-10', notes: 'Mail envoyé le 10/11 à serviceclient@edf.fr, objet « Demande facture ».' };
+cas2.push(['EDF : réponse d’une adresse @edf.fr (adresse dans les notes)', re, [m('noreply@edf.fr', 'EDF', '2026-11-12T10:00:00Z')], true]);
+cas2.push(['EDF : autre organisme', re, [m('contact@engie.fr', 'Engie', '2026-11-12T10:00:00Z')], false]);
 for (const [nom, rr, recus, attendu] of cas2) cas.push([nom, recus, [], attendu, rr]);
 let ko = 0;
 for (const [nom, recus, adr, attendu, rr] of cas) {

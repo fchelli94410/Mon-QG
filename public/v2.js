@@ -581,6 +581,14 @@ function placard(tard = false) {
   }));
   const rl = (relances().dues || []).map((x) => {
     const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
+    // 10/11 (suivi discret) : après 2 relances, plus de 3e relance proposée : Franck décide (attendre jusqu'à une date, appeler, ou clore)
+    if ((x.nombre_relances || 0) >= 2) return {
+      cle: 'r:' + x.id, genre: 'relance', src: x, etiquette: 'À décider', coul: '#5B2BB5',
+      titre: x.contact || x.dossier, pourquoi: (x.contact ? x.dossier + ' : ' : '') + 'déjà relancé ' + x.nombre_relances + ' fois, toujours rien.',
+      pret: 'On attend jusqu’à quand, on appelle, ou on abandonne ?',
+      btn: 'Ouvrir la fiche', ouvrir: x.lien || notionUrl(x.id),
+      coach: 'Glisse à gauche pour choisir jusqu’à quand attendre. Pour appeler ou abandonner, demande à Claude.'
+    };
     return {
       cle: 'r:' + x.id, genre: 'relance', src: x, etiquette: 'Échéance', coul: '#5B2BB5',
       titre: x.contact || x.dossier, pourquoi: (x.contact ? x.dossier + ' : ' : '') + (n !== null ? 'pas de réponse depuis ' + n + ' jour' + (n > 1 ? 's' : '') + '.' : 'pas encore de réponse.'),
