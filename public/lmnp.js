@@ -51,6 +51,8 @@
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
+      <button data-o="tout" class="${onglet === 'tout' ? 'actif' : ''}">Tout voir</button>
+      <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button>
       <button data-o="documents" class="${onglet === 'documents' ? 'actif' : ''}">Documents</button>
       <button data-o="acces" class="${onglet === 'acces' ? 'actif' : ''}">Accès des robots</button></nav>`;
   }
@@ -58,9 +60,12 @@
   function brancher() {
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (onglet === 'chiffres' && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
+    const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
     const a = document.getElementById('actu');
-    if (a) a.onclick = () => (onglet === 'chiffres' ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
+    if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
+    const fb = document.getElementById('filtre-bien');
+    if (fb) fb.onchange = () => { filtreBien = fb.value; rendu(); };
     const t = document.getElementById('tmi');
     if (t) t.onchange = () => { tmi = +t.value; chargerImpot(); };
     const rc = document.getElementById('recalc');
@@ -157,7 +162,100 @@
       if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
       chiffres = d;
     } catch (e) { chiffres = { an, erreur: e.message }; }
-    if (onglet === 'chiffres') rendu();
+    if (onglet === 'chiffres' || onglet === 'tout' || onglet === 'declaration') rendu();
+  }
+
+  // ---------- Onglet « Tout voir » : toutes les recettes et toutes les dépenses, ligne par ligne ----------
+  let filtreBien = 'Tous';
+  const dateFr = (d) => { const p = String(d || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}` : p.length === 2 ? MOIS[+p[1] - 1] || d : d; };
+  function etatChiffres() {
+    const c = chiffres;
+    if (!c || c.charge) return '<p class="charge">Lecture du registre…</p>';
+    if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p></div>`;
+    if (c.absent) return `<div class="bloc"><p>Pas encore de registre pour ${c.an}.</p><p class="sous">Attendu dans OneDrive : ${esc(c.registre)}</p></div>`;
+    return null;
+  }
+  function vueTout() {
+    const e = etatChiffres(); if (e) return e;
+    const c = chiffres;
+    const biens = c.biens.filter((b) => filtreBien === 'Tous' || b.nom === filtreBien);
+    const rec = biens.flatMap((b) => b.lignesRecettes.map((x) => ({ ...x, bien: b.nom })));
+    const dep = biens.flatMap((b) => b.lignesCharges.filter((x) => x.traitement !== 'À amortir').map((x) => ({ ...x, bien: b.nom })));
+    const totRec = rec.filter((x) => x.compte).reduce((s, x) => s + x.montant, 0);
+    const totDep = dep.reduce((s, x) => s + x.deductible, 0);
+    const attendu = filtreBien === 'Tous' ? c.total : biens[0];
+    const ok = totRec === attendu.recettes && totDep === attendu.charges;
+    const parCat = {};
+    dep.forEach((x) => { if (x.deductible) parCat[x.categorie] = (parCat[x.categorie] || 0) + x.deductible; });
+    const achats = c.acquisitions.filter((a) => filtreBien === 'Tous' || a.bien === filtreBien);
+    const choix = ['Tous', ...c.biens.map((b) => b.nom)].map((n) => `<option ${n === filtreBien ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const ligneRec = rec.map((x) => `<tr class="${x.compte ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.source)}</td><td class="txt">${esc(x.objet)}${x.compte ? '' : ' <small>(pas compté)</small>'}</td><td>${eur(x.montant)}</td></tr>`).join('');
+    const ligneDep = dep.map((x) => `<tr class="${x.deductible || x.traitement === 'Charge' ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.categorie)}</td><td class="txt">${esc(x.fournisseur)} — ${esc(x.objet)}${x.traitement !== 'Charge' ? ` <small>(${esc(x.traitement || 'non compté')})</small>` : ''}</td><td>${eur(x.montant)}</td><td>${eur(x.deductible)}</td></tr>`).join('');
+    const nb = filtreBien === 'Tous' ? 5 : 4;
+    return `<section class="bloc"><div class="boutons-l"><label>Bien <select id="filtre-bien">${choix}</select></label>
+      <span class="pastille ${ok ? 'ok' : ''}">${ok ? 'Mêmes totaux que « Les chiffres »' : 'Écart avec « Les chiffres » : à vérifier'}</span></div>
+      <div class="resume">${[['Loyers encaissés', totRec, '--ok'], ['Dépenses déductibles', totDep, '--manque'], ['Achats à amortir', achats.reduce((s, a) => s + a.montant, 0), '--verif']].map(([n, v, k]) => `<div class="tuile" style="--c:var(${k})"><div class="nb">${eur(v)}</div><div class="nom">${n}</div></div>`).join('')}</div></section>
+      <section class="bloc"><h2>Tous les loyers encaissés (${rec.length} lignes)</h2>
+      <div class="defile"><table class="chiffres liste"><thead><tr><th>Date</th>${filtreBien === 'Tous' ? '<th class="txt">Bien</th>' : ''}<th class="txt">Source</th><th class="txt">Détail</th><th>Montant</th></tr></thead>
+      <tbody>${ligneRec}<tr class="tot"><td colspan="${nb - 1}" class="txt">Total compté</td><td>${eur(totRec)}</td></tr></tbody></table></div></section>
+      <section class="bloc"><h2>Dépenses par catégorie</h2><table class="calcul"><tbody>${Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${eur(v)}</td></tr>`).join('')}
+      <tr class="tot"><td>Total déductible</td><td>${eur(totDep)}</td></tr></tbody></table></section>
+      <section class="bloc"><h2>Toutes les dépenses (${dep.length} lignes)</h2><p class="sous">« Déductible » = la part qui compte pour le LMNP (Saint-Maurice : 64,1 % ; lignes barrées = pas comptées).</p>
+      <div class="defile"><table class="chiffres liste"><thead><tr><th>Date</th>${filtreBien === 'Tous' ? '<th class="txt">Bien</th>' : ''}<th class="txt">Catégorie</th><th class="txt">Détail</th><th>Payé</th><th>Déductible</th></tr></thead>
+      <tbody>${ligneDep}<tr class="tot"><td colspan="${nb}" class="txt">Total déductible</td><td>${eur(totDep)}</td></tr></tbody></table></div></section>
+      ${achats.length ? `<section class="bloc"><h2>Achats à amortir (étalés sur plusieurs années)</h2><div class="defile"><table class="chiffres liste"><thead><tr><th>Date</th><th class="txt">Bien</th><th class="txt">Achat</th><th>Montant</th><th>Durée</th><th>Part ${c.an}</th></tr></thead>
+      <tbody>${achats.map((a) => `<tr><td>${esc(dateFr(a.date))}</td><td class="txt">${esc(a.bien)}</td><td class="txt">${esc(a.objet)}</td><td>${eur(a.montant)}</td><td>${a.duree} ans</td><td>${eur(a.dotation)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      <p class="sous">Source : ${esc(c.registre)}</p>`;
+  }
+
+  // ---------- Onglet « Déclaration » : les cases à remplir, calculées à partir du registre ----------
+  function vueDeclaration() {
+    const e = etatChiffres(); if (e) return e;
+    const c = chiffres, L = c.liasse;
+    if (!L) return '<div class="bloc"><p class="erreur">Déclaration indisponible.</p></div>';
+    const b = L.b;
+    const nbOk = L.controles.filter((x) => x.ok).length;
+    const row = (n, lib, v, cls = '') => `<tr class="${cls}"><td class="num">${n}</td><td class="txt">${lib}</td><td>${v == null ? '<small>à compléter</small>' : eur(v)}</td></tr>`;
+    const B = [
+      [218, 'Production vendue de services (loyers encaissés)', b[218]], [232, 'Total des produits d\'exploitation', b[232], 'tot'],
+      [242, 'Autres charges externes (gestion, énergie, entretien, assurances…)', b[242]], [244, 'Impôts et taxes (taxes foncières, CFE)', b[244]],
+      [254, 'Dotations aux amortissements', b[254]], [264, 'Total des charges d\'exploitation', b[264], 'tot'],
+      [270, 'Résultat d\'exploitation', b[270]], [294, 'Charges financières (intérêts d\'emprunt)', b[294]],
+      [310, 'Bénéfice ou perte comptable', b[310], 'tot'],
+      [318, 'À réintégrer : amortissements non déductibles cette année (art. 39 C)', b[318]],
+      [350, 'À déduire : amortissements des années passées utilisés (à confirmer avec Fideliance)', b[350]],
+      [352, 'Résultat fiscal avant déficits passés — bénéfice', b[352], 'tot'], [354, 'Résultat fiscal avant déficits passés — déficit', b[354]],
+      [360, 'Déficits passés imputés', b[360]], [370, 'Résultat fiscal final — bénéfice', b[370], 'tot'], [372, 'Résultat fiscal final — déficit', b[372]]
+    ];
+    const C = L.c;
+    const lignesC = C.lignes.map((x) => `<tr><td class="txt">${esc(x.nom)}</td><td>${eur(x.brutDebut)}</td><td>${eur(x.augmentations)}</td><td>${eur(x.brutFin)}</td><td>${eur(x.amortDebut)}</td><td>${eur(x.dotations)}</td><td>${eur(x.amortFin)}</td></tr>`).join('');
+    const d42 = L.d2042;
+    return `<section class="bloc"><h2>Ta déclaration LMNP ${c.an}, pré-remplie</h2>
+      <p class="phrase">Calculée avec les chiffres connus aujourd'hui (la plupart jusqu'à septembre ou octobre). Elle se complète toute seule au fil des mois ; les chiffres définitifs seront là en janvier.</p>
+      <span class="pastille ${nbOk === L.controles.length ? 'ok' : ''}">Contrôles : ${nbOk}/${L.controles.length} justes</span></section>
+      <section class="bloc"><h2>1. Déclaration de revenus 2042 C PRO</h2><table class="calcul"><tbody>
+      <tr><td>Case <b>5NA</b> — bénéfice LMNP au réel</td><td>${eur(d42['5NA'])}</td></tr>
+      <tr><td>Case <b>5NY</b> — déficit LMNP au réel</td><td>${eur(d42['5NY'])}</td></tr>
+      <tr><td>Cases 5GA à 5GJ — déficits des années passées (déjà remplies par les impôts)</td><td>${eur(d42.deficitsPasses)}</td></tr></tbody></table>
+      <p class="sous">Les impôts retirent eux-mêmes les déficits passés du bénéfice déclaré en 5NA.</p></section>
+      <section class="bloc"><h2>2. Liasse 2031 (1re page)</h2><table class="calcul"><tbody>
+      <tr><td>Ligne 7 — BIC non professionnels : bénéfice</td><td>${eur(L.d2031.benefice)}</td></tr><tr><td>Ligne 7 — déficit</td><td>${eur(L.d2031.deficit)}</td></tr></tbody></table></section>
+      <section class="bloc"><h2>3. Compte de résultat 2033-B</h2><div class="defile"><table class="chiffres liasse"><thead><tr><th class="num">Ligne</th><th class="txt">Libellé</th><th>Montant</th></tr></thead>
+      <tbody>${B.map(([n, lib, v, cls]) => row(n, lib, v, cls)).join('')}</tbody></table></div></section>
+      <section class="bloc"><h2>4. Immobilisations et amortissements 2033-C</h2><div class="defile"><table class="chiffres liste"><thead><tr><th class="txt"></th><th>Valeur début</th><th>Achats</th><th>Valeur fin</th><th>Amort. début</th><th>Dotations</th><th>Amort. fin</th></tr></thead>
+      <tbody>${lignesC}<tr class="tot"><td class="txt">Total</td><td>${eur(C.brutDebut)}</td><td>${eur(C.augmentations)}</td><td>${eur(C.brutFin)}</td><td>${eur(C.amortDebut)}</td><td>${eur(C.dotations)}</td><td>${eur(C.amortFin)}</td></tr></tbody></table></div></section>
+      <section class="bloc"><h2>5. Bilan simplifié 2033-A</h2><table class="calcul"><tbody>
+      <tr><td>Immobilisations — valeur brute (ligne 028)</td><td>${eur(L.a.brut)}</td></tr><tr><td>Amortissements (ligne 030)</td><td>${eur(L.a.amort)}</td></tr>
+      <tr><td>Valeur nette</td><td>${eur(L.a.net)}</td></tr><tr><td>Résultat de l'exercice (ligne 136)</td><td>${eur(L.a.resultat)}</td></tr>
+      <tr><td>Emprunts restant dus au 31/12 (ligne 156)</td><td><small>à compléter avec les tableaux de prêt${L.a.empruntsN1 != null ? ` (fin ${c.an - 1} : ${eur(L.a.empruntsN1)})` : ''}</small></td></tr></tbody></table></section>
+      <section class="bloc"><h2>6. Déficits et amortissements reportés 2033-D</h2><table class="calcul"><tbody>
+      <tr><td>Déficits restant au début (ligne 982)</td><td>${eur(L.d[982])}</td></tr><tr><td>Déficits utilisés (ligne 983)</td><td>${eur(L.d[983])}</td></tr>
+      <tr><td>Déficit de l'année (ligne 860)</td><td>${eur(L.d[860])}</td></tr><tr class="tot"><td>Déficits restant à reporter (ligne 870)</td><td>${eur(L.d[870])}</td></tr>
+      <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
+      <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
+      ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
+      <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
+      <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
   }
 
   function vueChiffres() {
@@ -341,6 +439,10 @@
       corps = vueDocuments();
     } else if (onglet === 'impot') {
       corps = vueImpot();
+    } else if (onglet === 'tout') {
+      corps = vueTout();
+    } else if (onglet === 'declaration') {
+      corps = vueDeclaration();
     } else {
       corps = vueAcces();
     }

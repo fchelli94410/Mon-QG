@@ -120,3 +120,9 @@ table.acces td { text-align: left; }
 table.docs th.txt, table.docs td.txt { text-align: left; } table.docs td.txt .pastille { margin: 0 6px 0 0; vertical-align: 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pastille.robot { background: #1B2A44; color: #93B4F5; } }
 .btn.petit { padding: 3px 10px; font-size: 13px; margin-left: 6px; }
+/* Onglets « Tout voir » et « Déclaration » */
+.chiffres th.txt, .chiffres td.txt { text-align: left; }
+.chiffres td.num, .chiffres th.num { text-align: left; color: var(--doux); font-weight: 700; width: 56px; }
+table.liste td small, table.liasse td small, table.calcul td small { color: var(--doux); font-weight: 400; }
+.chiffres tr.barre td { color: var(--doux); text-decoration: line-through; }
+table.liasse { min-width: 520px; }

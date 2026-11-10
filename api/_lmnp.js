@@ -422,10 +422,41 @@ function enObjets(values) {
   return lignes.filter((l) => l.some((x) => x !== '' && x != null)).map((l) => Object.fromEntries(cols.map((c, i) => [c, l[i]])));
 }
 
-// Calcul pur (testable sans réseau) à partir des 4 onglets déjà lus
-export function calculerChiffres({ charges, recettes, amortissements, reports }) {
+// Ligne de la liasse 2033-B pour une charge déductible : 244 impôts et taxes, 294 intérêts d'emprunt, 242 tout le reste
+export function ligneLiasse(categorie, objet) {
+  const c = String(categorie || '').trim();
+  if (/^imp[ôo]ts?/i.test(c)) return 244;
+  if (/^pr[êe]t/i.test(c) && /int[ée]r[êe]t/i.test(String(objet || ''))) return 294;
+  return 242;
+}
+// Catégorie d'immobilisation (tableau 2033-C) d'après le nom du composant
+export function categorieImmo(texte) {
+  const t = String(texte || '');
+  if (/mobilier|meuble/i.test(t)) return 'Mobilier';
+  if (/agencement|install|chauffe|ballon|volet|travaux/i.test(t)) return 'Agencements';
+  if (/terrain/i.test(t)) return 'Terrains';
+  return 'Constructions';
+}
+// Dotation de la première année d'un achat à amortir (prorata au jour près, durée lue dans la remarque « N ans », sinon 10 ans)
+export function dotationAchat(montant, date, remarque, an) {
+  const m = /(\d+)\s*ans?\b/i.exec(String(remarque || ''));
+  const duree = m ? Number(m[1]) : 10;
+  if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
+  const d = dateDuNom(String(date || ''));
+  const debut = d && d.an === an ? Date.UTC(an, (d.mois || 1) - 1, d.jour || 1) : Date.UTC(an, 0, 1);
+  const fin = Date.UTC(an, 11, 31);
+  const nbJours = Math.round((fin - debut) / 86400000) + 1;
+  const jAn = (Date.UTC(an + 1, 0, 1) - Date.UTC(an, 0, 1)) / 86400000;
+  return { duree, jours: nbJours, dotation: Math.round(montant * nbJours / (jAn * duree)) };
+}
+
+// Calcul pur (testable sans réseau) à partir des onglets déjà lus
+export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
   const erreurs = [];
-  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
+  const parLigne = { 242: 0, 244: 0, 294: 0 };
+  const acquisitions = [];
+  const dotationsParCategorie = {};
+  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], lignesCharges: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
   const bien = (nom, ou) => {
     const n = String(nom || '').trim();
     if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
@@ -437,7 +468,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
     if (!b) return;
     const compte = String(r['Compté'] || '').trim().toLowerCase() === 'oui';
     if (compte) { b.recettes += m; const d = dateDuNom(String(r.Date || '')); if (d && d.mois) b.moisCouverts = Math.max(b.moisCouverts, d.mois); }
-    b.lignesRecettes.push({ source: r.Source, objet: r.Objet, montant: m, compte });
+    b.lignesRecettes.push({ date: String(r.Date || ''), source: r.Source, objet: r.Objet, montant: m, compte, remarque: r.Remarque || '' });
     if (/à vérifier|à confirmer|non comptée/i.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
   });
   charges.forEach((c, i) => {
@@ -445,17 +476,32 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
     if (d === null || m === null) { erreurs.push(`Charges ligne ${i + 2} : montant illisible`); return; }
     if (!b) return;
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '')) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque}`);
-    if (String(c.Traitement || '').trim() !== 'Charge') return;
+    const traitement = String(c.Traitement || '').trim();
+    const cat = String(c['Catégorie'] || 'Divers').trim();
+    const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
+    b.lignesCharges.push({ date: String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
+    if (/^[àa] amortir$/i.test(traitement)) {
+      const r = dotationAchat(m, c.Date, c.Remarque, an);
+      const categorie = categorieImmo(`${cat} ${c.Objet}`);
+      acquisitions.push({ bien: b.nom, date: String(c.Date || ''), objet: c.Objet || '', montant: m, categorie, ...r });
+      b.amort += r.dotation;
+      dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + r.dotation;
+      return;
+    }
+    if (traitement !== 'Charge') return;
     if (Math.abs(d) > Math.abs(m)) erreurs.push(`Charges ligne ${i + 2} : déductible plus grand que le montant`);
     b.charges += d;
-    const cat = String(c['Catégorie'] || 'Divers').trim();
+    parLigne[ligne] += d;
     if (RECURRENTES.has(cat)) b.recurrentes += d;
     b.parCategorie[cat] = (b.parCategorie[cat] || 0) + d;
   });
   amortissements.forEach((a, i) => {
     const b = bien(a.Bien, `Amortissements ligne ${i + 2}`); const cle = Object.keys(a).find((k) => /^montant/i.test(k)); const m = centimes(cle ? a[cle] : null);
     if (m === null) { erreurs.push(`Amortissements ligne ${i + 2} : montant illisible`); return; }
-    if (b) b.amort += m;
+    if (!b) return;
+    b.amort += m;
+    const categorie = categorieImmo(a.Composant);
+    dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });
   let deficits = 0, ard = 0;
   reports.forEach((r) => {
@@ -476,8 +522,83 @@ export function calculerChiffres({ charges, recettes, amortissements, reports })
     biens: liste,
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
+    parLigne, acquisitions, dotationsParCategorie,
     erreurs
   };
+}
+
+// =====================================================================
+// Déclaration : cases de la liasse 2031 / 2033 et de la 2042 C PRO, calculées à partir des chiffres (en centimes).
+// Modèle : la liasse 2025 de Fideliance (mêmes numéros de lignes). immobilisations / bilan = onglets du registre (fin N-1, en euros).
+// =====================================================================
+const CATS_IMMO = ['Terrains', 'Constructions', 'Agencements', 'Mobilier'];
+export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
+  const f = ch.fiscal, t = ch.total, L = ch.parLigne;
+  const etape = (re) => -((f.etapes.find((e) => re.test(e.libelle)) || { montant: 0 }).montant) || 0;
+  const amortDeduit = etape(/de l'année/), ardUtilise = etape(/reportés/), defUtilise = etape(/[Dd]éficits/);
+  const l = {};
+  l[218] = t.recettes; l[232] = t.recettes;
+  l[242] = L[242]; l[244] = L[244]; l[254] = t.amort;
+  l[264] = l[242] + l[244] + l[254];
+  l[270] = l[232] - l[264];
+  l[294] = L[294];
+  l[310] = l[270] - l[294];
+  l[318] = t.amort - amortDeduit;         // amortissements non déductibles cette année (art. 39 C)
+  l[350] = ardUtilise;                    // amortissements des années passées déduits maintenant
+  const fiscalAvantDef = l[310] + l[318] - l[350];
+  l[352] = Math.max(0, fiscalAvantDef); l[354] = Math.max(0, -fiscalAvantDef);
+  l[360] = defUtilise;
+  l[370] = Math.max(0, l[352] - l[360]); l[372] = l[354];
+
+  // 2033-C : immobilisations et amortissements par catégorie
+  const immo = Object.fromEntries(CATS_IMMO.map((c) => [c, { brutDebut: 0, augmentations: 0, amortDebut: 0, dotations: ch.dotationsParCategorie[c] || 0 }]));
+  for (const r of immobilisations) {
+    const c = CATS_IMMO.includes(String(r['Catégorie']).trim()) ? String(r['Catégorie']).trim() : categorieImmo(r['Catégorie']);
+    immo[c].brutDebut += centimes(r['Valeur brute début']) || 0;
+    immo[c].amortDebut += centimes(r['Amortissements début']) || 0;
+  }
+  for (const a of ch.acquisitions) immo[a.categorie].augmentations += a.montant;
+  const c2033 = CATS_IMMO.map((c) => ({ nom: c, ...immo[c], brutFin: immo[c].brutDebut + immo[c].augmentations, amortFin: immo[c].amortDebut + immo[c].dotations }));
+  const somme = (k) => c2033.reduce((s, x) => s + x[k], 0);
+  const C = { lignes: c2033, brutDebut: somme('brutDebut'), augmentations: somme('augmentations'), brutFin: somme('brutFin'), amortDebut: somme('amortDebut'), dotations: somme('dotations'), amortFin: somme('amortFin') };
+
+  // 2033-A : bilan simplifié (seulement ce que l'outil sait calculer ; le reste est indiqué « à compléter »)
+  const poste = (re) => { const r = bilan.find((x) => re.test(String(x.Poste || ''))); return r ? centimes(r.Montant) : null; };
+  const A = { brut: C.brutFin, amort: C.amortFin, net: C.brutFin - C.amortFin, resultat: l[310], empruntsN1: poste(/emprunt/i), fournisseursN1: poste(/fournisseur/i) };
+
+  // 2033-D : déficits reportables ; suivi des amortissements différés
+  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits,
+    ard: { debut: f.reportsDebut.ard, utilises: l[350], nouveaux: l[318], fin: f.reportsFin.ard } };
+
+  // 2031 (ligne 7, BIC non professionnels) et 2042 C PRO (résultat avant déficits passés, que les impôts retirent eux-mêmes)
+  const d2031 = { benefice: l[352], deficit: l[354] };
+  const d2042 = { '5NA': l[352], '5NY': l[354], deficitsPasses: f.reportsDebut.deficits };
+
+  // Contrôles de cohérence (tous doivent être vrais)
+  const sommeBiens = (k) => ch.biens.reduce((s, b) => s + b[k], 0);
+  const lignesRec = ch.biens.reduce((s, b) => s + b.lignesRecettes.filter((x) => x.compte).reduce((u, x) => u + x.montant, 0), 0);
+  const lignesChg = ch.biens.reduce((s, b) => s + b.lignesCharges.reduce((u, x) => u + x.deductible, 0), 0);
+  const controles = [
+    ['Les recettes des biens font le total', sommeBiens('recettes') === t.recettes],
+    ['Les charges des biens font le total', sommeBiens('charges') === t.charges],
+    ['La liste de toutes les recettes fait le même total', lignesRec === t.recettes],
+    ['La liste de toutes les dépenses fait le même total', lignesChg === t.charges],
+    ['Charges = lignes 242 + 244 + 294', l[242] + l[244] + l[294] === t.charges],
+    ['Amortissements des biens = ligne 254 = dotations du 2033-C', sommeBiens('amort') === l[254] && l[254] === C.dotations],
+    ['Résultat comptable (310) = recettes − charges − amortissements', l[310] === t.recettes - t.charges - t.amort],
+    ['Résultat fiscal (352/354) = 310 + 318 − 350', l[352] - l[354] === l[310] + l[318] - l[350]],
+    ['Résultat après déficits (370) = résultat imposable', l[370] === f.imposable],
+    ['2033-C : valeur brute fin = début + achats', C.brutFin === C.brutDebut + C.augmentations],
+    ['2033-C : amortissements fin = début + dotations', C.amortFin === C.amortDebut + C.dotations],
+    ['Déficits fin = début − utilisés + nouveaux', D[870] === D[982] - D[983] + D[860]],
+    ['Amortissements différés fin = début − utilisés + nouveaux', D.ard.fin === D.ard.debut - D.ard.utilises + D.ard.nouveaux]
+  ].map(([libelle, ok]) => ({ libelle, ok: !!ok }));
+  // Points comptables à trancher avec le comptable (pas des erreurs de calcul)
+  const points = [];
+  if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Fideliance a fait l'inverse en 2025 (déficits d'abord). Le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec Fideliance.");
+  if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec Fideliance.`);
+  if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec Fideliance.');
+  return { b: l, c: C, a: A, d: D, d2031, d2042, controles, points };
 }
 
 
@@ -552,9 +673,10 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   an = Number(an) || Number(aujourdhuiParis().slice(0, 4));
   if (!frais && cacheChiffres && cacheChiffres.an === an && Date.now() - cacheChiffres.t < 5 * 60000) return cacheChiffres.data;
   const chemin = registreChemin(an);
-  const [charges, recettes, amortissements, reports] = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports'].map((o) => lireOnglet(at, chemin, o)));
+  const [charges, recettes, amortissements, reports, immobilisations, bilan] = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o) => lireOnglet(at, chemin, o).catch(() => null)));
   if (!charges || !recettes) return { an, absent: true, registre: chemin };
-  const data = { an, registre: chemin, maj: new Date().toISOString(), ...calculerChiffres({ charges, recettes, amortissements: amortissements || [], reports: reports || [] }) };
+  const ch = calculerChiffres({ charges, recettes, amortissements: amortissements || [], reports: reports || [], an });
+  const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
   cacheChiffres = { an, t: Date.now(), data };
   return data;
 }

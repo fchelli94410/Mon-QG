@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier } from '../api/_lmnp_mails.js';
-import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -70,9 +70,59 @@ assert.equal(parNom.Arles.charges, 725147);
 assert.equal(parNom['Saint-Maurice'].recettes, 2376474); // Gervais (Compté = Non) exclu
 assert.equal(ch.total.avantAmort, 2708425);
 assert.equal(ch.fiscal.imposable, 0);
-assert.equal(ch.fiscal.reportsFin.ard, 1051075);
-assert.equal(ch.fiscal.marge, 1835175);
+// Achats 2026 à amortir (chauffe-eau, ballon, volet : 3 399,55 € en avril) : 10 ans, 275 jours en 2026 → 256,13 €
+assert.equal(ch.acquisitions.length, 1);
+assert.equal(ch.acquisitions[0].dotation, 25613);
+assert.equal(ch.fiscal.reportsFin.ard, 1051075 + 25613);
+assert.equal(ch.fiscal.marge, 1835175 + 25613);
 assert.deepEqual(ch.erreurs, []);
+const li = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']) });
+assert.deepEqual(li.controles.filter((x) => !x.ok), []);
+assert.equal(li.b[218], ch.total.recettes);
+assert.equal(li.c.brutFin, 71519400 + 339955);
+assert.equal(li.a.empruntsN1, 47132400);
+
+// ---------- Déclaration : on refait la liasse 2025 de Fideliance avec le moteur ----------
+const R25 = [['Saint-Maurice', 47240], ['Courbevoie', 23275], ['Montévrain', 8249], ['Le Havre', 5688], ['Arles', 4503]];
+const AM25 = [ // [bien, bâti, agencements, mobilier] — plaquette 2025
+  ['Le Havre', 1365, 104, 77], ['Montévrain', 1848, 1147, 346], ['Saint-Maurice', 2647, 1076, 0], ['Arles', 2224, 244, 218], ['Courbevoie', 3927, 12449, 2254]];
+const in25 = (ard) => ({
+  an: 2025,
+  recettes: R25.map(([Bien, Montant]) => ({ Date: '2025-12', Bien, Montant, 'Compté': 'Oui' })),
+  charges: [
+    { Date: '2025-12', Bien: 'Arles', 'Catégorie': 'Entretien', Objet: 'Autres charges externes', 'Montant TTC': 35113, 'Déductible': 35113, Traitement: 'Charge' },
+    { Date: '2025-12', Bien: 'Arles', 'Catégorie': 'Impôts', Objet: 'Taxes foncières + CFE', 'Montant TTC': 3214, 'Déductible': 3214, Traitement: 'Charge' },
+    { Date: '2025-12', Bien: 'Arles', 'Catégorie': 'Prêt', Objet: "Intérêts d'emprunt", 'Montant TTC': 6606, 'Déductible': 6606, Traitement: 'Charge' },
+    ...[['Terrain', 31020], ['Construction', 105468], ['Agencements', 19790], ['Mobilier', 2637]].map(([Objet, m]) => ({ Date: '2025-03', Bien: 'Saint-Maurice', 'Catégorie': 'Immobilisation', Objet, 'Montant TTC': m, 'Déductible': 0, Traitement: 'À amortir', Remarque: 'Entrée Saint-Maurice, dotation déjà comptée' }))],
+  amortissements: AM25.flatMap(([Bien, b, ag, mo]) => [{ Bien, Composant: 'Bâti', Montant: b }, { Bien, Composant: 'Agencements', Montant: ag }, { Bien, Composant: 'Mobilier', Montant: mo }]),
+  reports: [{ Nature: 'Déficits antérieurs', Montant: 21937 }, { Nature: 'Amortissements reportés', Montant: ard }]
+});
+const IM25 = [['Terrains', 133770, 0], ['Constructions', 312130, 44503], ['Agencements', 83038, 60511], ['Mobilier', 27341, 23613]]
+  .map(([c, b, a]) => ({ 'Catégorie': c, 'Valeur brute début': b, 'Amortissements début': a }));
+const c25 = calculerChiffres(in25(0));
+const l25 = liasseLMNP(c25, { immobilisations: IM25 });
+const E = (x) => x * 100;
+// Lignes de la liasse Fideliance 2025 (2033-B)
+assert.deepEqual([l25.b[218], l25.b[232], l25.b[242], l25.b[244], l25.b[254], l25.b[264], l25.b[270], l25.b[294], l25.b[310], l25.b[352], l25.b[360], l25.b[370]],
+  [88955, 88955, 35113, 3214, 29926, 68253, 20702, 6606, 14096, 14096, 14096, 0].map(E));
+// 2033-C : 556 279 + 158 915 = 715 194 ; amortissements 128 627 + 29 926 = 158 553 (Fideliance arrondit le début à 128 628)
+assert.equal(l25.c.brutFin, E(715194));
+assert.equal(l25.c.amortFin, E(158553));
+assert.deepEqual(l25.c.lignes.map((x) => x.amortFin), [0, 56514, 75531, 26508].map(E));
+// 2033-D : 21 937 − 14 096 = 7 841 ; 2031 ligne 7 et case 5NA = 14 096
+assert.deepEqual([l25.d[982], l25.d[983], l25.d[870]], [21937, 14096, 7841].map(E));
+assert.equal(l25.d2031.benefice, E(14096));
+assert.equal(l25.d2042['5NA'], E(14096));
+assert.deepEqual(l25.controles.filter((x) => !x.ok), []);
+// Règle du Conseil d'État (15/04/2015) : les amortissements reportés passent avant les déficits
+const l25b = liasseLMNP(calculerChiffres(in25(13292)), { immobilisations: IM25 });
+assert.deepEqual([l25b.b[350], l25b.b[352], l25b.b[360], l25b.d[870], l25b.d.ard.fin], [13292, 804, 804, 21133, 0].map(E));
+assert.deepEqual(l25b.controles.filter((x) => !x.ok), []);
+// Lignes de la liasse : impôts → 244, intérêts → 294, assurance emprunteur (catégorie Prêt) → 242
+assert.equal(ligneLiasse('Impôts', 'Taxe foncière'), 244);
+assert.equal(ligneLiasse('Prêt', 'Intérêts prêt 2026'), 294);
+assert.equal(ligneLiasse('Prêt', 'Assurance emprunteur'), 242);
+assert.equal(dotationAchat(100000, '2026-07-01', '', 2026).dotation, Math.round(100000 * 184 / 3650));
 
 // Cas simples : l'amortissement ne crée jamais de déficit ; déficit passé imputé en dernier
 const un = (rec, chg, am, def, ard) => calculerChiffres({
@@ -90,7 +140,7 @@ assert.equal(pr.biens.find((b) => b.nom === 'Le Havre').moisCouverts, 9);
 assert.equal(pr.biens.find((b) => b.nom === 'Le Havre').auto.recettes, 198000); // 5 940 / 9 × 3
 const zero = projeter(ch, { tmi: 30, plus: Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])) });
 assert.equal(zero.fiscal.imposable, ch.fiscal.imposable);
-const beaucoup = projeter(ch, { tmi: 30, plus: { ...Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])), Arles: { recettes: 1835175 + 100000, charges: 0 } } });
+const beaucoup = projeter(ch, { tmi: 30, plus: { ...Object.fromEntries(ch.biens.map((b) => [b.nom, { recettes: 0, charges: 0 }])), Arles: { recettes: ch.fiscal.marge + 100000, charges: 0 } } });
 assert.equal(beaucoup.fiscal.imposable, 100000); // 1 000 € au-delà de la marge
 assert.equal(beaucoup.impot.total, 30000 + 18600);
 
