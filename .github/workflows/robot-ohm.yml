@@ -27,7 +27,7 @@ jobs:
         run: node ohm.mjs
       - name: Garder les traces (captures, sans mot de passe)
         continue-on-error: true
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: traces-ohm

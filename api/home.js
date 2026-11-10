@@ -8,7 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
-import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 
@@ -211,6 +211,32 @@ export default async function handler(req, res) {
       if (req.method === 'POST') { const b = (req.body && typeof req.body === 'object') ? req.body : {}; return send(res, 200, await enregistrerCoffre(b.site, b.comptes)); }
       return send(res, 200, await resumeCoffre());
     } catch (e) { console.warn('coffre', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
+  }
+  // Onglet « Collecte » de l'outil LMNP : état des automatismes, bouton « Tester », réglages (mot de passe Mon QG)
+  if (op === 'lmnp-collecte') {
+    if (!guard(req, res)) return;
+    try {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
+      const q = new URL(req.url, 'http://x').searchParams;
+      const an = Number(q.get('an')) || new Date().getFullYear();
+      if (req.method === 'POST') {
+        const b = (req.body && typeof req.body === 'object') ? req.body : {};
+        if (b.action === 'tester') return send(res, 200, await lancerAutomatisme(b.id, b.site));
+        return send(res, 200, await modifierReglages(at, an, b.action, b));
+      }
+      return send(res, 200, await etatCollecte(at, an));
+    } catch (e) { console.warn('collecte', e.message); return send(res, 500, { error: 'serveur', message: 'OneDrive ou GitHub ne répond pas, réessaie.' }); }
+  }
+  // Bilan d'un robot à la fin de son passage (robots GitHub de Franck seulement)
+  if (op === 'lmnp-robot-bilan') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive' });
+      const b = (req.body && typeof req.body === 'object') ? req.body : {};
+      return send(res, 200, await enregistrerBilanRobot(at, Number(b.an) || new Date().getFullYear(), b.site, b));
+    } catch (e) { console.warn('bilan robot', e.message); return send(res, 500, { error: 'serveur' }); }
   }
   // Arbitrage d'un paiement sans justificatif (outil LMNP, mot de passe Mon QG)
   if (op === 'lmnp-decision') {

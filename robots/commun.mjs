@@ -45,3 +45,10 @@ export async function comptesDuCoffre(site) {
   if (!r.ok) throw new Error('Mon QG (accès) ' + r.status);
   return (await r.json()).comptes || [];
 }
+
+// Bilan de fin de passage, affiché dans l'onglet « Collecte » de l'outil LMNP (jamais bloquant)
+export async function envoyerBilan(site, b) {
+  try {
+    await fetch(`${QG}?op=lmnp-robot-bilan`, { method: 'POST', headers: { Authorization: 'Bearer ' + await jeton(), 'Content-Type': 'application/json' }, body: JSON.stringify({ site, an: new Date().getFullYear(), ...b }) });
+  } catch (e) { console.log('bilan non envoyé : ' + e.message); }
+}

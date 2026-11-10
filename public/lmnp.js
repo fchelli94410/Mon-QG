@@ -53,17 +53,16 @@
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
       <button data-o="tout" class="${onglet === 'tout' ? 'actif' : ''}">Tout voir</button>
       <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button>
-      <button data-o="documents" class="${onglet === 'documents' ? 'actif' : ''}">Documents</button>
-      <button data-o="acces" class="${onglet === 'acces' ? 'actif' : ''}">Accès des robots</button></nav>`;
+      <button data-o="collecte" class="${onglet === 'collecte' ? 'actif' : ''}">Collecte</button></nav>`;
   }
 
   function brancher() {
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
     const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'acces') chargerCoffre(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); }; });
     const a = document.getElementById('actu');
-    if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : charger(true));
+    if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : onglet === 'collecte' ? (charger(true), chargerCollecte()) : charger(true));
     const jg = document.getElementById('jeu-go');
     if (jg && window.LMNPJeu) jg.onclick = () => window.LMNPJeu.ouvrir({ donnees, an, recharger: () => charger(true) });
     const fb = document.getElementById('filtre-bien');
@@ -76,6 +75,11 @@
       chargerImpot();
     };
     app.querySelectorAll('[data-enregistrer]').forEach((b) => { b.onclick = () => enregistrerCoffre(b.dataset.enregistrer); });
+    app.querySelectorAll('[data-tester]').forEach((b) => { b.onclick = () => tester(b.dataset.tester, b.dataset.site, b); });
+    app.querySelectorAll('[data-methode]').forEach((b) => { b.onclick = () => changerMethode(b.dataset.methode, b); });
+    app.querySelectorAll('[data-retirer]').forEach((b) => { b.onclick = () => regler({ action: 'retirer', id: b.dataset.retirer, cle: b.dataset.cle }, b); });
+    const fa = document.getElementById('ajout-source');
+    if (fa) fa.onsubmit = (ev) => { ev.preventDefault(); const f = new FormData(fa); regler({ action: 'ajout', ...Object.fromEntries(f.entries()) }, fa.querySelector('button')); };
     const rz = document.getElementById('raz');
     if (rz) rz.onclick = () => { for (const k of Object.keys(saisies)) delete saisies[k]; chargerImpot(); };
   }
@@ -368,7 +372,7 @@
       if (r.status === 401) return connexion();
       coffre = await r.json();
     } catch (e) { coffre = { erreur: e.message }; }
-    if (onglet === 'acces') rendu();
+    if (onglet === 'acces' || onglet === 'collecte') rendu();
   }
   async function enregistrerCoffre(site) {
     const sec = app.querySelector(`section[data-site="${site}"]`);
@@ -402,6 +406,107 @@
       <p class="sous">Pas de robot pour Booking ni pour les banques BRED, LCL et Crédit Agricole : un code par SMS est demandé à chaque connexion. bunq passera par son accès officiel.</p></section>${sections}`;
   }
 
+  // ---------- Onglet « Collecte » : automatismes (voyants + Tester), mots de passe des sites, méthode de chaque document ----------
+  let collecteEtat = null;
+  async function chargerCollecte() {
+    collecteEtat = { charge: true }; if (onglet === 'collecte') rendu();
+    if (!coffre || coffre.erreur) chargerCoffre();
+    try {
+      const r = await fetch('/api/lmnp-collecte?an=' + an, { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
+      collecteEtat = d;
+    } catch (e) { collecteEtat = { erreur: e.message }; }
+    if (onglet === 'collecte') rendu();
+  }
+  async function envoyerCollecte(corps) {
+    const r = await fetch('/api/lmnp-collecte?an=' + an, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+    if (r.status === 401) { connexion(); throw new Error('reconnexion'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.erreur) throw new Error(d.erreur || d.message || 'Erreur ' + r.status);
+    return d;
+  }
+  async function tester(id, site, b) {
+    b.disabled = true; b.textContent = 'Lancement…';
+    try { await envoyerCollecte({ action: 'tester', id, site }); b.textContent = '✅ Lancé : résultat dans 3 à 5 min'; setTimeout(chargerCollecte, 90000); }
+    catch (e) { b.disabled = false; b.textContent = '❌ ' + e.message; }
+  }
+  async function regler(corps, b) {
+    if (b) { b.disabled = true; b.dataset.t = b.textContent; b.textContent = '…'; }
+    try { await envoyerCollecte(corps); await Promise.all([chargerCollecte(), charger(true)]); }
+    catch (e) { if (b) { b.disabled = false; b.textContent = '❌ ' + e.message; } }
+  }
+  function changerMethode(cle, b) {
+    const ligne = b.closest('tr');
+    regler({ action: 'methode', cle, collecte: ligne.querySelector('select').value, ou: ligne.querySelector('input[data-ou]').value }, b);
+  }
+  const quandFr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '');
+  const VOY = { ok: '🟢', panne: '🔴', jamais: '⚪', encours: '🔵', inconnu: '⚪' };
+  const METHODES_CHOIX = [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes du 10 (code SMS)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
+  function vueCollecte() {
+    const c = collecteEtat;
+    if (!c || c.charge) return '<p class="charge">Lecture des automatismes…</p>';
+    if (c.erreur) return `<div class="bloc"><p class="erreur">${esc(c.erreur)}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
+    const auto = c.automatismes || [], bil = c.bilans || {};
+    const nOk = auto.filter((a) => a.etat === 'ok').length, nPanne = auto.filter((a) => a.etat === 'panne').length;
+    const sauves = new Set(((coffre && coffre.sites) || []).filter((s) => s.comptes && s.comptes.length).map((s) => s.id));
+    const sansAcces = SITES_ROBOTS.filter((s) => !sauves.has(s.id)).length;
+    // 1. Automatismes
+    const cartesAuto = auto.map((a) => `<div class="auto ${a.etat}"><div class="auto-t"><span class="voy">${VOY[a.etat] || '⚪'}</span><b>${esc(a.nom)}</b><span class="pastille ${a.etat === 'ok' ? 'ok' : ''}">${esc(a.texte)}</span></div>
+      <p class="sous">${esc(a.detail)} · ${esc(a.rythme)}${a.quand ? ' · dernier passage le ' + esc(quandFr(a.quand)) : ''}${a.lien ? ` · <a href="${esc(a.lien)}" target="_blank" rel="noopener">détail</a>` : ''}</p>
+      ${a.testable && c.peutTester ? `<button class="btn" data-tester="${esc(a.id)}">▶ Tester maintenant</button>` : ''}</div>`).join('');
+    // 2. Sites : accès + dernier bilan + tester un seul site
+    const sitesHtml = SITES_ROBOTS.map((site) => {
+      const sauve = ((coffre && coffre.sites) || []).find((x) => x.id === site.id) || { comptes: [] };
+      const b = bil[site.id];
+      const etatSite = b ? (b.sansAcces ? '⚪ Pas de mot de passe' : b.erreur ? '🔴 ' + b.erreur : `🟢 ${b.ranges} rangé(s), ${b.deja} déjà là`) + ` · ${quandFr(b.quand)}` : (sauve.comptes.length ? '⚪ Pas encore passé' : '⚪ Pas de mot de passe');
+      const lignes = site.lignes.map((d) => {
+        const s = sauve.comptes.find((x) => x.bien === d.bien);
+        return `<tr data-bien="${esc(d.bien)}"><td class="doc">${esc(d.libelle)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
+          <td><input data-k="id" autocomplete="off" placeholder="${s ? esc(s.identifiant) + ' (inchangé)' : esc(d.aide)}" value="${esc(s ? '' : d.defaut || '')}"></td>
+          <td><input data-k="mdp" type="password" autocomplete="new-password" placeholder="${s ? 'inchangé' : 'Mot de passe'}"></td></tr>`;
+      }).join('');
+      const testId = site.id === 'ohm' ? 'ohm' : 'sites';
+      return `<section class="bloc site" data-site="${site.id}"><h2>${esc(site.nom)} ${sauve.comptes.length ? '<span class="pastille ok">mot de passe enregistré</span>' : '<span class="pastille">à remplir</span>'}</h2>
+        <p class="sous">Récupère les ${esc(site.quoi)}. Dernier passage : ${esc(etatSite)}</p>
+        <div class="defile"><table class="chiffres saisie acces"><thead><tr><th class="doc"></th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody>${lignes}</tbody></table></div>
+        <div class="boutons-l"><button class="btn plein" data-enregistrer="${site.id}">Enregistrer</button>${c.peutTester && sauve.comptes.length ? `<button class="btn" data-tester="${testId}" data-site="${site.id}">▶ Tester ce site</button>` : ''}<span class="coffre-msg"></span></div></section>`;
+    }).join('');
+    // 3. Documents : méthode modifiable
+    const d = donnees;
+    const regl = c.reglages || { methodes: {}, ajouts: [] };
+    const docsHtml = d ? d.biens.map((b) => `<section class="bloc"><h2>${esc(b.nom)}</h2><div class="defile"><table class="chiffres docs"><thead><tr><th class="doc">Document</th><th class="txt">Comment il arrive</th><th class="txt">Où / qui</th><th>Reçus</th><th></th></tr></thead><tbody>
+      ${b.docs.filter((x) => x.id !== 'depenses').map((doc) => {
+        const cle = `${b.id}|${doc.id}`;
+        const att = doc.cases.filter((x) => x.etat !== 'a_venir'), ok = att.filter((x) => x.etat === 'ok').length;
+        const choix = METHODES_CHOIX.some(([v]) => v === doc.collecte) ? METHODES_CHOIX : [[doc.collecte, doc.collecte], ...METHODES_CHOIX];
+        return `<tr><td class="doc">${esc(doc.nom)}${doc.ajout ? '<small>ajouté par toi</small>' : doc.regle ? '<small>méthode changée</small>' : ''}</td>
+          <td class="txt"><select>${choix.map(([v, l]) => `<option value="${esc(v)}" ${v === doc.collecte ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+          <td class="txt"><input data-ou value="${esc(doc.ou)}"></td><td>${att.length ? `${ok}/${att.length}` : '—'}</td>
+          <td class="txt"><button class="btn petit" data-methode="${esc(cle)}">Enregistrer</button>${doc.ajout ? ` <button class="btn petit" data-retirer="${esc(doc.id)}">Retirer</button>` : doc.regle ? ` <button class="btn petit" data-retirer="" data-cle="${esc(cle)}">Remettre comme avant</button>` : ''}</td></tr>`;
+      }).join('')}</tbody></table></div></section>`).join('') : '<p class="charge">Lecture de OneDrive…</p>';
+    const optBiens = d ? d.biens.filter((b) => b.id !== 'banques').map((b) => `<option value="${esc(b.id)}">${esc(b.nom)}</option>`).join('') : '';
+    return `<div class="resume">
+        <div class="tuile" style="--c:var(--ok)"><div class="nb">${nOk}/${auto.length}</div><div class="nom">Automatismes qui marchent</div></div>
+        <div class="tuile" style="--c:var(--manque)"><div class="nb">${nPanne}</div><div class="nom">En panne</div></div>
+        <div class="tuile" style="--c:var(--verif)"><div class="nb">${sansAcces}</div><div class="nom">Sites sans mot de passe</div></div>
+        <div class="tuile" style="--c:var(--venir)"><div class="nb">${regl.ajouts.length + Object.keys(regl.methodes).length}</div><div class="nom">Réglages changés par toi</div></div></div>
+      <section class="bloc"><h2>1. Tes automatismes</h2><p class="sous">Un voyant par automatisme. « Tester maintenant » le lance tout de suite : le résultat arrive ici en 3 à 5 minutes (bouton Actualiser).</p>${cartesAuto}</section>
+      <section class="bloc"><h2>2. Les sites et leurs mots de passe</h2><p class="phrase">Mets l'identifiant et le mot de passe une seule fois, puis « Tester ce site ». Les mots de passe sont chiffrés et ne s'affichent plus jamais. Les sites qui envoient un code par SMS (banques, Booking, Amazon, impots.gouv) ne peuvent pas avoir de robot : ils passent par la séance codes du 10.</p></section>
+      ${sitesHtml}
+      <section class="bloc"><h2>3. Chaque document et comment il arrive</h2><p class="sous">Change la méthode ou l'endroit si quelque chose change (nouvel opérateur, nouvelle agence), puis « Enregistrer » sur la ligne.</p></section>
+      ${docsHtml}
+      <section class="bloc"><h2>4. Ajouter une source</h2><p class="sous">Par exemple un nouvel opérateur internet. Les mots-clés servent à reconnaître le fichier dans OneDrive (séparés par des virgules, ex. « bouygues, bbox »).</p>
+      <form id="ajout-source" class="ajout"><label>Bien <select name="bien">${optBiens}</select></label>
+      <label>Nom du document <input name="nom" required placeholder="Box internet Bouygues"></label>
+      <label>Mots-clés du fichier <input name="mots" required placeholder="bouygues, bbox"></label>
+      <label>Rythme <select name="freq"><option value="mois">Chaque mois</option><option value="trimestre">Chaque trimestre</option><option value="an">Chaque année</option></select></label>
+      <label>Comment il arrive <select name="collecte">${METHODES_CHOIX.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
+      <label>Où / qui <input name="ou" placeholder="Bouygues (espace client)"></label>
+      <button class="btn plein" type="submit">Ajouter</button></form></section>`;
+  }
+
   const NOMS_SITES = { ohm: 'OHM Énergie', orange: 'Orange', redsfr: 'RED by SFR', cleerz: 'Cleerz', airbnb: 'Airbnb', abritel: 'Abritel', etcgestion: 'ETC Gestion', axa: 'AXA' };
   function collecte(doc) {
     const c = doc.collecte || '';
@@ -409,6 +514,7 @@
     if (c.startsWith('robot:')) return { auto: 'robot', texte: `Robot du site ${NOMS_SITES[c.slice(6)] || c.slice(6)}` };
     if (c === 'pointage') return { auto: 'robot', texte: `Contrôlé chaque mois sur les relevés bancaires : ${doc.ou}` };
     if (c.startsWith('api:')) return { auto: 'robot', texte: `${doc.ou} — à brancher` };
+    if (c === 'seance') return { auto: 'seance', texte: `Séance codes du 10 (toi tu tapes le code SMS, Claude télécharge) : ${doc.ou}` };
     return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }
   const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", 'an-1': "Chaque année (exercice précédent)", unique: 'Une fois' };
@@ -450,8 +556,8 @@
         ${d.biens.map(carteBien).join('')}`;
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();
-    } else if (onglet === 'documents') {
-      corps = vueDocuments();
+    } else if (onglet === 'collecte') {
+      corps = vueCollecte();
     } else if (onglet === 'impot') {
       corps = vueImpot();
     } else if (onglet === 'tout') {

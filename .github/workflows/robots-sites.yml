@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '41 6 8 * *'
   workflow_dispatch:
+    inputs:
+      site:
+        description: 'Un seul site (ex. orange) ; vide = tous'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write
@@ -22,4 +27,6 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Récupérer les documents
+        env:
+          SITE: ${{ inputs.site }}
         run: node sites.mjs

@@ -4,7 +4,7 @@
 // Les traces (captures d'écran, adresses de l'API, sans mot de passe) sont gardées 7 jours dans l'artefact GitHub.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre } from './commun.mjs';
+import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
 
 const SITE = 'https://espace-client.ohm-energie.com';
 // Repères d'un contrat (fiche « LMNP - Accès et contacts ») : n° client, n° de contrat, compteur (PDL), adresse
@@ -164,4 +164,5 @@ for (const { c, contrat, choisir } of sessions) {
 }
 await navigateur.close();
 log(`Bilan OHM : ${bilan.deposes} facture(s) rangée(s), ${bilan.deja} déjà là, ${bilan.erreurs} erreur(s).`);
+await envoyerBilan('ohm', { ranges: bilan.deposes, deja: bilan.deja, erreur: bilan.erreurs ? `${bilan.erreurs} erreur(s) pendant le passage` : '' });
 process.exit(bilan.erreurs && !bilan.deposes && !bilan.deja ? 1 : 0);

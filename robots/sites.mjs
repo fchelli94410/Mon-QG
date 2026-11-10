@@ -4,7 +4,7 @@
 // Sécurité : jamais de facture rangée sans bien sûr (sinon « Commun » pour les relevés de plateformes multi-biens).
 import fs from 'node:fs';
 import { chromium } from 'playwright';
-import { dejaRanges, deposer, log, moisDe, TRACES, comptesDuCoffre } from './commun.mjs';
+import { dejaRanges, deposer, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
 
 const AN = new Date().getFullYear();
 const AXA_CONTRATS = [[/20958680504/, 'Courbevoie'], [/21136031504/, 'Montévrain'], [/10473214904/, 'Arles'], [/20938360204/, 'Saint-Maurice']];
@@ -92,10 +92,12 @@ async function telecharger(page, site, fiche, noms) {
 }
 
 const navigateur = await chromium.launch();
+const SEUL = (process.env.SITE || '').trim(); // bouton « Tester » de l'appli : un seul site
 for (const [site, fiche] of Object.entries(FICHES)) {
+  if (SEUL && site !== SEUL) continue;
   let comptes = [];
   try { comptes = await comptesDuCoffre(site); } catch (e) { log(`[${site}] accès illisibles : ${e.message}`); continue; }
-  if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); continue; }
+  if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); await envoyerBilan(site, { sansAcces: true }); continue; }
   bilan[site] = { ranges: 0, deja: 0, erreur: '' };
   for (const c of comptes) {
     const ctx = await navigateur.newContext({ acceptDownloads: true, locale: 'fr-FR', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
@@ -115,6 +117,7 @@ for (const [site, fiche] of Object.entries(FICHES)) {
     } catch (e) { bilan[site].erreur = e.message; log(`[${site}] ${e.message}`); }
     await ctx.close();
   }
+  await envoyerBilan(site, bilan[site]);
 }
 await navigateur.close();
 log('Bilan : ' + (Object.entries(bilan).map(([s, b]) => `${s} ${b.ranges} rangé(s), ${b.deja} déjà là${b.erreur ? ' — ' + b.erreur.slice(0, 80) : ''}`).join(' | ') || 'aucun site avec accès'));

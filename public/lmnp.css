@@ -166,3 +166,13 @@ table.liasse { min-width: 520px; }
 @keyframes jeuSaute { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.2) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
 .jeu-confettis { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .jeu-barre i { transition: none; } }
+/* Onglet « Collecte » */
+.auto { border: 1px solid var(--trait); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.auto.panne { border-color: var(--manque); background: var(--manque-fond); }
+.auto-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .auto-t b { font-size: 17px; } .voy { font-size: 18px; }
+.auto .sous { margin: 6px 0 8px; }
+table.docs select, table.docs input[data-ou] { width: 100%; min-width: 170px; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); }
+.btn.petit { padding: 5px 10px; font-size: 13px; }
+form.ajout { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end; }
+form.ajout label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
+form.ajout input, form.ajout select { padding: 9px 10px; border: 1px solid var(--trait); border-radius: 9px; background: var(--carte); font-weight: 400; }

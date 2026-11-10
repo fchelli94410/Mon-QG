@@ -382,9 +382,12 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const cle = String(an);
   if (!frais && cache && cache.cle === cle && Date.now() - cache.t < 5 * 60000) return { ...cache.data, depuisCache: true };
 
+  // Réglages de Franck (onglet Collecte) et ses réponses (« On en est où ? »), lus en même temps
+  const [reglages, decisionsLues] = await Promise.all([contenuJson(at, reglagesChemin(an)).catch(() => null), contenuJson(at, decisionsChemin(an)).catch(() => null)]);
+  const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
   const chemins = new Set();
-  for (const b of BIENS) {
+  for (const b of CATALOGUE) {
     for (const d of b.dossiers) chemins.add(typeof d === 'function' ? d(an) : d);
     for (const doc of b.docs) if (doc.dossier) { chemins.add(`${doc.dossier}/${an}`); chemins.add(`${doc.dossier}/${an + 1}`); }
   }
@@ -396,16 +399,15 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     lot.forEach((c, k) => lus.set(c, r[k]));
   }
 
-  const decisionsP = contenuJson(at, decisionsChemin(an)).catch(() => null);
-  const decisions = (await decisionsP) || {};
-  const biens = BIENS.map((b) => {
+  const decisions = decisionsLues || {};
+  const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     const fichiersBien = dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []);
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
     const docs = b.docs.map((doc) => {
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []) : fichiersBien;
       const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj);
-      return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, cases: cs };
+      return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
     });
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
@@ -721,4 +723,108 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
   cacheChiffres = { an, t: Date.now(), data };
   return data;
+}
+
+// =====================================================================
+// Onglet « Collecte » : comment chaque document arrive, état des robots, bouton « Tester », réglages de Franck.
+// Réglages et bilans gardés dans OneDrive (LMNPaa) ; état des passages lu sur GitHub (mêmes robots que le 8 du mois).
+// =====================================================================
+const REPO_GH = 'fchelli94410/Mon-QG';
+export const reglagesChemin = (an) => `${COMPTA(an)}/Collecte - réglages.json`;
+export const bilansChemin = (an) => `${COMPTA(an)}/Collecte - bilans des robots.json`;
+// Automatismes suivis : un workflow GitHub chacun (le robot des sites passe tous les sites ; on peut en tester un seul)
+export const AUTOMATISMES = [
+  { id: 'tri', nom: 'Tri des mails', detail: 'Range tout seul les pièces jointes des agences, syndics et fournisseurs', workflow: 'tri-mails.yml', rythme: 'Toutes les 2 heures', testable: false },
+  { id: 'ohm', nom: 'Robot OHM Énergie', detail: "Factures d'électricité de Courbevoie, Saint-Maurice et Arles", workflow: 'robot-ohm.yml', rythme: 'Le 8 de chaque mois', testable: true },
+  { id: 'sites', nom: 'Robots des sites', detail: 'Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA', workflow: 'robots-sites.yml', rythme: 'Le 8 de chaque mois', testable: true },
+  { id: 'pointage', nom: 'Pointage bancaire', detail: 'Vérifie que chaque paiement a son justificatif', workflow: 'lmnp-pointage.yml', rythme: 'Le 10 de chaque mois', testable: true }
+];
+const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+)$/;
+async function ecrireJson(at, chemin, obj) {
+  const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj, null, 1) });
+  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+}
+const ghTok = () => (process.env.GITHUB_DISPATCH_TOKEN || '').trim();
+async function gh(url, opts = {}) {
+  if (!ghTok()) return null;
+  const r = await fetch('https://api.github.com' + url, { ...opts, headers: { Authorization: 'Bearer ' + ghTok(), Accept: 'application/vnd.github+json', 'User-Agent': 'mon-qg', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) } });
+  if (r.status === 204) return {};
+  if (!r.ok) return { erreur: r.status };
+  return r.json();
+}
+// Voyant d'un automatisme d'après ses derniers passages GitHub (pur, testable)
+export function voyant(runs) {
+  const liste = runs || [];
+  const enCours = liste.find((r) => r.status !== 'completed');
+  const dernier = liste.find((r) => r.status === 'completed');
+  if (enCours) return { etat: 'encours', texte: 'En cours…', quand: enCours.created_at };
+  if (!dernier) return { etat: 'jamais', texte: 'Jamais lancé', quand: null };
+  const ok = dernier.conclusion === 'success';
+  return { etat: ok ? 'ok' : 'panne', texte: ok ? 'A marché' : 'En panne', quand: dernier.created_at, lien: dernier.html_url };
+}
+export async function etatCollecte(at, an) {
+  an = Number(an);
+  const [reglages, bilans, runs] = await Promise.all([
+    contenuJson(at, reglagesChemin(an)).then((x) => x || { methodes: {}, ajouts: [] }),
+    contenuJson(at, bilansChemin(an)).then((x) => x || {}),
+    Promise.all(AUTOMATISMES.map((a) => gh(`/repos/${REPO_GH}/actions/workflows/${a.workflow}/runs?per_page=5`).catch(() => null)))
+  ]);
+  const automatismes = AUTOMATISMES.map((a, i) => {
+    const r = runs[i];
+    const v = !ghTok() ? { etat: 'inconnu', texte: 'État non lisible (clé GitHub absente)' } : !r || r.erreur ? { etat: 'inconnu', texte: 'GitHub ne répond pas' + (r && r.erreur ? ' (' + r.erreur + ')' : '') } : voyant(r.workflow_runs);
+    return { ...a, ...v };
+  });
+  return { an, automatismes, bilans, reglages: { methodes: reglages.methodes || {}, ajouts: reglages.ajouts || [] }, peutTester: !!ghTok() };
+}
+// « Tester » : lance tout de suite le robot (un seul site si demandé)
+export async function lancerAutomatisme(id, site) {
+  const a = AUTOMATISMES.find((x) => x.id === id);
+  if (!a || !a.testable) return { erreur: 'automatisme inconnu' };
+  if (!ghTok()) return { erreur: 'clé GitHub absente sur le serveur' };
+  const inputs = a.id === 'sites' && /^[a-z]+$/.test(String(site || '')) ? { site } : undefined;
+  const r = await gh(`/repos/${REPO_GH}/actions/workflows/${a.workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', ...(inputs ? { inputs } : {}) }) });
+  if (!r || r.erreur) return { erreur: 'GitHub a refusé le lancement' + (r && r.erreur ? ' (' + r.erreur + ')' : '') };
+  return { ok: true };
+}
+// Bilan envoyé par un robot à la fin de son passage (jeton GitHub vérifié par la route)
+export async function enregistrerBilanRobot(at, an, site, b) {
+  if (!/^[a-z]+$/.test(String(site || ''))) return { erreur: 'site illisible' };
+  const bilans = (await contenuJson(at, bilansChemin(an))) || {};
+  bilans[site] = { quand: new Date().toISOString(), ranges: Number(b.ranges) || 0, deja: Number(b.deja) || 0, erreur: String(b.erreur || '').slice(0, 200), sansAcces: !!b.sansAcces };
+  await ecrireJson(at, bilansChemin(an), bilans);
+  return { ok: true };
+}
+// Réglages de Franck : changer la méthode d'un document, ajouter ou retirer une source
+export async function modifierReglages(at, an, action, x) {
+  an = Number(an);
+  const r = (await contenuJson(at, reglagesChemin(an))) || { methodes: {}, ajouts: [] };
+  r.methodes = r.methodes || {}; r.ajouts = r.ajouts || [];
+  if (action === 'methode') {
+    if (!/^[a-z]+\|[a-z0-9]+$/.test(String(x.cle || '')) || !METHODES.test(String(x.collecte || ''))) return { erreur: 'réglage illisible' };
+    r.methodes[x.cle] = { collecte: x.collecte, ou: String(x.ou || '').slice(0, 120) };
+  } else if (action === 'ajout') {
+    const bien = BIENS.find((b) => b.id === x.bien);
+    const nom = String(x.nom || '').trim().slice(0, 80), mots = String(x.mots || '').trim().slice(0, 80);
+    if (!bien || !nom || !mots || !METHODES.test(String(x.collecte || '')) || !['mois', 'trimestre', 'an'].includes(x.freq)) return { erreur: 'il manque un champ' };
+    r.ajouts.push({ id: 'aj' + Date.now().toString(36), bien: bien.id, nom, mots, freq: x.freq, collecte: x.collecte, ou: String(x.ou || '').slice(0, 120), le: aujourdhuiParis() });
+  } else if (action === 'retirer') {
+    r.ajouts = r.ajouts.filter((a) => a.id !== x.id);
+    if (x.cle) delete r.methodes[x.cle];
+  } else return { erreur: 'action inconnue' };
+  await ecrireJson(at, reglagesChemin(an), r);
+  cache = null;
+  return { ok: true };
+}
+// Applique les réglages au catalogue (pur, testable) : méthode changée, sources ajoutées
+const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, (m) => '\\' + m);
+export function catalogueRegle(biens, reglages) {
+  const met = (reglages && reglages.methodes) || {}, aj = (reglages && reglages.ajouts) || [];
+  return biens.map((b) => ({
+    ...b,
+    docs: [
+      ...b.docs.map((d) => (met[`${b.id}|${d.id}`] ? { ...d, ...met[`${b.id}|${d.id}`], regle: true } : d)),
+      ...aj.filter((a) => a.bien === b.id).map((a) => ({ id: a.id, nom: a.nom, freq: a.freq, ...(a.freq === 'mois' ? { mois: TOUS, jour: 10 } : {}), ...(a.freq === 'an' ? { limite: 12 } : {}),
+        mots: new RegExp(a.mots.split(/[,;]+/).map((m) => echappe(m.trim())).filter(Boolean).join('|'), 'i'), collecte: a.collecte, ou: a.ou, ajout: true }))
+    ]
+  }));
 }

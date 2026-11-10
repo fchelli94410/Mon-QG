@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier } from '../api/_lmnp_mails.js';
-import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -155,6 +155,22 @@ assert.equal(beaucoup.impot.total, 30000 + 18600);
   assert.deepEqual(r.map((c) => c.etat), ['ok', 'manque', 'a_venir']); // sans objet → réglé ; déposé → reste « manque » mais marqué ; à venir inchangé
   assert.equal(r[1].depose, '2026-11-09');
   assert.equal(appliquerDecisions('arles', { id: 'box' }, cs, dec, '2026-11-20')[1].depose, undefined); // déposé il y a plus de 3 jours et toujours pas rangé : redemandé
+}
+
+// ---------- Onglet « Collecte » ----------
+assert.equal(voyant([]).etat, 'jamais');
+assert.equal(voyant([{ status: 'completed', conclusion: 'success', created_at: 'x' }]).etat, 'ok');
+assert.equal(voyant([{ status: 'completed', conclusion: 'failure', created_at: 'x' }, { status: 'completed', conclusion: 'success' }]).etat, 'panne');
+assert.equal(voyant([{ status: 'in_progress' }, { status: 'completed', conclusion: 'success' }]).etat, 'encours');
+{
+  const cat = catalogueRegle(BIENS, { methodes: { 'arles|box': { collecte: 'seance', ou: 'Nouvel opérateur' } }, ajouts: [{ id: 'aj1', bien: 'arles', nom: 'Box Bouygues', mots: 'bouygues, bbox', freq: 'mois', collecte: 'mail', ou: 'Bouygues' }] });
+  const arles = cat.find((b) => b.id === 'arles');
+  const box = arles.docs.find((d) => d.id === 'box');
+  assert.deepEqual([box.collecte, box.ou, box.regle], ['seance', 'Nouvel opérateur', true]);
+  const aj = arles.docs.find((d) => d.id === 'aj1');
+  assert.equal(aj.mots.test('2026-11-20 - BBox facture.pdf'), true);
+  assert.equal(cases(aj, f('2026-10-20 - Bouygues - Box - Arles.pdf'), 2026, AUJ)[9].etat, 'ok');
+  assert.equal(BIENS.find((b) => b.id === 'arles').docs.find((d) => d.id === 'box').collecte, 'robot:redsfr'); // le catalogue d'origine n'est pas modifié
 }
 // ---------- Collecte des mails ----------
 const mail = (adr, sujet, recu = '2026-11-12T09:00:00Z') => ({ from: { emailAddress: { address: adr, name: '' } }, subject: sujet, receivedDateTime: recu });
