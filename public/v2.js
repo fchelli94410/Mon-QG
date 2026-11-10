@@ -1,8 +1,8 @@
 // Mon QG V2 — sprint 1 : accueil façon Rappels (tuiles-filtres, Mes dossiers, carte du coach, listes, ajout en une phrase).
 // Lit et écrit avec les routes existantes (/api/items, /api/item, /api/home, /api/journal, /api/relance). Ne supprime jamais rien.
 
-import { effetsItem, effetsRelance, appliquerEffets, OUVERTE } from './dominos.js?v=2';
-import { creerJournal } from './etat.js?v=3';
+import { effetsItem, effetsRelance, appliquerEffets, OUVERTE } from './dominos.js?v=3';
+import { creerJournal } from './etat.js?v=4';
 
 const S = { outlook: 'off', items: [], home: null, ecran: 'placard', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
 const timers = {};

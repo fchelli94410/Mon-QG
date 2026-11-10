@@ -2,7 +2,7 @@
 // Pourquoi : Notion met quelques secondes à renvoyer une fiche modifiée dans ses listes. Sans cette mémoire, un rechargement
 // arrivé entre-temps faisait REVENIR la tâche cochée, la relance traitée, le mail réglé… Ici, chaque rechargement est
 // corrigé avec les changements en vol, sur tous les écrans à la fois. Gardé dans le téléphone (survit à une fermeture).
-import { appliquerEffets } from './dominos.js?v=2';
+import { appliquerEffets } from './dominos.js?v=3';
 
 export const VIE_EN_VOL = 120000; // pas encore confirmé par le serveur : gardé 2 min au plus
 export const VIE_CONFIRME = 45000; // confirmé : encore 45 s (le temps que les listes de Notion suivent)
