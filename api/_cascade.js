@@ -136,6 +136,7 @@ export async function changerRelance(id, action, opts = {}) {
   if (action === 'relance') Object.assign(props, relanceProps(avant, today, opts.prochaine));
   else if (action === 'repondu' || action === 'recu') props.Statut = { select: { name: 'Répondu' } };
   else if (action === 'clos') props.Statut = { select: { name: 'Clos' } };
+  else if (action === 'tard' && opts.prochaine === null) props['Prochaine relance'] = { date: null }; // 10/11 : « Sans date » (bande du glissement à gauche)
   else if (action === 'date' || action === 'tard') {
     if (!isDay(opts.prochaine)) throw Object.assign(new Error('Date invalide.'), { status: 400 });
     props['Prochaine relance'] = { date: { start: opts.prochaine } };
