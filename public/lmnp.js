@@ -165,6 +165,15 @@
     if (onglet === 'chiffres' || onglet === 'tout' || onglet === 'declaration') rendu();
   }
 
+  // Avertissement : reports de l'année passée provisoires (liasse en cours de correction)
+  function alerteReports(c) {
+    if (!c || !c.reportsProvisoires) return '';
+    const f = c.fiscal;
+    return `<section class="bloc alerte"><h2>⚠ Chiffres de départ provisoires</h2>
+      <p class="phrase">Les reports au 1er janvier ${c.an} (${eur(f.reportsDebut.deficits)} de déficits et ${eur(f.reportsDebut.ard)} d'amortissements) viennent de la liasse ${c.an - 1} de Fideliance, qui contient des erreurs signalées et pas encore corrigées : ${esc(c.reportsProvisoires.replace(/\.?\s*Retirer.*$/i, '').replace(/^[^(]*\(/, '').replace(/\)\s*$/, ''))}.</p>
+      <p class="sous">Les chiffres ${c.an} eux-mêmes (loyers, dépenses, intérêts) viennent de tes documents ${c.an} et ne sont pas touchés. Quand la liasse corrigée arrive, on met à jour l'onglet « Reports » du registre et tout se recalcule ; cet avertissement disparaît alors.</p></section>`;
+  }
+
   // ---------- Onglet « Tout voir » : toutes les recettes et toutes les dépenses, ligne par ligne ----------
   let filtreBien = 'Tous';
   const dateFr = (d) => { const p = String(d || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}` : p.length === 2 ? MOIS[+p[1] - 1] || d : d; };
@@ -233,6 +242,7 @@
     return `<section class="bloc"><h2>Ta déclaration LMNP ${c.an}, pré-remplie</h2>
       <p class="phrase">Calculée avec les chiffres connus aujourd'hui (la plupart jusqu'à septembre ou octobre). Elle se complète toute seule au fil des mois ; les chiffres définitifs seront là en janvier.</p>
       <span class="pastille ${nbOk === L.controles.length ? 'ok' : ''}">Contrôles : ${nbOk}/${L.controles.length} justes</span></section>
+      ${alerteReports(c)}
       <section class="bloc"><h2>1. Déclaration de revenus 2042 C PRO</h2><table class="calcul"><tbody>
       <tr><td>Case <b>5NA</b> — bénéfice LMNP au réel</td><td>${eur(d42['5NA'])}</td></tr>
       <tr><td>Case <b>5NY</b> — déficit LMNP au réel</td><td>${eur(d42['5NY'])}</td></tr>
@@ -272,6 +282,7 @@
     return `<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
+      ${alerteReports(c)}
       <section class="bloc"><h2>Par bien</h2><p class="sous">Chiffres connus à ce jour (la plupart des recettes vont jusqu'à septembre ou octobre).</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th><th>Recettes</th><th>Charges</th><th>Avant amort.</th><th>Amortissements</th><th>Après amort.</th></tr></thead>
       <tbody>${lignes}<tr class="tot"><td class="doc">Total</td><td>${eur(t.recettes)}</td><td>${eur(t.charges)}</td><td>${eur(t.avantAmort)}</td><td>${eur(t.amort)}</td><td>${eur(t.avantAmort - t.amort)}</td></tr></tbody></table></div></section>

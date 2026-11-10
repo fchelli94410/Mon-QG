@@ -126,3 +126,4 @@ table.docs th.txt, table.docs td.txt { text-align: left; } table.docs td.txt .pa
 table.liste td small, table.liasse td small, table.calcul td small { color: var(--doux); font-weight: 400; }
 .chiffres tr.barre td { color: var(--doux); text-decoration: line-through; }
 table.liasse { min-width: 520px; }
+.bloc.alerte { border: 2px solid var(--verif); background: var(--verif-fond); }

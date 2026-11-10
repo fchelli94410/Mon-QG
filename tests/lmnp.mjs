@@ -78,6 +78,7 @@ assert.equal(ch.fiscal.marge, 1835175 + 25613);
 assert.deepEqual(ch.erreurs, []);
 const li = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']) });
 assert.deepEqual(li.controles.filter((x) => !x.ok), []);
+assert.match(ch.reportsProvisoires, /Saint-Maurice/); // reports 2025 marqués provisoires dans le registre
 assert.equal(li.b[218], ch.total.recettes);
 assert.equal(li.c.brutFin, 71519400 + 339955);
 assert.equal(li.a.empruntsN1, 47132400);
@@ -101,6 +102,7 @@ const IM25 = [['Terrains', 133770, 0], ['Constructions', 312130, 44503], ['Agenc
   .map(([c, b, a]) => ({ 'Catégorie': c, 'Valeur brute début': b, 'Amortissements début': a }));
 const c25 = calculerChiffres(in25(0));
 const l25 = liasseLMNP(c25, { immobilisations: IM25 });
+assert.equal(c25.reportsProvisoires, null); // sans « provisoire » : pas d'avertissement
 const E = (x) => x * 100;
 // Lignes de la liasse Fideliance 2025 (2033-B)
 assert.deepEqual([l25.b[218], l25.b[232], l25.b[242], l25.b[244], l25.b[254], l25.b[264], l25.b[270], l25.b[294], l25.b[310], l25.b[352], l25.b[360], l25.b[370]],

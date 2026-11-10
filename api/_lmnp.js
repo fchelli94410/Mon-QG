@@ -504,8 +504,11 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });
   let deficits = 0, ard = 0;
+  const alertes = [];
   reports.forEach((r) => {
     const m = centimes(r.Montant) || 0;
+    const rem = String(r.Remarque || '');
+    if (/provisoire/i.test(rem) && !alertes.length) alertes.push(rem.replace(/\s*—.*$/, '').replace(/^PROVISOIRE\s*:\s*/i, ''));
     if (/d[ée]ficit/i.test(r.Nature)) deficits += m; else if (/amortissement/i.test(r.Nature)) ard += m;
   });
 
@@ -523,6 +526,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
     parLigne, acquisitions, dotationsParCategorie,
+    reportsProvisoires: alertes[0] || null,
     erreurs
   };
 }
