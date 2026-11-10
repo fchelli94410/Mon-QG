@@ -2,7 +2,7 @@
 // Lit et écrit avec les routes existantes (/api/items, /api/item, /api/home, /api/journal, /api/relance). Ne supprime jamais rien.
 
 import { effetsItem, effetsRelance, appliquerEffets, OUVERTE } from './dominos.js?v=2';
-import { creerJournal } from './etat.js?v=2';
+import { creerJournal } from './etat.js?v=3';
 
 const S = { outlook: 'off', items: [], home: null, ecran: 'placard', vue: 'today', dossier: null, ajout: false, brouillon: '', editId: null, edit: {}, attente: {}, charge: true, login: false, erreur: null };
 const timers = {};
@@ -767,6 +767,24 @@ function mailFini(m) {
   const mc = lireLoc('qg2_mails', null); if (mc && Array.isArray(mc.liste)) ecrireLoc('qg2_mails', { ...mc, liste: mc.liste.filter((x) => x.id !== m.id) });
   api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id, ids: m.ids || [m.id] } }).then(() => { JV.confirmer('m', m.id); diffuser(); }).catch((er) => { JV.oublier('m', m.id); if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
 }
+// 10/11 (demande de Franck) : mails « À lire » (utiles, sans action, non lus, sans drapeau) — hors compteur
+const aLire = () => (S.home && Array.isArray(S.home.aLire) ? S.home.aLire.filter((m) => !part(m.id)) : []);
+function mailVu(m) {
+  JV.noter('v', m.id, {});
+  if (S.home && Array.isArray(S.home.aLire)) S.home.aLire = S.home.aLire.filter((x) => x.id !== m.id);
+  api('/api/home?op=mailvu', { method: 'POST', body: { id: m.id } }).then(() => { JV.confirmer('v', m.id); diffuser(); })
+    .catch((er) => { JV.oublier('v', m.id); erreurToast(er); charger({ home: true }); });
+}
+function mailDrapeau(m) {
+  JV.noter('d', m.id, m);
+  if (S.home) {
+    if (Array.isArray(S.home.aLire)) S.home.aLire = S.home.aLire.filter((x) => x.id !== m.id);
+    if (Array.isArray(S.home.enCours) && !S.home.enCours.some((x) => x.id === m.id)) S.home.enCours = [{ ...m, drapeau: true }, ...S.home.enCours];
+  }
+  pastille();
+  api('/api/home?op=maildrapeau', { method: 'POST', body: { id: m.id, adresse: m.adresse || '', sujet: m.sujet || '' } }).then(() => { JV.confirmer('d', m.id); diffuser(); })
+    .catch((er) => { JV.oublier('d', m.id); erreurToast(er); charger({ home: true }); });
+}
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
   if (sens === 'tard' && c.genre !== 'maintenant' && pauseUneHeure(c.cle)) { setTimeout(() => retires.delete(c.cle), 1000); return; }
@@ -938,6 +956,8 @@ function ecranPlacard() {
     ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', false)}
     ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', false)}
   </div>`;
+  const nl = aLire().length;
+  if (nl) h += `<button class="ph-alire" data-act="pl:photo:alire">${nl} mail${nl > 1 ? 's' : ''} à lire <span>(sans action)</span></button>`;
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
   h += jaugeHtml(true);
@@ -1112,9 +1132,10 @@ function ecranReste() {
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
 function ecranPhoto() {
   const ph = photo(), k = S.photo;
-  const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances' }[k] || '';
+  const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances', alire: 'Mails à lire' }[k] || '';
   let l = '';
-  if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
+  if (k === 'alire') l = aLire().map((m) => `<a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Rien à lire.</p>';
+  else if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<div style="display:flex;gap:8px;align-items:stretch"><a class="ph-l ph-gl" style="flex:1;min-width:0" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(m.resume ? court(m.resume, 90) : quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
@@ -1122,7 +1143,7 @@ function ecranPhoto() {
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge · à droite : réglé · à gauche : plus tard (devient une tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Tes mails avec drapeau rouge · à droite : réglé · à gauche : plus tard (devient une tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2235,7 +2256,10 @@ function lacherLigne(el, d) {
   el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px)`;
   const k = el.dataset.k, id = el.dataset.id, demain = plusJours(auj(), 1), droite = d > 0;
   setTimeout(() => {
-    if (k === 'm') {
+    if (k === 'l') { // mail « à lire » : droite = vu, gauche = drapeau (monte dans les mails à traiter, l'expéditeur devient important)
+      const m = aLire().find((x) => x.id === id);
+      if (m) { if (droite) { mailVu(m); toast('Vu.'); } else { mailDrapeau(m); toast('Drapeau mis : il est dans tes mails à traiter.'); } }
+    } else if (k === 'm') {
       // 08/11 7 h 45 (décision de Franck) : à droite = réglé ; à gauche = plus tard, le mail devient une tâche sans date
       const m = (enCours() || []).find((x) => x.id === id);
       if (!droite) { if (m) mailEnTache(m); return; }
@@ -2531,4 +2555,4 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // Accès réservé aux tests automatiques (tests/ecran.test.js) : rien ne change pour Franck
-if (globalThis.__QG_TEST__) globalThis.__QG__ = { S, JV, P, retires, placard, priorites, photo, VUES, dossiersV2, attentesV2, sansSuite, sansDate, modifier, agirRelance, cocher, partir, charger, cartesMaintenant, file, toutEnregistrer, recu, pouls, POULS, mailFini, auj, annuler, jaugeDetail, enregistrer, trier, decideIdee, aHeureFixe, cartesPrep, habitudesDuJour, ajouter };
+if (globalThis.__QG_TEST__) globalThis.__QG__ = { S, JV, P, retires, placard, priorites, photo, VUES, dossiersV2, attentesV2, sansSuite, sansDate, modifier, agirRelance, cocher, partir, charger, cartesMaintenant, file, toutEnregistrer, recu, pouls, POULS, mailFini, mailVu, mailDrapeau, aLire, ecranPlacard, ecranPhoto, auj, annuler, jaugeDetail, enregistrer, trier, decideIdee, aHeureFixe, cartesPrep, habitudesDuJour, ajouter };

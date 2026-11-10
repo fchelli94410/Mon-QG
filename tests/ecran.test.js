@@ -380,3 +380,62 @@ test('25. « Changer » une tâche en J’attends (même titre) : la nouvelle at
   assert.equal(archive(t2), false);
   assert.ok(listeAujourdhui().includes('Relancer Durand'));
 });
+
+// ---------- Mails « À lire » (10/11) ----------
+const avecOutlook = async (fn) => { // Outlook simulé pour « vu » / « drapeau »
+  const vrai = globalThis.fetch, appels = [];
+  globalThis.fetch = async (u, o = {}) => { if (/op=mail(vu|drapeau)/.test(String(u))) { appels.push({ u: String(u), b: JSON.parse(o.body) }); return { ok: !globalThis.__panneOutlook, status: globalThis.__panneOutlook ? 502 : 200, json: async () => (globalThis.__panneOutlook ? { message: 'Outlook 502' } : { ok: true }), headers: { get: () => null } }; } return vrai(u, o); };
+  try { await fn(appels); } finally { globalThis.fetch = vrai; globalThis.__panneOutlook = false; }
+};
+const homeAvec = (aLire, enCours = []) => { S.home = S.home || {}; S.home.aLire = aLire; S.home.enCours = enCours; S.home.enCoursLu = new Date().toISOString(); };
+const m1 = { id: 'L1', de: 'Dr Martin', adresse: 'dr.martin@clinique.fr', sujet: 'Résultats' };
+const m2 = { id: 'L2', de: 'Agence', adresse: 'agence@immo.fr', sujet: 'Info' };
+
+test('26. « À lire » : petite ligne sous les compteurs, hors chiffre Mails ; rien si 0', async () => {
+  await Q.charger();
+  homeAvec([m1, m2]);
+  S.ecran = 'placard';
+  assert.match(Q.ecranPlacard(), /2 mails à lire/);
+  assert.equal(Q.photo().mails.length, 0, 'ne compte pas dans le chiffre Mails');
+  homeAvec([]);
+  assert.ok(!/à lire/.test(Q.ecranPlacard()));
+});
+
+test('27. « Vu » : sort de la liste, ne revient pas au rechargement même si Outlook est en retard', async () => {
+  await Q.charger();
+  await avecOutlook(async (appels) => {
+    homeAvec([m1, m2]);
+    Q.mailVu(m1); await attendre(20);
+    assert.deepEqual(Q.aLire().map((m) => m.id), ['L2']);
+    assert.equal(appels[0].b.id, 'L1');
+    homeAvec([m1, m2]); Q.JV.appliquer(S, ajd); // rechargement : Outlook renvoie encore L1 non lu
+    assert.deepEqual(Q.aLire().map((m) => m.id), ['L2']);
+  });
+});
+
+test('28. « Drapeau » : quitte « À lire », monte tout de suite dans les mails à traiter (+1), expéditeur envoyé pour apprendre', async () => {
+  await Q.charger();
+  await avecOutlook(async (appels) => {
+    homeAvec([m1], []);
+    Q.mailDrapeau(m1); await attendre(20);
+    assert.equal(Q.aLire().length, 0);
+    assert.deepEqual(Q.photo().mails.map((m) => m.id), ['L1']);
+    assert.equal(appels[0].b.adresse, 'dr.martin@clinique.fr');
+    homeAvec([m1], []); Q.JV.appliquer(S, ajd); // rechargement avant qu'Outlook suive
+    assert.deepEqual(Q.photo().mails.map((m) => m.id), ['L1']);
+    assert.equal(Q.aLire().length, 0);
+  });
+});
+
+test('29. Outlook refuse le drapeau : le mail revient dans « À lire », rien de faux affiché', async () => {
+  await Q.charger();
+  await avecOutlook(async () => {
+    globalThis.__panneOutlook = true;
+    homeAvec([m1], []);
+    const vrai = globalThis.fetch;
+    Q.mailDrapeau(m1); await attendre(40);
+    homeAvec([m1], []); Q.JV.appliquer(S, ajd);
+    assert.deepEqual(Q.aLire().map((m) => m.id), ['L1']);
+    assert.equal(Q.photo().mails.length, 0);
+  });
+});

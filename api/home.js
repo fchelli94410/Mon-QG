@@ -3,7 +3,7 @@
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
 import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails } from './_tri.js';
+import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
@@ -32,6 +32,13 @@ async function jetonTri0() {
   if (!j || !j.at) return null;
   if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; waitUntil(ecrireEtat(L, L.etat).catch(() => {})); } // 05/11 : écrit après, sans faire attendre l'accueil
   return j.at;
+}
+
+// « À lire » (10/11) : non lus, sans drapeau, dans la Boîte de réception (brut = déjà sans notifications, envois en masse, mails de Franck, ni conversations répondues)
+export function mailsALire(brut, avecDrapeau, inboxId) {
+  if (!inboxId) return [];
+  return brut.filter((m) => !m.lu && !avecDrapeau.has(m.id) && m.dossier === inboxId).slice(0, 30)
+    .map((m) => ({ id: m.id, de: m.de, adresse: m.adresse, sujet: m.sujet, recu: m.recu, msgid: m.msgid, lien: m.lien, apercu: String(m.apercu || '').slice(0, 160) }));
 }
 
 // Mails importants pour la bande du coach : encore dans la Réception, avec un vrai document joint (PDF, zip, Word…),
@@ -72,6 +79,7 @@ async function mailsEnCours() {
   // 05/11 : le tri range les mails dans des dossiers (Immobilier, Sociétés…) -> on lit TOUTE la boîte,
   // sauf Envoyés, Brouillons, Supprimés, Courrier indésirable, Archives et « Sans intérêt »
   const dossierId = (n) => fetch(G + '/me/mailFolders/' + n + '?$select=id', { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => d.id || null).catch(() => null);
+  const inboxP = dossierId('inbox'); // en même temps que le reste (liste « À lire »)
   // 08/11 (décision de Franck) : le compteur Mails = EXACTEMENT les mails avec drapeau rouge dans Outlook (posé par Franck ou par le robot),
   // dans la Boîte de réception, quel que soit l'âge. Plus d'IA pour décider de ce qui compte (fini le 0/1 qui bascule).
   // Seulement la Boîte de réception : c'est ce que Franck voit dans Outlook (les vieux drapeaux des archives ne comptent pas).
@@ -86,6 +94,7 @@ async function mailsEnCours() {
     fetch(G + '/me/mailFolders?$top=100&$select=id,displayName&$filter=' + encodeURIComponent("displayName eq 'Sans intérêt'"), { headers: h }).then((r) => (r.ok ? r.json() : {})).then((d) => ((d.value || [])[0] || {}).id || null).catch(() => null)
   ]);
   const horsBoite = new Set(exclus.filter(Boolean));
+  const inboxId = await inboxP;
   const envoi = {};
   if (rs.ok) for (const e of (await rs.json()).value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
   const tous = (await ri.json()).value || [];
@@ -117,7 +126,7 @@ async function mailsEnCours() {
       id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
       sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), lu: !!m.isRead,
-      conv: m.conversationId || ''
+      conv: m.conversationId || '', adresse: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '', dossier: m.parentFolderId || ''
     }));
   // 05/11 19 h 14 (décision de Franck) : une ligne par conversation + une phrase de l'IA « qui : quoi faire » ;
   // ce qui ne demande rien sort du compteur et passe en info du coach. L'IA attend au plus jusqu'à 8 s après le début.
@@ -138,8 +147,12 @@ async function mailsEnCours() {
   const aFaire = gd.map((g) => { const x = { ...g, afaire: true }; delete x.conv; x.apercu = String(x.apercu || '').slice(0, 160); return x; });
   // infos du coach : mails sans drapeau que l'IA juge « rien à faire » (ne comptent jamais dans le chiffre)
   const { groupes: gi } = await resumer(regrouper(brut.filter((m) => !avecDrapeau.has(m.id))), envoi, 1500).catch(() => ({ groupes: [] }));
-  const info = gi.filter((g) => !g.afaire).map((g) => { delete g.conv; g.apercu = String(g.apercu || '').slice(0, 160); return g; });
-  return { aFaire, info, traitesAuj: convTraitees.size };
+  // 10/11 (demande de Franck) : « À lire » = mails d'une vraie personne, dans la Boîte de réception, NON LUS et sans drapeau
+  // (utiles mais sans action). Ils ne comptent pas dans le chiffre ; « Vu » = lu, « Drapeau » = monte dans les mails à traiter.
+  const aLire = mailsALire(brut, avecDrapeau, inboxId);
+  const dejaLa = new Set(aLire.map((m) => m.id));
+  const info = gi.filter((g) => !g.afaire && !(g.ids || [g.id]).some((i) => dejaLa.has(i))).map((g) => { delete g.conv; g.apercu = String(g.apercu || '').slice(0, 160); return g; });
+  return { aFaire, info, aLire, traitesAuj: convTraitees.size };
 }
 
 const TZ = 'Europe/Paris';
@@ -331,6 +344,22 @@ export default async function handler(req, res) {
     return send(res, 200, { ok: true });
   }
   // Carte mail réglée ou « jamais » sur l'accueil : drapeau « terminé » dans Outlook (le mail ne revient plus, rien supprimé)
+  // 10/11 : liste « À lire » — « vu » = marqué lu (il partira se ranger la nuit), « drapeau » = monte dans les mails à traiter
+  // et l'expéditeur est appris comme important pour le tri
+  if ((op === 'mailvu' || op === 'maildrapeau') && req.method === 'POST') {
+    const c = (req.body && typeof req.body === 'object') ? req.body : {};
+    const id = String(c.id || '');
+    if (!id || id.length > 300) return send(res, 400, { error: 'input' });
+    try {
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible.' });
+      const corps = op === 'mailvu' ? { isRead: true } : { flag: { flagStatus: 'flagged' } };
+      const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id), { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify(corps) });
+      if (!r.ok) return send(res, 502, { error: 'outlook', message: 'Outlook ' + r.status });
+      if (op === 'maildrapeau' && c.adresse) waitUntil(apprendreImportant(c.adresse, c.sujet).catch((e) => console.warn('apprendre', e.message)));
+      return send(res, 200, { ok: true });
+    } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
+  }
   if (op === 'mailfini' && req.method === 'POST') {
     const c = (req.body && typeof req.body === 'object') ? req.body : {};
     // 05/11 : une ligne = une conversation -> tous ses mails passent en traité
@@ -433,6 +462,7 @@ export default async function handler(req, res) {
     const ec = await enCoursP;
     home.enCours = ec ? ec.aFaire : null;
     home.mailsInfo = ec ? ec.info : [];
+    home.aLire = ec ? ec.aLire || [] : null; // null = Outlook pas joint
     home.mailsTraitesAuj = ec ? ec.traitesAuj || 0 : 0; // 06/11 : comptés « réglés » dans la jauge
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours

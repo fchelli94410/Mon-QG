@@ -34,7 +34,7 @@ const items = [
   { id: 'i1', title: 'Idée test', type: 'Idée', date: null, created: '2026-01-01' },
   { id: 'h1', title: 'Habitude test', type: 'Habitude', frequence: 'Chaque jour', date: { start: jour } }
 ];
-const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jour diagnostics pour signature', recu: new Date().toISOString(), msgid: '<c@test>', lien: '', apercu: 'Le notaire demande la mise à jour des diagnostics.', drapeau: true }], mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [{ quand: new Date().toISOString(), texte: 'Fideliance a confirmé le rendez-vous du 25' }], enCoursLu: new Date().toISOString(), bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }] };
+const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jour diagnostics pour signature', recu: new Date().toISOString(), msgid: '<c@test>', lien: '', apercu: 'Le notaire demande la mise à jour des diagnostics.', drapeau: true }], mails: { liste: [{ rowId: 'm1', de: 'Cabinet Poulet', sujet: 'Re: Bail Le Havre signé' }] }, relances: { dues: [{ id: 'r1', contact: 'Contact test', dossier: 'Dossier test', envoye_le: hier, nombre_relances: 0 }], nb_dues: 1, attente: 1, liste: [] }, coach: [], activite: [{ quand: new Date().toISOString(), texte: 'Fideliance a confirmé le rendez-vous du 25' }], enCoursLu: new Date().toISOString(), bilan: null, routines: { 'Mails toutes les heures (Mon QG)': { dernier: new Date().toISOString(), resume: '5 vus, rien à faire.' } }, importants: [{ de: 'Expéditeur test', sujet: 'Bail test', doc: 'bail.pdf', recu: new Date().toISOString(), msgid: '<x@test>', lien: '' }], aLire: [{ id: 'l1', de: 'Dr Martin', adresse: 'dr.martin@clinique.fr', sujet: 'Résultats d’analyse', recu: new Date().toISOString(), msgid: '<l@test>', lien: '' }] };
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -69,6 +69,7 @@ await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAl
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
+await verifier('accueil (ligne « 1 mail à lire », hors compteur)', "(document.querySelector('.ph-alire') || {}).textContent.includes('1 mail à lire')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 // bulle : « Vu » passe à l'info suivante
@@ -83,6 +84,9 @@ await pg.waitForTimeout(600);
 await verifier('glisser à droite (la carte part)', `document.querySelector('.pr-carte') === null || document.querySelector('.pr-carte').dataset.cle !== ${JSON.stringify(avant)}`);
 await verifier('glisser (annuler possible)', "!!document.querySelector('[data-act=\"pl:annuler\"]')");
 await clic('pl:annuler');
+await clic('pl:home');
+await clic('pl:photo:alire');
+await verifier('liste à lire', "document.querySelectorAll('.ph-gl[data-k=\"l\"]').length === 1 && document.body.textContent.includes('Dr Martin')");
 await clic('pl:home');
 await clic('pl:photo:mails');
 await verifier('photo des mails', "document.querySelectorAll('.ph-l').length === 1");

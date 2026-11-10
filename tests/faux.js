@@ -114,7 +114,7 @@ function filtre(p, f) {
     if (f.date.before) return d < String(f.date.before).slice(0, 10);
     if (f.date.after) return d > String(f.date.after).slice(0, 10);
   }
-  if (f.rich_text || f.title) { const c = f.rich_text || f.title; const s = String(v || ''); if ('contains' in c) return s.toLowerCase().includes(String(c.contains).toLowerCase()); if ('equals' in c) return s === c.equals; if (c.is_empty) return !s; if (c.is_not_empty) return !!s; }
+  if (f.rich_text || f.title) { const c = f.rich_text || f.title; const s = String(v || ''); if ('contains' in c) return s.toLowerCase().includes(String(c.contains).toLowerCase()); if ('starts_with' in c) return s.startsWith(c.starts_with); if ('equals' in c) return s === c.equals; if (c.is_empty) return !s; if (c.is_not_empty) return !!s; }
   if (f.relation) { if ('contains' in f.relation) return (v || []).map(clean).includes(clean(f.relation.contains)); if (f.relation.is_empty) return !(v || []).length; }
   if (f.timestamp === 'last_edited_time' && f.last_edited_time) return p.last_edited_time >= f.last_edited_time.on_or_after;
   throw new Error('faux Notion : filtre non géré ' + JSON.stringify(f));

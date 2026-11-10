@@ -14,10 +14,10 @@ export function creerJournal(lire, ecrire, horloge = () => Date.now()) {
   const sauver = () => { try { ecrire(L); } catch { /* mémoire pleine : on continue sans */ } };
   const cle = (k, id) => k + ':' + id;
   const J = {
-    // k : 'i' fiche modifiée | 'n' fiche créée | 'r' relance modifiée | 'rn' relance créée | 'm' mail réglé
+    // k : 'i' fiche modifiée | 'n' fiche créée | 'r' relance modifiée | 'rn' relance créée | 'm' mail réglé | 'v' mail « à lire » vu | 'd' mail monté avec un drapeau
     noter(k, id, set) {
       const c = cle(k, id), prec = L[c];
-      L[c] = { k, id, set: k === 'n' || k === 'rn' ? set : { ...(prec && prec.set), ...set }, t: horloge(), ok: null };
+      L[c] = { k, id, set: k === 'n' || k === 'rn' || k === 'd' ? set : { ...(prec && prec.set), ...set }, t: horloge(), ok: null };
       sauver();
     },
     confirmer(k, id) { const e = L[cle(k, id)]; if (e) { e.ok = horloge(); sauver(); } },
@@ -25,7 +25,7 @@ export function creerJournal(lire, ecrire, horloge = () => Date.now()) {
     // retire seulement ces champs (un échec n'efface pas un changement précédent déjà confirmé)
     retirer(k, id, champs) {
       const e = L[cle(k, id)]; if (!e) return;
-      if (e.k === 'n' || e.k === 'rn' || e.k === 'm') { delete L[cle(k, id)]; sauver(); return; }
+      if (e.k === 'n' || e.k === 'rn' || e.k === 'm' || e.k === 'v' || e.k === 'd') { delete L[cle(k, id)]; sauver(); return; }
       for (const c of champs || []) delete e.set[c];
       if (!Object.keys(e.set).length) delete L[cle(k, id)];
       sauver();
@@ -48,6 +48,10 @@ export function creerJournal(lire, ecrire, horloge = () => Date.now()) {
         else if (e.k === 'r') appliquerEffets(etat, [{ k: 'relance', id: e.id, set: e.set }]);
         else if (e.k === 'rn' && S.home && S.home.relances) { const R = S.home.relances; if (!(R.toutes || []).some((r) => r.id === e.id)) R.toutes = [...(R.toutes || []), { ...e.set }]; }
         else if (e.k === 'm' && S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((m) => m.id !== e.id && !(m.ids || []).includes(e.id));
+        else if ((e.k === 'v' || e.k === 'd') && S.home) {
+          if (Array.isArray(S.home.aLire)) S.home.aLire = S.home.aLire.filter((m) => m.id !== e.id);
+          if (e.k === 'd' && Array.isArray(S.home.enCours) && !S.home.enCours.some((m) => m.id === e.id)) S.home.enCours = [{ ...e.set, drapeau: true }, ...S.home.enCours];
+        }
       }
       return S;
     }
