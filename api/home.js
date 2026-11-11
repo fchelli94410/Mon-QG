@@ -461,7 +461,7 @@ export default async function handler(req, res) {
         });
       } else if (type === 'Coach') {
         // question ou anticipation du coach, posée à Franck (Oui / Non) ; la plus ancienne d'abord
-        home.coach.unshift({ rowId: p.__id, texte: txt(p.Titre), detail: txt(p['Résumé']) || null, quand });
+        home.coach.unshift({ rowId: p.__id, texte: txt(p.Titre), detail: txt(p['Résumé']) || null, quand, dossier: /^dossier:/.test(txt(p.Question)) });
       } else if (type === 'Activité') {
         home.activite.push({ quand, texte: txt(p.Titre) });
       } else if (type === 'Tâche auto') {

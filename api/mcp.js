@@ -14,6 +14,7 @@ import { jetonServeur, drapeauTermine, lignesDesMails } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
+import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -53,6 +54,16 @@ async function allItems() {
 
 
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+// Sujet par id ou par mots du titre : un seul -> la fiche ; plusieurs ou aucun -> la liste (vide si aucun)
+function trouverDossier(tous, a) {
+  if (a.id) { const c = String(a.id).replace(/-/g, ''); const d = tous.find((x) => x.id.replace(/-/g, '') === c); if (d) return d; }
+  const mots = norm(a.recherche || a.titre || '').split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  if (!mots.length) return [];
+  const scores = tous.map((d) => [d, mots.filter((w) => norm(d.titre).includes(w)).length]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
+  if (!scores.length) return [];
+  const top = scores.filter(([, n]) => n === scores[0][1]).map(([d]) => d);
+  return top.length === 1 && (scores[0][1] === mots.length || scores[0][1] >= 2) ? top[0] : top;
+}
 // 05/11 : « traité » = drapeau terminé sur le mail dans Outlook (+ ligne À valider du Journal). Utilisé par mail_traite
 // et par les outils qui transforment un mail en tâche, relance ou réponse : le mail sort de l'accueil dans la même action.
 async function boiteOutlook(at) {
@@ -140,7 +151,7 @@ export const TOOLS = [
   {
     name: 'lire_en_premier',
     title: 'À lire en premier',
-    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses règles (à appliquer à la lettre) et ses décisions en vigueur, plus l'activité des 3 derniers jours. Lecture seule.",
+    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses règles (à appliquer à la lettre), le sommaire de TOUS ses sujets en cours (une ligne par sujet : où on en est, ce qu'on attend, échéance), les décisions et l'activité des 3 derniers jours. Détail d'un sujet : mon_dossier. Lecture seule.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -148,15 +159,19 @@ export const TOOLS = [
       const since = dayParis(new Date(Date.now() - 3 * 86400000));
       const q = (filter, size) => withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: size, sorts: [{ property: 'Quand', direction: 'descending' }], filter }));
       const line = (r) => { const p = r.properties || {}; return { quand: (p.Quand && p.Quand.date && p.Quand.date.start || '').slice(0, 10), titre: txt(p.Titre), resume: txt(p['Résumé']) || null }; };
-      const [dec, act] = await Promise.all([
-        q({ property: 'Type', select: { equals: 'Décision' } }, 60).catch(() => ({ results: [] })),
-        q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25)
+      // 11/11 : le sommaire des sujets remplace les 60 dernières décisions (presque toutes des réglages de l'appli, déjà codés).
+      // Toutes les décisions restent dans le Journal (mon_journal) ; celles des 3 derniers jours sont renvoyées ici.
+      const [dec, act, dos] = await Promise.all([
+        q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).catch(() => ({ results: [] })),
+        q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25),
+        dossiersOuverts().catch(() => null)
       ]);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
-        decisions_en_vigueur: (dec.results || []).map(line),
+        sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
+        decisions_recentes: (dec.results || []).map(line),
         activite_recente: (act.results || []).map(line),
-        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne."
+        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne. Tu connais tous les sujets par ce sommaire : réponds d'abord avec lui, ouvre mon_dossier pour le détail. Sujet marqué ⚠ : complète sa fiche avec maj_dossier dès qu'on en parle."
       };
     }
   },
@@ -549,6 +564,53 @@ export const TOOLS = [
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
+  },
+  {
+    name: 'mon_dossier',
+    title: 'Un sujet en détail',
+    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Lecture seule.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre du sujet.' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      const tous = await dossiersOuverts();
+      const d = trouverDossier(tous, a);
+      if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
+      const items = await allItems();
+      const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+    }
+  },
+  {
+    name: 'maj_dossier',
+    title: 'Mettre à jour un sujet',
+    description: "Crée ou met à jour la fiche d'un sujet de Franck, À CHAQUE info nouvelle (mail lu, décision, démarche faite, réponse attendue) : c'est ce qui permet de lui répondre vite et de le relancer. Tout sujet en cours a une fiche, même petit (ex. « Amende Opel »). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
+      nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
+      ou: { type: 'string' }, attend: { type: 'string' }, etape: { type: 'string' }, question: { type: 'string', maxLength: 120 },
+      contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' }
+    } },
+    async run(a) {
+      const aujourdhui = jourP();
+      const tous = await dossiersOuverts();
+      let d;
+      if (a.nouveau) {
+        if (!String(a.titre || '').trim()) return { erreur: 'titre manquant' };
+        const proche = trouverDossier(tous, { recherche: a.titre });
+        if (!Array.isArray(proche)) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
+        const { dataSource } = config();
+        const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: dataSource }, properties: toProperties({ title: a.titre, type: 'Projet', projState: 'En cours', ...(a.domaine ? { domain: a.domaine } : {}) }) }));
+        d = versDossier(page);
+      } else {
+        d = trouverDossier(tous, a);
+        if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, consigne: 'Crée-le avec nouveau=true, titre et domaine.' };
+      }
+      const props = propsMiseAJour(d, a, aujourdhui);
+      if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
+      const page = await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: props }));
+      const n = versDossier(page);
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, prochain_point: n.prochain, question_du_coach: n.question || null, lien: n.url };
+    }
   },
   {
     name: 'mes_relances',

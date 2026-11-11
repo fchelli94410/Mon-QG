@@ -385,7 +385,7 @@ function accueil() {
   if (q) {
     h += `<section class="coach" aria-label="Le coach"><div class="tete"><span class="rond">${ICO.coach}</span><span class="titre">Le coach</span><span class="compte">1 sur ${coach.length}</span></div>
       <p>${esc(q.texte)}</p>${q.detail ? `<div class="detail">${esc(q.detail)}</div>` : ''}
-      <div class="boutons"><button class="btn plein" data-act="coach:Oui">Oui</button><button class="btn" data-act="coach:Non">Non</button></div></section>`;
+      <div class="boutons"><button class="btn plein" data-act="coach:Oui">Oui</button><button class="btn" data-act="coach:Non">Non</button>${q.dossier ? '<button class="btn" data-act="coach:Autre">Autre chose</button>' : ''}</div></section>`;
   } else if (n('today') === 0 && nMails === 0 && !rel.nb_dues && !S.charge) {
     h += `<div class="zero"><span class="ok">${ICO.fait}</span>Tout est à zéro. Belle journée.</div>`;
   }
@@ -934,7 +934,7 @@ function bandeCoach() {
   if (!t) return '';
   const libre = ['tri', 'tridate', 'cartedate', 'triask', 'attends', 'dossiers', 'idee', 'vide', 'trizero', 'recap', 'placard', 'tard', 'mails', 'carte', 'mailentier'].includes(S.ecran); // ne cache jamais les boutons : le coach vient après
   return `<section class="pl-coach${libre ? ' libre' : ''}" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab">LE COACH<span class="pts"><i></i><i></i><i></i></span></div><div class="phr">${esc(t)}</div>
-    ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : ''}</div>
+    ${q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button>${q.dossier ? '<button data-act="coach:Autre">Autre chose</button>' : ''}</div>` : ''}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
 
@@ -1112,7 +1112,7 @@ function bulleInfos() {
   const x = neuves[0];
   const txt = x.href ? `<a class="phr lien" href="${esc(x.href)}"${/^https?:/.test(x.href) ? ' target="_blank" rel="noopener"' : ''} data-info="${esc(x.k)}">${esc(x.t)}</a>` : `<div class="phr">${esc(x.t)}</div>`;
   return `<section class="bulle" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab"><span class="neuf">Nouveau</span>${neuves.length > 1 ? `<span class="fil">1/${neuves.length}</span>` : ''}</div>${txt}
-    ${x.q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button></div>` : `<button class="vu" data-act="pl:info:${esc(x.k)}">${neuves.length > 1 ? 'Suivante ›' : 'Vu'}</button>`}</div>
+    ${x.q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button>${x.q.dossier ? '<button data-act="coach:Autre">Autre chose</button>' : ''}</div>` : `<button class="vu" data-act="pl:info:${esc(x.k)}">${neuves.length > 1 ? 'Suivante ›' : 'Vu'}</button>`}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
 function infoVue(k) { const v = infosVues().filter((x) => x !== k); v.push(k); ecrireLoc('qg2_infos', v.slice(-300)); }
@@ -2458,7 +2458,15 @@ app.addEventListener('click', (e) => {
     const q = S.home && S.home.coach && S.home.coach[0];
     if (!q) return;
     S.home.coach.shift();
-    journal(q.rowId, { statut: 'Traité', reponse: arg }, arg === 'Oui' ? 'Noté, le coach s’en occupe.' : 'Noté, je n’y touche pas.');
+    // 11/11 : question sur un sujet -> Oui = étape suivante ; Non = relance prête (ou appel proposé) ; Autre chose = Claude sur ce sujet
+    if (q.dossier && arg === 'Autre') {
+      journal(q.rowId, { statut: 'Traité', reponse: 'Autre' });
+      location.href = lienClaudeQ('Sujet « ' + q.texte + ' » : ouvre la fiche (mon_dossier) et parlons-en.');
+      return;
+    }
+    const msg = q.dossier ? (arg === 'Oui' ? 'Noté : le sujet passe à l’étape suivante.' : 'Noté : je te relance au bon moment (relance prête dans Outlook si on attend quelqu’un).')
+      : arg === 'Oui' ? 'Noté, le coach s’en occupe.' : 'Noté, je n’y touche pas.';
+    journal(q.rowId, { statut: 'Traité', reponse: arg }, msg);
   }
   else if (a === 'mt') {
     S.home.mails.liste = S.home.mails.liste.filter((m) => m.rowId !== arg);

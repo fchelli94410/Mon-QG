@@ -5,10 +5,11 @@
 // (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
-import { readMsCookies, getSendToken } from './_ms.js';
+import { readMsCookies, getSendToken, createDraft } from './_ms.js';
 import { jetonServeur, drapeauTermine } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
 import { brouillonDicte } from './_dicte.js';
+import { repondreDossier, MARQUE } from './_dossiers.js';
 
 // « Ce qu'il te dit » : le mail reçu, résumé en une ou deux phrases (Gemini gratuit), gardé dans la colonne Résumé de la ligne
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -138,7 +139,7 @@ export default async function handler(req, res) {
   }
   if (!STATUTS.includes(b.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });
   // réponse de Franck à une question du coach (Oui / Non), gardée dans l'Étiquette de la ligne
-  if (b.reponse !== undefined && !['Oui', 'Non'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });
+  if (b.reponse !== undefined && !['Oui', 'Non', 'Autre'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   try {
     const page = await notion('pages/' + id);
@@ -149,6 +150,14 @@ export default async function handler(req, res) {
     // domino (10/11) : ligne Mail réglée -> le mail Outlook perd son drapeau (sort du compteur Mails partout)
     const type = page.properties && page.properties.Type && page.properties.Type.select && page.properties.Type.select.name;
     if (type === 'Mail' && b.statut === 'Traité') waitUntil(drapeauTermine(id).catch((e) => console.warn('drapeau', e.message)));
+    // 11/11 : question du Coach sur un sujet -> la fiche avance (Oui), se reprogramme avec une relance prête (Non), ou attend Claude (Autre)
+    const qd = ((page.properties && page.properties.Question && page.properties.Question.rich_text) || []).map((t) => t.plain_text || '').join('');
+    if (type === 'Coach' && b.reponse && qd.startsWith(MARQUE)) {
+      const r = await repondreDossier(qd.slice(MARQUE.length).trim(), b.reponse, {
+        creerBrouillon: async (br) => { const at = await jetonServeur(); return at ? createDraft(at, br) : null; }
+      }).catch((e) => { console.warn('réponse sujet', e.message); return { ok: false }; });
+      return send(res, 200, { ok: true, dossier: r });
+    }
     return send(res, 200, { ok: true });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });
