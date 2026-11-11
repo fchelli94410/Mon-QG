@@ -492,6 +492,9 @@ function attentes() {
    Rendez-vous et tâches à heure fixe : hors placard, carte « Maintenant » un peu avant l'heure.
    ========================================================================== */
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// 11/11 : sur le PC Windows, Claude s'ouvre dans l'APPLI Claude (pas le site) : seule l'appli peut cliquer dans Chrome.
+const APP_CLAUDE = IOS || /Windows/.test(navigator.userAgent);
+const CLAUDE_NEW = APP_CLAUDE ? 'claude://claude.ai/new' : 'https://claude.ai/new';
 const lireLoc = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || def; } catch { return def; } };
 const ecrireLoc = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* plein */ } };
 // « Plus tard » des mails et relances : caché jusqu'au jour indiqué (demain matin)
@@ -871,7 +874,7 @@ function texteCoach() {
 // 04/11 : sur l'accueil, la bande du coach devient un fil d'infos qui tourne en boucle :
 // l'état du placard, le dernier passage des mails, puis chaque mail important pas traité (vrai document joint), touchable -> appli Mail
 // Rendez-vous vivants (décision du 04/11 22 h 32) : le coach prévient avant (« à préparer ? »), au moment même, puis demande après (« à noter ? »)
-const lienClaudeQ = (q) => (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(q.slice(0, 600));
+const lienClaudeQ = (q) => CLAUDE_NEW + '?q=' + encodeURIComponent(q.slice(0, 600));
 function coachRdv() {
   const now = Date.now(), out = [];
   for (const x of aHeureFixe().filter((y) => y.type === 'Agenda')) {
@@ -1353,7 +1356,7 @@ function boutonClaude(c) {
     const h = lienClaudeQ(msgClaude(`Relance${x.contact ? ' ' + x.contact : ''} · ${x.dossier || ''}`, c.cle));
     return `<a class="pl-btn bleu" href="${esc(h)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
   }
-  const href = c ? lienClaudeQ(msgClaude(c.titre, c.cle)) : (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new');
+  const href = c ? lienClaudeQ(msgClaude(c.titre, c.cle)) : CLAUDE_NEW;
   return `<a class="pl-btn bleu" href="${esc(href)}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Claude</a>`;
 }
 
@@ -2142,7 +2145,7 @@ function clicV2(arg) {
   const [k, v] = String(arg || '').split(/:(.*)/s);
   if (k === 'claude') { // 04/11 : « Ajouter » ouvre Claude, Franck dicte, Claude range dans Mon QG
     const q = 'Mon QG, à ajouter (tâche, rendez-vous ou relance ; titre court, le détail dans la fiche ; invitation montrée d’abord, envoyée seulement si je dis « envoie-la ») : ';
-    location.href = (IOS ? 'claude://claude.ai/new' : 'https://claude.ai/new') + '?q=' + encodeURIComponent(q);
+    location.href = CLAUDE_NEW + '?q=' + encodeURIComponent(q);
     return;
   }
   if (k === 'ajout') { if (V.reco) try { V.reco.abort(); } catch { /* rien */ } S.ecran = 'ajout'; S.ajTexte = S.prop ? S.prop.phrase : (S.ajTexte || ''); S.prop = null; rendu(); return; }
@@ -2206,7 +2209,7 @@ app.addEventListener('click', (e) => {
   if (!el || e.target.closest('button, a') || Date.now() - (P.finGlisse || 0) < 400 || !el.dataset.cle) return;
   // 08/11 8 h 35 (décision de Franck) : toucher une tâche = ouvrir Claude (comme avant) pour agir dessus
   const ct = trouverCarte(el.dataset.cle);
-  if (ct && TACHE_G.includes(ct.genre)) { const u = lienClaudeCarte(ct); if (IOS) location.href = u; else window.open(u, '_blank', 'noopener'); return; }
+  if (ct && TACHE_G.includes(ct.genre)) { const u = lienClaudeCarte(ct); if (APP_CLAUDE) location.href = u; else window.open(u, '_blank', 'noopener'); return; }
   retenirCarte(el.dataset.cle); S.ecran = 'carte'; window.scrollTo(0, 0); rendu();
 });
 
@@ -2562,6 +2565,11 @@ charger();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // bulle d'infos : toucher le lien d'une info la marque comme vue
+// Liens claude:// avec target=_blank : sinon Chrome ouvre un onglet vide en plus de l'appli.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="claude://"][target]');
+  if (a && !e.defaultPrevented) { e.preventDefault(); location.href = a.href; }
+});
 document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-info]'); if (a) { infoVue(a.dataset.info); setTimeout(rendu, 300); } }, true);
 
 // iPhone / iPad : les liens Outlook web ouvrent l'appli Mail de l'iPhone (décision du 04/11 8 h 50, retour à celle du 03/11).
