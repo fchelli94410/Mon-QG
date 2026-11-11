@@ -490,13 +490,35 @@ export function dotationAchat(montant, date, remarque, an) {
   return { duree, jours: nbJours, dotation: Math.round(montant * nbJours / (jAn * duree)) };
 }
 
+// Encaissé par mois : chaque recette comptée est rangée dans son mois.
+// Ligne « N x M » (ex. « Loyers janv.-sept. (9 x 620) ») : M chaque mois, calcul exact.
+// Ligne qui couvre plusieurs mois sans détail (ex. « Booking janv.-sept. ») : pas inventée, rangée dans « à détailler ».
+const MOIS_RE = [/janv/i, /f[ée]vr/i, /mars/i, /avr/i, /\bmai\b/i, /juin/i, /juil/i, /ao[ûu]t/i, /sept/i, /\boct/i, /\bnov/i, /d[ée]c/i];
+export function moisCites(texte) {
+  const t = String(texte || ''); const vus = [];
+  MOIS_RE.forEach((re, i) => { const m = re.exec(t); if (m) vus.push({ mois: i + 1, pos: m.index }); });
+  return vus.sort((a, b) => a.pos - b.pos).map((x) => x.mois);
+}
+export function repartirParMois(date, objet, montant) {
+  const d = dateDuNom(String(date || '')); const fin = d && d.mois ? d.mois : null;
+  const cites = moisCites(objet);
+  const nxm = /\((\d+)\s*x\s*([\d\s.,]+)\)/i.exec(String(objet || ''));
+  if (nxm && fin) {
+    const n = Number(nxm[1]); const m = centimes(nxm[2].trim());
+    const debut = cites.length >= 2 ? cites[0] : fin - n + 1;
+    if (m !== null && n >= 1 && n * m === montant && debut >= 1 && debut + n - 1 <= 12) return { mois: Array.from({ length: n }, (_, k) => ({ mois: debut + k, montant: m })) };
+  }
+  if (fin && (cites.length === 1 ? cites[0] === fin : (cites.length === 0 && d.jour))) return { mois: [{ mois: fin, montant }] };
+  return { mois: [], periode: cites.length >= 2 ? `${cites[0]}-${cites[cites.length - 1]}` : null };
+}
+
 // Calcul pur (testable sans réseau) à partir des onglets déjà lus
 export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
   const erreurs = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };
   const acquisitions = [];
   const dotationsParCategorie = {};
-  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], lignesCharges: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
+  const biens = new Map(ORDRE_BIENS.map((n) => [n, { nom: n, recettes: 0, charges: 0, amort: 0, lignesRecettes: [], parMois: Array(12).fill(0), aDetailler: [], lignesCharges: [], parCategorie: {}, aVerifier: [], moisCouverts: 0, recurrentes: 0 }]));
   const bien = (nom, ou) => {
     const n = String(nom || '').trim();
     if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
@@ -507,7 +529,11 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (m === null) { erreurs.push(`Recettes ligne ${i + 2} : montant illisible`); return; }
     if (!b) return;
     const compte = String(r['Compté'] || '').trim().toLowerCase() === 'oui';
-    if (compte) { b.recettes += m; const d = dateDuNom(String(r.Date || '')); if (d && d.mois) b.moisCouverts = Math.max(b.moisCouverts, d.mois); }
+    if (compte) { b.recettes += m; const d = dateDuNom(String(r.Date || '')); if (d && d.mois) b.moisCouverts = Math.max(b.moisCouverts, d.mois); 
+      const rep = repartirParMois(r.Date, r.Objet, m);
+      if (rep.mois.length) rep.mois.forEach((x) => { b.parMois[x.mois - 1] += x.montant; });
+      else b.aDetailler.push({ source: r.Source || '', objet: r.Objet || '', montant: m });
+    }
     b.lignesRecettes.push({ date: String(r.Date || ''), source: r.Source, objet: r.Objet, montant: m, compte, remarque: r.Remarque || '' });
     if (/à vérifier|à confirmer|non comptée/i.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
   });

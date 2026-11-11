@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier } from '../api/_lmnp_mails.js';
-import { BIENS, cases, dateDuNom, calculerChiffres, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -186,5 +186,17 @@ assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09
 const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
 assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
 assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'ok'); // reconnu par « Ce qui manque »
+
+
+// Encaissé par mois
+const sm = parNom['Saint-Maurice'];
+assert.equal(sm.parMois[0], 43900 + 79900 + 24900); // janvier : Airbnb 439 + FCI 799 + Chelsy 249
+assert.equal(sm.parMois[7], 24900); // août : FCI fini en juillet, reste Chelsy
+assert.deepEqual(sm.aDetailler.map((x) => x.source), ['Booking']); // total janv.-sept., pas inventé
+assert.equal(parNom['Le Havre'].parMois[8], 66000); // sept. : 620 + 40
+for (const b of ch.biens) assert.equal(b.parMois.reduce((s, v) => s + v, 0) + b.aDetailler.reduce((s, x) => s + x.montant, 0), b.recettes);
+assert.deepEqual(repartirParMois('2026-03-12', 'Virement', 5000).mois, [{ mois: 3, montant: 5000 }]);
+assert.equal(repartirParMois('2026-10', 'Versements 2026', 5000).mois.length, 0);
+assert.equal(repartirParMois('2026-05', 'Loyers (3 x 100)', 29900).mois.length, 0); // total faux : pas réparti
 
 console.log('OK : règles LMNP');

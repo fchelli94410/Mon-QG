@@ -274,6 +274,22 @@
       <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
   }
 
+  function blocParMois(c) {
+    const biens = c.biens.filter((b) => b.parMois);
+    if (!biens.length) return '';
+    const tot = Array(12).fill(0); let totDet = 0;
+    const lignes = biens.map((b) => {
+      const det = b.aDetailler.reduce((s, x) => s + x.montant, 0); totDet += det;
+      b.parMois.forEach((v, i) => { tot[i] += v; });
+      return `<tr><td class="doc">${esc(b.nom)}</td>${b.parMois.map((v) => `<td>${v ? eur(v) : '–'}</td>`).join('')}<td>${det ? eur(det) : '–'}</td><td>${eur(b.recettes)}</td></tr>`;
+    }).join('');
+    const det = biens.flatMap((b) => b.aDetailler.map((x) => `${b.nom} — ${x.source} : ${x.objet} (${eur(x.montant)})`));
+    return `<section class="bloc"><h2>Encaissé par mois</h2><p class="sous">Recettes comptées, rangées dans leur mois. « Pas détaillé » = montant connu seulement en total sur plusieurs mois : il faut le détailler mois par mois dans le registre.</p>
+      <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${MOIS.map((m) => `<th>${m}</th>`).join('')}<th>Pas détaillé</th><th>Total</th></tr></thead>
+      <tbody>${lignes}<tr class="tot"><td class="doc">Total</td>${tot.map((v) => `<td>${v ? eur(v) : '–'}</td>`).join('')}<td>${totDet ? eur(totDet) : '–'}</td><td>${eur(c.total.recettes)}</td></tr></tbody></table></div>
+      ${det.length ? `<ul class="points">${det.map((p) => `<li>À détailler : ${esc(p)}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+
   function vueChiffres() {
     const c = chiffres;
     if (!c || c.charge) return '<p class="charge">Lecture du registre…</p>';
@@ -292,6 +308,7 @@
       <section class="bloc"><h2>Par bien</h2><p class="sous">Chiffres connus à ce jour (la plupart des recettes vont jusqu'à septembre ou octobre).</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th><th>Recettes</th><th>Charges</th><th>Avant amort.</th><th>Amortissements</th><th>Après amort.</th></tr></thead>
       <tbody>${lignes}<tr class="tot"><td class="doc">Total</td><td>${eur(t.recettes)}</td><td>${eur(t.charges)}</td><td>${eur(t.avantAmort)}</td><td>${eur(t.amort)}</td><td>${eur(t.avantAmort - t.amort)}</td></tr></tbody></table></div></section>
+      ${blocParMois(c)}
       <section class="bloc"><h2>Calcul du résultat imposable</h2><p class="sous">Tous les biens forment une seule activité LMNP. L'amortissement ne peut pas créer de déficit : le surplus est reporté.</p>
       <table class="calcul"><tbody><tr><td>Résultat avant amortissements</td><td>${eur(t.avantAmort)}</td></tr>${etapes}
       <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr></tbody></table>
