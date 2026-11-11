@@ -81,3 +81,6 @@ input:focus, textarea:focus, .btn:focus-visible, a:focus-visible { outline: 3px 
   body { font-size: 16px; }
   .contenu { padding-top: 28px; }
 }
+.barre h1 { flex: 1; }
+.btn.petit { min-height: 36px; padding: .3rem .7rem; font-size: .85rem; font-weight: 500; }
+input[type=email] { width: 100%; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: .7rem .8rem; }

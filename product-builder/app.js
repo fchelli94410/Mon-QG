@@ -31,7 +31,7 @@ function etatEtape(m, code) {
 async function ecranAccueil() {
   const missions = await db.listerMissions();
   $app.innerHTML = `
-    <header class="barre"><h1>Missions clients</h1></header>
+    <header class="barre"><h1>Missions clients</h1><button class="btn petit" id="sortir">Se déconnecter</button></header>
     <main class="contenu">
       <button class="btn principal plein" id="nouvelle">+ Nouvelle mission</button>
       <form id="form" class="carte cache" autocomplete="off">
@@ -50,6 +50,7 @@ async function ecranAccueil() {
           </a></li>`).join('')}
       </ul>
     </main>`;
+  document.getElementById('sortir').onclick = async () => { await db.deconnecter(); aller('#/'); route(); };
   const form = document.getElementById('form');
   document.getElementById('nouvelle').onclick = () => { form.classList.remove('cache'); form.client.focus(); };
   document.getElementById('annuler').onclick = () => form.classList.add('cache');
@@ -226,7 +227,39 @@ function introuvable() {
 }
 
 // ---------- Routeur ----------
+// ---------- Connexion ----------
+function ecranConnexion() {
+  $app.innerHTML = `
+    <header class="barre"><h1>Product Builder</h1></header>
+    <main class="contenu">
+      <form id="fc" class="carte" autocomplete="on">
+        <p class="question">Connexion</p>
+        <label>Ton adresse mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="toi@exemple.fr"></label>
+        <button class="btn principal plein">Recevoir le lien de connexion</button>
+        <p class="aide">Tu reçois un mail : clique le lien qu\u2019il contient, l\u2019appli s\u2019ouvre connectée.</p>
+      </form>
+    </main>`;
+  const f = document.getElementById('fc');
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = f.querySelector('button');
+    btn.disabled = true; btn.textContent = 'Envoi…';
+    try {
+      await db.envoyerLien(f.email.value);
+      f.innerHTML = '<p class="bandeau ok">Mail envoyé. Ouvre-le et clique le lien « Log In ».</p><p class="aide">Pas reçu ? Regarde dans les indésirables, puis réessaie dans quelques minutes.</p>';
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Recevoir le lien de connexion';
+      f.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(err.message)}</p>`);
+    }
+  };
+}
+
 async function route() {
+  if (/access_token=|error_description=/.test(location.hash)) {
+    $app.innerHTML = '<main class="contenu"><p class="vide">Connexion…</p></main>';
+    return; // la base finit la connexion puis relance route()
+  }
+  if (!(await db.utilisateur())) return ecranConnexion();
   const [chemin, requete] = location.hash.replace(/^#/, '').split('?');
   const p = chemin.split('/').filter(Boolean);
   const qp = new URLSearchParams(requete || '');
@@ -241,4 +274,7 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
-route();
+db.surChangementConnexion((u) => {
+  if (u && /access_token=/.test(location.hash)) history.replaceState(null, '', location.pathname + '#/');
+  route();
+});
