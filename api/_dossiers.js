@@ -148,6 +148,9 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
     'Reporté au': { date: { start: prochainPoint({ aujourdhui, echeance, attente, relances, long: !!champs.long }) } }
   };
   props['État projet'] = { select: { name: champs.etat || (attente ? 'En attente' : 'En cours') } };
+  // 12/11 : simple ajout (références ou note) -> le prochain point du Coach ne bouge pas
+  const change = neuf || ['contact', 'echeance', 'long', 'clos'].some((k) => champs[k] !== undefined);
+  if (!change) { delete props['Reporté au']; delete props['Envoyé le']; delete props.Date; }
   if (champs.clos) props['Archivé'] = { checkbox: true };
   return props;
 }

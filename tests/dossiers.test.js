@@ -103,3 +103,9 @@ test('sommaire : une ligne courte ; fiche vide ou sans question signalée', () =
   assert.match(ligneSommaire(D({ question: '' }), A), /à définir/);
   assert.ok(ligneSommaire(D(), A).length <= 260);
 });
+
+test('simple ajout (note ou références) : le prochain point ne bouge pas', () => {
+  const p = propsMiseAJour(D(), { note: 'info' }, A);
+  assert.equal(p['Reporté au'], undefined);
+  assert.equal(p.Date, undefined);
+});
