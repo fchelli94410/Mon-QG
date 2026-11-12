@@ -115,10 +115,13 @@ function trouverDossier(tous, a) {
   if (a.id) { const c = String(a.id).replace(/-/g, ''); const d = tous.find((x) => x.id.replace(/-/g, '') === c); if (d) return d; }
   const mots = norm(a.recherche || a.titre || '').split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   if (!mots.length) return [];
-  const scores = tous.map((d) => [d, mots.filter((w) => norm(d.titre).includes(w)).length]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
+  // 12/11 : un mot du titre compte double, un mot trouvé dans la fiche (état, attente, étape, historique) ou le contact compte simple
+  // (ex. « Orange » n'est que dans la fiche « Suffren 27 »)
+  const texte = (d) => norm([d.fiche.ou, d.fiche.attend, d.fiche.etape, ...(d.fiche.histo || []), d.contact, d.question].join(' '));
+  const scores = tous.map((d) => [d, mots.reduce((n, w) => n + (norm(d.titre).includes(w) ? 2 : texte(d).includes(w) ? 1 : 0), 0)]).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
   if (!scores.length) return [];
   const top = scores.filter(([, n]) => n === scores[0][1]).map(([d]) => d);
-  return top.length === 1 && (scores[0][1] === mots.length || scores[0][1] >= 2) ? top[0] : top;
+  return top.length === 1 ? top[0] : top;
 }
 // 05/11 : « traité » = drapeau terminé sur le mail dans Outlook (+ ligne À valider du Journal). Utilisé par mail_traite
 // et par les outils qui transforment un mail en tâche, relance ou réponse : le mail sort de l'accueil dans la même action.
@@ -666,7 +669,8 @@ export const TOOLS = [
       if (a.nouveau) {
         if (!String(a.titre || '').trim()) return { erreur: 'titre manquant' };
         const proche = trouverDossier(tous, { recherche: a.titre });
-        if (!Array.isArray(proche)) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
+        const motsT = norm(a.titre).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+        if (!Array.isArray(proche) && motsT.filter((w) => norm(proche.titre).includes(w)).length >= 2) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
         const { dataSource } = config();
         const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: dataSource }, properties: toProperties({ title: a.titre, type: 'Projet', projState: 'En cours', ...(a.domaine ? { domain: a.domaine } : {}) }) }));
         d = versDossier(page);
