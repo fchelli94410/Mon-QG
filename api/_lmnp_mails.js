@@ -105,8 +105,10 @@ export async function rangerMailsLMNP(at, mails, etat) {
           await envoyerOneDrive(at, dest.dossier, nom, buf);
           (dest.bien ? ranges : aClasser).push(nom);
         } else {
-          const nom = nomRecu(m, pj);
-          await envoyerOneDrive(at, `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
+          // 12/11 : frais connus (ex. reçus Navigo = frais FCI, comme les années précédentes) -> dossier des frais du mois
+          const fr = fraisConnu(m);
+          const nom = fr ? nomFrais(m, pj, fr) : nomRecu(m, pj);
+          await envoyerOneDrive(at, fr ? dossierFrais(m, fr) : `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
           autres.push(nom);
         }
       }
@@ -118,6 +120,20 @@ export async function rangerMailsLMNP(at, mails, etat) {
   }
   etat.lmnpFaits = [...faits].slice(-400);
   return { ranges, aClasser, autres, echecs };
+}
+
+// Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).
+export const FRAIS = [
+  { de: /iledefrance-mobilites\.fr|@ratp\.fr/i, societe: 'FCI', libelle: 'Navigo', dossier: '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais' }
+];
+export const fraisConnu = (m) => FRAIS.find((f) => f.de.test(adresse(m))) || null;
+export function dossierFrais(m, f) {
+  const j = jourParis(m.receivedDateTime);
+  return `${f.dossier}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}`;
+}
+export function nomFrais(m, pj, f) {
+  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+  return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
 }
 
 // Nom d'une pièce jointe hors LMNP : « AAAA-MM-JJ - Expéditeur - Sujet (nom d'origine).ext »
