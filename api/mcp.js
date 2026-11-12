@@ -110,6 +110,26 @@ async function contexteRdv(atCal, evs) {
   return out;
 }
 
+// Références d'un sujet (n° client, contrats, téléphones…) : rangées dans le CORPS de la fiche Notion, sans limite de taille
+async function referencesDe(id) {
+  const out = [];
+  let cursor, n = 0;
+  do {
+    const r = await notion(`blocks/${id}/children?page_size=100${cursor ? '&start_cursor=' + cursor : ''}`);
+    for (const b of r.results || []) { const v = b[b.type] || {}; const t = (v.rich_text || []).map((x) => x.plain_text || '').join('').trim(); if (t) out.push(t); }
+    cursor = r.has_more ? r.next_cursor : null;
+  } while (cursor && ++n < 3);
+  return out.join('\n').slice(0, 4000);
+}
+async function ajouterReferences(id, texte) {
+  const lignes = String(texte).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 60);
+  const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date());
+  await notion(`blocks/${id}/children`, 'PATCH', { children: [
+    { object: 'block', type: 'heading_3', heading_3: { rich_text: [{ type: 'text', text: { content: 'Références (' + jour + ')' } }] } },
+    ...lignes.map((l) => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ type: 'text', text: { content: l.slice(0, 1900) } }] } }))
+  ] });
+}
+
 // Sujet par id ou par mots du titre : un seul -> la fiche ; plusieurs ou aucun -> la liste (vide si aucun)
 function trouverDossier(tous, a) {
   if (a.id) { const c = String(a.id).replace(/-/g, ''); const d = tous.find((x) => x.id.replace(/-/g, '') === c); if (d) return d; }
@@ -634,7 +654,7 @@ export const TOOLS = [
   {
     name: 'mon_dossier',
     title: 'Un sujet en détail',
-    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
+    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre du sujet.' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -647,9 +667,9 @@ export const TOOLS = [
         if (clos.length) return { plusieurs_clos: clos.map((x) => ({ id: x.id, titre: x.titre })) };
       }
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
-      const items = await allItems();
+      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
-      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
     }
   },
   {
@@ -660,7 +680,8 @@ export const TOOLS = [
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
       ou: { type: 'string' }, attend: { type: 'string' }, etape: { type: 'string' }, question: { type: 'string', maxLength: 120 },
-      contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' }
+      contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' },
+      references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
       const aujourdhui = jourP();
@@ -681,6 +702,7 @@ export const TOOLS = [
       const props = propsMiseAJour(d, a, aujourdhui);
       if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
       const page = await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: props }));
+      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
       const n = versDossier(page);
       return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, prochain_point: n.prochain, question_du_coach: n.question || null, lien: n.url };
     }
