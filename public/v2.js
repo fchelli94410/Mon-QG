@@ -922,7 +922,8 @@ function tournerFil() {
 
 function bandeCoach() {
   if (S.ecran === 'placard') return ''; // 05/11 : bulle d'infos dans l'accueil
-  const q = S.ecran === 'placard' && !coachRdv().length && S.home && S.home.coach && S.home.coach[0]; // un rendez-vous passe avant les questions du coach
+  const q0 = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
+  const q = q0 && (q0.dossier || !coachRdv().length) ? q0 : null; // 12/11 : les questions sur les sujets passent même avant un rendez-vous // un rendez-vous passe avant les questions du coach
   if (S.ecran === 'placard' && !q) {
     const f = filCoach(), x = f[FIL.i % f.length] || { t: '' };
     if (!x.t) return '';
