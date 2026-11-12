@@ -568,12 +568,18 @@ export const TOOLS = [
   {
     name: 'mon_dossier',
     title: 'Un sujet en détail',
-    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Lecture seule.",
+    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre du sujet.' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
       const tous = await dossiersOuverts();
-      const d = trouverDossier(tous, a);
+      let d = trouverDossier(tous, a);
+      // 12/11 : un sujet clos reste consultable (fiche archivée, jamais supprimée)
+      if (Array.isArray(d) && !d.length) {
+        const clos = trouverDossier(await dossiersOuverts({ archives: true }), a);
+        if (!Array.isArray(clos)) return { clos: true, id: clos.id, titre: clos.titre, ...clos.fiche, contact: clos.contact || null, lien: clos.url };
+        if (clos.length) return { plusieurs_clos: clos.map((x) => ({ id: x.id, titre: x.titre })) };
+      }
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
       const items = await allItems();
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));

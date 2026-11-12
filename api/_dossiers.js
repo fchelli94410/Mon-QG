@@ -87,14 +87,14 @@ export function versDossier(page) {
     archive: !!(p['Archivé'] && p['Archivé'].checkbox), edite: page.last_edited_time
   };
 }
-export async function dossiersOuverts() {
+export async function dossiersOuverts({ archives = false } = {}) {
   const { dataSource } = config();
   const out = [];
   let cursor, n = 0;
   do {
     const r = await withRetry(() => notion(`data_sources/${dataSource}/query`, 'POST', {
       page_size: 100,
-      filter: { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: false } }] },
+      filter: { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: archives } }] },
       ...(cursor ? { start_cursor: cursor } : {})
     }));
     for (const pg of r.results || []) if (!pg.in_trash) out.push(versDossier(pg));
