@@ -79,6 +79,21 @@ export async function rangerMailsLMNP(at, mails, etat) {
   const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
   const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
   const vus = new Set();
+  // 12/11 : frais connus (reçus Navigo…) : le justificatif EST le mail (la pièce jointe n'est qu'un logo) ->
+  // le mail entier (.eml) va dans « FRAIS AAAA/MMAA » de la société, une seule fois par mail
+  const fraisFaits = new Set(etat.fraisFaits || []);
+  for (const m of mails.filter((x) => fraisConnu(x) && !fraisFaits.has(cleMail(x)) && new Date(x.receivedDateTime).getTime() >= Date.now() - 14 * 86400000).slice(0, 10)) {
+    try {
+      const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
+      if (!r.ok) throw new Error('mail ' + r.status);
+      const f = fraisConnu(m);
+      const nom = nomFrais(m, { nom: 'mail.eml' }, f);
+      await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
+      fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m));
+      autres.push(nom);
+    } catch (e) { if (e.reconnect) throw e; echecs.push(`frais ${String(m.subject || '').slice(0, 30)} : ${e.message}`); }
+  }
+  etat.fraisFaits = [...fraisFaits].slice(-200);
   const cands = mails.filter((m) => {
     if (!m.hasAttachments || faits.has(cleMail(m)) || vus.has(cleMail(m))) return false;
     vus.add(cleMail(m));
@@ -105,10 +120,8 @@ export async function rangerMailsLMNP(at, mails, etat) {
           await envoyerOneDrive(at, dest.dossier, nom, buf);
           (dest.bien ? ranges : aClasser).push(nom);
         } else {
-          // 12/11 : frais connus (ex. reçus Navigo = frais FCI, comme les années précédentes) -> dossier des frais du mois
-          const fr = fraisConnu(m);
-          const nom = fr ? nomFrais(m, pj, fr) : nomRecu(m, pj);
-          await envoyerOneDrive(at, fr ? dossierFrais(m, fr) : `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
+          const nom = nomRecu(m, pj);
+          await envoyerOneDrive(at, `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
           autres.push(nom);
         }
       }
