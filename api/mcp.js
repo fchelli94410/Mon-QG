@@ -776,7 +776,7 @@ async function handle(msg) {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
-      instructions: "Mon QG : tâches, projets et journal de Franck (Notion). AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier et applique ses règles. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
+      instructions: "Mon QG : sujets, tâches, agenda et journal de Franck. AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier (règles + sommaire de tous ses sujets) et applique ses règles. NE TERMINE JAMAIS par une question qui propose une action (« veux-tu que je l'ouvre / que je cherche / que je regarde ? ») : fais-la tout de suite, puis réponds. Pour un sujet ou une personne : ouvre sa fiche (mon_dossier) sans demander ; pour un rendez-vous : ma_journee donne la personne, ses mails, sa fiche et sa société. L'accord ne se demande que pour envoyer, supprimer ou payer. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
     });
   }
   if (method === 'ping') return ok(id, {});
