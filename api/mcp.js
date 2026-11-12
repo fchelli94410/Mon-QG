@@ -61,7 +61,8 @@ async function contexteRdv(atCal, evs) {
   if (!atCal || !evs.length) return {};
   const atMail = await jetonServeur().catch(() => null);
   const dossiers = await dossiersOuverts().catch(() => []);
-  const g = async (at, path) => { const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + at } }); return r.ok ? r.json() : null; };
+  const errs = [];
+  const g = async (at, path) => { const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + at } }); if (!r.ok) errs.push(r.status + ' ' + path.split('?')[0].slice(0, 40)); return r.ok ? r.json() : null; };
   const out = {};
   await Promise.all(evs.map(async (e) => {
     const id = String(e.id || '').replace(/^ms_/, '');
@@ -90,6 +91,7 @@ async function contexteRdv(atCal, evs) {
     out[e.id] = { description: String(d.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 300) || null, personnes,
       consigne: "Pour dire « à quel sujet » : description, puis derniers mails, puis sujet lié ; si rien, ouvre le site de la société (ou cherche la personne sur Internet) et dis qui elle est et ce qu'elle fait, sans demander." };
   }));
+  if (errs.length && !Object.keys(out).length) out._erreur = errs.slice(0, 3).join(' | ');
   return out;
 }
 
@@ -244,8 +246,9 @@ export const TOOLS = [
           const duJour = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day);
           // 12/11 : chaque rendez-vous arrive avec son contexte (qui, derniers mails, fiche du sujet, site de la société),
           // pour qu'une discussion Claude normale réponde « à quel sujet » sans s'arrêter à l'agenda
-          const ctx = await contexteRdv(at, duJour.slice(0, 6)).catch(() => ({}));
+          const ctx = await contexteRdv(at, duJour.slice(0, 6)).catch((e) => ({ _erreur: e.message }));
           outlook = duJour.map((e) => ({ titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end, ...(ctx[e.id] ? { contexte: ctx[e.id] } : {}) }));
+          if (ctx._erreur) note = 'Contexte des rendez-vous indisponible (' + ctx._erreur + ')';
         }
         else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
       } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
