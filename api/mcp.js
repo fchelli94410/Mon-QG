@@ -223,7 +223,7 @@ export const TOOLS = [
         dossiersOuverts().catch(() => null)
       ]);
       return {
-        version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' (suivi des sujets)',
+        version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' = version en ligne, la plus récente (les numéros ne suivent pas l’ordre des dates)',
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
         decisions_recentes: (dec.results || []).map(line),
