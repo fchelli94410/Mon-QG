@@ -57,6 +57,19 @@ const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 // Contexte d'un rendez-vous Outlook : description, personnes externes, derniers mails échangés avec elles,
 // fiche de sujet liée, site web de leur société (domaine de l'adresse, hors messageries grand public).
 const PERSO_DOM = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|free|sfr|wanadoo|laposte|proton|protonmail)\./i;
+// Titre + description d'une page d'accueil (3 s max) : dit en une ligne ce que fait la société d'un contact
+async function presentationSite(url) {
+  try {
+    const r = await Promise.race([fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Mon QG)' } }), new Promise((_, k) => setTimeout(() => k(new Error('lent')), 3000))]);
+    if (!r.ok) return null;
+    const h = (await r.text()).slice(0, 60000);
+    const dec = (t) => String(t || '').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+    const titre = dec((h.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]);
+    const desc = dec((h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)/i) || h.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)/i) || [])[1]);
+    const t = [titre, desc].filter(Boolean).join(' : ').slice(0, 300);
+    return t || null;
+  } catch { return null; }
+}
 async function contexteRdv(atCal, evs) {
   if (!atCal || !evs.length) return {};
   const atMail = await jetonServeur().catch(() => null);
@@ -84,7 +97,9 @@ async function contexteRdv(atCal, evs) {
       }
       const nom = norm(p.name || '');
       const fiche = dossiers.find((f) => norm(f.contact).includes(adr) || (nom.length > 4 && norm(f.contact + ' ' + f.titre).includes(nom)));
-      personnes.push({ nom: p.name || adr, adresse: adr, ...(dom && !PERSO_DOM.test(dom) ? { site_societe: 'https://' + dom } : {}),
+      const site = dom && !PERSO_DOM.test(dom) ? 'https://' + dom : null;
+      const presentation = site ? await presentationSite(site) : null;
+      personnes.push({ nom: p.name || adr, adresse: adr, ...(site ? { site_societe: site } : {}), ...(presentation ? { presentation_societe: presentation } : {}),
         derniers_mails: mails, ...(fiche ? { sujet_lie: { id: fiche.id, titre: fiche.titre, ou: fiche.fiche.ou } } : {}) });
     }
     if (!personnes.length && !d.bodyPreview) return;
