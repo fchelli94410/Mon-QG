@@ -54,6 +54,45 @@ async function allItems() {
 
 
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+// Contexte d'un rendez-vous Outlook : description, personnes externes, derniers mails échangés avec elles,
+// fiche de sujet liée, site web de leur société (domaine de l'adresse, hors messageries grand public).
+const PERSO_DOM = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|free|sfr|wanadoo|laposte|proton|protonmail)\./i;
+async function contexteRdv(atCal, evs) {
+  if (!atCal || !evs.length) return {};
+  const atMail = await jetonServeur().catch(() => null);
+  const dossiers = await dossiersOuverts().catch(() => []);
+  const g = async (at, path) => { const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + at } }); return r.ok ? r.json() : null; };
+  const out = {};
+  await Promise.all(evs.map(async (e) => {
+    const id = String(e.id || '').replace(/^ms_/, '');
+    if (!id) return;
+    const d = await g(atCal, `/me/events/${encodeURIComponent(id)}?$select=organizer,attendees,bodyPreview,location`).catch(() => null);
+    if (!d) return;
+    const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !/altedis\.com$|chelli/i.test(x.address + ' ' + (x.name || '')));
+    const vus = new Set();
+    const personnes = [];
+    for (const p of gens) {
+      const adr = String(p.address).toLowerCase();
+      if (vus.has(adr)) continue; vus.add(adr);
+      const dom = adr.split('@')[1] || '';
+      let mails = [];
+      if (atMail) {
+        const m = await g(atMail, `/me/messages?$search=${encodeURIComponent('"participants:' + adr + '"')}&$top=5&$select=subject,receivedDateTime,from,bodyPreview`).catch(() => null);
+        mails = ((m && m.value) || []).filter((x) => !/^(Invitation|Accepté|Accepted|Updated invitation|Invitation mise à jour)/i.test(x.subject || ''))
+          .map((x) => ({ date: String(x.receivedDateTime || '').slice(0, 10), sujet: x.subject, extrait: String(x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 200) }));
+      }
+      const nom = norm(p.name || '');
+      const fiche = dossiers.find((f) => norm(f.contact).includes(adr) || (nom.length > 4 && norm(f.contact + ' ' + f.titre).includes(nom)));
+      personnes.push({ nom: p.name || adr, adresse: adr, ...(dom && !PERSO_DOM.test(dom) ? { site_societe: 'https://' + dom } : {}),
+        derniers_mails: mails, ...(fiche ? { sujet_lie: { id: fiche.id, titre: fiche.titre, ou: fiche.fiche.ou } } : {}) });
+    }
+    if (!personnes.length && !d.bodyPreview) return;
+    out[e.id] = { description: String(d.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 300) || null, personnes,
+      consigne: "Pour dire « à quel sujet » : description, puis derniers mails, puis sujet lié ; si rien, ouvre le site de la société (ou cherche la personne sur Internet) et dis qui elle est et ce qu'elle fait, sans demander." };
+  }));
+  return out;
+}
+
 // Sujet par id ou par mots du titre : un seul -> la fiche ; plusieurs ou aucun -> la liste (vide si aucun)
 function trouverDossier(tous, a) {
   if (a.id) { const c = String(a.id).replace(/-/g, ''); const d = tous.find((x) => x.id.replace(/-/g, '') === c); if (d) return d; }
@@ -178,7 +217,7 @@ export const TOOLS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
+    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du sujet liée, site de leur société. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -201,8 +240,13 @@ export const TOOLS = [
         const debut = new Date(day + 'T00:00:00Z'); debut.setUTCHours(debut.getUTCHours() - 14);
         const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
         const r = at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' };
-        if (r.events) outlook = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day)
-          .map((e) => ({ titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end }));
+        if (r.events) {
+          const duJour = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day);
+          // 12/11 : chaque rendez-vous arrive avec son contexte (qui, derniers mails, fiche du sujet, site de la société),
+          // pour qu'une discussion Claude normale réponde « à quel sujet » sans s'arrêter à l'agenda
+          const ctx = await contexteRdv(at, duJour.slice(0, 6)).catch(() => ({}));
+          outlook = duJour.map((e) => ({ titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end, ...(ctx[e.id] ? { contexte: ctx[e.id] } : {}) }));
+        }
         else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
       } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
       return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), ...(note ? { note } : {}) };
