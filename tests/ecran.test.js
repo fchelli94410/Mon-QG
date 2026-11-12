@@ -439,3 +439,17 @@ test('29. Outlook refuse le drapeau : le mail revient dans « À lire », rien d
     assert.equal(Q.photo().mails.length, 0);
   });
 });
+
+// 12/11 : dîner avec Franck Eyrauld raté — le rendez-vous n'était pas dans les priorités, et « Peut attendre » en retard passait devant
+test('rendez-vous du jour pas encore passé = priorité n°1 ; « Peut attendre » en retard ne passe plus devant « Tout de suite »', async () => {
+  const dans2h = new Date(Date.now() + 2 * 3600000);
+  if (Q.auj() !== dans2h.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) return; // près de minuit : rien à vérifier
+  const hier = (() => { const d = new Date(ajd + 'T12:00:00'); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10); })();
+  ajouterItem(M(), { title: 'Double clé de voiture', date: hier, case: 4 });
+  ajouterItem(M(), { title: 'Préparer 10 questions', date: ajd, case: 1 });
+  ajouterItem(M(), { title: 'Dîner avec Franck', type: 'Agenda', date: dans2h.toISOString() });
+  await Q.charger();
+  const l = cartes();
+  assert.equal(l[0], 'Dîner avec Franck');
+  assert.ok(l.indexOf('Préparer 10 questions') < l.indexOf('Double clé de voiture'));
+});

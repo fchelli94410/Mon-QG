@@ -124,7 +124,13 @@ async function charger(quoi = { items: true, home: true }) {
   const ni = quoi.items ? ++tourItems : 0, nh = quoi.home ? ++tourHome : 0;
   try {
     const [d, h] = await Promise.all([quoi.items ? api('/api/items') : null, quoi.home ? api('/api/home').catch(() => null) : null]);
-    if (d && ni === tourItems) { S.items = d.items || []; S.outlook = d.outlook || 'off'; }
+    if (d && ni === tourItems) {
+      S.items = d.items || []; S.outlook = d.outlook || 'off';
+      // 12/11 (dîner Franck Eyrauld raté) : si Outlook ne répond pas, on garde les rendez-vous de la dernière lecture réussie
+      // au lieu de les faire disparaître de l'écran
+      if (S.outlook === 'ok') { try { localStorage.setItem('qg2_outlook', JSON.stringify(S.items.filter((x) => x.source === 'outlook'))); } catch { /* plein */ } }
+      else { const vieux = lireLoc('qg2_outlook', []); if (Array.isArray(vieux)) S.items = [...S.items, ...vieux.filter((x) => x && x.date && !S.items.some((y) => y.id === x.id)).map((x) => ({ ...x, cache: true }))]; }
+    }
     if (h && nh === tourHome) S.home = h.home || null;
     JV.appliquer(S, auj()); // ce qui vient d'être fait reste fait, même si Notion n'a pas encore suivi
     S.erreur = null;
@@ -799,7 +805,7 @@ function mailDrapeau(m) {
 function enregistrer(c, sens) {
   const demain = plusJours(auj(), 1);
   if (sens === 'tard' && c.genre !== 'maintenant' && pauseUneHeure(c.cle)) { setTimeout(() => retires.delete(c.cle), 1000); return; }
-  if (c.genre === 'prep' || (c.genre === 'bientot' && sens !== 'fait')) {
+  if (c.genre === 'prep' || c.genre === 'rdv' || (c.genre === 'bientot' && sens !== 'fait')) {
     if (sens === 'tard') { const r = reportes(); r[c.cle] = demain; ecrireLoc('qg2_reporte', r); }
     else { const v = lireLoc('qg2_prep', {}); for (const k of Object.keys(v)) if (v[k] < plusJours(auj(), -3)) delete v[k]; v[c.cle] = auj(); ecrireLoc('qg2_prep', v); }
     setTimeout(() => retires.delete(c.cle), 8000);
@@ -1010,8 +1016,10 @@ function mailsConnus() {
 function poids(c) {
   const s = c.src || {};
   switch (c.genre) {
-    case 'retard': return 96 + Math.min(4, joursDepuis(jourDe(s) || auj()));
-    case 'traine': return 92;
+    case 'rdv': return 100; // 12/11 : un rendez-vous d'aujourd'hui pas encore passé passe avant tout
+    // 12/11 : une tâche « Vite fait » ou « Peut attendre » en retard ne passe plus devant une tâche « Tout de suite » du jour
+    case 'retard': return (s.case === 4 ? 40 : s.case === 3 ? 55 : 96) + Math.min(4, joursDepuis(jourDe(s) || auj()));
+    case 'traine': return s.case === 4 ? 38 : s.case === 3 ? 54 : 92;
     case 'jour': return s.case === 1 ? 86 : s.case === 2 ? 60 : s.case === 3 ? 52 : s.case === 4 ? 30 : 56;
     case 'mailo': return (s.drapeau ? 80 : 58) + Math.min(6, s.recu ? joursDepuis(s.recu) : 0);
     case 'prep': return 76;
@@ -1036,6 +1044,19 @@ function cartesPrep() {
       };
     }).filter((c) => !v[c.cle] && !retires.has(c.cle) && !r[c.cle]);
 }
+// 12/11 (dîner Franck Eyrauld raté) : chaque rendez-vous d'aujourd'hui pas encore fini est la priorité n°1, jusqu'à son heure
+function cartesRdv() {
+  const now = Date.now(), r = reportes(), v = lireLoc('qg2_prep', {});
+  return aHeureFixe().filter((x) => x.type === 'Agenda' || x.source === 'outlook').filter((x) => {
+    const d = new Date(x.date.start).getTime(); const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000; return fin > now;
+  }).map((x) => {
+    const h = fmtHeure(heureDe(x)).trim(), soir = heureDe(x) >= '18:00';
+    const dos = x.parent ? S.items.find((y) => y.id === x.parent) : null;
+    return { cle: 'v:' + x.id, genre: 'rdv', src: x, etiquette: (soir ? 'Ce soir' : 'Aujourd’hui') + (h ? ' · ' + h : ''), coul: '#B42318',
+      titre: x.title, pourquoi: 'Rendez-vous aujourd’hui' + (h ? ' à ' + h : '') + (dos ? ' · dossier ' + dos.title : '') + (x.cache ? ' (Outlook ne répond pas : dernière lecture)' : '') + '.',
+      ouvrir: dos ? (dos.url || notionUrl(dos.id)) : (x.url || (x.source === 'outlook' ? 'https://outlook.office.com/calendar/view/day' : notionUrl(x.id))) };
+  }).filter((c) => !v[c.cle] && !retires.has(c.cle) && !r[c.cle]);
+}
 // Échéance demain : une tâche urgente ou « avant le… » prévue demain remonte dès aujourd'hui
 function cartesBientot() {
   const dm = plusJours(auj(), 1), r = reportes();
@@ -1044,7 +1065,7 @@ function cartesBientot() {
     .filter((c) => !retires.has(c.cle) && !r[c.cle] && !enPause(c.cle));
 }
 function priorites() {
-  const l = [...placard(), ...cartesPrep(), ...cartesBientot()].sort((a, b) => poids(b) - poids(a));
+  const l = [...cartesRdv(), ...placard(), ...cartesPrep(), ...cartesBientot()].sort((a, b) => poids(b) - poids(a));
   const f = focusCle(), i = f ? l.findIndex((c) => memeCarte(c, f)) : -1;
   if (i > 0) l.unshift(l.splice(i, 1)[0]); // la carte partie vers Outlook ou Claude revient en tête
   return l;
@@ -1053,6 +1074,7 @@ const trouverCarte = (cle) => [...cartesMaintenant(), ...priorites()].find((c) =
 // Boutons (décision du 05/11) : carte mail = Mail + Claude ; toute autre carte = Claude ; le reste se fait en glissant
 function lienClaudeCarte(c) {
   const s = c.src || {}, retour = `\n↩ ${lienRetour(c.cle)}`;
+  if (c.genre === 'rdv') return lienClaudeQ(`Rendez-vous aujourd'hui${heureDe(s) ? ' à' + fmtHeure(heureDe(s)) : ''} : « ${s.title} ». Donne-moi en 5 points max : avec qui, où, ce que je veux obtenir, ce qu'il faut avoir préparé.` + retour);
   if (c.genre === 'prep') return lienClaudeQ(`Prépare mon rendez-vous de demain${heureDe(s) ? ' à' + fmtHeure(heureDe(s)) : ''} : « ${s.title} ».${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''} Regarde mes mails, Notion et le journal Mon QG, puis donne-moi en 5 points max : ce qui a été dit, ce que je veux obtenir, les points à ne pas oublier.` + retour);
   return lienClaudeQ(msgClaude(c.titre, c.cle));
 }
