@@ -819,6 +819,12 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
     'Résumé': { rich_text: [{ text: { content: rangesIA.map((x) => '• ' + String(x).slice(0, 120)).join('\n').slice(0, 1900) } }] }
   } })).catch((e) => console.warn('journal IA nuit', e.message));
+  // 14/11 : chaque pièce jointe enregistrée est notée au Journal avec son dossier exact (Claude retrouve un fichier sans chercher)
+  if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: `Pièces jointes enregistrées : ${lmnp.chemins.length} fichier${lmnp.chemins.length > 1 ? 's' : ''}` } }] },
+    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
+    'Résumé': { rich_text: [{ text: { content: lmnp.chemins.map((c) => '• OneDrive/' + c).join('\n').slice(0, 1990) } }] }
+  } })).catch((e) => console.warn('journal pièces jointes', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, !ranger ? (ranges ? `traités rangés : ${ranges}` : 'aucun mail traité à ranger') : ranges ? `nuit, rangés : ${ranges}` : 'nuit : rien à ranger', ranger ? `${gardes} à traiter gardés dans la boîte${vieux ? ` (dont ${vieux} de plus de 3 jours)` : ''}` : '',
     rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',

@@ -1,7 +1,7 @@
 // Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { destination, nomFichier } from '../api/_lmnp_mails.js';
+import { destination, nomFichier, factureConnue, nomFacture } from '../api/_lmnp_mails.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
@@ -198,5 +198,15 @@ for (const b of ch.biens) assert.equal(b.parMois.reduce((s, v) => s + v, 0) + b.
 assert.deepEqual(repartirParMois('2026-03-12', 'Virement', 5000).mois, [{ mois: 3, montant: 5000 }]);
 assert.equal(repartirParMois('2026-10', 'Versements 2026', 5000).mois.length, 0);
 assert.equal(repartirParMois('2026-05', 'Loyers (3 x 100)', 29900).mois.length, 0); // total faux : pas réparti
+
+// Factures Fideliance (14/11) : rangées directement chez la bonne société
+const fid = (sujet) => ({ subject: sujet, from: { emailAddress: { address: 'contact-serris@crowe-fideliance.fr', name: 'Contact-serris' } }, receivedDateTime: '2026-11-13T14:58:52Z' });
+const fFCI = factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406342 à la date du 13/11/2026 pour FCI'));
+assert.equal(fFCI.dossier, '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026/1126');
+assert.equal(nomFacture(fid('x'), fFCI, { nom: 'FCI Facture N° 00406342 13_11_2026.pdf' }), '2026-11-13 - Facture Fideliance 00406342 - FCI.pdf');
+assert.equal(factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406301 à la date du 13/11/2026 pour CHELSY INVEST')).dossier, '02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais');
+assert.equal(factureConnue(fid('FIDELIANCE SERRIS - Facture n°00406300 à la date du 13/11/2026 pour CHELLI')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Commun');
+assert.equal(factureConnue(fid('RE: LMNP 2025 – vérification loyers')), null); // pas une facture : pas touché
+assert.equal(factureConnue({ ...fid('Facture n°123456 pour FCI'), from: { emailAddress: { address: 'x@autre.fr' } } }), null);
 
 console.log('OK : règles LMNP');

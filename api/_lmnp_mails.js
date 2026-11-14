@@ -75,7 +75,7 @@ export function nomFichier(m, dest, pj) {
 // etat : objet persistant du tri (garde la liste des mails déjà rangés)
 export async function rangerMailsLMNP(at, mails, etat) {
   const faits = new Set(etat.lmnpFaits || []);
-  const ranges = [], aClasser = [], autres = [], echecs = [];
+  const ranges = [], aClasser = [], autres = [], echecs = [], chemins = []; // chemins : « dossier/nom » de chaque fichier déposé (écrit au journal)
   const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
   const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
   const vus = new Set();
@@ -89,6 +89,7 @@ export async function rangerMailsLMNP(at, mails, etat) {
       const f = fraisConnu(m);
       const nom = nomFrais(m, { nom: 'mail.eml' }, f);
       await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
+      chemins.push(`${dossierFrais(m, f)}/${nom}`);
       fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m));
       autres.push(nom);
     } catch (e) { if (e.reconnect) throw e; echecs.push(`frais ${String(m.subject || '').slice(0, 30)} : ${e.message}`); }
@@ -108,7 +109,8 @@ export async function rangerMailsLMNP(at, mails, etat) {
       const toutes = await listerPJ(at, m.id);
       const pjsLmnp = toutes.filter(VRAI_DOC);
       const dest = destination(m, texte + ' ' + pjsLmnp.map((p) => p.nom).join(' '));
-      const pjs = dest ? pjsLmnp : toutes.filter(PJ_TOUT);
+      const fac = dest ? null : factureConnue(m, texte);
+      const pjs = dest || fac ? pjsLmnp : toutes.filter(PJ_TOUT);
       faits.add(cleMail(m));
       if (!pjs.length) continue;
       for (const pj of pjs) {
@@ -119,10 +121,18 @@ export async function rangerMailsLMNP(at, mails, etat) {
           const nom = nomFichier(m, dest, pj);
           await envoyerOneDrive(at, dest.dossier, nom, buf);
           (dest.bien ? ranges : aClasser).push(nom);
+          chemins.push(`${dest.dossier}/${nom}`);
+        } else if (fac) {
+          const nom = nomFacture(m, fac, pj);
+          await envoyerOneDrive(at, fac.dossier, nom, buf);
+          ranges.push(nom);
+          chemins.push(`${fac.dossier}/${nom}`);
         } else {
           const nom = nomRecu(m, pj);
-          await envoyerOneDrive(at, `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom, buf);
+          const dossier = `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
+          await envoyerOneDrive(at, dossier, nom, buf);
           autres.push(nom);
+          chemins.push(`${dossier}/${nom}`);
         }
       }
     } catch (e) {
@@ -132,7 +142,7 @@ export async function rangerMailsLMNP(at, mails, etat) {
     }
   }
   etat.lmnpFaits = [...faits].slice(-400);
-  return { ranges, aClasser, autres, echecs };
+  return { ranges, aClasser, autres, echecs, chemins };
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).
@@ -147,6 +157,34 @@ export function dossierFrais(m, f) {
 export function nomFrais(m, pj, f) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
   return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
+}
+
+// 14/11 : factures de fournisseurs connus rangées directement chez la bonne société (plus de passage par « Pièces jointes reçues »).
+// Fideliance : la société est dans le sujet (« Facture n°00406342 … pour FCI / CHELLI / CHELSY INVEST »).
+const FCI_FRAIS = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
+export const FACTURES = [
+  { de: /crowe-fideliance\.fr|fideliance/i, fournisseur: 'Fideliance', sujet: /facture\s*n[°o]?\s*(\d{5,})/i,
+    societes: [
+      { re: /pour\s+FCI\b/i, societe: 'FCI', dossier: (j) => `${FCI_FRAIS}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}` },
+      { re: /pour\s+CHELSY|\bCHELS\b/i, societe: 'Chelsy Invest', dossier: () => '02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais' },
+      { re: /pour\s+CHELLI\b/i, societe: 'LMNP', dossier: (j) => `${dossierAn(Number(j.slice(0, 4)))}/Commun` }
+    ] }
+];
+// { fournisseur, numero, societe, dossier } ou null
+export function factureConnue(m, texte = '') {
+  const f = FACTURES.find((x) => x.de.test(adresse(m)));
+  if (!f) return null;
+  const sujet = String(m.subject || '');
+  const n = f.sujet.exec(sujet);
+  if (!n) return null;
+  const s = f.societes.find((x) => x.re.test(sujet)) || f.societes.find((x) => x.re.test(texte));
+  if (!s) return null;
+  return { fournisseur: f.fournisseur, numero: n[1], societe: s.societe, dossier: s.dossier(jourParis(m.receivedDateTime)) };
+}
+// « AAAA-MM-JJ - Facture Fideliance 00406342 - FCI.pdf »
+export function nomFacture(m, fac, pj) {
+  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+  return `${jourParis(m.receivedDateTime)} - Facture ${fac.fournisseur} ${fac.numero} - ${fac.societe}${ext}`;
 }
 
 // Nom d'une pièce jointe hors LMNP : « AAAA-MM-JJ - Expéditeur - Sujet (nom d'origine).ext »
