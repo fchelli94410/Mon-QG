@@ -86,7 +86,7 @@ async function mailsEnCours() {
   const rf = fetch(G + '/me/mailFolders/inbox/messages?$top=100&$select=id,subject,from,receivedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,parentFolderId'
     + '&$filter=' + encodeURIComponent("flag/flagStatus eq 'flagged'"), { headers: h });
   const [ri, rs, ...exclus] = await Promise.all([
-    fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,lastModifiedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId'
+    fetch(G + '/me/messages?$top=150&$select=id,subject,from,receivedDateTime,lastModifiedDateTime,internetMessageId,webLink,flag,isRead,conversationId,bodyPreview,internetMessageHeaders,parentFolderId,categories'
       + '&$filter=' + encodeURIComponent(`receivedDateTime ge ${depuis}`) + '&$orderby=receivedDateTime desc', { headers: h }),
     fetch(G + '/me/mailFolders/sentitems/messages?$top=100&$select=conversationId,sentDateTime'
       + '&$filter=' + encodeURIComponent(`sentDateTime ge ${depuis}`) + '&$orderby=sentDateTime desc', { headers: h }),
@@ -115,6 +115,7 @@ async function mailsEnCours() {
   const brut = tous
     .filter((m) => !horsBoite.has(m.parentFolderId))
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
+    .filter((m) => !(m.categories || []).includes('Tâche Mon QG')) // 14/11 : mail devenu tâche, gardé dans la boîte mais déjà suivi par sa tâche
     // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
     // Traité = répondu dans la même conversation (filtre plus bas), ou drapeau « terminé » (glissé à droite, ou marqué par Claude)
     .filter((m) => !MOI_MAIL.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))

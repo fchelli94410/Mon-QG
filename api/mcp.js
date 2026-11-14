@@ -153,7 +153,11 @@ async function boiteOutlook(at) {
     .filter((m) => !/fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i.test(((m.from || {}).emailAddress || {}).address || '')) // jamais un mail de Franck
     .map((m) => ({ id: m.id, de: ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '', sujet: m.subject || '', recu: m.receivedDateTime }));
 }
-export async function marquerTraite(cle) {
+// 14/11 (décision de Franck) : un mail qui devient une TÂCHE pas encore faite reste dans la boîte de réception
+// (drapeau « à suivre » + catégorie « Tâche Mon QG », jamais rangé la nuit, pas compté deux fois dans Mails).
+// Il passe « terminé » seulement quand la tâche est cochée. Cas d'origine : avenant AG2R du 12/11 parti dans « Perso » sans être vu.
+export const CAT_TACHE = 'Tâche Mon QG';
+export async function marquerTraite(cle, { garder = false } = {}) {
   const ds = journalDs();
   const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
   const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
@@ -171,12 +175,13 @@ export async function marquerTraite(cle) {
   const fait = { ok: true };
   if (cible.length) {
     await withRetry(() => notion('pages/' + cible[0].id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); fait.journal = cible[0];
-    if (!cibleO.length) await drapeauTermine(cible[0].id, at).catch(() => {}); // domino : le mail perd aussi son drapeau
+    if (!cibleO.length && !garder) await drapeauTermine(cible[0].id, at).catch(() => {}); // domino : le mail perd aussi son drapeau
   }
   if (cibleO.length) {
-    const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify({ flag: { flagStatus: 'complete' }, isRead: true }) });
+    const corps = garder ? { flag: { flagStatus: 'flagged' }, categories: [CAT_TACHE] } : { flag: { flagStatus: 'complete' }, isRead: true };
+    const r = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(cibleO[0].id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'IdType="ImmutableId"' }, body: JSON.stringify(corps) });
     if (r.ok && !cible.length) await lignesDesMails([cibleO[0].id]).catch(() => {}); // domino : sa ligne du Journal passe « Traité »
-    fait.outlook = r.ok ? { ...cibleO[0], traite: true } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
+    fait.outlook = r.ok ? { ...cibleO[0], ...(garder ? { garde_dans_la_boite: true } : { traite: true }) } : { ...cibleO[0], erreur: 'Outlook ' + r.status };
     if (!r.ok) fait.ok = false;
   }
   return fait;
@@ -195,8 +200,8 @@ async function decalerEcheance(cle, jour) {
   return { ok: true, id: l[0].id, dossier: l[0].dossier, prochaine_relance: j };
 }
 const avecEcheance = async (a, jour, res) => { if (!a.echeance) return res; let e; try { e = await decalerEcheance(a.echeance, jour); } catch (er) { e = { ok: false, erreur: er.message }; } return { ...res, echeance: e }; };
-const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et du sujet (ou id du mail). Le mail est alors marqué traité dans la même action et sort de l'accueil." };
-const avecMail = async (a, res) => { if (!a.mail) return res; let t; try { t = await marquerTraite(a.mail); } catch (e) { t = { ok: false, erreur: e.message }; } return { ...res, mail_traite: t }; };
+const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et du sujet (ou id du mail). Pour une tâche pas encore faite, le mail RESTE dans la boîte de réception (drapeau à suivre) jusqu'à ce que la tâche soit cochée ; sinon il est marqué traité dans la même action." };
+const avecMail = async (a, res, opts = {}) => { if (!a.mail) return res; let t; try { t = await marquerTraite(a.mail, opts); } catch (e) { t = { ok: false, erreur: e.message }; } return { ...res, mail_traite: t }; };
 
 // « 2026-11-03T14:00 » (heure de Paris) -> date Notion avec le bon décalage horaire.
 export function parisDate(s) {
@@ -402,7 +407,7 @@ export const TOOLS = [
       const it = toItem(created);
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
-        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }));
+        projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }), { garder: !it.archived });
     }
   },
   {
@@ -444,7 +449,7 @@ export const TOOLS = [
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
       const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
-      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }));
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
     }
   },
   {
