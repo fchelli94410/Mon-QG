@@ -15,3 +15,10 @@ let ko = 0;
 for (const [nom, mail, envoi, attendu] of cas) { const r = aTraiter(mail, envoi); if (r !== attendu) { ko++; console.log('ÉCHEC :', nom); } }
 console.log(ko ? `ÉCHEC : rangement de nuit (${ko})` : `OK : rangement de nuit (${cas.length} cas)`);
 if (ko) process.exit(1);
+// 14/11 : un mail devenu tâche (catégorie « Tâche Mon QG ») reste dans la boîte, même terminé, le jour comme la nuit
+{
+  const { resteDansBoite } = await import('../api/_tri.js');
+  const t = { receivedDateTime: '2026-11-12T13:21:19Z', isRead: true, flag: { flagStatus: 'complete' }, categories: ['Tâche Mon QG'], from: { emailAddress: { address: 'x@ag2rlamondiale.fr' } } };
+  if (resteDansBoite(t, { nuit: true }) !== true || resteDansBoite(t, { nuit: false }) !== true) { console.log('ÉCHEC : mail devenu tâche rangé'); process.exit(1); }
+  console.log('OK : mail devenu tâche gardé dans la boîte');
+}

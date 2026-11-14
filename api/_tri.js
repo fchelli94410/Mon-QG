@@ -58,6 +58,7 @@ const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsub
 // Un mail de la Boîte de réception reste-t-il dans la boîte ? (hors pubs et mails de connexion, traités avant)
 // 'jour' = passage de jour : on ne touche qu'aux mails terminés ; true = reste ; false = part se ranger
 export function resteDansBoite(m, { nuit, debut = Date.now(), envoi = {}, rienAFaire = new Set() }) {
+  if ((m.categories || []).includes('Tâche Mon QG')) return true; // 14/11 : mail devenu tâche pas encore faite, reste dans la boîte quoi qu'il arrive
   const fini = m.flag && m.flag.flagStatus === 'complete';
   if (!nuit) return fini ? false : 'jour';
   if (debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) return 'jour'; // arrivé il y a moins de 30 min
@@ -664,7 +665,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   L.etat.rt = j.rt;
   const regles = await chargerRegles(L.etat.rt);
 
-  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag,hasAttachments,internetMessageId' + (nuit ? ',internetMessageHeaders' : '') + '&$orderby=receivedDateTime desc&$top=' + (nuit ? 250 : 100);
+  const sel = '$select=id,subject,from,receivedDateTime,isRead,bodyPreview,conversationId,flag,hasAttachments,internetMessageId,categories' + (nuit ? ',internetMessageHeaders' : '') + '&$orderby=receivedDateTime desc&$top=' + (nuit ? 250 : 100);
   const inbox = (await gget(j.at, `/me/mailFolders/inbox/messages?${sel}`)).value || [];
   const moves = [];
   const parDossier = {};
