@@ -1174,10 +1174,31 @@ function ligneEcheance(x, i) {
   const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
   return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${EXT()}><b>${numero(i)}${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`;
 }
+// 16/11 23 h 55 (demande de Franck) : la ligne dit de quoi parle le mail (phrase de l'IA, sinon l'objet) ;
+// la toucher ouvre le mail EN ENTIER dans l'appli (marche même rangé, là où l'appli Mail ne le trouvait pas)
 function ligneInfo(m) {
-  return `<div class="mf-l"><a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.sujet, 70))}</span>${m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</a>
+  return `<div class="mf-l"><div class="ph-l ph-gl" role="button" tabindex="0" data-k="l" data-id="${esc(m.id)}" data-act="pl:lire:${esc(m.id)}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.resume || m.sujet, 110))}</span>${m.resume ? `<span class="det">${esc(court(m.sujet, 70))}</span>` : ''}${m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</div>
       <div class="mf-act"><button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`;
 }
+S.lus = S.lus || {};
+function ecranLire() {
+  const id = S.lireId, m = aLire().find((x) => x.id === id) || {};
+  if (!S.lus[id]) {
+    S.lus[id] = { etat: 'charge' };
+    api('/api/home?op=lirmail&id=' + encodeURIComponent(id)).then((d) => { S.lus[id] = { etat: 'ok', ...d }; if (S.ecran === 'lire') rendu(); })
+      .catch((e) => { S.lus[id] = { etat: 'non', err: e.message }; if (S.ecran === 'lire') rendu(); });
+  }
+  const l = S.lus[id];
+  const quand = l.recu ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(l.recu)) : '';
+  return `<div class="pl-ecran pl-ecrire"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${esc(court(l.de || m.de || 'Mail', 26))}</span></div>
+    <div class="v2-sujet" style="margin-top:14px"><b>${esc(l.sujet || m.sujet || '')}</b>${quand ? '<br>' + esc(quand) : ''}${l.pj ? ' · 📎 pièce jointe' : ''}</div>
+    ${m.fait ? `<p class="ec-note" style="color:#1E6B3A">✓ ${esc(m.fait)}</p>` : ''}
+    <div class="v2-mail">${l.etat === 'charge' ? 'Je charge le mail…' : l.etat === 'non' ? 'Je n’ai pas pu lire ce mail ici. Ouvre-le dans Outlook.' : esc(l.texte || '(mail vide)')}</div>
+    <div class="pl-pousse"></div>
+    ${l.lien ? `<a class="pl-btn blanc" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    ${m.id ? `<button class="pl-btn vert" data-act="pl:effacer:${esc(m.id)}">Vu ✓ (effacer)</button>` : ''}</div>`;
+}
+
 // Un bloc de l'accueil : titre + nombre, les premières lignes, puis « Tout voir » si la liste est plus longue
 function blocAccueil(titre, n, lignes, max, voir, vide) {
   return `<section class="ac-bloc"><div class="ph-sep"><span>${titre}${n ? ' · ' + n : ''}</span></div>${lignes.length ? `<div class="ph-liste">${lignes.slice(0, max).join('')}</div>${lignes.length > max ? `<button class="ac-voir" data-act="pl:photo:${voir}">Tout voir (${lignes.length})</button>` : ''}` : `<p class="ph-vide">${vide}</p>`}</section>`;
@@ -2382,7 +2403,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, cartedate: ecranCarteDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, lire: ecranLire, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, cartedate: ecranCarteDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length && !S.charge) S.ecran = 'vide'; // 05/11 : pas « placard vide » avant d'avoir lu les données
   let h;
@@ -2415,7 +2436,8 @@ app.addEventListener('click', (e) => {
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
     else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
     else if (arg && arg.startsWith('traite:')) { const id = arg.slice(7); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailFini(m); toast('Traité.'); } }
-    else if (arg && arg.startsWith('effacer:')) { const id = arg.slice(8); const m = aLire().find((x) => x.id === id); if (m) { mailVu(m); toast('Effacé.'); } }
+    else if (arg && arg.startsWith('effacer:')) { const id = arg.slice(8); const m = aLire().find((x) => x.id === id); if (m) { mailVu(m); toast('Effacé.'); } if (S.ecran === 'lire') { S.ecran = 'placard'; window.scrollTo(0, 0); } }
+    else if (arg && arg.startsWith('lire:')) { S.lireId = arg.slice(5); S.ecran = 'lire'; window.scrollTo(0, 0); }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'badge') {
       Notification.requestPermission().then((r) => { if (r !== 'granted') ecrireLoc('qg2_badge_non', true); else { dernierBadge = -1; toast('Le chiffre s’affiche sur l’icône.'); } rendu(); }).catch(() => {});

@@ -80,6 +80,11 @@ await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 const nInfos = await pg.evaluate("(document.querySelector('.bulle .fil') || {}).textContent || ''");
 await pg.click('.bulle .vu'); await pg.waitForTimeout(300);
 await verifier('bulle (info suivante)', `((document.querySelector('.bulle .fil') || {}).textContent || '') !== ${JSON.stringify(nInfos)} || !!document.querySelector('.bulle.mini')`);
+// 16/11 23 h 55 : toucher une info du journal ouvre le mail en entier dans l'appli ; « Vu ✓ (effacer) » l'efface et revient à l'accueil
+await clic('pl:lire:l1');
+await verifier('journal des mails : lecture du mail dans l’appli', "document.body.textContent.includes('Résultats d’analyse') && !!document.querySelector('[data-act=\"pl:effacer:l1\"]')");
+await pg.screenshot({ path: 'tests/capture-lire.png' });
+await clic('pl:home');
 // effacer une info du journal des mails
 await clic('pl:effacer:l1');
 await verifier('journal des mails : Vu efface la ligne', "!document.querySelector('.ph-gl[data-k=\"l\"]')");

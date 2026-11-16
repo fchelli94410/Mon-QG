@@ -31,9 +31,9 @@ async function resumer(de, sujet, texte) {
   }
   return '';
 }
-const sansBalises = (h) => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+export const sansBalises = (h) => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
 // coupe l'historique cité (« Le … a écrit », « De : … Envoyé : ») pour ne garder que le dernier message
-const dernierMessage = (t) => { const m = t.search(/\n(Le .{5,80} a écrit|De ?: .{3,120}\n?.{0,20}Envoy|From: .{3,120}\n?Sent|-----Original)/i); return (m > 80 ? t.slice(0, m) : t).trim(); };
+export const dernierMessage = (t) => { const m = t.search(/\n(Le .{5,80} a écrit|De ?: .{3,120}\n?.{0,20}Envoy|From: .{3,120}\n?Sent|-----Original)/i); return (m > 80 ? t.slice(0, m) : t).trim(); };
 async function lireMailRecu(rowId) {
   const pg = await notion('pages/' + rowId);
   const P = pg.properties || {};

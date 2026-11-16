@@ -6,6 +6,7 @@ import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
+import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
@@ -41,6 +42,7 @@ async function jetonTri0() {
 export function mailsALire(infos, avecDrapeau) {
   return infos.filter((m) => !avecDrapeau.has(m.id)).slice(0, 50)
     .map((m) => ({ id: m.id, de: m.de, adresse: m.adresse, sujet: m.sujet, recu: m.recu, msgid: m.msgid, lien: m.lien, apercu: String(m.apercu || '').slice(0, 160), lu: m.lu, rangeDans: m.rangeDans || '' }));
+
 }
 
 // Mails importants pour la bande du coach : encore dans la Réception, avec un vrai document joint (PDF, zip, Word…),
@@ -175,11 +177,9 @@ async function mailsEnCours() {
     .sort((a, b) => String(b.recu).localeCompare(String(a.recu)));
   const avecDrapeau = new Set(drapeaux.map((m) => m.id));
   // une ligne par mail avec drapeau (pas de regroupement : le chiffre = le nombre de drapeaux qu'il voit dans Outlook) ; phrase de l'IA si dispo
-  const { groupes: gd, suite } = await resumer(drapeaux.map((m) => ({ ...m, ids: [m.id], nb: 1, _l: [m] })), envoi, 8000 - (Date.now() - tDebut));
+  const { groupes: gd, suite } = await resumer(drapeaux.map((m) => ({ ...m, ids: [m.id], nb: 1, _l: [m] })), envoi, 6500 - (Date.now() - tDebut)); // 16/11 : 6,5 s au plus (les 2 résumés suivants tournent ensemble, 1,2 s) : l'accueil reste sous 9 s
   if (suite) waitUntil(suite);
   const aFaire = gd.map((g) => { const x = { ...g, afaire: true }; delete x.conv; x.apercu = String(x.apercu || '').slice(0, 160); return x; });
-  // infos du coach : mails sans drapeau que l'IA juge « rien à faire » (ne comptent jamais dans le chiffre)
-  const { groupes: gi } = await resumer(regrouper(brut.filter((m) => !avecDrapeau.has(m.id))), envoi, 1500).catch(() => ({ groupes: [] }));
   // 16/11 22 h 30 : « Infos mails » (voir mailsALire) ; hors chiffre ; effacer = vu, drapeau = monte dans les mails à traiter
   const adr = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
   const infos = tous
@@ -194,6 +194,16 @@ async function mailsEnCours() {
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), lu: !!m.isRead,
       rangeDans: m.parentFolderId && m.parentFolderId !== DOSSIERS_INBOX() ? ((DOSSIERS.noms || {})[m.parentFolderId] || 'un dossier') : '' }));
   const aLire = mailsALire(infos, avecDrapeau);
+  // 16/11 23 h 55 (demande de Franck : « conciergerie · Re: franck » ne dit rien) : une phrase de l'IA par info, « ce qui se passe »
+  // (même cache que les mails à traiter ; ce qui n'est pas prêt arrive à l'ouverture suivante)
+  // infos du coach (mails sans drapeau « rien à faire ») et phrases du journal, en même temps, 1,2 s au plus
+  const [{ groupes: gi }, { groupes: gl, suite: suiteL }] = await Promise.all([
+    resumer(regrouper(brut.filter((m) => !avecDrapeau.has(m.id))), envoi, 1200).catch(() => ({ groupes: [] })),
+    resumer(aLire.slice(0, 25).map((m) => ({ ...m, conv: m.id, ids: [m.id], nb: 1, _l: [m] })), envoi, 1200).catch(() => ({ groupes: [] }))
+  ]);
+  if (suiteL) waitUntil(suiteL);
+  const phrases = Object.fromEntries((gl || []).filter((g) => g.resume).map((g) => [g.id, String(g.resume).replace(/^[^:]{1,40}:\s*/, '')]));
+  for (const m of aLire) if (phrases[m.id]) m.resume = phrases[m.id];
   const dejaLa = new Set(aLire.map((m) => m.id));
   const info = gi.filter((g) => !g.afaire && !(g.ids || [g.id]).some((i) => dejaLa.has(i))).map((g) => { delete g.conv; g.apercu = String(g.apercu || '').slice(0, 160); return g; });
   return { aFaire, info, aLire, traitesAuj: convTraitees.size };
@@ -488,6 +498,21 @@ export default async function handler(req, res) {
       // sa ligne « Mail » au Journal (elle vient de passer « Traité ») : pas de doublon
       waitUntil(lignesDesMails(ids).then((faits) => (!faits.length && (c.sujet || c.de) ? noterMailTraite(c) : null)).catch((e) => console.warn('lignes mail', e.message)));
       return send(res, 200, { ok: true });
+    } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
+  }
+  // 16/11 23 h 55 : lire un mail en entier dans l'appli (journal des mails) : marche même si le mail est rangé. Lecture seule.
+  if (op === 'lirmail' && req.method === 'GET') {
+    const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '');
+    if (!/^[A-Za-z0-9_=+\/-]{20,300}$/.test(id)) return send(res, 400, { error: 'input' });
+    try {
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible.' });
+      const r = await graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=subject,from,receivedDateTime,body,webLink,internetMessageId,hasAttachments', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } }));
+      if (!r.ok) return send(res, r.status === 404 ? 404 : 502, { error: 'outlook', message: 'Outlook ' + r.status });
+      const m = await r.json();
+      const e = (m.from && m.from.emailAddress) || {};
+      return send(res, 200, { de: e.name || e.address || '', adresse: e.address || '', sujet: m.subject || '', recu: m.receivedDateTime || '', pj: !!m.hasAttachments,
+        texte: dernierMessage(sansBalises(m.body && m.body.content)).slice(0, 8000), lien: m.webLink || null, msgid: m.internetMessageId || null });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
   // 16/11 23 h : « Ouvrir le mail » d'une tâche venue d'un mail (colonne « Id Outlook ») : redirige vers le mail
