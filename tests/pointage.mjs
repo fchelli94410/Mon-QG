@@ -19,4 +19,7 @@ assert.equal(r[0].statut, 'justifié', 'mensualité EDF justifiée par la factur
 assert.equal(r[1].statut, 'justifié', 'mensualité eau justifiée par la facture ACCM');
 assert.equal(r[2].statut, 'à justifier', 'pas de facture EDF près de septembre');
 assert.equal(r[3].statut, 'à justifier', 'achat Bricorama : le montant doit toujours correspondre');
+// N26 met ses achats dans la catégorie « Frais professionnels » : ce ne sont pas des frais bancaires (erreur du 16/11, 66 achats Amazon écartés)
+const n26 = pointer([{ compte: 'N26', date: '2026-01-24', montant: 143.64, sens: 'debit', libelle: 'AMAZON PAYMENTS / Mastercard • Frais professionnels' }], [], {});
+assert.notEqual(n26[0].raison, 'frais bancaires (le relevé suffit)');
 console.log('pointage : OK');

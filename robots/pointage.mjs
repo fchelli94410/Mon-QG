@@ -95,7 +95,7 @@ const SANS_FACTURE = [
   [/pour: cabinet poulet/i, 'apport au gestionnaire (dans le relevé de gérance)'],
   [/pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat/i, 'échéance de prêt (tableau d\'amortissement)'],
   [/caae pr[êe]t|multi impact|caci non life|assurance de pret/i, 'assurance emprunteur (relevé + tableau)'],
-  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais|bunq bv \/ invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
+  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv \/ invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
   [/basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue/i, 'personnel']
 ];
 
