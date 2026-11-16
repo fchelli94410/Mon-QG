@@ -603,7 +603,7 @@ function placard(tard = false) {
       coach: 'Plus de nouvelles : relance (mail, appel) ou demande à Claude. Glisse à droite quand c’est fait : elle revient dans 7 jours si rien ne bouge.'
     };
   });
-  const lan = projets().filter((x) => (!x.projState || x.projState === 'À lancer') && jourDe(x) && jourDe(x) <= a).map((x) => ({
+  const lan = projets().filter((x) => !/^·\s/.test(x.title || '')).filter((x) => (!x.projState || x.projState === 'À lancer') && jourDe(x) && jourDe(x) <= a).map((x) => ({
     cle: 'l:' + x.id, genre: 'lancer', src: x, etiquette: 'On lance', coul: '#2F7A4F', titre: x.title,
     pourquoi: 'Tu avais prévu de lancer ce dossier ' + (jourDe(x) < a ? libJour(jourDe(x)).toLowerCase() : 'aujourd’hui') + '.',
     btn: 'Ouvrir la fiche', ouvrir: x.url || notionUrl(x.id),
@@ -1886,7 +1886,7 @@ async function recu(id) {
 // Dossier lancé sans aucune tâche ouverte ni attente : « sans suite » (décision du 04/11 : il y a toujours une prochaine étape)
 function sansSuite() {
   const ts = taches(), att = attentesV2();
-  return projets().filter((p) => (p.projState === 'En cours' || p.projState === 'En attente')
+  return projets().filter((p) => !/^·\s/.test(p.title || '')).filter((p) => (p.projState === 'En cours' || p.projState === 'En attente')
     && !ts.some((x) => x.parent === p.id && ouvert(x))
     && !att.some((w) => { const q = projetDeNom(w.projet); return q && q.id === p.id; }));
 }
@@ -1895,7 +1895,8 @@ function sansSuite() {
 function dossiersV2() {
   const ts = taches(), att = attentesV2();
   const encours = [], pasLances = [];
-  for (const p of projets()) {
+  // 17/11 (brief étape 2) : petits sujets suivis par Claude (titre commençant par « · ») : cachés de la liste, Claude les retrouve
+  for (const p of projets().filter((q) => !/^·\s/.test(q.title || ''))) {
     const lies = ts.filter((x) => x.parent === p.id);
     const ouvertes = lies.filter(ouvert).sort(trierDate);
     const pc = lies.length ? Math.round(((lies.length - ouvertes.length) / lies.length) * 100) : 0;
