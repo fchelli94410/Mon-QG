@@ -190,7 +190,8 @@ export function pointer(ops, justifs, decisions = {}) {
     const regle = regleDe(o, lib);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const bienRe = bienDe(o);
-    if (attribue.has(k)) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k) }); continue; }
+    // facture rangée dans « Hors LMNP » (Othenys, Nogent…) : le paiement est justifié mais ne compte pas pour le LMNP
+    if (attribue.has(k)) { const j = attribue.get(k); resultat.push(/hors lmnp/i.test(j) ? { ...o, cle, statut: 'sans facture', raison: 'hors LMNP (facture rangée dans Hors LMNP)', justif: j } : { ...o, cle, statut: 'justifié', justif: j }); continue; }
     // virement à un artisan (« POUR: Bidjad Bendjeddou ») : son attestation ou sa facture couvre tous ses paiements, quel qu'en soit le montant
     const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const noms = pour ? pour[1].split(/[ -]+/).filter((w) => w.length > 3 && !/^(chelli|franck)$/.test(w)) : [];
