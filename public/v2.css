@@ -416,6 +416,11 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph .ph-l:active { transform: scale(0.98); }
 .ph-l.debrief { border-color: #8E5BD8; background: #F6F1FD; }
 .mf-b.vif { background: #8E5BD8; border-color: #8E5BD8; color: #FFFFFF; font-weight: 700; }
+/* 16/11 23 h 45 : journal de Claude, replié dans « Journée » */
+.rc-act { margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: #FFFFFF; border: 1.5px solid #E3E1DA; }
+.rc-act summary { font-weight: 700; font-size: 17px; cursor: pointer; }
+.rc-act .rc-l { font-size: 15px; }
+.rc-act .doux { color: #8A8E96; }
 /* arrivée en douceur, bloc par bloc (une fois par ouverture) */
 .ph.entree .hero, .ph.entree .ac-bloc { animation: monte .55s cubic-bezier(.2, .8, .2, 1) both; }
 .ph.entree .ac-bloc:nth-of-type(2) { animation-delay: .08s; } .ph.entree .ac-bloc:nth-of-type(3) { animation-delay: .16s; }

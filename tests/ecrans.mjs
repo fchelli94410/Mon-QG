@@ -71,17 +71,14 @@ await verifier('accueil (échéance)', "!!document.querySelector('.ac-bloc .ph-g
 await verifier('accueil (journal des mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");
 await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
 await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
-await verifier('accueil (bulle d’infos)', "!!document.querySelector('.bulle .neuf')");
+// 16/11 23 h 45 : le Coach ne pose que les questions de suivi ; aucune question = pas de bloc (ni bande « N choses à régler »)
+await verifier('accueil (pas de coach sans question)', "!document.querySelector('.bulle') && !document.querySelector('.pl-coach')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
 await verifier('accueil (anneau de la journée)', "!!document.querySelector('.hero-anneau .plein') && /%/.test(document.querySelector('.hero-anneau .pct').textContent)");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
-// bulle : « Vu » passe à l'info suivante
-const nInfos = await pg.evaluate("(document.querySelector('.bulle .fil') || {}).textContent || ''");
-await pg.click('.bulle .vu'); await pg.waitForTimeout(300);
-await verifier('bulle (info suivante)', `((document.querySelector('.bulle .fil') || {}).textContent || '') !== ${JSON.stringify(nInfos)} || !!document.querySelector('.bulle.mini')`);
 // 16/11 23 h 55 : toucher une info du journal ouvre le mail en entier dans l'appli ; « Vu ✓ (effacer) » l'efface et revient à l'accueil
 await clic('pl:lire:l1');
 await verifier('journal des mails : lecture du mail dans l’appli', "document.body.textContent.includes('Résultats d’analyse') && !!document.querySelector('[data-act=\"pl:effacer:l1\"]')");

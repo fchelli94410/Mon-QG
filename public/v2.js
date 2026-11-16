@@ -936,6 +936,7 @@ function tournerFil() {
 
 function bandeCoach() {
   if (S.ecran === 'placard') return ''; // 05/11 : bulle d'infos dans l'accueil
+  if (COACH_SEUL && S.ecran !== 'carte') return ''; // 16/11 23 h 45 : plus de « N choses à régler » en bas (doublon de l'anneau)
   const q0 = S.ecran === 'placard' && S.home && S.home.coach && S.home.coach[0];
   const q = q0 && (q0.dossier || !coachRdv().length) ? q0 : null; // 12/11 : les questions sur les sujets passent même avant un rendez-vous // un rendez-vous passe avant les questions du coach
   if (S.ecran === 'placard' && !q) {
@@ -987,6 +988,9 @@ function ecranPlacard() {
   if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.map(ligneDebrief), 3, 'taches', '');
   const p1 = top[0];
   if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🎯 Ta priorité</span></span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
+  // 16/11 23 h 45 : le Coach, une question de suivi à la fois (Oui / Non / Autre chose) ; rien à demander = pas de bloc
+  const qc = bulleInfos();
+  if (qc) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span>${(S.home.coach || []).length > 1 ? `<em class="ac-n">${S.home.coach.length}</em>` : ''}</span></div>${qc}</section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
   h += blocAccueil('✅ Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
@@ -1000,8 +1004,7 @@ function ecranPlacard() {
   h += `<p class="pl-aide">Glisse une ligne à droite : fait (ou effacé) · à gauche : plus tard</p>`;
   // la jauge de la journée est maintenant l'anneau du haut (heroJour)
   if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
-  // la bulle d'infos
-  h += bulleInfos();
+  // (le Coach est maintenant juste sous « Ta priorité »)
   // 5) rendez-vous du jour, 6) objectifs
   h += rdvAccueil();
   h += ligneObjectifs();
@@ -1143,10 +1146,14 @@ function retenirCompteurs() {
 }
 // Bulle d'infos du coach (décision du 05/11) : seulement ce qui est à savoir, une info à la fois, pastille « Nouveau »,
 // elle reste jusqu'à ce que tu la touches ; plus rien de nouveau = une petite ligne
+// 16/11 23 h 45 (décision de Franck) : le Coach n'a plus qu'un rôle, les questions de suivi (Oui / Non / Autre chose) ;
+// le reste faisait doublon (journal des mails, rendez-vous, anneau, journal de Claude dans « Journée »)
+const COACH_SEUL = true;
 function infos() {
   const out = [];
   const q = S.home && S.home.coach && S.home.coach[0];
   if (q) out.push({ k: 'q:' + q.rowId, t: q.texte, q });
+  if (COACH_SEUL) return out;
   coachRdv().forEach((x) => out.push({ k: 'rdv:' + x.rdv + ':' + x.t.slice(0, 50), t: x.t, href: x.href }));
   const veille = plusJours(auj(), -1);
   ((S.home && S.home.activite) || []).filter((a) => a.texte && a.quand && jourIso(new Date(a.quand)) >= veille).slice(0, 6)
@@ -1162,6 +1169,7 @@ function infos() {
 const infosVues = () => lireLoc('qg2_infos', []);
 function bulleInfos() {
   const tout = infos(), vues = new Set(infosVues()), neuves = tout.filter((x) => x.q || !vues.has(x.k));
+  if (COACH_SEUL && !neuves.length) return ''; // rien à demander : le bloc disparaît
   if (!neuves.length) {
     const tri = tout.find((x) => x.k.startsWith('tri:'));
     return `<section class="bulle mini" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><span class="t">Rien de nouveau${tri ? ' · ' + esc(court(tri.t, 70)) : ''}</span></section>`;
@@ -1793,6 +1801,10 @@ function ecranRecap() {
       h += '<div class="rc-lab bleu">LES 3 IMPORTANTES</div>' + cs.slice(0, 3).map((c, i) => `<div class="rc-l">${i + 1}. ${esc(court(c.titre, 40))}</div>`).join('');
       if (cs.length > 3) h += `<div class="rc-et">Et ${cs.length - 3} petite${cs.length - 3 > 1 ? 's choses' : ' chose'} dans ton placard.</div>`;
     } else h += '<div class="rc-et">Ton placard est vide.</div>';
+    // 16/11 23 h 45 (décision de Franck) : le journal de ce que Claude a fait (Journal Mon QG, 2 derniers jours) vit ici, replié ;
+    // il n'est plus sur l'accueil (doublon). Les décisions et l'historique complet restent dans Notion (mémoire de Claude).
+    const act = ((S.home && S.home.activite) || []).filter((a) => a.texte && a.quand && jourIso(new Date(a.quand)) >= plusJours(auj(), -1)).slice(0, 30);
+    if (act.length) h += `<details class="rc-act"><summary>🤖 Ce que Claude a fait (${act.length})</summary>${act.map((a) => `<div class="rc-l"><span class="doux">${esc(new Date(a.quand).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h '))}</span> · ${esc(court(a.texte, 110))}</div>`).join('')}</details>`;
     h += `<div class="pl-pousse"></div><button class="pl-btn bleu" data-act="pl:go">Commencer</button><button class="pl-lien" data-act="pl:brief">Revoir le brief</button>`;
   } else {
     const duJour = S.items.filter((x) => (x.type === 'Agenda' || x.type === 'Tâche') && jourDe(x) === iso && (dec > 0 ? !x.archived : true));
