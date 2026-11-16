@@ -778,8 +778,8 @@ function mailFini(m) {
   const mc = lireLoc('qg2_mails', null); if (mc && Array.isArray(mc.liste)) ecrireLoc('qg2_mails', { ...mc, liste: mc.liste.filter((x) => x.id !== m.id) });
   api('/api/home?op=mailfini', { method: 'POST', body: { id: m.id, ids: m.ids || [m.id], de: m.de || '', sujet: m.sujet || '', recu: m.recu || '' } }).then(() => { JV.confirmer('m', m.id); diffuser(); }).catch((er) => { JV.oublier('m', m.id); if (er.message !== 'login') toast('Pas enregistré dans Outlook : ' + er.message, true); });
 }
-// 16/11 (flux Mails, étape 1) : le mail ne quitte la boîte que sur « Traité ».
-// « Retirer » = la ligne sort de la liste, le mail reste dans la boîte ; « Plus tard » = tâche, le mail reste dans la boîte.
+// 16/11 (flux Mails, étape 1 ; 22 h 15 : Outlook se range vite, la liste reste ici jusqu'à ce que Franck enlève la ligne)
+// « Retirer » = la ligne sort de la liste ; « Plus tard » = tâche ; « Traité » (glissé à droite) = drapeau terminé.
 function mailSort(m, op, corps, msgKo) {
   JV.noter('m', m.id, {});
   if (S.home && Array.isArray(S.home.enCours)) S.home.enCours = S.home.enCours.filter((x) => x.id !== m.id);
@@ -1167,7 +1167,7 @@ function ecranPhoto() {
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Touche : ouvrir · à droite : traité · à gauche : plus tard (tâche) · seul « traité » sort le mail de la boîte</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Touche : ouvrir · à droite : traité · à gauche : plus tard (tâche) · la ligne reste ici tant que tu ne l’enlèves pas</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2387,7 +2387,7 @@ app.addEventListener('click', (e) => {
     else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
     else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
-    else if (arg && arg.startsWith('retirer:')) { const id = arg.slice(8); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailRetire(m); toast('Retiré de la liste. Le mail reste dans ta boîte.'); } }
+    else if (arg && arg.startsWith('retirer:')) { const id = arg.slice(8); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailRetire(m); toast('Retiré de la liste. Le mail reste rangé dans Outlook.'); } }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'badge') {
       Notification.requestPermission().then((r) => { if (r !== 'granted') ecrireLoc('qg2_badge_non', true); else { dernierBadge = -1; toast('Le chiffre s’affiche sur l’icône.'); } rendu(); }).catch(() => {});

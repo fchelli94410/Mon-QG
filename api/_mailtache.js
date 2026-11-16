@@ -1,12 +1,11 @@
-// 16/11 (brief Franck, flux Mails étape 1) : le mail ne quitte la boîte de réception que sur « Traité ».
-// - « Plus tard » (glissé à gauche) : le mail devient une tâche ET reste dans la boîte (drapeau + catégorie « Tâche Mon QG »),
+// 16/11 (flux Mails, étape 1 ; 22 h 15 : la boîte de réception se range vite, l'appli garde la liste)
+// - « Plus tard » (glissé à gauche) : le mail devient une tâche (drapeau + catégorie « Tâche Mon QG ») ;
 //   l'id du mail est noté dans la colonne « Id Outlook » de la tâche ; cocher la tâche dans l'appli passe le mail « terminé ».
-// - « Retirer » : la ligne sort de la liste Mails, le mail reste dans la boîte (drapeau enlevé + catégorie « Retiré Mon QG »,
-//   jamais rangé la nuit). Rien n'est jamais supprimé.
+// - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
 
 export const CAT_TACHE = 'Tâche Mon QG';
-export const CAT_RETIRE = 'Retiré Mon QG';
+export const CAT_RETIRE = 'Retiré Mon QG'; // plus posée depuis le 16/11 22 h 15 ; retirée des mails qui deviennent une tâche
 const G = 'https://graph.microsoft.com/v1.0/me/messages/';
 const MARQUE_ID = /^[A-Za-z0-9_=+\/-]{20,}$/; // id Outlook (jamais un texte libre)
 
@@ -29,10 +28,11 @@ async function patch(at, id, corps) {
   if (!r.ok) throw new Error('Outlook ' + r.status);
 }
 
-// « Retirer de la liste » : drapeau enlevé, reste dans la boîte
+// « Retirer de la liste » : drapeau enlevé et marqué lu (il ne revient ni dans « Mails à traiter » ni dans « À lire ») ;
+// le mail reste là où le tri l'a rangé, rien n'est supprimé
 export async function retirerMail(at, id) {
-  const cats = await categories(at, id);
-  await patch(at, id, { flag: { flagStatus: 'notFlagged' }, categories: avecCategorie(cats, CAT_RETIRE, [CAT_TACHE]) });
+  const cats = (await categories(at, id)).filter((c) => c !== CAT_TACHE);
+  await patch(at, id, { flag: { flagStatus: 'notFlagged' }, isRead: true, categories: cats });
 }
 
 // « Plus tard » : reste dans la boîte avec drapeau + catégorie Tâche Mon QG ; l'id du mail va dans la colonne « Id Outlook »

@@ -1,4 +1,3 @@
-import { regrouper as regrouperConv, resumer } from './_resume.js';
 import { rangerMailsLMNP } from './_lmnp_mails.js';
 import { suivreMailsDossiers, questionsDuJour } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
@@ -56,16 +55,15 @@ export const MOI_MAIL = /fchelli@altedis\.com|@fci-consulting\.fr|^\/o=/i; // ma
 const adr = (m) => (m.from && m.from.emailAddress && m.from.emailAddress.address) || '';
 const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsubscribe$/i.test(h.name) || (/^precedence$/i.test(h.name) && /bulk|list/i.test(h.value)));
 // Un mail de la Boîte de réception reste-t-il dans la boîte ? (hors pubs et mails de connexion, traités avant)
-// 'jour' = passage de jour : on ne touche qu'aux mails terminés ; true = reste ; false = part se ranger
-export function resteDansBoite(m, { nuit, debut = Date.now(), envoi = {}, rienAFaire = new Set() }) {
-  if ((m.categories || []).includes('Tâche Mon QG')) return true; // 14/11 : mail devenu tâche pas encore faite, reste dans la boîte quoi qu'il arrive
-  const fini = m.flag && m.flag.flagStatus === 'complete';
-  if ((m.categories || []).includes('Retiré Mon QG') && !fini) return true; // 16/11 : retiré de la liste Mails, le mail ne quitte la boîte que sur « Traité »
-  if (!nuit) return fini ? false : 'jour';
-  if (debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) return 'jour'; // arrivé il y a moins de 30 min
-  if (!m.isRead && !fini) return true; // 10/11 (règle de Franck, mails.md §2) : un mail NON LU ne bouge jamais la nuit
-  if (m.flag && m.flag.flagStatus === 'flagged') return true; // drapeau : reste, quoi que dise l'IA
-  return aTraiter(m, envoi) && !rienAFaire.has(m.id);
+// 16/11 22 h 15 (décision de Franck) : la boîte de réception se range VITE, à chaque passage, lus ou non, drapeau ou non.
+// L'appli garde la liste « Mails à traiter » (drapeaux lus dans TOUS les dossiers) jusqu'à ce que Franck retire la ligne.
+// Remplace : « non lu ne bouge jamais » (10/11), « mail devenu tâche reste dans la boîte » (14/11), « ne quitte la boîte que sur Traité ».
+// Restent seulement : les mails de moins de 30 min, et ceux que le tri (IA) n'a pas encore lus (sinon un mail à faire partirait sans drapeau).
+export function resteDansBoite(m, { debut = Date.now(), classeJusqua = null } = {}) {
+  const recu = new Date(m.receivedDateTime).getTime();
+  if (debut - recu < 30 * 60 * 1000) return true;
+  if (!classeJusqua || recu > new Date(classeJusqua).getTime()) return true;
+  return false;
 }
 // Mails que l'IA lit à ce passage : 25 au plus, les PLUS ANCIENS d'abord (la suite au passage suivant). Liste reçue du plus récent au plus ancien.
 // 10/11 : avant, les 25 plus récents étaient pris et la date de reprise sautait les plus anciens (jamais lus par l'IA).
@@ -682,28 +680,12 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     for (const e of env.value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
     archive = (await gget(j.at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
   }
-  // 05/11 21 h 50 (décision de Franck) : la nuit, un mail que l'IA juge « rien à faire » (accusé de réception, merci,
-  // confirmation…) se range aussi. Jamais un mail avec drapeau. Si l'IA ne répond pas, rien de plus n'est rangé.
-  // Rien n'est supprimé : le mail part dans son dossier, et la liste est écrite dans le résumé du passage.
+  // 16/11 22 h 15 : plus de tri « rien à faire » par l'IA la nuit : tout se range à chaque passage (voir resteDansBoite)
   const rienAFaire = new Set(), rangesIA = [];
-  if (ranger) {
-    const cands = inbox.filter((m) => m.isRead && !estPub(m) && debut - new Date(m.receivedDateTime).getTime() >= 30 * 60 * 1000
-      && aTraiter(m, envoi) && !(m.flag && m.flag.flagStatus === 'flagged'))
-      .map((m) => ({ id: m.id, conv: m.conversationId || '', de: nomDe(m), sujet: m.subject || '', recu: m.receivedDateTime || '',
-        apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim(), drapeau: false }));
-    if (cands.length) {
-      const { groupes, suite } = await resumer(regrouperConv(cands), envoi, 20000);
-      if (suite) await Promise.race([suite, new Promise((r) => setTimeout(r, 5000))]);
-      for (const g of groupes) if (g.afaire === false) { for (const id of g.ids) rienAFaire.add(id); rangesIA.push(g.resume || g.de); }
-    }
-  }
   for (const m of inbox) {
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
-    // 08/11 12 h 40 (demande de Franck) : dans la journée, chaque passage range aussi les mails traités (drapeau terminé)
-    const reste = resteDansBoite(m, { nuit: ranger, debut, envoi, rienAFaire });
-    if (reste === 'jour') continue;
-    if (reste) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
+    if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
     const r = regleDe(m);
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
       aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`);
@@ -828,7 +810,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     'Résumé': { rich_text: [{ text: { content: lmnp.chemins.map((c) => '• OneDrive/' + c).join('\n').slice(0, 1990) } }] }
   } })).catch((e) => console.warn('journal pièces jointes', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
-  const resume = [`${inbox.length} mails vus`, !ranger ? (ranges ? `traités rangés : ${ranges}` : 'aucun mail traité à ranger') : ranges ? `nuit, rangés : ${ranges}` : 'nuit : rien à ranger', ranger ? `${gardes} à traiter gardés dans la boîte${vieux ? ` (dont ${vieux} de plus de 3 jours)` : ''}` : '',
+  const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',
     rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',

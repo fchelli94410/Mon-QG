@@ -13,25 +13,18 @@ const H = 3600000, now = Date.now();
 const mail = (o = {}) => ({ id: o.id || 'm', receivedDateTime: new Date(now - (o.age || 5) * H).toISOString(), isRead: !!o.lu, flag: o.flag ? { flagStatus: o.flag } : { flagStatus: 'notFlagged' },
   from: { emailAddress: { address: o.de || 'jean.dupont@exemple.fr' } }, conversationId: o.conv || 'c1', internetMessageHeaders: [] });
 
-test('nuit : un mail NON LU ne part jamais (règle de Franck)', () => {
-  const nonLu = mail({ lu: false });
-  assert.equal(resteDansBoite(nonLu, { nuit: true, debut: now }), true);
-  assert.equal(resteDansBoite(nonLu, { nuit: true, debut: now, rienAFaire: new Set(['m']) }), true, 'même si l’IA dit « rien à faire »');
+// 16/11 22 h 15 (décision de Franck) : la boîte de réception se range vite, lus ou non, drapeau ou non ;
+// l'appli garde la liste. Restent seulement : moins de 30 min, ou pas encore lus par le tri (IA).
+test('rangement : tout part dès que le tri l’a lu et qu’il a plus de 30 min', () => {
+  const classe = new Date(now).toISOString();
+  for (const o of [{ lu: false }, { lu: true }, { flag: 'flagged' }, { flag: 'complete' }, { de: 'no-reply@banque.fr' }])
+    assert.equal(resteDansBoite({ ...mail(o), categories: ['Tâche Mon QG'] }, { debut: now, classeJusqua: classe }), false, JSON.stringify(o));
 });
 
-test('nuit : un mail lu « rien à faire » part ; lu et à traiter reste ; terminé part ; drapeau reste', () => {
-  assert.equal(resteDansBoite(mail({ lu: true }), { nuit: true, debut: now, rienAFaire: new Set(['m']) }), false);
-  assert.equal(resteDansBoite(mail({ lu: true }), { nuit: true, debut: now }), true);
-  assert.equal(resteDansBoite(mail({ lu: true, flag: 'complete' }), { nuit: true, debut: now }), false);
-  assert.equal(resteDansBoite(mail({ lu: false, flag: 'complete' }), { nuit: true, debut: now }), false, 'terminé par Franck : rangé même non lu');
-  assert.equal(resteDansBoite(mail({ lu: true, flag: 'flagged' }), { nuit: true, debut: now, rienAFaire: new Set(['m']) }), true);
-  assert.equal(resteDansBoite(mail({ lu: true, de: 'no-reply@banque.fr' }), { nuit: true, debut: now }), false, 'notification lue');
-});
-
-test('jour : on ne touche qu’aux mails terminés ; arrivé il y a moins de 30 min : jamais', () => {
-  assert.equal(resteDansBoite(mail({ lu: true }), { nuit: false, debut: now }), 'jour');
-  assert.equal(resteDansBoite(mail({ flag: 'complete' }), { nuit: false, debut: now }), false);
-  assert.equal(resteDansBoite(mail({ lu: true, age: 0.2 }), { nuit: true, debut: now, rienAFaire: new Set(['m']) }), 'jour');
+test('rangement : moins de 30 min, ou pas encore lu par le tri : reste', () => {
+  assert.equal(resteDansBoite(mail({ age: 0.2 }), { debut: now, classeJusqua: new Date(now).toISOString() }), true);
+  assert.equal(resteDansBoite(mail({ age: 5 }), { debut: now, classeJusqua: new Date(now - 6 * H).toISOString() }), true, 'reçu après le dernier mail lu par le tri');
+  assert.equal(resteDansBoite(mail({ age: 5 }), { debut: now, classeJusqua: null }), true, 'tri jamais passé : rien ne bouge');
 });
 
 test('limite des 25 : les plus anciens d’abord, la suite au passage suivant, aucun perdu', () => {
@@ -48,15 +41,14 @@ test('limite des 25 : les plus anciens d’abord, la suite au passage suivant, a
   assert.equal(vus[0], 'm39', 'le plus ancien en premier');
 });
 
-test('À lire : non lus, sans drapeau, dans la boîte seulement', () => {
+test('À lire : non lus, sans drapeau, quel que soit le dossier (16/11 : la boîte se range vite)', () => {
   const brut = [
     { id: 'a', lu: false, dossier: 'INBOX', de: 'Dr Martin', sujet: 'Résultats' },
     { id: 'b', lu: true, dossier: 'INBOX', de: 'X', sujet: 'lu' },
     { id: 'c', lu: false, dossier: 'IMMO', de: 'Y', sujet: 'rangé ailleurs' },
     { id: 'd', lu: false, dossier: 'INBOX', de: 'Z', sujet: 'avec drapeau' }
   ];
-  assert.deepEqual(mailsALire(brut, new Set(['d']), 'INBOX').map((m) => m.id), ['a']);
-  assert.deepEqual(mailsALire(brut, new Set(), null), [], 'boîte inconnue : rien (jamais de faux)');
+  assert.deepEqual(mailsALire(brut, new Set(['d'])).map((m) => m.id), ['a', 'c']);
 });
 
 test('consigne du tri : les expéditeurs appris passent avant tout', () => {
