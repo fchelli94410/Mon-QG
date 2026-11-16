@@ -2,7 +2,7 @@
 (function () {
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir' };
+  const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let an = new Date().getFullYear();
   let donnees = null;
@@ -58,6 +58,7 @@
 
   function brancher() {
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
+    app.querySelectorAll('[data-classer]').forEach((b) => { b.onclick = () => classer(b.dataset.classer, b); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
     const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); }; });
@@ -124,6 +125,30 @@
     } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
   }
 
+  // « À classer » : fichiers rangés dans le dossier d'un bien que l'outil ne reconnaît pas ; Franck dit ce que c'est
+  function aClasser(d) {
+    const lignes = [];
+    for (const b of d.biens) for (const f of (b.aClasser || [])) {
+      const options = b.docs.filter((x) => x.id !== 'depenses').map((x) => `<option value="${esc(b.id + '|' + x.id)}">${esc(x.nom)}</option>`).join('');
+      lignes.push(`<li><span class="bien">${esc(b.nom)}</span><span><a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a><br>
+        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Pas un document à suivre</option></select>
+        <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
+    }
+    return lignes.length ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers rangés que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
+  }
+  async function classer(id, bouton) {
+    const choix = (document.getElementById('cl-' + id) || {}).value;
+    if (!choix) return;
+    bouton.disabled = true; bouton.textContent = '…';
+    try {
+      const r = await fetch('/api/lmnp-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ an, cle: 'fic|' + id, decision: choix }) });
+      if (r.status === 401) return connexion();
+      const d = await r.json();
+      if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
+      charger(true);
+    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+  }
+
   function caseHtml(c, span) {
     // Case réglée par une décision de Franck (« sans objet ») : pas de fichier à ouvrir
     if (c.etat === 'ok' && !(c.fichiers || []).length) {
@@ -132,7 +157,7 @@
     }
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const sp = span > 1 ? ` colspan="${span}"` : '';
-    const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'a_verifier' ? '?' : '·';
+    const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'a_verifier' ? '?' : c.etat === 'introuvable' ? '∅' : '·';
     const etiquette = span > 1 ? `${texte} ${c.etat === 'ok' ? (c.fichiers.length > 1 ? c.fichiers.length + ' documents' : 'Reçu') : ETATS[c.etat]}${span >= 12 && c.libelle !== String(an) ? ' — ' + c.libelle : ''}` : texte;
     const contenu = c.etat === 'ok' ? `<a href="${esc(c.fichiers[0].lien)}" target="_blank" rel="noopener">${esc(etiquette)}</a>` : `<span>${esc(etiquette)}</span>`;
     return `<td class="c ${c.etat}"${sp} title="${esc(titre)}">${contenu}</td>`;
@@ -153,7 +178,7 @@
   }
 
   function carteBien(b) {
-    const attendus = b.compte.ok + b.compte.manque + b.compte.a_verifier;
+    const attendus = b.compte.ok + b.compte.manque + b.compte.a_verifier + (b.compte.introuvable || 0);
     const pct = attendus ? Math.round((b.compte.ok / attendus) * 100) : 100;
     const alerte = b.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${b.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(b.nom)}</h3><span class="gestion">${esc(b.gestion)}</span>
@@ -570,12 +595,15 @@
         <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${t.a_verifier}</div><div class="nom">À vérifier</div></div>
         <div class="tuile" style="--c:var(--venir)"><div class="nb">${t.a_venir}</div><div class="nom">À venir</div></div></div>
+        ${t.introuvable ? `<p class="sous">∅ ${t.introuvable > 1 ? `${t.introuvable} documents introuvables : tu ne les as pas ; ils ne sont pas comptés comme reçus et je ne te les redemande pas` : "1 document introuvable : tu ne l'as pas ; il n'est pas compté comme reçu et je ne te le redemande pas"} (cases grises).</p>` : ''}
+        ${aClasser(d)}
         <section class="bloc"><h2>À récupérer</h2><p class="sous">Documents en retard au ${d.aujourdhui.split('-').reverse().join('/')}, et où les trouver.</p>${aRecuperer(d)}</section>
         <section class="bloc"><h2>Paiements sans justificatif</h2>${paiements(d)}</section>
         <div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
         <span><i style="background:var(--manque-fond);border:1px solid var(--manque)"></i>Manquant</span>
         <span><i style="background:var(--verif-fond);border:1px solid var(--verif)"></i>À vérifier (aucune réservation ce mois-là ?)</span>
-        <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span></div>
+        <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span>
+        <span><i style="background:var(--introuvable-fond);border:1px solid var(--introuvable)"></i>Introuvable (tu ne l'as pas)</span></div>
         ${d.biens.map(carteBien).join('')}`;
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();

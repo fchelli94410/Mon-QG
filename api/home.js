@@ -332,7 +332,7 @@ export default async function handler(req, res) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
       const b = (req.body && typeof req.body === 'object') ? req.body : {};
-      return send(res, 200, String(b.cle || '').startsWith('doc|') ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision));
+      return send(res, 200, /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision));
     } catch (e) { console.warn('decision', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.

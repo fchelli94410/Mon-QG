@@ -3,12 +3,14 @@
   --fond: #F3F3EF; --carte: #FFFFFF; --texte: #15171A; --doux: #5D6168; --trait: #E3E3DD;
   --ok: #1F7A45; --ok-fond: #E3F3E8; --manque: #C2261D; --manque-fond: #FCE8E6;
   --verif: #B45309; --verif-fond: #FDF0DC; --venir: #9AA0A6; --venir-fond: #F0F0EC; --accent: #14532D;
+  --introuvable: #6B7280; --introuvable-fond: #E5E7EB;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --fond: #111312; --carte: #1B1E1C; --texte: #ECEDEA; --doux: #A3A8A4; --trait: #2C302D;
     --ok: #4ADE80; --ok-fond: #183324; --manque: #F87171; --manque-fond: #3A1D1B;
     --verif: #FBBF24; --verif-fond: #3A2C12; --venir: #6B716D; --venir-fond: #232724; --accent: #4ADE80;
+    --introuvable: #9CA3AF; --introuvable-fond: #2A2D30;
   }
 }
 * { box-sizing: border-box; }
@@ -76,6 +78,9 @@ table.grille { border-collapse: separate; border-spacing: 3px; width: 100%; min-
 .c.a_verifier { background: var(--verif-fond); color: var(--verif); }
 .c.a_venir { background: var(--venir-fond); color: var(--venir); }
 .c.rien { background: transparent; }
+.c.introuvable { background: var(--introuvable-fond); color: var(--introuvable); font-style: italic; }
+.afaire select { max-width: 100%; margin: 6px 6px 0 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); font: inherit; font-size: 14px; }
+.jeu-choix { width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); font: inherit; font-size: 17px; }
 .legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--doux); margin: 4px 0 18px; }
 .legende i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; margin-right: 6px; }
 
