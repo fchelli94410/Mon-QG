@@ -151,7 +151,12 @@ export const BIENS = [
       { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/LCL`, collecte: 'toi', ou: 'LCL (code SMS)' },
       { id: 'ca', nom: 'Crédit Agricole (Arles, Courbevoie)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Crédit Agricole`, collecte: 'toi', ou: 'Crédit Agricole (code SMS)' },
       { id: 'sg', nom: 'Société Générale (recettes)', freq: 'mois', mois: TOUS, jour: 22, mots: /./, dossier: `${BANQUES}/Société Générale`, collecte: 'toi', ou: 'Société Générale (code SMS)' },
-      { id: 'bunq', nom: 'bunq (relevé cumulé par sous-compte)', freq: 'an', limite: 12, mots: /bunq/i, dossier: `${BANQUES}/bunq`, collecte: 'api:bunq', ou: 'bunq (relevé sur période, mis à jour en fin d’année)' }
+      // 16/11 : toutes les banques et moyens de paiement servant aux biens, pas seulement 5 (oubli de N26, Trade Republic, PayPal)
+      { id: 'n26', nom: 'N26 (achats pour les biens)', freq: 'mois', mois: TOUS, jour: 28, mots: /./, dossier: `${BANQUES}/N26`, collecte: 'toi', ou: 'N26 (appli > Relevés)' },
+      // « cumul » : un export sur période, à jour à moins de 40 jours (bunq par sous-compte, Trade Republic, PayPal)
+      { id: 'bunq', nom: 'bunq (export par sous-compte, à jour)', freq: 'cumul', mots: /bunq/i, dossier: `${BANQUES}/bunq`, collecte: 'toi', ou: 'bunq (appli > relevé sur période, un par sous-compte)' },
+      { id: 'tr', nom: 'Trade Republic (export à jour)', freq: 'cumul', mots: /./, dossier: `${BANQUES}/Trade Republic`, collecte: 'toi', ou: 'Trade Republic (appli > Documents)' },
+      { id: 'paypal', nom: 'PayPal (relevé d’activité à jour)', freq: 'cumul', mots: /paypal/i, dossier: `${BANQUES}/PayPal`, collecte: 'toi', ou: 'PayPal (Activité > Relevés > relevé d’activité)' }
     ]
   }
 ];
@@ -242,6 +247,12 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : nommé avec l'année de l'exercice, ou reçu en début d'année
     const t = bons.filter((f) => f.d.an === an - 1 || (f.d.an === an && (f.d.mois || 1) <= 6));
     return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
+  }
+  if (doc.freq === 'cumul') { // export sur période : à jour si le plus récent date de moins de 40 jours
+    const iso = (d) => `${d.an}-${p2(d.mois || 1)}-${p2(d.jour || 1)}`;
+    const t = bons.filter((f) => f.d.an >= an).sort((a, b) => iso(b.d).localeCompare(iso(a.d)));
+    const recent = t.length && iso(t[0].d) >= ajoute(auj, -40);
+    return [{ periode: String(an), libelle: t.length ? `à jour au ${iso(t[0].d).slice(8, 10)}/${iso(t[0].d).slice(5, 7)}` : 'à jour', ...(recent ? { etat: 'ok', fichiers: [{ nom: t[0].nom, lien: t[0].lien }] } : { etat: 'manque', limite: auj }) }];
   }
   if (doc.freq === 'an+1') {
     const t = bons.filter((f) => f.d.an === an + 1 && (f.d.mois || 1) <= 6);
