@@ -1,5 +1,5 @@
 import { rangerMailsLMNP } from './_lmnp_mails.js';
-import { suivreMailsDossiers, questionsDuJour } from './_dossiers.js';
+import { suivreMailsDossiers, suivreEnvoisDossiers, questionsDuJour } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -603,6 +603,8 @@ async function suivreEnvois(at, etat, inbox, debut) {
   }
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des sujets', e.message));
+  // 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact d'une fiche = fait nouveau aussi (on attend la réponse)
+  await suivreEnvoisDossiers(env).catch((e) => console.warn('envois des sujets', e.message));
   // 1 bis. relance faite par Franck (décision du 04/11) : un mail envoyé dans la même conversation, ou à la même personne,
   // le jour de l'échéance ou après -> la fiche passe « Relancé » toute seule (prochaine relance dans 7 jours) et sort du placard
   const jourP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));

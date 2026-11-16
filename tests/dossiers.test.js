@@ -1,7 +1,7 @@
 // Tests du suivi des sujets (11/11) : rythme du Coach, fiche, questions du jour, réponses Oui / Non / Autre, mails reçus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prochainPoint, lireFiche, ecrireFiche, aPoser, effetReponse, mailsPourDossiers, ligneSommaire, texteQuestion, propsMiseAJour } from '../api/_dossiers.js';
+import { prochainPoint, lireFiche, ecrireFiche, aPoser, effetReponse, mailsPourDossiers, envoisPourDossiers, ligneSommaire, texteQuestion, propsMiseAJour } from '../api/_dossiers.js';
 
 const A = '2026-11-11';
 const D = (o = {}) => ({ id: 'aaaa-1', titre: 'AG2R', etat: 'En attente', fiche: { ou: 'Versements PER validés', attend: 'documents à signer (Mme Gaspard)', etape: 'Signer et renvoyer', histo: [] },
@@ -108,4 +108,17 @@ test('simple ajout (note ou références) : le prochain point ne bouge pas', () 
   const p = propsMiseAJour(D(), { note: 'info' }, A);
   assert.equal(p['Reporté au'], undefined);
   assert.equal(p.Date, undefined);
+});
+
+// 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact de la fiche, après le dernier fait = fait nouveau
+test('envois : mail envoyé à un contact suivi après le dernier fait (casse ignorée), sinon rien', () => {
+  const env = [
+    { subject: 'Avenant signé', sentDateTime: '2026-11-12T10:48:00Z', toRecipients: [{ emailAddress: { address: 'elisabeth.gaspard@AG2RLAMONDIALE.fr' } }] },
+    { subject: 'Ancien', sentDateTime: '2026-11-01T10:00:00Z', toRecipients: [{ emailAddress: { address: 'Elisabeth.GASPARD@ag2rlamondiale.fr' } }] },
+    { subject: 'Autre', sentDateTime: '2026-11-12T11:00:00Z', toRecipients: [{ emailAddress: { address: 'x@y.fr' } }] }
+  ];
+  const r = envoisPourDossiers([D(), D({ id: '2', contact: 'sans adresse' })], env);
+  assert.equal(r.length, 1);
+  assert.equal(r[0][1].subject, 'Avenant signé');
+  assert.equal(envoisPourDossiers([D({ dernierFait: '2026-11-12' })], env).length, 0, 'déjà noté ce jour-là');
 });

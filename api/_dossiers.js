@@ -254,6 +254,34 @@ export function mailsPourDossiers(dossiers, recus) {
   }
   return out;
 }
+// 16/11 23 h 45 (demande de Franck : suivre aussi ce qu'il ENVOIE) : mail envoyé à une adresse du Contact d'une fiche,
+// après le dernier fait noté -> ligne dans l'historique ; on attend maintenant la réponse (le Coach repose la question dans 4 jours).
+export function envoisPourDossiers(dossiers, envoyes) {
+  const out = [];
+  for (const d of dossiers) {
+    const adr = new Set((d.contact.match(MAIL_RE) || []).map((a) => a.toLowerCase()));
+    if (!adr.size) continue;
+    const depuis = d.dernierFait ? d.dernierFait + 'T23:59:59Z' : (d.edite || '');
+    const m = (envoyes || []).filter((x) => (x.toRecipients || []).some((t) => adr.has(String(((t || {}).emailAddress || {}).address || '').toLowerCase())) && String(x.sentDateTime) > depuis)
+      .sort((a, b) => String(b.sentDateTime).localeCompare(String(a.sentDateTime)))[0];
+    if (m) out.push([d, m]);
+  }
+  return out;
+}
+export async function suivreEnvoisDossiers(envoyes) {
+  const touches = envoisPourDossiers(await dossiersOuverts(), envoyes);
+  for (const [d, m] of touches.slice(0, 10)) {
+    const a = ((m.toRecipients || [])[0] || {}).emailAddress || {};
+    const jour = dayParis(new Date(m.sentDateTime));
+    const f = noter(d.fiche, jour, `mail envoyé à ${a.name || a.address || 'contact'} : « ${String(m.subject || '').slice(0, 80)} »`);
+    const dans4 = dayParis(new Date(new Date(m.sentDateTime).getTime() + 4 * 86400000));
+    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: {
+      'Détail': rt(ecrireFiche(f)), 'Envoyé le': { date: { start: jour } },
+      'Nombre de relances': { number: 0 }, 'Reporté au': { date: { start: dans4 } }
+    } }));
+  }
+  return touches.length;
+}
 export async function suivreMailsDossiers(recus) {
   const aujourdhui = dayParis();
   const touches = mailsPourDossiers(await dossiersOuverts(), recus);
