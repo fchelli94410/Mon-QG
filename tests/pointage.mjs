@@ -14,11 +14,20 @@ const ops = [
   { compte: 'Crédit Agricole', date: '2026-09-12', montant: 190, sens: 'debit', libelle: 'Prlv Electricité De France / Chelli Franck' },
   { compte: 'Société Générale', date: '2026-03-10', montant: 50, sens: 'debit', libelle: 'CARTE X2204 BRICORAMA COURBE' }
 ];
-const r = pointer(ops, justifs, {});
+const res = pointer(ops, justifs, {});
+const r = ops.map((o) => res.find((x) => x.date === o.date && x.montant === o.montant));
 assert.equal(r[0].statut, 'justifié', 'mensualité EDF justifiée par la facture EDF d’Arles');
 assert.equal(r[1].statut, 'justifié', 'mensualité eau justifiée par la facture ACCM');
 assert.equal(r[2].statut, 'à justifier', 'pas de facture EDF près de septembre');
 assert.equal(r[3].statut, 'à justifier', 'achat Bricorama : le montant doit toujours correspondre');
+// Même montant, mais 7 mois plus tard : ce n'est pas la même dépense ; et un justificatif ne sert qu'une fois
+const j2 = ['LMNP26/Arles/2026-03-31 - Boulanger Arles - Chargeur sans fil - 9,99 € - Arles.pdf'];
+const o2 = [{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 9.99, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' },
+  { compte: 'Crédit Agricole', date: '2026-04-02', montant: 9.99, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' },
+  { compte: 'Crédit Agricole', date: '2026-10-05', montant: 9.99, sens: 'debit', libelle: 'PRELEVEMENT FREE MOBILE' }];
+const r2 = pointer(o2, j2, {});
+assert.equal(r2.filter((x) => x.statut === 'justifié').length, 1, 'un justificatif = un seul paiement');
+assert.notEqual(r2.find((x) => x.date === '2026-10-05').statut, 'justifié', 'octobre ne peut pas être justifié par un achat de mars');
 // N26 met ses achats dans la catégorie « Frais professionnels » : ce ne sont pas des frais bancaires (erreur du 16/11, 66 achats Amazon écartés)
 const n26 = pointer([{ compte: 'N26', date: '2026-01-24', montant: 143.64, sens: 'debit', libelle: 'AMAZON PAYMENTS / Mastercard • Frais professionnels' }], [], {});
 assert.notEqual(n26[0].raison, 'frais bancaires (le relevé suffit)');

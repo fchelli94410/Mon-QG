@@ -95,7 +95,7 @@ const SANS_FACTURE = [
   [/pour: cabinet poulet/i, 'apport au gestionnaire (dans le relevé de gérance)'],
   [/pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat/i, 'échéance de prêt (tableau d\'amortissement)'],
   [/caae pr[êe]t|multi impact|caci non life|assurance de pret/i, 'assurance emprunteur (relevé + tableau)'],
-  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv \/ invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
+  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv.{0,3}invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
   [/basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue/i, 'personnel']
 ];
 
@@ -122,11 +122,15 @@ const FOURNISSEURS = [
   [/cleerz/, /cleerz/i, 45]
 ];
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
-const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|\bCBV\b|\bARL\b/i],
+const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|saint[- ]maurice|stmaurice|\bCBV\b|\bARL\b|\bSTM\b/i],
   [/^bunq Arles/, /arles|\bARL\b/i], [/^bunq Courbevoie/, /courbevoie|\bCBV\b/i], [/^bunq LeHavre/, /havre/i], [/^bunq Montevrain/, /mont[ée]vrain/i]];
 const PAS_JUSTIF = /\bpv\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\bperso\b|devis|historique/i;
 const GROUPES = [[/amazon|amzn/i, /amazon/i], [/brico|mr bricolage|leroy|castorama/i, /brico|leroy|castorama/i], [/ikea/i, /ikea/i], [/boulanger/i, /boulanger/i]];
-const montantNom = (j) => { const m = /(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*€/.exec(j); return m ? montant(m[1]) : null; };
+// enseignes reconnues : un achat chez l'une ne peut pas être justifié par la facture d'une autre
+const ENSEIGNES = ['amazon', 'amzn', 'ikea', 'boulanger', 'bricorama', 'mr bricolage', 'bricomarche', 'leroy', 'castorama', 'cdiscount', 'darty', 'monoprix', 'auchan', 'carrefour', 'intermarche', 'gifi', 'action', 'foir', 'marche aux affaires', 'coffee', 'sfr', 'orange', 'free', 'edf', 'ohm', 'axa'];
+// ville dans le libellé de la carte (« BRICORAMA COURBE ») : le justificatif doit être rangé dans ce bien
+const villeOk = (lib, nj) => (/courbe/.test(lib) ? /courbevoie|cbv/.test(nj) : true) && (/arles|tarascon|beaucaire/.test(lib) ? /arles|arl\b/.test(nj) : true);
+const montantNom = (j) => { const m = /(?<![\d,])(\d{1,3}(?:[ .]\d{3})*(?:,\d{2})?)\s*(?:€|EUR)/.exec(j); return m ? montant(m[1].includes(',') ? m[1] : m[1] + ',00') : null; };
 // indices d'au plus k montants dont la somme vaut cible (au centime près)
 function sousSomme(ms, cible, k) {
   const c = Math.round(cible * 100), v = ms.map((x) => Math.round(x * 100)).slice(0, 40);
@@ -142,25 +146,62 @@ const PISTE_LMNP = /amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedim
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
 export function pointer(ops, justifs, decisions = {}) {
   const parMontant = new Map();
-  for (const j of justifs) for (const x of j.matchAll(/(\d{1,3}(?:[ .]\d{3})*[,.]\d{2})\s*(€|EUR|eur)/g)) {
+  // un avoir (« -12,00 », « moins 26,98 », « avoir ») n'est jamais le justificatif d'un paiement
+  for (const j of justifs) if (!/\bavoir\b/i.test(j)) for (const x of j.matchAll(/(?<![-\d]|moins )(\d{1,3}(?:[ .]\d{3})*[,.]\d{2})\s*(€|EUR|eur)/g)) {
     const k = montant(x[1].replace(/\.(\d{2})$/, ',$1'));
     if (!parMontant.has(k)) parMontant.set(k, []);
     parMontant.get(k).push(j);
   }
   const resultat = [];
-  for (const o of ops.filter((x) => x.sens === 'debit')) {
-    const cle = `${o.compte}|${o.date}|${euros(o.montant)}`;
+  // Un justificatif ne sert qu'à UN paiement, et seulement s'il est daté près du paiement et rangé dans un bien payé par ce compte
+  // (16/11 : un abonnement à 9,99 € d'octobre était « justifié » par un chargeur à 9,99 € acheté en mars à Arles).
+  const pris = new Set();
+  const debits = ops.filter((x) => x.sens === 'debit');
+  const cleDe = (o) => `${o.compte}|${o.date}|${euros(o.montant)}`;
+  const regleDe = (o, lib) => (/^FCI/.test(o.compte || '') ? [null, 'compte de FCI (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
+  const bienDe = (o) => (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
+  // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
+  const couples = [];
+  debits.forEach((o, k) => {
+    const lib = norm(o.libelle);
+    if (decisions[cleDe(o)] || regleDe(o, lib)) return;
+    const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
+    const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
+    const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
+    const a = (e, s) => new RegExp(`\\b${e}`).test(s);
+    const enseigne = ENSEIGNES.find((e) => a(e, lib));
+    for (const j of parMontant.get(o.montant) || []) {
+      const nj = norm(j);
+      if (!bienDe(o).test(j) || !villeOk(lib, nj)) continue;
+      // virement à une personne : seulement sa facture ou son attestation ; achat chez une enseigne : pas la facture d'une autre enseigne
+      if (nomsPour.length && !nomsPour.some((w) => nj.includes(w))) continue;
+      if (enseigne && ENSEIGNES.some((e) => e !== enseigne && a(e, nj)) && !a(enseigne === 'amzn' ? 'amazon' : enseigne, nj)) continue;
+      const ecart = dateNom(j) ? Math.abs(jour(dateNom(j)) - jour(o.date)) : 50;
+      if (ecart > (/paypal/.test(lib) ? 10 : 100)) continue;
+      couples.push({ k, j, score: ecart - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+    }
+  });
+  const attribue = new Map(), cumulNom = new Map();
+  for (const c of couples.sort((a, b) => a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); }
+  for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
+    const cle = cleDe(o);
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
-    const regle = (/^FCI/.test(o.compte || '') ? [null, 'compte de FCI (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
+    const regle = regleDe(o, lib);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
-    const cands = parMontant.get(o.montant) || [];
-    if (cands.length) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands[0] }); continue; }
+    const bienRe = bienDe(o);
+    if (attribue.has(k)) { resultat.push({ ...o, cle, statut: 'justifié', justif: attribue.get(k) }); continue; }
+    // virement à un artisan (« POUR: Bidjad Bendjeddou ») : son attestation ou sa facture couvre tous ses paiements, quel qu'en soit le montant
+    const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
+    const noms = pour ? pour[1].split(/[ -]+/).filter((w) => w.length > 3 && !/^(chelli|franck)$/.test(w)) : [];
+    // … dans la limite du total écrit sur l'attestation (attestation de 170 € = paiements de 100 + 70, pas un 3e paiement)
+    const parNom = noms.length && justifs.find((j) => noms.some((w) => norm(j).includes(w)) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (!dateNom(j) || Math.abs(jour(dateNom(j)) - jour(o.date)) <= 150)
+      && (montantNom(j) == null || (cumulNom.get(j) || 0) + o.montant <= montantNom(j) + 0.01));
+    if (parNom) { cumulNom.set(parNom, (cumulNom.get(parNom) || 0) + o.montant); resultat.push({ ...o, cle, statut: 'justifié', justif: parNom, approx: true }); continue; }
     const ref = /\bR\d{9}\b/.exec(o.libelle);
     const parRef = ref && justifs.find((j) => j.includes(ref[0]));
     if (parRef) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef }); continue; }
     const f = FOURNISSEURS.find(([re]) => re.test(lib));
-    const bienRe = (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
     const tri = /\bappel (\d)\b/.exec(lib);
@@ -171,10 +212,10 @@ export function pointer(ops, justifs, decisions = {}) {
     // achats en ligne ou en magasin : une commande = plusieurs factures (une par article), ou un ticket groupé = plusieurs paiements
     const groupe = GROUPES.find(([re]) => re.test(lib));
     if (groupe) {
-      const cands = justifs.filter((j) => groupe[1].test(j) && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= 6)
+      const cands = justifs.filter((j) => !pris.has(j) && groupe[1].test(j) && villeOk(lib, norm(j)) && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= 6)
         .map((j) => ({ j, m: montantNom(j) })).filter((x) => x.m);
       const somme = sousSomme(cands.map((x) => x.m), o.montant, 4);
-      if (somme) { resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + '), approx: true }); continue; }
+      if (somme) { somme.forEach((i) => pris.add(cands[i].j)); resultat.push({ ...o, cle, statut: 'justifié', justif: somme.map((i) => cands[i].j).join(' + '), approx: true }); continue; }
       if (o.montant < 60 && cands.some((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant)) { resultat.push({ ...o, cle, statut: 'justifié', justif: cands.find((x) => /tickets?|lot /i.test(x.j) && x.m >= o.montant).j, approx: true }); continue; }
     }
     // Amazon sur un compte mixte : les achats LMNP 2026 ont été triés commande par commande (26/10) ; ce qui ne correspond à aucune facture rangée est perso
