@@ -217,6 +217,8 @@ const simple = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\
 export function ceQuiAEteFait(m, pjParMail = {}, pjChemins = []) {
   let pj = pjParMail[cleCourte(m.id)] || '';
   if (!pj) { const s = simple(m.sujet).slice(0, 24); if (s.length >= 12) pj = (pjChemins.find((c) => simple(c).includes(s)) || '').replace(/^OneDrive\//, ''); }
+  // 16/11 23 h 05 : factures renommées (« Facture Fideliance 00406529 - FCI.pdf ») -> retrouvées par leur numéro (6 chiffres ou plus)
+  if (!pj) { const nums = String(m.sujet || '').match(/\d{6,}/g) || []; if (nums.length) pj = (pjChemins.find((c) => nums.some((n) => c.includes(n))) || '').replace(/^OneDrive\//, ''); }
   const morceaux = [];
   if (pj) morceaux.push('Pièce jointe rangée : ' + pj.split('/').slice(-3).join('/'));
   if (m.rangeDans) morceaux.push('Mail rangé dans ' + m.rangeDans);

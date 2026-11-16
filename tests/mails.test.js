@@ -100,3 +100,9 @@ test('journal des mails : pièce jointe rangée (par la clé du mail ou par le s
   assert.match(ceQuiAEteFait({ id: 'autre', sujet: 'RE: Prêt 06146137 - attestation des intérêts payés en 2025', rangeDans: 'Archive' }, {}, anciens), /^Pièce jointe rangée : Pièces jointes reçues\/2026-11\/.*· Mail rangé dans Archive$/);
   assert.equal(ceQuiAEteFait({ id: 'x', sujet: 'Bonjour', rangeDans: '' }, {}, anciens), '');
 });
+
+test('journal des mails : facture renommée retrouvée par son numéro', async () => {
+  const { ceQuiAEteFait } = await import('../api/home.js');
+  const pj = ['OneDrive/02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026/1126/2026-11-16 - Facture Fideliance 00406529 - FCI.pdf'];
+  assert.equal(ceQuiAEteFait({ id: 'f', sujet: 'FIDELIANCE SERRIS - Facture n°00406529 à la date du 13/11/2026 pour FCI', rangeDans: '' }, {}, pj), 'Pièce jointe rangée : FRAIS 2026/1126/2026-11-16 - Facture Fideliance 00406529 - FCI.pdf');
+});
