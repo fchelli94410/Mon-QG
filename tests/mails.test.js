@@ -15,10 +15,11 @@ const mail = (o = {}) => ({ id: o.id || 'm', receivedDateTime: new Date(now - (o
 
 // 16/11 22 h 15 (décision de Franck) : la boîte de réception se range vite, lus ou non, drapeau ou non ;
 // l'appli garde la liste. Restent seulement : moins de 30 min, ou pas encore lus par le tri (IA).
-test('rangement : tout part dès que le tri l’a lu et qu’il a plus de 30 min', () => {
+test('rangement : tout part dès que le tri l’a lu et qu’il a plus de 30 min, sauf un mail qui attend une réponse (drapeau)', () => {
   const classe = new Date(now).toISOString();
-  for (const o of [{ lu: false }, { lu: true }, { flag: 'flagged' }, { flag: 'complete' }, { de: 'no-reply@banque.fr' }])
+  for (const o of [{ lu: false }, { lu: true }, { flag: 'complete' }, { de: 'no-reply@banque.fr' }])
     assert.equal(resteDansBoite({ ...mail(o), categories: ['Tâche Mon QG'] }, { debut: now, classeJusqua: classe }), false, JSON.stringify(o));
+  assert.equal(resteDansBoite(mail({ flag: 'flagged', age: 200 }), { debut: now, classeJusqua: classe }), true, 'drapeau : reste dans la boîte (16/11 22 h 30)');
 });
 
 test('rangement : moins de 30 min, ou pas encore lu par le tri : reste', () => {
@@ -41,14 +42,14 @@ test('limite des 25 : les plus anciens d’abord, la suite au passage suivant, a
   assert.equal(vus[0], 'm39', 'le plus ancien en premier');
 });
 
-test('À lire : non lus, sans drapeau, quel que soit le dossier (16/11 : la boîte se range vite)', () => {
+test('Infos mails : lus ou non, sans drapeau, quel que soit le dossier (16/11 22 h 30 : Franck efface lui-même)', () => {
   const brut = [
     { id: 'a', lu: false, dossier: 'INBOX', de: 'Dr Martin', sujet: 'Résultats' },
     { id: 'b', lu: true, dossier: 'INBOX', de: 'X', sujet: 'lu' },
     { id: 'c', lu: false, dossier: 'IMMO', de: 'Y', sujet: 'rangé ailleurs' },
     { id: 'd', lu: false, dossier: 'INBOX', de: 'Z', sujet: 'avec drapeau' }
   ];
-  assert.deepEqual(mailsALire(brut, new Set(['d'])).map((m) => m.id), ['a', 'c']);
+  assert.deepEqual(mailsALire(brut, new Set(['d'])).map((m) => m.id), ['a', 'b', 'c']);
 });
 
 test('consigne du tri : les expéditeurs appris passent avant tout', () => {

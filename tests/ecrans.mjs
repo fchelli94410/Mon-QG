@@ -69,7 +69,7 @@ await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAl
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
-await verifier('accueil (ligne « 1 mail à lire », hors compteur)', "(document.querySelector('.ph-alire') || {}).textContent.includes('1 mail à lire')");
+await verifier('accueil (ligne « 1 info mail », hors compteur)', "(document.querySelector('.ph-alire') || {}).textContent.includes('1 info mail')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 // bulle : « Vu » passe à l'info suivante
@@ -87,14 +87,16 @@ await clic('pl:annuler');
 await clic('pl:home');
 await clic('pl:photo:alire');
 await verifier('liste à lire', "document.querySelectorAll('.ph-gl[data-k=\"l\"]').length === 1 && document.body.textContent.includes('Dr Martin')");
+await verifier('infos mails : Claude et Vu', "[...document.querySelectorAll('.mf-act .mf-b')].map((b) => b.textContent).join('|') === '✦ Claude|Vu ✓'");
+await pg.screenshot({ path: 'tests/capture-infos.png' });
 await clic('pl:home');
 await clic('pl:photo:mails');
 await verifier('photo des mails', "document.querySelectorAll('.ph-l').length === 1");
-// 16/11 (flux Mails, étape 1) : chaque ligne a « Répondre » (Claude, brouillon) et « Retirer » (le mail reste dans la boîte)
-await verifier('mails : Répondre et Retirer', "[...document.querySelectorAll('.mf-act .mf-b')].map((b) => b.textContent).join('|') === 'Répondre|Retirer' && document.querySelector('.mf-act a.mf-b').href.includes('claude')");
+// 16/11 22 h 30 : chaque notification mail a « ✦ Claude » (proposer une action ou une réponse) et « Traité ✓ » (effacer)
+await verifier('mails : Claude et Traité', "[...document.querySelectorAll('.mf-act .mf-b')].map((b) => b.textContent).join('|') === '✦ Claude|Traité ✓' && document.querySelector('.mf-act a.mf-b').href.includes('claude')");
 await pg.screenshot({ path: 'tests/capture-mails.png' });
-await clic('pl:retirer:o1');
-await verifier('mails : Retirer enlève la ligne', "document.querySelectorAll('.ph-gl[data-k=\"m\"]').length === 0 && document.body.textContent.includes('Le mail reste rangé dans Outlook')");
+await clic('pl:traite:o1');
+await verifier('mails : Traité efface la notification', "document.querySelectorAll('.ph-gl[data-k=\"m\"]').length === 0");
 await clic('pl:home');
 await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");

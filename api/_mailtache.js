@@ -28,6 +28,13 @@ async function patch(at, id, corps) {
   if (!r.ok) throw new Error('Outlook ' + r.status);
 }
 
+// 16/11 22 h 30 : notification « Infos mails » effacée par Franck = catégorie « Vu Mon QG » + lu ; le mail reste là où il est rangé
+export const CAT_VU = 'Vu Mon QG';
+export async function effacerNotif(at, id) {
+  const cats = await categories(at, id);
+  await patch(at, id, { isRead: true, categories: avecCategorie(cats, CAT_VU) });
+}
+
 // « Retirer de la liste » : drapeau enlevé et marqué lu (il ne revient ni dans « Mails à traiter » ni dans « À lire ») ;
 // le mail reste là où le tri l'a rangé, rien n'est supprimé
 export async function retirerMail(at, id) {

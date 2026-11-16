@@ -395,7 +395,7 @@ test('26. « À lire » : petite ligne sous les compteurs, hors chiffre Mails ; 
   await Q.charger();
   homeAvec([m1, m2]);
   S.ecran = 'placard';
-  assert.match(Q.ecranPlacard(), /2 mails à lire/);
+  assert.match(Q.ecranPlacard(), /2 infos mails/);
   assert.equal(Q.photo().mails.length, 0, 'ne compte pas dans le chiffre Mails');
   homeAvec([]);
   assert.ok(!/à lire/.test(Q.ecranPlacard()));

@@ -58,8 +58,12 @@ const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsub
 // 16/11 22 h 15 (décision de Franck) : la boîte de réception se range VITE, à chaque passage, lus ou non, drapeau ou non.
 // L'appli garde la liste « Mails à traiter » (drapeaux lus dans TOUS les dossiers) jusqu'à ce que Franck retire la ligne.
 // Remplace : « non lu ne bouge jamais » (10/11), « mail devenu tâche reste dans la boîte » (14/11), « ne quitte la boîte que sur Traité ».
-// Restent seulement : les mails de moins de 30 min, et ceux que le tri (IA) n'a pas encore lus (sinon un mail à faire partirait sans drapeau).
+// 16/11 22 h 30 (précision de Franck) : Outlook = messagerie -> la boîte de réception ne garde QUE les mails qui attendent
+// une réponse de Franck (drapeau posé, pas encore « terminé »). Tout le reste se range, même un appel de fonds :
+// Mon QG le montre en notification jusqu'à ce que Franck l'efface.
+// Restent aussi : les mails de moins de 30 min, et ceux que le tri (IA) n'a pas encore lus (sinon un mail à faire partirait sans drapeau).
 export function resteDansBoite(m, { debut = Date.now(), classeJusqua = null } = {}) {
+  if (m.flag && m.flag.flagStatus === 'flagged') return true;
   const recu = new Date(m.receivedDateTime).getTime();
   if (debut - recu < 30 * 60 * 1000) return true;
   if (!classeJusqua || recu > new Date(classeJusqua).getTime()) return true;

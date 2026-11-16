@@ -787,7 +787,6 @@ function mailSort(m, op, corps, msgKo) {
   return api('/api/home?op=' + op, { method: 'POST', body: { id: m.id, ...corps } }).then(() => { JV.confirmer('m', m.id); diffuser(); })
     .catch((er) => { JV.oublier('m', m.id); if (er.message !== 'login') toast(msgKo + er.message, true); charger({ home: true }); });
 }
-const mailRetire = (m) => mailSort(m, 'mailretire', {}, 'Pas retiré dans Outlook : ');
 const mailGarde = (m, tache) => mailSort(m, 'mailgarde', tache ? { tache } : {}, 'Mail pas gardé dans Outlook : ');
 // 10/11 (demande de Franck) : mails « À lire » (utiles, sans action, non lus, sans drapeau) — hors compteur
 const aLire = () => (S.home && Array.isArray(S.home.aLire) ? S.home.aLire.filter((m) => !part(m.id)) : []);
@@ -980,7 +979,7 @@ function ecranPlacard() {
     ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', false)}
   </div>`;
   const nl = aLire().length;
-  if (nl) h += `<button class="ph-alire" data-act="pl:photo:alire">${nl} mail${nl > 1 ? 's' : ''} à lire <span>(sans action)</span></button>`;
+  if (nl) h += `<button class="ph-alire" data-act="pl:photo:alire">${nl} info${nl > 1 ? 's' : ''} mail${nl > 1 ? 's' : ''} <span>(à effacer quand vu)</span></button>`;
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // 4) la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste), rendez-vous et habitudes du jour compris
   h += jaugeHtml(true);
@@ -1155,19 +1154,24 @@ function ecranReste() {
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
 function ecranPhoto() {
   const ph = photo(), k = S.photo;
-  const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances', alire: 'Mails à lire' }[k] || '';
+  const lab = { mails: 'Mails à traiter', taches: 'Tâches du jour', relances: 'Échéances', alire: 'Infos mails' }[k] || '';
   let l = '';
-  if (k === 'alire') l = aLire().map((m) => `<a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}</b><span>${esc(court(m.sujet, 70))}</span></a>`).join('') || '<p class="ph-vide">Rien à lire.</p>';
+  // 16/11 22 h 30 (décision de Franck) : sur chaque notification mail, 3 gestes : ouvrir le mail (toucher la ligne),
+  // Claude (proposer une action ou une réponse), effacer (vu / déjà traité). Pas de réponse écrite dans l'appli.
+  const ext = IOS ? '' : ' target="_blank" rel="noopener"';
+  const btnClaude = (m) => `<a class="mf-b" href="${esc(lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »`) + 'Lis ce mail et propose-moi l’action à faire ou une réponse (brouillon Outlook avec brouillon_mail si je dis oui). Rien n’est envoyé.'))}"${ext}>✦ Claude</a>`;
+  if (k === 'alire') l = aLire().map((m) => `<div class="mf-l"><a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.sujet, 70))}</span></a>
+      <div class="mf-act">${btnClaude(m)}<button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`).join('') || '<p class="ph-vide">Rien de nouveau.</p>';
   else if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<div class="mf-l"><a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(court(m.resume || m.sujet, 90))}</b><span>${esc(quiMail(m.de))}${m.resume ? ' · ' + esc(court(m.sujet, 60)) : ''}</span></a>
-      <div class="mf-act"><a class="mf-b" href="${esc(lienClaudeQ(msgClaude(`Répondre au mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »`) + 'Lis ce mail et prépare ma réponse en brouillon Outlook (outil brouillon_mail). Rien n’est envoyé.'))}"${IOS ? '' : ' target="_blank" rel="noopener"'}>Répondre</a><button class="mf-b" data-act="pl:retirer:${esc(m.id)}">Retirer</button></div></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
+      <div class="mf-act">${btnClaude(m)}<button class="mf-b" data-act="pl:traite:${esc(m.id)}">Traité ✓</button></div></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))
       .map((x) => { const n = x.envoye_le ? joursDepuis(x.envoye_le) : null; return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`; }).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   }
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Utiles, sans action · à droite : vu · à gauche : drapeau (monte dans les mails à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Touche : ouvrir · à droite : traité · à gauche : plus tard (tâche) · la ligne reste ici tant que tu ne l’enlèves pas</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">Tout ce qui arrive, rangé dans Outlook · touche : ouvrir · Vu ✓ (ou à droite) : effacer · à gauche : drapeau (à traiter)</p>' : k === 'mails' ? '<p class="pl-aide">Ils attendent ta réponse · touche : ouvrir · Traité ✓ (ou à droite) : effacer · à gauche : plus tard (tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2387,7 +2391,8 @@ app.addEventListener('click', (e) => {
     else if (arg && arg.startsWith('dicter:')) { S.dicteId = arg.slice(7); S.dicteTexte = ''; S.ecran = 'dicter'; window.scrollTo(0, 0); }
     else if (arg === 'ecrirerep') { ecrireDicte(); return; }
     else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
-    else if (arg && arg.startsWith('retirer:')) { const id = arg.slice(8); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailRetire(m); toast('Retiré de la liste. Le mail reste rangé dans Outlook.'); } }
+    else if (arg && arg.startsWith('traite:')) { const id = arg.slice(7); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailFini(m); toast('Traité.'); } }
+    else if (arg && arg.startsWith('effacer:')) { const id = arg.slice(8); const m = aLire().find((x) => x.id === id); if (m) { mailVu(m); toast('Effacé.'); } }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'badge') {
       Notification.requestPermission().then((r) => { if (r !== 'granted') ecrireLoc('qg2_badge_non', true); else { dernierBadge = -1; toast('Le chiffre s’affiche sur l’icône.'); } rendu(); }).catch(() => {});
