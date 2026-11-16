@@ -428,9 +428,9 @@ export default async function handler(req, res) {
       const ko = rs.find((r) => !r.ok);
       if (ko) return send(res, 502, { error: 'outlook', message: 'Outlook ' + ko.status });
       // domino (10/11) : la ligne « Mail » du Journal de ce même mail passe « Traité » (plus de double carte)
-      waitUntil(lignesDesMails(ids).catch((e) => console.warn('lignes mail', e.message)));
-      // 16/11 : journal de bord, une ligne par mail traité (reçu, rangé, reste à faire)
-      if (c.sujet || c.de) waitUntil(noterMailTraite(c).catch((e) => console.warn('journal mail traité', e.message)));
+      // 16/11 : journal de bord, une ligne par mail traité (reçu, rangé, reste à faire) — sauf si ce mail a déjà
+      // sa ligne « Mail » au Journal (elle vient de passer « Traité ») : pas de doublon
+      waitUntil(lignesDesMails(ids).then((faits) => (!faits.length && (c.sujet || c.de) ? noterMailTraite(c) : null)).catch((e) => console.warn('lignes mail', e.message)));
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }

@@ -6,7 +6,7 @@ import { waitUntil } from '@vercel/functions';
 import { jetonServeur } from './_tri.js';
 import { fermerMailDeTache } from './_mailtache.js';
 
-// 16/11 : tâche venue d'un mail (« Mail … ») cochée dans l'appli -> le mail lié passe « terminé » et quitte la boîte au prochain passage
+// 16/11 (règle 8) : tâche cochée dans l'appli -> son mail lié (colonne « Id Outlook ») passe « terminé » et quitte la boîte au prochain passage
 async function fermerMailLie(id) {
   const at = await jetonServeur();
   if (at) await fermerMailDeTache(at, id);
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     // porte unique : la fiche + tous ses dominos (attentes liées, tâches du dossier, rappels Outlook)
     const { item, effets } = await modifierItem(id, body, { dominos: !(body && body.sansDominos) }); // sansDominos : « Changer » tâche <-> attente
-    if (body && body.archived === true && item && /^Mail /.test(item.title || '')) waitUntil(fermerMailLie(id).catch((e) => console.warn('mail lié', e.message)));
+    if (body && body.archived === true && item && item.type === 'Tâche') waitUntil(fermerMailLie(id).catch((e) => console.warn('mail lié', e.message)));
     return send(res, 200, { item, effets });
   } catch (e) {
     if (e.scope) return send(res, 403, { error: 'scope', message: e.message });
