@@ -406,6 +406,10 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph-l span { font-size: 17px; color: #4A4E56; }
 .ph-l span.det { color: #1C1E22; font-size: 17px; line-height: 1.35; }
 .ph-l.alerte { border-color: #D9532F; }
+/* 16/11 : flux Mails — sous chaque ligne, Répondre (brouillon via Claude) et Retirer (le mail reste dans la boîte) */
+.mf-l { display: flex; flex-direction: column; gap: 6px; }
+.mf-act { display: flex; gap: 8px; justify-content: flex-end; }
+.mf-b { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border: 1.5px solid #CFCDC6; border-radius: 22px; background: #FFFFFF; color: #3A3E46; font: inherit; font-size: 16px; text-decoration: none; cursor: pointer; }
 .ph-gl { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 .ph-jauge { margin-top: 14px; width: 100%; max-width: none; box-sizing: border-box; }

@@ -90,6 +90,11 @@ await verifier('liste à lire', "document.querySelectorAll('.ph-gl[data-k=\"l\"]
 await clic('pl:home');
 await clic('pl:photo:mails');
 await verifier('photo des mails', "document.querySelectorAll('.ph-l').length === 1");
+// 16/11 (flux Mails, étape 1) : chaque ligne a « Répondre » (Claude, brouillon) et « Retirer » (le mail reste dans la boîte)
+await verifier('mails : Répondre et Retirer', "[...document.querySelectorAll('.mf-act .mf-b')].map((b) => b.textContent).join('|') === 'Répondre|Retirer' && document.querySelector('.mf-act a.mf-b').href.includes('claude')");
+await pg.screenshot({ path: 'tests/capture-mails.png' });
+await clic('pl:retirer:o1');
+await verifier('mails : Retirer enlève la ligne', "document.querySelectorAll('.ph-gl[data-k=\"m\"]').length === 0 && document.body.textContent.includes('Le mail reste dans ta boîte')");
 await clic('pl:home');
 await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");

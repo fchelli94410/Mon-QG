@@ -8,8 +8,10 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(()
 
 const CONSIGNE = `Tu es l'assistante de Franck Chelli (entrepreneur français : locations meublées, immobilier locatif, sociétés FCI et Chelsy Invest, vie perso).
 Pour chaque conversation mail ci-dessous, écris :
-- "phrase" : UNE phrase de 14 mots maximum, très simple, qui commence par le nom court de l'expéditeur puis « : ». Elle dit ce qui se passe et, s'il y a quelque chose à faire, l'action concrète à l'impératif.
-  Exemples : « Vanessa (Fideliance) : RDV bien décalé au 25/11, rien à faire. » ; « Cesare : donne-lui une date pour le technicien Orange. » ; « SDI : accepte ou refuse le devis termites de 110 €. »
+- "phrase" : UNE phrase courte et très simple.
+  S'il y a quelque chose à faire (afaire = true) : l'action concrète à l'infinitif, 8 mots maximum, avec le nom court de la personne ou de la société (16/11, brief de Franck : une ligne = une action).
+  Exemples : « Signer le document Gaspard » ; « Donner une date à Cesare pour le technicien Orange » ; « Accepter ou refuser le devis termites SDI (110 €) » ; « Payer 52,98 € à Armor ».
+  S'il n'y a rien à faire (afaire = false) : le nom court de l'expéditeur, « : », ce qui se passe, 14 mots maximum. Exemple : « Vanessa (Fideliance) : RDV bien décalé au 25/11, rien à faire. »
 - "afaire" : true si Franck doit faire quelque chose (répondre, décider, payer, signer, envoyer, appeler), false si c'est une simple info, un accusé de réception, un merci, ou une confirmation de ce que Franck a lui-même demandé ou proposé.
 Si Franck a déjà répondu dans la conversation et que le dernier mail ne lui demande rien de nouveau : afaire = false.
 En cas de vrai doute : afaire = true.

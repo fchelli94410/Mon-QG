@@ -60,6 +60,7 @@ const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsub
 export function resteDansBoite(m, { nuit, debut = Date.now(), envoi = {}, rienAFaire = new Set() }) {
   if ((m.categories || []).includes('Tâche Mon QG')) return true; // 14/11 : mail devenu tâche pas encore faite, reste dans la boîte quoi qu'il arrive
   const fini = m.flag && m.flag.flagStatus === 'complete';
+  if ((m.categories || []).includes('Retiré Mon QG') && !fini) return true; // 16/11 : retiré de la liste Mails, le mail ne quitte la boîte que sur « Traité »
   if (!nuit) return fini ? false : 'jour';
   if (debut - new Date(m.receivedDateTime).getTime() < 30 * 60 * 1000) return 'jour'; // arrivé il y a moins de 30 min
   if (!m.isRead && !fini) return true; // 10/11 (règle de Franck, mails.md §2) : un mail NON LU ne bouge jamais la nuit

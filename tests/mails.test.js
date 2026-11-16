@@ -76,3 +76,13 @@ test('apprentissage : un drapeau sur un mail « À lire » note l’expéditeur 
   const regles = [...M.pages.values()].filter((p) => p.parent.data_source_id === JOURNAL && p.properties.Type.select.name === 'Règle');
   assert.equal(regles.length, 1);
 });
+
+// 16/11 (flux Mails, étape 1) : journal de bord, une ligne par mail traité (reçu, rangé, reste à faire)
+test('journal : ligne « Mail traité » courte, sans « RE : », avec la date de réception', async () => {
+  const { ligneMailTraite } = await import('../api/home.js');
+  const l = ligneMailTraite({ de: 'GASPARD Elisabeth', sujet: 'RE: TR: Prévoyance - baisse', recu: '2026-11-16T10:48:00Z' });
+  assert.equal(l.titre, 'Mail traité : GASPARD Elisabeth · Prévoyance - baisse');
+  assert.match(l.resume, /^Reçu le 16\/11 à 11:48\. /);
+  assert.match(l.resume, /Reste à faire : rien\.$/);
+  assert.equal(ligneMailTraite({}).titre, 'Mail traité : Mail');
+});

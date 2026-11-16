@@ -8,6 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
+import { retirerMail, garderMail, CAT_RETIRE } from './_mailtache.js';
 import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
@@ -116,6 +117,7 @@ async function mailsEnCours() {
     .filter((m) => !horsBoite.has(m.parentFolderId))
     .filter((m) => !(m.flag && m.flag.flagStatus === 'complete'))
     .filter((m) => !(m.categories || []).includes('Tâche Mon QG')) // 14/11 : mail devenu tâche, gardé dans la boîte mais déjà suivi par sa tâche
+    .filter((m) => !(m.categories || []).includes(CAT_RETIRE)) // 16/11 : retiré de la liste Mails (reste dans la boîte, plus affiché)
     // 05/11 15 h 39 (définition fixée avec Franck) : un mail compte tant qu'il n'est pas TRAITÉ. Lu ou non lu ne compte pas.
     // Traité = répondu dans la même conversation (filtre plus bas), ou drapeau « terminé » (glissé à droite, ou marqué par Claude)
     .filter((m) => !MOI_MAIL.test((m.from && m.from.emailAddress && m.from.emailAddress.address) || ''))
@@ -157,6 +159,20 @@ async function mailsEnCours() {
 }
 
 const TZ = 'Europe/Paris';
+
+// 16/11 (brief Franck) : journal de bord des mails traités dans l'appli — reçu quand, rangé où, reste à faire
+export function ligneMailTraite({ de = '', sujet = '', recu = '' } = {}) {
+  const q = String(de || 'Mail').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const o = String(sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+  const d = recu && !Number.isNaN(new Date(recu).getTime()) ? new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(recu)).replace(' ', ' à ') : '';
+  return { titre: 'Mail traité : ' + q + (o ? ' · ' + o : ''), resume: (d ? 'Reçu le ' + d + '. ' : '') + 'Marqué « Traité » dans Mon QG : drapeau terminé, rangé au prochain passage du tri. Reste à faire : rien.' };
+}
+async function noterMailTraite(c) {
+  const l = ligneMailTraite(c);
+  await notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim() }, properties: {
+    Titre: { title: [{ text: { content: l.titre.slice(0, 200) } }] }, 'Résumé': { rich_text: [{ text: { content: l.resume } }] },
+    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } } } });
+}
 
 const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
 const sel = (p) => (p && p.select && p.select.name) || '';
@@ -387,6 +403,19 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
+  // 16/11 (flux Mails, étape 1) : « Retirer » = la ligne sort de la liste, le mail reste dans la boîte ;
+  // « Plus tard » = le mail devient une tâche et reste dans la boîte jusqu'à ce que la tâche soit cochée. Rien supprimé.
+  if ((op === 'mailretire' || op === 'mailgarde') && req.method === 'POST') {
+    const c = (req.body && typeof req.body === 'object') ? req.body : {};
+    const id = String(c.id || ''), tache = String(c.tache || '');
+    if (!id || id.length > 300 || (tache && !/^[0-9a-f-]{32,36}$/i.test(tache))) return send(res, 400, { error: 'input' });
+    try {
+      const at = await jetonTri();
+      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible.' });
+      if (op === 'mailretire') await retirerMail(at, id); else await garderMail(at, id, tache || null);
+      return send(res, 200, { ok: true });
+    } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
+  }
   if (op === 'mailfini' && req.method === 'POST') {
     const c = (req.body && typeof req.body === 'object') ? req.body : {};
     // 05/11 : une ligne = une conversation -> tous ses mails passent en traité
@@ -400,6 +429,8 @@ export default async function handler(req, res) {
       if (ko) return send(res, 502, { error: 'outlook', message: 'Outlook ' + ko.status });
       // domino (10/11) : la ligne « Mail » du Journal de ce même mail passe « Traité » (plus de double carte)
       waitUntil(lignesDesMails(ids).catch((e) => console.warn('lignes mail', e.message)));
+      // 16/11 : journal de bord, une ligne par mail traité (reçu, rangé, reste à faire)
+      if (c.sujet || c.de) waitUntil(noterMailTraite(c).catch((e) => console.warn('journal mail traité', e.message)));
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
