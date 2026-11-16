@@ -25,6 +25,12 @@
       out.push({ type: 'doc', cle, bien: b.id === 'banques' ? 'Banques' : b.id === 'fiscal' ? 'Impôts' : b.nom, titre: doc.nom,
         quand: cs.map((c) => c.libelle).join(', '), ou: doc.ou, collecte: doc.collecte || doc.source, decisions: cs.map((c) => `doc|${b.id}|${doc.id}|${c.periode}`) });
     }
+    // Fichiers rangés que l'outil ne reconnaît pas : Franck dit quel document c'est
+    for (const b of d.biens || []) for (const f of b.aClasser || []) {
+      const cle = 'fic|' + f.id;
+      if (remis(cle)) continue;
+      out.push({ type: 'fichier', cle, bien: b.nom, titre: f.nom, lien: f.lien, options: (b.docs || []).filter((x) => x.id !== 'depenses').map((x) => ({ v: `${b.id}|${x.id}`, t: x.nom })) });
+    }
     for (const l of ((d.pointage && d.pointage.aJustifier) || [])) {
       const cle = 'pay|' + l.cle;
       if (remis(cle)) continue;
@@ -73,13 +79,15 @@
   function boutons(c) {
     if (c.type === 'question') return `<button class="jeu-b oui" data-j="oui">Oui</button><button class="jeu-b non" data-j="non">Non</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
     if (c.type === 'paiement') return `<button class="jeu-b oui" data-j="depose">📥 Je mets la facture dans A TRAITER</button><button class="jeu-b non" data-j="perso">🏠 C'était perso</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
-    return `<button class="jeu-b oui" data-j="depose">📥 C'est fait, il est dans A TRAITER</button><button class="jeu-b non" data-j="sansobjet">🚫 Pas besoin cette fois</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
+    if (c.type === 'fichier') return `<select class="jeu-choix" aria-label="Quel document ?"><option value="">Choisis le document…</option>${c.options.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}<option value="ignore">Pas un document à suivre</option></select>
+      <button class="jeu-b oui" data-j="classer">✓ C'est ça</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
+    return `<button class="jeu-b oui" data-j="depose">📥 C'est fait, il est dans A TRAITER</button><button class="jeu-b non" data-j="sansobjet">🚫 Pas besoin cette fois</button><button class="jeu-b non" data-j="introuvable">🔍 Je ne l'ai pas (introuvable)</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
   }
   function afficher(msg) {
     const ov = document.getElementById('jeu');
     const c = etat.file[etat.i];
     if (!c) return victoire(false);
-    const ico = c.type === 'question' ? '❓' : c.type === 'paiement' ? '💳' : '📄';
+    const ico = c.type === 'question' ? '❓' : c.type === 'paiement' ? '💳' : c.type === 'fichier' ? '🗂️' : '📄';
     const reste = etat.total - etat.faits - etat.tard;
     const motiv = reste === 1 ? 'Dernière carte !' : reste <= 3 ? `Plus que ${reste} !` : '';
     ov.innerHTML = barre() + `<div class="jeu-scene"><article class="jeu-carte ${calme() ? '' : 'entre'}" style="--b:${COUL[c.bien] || '#14532D'}">
@@ -88,6 +96,7 @@
       ${c.type === 'doc' ? `<p class="jeu-quand">Manque : <b>${esc(c.quand)}</b></p><p class="jeu-ou">Où le trouver : ${esc(c.ou)}</p><p class="jeu-aide">${esc(aide(c))}</p>` : ''}
       ${c.type === 'paiement' ? `<p class="jeu-quand">Payé le <b>${esc(c.quand)}</b> sans justificatif trouvé.</p><p class="jeu-aide">Une facture, un ticket ou une note : mets-le dans A TRAITER. Si c'était une dépense perso, dis-le.</p>` : ''}
       ${c.type === 'question' && c.detail ? `<p class="jeu-aide">${esc(c.detail)}</p>` : ''}
+      ${c.type === 'fichier' ? `<p class="jeu-quand">Je ne reconnais pas ce fichier. <b>C'est quel document ?</b></p><p class="jeu-ou"><a href="${esc(c.lien)}" target="_blank" rel="noopener">Ouvrir le fichier</a></p>` : ''}
       <div class="jeu-actions">${boutons(c)}</div><p class="jeu-err" role="alert"></p></article></div>`;
     ov.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => agir(b.dataset.j, b); });
     if (msg) { const p = document.createElement('div'); p.className = 'jeu-pop'; p.textContent = msg; ov.appendChild(p); setTimeout(() => p.remove(), 1400); }
@@ -105,11 +114,14 @@
     const c = etat.file[etat.i];
     const carte = document.querySelector('.jeu-carte');
     if (a === 'tard') { remettre(c.cle); etat.tard++; return suivante(carte, 'gauche', '⏳ Je te la redemande dans 2 jours'); }
+    const choix = c.type === 'fichier' ? (document.querySelector('.jeu-choix') || {}).value : null;
+    if (c.type === 'fichier' && !choix) { const z = document.querySelector('.jeu-err'); if (z) z.textContent = 'Choisis d’abord le document dans la liste.'; return; }
     document.querySelectorAll('.jeu-b').forEach((b) => { b.disabled = true; });
     bouton.classList.add('attente');
     try {
       if (c.type === 'question') await envoyer('/api/journal?id=' + encodeURIComponent(c.src.rowId), { statut: 'Traité', reponse: a === 'oui' ? 'Oui' : 'Non' }, 'PATCH');
       else if (c.type === 'paiement') { if (a === 'perso') await envoyer('/api/lmnp-decision', { an: etat.an, cle: c.src.cle, decision: 'perso' }); else remettre(c.cle); }
+      else if (c.type === 'fichier') await envoyer('/api/lmnp-decision', { an: etat.an, cle: c.cle, decision: choix });
       else for (const k of c.decisions) await envoyer('/api/lmnp-decision', { an: etat.an, cle: k, decision: a });
       etat.faits++;
       suivante(carte, 'droite', ENCOURAGE[etat.faits % ENCOURAGE.length]);

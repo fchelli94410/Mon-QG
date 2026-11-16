@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier, factureConnue, nomFacture } from '../api/_lmnp_mails.js';
-import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle } from '../api/_lmnp.js';
+import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle, decisionsCorrigees, decisionValide, nonReconnus } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
 const f = (...noms) => noms.map((nom) => ({ nom, lien: 'x' }));
@@ -155,6 +155,43 @@ assert.equal(beaucoup.impot.total, 30000 + 18600);
   assert.deepEqual(r.map((c) => c.etat), ['ok', 'manque', 'a_venir']); // sans objet → réglé ; déposé → reste « manque » mais marqué ; à venir inchangé
   assert.equal(r[1].depose, '2026-11-09');
   assert.equal(appliquerDecisions('arles', { id: 'box' }, cs, dec, '2026-11-20')[1].depose, undefined); // déposé il y a plus de 3 jours et toujours pas rangé : redemandé
+}
+
+// ---------- « Introuvable » (17/11) : ni reçu, ni redemandé ----------
+{
+  const cs = [{ periode: 'unique', etat: 'manque' }];
+  const r = appliquerDecisions('arles', { id: 'diag' }, cs, { 'doc|arles|diag|unique': 'introuvable' }, '2026-11-17');
+  assert.equal(r[0].etat, 'introuvable');
+  // les 4 documents marqués « sans objet » le 16/11 passent en « introuvable » ; une vraie décision « sans objet » reste
+  const d = decisionsCorrigees({ 'doc|courbevoie|mandat|unique': 'sansobjet', 'doc|arles|box|2026-09': 'sansobjet' });
+  assert.equal(d['doc|courbevoie|mandat|unique'], 'introuvable');
+  assert.equal(d['doc|arles|box|2026-09'], 'sansobjet');
+  assert.ok(decisionValide('doc|arles|diag|unique', 'introuvable'));
+  assert.ok(decisionValide('fic|01ABCDEF2345', 'montevrain|copro'));
+  assert.ok(decisionValide('fic|01ABCDEF2345', 'ignore'));
+  assert.ok(!decisionValide('fic|01ABCDEF2345', 'n importe quoi'));
+  assert.ok(!decisionValide('doc|arles|diag|unique', 'perso'));
+}
+
+// ---------- « À classer » : fichiers rangés que l'outil ne reconnaît pas (17/11) ----------
+{
+  const docsM = BIENS.find((b) => b.id === 'montevrain').docs;
+  const fic = (id, nom) => ({ id, nom, lien: 'x', dossier: '01 - Immobilier/11.LMNP/114-Montévrain - Studio FM' });
+  const liste = [
+    fic('a1', '2026-03-20 - Immo Baltard CRG - Montévrain.pdf'), // reconnu (relevé de gérance)
+    fic('a2', '2026-04-02 - Courrier ASL - Montévrain.pdf'), // pas reconnu → à classer
+    fic('a3', '2026-05-10 - Leroy Merlin - robinet 34,90 € - Montévrain.pdf'), // facture de dépense (montant) → pointage
+    fic('a4', '2025-06-01 - Courrier ancien - Montévrain.pdf'), // autre année
+    fic('a5', 'scan sans date.pdf'), // pas de date
+    fic('a6', '2026-07-01 - notes.json'), // pas un document
+    fic('a7', '2026-08-01 - Lettre inconnue - Montévrain.pdf') // déjà classé par Franck
+  ];
+  const r = nonReconnus(docsM, liste, 2026, { 'fic|a7': 'ignore' });
+  assert.deepEqual(r.map((x) => x.id), ['a2']);
+  // fichier classé à la main : compte pour le document choisi même si son nom ne contient pas les bons mots
+  const copro = docsM.find((x) => x.id === 'copro');
+  const cs = cases(copro, [{ ...fic('a2', '2026-04-02 - Courrier ASL - Montévrain.pdf'), pour: 'copro' }], 2026, '2026-11-17');
+  assert.deepEqual(cs.map((c) => c.etat), ['manque', 'ok', 'manque', 'a_venir']);
 }
 
 // ---------- Onglet « Collecte » ----------

@@ -169,6 +169,8 @@ const ajoute = (iso, jours) => { const d = new Date(iso + 'T12:00:00Z'); d.setUT
 const p2 = (n) => String(n).padStart(2, '0');
 const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).getUTCDate())}`;
 
+// Date de dernière modification (fichier classé à la main dont le nom n'a pas de date)
+const dateModif = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
 // Date lue au début du nom : « 2026-05-19 - … », « 2026-05 - … », « 2026 - … »
 export function dateDuNom(nom) {
   const m = /^\s*(20\d\d)(?:[-_. ](0[1-9]|1[0-2]))?(?:[-_. ](0[1-9]|[12]\d|3[01]))?(?!\d)/.exec(String(nom || ''));
@@ -207,7 +209,7 @@ async function fichiersDe(at, dossier) {
     for (const { d, out } of res) {
       for (const it of out) {
         if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
-        else if (it.file) fichiers.push({ nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime });
+        else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime });
       }
     }
   }
@@ -217,7 +219,9 @@ async function fichiersDe(at, dossier) {
 // ---------- Règles ----------
 // Pour un document du catalogue et une liste de fichiers, renvoie une case par période attendue.
 export function cases(doc, fichiers, an, auj) {
-  const bons = fichiers.filter((f) => doc.mots.test(f.nom) && !EXCLU.test(f.nom)).map((f) => ({ ...f, d: dateDuNom(f.nom) })).filter((f) => f.d);
+  // f.pour : fichier classé à la main par Franck (« À classer ») : il compte même si son nom n'a pas les bons mots
+  const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(f.nom) && !EXCLU.test(f.nom)))
+    .map((f) => ({ ...f, d: dateDuNom(f.nom) || (f.pour === doc.id ? dateModif(f.modifie) : null) })).filter((f) => f.d);
   const etat = (trouves, limite) => {
     if (trouves.length) return { etat: 'ok', fichiers: trouves.map((f) => ({ nom: f.nom, lien: f.lien })) };
     if (auj <= limite) return { etat: 'a_venir', limite };
@@ -242,7 +246,7 @@ export function cases(doc, fichiers, an, auj) {
     return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
-    const t = fichiers.filter((f) => doc.mots.test(`${f.dossier || ''}/${f.nom}`) && !EXCLU.test(f.nom));
+    const t = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(`${f.dossier || ''}/${f.nom}`) && !EXCLU.test(f.nom)));
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
   }
   if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : nommé avec l'année de l'exercice, ou reçu en début d'année
@@ -346,29 +350,63 @@ export async function deciderPointage(at, an, cle, decision) {
   return { ok: true };
 }
 // Mode « On en est où ? » : réponse de Franck sur un document manquant.
-// cle = doc|<bien>|<doc>|<période>  ;  decision = 'sansobjet' (n'existe pas cette fois) ou 'depose' (mis dans A TRAITER, le rangement le classe)
+// cle = doc|<bien>|<doc>|<période>  ;  decision = 'sansobjet' (n'existe pas cette fois), 'introuvable' (il existe mais Franck ne l'a pas)
+//   ou 'depose' (mis dans A TRAITER, le rangement le classe)
+// cle = fic|<id OneDrive>  ;  decision = '<bien>|<doc>' (ce fichier est ce document) ou 'ignore' (pas un document à suivre)
 export function cleDoc(bien, doc, periode) { return `doc|${bien}|${doc}|${periode}`; }
+export function decisionValide(cle, decision) {
+  cle = String(cle || ''); decision = String(decision || '');
+  if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable|depose)$/.test(decision);
+  if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|[a-z]+\|[a-z0-9]+)$/i.test(decision);
+  return false;
+}
 export async function deciderDoc(at, an, cle, decision) {
   an = Number(an);
-  if (!/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(String(cle || '')) || !/^(sansobjet|depose)$/.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
   const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
-  decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : 'sansobjet';
+  decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
   const r = await fetch(`${G}${cheminApi(decisionsChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   cache = null;
   return { ok: true };
 }
 // Applique les réponses de Franck aux cases d'un document (pur, testable) :
-// « sans objet » → la case compte comme réglée ; « déposé » → reste manquante 3 jours au plus, marquée « déposé » (le rangement du soir la classe)
+// « sans objet » → la case compte comme réglée (le document n'existe pas) ;
+// « introuvable » → il existe mais Franck ne l'a pas : case grise, ni comptée reçue ni redemandée (17/11, décision de Franck) ;
+// « déposé » → reste manquante 3 jours au plus, marquée « déposé » (le rangement du soir la classe)
 export function appliquerDecisions(bienId, doc, cs, decisions, auj) {
   return cs.map((c) => {
     const d = decisions[cleDoc(bienId, doc.id, c.periode)];
     if (!d || c.etat === 'ok' || c.etat === 'a_venir') return c;
     if (d === 'sansobjet') return { ...c, etat: 'ok', decision: 'sansobjet' };
+    if (d === 'introuvable') return { ...c, etat: 'introuvable', decision: 'introuvable' };
     const m = /^depose\|(\d{4}-\d\d-\d\d)$/.exec(d);
     if (m && (Date.parse(auj) - Date.parse(m[1])) / 86400000 <= 3) return { ...c, depose: m[1] };
     return c;
   });
+}
+// 16/11 : ces 4 documents avaient été marqués « sans objet » alors qu'ils existent mais restent introuvables
+// (contrat Cleerz, DPE d'Arles, factures des meubles d'Arles et de Saint-Maurice) : ils passent en « introuvable ».
+export const INTROUVABLES = ['doc|courbevoie|mandat|unique', 'doc|arles|diag|unique', 'doc|arles|origine|unique', 'doc|saintmaurice|origine|unique'];
+export function decisionsCorrigees(decisions) {
+  const d = { ...(decisions || {}) };
+  for (const k of INTROUVABLES) if (d[k] === 'sansobjet') d[k] = 'introuvable';
+  return d;
+}
+// « À classer » : fichiers de l'année rangés dans les dossiers d'un bien qui ne correspondent à aucun document attendu
+// (ni à une facture de dépense : nom avec un montant en €, contrôlée par le pointage). Franck dit ce que c'est. Pur, testable.
+const TYPE_DOC = /\.(pdf|jpe?g|png|heic|docx?|msg|eml|xlsx?)$/i;
+const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
+export function nonReconnus(docs, fichiers, an, decisions = {}) {
+  const vus = new Set();
+  return fichiers.filter((f) => {
+    if (!f.id || vus.has(f.id)) return false;
+    vus.add(f.id);
+    if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(f.nom) || EXCLU.test(f.nom) || MONTANT.test(f.nom)) return false;
+    const d = dateDuNom(f.nom);
+    if (!d || d.an !== an) return false;
+    return !docs.some((doc) => doc.mots && (doc.mots.test(f.nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${f.nom}`))));
+  }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
 export async function questionsLMNP() {
@@ -411,19 +449,22 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     lot.forEach((c, k) => lus.set(c, r[k]));
   }
 
-  const decisions = decisionsLues || {};
+  const decisions = decisionsCorrigees(decisionsLues);
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
-    const fichiersBien = dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []);
+    // fichier classé à la main par Franck : fic|<id> = '<bien>|<doc>'
+    const classe = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(b.id + '|') ? { ...f, pour: v.slice(b.id.length + 1) } : f; };
+    const fichiersBien = dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe);
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
     const docs = b.docs.map((doc) => {
-      const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []) : fichiersBien;
+      const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersBien;
       const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj);
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
     });
-    const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
+    const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
-    return { id: b.id, nom: b.nom, gestion: b.gestion, docs, compte, dossiersAbsents: absents };
+    const aClasser = b.id === 'banques' || b.id === 'fiscal' ? [] : nonReconnus(b.docs, fichiersBien, an, decisions);
+    return { id: b.id, nom: b.nom, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
   const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP()]);
@@ -438,11 +479,11 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
       return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok' };
     });
     banques.docs.unshift({ id: 'depenses', nom: 'Justificatifs de toutes les dépenses (achats, travaux, frais)', freq: 'mois', collecte: 'pointage', source: 'toi', ou: 'factures, tickets ou notes de frais, à ranger dans le dossier du bien', activite: false, cases: cs });
-    banques.compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
+    banques.compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of banques.docs) for (const c of d.cases) banques.compte[c.etat]++;
   }
-  const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0 };
-  for (const b of biens) for (const k of Object.keys(total)) total[k] += b.compte[k];
+  const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
+  for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
   const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions };
   cache = { cle, t: Date.now(), data };
   return data;
