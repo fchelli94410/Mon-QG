@@ -392,6 +392,8 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ac-bloc .ph-liste { margin-top: 8px; }
 .ac-voir { display: block; width: 100%; margin-top: 8px; padding: 10px 14px; border: 0; border-radius: 14px; background: #EEF3FA; color: #2F4A6D; font: inherit; font-size: 17px; font-weight: 600; }
 .ph-l.retard { border-color: #E8A33D; }
+.ac-num, .ph-l span.ac-num { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; margin-right: 10px; padding: 0 6px; border-radius: 15px; background: #1F3F94; color: #FFFFFF; font-size: 17px; font-weight: 800; vertical-align: 3px; }
+.ph-l.alerte span.ac-num { background: #B3361F; }
 .ph-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 12px; border: 2px solid #E3E1DA; border-radius: 20px; background: #FFFFFF; font-family: inherit; color: #1C1E22; text-align: left; min-width: 0; }
 .ph-t b { font-size: 44px; line-height: 1; font-weight: 800; color: #1F3F94; }
 .ph-t .l { font-size: 19px; font-weight: 700; }

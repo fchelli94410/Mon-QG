@@ -1161,16 +1161,18 @@ function tachesTriees(ts) {
   const a = auj(), rang = (x) => (jourDe(x) < a ? 0 : x.mailId ? 2 : 1);
   return ts.slice().sort((x, y) => rang(x) - rang(y) || trierDate(x, y));
 }
-function ligneAFaire(x) {
+// 16/11 22 h 55 (demande de Franck) : chaque ligne numérotée 1, 2, 3… pour voir d'un coup combien il reste à faire
+const numero = (i) => (Number.isInteger(i) ? `<span class="ac-num">${i + 1}</span>` : '');
+function ligneAFaire(x, i) {
   const retard = jourDe(x) < auj();
   const quand = retard ? 'Dépassée · prévue ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '');
-  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${retard ? '⚠️ ' : ''}${x.mailId ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
+  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${x.mailId ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
   return x.mailId ? `<div class="mf-l">${a}<div class="mf-act"><a class="mf-b" href="${esc(lienMailTache(x))}">Ouvrir le mail</a></div></div>` : a;
 }
 const echeancesTriees = (ds) => ds.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')));
-function ligneEcheance(x) {
+function ligneEcheance(x, i) {
   const n = x.envoye_le ? joursDepuis(x.envoye_le) : null;
-  return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${EXT()}><b>${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`;
+  return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${EXT()}><b>${numero(i)}${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`;
 }
 function ligneInfo(m) {
   return `<div class="mf-l"><a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.sujet, 70))}</span></a>
