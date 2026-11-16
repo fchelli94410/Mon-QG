@@ -392,6 +392,11 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ac-bloc .ph-liste { margin-top: 8px; }
 .ac-voir { display: block; width: 100%; margin-top: 8px; padding: 10px 14px; border: 0; border-radius: 14px; background: #EEF3FA; color: #2F4A6D; font: inherit; font-size: 17px; font-weight: 600; }
 .ph-l.retard { border-color: #E8A33D; }
+/* 16/11 23 h 15 : rendez-vous des prochaines 24 h ; à moins de 3 h : rouge qui clignote */
+.ph-l.rdv { border-color: #3A62B8; background: #F3F6FD; }
+.ph-l.rdv.urgent { border-color: #D9532F; background: #FDF1EE; animation: rdvClignote 1.4s ease-in-out infinite; }
+@keyframes rdvClignote { 50% { box-shadow: 0 0 0 6px rgba(217, 83, 47, 0.25); } }
+@media (prefers-reduced-motion: reduce) { .ph-l.rdv.urgent { animation: none; } }
 .ph-l span.det.fait { color: #1E6B3A; font-size: 16px; } /* 16/11 : ce que Claude a fait du mail */
 .ph-l span.det.doute { color: #9A5A00; font-size: 16px; font-weight: 600; } /* 16/11 : document pas compris -> question à Franck */
 .ac-num, .ph-l span.ac-num { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; margin-right: 10px; padding: 0 6px; border-radius: 15px; background: #1F3F94; color: #FFFFFF; font-size: 17px; font-weight: 800; vertical-align: 3px; }

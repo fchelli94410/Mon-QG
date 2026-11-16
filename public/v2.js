@@ -977,11 +977,17 @@ function ecranPlacard() {
   // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre (voir blocAccueil) ; plus de compteurs ni de cartes priorités
   void top; void reste;
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
-  // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️)
-  const ts = tachesTriees(ph.taches);
+  // 0) 16/11 23 h 15 (décision de Franck) : les rendez-vous des prochaines 24 h, en tête (la veille au soir pour un rendez-vous
+  //    du matin) ; à moins de 3 h la ligne passe en rouge et clignote. Puis UNE seule priorité, la plus importante.
+  const rv = rdvsProches();
+  if (rv.length) h += blocAccueil('Rendez-vous', rv.length, rv.map(ligneRdv), 10, 'taches', '');
+  const p1 = top[0];
+  if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span>Ta priorité</span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
+  // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
+  const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
   h += blocAccueil('Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
   // 2) Échéances : on attend quelqu'un, le délai normal est passé
-  const ec = echeancesTriees(ph.dues);
+  const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
   h += blocAccueil('Échéances', ec.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
   // 3) Journal des mails : de l'information seulement
   const inf = aLire();
@@ -1168,6 +1174,21 @@ function ligneAFaire(x, i) {
   const quand = retard ? 'Dépassée · prévue ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '');
   const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${x.mailId ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
   return x.mailId ? `<div class="mf-l">${a}<div class="mf-act"><a class="mf-b" href="${esc(lienMailTache(x))}">Ouvrir le mail</a></div></div>` : a;
+}
+// Rendez-vous (Notion « Agenda » et agenda Outlook) qui commencent dans les 24 h, ou en cours ; un même rendez-vous une seule fois
+function rdvsProches() {
+  const now = Date.now();
+  return S.items.filter((x) => !x.archived && x.type === 'Agenda' && x.date && x.date.start && x.date.start.length > 10)
+    .filter((x) => { const d = new Date(x.date.start).getTime(); const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000; return fin > now && d - now < 24 * 3600000; })
+    .sort((p, q) => String(p.date.start).localeCompare(String(q.date.start)))
+    .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase() && y.date.start === x.date.start) === i);
+}
+function ligneRdv(x) {
+  const d = new Date(x.date.start).getTime(), mn = Math.round((d - Date.now()) / 60000);
+  const heure = fmtHeure(heureDe(x)).trim();
+  const quand = mn <= 0 ? 'En cours · ' + heure : mn < 60 ? 'Dans ' + mn + ' min · ' + heure : mn < 180 ? 'Dans ' + Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0') + ' · ' + heure : (jourDe(x) === auj() ? 'Aujourd’hui · ' : 'Demain · ') + heure;
+  const href = lienClaudeQ(`J'ai un rendez-vous ${jourDe(x) === auj() ? 'aujourd’hui' : 'demain'} à ${heure} : « ${x.title} ». Regarde dans mes mails, mon agenda, Notion et le journal Mon QG ce qui le concerne, et dis-moi en 3 points max ce que je dois préparer ou ne pas oublier (adresse, documents, heure de départ).`);
+  return `<a class="ph-l rdv${mn < 180 ? ' urgent' : ''}" href="${esc(href)}"${EXT()}><b>🕒 ${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${esc(quand)}</span></a>`;
 }
 const echeancesTriees = (ds) => ds.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')));
 function ligneEcheance(x, i) {

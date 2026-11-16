@@ -61,9 +61,11 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
-await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ph-sep span')].map((s) => s.textContent.split(' · ')[0]).join('|') === 'Tâches à faire|Échéances|Journal des mails'");
-await verifier('accueil (plus de compteurs ni de cartes priorités)', "!document.querySelector('.ph-grille') && !document.querySelector('.pr-carte') && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
-await verifier('accueil (tâche dépassée en premier, avec ⚠️)', "(document.querySelector('.ac-bloc .ph-gl[data-k=\"t\"] b') || {}).textContent.startsWith('1⚠️ Tâche en retard')");
+await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ph-sep span')].map((s) => s.textContent.split(' · ')[0]).join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails'");
+// 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
+await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
+await verifier('accueil (plus de compteurs, une seule priorité)', "!document.querySelector('.ph-grille') && document.querySelectorAll('.pr-carte').length === 1 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
+await verifier('accueil (la priorité = la tâche dépassée, pas répétée dans la liste)', "document.querySelector('.pr-carte').textContent.includes('Tâche en retard') && ![...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.includes('Tâche en retard'))");
 await verifier('accueil (tâche mail ✉️ + Ouvrir le mail, après les autres)', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.includes('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");
 await verifier('accueil (échéance)', "!!document.querySelector('.ac-bloc .ph-gl[data-k=\"r\"]')");
 await verifier('accueil (journal des mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");

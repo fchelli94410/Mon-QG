@@ -774,6 +774,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
   const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   if (!nuit && hParis >= 5 && hParis < 11) await questionsDuJour().catch((e) => console.warn('coach sujets', e.message));
+  // 16/11 23 h 15 : rappels de l'iPhone sur les vrais rendez-vous (veille 20 h ou 3 h avant + alarme 1 h avant), à chaque passage de jour
+  if (!nuit) await import('./_rappels.js').then((r) => r.syncRappels()).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 
   const deplaces = await deplacer(j.at, moves);
 

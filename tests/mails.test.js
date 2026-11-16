@@ -113,3 +113,11 @@ test('journal des mails : facture rangée seulement dans « Pièces jointes reç
   assert.equal(douteFacture({ sujet: 'FIDELIANCE - Facture n°00406529' }, 'Pièce jointe rangée : FRAIS 2026/1126/x.pdf'), false, 'rangée au bon endroit');
   assert.equal(douteFacture({ sujet: 'Invitation CCI' }, 'Pièce jointe rangée : Pièces jointes reçues/2026-11/programme.pdf'), false, 'pas une facture');
 });
+
+// 16/11 23 h 15 : rappel de l'iPhone pour un rendez-vous : matin -> la veille à 20 h ; après-midi -> 3 h avant
+test('rendez-vous : rappel la veille à 20 h (matin) ou 3 h avant (après-midi)', async () => {
+  const { rappelPour } = await import('../api/_rappels.js');
+  assert.equal(rappelPour('2026-11-17T08:30:00Z'), 13 * 60 + 30, 'dentiste 9 h 30 (Paris) : la veille à 20 h');
+  assert.equal(rappelPour('2026-11-17T13:00:00Z'), 180, '14 h : 3 h avant');
+  assert.equal(rappelPour('2026-07-01T06:00:00Z'), 12 * 60, 'été : 8 h (Paris), la veille à 20 h');
+});
