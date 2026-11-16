@@ -214,6 +214,11 @@ const TZ = 'Europe/Paris';
 // 16/11 23 h : « ce que j'ai fait de ce mail » : pièce jointe enregistrée (par la clé du mail, sinon par le sujet dans le nom
 // du fichier, pour les lignes d'avant), puis dossier Outlook où il est rangé
 const simple = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[^a-z0-9]+/g, '');
+// 16/11 23 h 10 (demande de Franck) : une facture (ou avoir, relevé, devis, appel de fonds) rangée seulement dans
+// « Pièces jointes reçues » = Claude n'a pas compris à quoi elle correspond -> la ligne le dit et pose la question
+export function douteFacture(m, fait) {
+  return /Pièces jointes reçues/.test(fait || '') && /factur|avoir|relev|devis|appel de fonds|quittance|échéancier/i.test((m.sujet || '') + ' ' + (fait || ''));
+}
 export function ceQuiAEteFait(m, pjParMail = {}, pjChemins = []) {
   let pj = pjParMail[cleCourte(m.id)] || '';
   if (!pj) { const s = simple(m.sujet).slice(0, 24); if (s.length >= 12) pj = (pjChemins.find((c) => simple(c).includes(s)) || '').replace(/^OneDrive\//, ''); }
@@ -622,7 +627,7 @@ export default async function handler(req, res) {
     home.mailsInfo = ec ? ec.info : [];
     home.aLire = ec ? ec.aLire || [] : null; // null = Outlook pas joint
     // 16/11 23 h (demande de Franck) : chaque ligne du journal des mails dit ce que Claude en a fait
-    if (home.aLire) home.aLire = home.aLire.map((m) => ({ ...m, fait: ceQuiAEteFait(m, pjParMail, pjChemins) }));
+    if (home.aLire) home.aLire = home.aLire.map((m) => { const fait = ceQuiAEteFait(m, pjParMail, pjChemins); return { ...m, fait, doute: douteFacture(m, fait) }; });
     home.mailsTraitesAuj = ec ? ec.traitesAuj || 0 : 0; // 06/11 : comptés « réglés » dans la jauge
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours

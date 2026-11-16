@@ -1177,8 +1177,8 @@ function ligneEcheance(x, i) {
 // 16/11 23 h 55 (demande de Franck) : la ligne dit de quoi parle le mail (phrase de l'IA, sinon l'objet) ;
 // la toucher ouvre le mail EN ENTIER dans l'appli (marche même rangé, là où l'appli Mail ne le trouvait pas)
 function ligneInfo(m) {
-  return `<div class="mf-l"><div class="ph-l ph-gl" role="button" tabindex="0" data-k="l" data-id="${esc(m.id)}" data-act="pl:lire:${esc(m.id)}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.resume || m.sujet, 110))}</span>${m.resume ? `<span class="det">${esc(court(m.sujet, 70))}</span>` : ''}${m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</div>
-      <div class="mf-act"><button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`;
+  return `<div class="mf-l"><div class="ph-l ph-gl" role="button" tabindex="0" data-k="l" data-id="${esc(m.id)}" data-act="pl:lire:${esc(m.id)}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.resume || m.sujet, 110))}</span>${m.resume ? `<span class="det">${esc(court(m.sujet, 70))}</span>` : ''}${m.doute ? `<span class="det doute">? Je ne sais pas à quoi correspond ce document (mis dans « Pièces jointes reçues »)</span>` : m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</div>
+      <div class="mf-act">${m.doute ? `<a class="mf-b" href="${esc(lienClaudeQ(msgClaude(`Document à identifier : mail de ${m.de || ''} · « ${m.sujet || ''} »`) + `Je ne sais pas à quoi correspond ce document (${m.fait || 'rangé dans Pièces jointes reçues'}). Lis le mail et la pièce jointe, dis-moi ce que c'est en une phrase, puis range-le au bon endroit quand je t'ai répondu.`))}"${EXT()}>✦ Je te dis</a>` : ''}<button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`;
 }
 S.lus = S.lus || {};
 function ecranLire() {

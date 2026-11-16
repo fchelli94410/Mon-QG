@@ -106,3 +106,10 @@ test('journal des mails : facture renommée retrouvée par son numéro', async (
   const pj = ['OneDrive/02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026/1126/2026-11-16 - Facture Fideliance 00406529 - FCI.pdf'];
   assert.equal(ceQuiAEteFait({ id: 'f', sujet: 'FIDELIANCE SERRIS - Facture n°00406529 à la date du 13/11/2026 pour FCI', rangeDans: '' }, {}, pj), 'Pièce jointe rangée : FRAIS 2026/1126/2026-11-16 - Facture Fideliance 00406529 - FCI.pdf');
 });
+
+test('journal des mails : facture rangée seulement dans « Pièces jointes reçues » = doute, question à Franck', async () => {
+  const { douteFacture } = await import('../api/home.js');
+  assert.equal(douteFacture({ sujet: 'Votre facture de novembre' }, 'Pièce jointe rangée : Pièces jointes reçues/2026-11/2026-11-16 - x.pdf'), true);
+  assert.equal(douteFacture({ sujet: 'FIDELIANCE - Facture n°00406529' }, 'Pièce jointe rangée : FRAIS 2026/1126/x.pdf'), false, 'rangée au bon endroit');
+  assert.equal(douteFacture({ sujet: 'Invitation CCI' }, 'Pièce jointe rangée : Pièces jointes reçues/2026-11/programme.pdf'), false, 'pas une facture');
+});
