@@ -125,6 +125,11 @@
   }
 
   function caseHtml(c, span) {
+    // Case réglée par une décision de Franck (« sans objet ») : pas de fichier à ouvrir
+    if (c.etat === 'ok' && !(c.fichiers || []).length) {
+      const sp0 = span > 1 ? ` colspan="${span}"` : '';
+      return `<td class="c ok"${sp0} title="Sans objet (décidé par Franck)"><span>${span > 1 ? '✓ Sans objet' : '✓'}</span></td>`;
+    }
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const sp = span > 1 ? ` colspan="${span}"` : '';
     const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'a_verifier' ? '?' : '·';
