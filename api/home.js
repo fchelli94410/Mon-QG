@@ -474,6 +474,21 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true });
     } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
   }
+  // 16/11 23 h : « Ouvrir le mail » d'une tâche venue d'un mail (colonne « Id Outlook ») : redirige vers le mail
+  // (appli Mail sur l'iPhone, Outlook web ailleurs). Lecture seule.
+  if (op === 'ouvrirmail' && req.method === 'GET') {
+    const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '');
+    if (!/^[A-Za-z0-9_=+\/-]{20,300}$/.test(id)) return send(res, 400, { error: 'input' });
+    try {
+      const at = await jetonTri();
+      const r = at ? await graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })) : null;
+      const m = r && r.ok ? await r.json() : null;
+      const ios = /iPhone|iPad/i.test(String(req.headers['user-agent'] || ''));
+      const vers = m ? (ios && m.internetMessageId ? 'message://' + encodeURIComponent(m.internetMessageId) : m.webLink) : 'https://outlook.office.com/mail/';
+      res.statusCode = 302; res.setHeader('Location', vers || 'https://outlook.office.com/mail/'); res.setHeader('Cache-Control', 'no-store');
+      return res.end();
+    } catch (e) { return send(res, 502, { error: 'outlook', message: e.message }); }
+  }
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return send(res, 405, { error: 'method' });

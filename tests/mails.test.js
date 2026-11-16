@@ -79,3 +79,12 @@ test('journal : ligne « Mail traité » courte, sans « RE : », avec la date d
   assert.match(l.resume, /Reste à faire : rien\.$/);
   assert.equal(ligneMailTraite({}).titre, 'Mail traité : Mail');
 });
+
+// 16/11 23 h (décision de Franck) : le mail à traiter devient une tâche ; titre = l'action, avec qui si elle ne le dit pas
+test('tâche du mail : titre court = action + qui', async () => {
+  const { titreTacheMail } = await import('../api/_mailtache.js');
+  assert.equal(titreTacheMail('Signe l’avenant prévoyance.', 'GASPARD Elisabeth', 'RE: Prévoyance'), 'Signe l’avenant prévoyance (GASPARD Elisabeth)');
+  assert.equal(titreTacheMail('Réponds à Cesare pour le technicien', 'Cesare Buscaiolo', 'x'), 'Réponds à Cesare pour le technicien');
+  assert.equal(titreTacheMail('', 'Banque', 'TR: Relevé'), 'Traiter le mail « Relevé » (Banque)');
+  assert.ok(titreTacheMail('x'.repeat(100), 'A', 's').length <= 68);
+});

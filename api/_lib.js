@@ -173,6 +173,8 @@ export function toItem(page) {
     reporte: (p[P.reporte] && p[P.reporte].date && p[P.reporte].date.start) || null,
     noublie: plain(p[P.noublie] && p[P.noublie].rich_text).trim(),
     detail: plain(p[P.detail] && p[P.detail].rich_text).trim(),
+    // 16/11 23 h : tâche venue d'un mail (le mail est la tâche) -> id Outlook du mail, pour « Ouvrir le mail » et la coche automatique
+    mailId: plain(p['Id Outlook'] && p['Id Outlook'].rich_text).trim() || null,
     created: page.created_time,
     edited: page.last_edited_time
   };

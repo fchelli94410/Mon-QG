@@ -386,6 +386,7 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 /* Accueil « où j'en suis » (04/11 22 h 48) : photo en haut, carte à régler en bas, tout en gros */
 .ph .pl-maint { margin-top: 10px; }
 .ph-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.ph-grille.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* 16/11 : plus de compteur Mails */
 .ph-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 12px; border: 2px solid #E3E1DA; border-radius: 20px; background: #FFFFFF; font-family: inherit; color: #1C1E22; text-align: left; min-width: 0; }
 .ph-t b { font-size: 44px; line-height: 1; font-weight: 800; color: #1F3F94; }
 .ph-t .l { font-size: 19px; font-weight: 700; }

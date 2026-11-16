@@ -536,10 +536,13 @@ function aHeureFixe() {
     .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase() && heureDe(y) === heureDe(x)) === i);
 }
 
+const lienMailTache = (x) => '/api/home?op=ouvrirmail&id=' + encodeURIComponent(x.mailId);
 function carteTache(x, genre) {
   const j = jourDe(x);
   const dossier = x.parent ? nomProjet(x.parent) : '';
   const c = { cle: 't:' + x.id, genre, src: x, titre: x.title, ouvrir: x.url || notionUrl(x.id), btn: 'Ouvrir la fiche' };
+  // 16/11 23 h (décision de Franck) : une tâche venue d'un mail porte ✉️ et ouvre le mail (une seule liste de tâches)
+  if (x.mailId) { c.titre = '✉️ ' + x.title; c.ouvrir = lienMailTache(x); c.btn = 'Ouvrir le mail'; }
   const det = x.detail ? x.detail : ''; // 05/11 : de quoi parle la tâche, écrit à sa création
   if (genre === 'traine') {
     const n = joursDepuis(j);
@@ -614,7 +617,8 @@ function placard(tard = false) {
     coach: 'Un dossier sans prochaine étape, c’est un dossier qui dort. Donne-lui une suite, ou déclare-le fini.'
   }));
   // 04/11 22 h 48 : tous les mails en cours, lus en direct dans Outlook ; la carte revient tant que ce n'est pas réglé
-  const mo = (mailsConnus().liste || []).map((m) => ({
+  // 16/11 23 h (décision de Franck) : un mail n'est jamais une action -> plus de carte mail ; le mail à traiter est une TÂCHE (✉️)
+  const mo = [].map((m) => ({
     cle: 'o:' + m.id, genre: 'mailo', src: m, etiquette: 'Mail à traiter', coul: '#9A3412',
     titre: quiMail(m.de), pourquoi: m.resume || (m.sujet + (m.apercu ? ' — ' + m.apercu : '')), pret: m.resume ? '' : m.apercu ? court(m.apercu, 140) : '',
     coach: 'Ouvre-le, ou laisse Claude le traiter. Fait quand c’est réglé, Jamais si ça ne te concerne pas.'
@@ -973,8 +977,9 @@ function ecranPlacard() {
   // 05/11 12 h 28 : en premier, le repère « où j'en suis » : les 3 compteurs et la jauge de la journée
   // 1) les compteurs
   const nbM = mc.liste === null ? (mc.frais === false && mc.t === null && enCours() === undefined ? '…' : '?') : mc.liste.length;
-  h += `<div class="ph-grille">
-    ${compteur('mails', nbM, nbM === 1 ? 'mail' : 'mails', mc.liste === null ? (enCours() === undefined ? 'je regarde…' : 'Outlook pas joint') : mc.liste.length ? quiMail(mc.liste[0].de) : 'rien en cours', mc.liste === null && enCours() !== undefined, !mc.frais && mc.liste !== null)}
+  // 16/11 23 h (décision de Franck) : plus de compteur Mails (un mail à traiter est une tâche) ; les mails = journal « Infos mails »
+  void nbM;
+  h += `<div class="ph-grille deux">
     ${compteur('taches', S.charge && !S.items.length ? '…' : ph.taches.length, ph.taches.length === 1 ? 'tâche' : 'tâches', ph.taches.length ? court(ph.taches[0].title, 22) : 'rien aujourd’hui', false)}
     ${compteur('relances', ph.dues.length, ph.dues.length === 1 ? 'échéance' : 'échéances', ph.dues.length ? court(ph.dues[0].contact || ph.dues[0].dossier, 22) : 'rien à relancer', false)}
   </div>`;
@@ -1165,7 +1170,7 @@ function ecranPhoto() {
   else if (k === 'mails') l = ph.mails === undefined ? '<p class="ph-vide">Je regarde ta boîte…</p>' : ph.mails === null ? '<p class="ph-vide">Outlook ne répond pas pour le moment. Rouvre l’appli dans une minute.</p>'
     : ph.mails.map((m) => `<div class="mf-l"><a class="ph-l ph-gl" data-k="m" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(court(m.resume || m.sujet, 90))}</b><span>${esc(quiMail(m.de))}${m.resume ? ' · ' + esc(court(m.sujet, 60)) : ''}</span></a>
       <div class="mf-act">${btnClaude(m)}<button class="mf-b" data-act="pl:traite:${esc(m.id)}">Traité ✓</button></div></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
-  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
+  else if (k === 'taches') l = ph.taches.sort(trierDate).map((x) => `${x.mailId ? '<div class="mf-l">' : ''}<a class="ph-l ph-gl" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${IOS ? '' : ' target="_blank" rel="noopener"'}><b>${x.mailId ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${jourDe(x) < auj() ? 'En retard · prévu ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '')}</span></a>${x.mailId ? `<div class="mf-act"><a class="mf-b" href="${esc(lienMailTache(x))}">Ouvrir le mail</a></div></div>` : ''}`).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else {
     // 05/11 15 h 16 : Échéances = seulement les relances arrivées à date (celles qui demandent une action de Franck)
     l = ph.dues.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')))

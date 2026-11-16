@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
+import { tacheDuMail, cocherTachesRepondues } from './_mailtache.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
@@ -743,6 +744,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); if (PUB) moves.push({ id: m.id, vers: PUB }); pubsIA++; continue; }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           await nouvelleLigneMail(m, x.question); actions++;
+          // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
+          await tacheDuMail(m, x.question).catch((e) => console.warn('tâche du mail', e.message));
           // drapeau dans la boîte (visible dans l'appli Mail de l'iPhone), sans le marquer comme lu
           await fetch(`${G}/me/messages/${m.id}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ flag: { flagStatus: 'flagged' } }) }).catch(() => {});
         }
@@ -772,6 +775,14 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   const deplaces = await deplacer(j.at, moves);
 
+  // 16/11 23 h : tâches venues d'un mail cochées toutes seules quand Franck a répondu (Envoyés) ou terminé le mail dans Outlook
+  let tachesFaites = [];
+  if (!nuit) tachesFaites = await cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; });
+  if (tachesFaites.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: `${tachesFaites.length} tâche${tachesFaites.length > 1 ? 's' : ''} mail cochée${tachesFaites.length > 1 ? 's' : ''} : tu as déjà répondu` } }] },
+    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
+    'Résumé': { rich_text: [{ text: { content: tachesFaites.map((t) => '• ' + String(t).slice(0, 120)).join('\n').slice(0, 1900) } }] }
+  } })).catch((e) => console.warn('journal tâches mail', e.message));
   // Lignes « Mail » À valider : traitées si Franck a répondu ou supprimé le mail
   let traites = 0;
   try {
