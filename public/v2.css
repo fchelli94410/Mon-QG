@@ -387,6 +387,11 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph .pl-maint { margin-top: 10px; }
 .ph-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .ph-grille.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* 16/11 : plus de compteur Mails */
+/* 16/11 23 h 30 : accueil en 3 blocs (Tâches à faire, Échéances, Journal des mails) */
+.ac-bloc { margin-top: 6px; }
+.ac-bloc .ph-liste { margin-top: 8px; }
+.ac-voir { display: block; width: 100%; margin-top: 8px; padding: 10px 14px; border: 0; border-radius: 14px; background: #EEF3FA; color: #2F4A6D; font: inherit; font-size: 17px; font-weight: 600; }
+.ph-l.retard { border-color: #E8A33D; }
 .ph-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 12px; border: 2px solid #E3E1DA; border-radius: 20px; background: #FFFFFF; font-family: inherit; color: #1C1E22; text-align: left; min-width: 0; }
 .ph-t b { font-size: 44px; line-height: 1; font-weight: 800; color: #1F3F94; }
 .ph-t .l { font-size: 19px; font-weight: 700; }

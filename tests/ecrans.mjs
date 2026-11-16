@@ -60,12 +60,13 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
-// 16/11 23 h (décision de Franck) : plus de compteur Mails (un mail à traiter est une tâche ✉️)
-await verifier('accueil (2 compteurs, plus de Mails)', "document.querySelectorAll('.ph-grille .ph-t').length === 2 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
-await verifier('accueil (3 priorités au plus)', "document.querySelectorAll('.pr-carte').length >= 1 && document.querySelectorAll('.pr-carte').length <= 3");
-// 16/11 23 h : plus de carte « mail » dans les priorités (le mail à traiter est une tâche)
-await verifier('accueil (pas de carte mail)', "![...document.querySelectorAll('.pr-carte')].some((c) => c.textContent.includes('Cesare'))");
-await verifier('accueil (autre carte = Claude seul)', "[...document.querySelectorAll('.pr-carte')].some((c) => !c.textContent.includes('Cesare') && c.querySelectorAll('.pr-btns .pl-btn').length === 1)");
+// 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
+await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ph-sep span')].map((s) => s.textContent.split(' · ')[0]).join('|') === 'Tâches à faire|Échéances|Journal des mails'");
+await verifier('accueil (plus de compteurs ni de cartes priorités)', "!document.querySelector('.ph-grille') && !document.querySelector('.pr-carte') && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
+await verifier('accueil (tâche dépassée en premier, avec ⚠️)', "(document.querySelector('.ac-bloc .ph-gl[data-k=\"t\"] b') || {}).textContent.startsWith('⚠️ Tâche en retard')");
+await verifier('accueil (tâche mail ✉️ + Ouvrir le mail, après les autres)', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.startsWith('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");
+await verifier('accueil (échéance)', "!!document.querySelector('.ac-bloc .ph-gl[data-k=\"r\"]')");
+await verifier('accueil (journal des mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");
 await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
 await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
 await verifier('accueil (bulle d’infos)', "!!document.querySelector('.bulle .neuf')");
@@ -73,32 +74,15 @@ await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAl
 await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
-await verifier('accueil (ligne « 1 info mail », hors compteur)', "(document.querySelector('.ph-alire') || {}).textContent.includes('1 info mail')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 // bulle : « Vu » passe à l'info suivante
 const nInfos = await pg.evaluate("(document.querySelector('.bulle .fil') || {}).textContent || ''");
 await pg.click('.bulle .vu'); await pg.waitForTimeout(300);
 await verifier('bulle (info suivante)', `((document.querySelector('.bulle .fil') || {}).textContent || '') !== ${JSON.stringify(nInfos)} || !!document.querySelector('.bulle.mini')`);
-// glisser une priorité à droite : elle part (réglé)
-const avant = await pg.evaluate("document.querySelector('.pr-carte').dataset.cle");
-await pg.evaluate('window.scrollTo(0, 0)'); await (await pg.$('.pr-carte h2')).scrollIntoViewIfNeeded(); const bx = await (await pg.$('.pr-carte h2')).boundingBox();
-await pg.mouse.move(bx.x + 20, bx.y + 5); await pg.mouse.down(); await pg.mouse.move(bx.x + 260, bx.y + 8, { steps: 8 }); await pg.mouse.up();
-await pg.waitForTimeout(600);
-await verifier('glisser à droite (la carte part)', `document.querySelector('.pr-carte') === null || document.querySelector('.pr-carte').dataset.cle !== ${JSON.stringify(avant)}`);
-await verifier('glisser (annuler possible)', "!!document.querySelector('[data-act=\"pl:annuler\"]')");
-await clic('pl:annuler');
-await clic('pl:home');
-await clic('pl:photo:alire');
-await verifier('liste à lire', "document.querySelectorAll('.ph-gl[data-k=\"l\"]').length === 1 && document.body.textContent.includes('Dr Martin')");
-await verifier('infos mails : Claude et Vu', "[...document.querySelectorAll('.mf-act .mf-b')].map((b) => b.textContent).join('|') === '✦ Claude|Vu ✓'");
-await pg.screenshot({ path: 'tests/capture-infos.png' });
-await clic('pl:home');
-// 16/11 23 h : une tâche venue d'un mail porte ✉️ et un bouton « Ouvrir le mail » (une seule liste de tâches)
-await clic('pl:photo:taches');
-await verifier('tâches : tâche mail ✉️ + Ouvrir le mail', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.startsWith('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");
-await pg.screenshot({ path: 'tests/capture-taches.png' });
-await clic('pl:home');
+// effacer une info du journal des mails
+await clic('pl:effacer:l1');
+await verifier('journal des mails : Vu efface la ligne', "!document.querySelector('.ph-gl[data-k=\"l\"]')");
 await clic('v2:journee');
 await verifier('journée (habitudes)', "document.querySelectorAll('[data-act^=\"v2:hab:\"]').length >= 2");
 await pg.screenshot({ path: 'tests/capture-journee.png' });
@@ -142,22 +126,15 @@ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }
 await pg3.waitForTimeout(600);
 // 08/11 8 h 35 (décision de Franck) : tâche glissée à gauche = bande « Plus tard : Sans date / Choisir un jour »
 if (!(await pg3.evaluate("!!document.getElementById('bd-date') || /Revient dans une heure|Remis à demain/.test(document.body.textContent)"))) erreurs.push('Carte par lien : glisser au doigt vers la gauche ne remet pas à plus tard');
-// toucher une priorité ouvre la carte en grand
-await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
-// 08/11 8 h 35 : toucher une TÂCHE ouvre Claude ; toucher une autre carte (mail, échéance) l'ouvre en grand
-await pg3.click('.pr-carte:not([data-cle^="t:"]) h2'); await pg3.waitForTimeout(300);
-if (!(await pg3.evaluate("!!document.querySelector('.carte-fit .pl-carte')"))) erreurs.push('Toucher une priorité (pas une tâche) n’ouvre pas la carte en grand');
-// 05/11 : listes des compteurs : glisser une ligne (mail à droite = vu, tâche à gauche = demain)
+// 16/11 23 h 30 : glisser une tâche de l'accueil à gauche = plus tard ; elle ne revient pas en rouvrant l'appli
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
 const glisserLigne = async (sel, dx) => { const b = await (await pg3.$(sel)).boundingBox(); const y = b.y + b.height / 2, x = b.x + b.width / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x, y) }); for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x + (dx * i) / 8, y + 2) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pg3.waitForTimeout(500); };
-await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(300);
-const nT = await pg3.evaluate("document.querySelectorAll('.ph-gl').length");
-const titreT = await pg3.evaluate("(document.querySelector('.ph-gl b') || {}).textContent || ''");
+const nT = await pg3.evaluate("document.querySelectorAll('.ph-gl[data-k=\"t\"]').length");
+const titreT = await pg3.evaluate("(document.querySelector('.ph-gl[data-k=\"t\"] b') || {}).textContent || ''");
 
-await glisserLigne('.ph-gl', -160);
-if (await pg3.evaluate(`document.querySelectorAll('.ph-gl').length !== ${nT} - 1`)) erreurs.push('Liste tâches : glisser à gauche ne retire pas la tâche');
+await glisserLigne('.ph-gl[data-k="t"]', -160);
+if (await pg3.evaluate(`document.querySelectorAll('.ph-gl[data-k="t"]').length !== ${nT} - 1`)) erreurs.push('Liste tâches : glisser à gauche ne retire pas la tâche');
 await pg3.reload(); await pg3.waitForTimeout(1200);
-await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(300);
 if (await pg3.evaluate(`[...document.querySelectorAll('.ph-gl b')].some((b) => b.textContent === ${JSON.stringify(titreT)})`)) erreurs.push('Liste tâches : la tâche remise à plus tard revient en rouvrant l’appli');
 if (!(await pg3.evaluate("[...document.querySelectorAll('a.ph-gl[data-k=\"t\"]')].every((a) => a.href.includes('claude'))"))) erreurs.push('Liste tâches : toucher une tâche doit ouvrir Claude');
 await browser.close(); srv.close();

@@ -391,14 +391,14 @@ const homeAvec = (aLire, enCours = []) => { S.home = S.home || {}; S.home.aLire 
 const m1 = { id: 'L1', de: 'Dr Martin', adresse: 'dr.martin@clinique.fr', sujet: 'Résultats' };
 const m2 = { id: 'L2', de: 'Agence', adresse: 'agence@immo.fr', sujet: 'Info' };
 
-test('26. « À lire » : petite ligne sous les compteurs, hors chiffre Mails ; rien si 0', async () => {
+test('26. Journal des mails : bloc de l’accueil avec son nombre, hors chiffre Mails ; rien si 0', async () => {
   await Q.charger();
   homeAvec([m1, m2]);
   S.ecran = 'placard';
-  assert.match(Q.ecranPlacard(), /2 infos mails/);
+  assert.match(Q.ecranPlacard(), /Journal des mails · 2/);
   assert.equal(Q.photo().mails.length, 0, 'ne compte pas dans le chiffre Mails');
   homeAvec([]);
-  assert.ok(!/à lire/.test(Q.ecranPlacard()));
+  assert.ok(!/Journal des mails · /.test(Q.ecranPlacard()));
 });
 
 test('27. « Vu » : sort de la liste, ne revient pas au rechargement même si Outlook est en retard', async () => {
