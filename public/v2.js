@@ -1271,6 +1271,7 @@ function ecranLire() {
     <div class="v2-mail">${l.etat === 'charge' ? 'Je charge le mail…' : l.etat === 'non' ? 'Je n’ai pas pu lire ce mail ici. Ouvre-le dans Outlook.' : esc(l.texte || '(mail vide)')}</div>
     <div class="pl-pousse"></div>
     ${l.lien ? `<a class="pl-btn blanc" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    <a class="pl-btn bleu" href="${esc(lienClaudeQ(msgClaude(`Mail de ${l.de || m.de || ''} · « ${l.sujet || m.sujet || ''} »`) + 'Lis ce mail. Avec ce que je te dis, mets à jour la fiche du sujet (maj_dossier), les tâches et le journal. Voici ce que j’en dis : '))}"${EXT()}>✦ Dire à Claude</a>
     ${m.id ? `<button class="pl-btn vert" data-act="pl:effacer:${esc(m.id)}">Vu ✓ (effacer)</button>` : ''}</div>`;
 }
 
