@@ -1809,13 +1809,20 @@ function ecranRecap() {
       const TAG = { mail: 'Mail', mailo: 'Mail', relance: 'Relance', rdv: 'RDV', hab: 'Habitude' };
       const ligne = (o, fait) => `<div class="jl${fait ? ' fait' : ''}"><span class="jl-h">${fait ? '✓' : esc(o.h || '')}</span>${o.tag ? `<span class="jl-tag">${o.tag}</span>` : ''}<span class="jl-t">${esc(o.t)}</span></div>`;
       const titreC = (c) => c.genre === 'relance' && c.src ? (c.src.contact ? c.src.contact + (c.src.dossier ? ' · ' + c.src.dossier : '') : c.src.dossier || c.titre) : c.titre;
+      void titreC;
+      // 17/11 0 h 50 (Franck : « 39 tâches, c'est quoi ce bordel », l'anneau disait 2/14) : la liste montre exactement ce que
+      // l'anneau compte — tâches du jour et dépassées, relances dues, rendez-vous du jour, habitudes —, plus tout le placard.
+      // Tri par heure réelle (« 9 h 30 » avant « 12 h ») ; sans heure à la fin.
+      const ph = photo();
       const afaire = [], faits = [];
-      jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push({ h: fmtHeure(heureDe(x)).trim(), tag: TAG.rdv, t: x.title }));
-      jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push({ h: heureDe(x) ? fmtHeure(heureDe(x)).trim() : '', tag: TAG.hab, t: x.title }));
-      jd.cs.forEach((c) => afaire.push({ h: c.src && heureDe(c.src) ? fmtHeure(heureDe(c.src)).trim() : '', tag: TAG[c.genre] || '', t: titreC(c) }));
+      const item = (x, tag, t) => ({ k: heureDe(x) || '99', h: heureDe(x) ? fmtHeure(heureDe(x)).trim() : '', tag, t });
+      jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push(item(x, TAG.rdv, x.title)));
+      jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push(item(x, TAG.hab, x.title)));
+      ph.taches.forEach((x) => afaire.push(item(x, '', x.title)));
+      ph.dues.forEach((x) => afaire.push({ k: '99', h: '', tag: TAG.relance, t: x.contact ? x.contact + (x.dossier ? ' · ' + x.dossier : '') : x.dossier || x.title || '' }));
       jd.cochees.forEach((x) => faits.push({ t: x.title }));
       if (jd.mailsFaits) faits.push({ t: jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui' });
-      afaire.sort((p, q) => (p.h || '99').localeCompare(q.h || '99'));
+      afaire.sort((p, q) => p.k.localeCompare(q.k));
       h += jaugeHtml(false)
         + `<div class="rc-lab bleu">À FAIRE (${afaire.length})</div><div class="jl-bloc">` + (afaire.map((o) => ligne(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
         + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ (${faits.length})</div><div class="jl-bloc">` + faits.map((o) => ligne(o, true)).join('') + '</div>' : '');
