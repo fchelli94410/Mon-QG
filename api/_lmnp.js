@@ -99,6 +99,7 @@ export const BIENS = [
     ]
   },
   {
+    // Pas de copropriété à Arles (ni syndic, ni bénévole) : décidé par Franck le 16/11/2026
     id: 'arles', nom: 'Arles', gestion: 'Conciergerie arlésienne (courte durée)',
     dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`, (an) => `${COMPTA(an)}/Recettes`],
     docs: [
@@ -113,7 +114,7 @@ export const BIENS = [
       { id: 'assu', nom: 'Assurance', freq: 'an', limite: 5, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mai)' },
       { id: 'concierge', nom: 'Relevé annuel conciergerie', freq: 'an+1', limite: 1, mots: /conciergerie/i, collecte: 'mail', ou: 'Conciergerie arlésienne' },
       { id: 'pret', nom: 'Attestation intérêts et assurance du prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
-      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de la Conciergerie arlésienne', ou: 'Céline' }, tourisme: true })
+      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de la Conciergerie arlésienne', ou: 'Céline' }, tourisme: true, copro: false })
     ]
   },
   {
