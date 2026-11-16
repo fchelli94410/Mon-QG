@@ -88,3 +88,15 @@ test('tâche du mail : titre court = action + qui', async () => {
   assert.equal(titreTacheMail('', 'Banque', 'TR: Relevé'), 'Traiter le mail « Relevé » (Banque)');
   assert.ok(titreTacheMail('x'.repeat(100), 'A', 's').length <= 68);
 });
+
+// 16/11 23 h (demande de Franck) : chaque ligne du journal des mails dit ce que Claude en a fait
+test('journal des mails : pièce jointe rangée (par la clé du mail ou par le sujet) + dossier Outlook', async () => {
+  const { ceQuiAEteFait } = await import('../api/home.js');
+  const { cleCourte, liensVersTexte, texteVersLiens } = await import('../api/_mailtache.js');
+  const carte = texteVersLiens(liensVersTexte([{ mid: 'AAMk-un', chemin: '01 - Immobilier/11.LMNP/LMNP26/Arles/2026-11-16 - Facture.pdf' }]));
+  assert.equal(Object.keys(carte)[0], cleCourte('AAMk-un'));
+  assert.equal(ceQuiAEteFait({ id: 'AAMk-un', sujet: 'x', rangeDans: 'Immobilier' }, carte, []), 'Pièce jointe rangée : LMNP26/Arles/2026-11-16 - Facture.pdf · Mail rangé dans Immobilier');
+  const anciens = ['OneDrive/04 - Quotidien/Pièces jointes reçues/2026-11/2026-11-16 - AISSETA DABO - RE- Prêt 06146137 - attestation des inté (attestation).pdf'];
+  assert.match(ceQuiAEteFait({ id: 'autre', sujet: 'RE: Prêt 06146137 - attestation des intérêts payés en 2025', rangeDans: 'Archive' }, {}, anciens), /^Pièce jointe rangée : Pièces jointes reçues\/2026-11\/.*· Mail rangé dans Archive$/);
+  assert.equal(ceQuiAEteFait({ id: 'x', sujet: 'Bonjour', rangeDans: '' }, {}, anciens), '');
+});

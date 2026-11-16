@@ -8,7 +8,7 @@ import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from
 import { waitUntil } from '@vercel/functions';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
-import { retirerMail, garderMail, effacerNotif, CAT_VU } from './_mailtache.js';
+import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
 import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
@@ -40,7 +40,7 @@ async function jetonTri0() {
 // « Mails à traiter »), jusqu'à ce que Franck efface la notification (catégorie « Vu Mon QG »). Le plus récent en haut.
 export function mailsALire(infos, avecDrapeau) {
   return infos.filter((m) => !avecDrapeau.has(m.id)).slice(0, 50)
-    .map((m) => ({ id: m.id, de: m.de, adresse: m.adresse, sujet: m.sujet, recu: m.recu, msgid: m.msgid, lien: m.lien, apercu: String(m.apercu || '').slice(0, 160) }));
+    .map((m) => ({ id: m.id, de: m.de, adresse: m.adresse, sujet: m.sujet, recu: m.recu, msgid: m.msgid, lien: m.lien, apercu: String(m.apercu || '').slice(0, 160), lu: m.lu, rangeDans: m.rangeDans || '' }));
 }
 
 // Mails importants pour la bande du coach : encore dans la Réception, avec un vrai document joint (PDF, zip, Word…),
@@ -69,7 +69,8 @@ async function mailsImportants() {
 
 // Adresses des dossiers fixes : [inbox, sentitems, drafts, deleteditems, junkemail, outbox, archive, « Sans intérêt »].
 // Lues 3 par 3 (limite Outlook : 4 demandes à la fois), gardées 6 h en mémoire.
-const DOSSIERS = { le: 0, ids: null };
+const DOSSIERS = { le: 0, ids: null, noms: {} };
+const DOSSIERS_INBOX = () => (DOSSIERS.ids || [])[0] || '';
 const NOMS_FIXES = ['inbox', 'sentitems', 'drafts', 'deleteditems', 'junkemail', 'outbox', 'archive'];
 async function dossiersFixes(h) {
   if (DOSSIERS.ids && Date.now() - DOSSIERS.le < 6 * 3600000) return DOSSIERS.ids;
@@ -79,7 +80,9 @@ async function dossiersFixes(h) {
     () => un('/me/mailFolders?$top=100&$select=id,displayName&$filter=' + encodeURIComponent("displayName eq 'Sans intérêt'"), (d) => ((d.value || [])[0] || {}).id || null)];
   const ids = [];
   for (let i = 0; i < taches.length; i += 3) ids.push(...await Promise.all(taches.slice(i, i + 3).map((t) => t())));
-  if (ids[0] && ids[1] && ids[3]) { DOSSIERS.ids = ids; DOSSIERS.le = Date.now(); } // gardé seulement si l'essentiel a répondu
+  // 16/11 23 h : noms des dossiers (journal des mails : « Rangé dans Outlook : Immobilier »)
+  const noms = await un('/me/mailFolders?$top=100&$select=id,displayName', (d) => Object.fromEntries((d.value || []).map((f) => [f.id, f.displayName])));
+  if (ids[0] && ids[1] && ids[3]) { DOSSIERS.ids = ids; DOSSIERS.noms = noms || {}; DOSSIERS.le = Date.now(); } // gardé seulement si l'essentiel a répondu
   return ids;
 }
 // Outlook refuse parfois (429 trop de demandes, 503 occupé) : une seconde chance après la pause demandée (2 s au plus)
@@ -188,7 +191,8 @@ async function mailsEnCours() {
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({ id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '', adresse: adr(m),
       sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
-      apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), lu: !!m.isRead }));
+      apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), lu: !!m.isRead,
+      rangeDans: m.parentFolderId && m.parentFolderId !== DOSSIERS_INBOX() ? ((DOSSIERS.noms || {})[m.parentFolderId] || 'un dossier') : '' }));
   const aLire = mailsALire(infos, avecDrapeau);
   const dejaLa = new Set(aLire.map((m) => m.id));
   const info = gi.filter((g) => !g.afaire && !(g.ids || [g.id]).some((i) => dejaLa.has(i))).map((g) => { delete g.conv; g.apercu = String(g.apercu || '').slice(0, 160); return g; });
@@ -196,6 +200,18 @@ async function mailsEnCours() {
 }
 
 const TZ = 'Europe/Paris';
+
+// 16/11 23 h : « ce que j'ai fait de ce mail » : pièce jointe enregistrée (par la clé du mail, sinon par le sujet dans le nom
+// du fichier, pour les lignes d'avant), puis dossier Outlook où il est rangé
+const simple = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').replace(/[^a-z0-9]+/g, '');
+export function ceQuiAEteFait(m, pjParMail = {}, pjChemins = []) {
+  let pj = pjParMail[cleCourte(m.id)] || '';
+  if (!pj) { const s = simple(m.sujet).slice(0, 24); if (s.length >= 12) pj = (pjChemins.find((c) => simple(c).includes(s)) || '').replace(/^OneDrive\//, ''); }
+  const morceaux = [];
+  if (pj) morceaux.push('Pièce jointe rangée : ' + pj.split('/').slice(-3).join('/'));
+  if (m.rangeDans) morceaux.push('Mail rangé dans ' + m.rangeDans);
+  return morceaux.join(' · ');
+}
 
 // 16/11 (brief Franck) : journal de bord des mails traités dans l'appli — reçu quand, rangé où, reste à faire
 export function ligneMailTraite({ de = '', sujet = '', recu = '' } = {}) {
@@ -533,6 +549,7 @@ export default async function handler(req, res) {
       }
     });
     const rows = (d.results || []).map((r) => Object.assign(r.properties || {}, { __id: r.id }));
+    const pjParMail = {}, pjChemins = [];
     const home = { maj: rows.length ? true : null, mails: { liste: [] }, coach: [], activite: [], routines: {}, bilan: {}, objectif: {} };
     for (const p of rows) {
       const type = sel(p.Type);
@@ -551,6 +568,7 @@ export default async function handler(req, res) {
         home.coach.unshift({ rowId: p.__id, texte: txt(p.Titre), detail: txt(p['Résumé']) || null, quand, dossier: /^dossier:/.test(txt(p.Question)) });
       } else if (type === 'Activité') {
         home.activite.push({ quand, texte: txt(p.Titre) });
+        if (/^Pièces jointes enregistrées/.test(txt(p.Titre))) { texteVersLiens(txt(p.Question), pjParMail); pjChemins.push(...txt(p['Résumé']).split('\n').map((l) => l.replace(/^•\s*/, '').trim()).filter(Boolean)); }
       } else if (type === 'Tâche auto') {
         const nom = txt(p.Titre);
         if (nom && !home.routines[nom]) home.routines[nom] = { rowId: p.__id, dernier: quand, ok: sel(p.Statut) !== 'Raté', masquee: sel(p.Statut) === 'Masquée', resume: txt(p['Résumé']), prochain: date(p.Prochain) };
@@ -576,6 +594,8 @@ export default async function handler(req, res) {
     home.enCours = ec ? ec.aFaire : null;
     home.mailsInfo = ec ? ec.info : [];
     home.aLire = ec ? ec.aLire || [] : null; // null = Outlook pas joint
+    // 16/11 23 h (demande de Franck) : chaque ligne du journal des mails dit ce que Claude en a fait
+    if (home.aLire) home.aLire = home.aLire.map((m) => ({ ...m, fait: ceQuiAEteFait(m, pjParMail, pjChemins) }));
     home.mailsTraitesAuj = ec ? ec.traitesAuj || 0 : 0; // 06/11 : comptés « réglés » dans la jauge
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours

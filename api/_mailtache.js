@@ -3,6 +3,16 @@
 //   l'id du mail est noté dans la colonne « Id Outlook » de la tâche ; cocher la tâche dans l'appli passe le mail « terminé ».
 // - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
+import crypto from 'node:crypto';
+
+// 16/11 23 h : clé courte d'un mail (12 caractères) pour relier « pièce jointe rangée » (Journal) et la ligne du journal des mails
+export const cleCourte = (id) => crypto.createHash('sha1').update(String(id || '')).digest('hex').slice(0, 12);
+// « Question » de la ligne Journal « Pièces jointes enregistrées » : une ligne « clé|chemin » par fichier
+export const liensVersTexte = (liens) => (liens || []).map((l) => cleCourte(l.mid) + '|' + l.chemin).join('\n').slice(0, 1990);
+export function texteVersLiens(t, carte = {}) {
+  for (const l of String(t || '').split('\n')) { const k = l.indexOf('|'); if (k === 12) { const c = l.slice(0, 12); if (!carte[c]) carte[c] = l.slice(13); } }
+  return carte;
+}
 
 export const CAT_TACHE = 'Tâche Mon QG';
 export const CAT_RETIRE = 'Retiré Mon QG'; // plus posée depuis le 16/11 22 h 15 ; retirée des mails qui deviennent une tâche

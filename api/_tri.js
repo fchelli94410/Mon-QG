@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
-import { tacheDuMail, cocherTachesRepondues } from './_mailtache.js';
+import { tacheDuMail, cocherTachesRepondues, liensVersTexte } from './_mailtache.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
@@ -824,7 +824,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: `Pièces jointes enregistrées : ${lmnp.chemins.length} fichier${lmnp.chemins.length > 1 ? 's' : ''}` } }] },
     Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
-    'Résumé': { rich_text: [{ text: { content: lmnp.chemins.map((c) => '• OneDrive/' + c).join('\n').slice(0, 1990) } }] }
+    'Résumé': { rich_text: [{ text: { content: lmnp.chemins.map((c) => '• OneDrive/' + c).join('\n').slice(0, 1990) } }] },
+    // 16/11 23 h : quel mail -> quel fichier (lu par le journal des mails de l'appli : « Pièce jointe rangée : … »)
+    Question: { rich_text: [{ text: { content: liensVersTexte(lmnp.liens) } }] }
   } })).catch((e) => console.warn('journal pièces jointes', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',

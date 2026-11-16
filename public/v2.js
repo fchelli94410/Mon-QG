@@ -1175,7 +1175,7 @@ function ligneEcheance(x, i) {
   return `<a class="ph-l ph-gl alerte" data-k="r" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte({ cle: 'r:' + x.id, genre: 'relance', src: x, titre: (x.contact ? x.contact + ' · ' : '') + x.dossier }))}"${EXT()}><b>${numero(i)}${esc(court(x.contact || x.dossier, 40))}</b><span>${esc(court(x.dossier, 70))}${n !== null ? ' · sans nouvelles depuis ' + n + ' j' : ''}</span></a>`;
 }
 function ligneInfo(m) {
-  return `<div class="mf-l"><a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.sujet, 70))}</span></a>
+  return `<div class="mf-l"><a class="ph-l ph-gl" data-k="l" data-id="${esc(m.id)}" href="${esc(lienMail(m))}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b><span>${esc(court(m.sujet, 70))}</span>${m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</a>
       <div class="mf-act"><button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`;
 }
 // Un bloc de l'accueil : titre + nombre, les premières lignes, puis « Tout voir » si la liste est plus longue

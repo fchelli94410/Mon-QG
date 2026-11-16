@@ -76,6 +76,7 @@ export function nomFichier(m, dest, pj) {
 export async function rangerMailsLMNP(at, mails, etat) {
   const faits = new Set(etat.lmnpFaits || []);
   const ranges = [], aClasser = [], autres = [], echecs = [], chemins = []; // chemins : « dossier/nom » de chaque fichier déposé (écrit au journal)
+  const liens = []; // 16/11 23 h : { mid, chemin } -> le journal des mails de l'appli dit où la pièce jointe de CE mail a été rangée
   const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
   const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
   const vus = new Set();
@@ -89,7 +90,7 @@ export async function rangerMailsLMNP(at, mails, etat) {
       const f = fraisConnu(m);
       const nom = nomFrais(m, { nom: 'mail.eml' }, f);
       await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
-      chemins.push(`${dossierFrais(m, f)}/${nom}`);
+      chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
       fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m));
       autres.push(nom);
     } catch (e) { if (e.reconnect) throw e; echecs.push(`frais ${String(m.subject || '').slice(0, 30)} : ${e.message}`); }
@@ -121,18 +122,18 @@ export async function rangerMailsLMNP(at, mails, etat) {
           const nom = nomFichier(m, dest, pj);
           await envoyerOneDrive(at, dest.dossier, nom, buf);
           (dest.bien ? ranges : aClasser).push(nom);
-          chemins.push(`${dest.dossier}/${nom}`);
+          chemins.push(`${dest.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         } else if (fac) {
           const nom = nomFacture(m, fac, pj);
           await envoyerOneDrive(at, fac.dossier, nom, buf);
           ranges.push(nom);
-          chemins.push(`${fac.dossier}/${nom}`);
+          chemins.push(`${fac.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         } else {
           const nom = nomRecu(m, pj);
           const dossier = `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
           await envoyerOneDrive(at, dossier, nom, buf);
           autres.push(nom);
-          chemins.push(`${dossier}/${nom}`);
+          chemins.push(`${dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         }
       }
     } catch (e) {
@@ -142,7 +143,7 @@ export async function rangerMailsLMNP(at, mails, etat) {
     }
   }
   etat.lmnpFaits = [...faits].slice(-400);
-  return { ranges, aClasser, autres, echecs, chemins };
+  return { ranges, aClasser, autres, echecs, chemins, liens };
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).
