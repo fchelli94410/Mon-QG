@@ -151,6 +151,13 @@ await pg4.goto(`http://localhost:${PORT}/`); await pg4.waitForTimeout(1200);
 if (!(await pg4.evaluate("(document.querySelector('.pl-btn.seance') || {}).textContent.includes('Bilan du soir') && [...document.querySelectorAll('.ac-t')].some((t) => t.textContent.includes('Ton bilan du soir'))"))) erreurs.push('Soir : bloc « Ton bilan du soir » absent');
 if (!(await pg4.evaluate("!!document.querySelector('.bulle [data-act=\"coach:Oui\"]') && /\\(1( question)?\\)/.test((document.querySelector('.pl-btn.seance') || {}).textContent || '') && document.querySelector('.pl-btn.seance').href.includes('claude')"))) erreurs.push('Coach : question ou bouton « Séance questions » absent');
 await pg4.screenshot({ path: 'tests/capture-coach.png' });
+// 17/11 : question urgente (« ⚡ ») : bloc « Claude a besoin de toi » juste sous l'anneau, avant les rendez-vous
+const pg5 = await ctx3.newPage();
+pg5.on('pageerror', (e) => erreurs.push('Erreur JS (urgent) : ' + e.message));
+await pg5.route('**/sw.js', (r) => r.abort());
+await pg5.route('**/api/**', (r) => { const u = r.request().url(); if (u.includes('/api/items')) return r.fulfill({ json: { items, outlook: 'ok' } }); if (u.includes('/api/home')) return r.fulfill({ json: { home: { ...home, coach: [{ rowId: 'c1', texte: 'Avis Insee reçu ?' }, { rowId: 'c2', texte: '⚡ Le recommandé Orange est-il parti ?' }] } } }); return r.fulfill({ json: { ok: true, items: [] } }); });
+await pg5.goto(`http://localhost:${PORT}/`); await pg5.waitForTimeout(1200);
+if (!(await pg5.evaluate("(() => { const u = document.querySelector('.ac-bloc.urgent'); const r = document.querySelector('.ph-l.rdv'); return !!u && u.textContent.includes('recommandé Orange') && (!r || (u.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"))) erreurs.push('Urgent : la question ⚡ ne monte pas sous l’anneau');
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');

@@ -416,6 +416,10 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph .ph-l:active { transform: scale(0.98); }
 .ph-l.debrief { border-color: #8E5BD8; background: #F6F1FD; }
 .mf-b.vif { background: #8E5BD8; border-color: #8E5BD8; color: #FFFFFF; font-weight: 700; }
+/* 17/11 : question urgente de Claude (« ⚡ ») : juste sous l'anneau, qui clignote */
+.ac-bloc.urgent .bulle { border: 2px solid #D9532F; animation: rdvClignote 1.4s ease-in-out infinite; }
+.ac-bloc.urgent .ph-sep span { color: #B3361F; }
+@media (prefers-reduced-motion: reduce) { .ac-bloc.urgent .bulle { animation: none; } }
 /* 17/11 : « Séance questions » avec Claude en mode vocal */
 .pl-btn.seance { display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; background: linear-gradient(135deg, #8E5BD8, #3A62B8); color: #FFFFFF; font-weight: 800; text-decoration: none; box-shadow: 0 10px 22px -12px rgba(110, 75, 216, 0.8); }
 /* 16/11 23 h 45 : journal de Claude, replié dans « Journée » */

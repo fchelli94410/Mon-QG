@@ -973,8 +973,14 @@ function photo() {
 function ecranPlacard() {
   const ph = photo(), mt = cartesMaintenant(), pr = priorites(), top = pr.slice(0, 3), reste = pr.slice(3);
   const mc = mailsConnus();
+  // 17/11 0 h 30 (« ok go » de Franck) : une question URGENTE de Claude (titre commençant par « ⚡ ») passe devant les autres,
+  // monte juste sous l'anneau et clignote ; les autres questions attendent le bilan du soir
+  const estUrgent = (q) => /^⚡/.test(String((q && q.texte) || ''));
+  if (S.home && Array.isArray(S.home.coach)) S.home.coach.sort((a, b) => (estUrgent(b) ? 1 : 0) - (estUrgent(a) ? 1 : 0));
+  const urgente = !!(S.home && S.home.coach && estUrgent(S.home.coach[0]));
   // 16/11 23 h 30 (demande de Franck : une appli ludique, envie d'y aller) : en tête, l'anneau de la journée (objectif 100 %)
   let h = `<div class="pl-ecran accueil-fit ph${S.entreeFaite ? '' : ' entree'}">${heroJour()}`;
+  if (urgente) h += `<section class="ac-bloc urgent"><div class="ph-sep"><span><span class="ac-t">⚡ Claude a besoin de toi</span></span></div>${bulleInfos()}</section>`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre (voir blocAccueil) ; plus de compteurs ni de cartes priorités
   void top; void reste;
@@ -999,7 +1005,8 @@ function ecranPlacard() {
   const seance = soir ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Bilan du soir à l’oral') + 'Appelle lire_en_premier, puis, UNE CHOSE À LA FOIS, à l’oral et très court : les questions du Coach et des fiches dues (⚠), tes observations pour mieux me connaître ou mieux connaître un dossier, ce qu’il ne faut pas oublier demain, tes remarques. Après chaque réponse : fiche (maj_dossier), tâche, Journal. À la fin : noter_bilan et 2 phrases sur demain. Je réponds à la voix.'))}"${EXT()}>🎙️ Bilan du soir avec Claude${nq ? ' (' + nq + ' question' + (nq > 1 ? 's' : '') + ')' : ''}</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal.</p>`
     : nq ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Séance questions du Coach') + 'Appelle lire_en_premier, puis pose-moi UNE PAR UNE, à l’oral et très court, toutes les questions du Coach du jour et celles des fiches dont le point est dû (⚠). Après chaque réponse : mets à jour la fiche (maj_dossier), coche ou crée la tâche, note la décision au Journal, puis question suivante. À la fin, dis-moi en 2 phrases ce qui a changé. Je réponds à la voix.'))}"${EXT()}>🎙️ Séance questions avec Claude (${nq})</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal : il te pose les questions une par une.</p>` : '';
   if (soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🌙 Ton bilan du soir</span></span></div>${seance}</section>`;
-  if (qc) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span>${nq > 1 ? `<em class="ac-n">${nq}</em>` : ''}</span></div>${soir ? '' : seance}${qc}</section>`;
+  if (qc && !urgente) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span>${nq > 1 ? `<em class="ac-n">${nq}</em>` : ''}</span></div>${soir ? '' : seance}${qc}</section>`;
+  else if (urgente && !soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Les autres questions</span></span></div>${seance}</section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
   h += blocAccueil('✅ Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
