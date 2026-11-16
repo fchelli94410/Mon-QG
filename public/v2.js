@@ -1756,8 +1756,12 @@ function jaugeDetail() {
   const cochees = taches().filter((x) => x.archived && x.faitLe === a);
   // 06/11 10 h 09 : chaque mail traité aujourd'hui par Franck compte comme réglé (pas les mails rangés la nuit)
   const mailsFaits = (S.home && S.home.mailsTraitesAuj) || 0;
-  const fj = cochees.length + mailsFaits + rdvj.filter(passe).length + hb.filter(habFaite).length;
-  const tj = cochees.length + mailsFaits + cs.length + rdvj.length + hb.length;
+  // 16/11 23 h 30 (Franck : « pourquoi encore 27 ? ») : l'anneau ne compte que ce que l'accueil montre —
+  // tâches à faire (du jour + dépassées), échéances, rendez-vous du jour, habitudes ; plus les dossiers « à lancer » ou
+  // « sans suite », ni les mails (un mail à traiter est une tâche)
+  const ph = photo();
+  const fj = cochees.length + rdvj.filter(passe).length + hb.filter(habFaite).length;
+  const tj = fj + ph.taches.length + ph.dues.length + rdvj.filter((x) => !passe(x)).length + hb.filter((x) => !habFaite(x)).length;
   return { cs, rdvj, hb, cochees, mailsFaits, passe, fj, tj, pj: tj ? Math.round((fj / tj) * 100) : 0 };
 }
 function jaugeHtml(cliquable) {
