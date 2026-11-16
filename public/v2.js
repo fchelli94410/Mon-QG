@@ -1021,9 +1021,12 @@ function heroJour() {
   const hp = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   const salut = hp < 5 ? 'Bonne nuit' : hp < 12 ? 'Bonjour' : hp < 18 ? 'Bon après-midi' : 'Bonsoir';
   // 16/11 23 h 35 (Franck : « 27 quoi ? ») : on dit ce qui reste, avec les mots (tâches, échéances, rendez-vous)
-  const ph = photo(), nt = ph.taches.length, ne = ph.dues.length, nr = rdvsProches().filter((x) => jourDe(x) === auj() && new Date(x.date.start).getTime() > Date.now()).length;
-  const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
-  const detail = [nt ? pl(nt, 'tâche') : '', ne ? pl(ne, 'échéance') : '', nr ? pl(nr, 'rendez-vous').replace('rendez-vouss', 'rendez-vous') : ''].filter(Boolean).join(', ');
+  // 16/11 23 h 45 (Franck) : ma journée = tâches à faire + mails à répondre (tâches ✉️) + rendez-vous + habitudes (+ échéances)
+  const ph = photo(), nm = ph.taches.filter((x) => x.mailId).length, nt = ph.taches.length - nm, ne = ph.dues.length;
+  const nr = rdvsProches().filter((x) => jourDe(x) === auj() && new Date(x.date.start).getTime() > Date.now()).length;
+  const nh = habitudesDuJour().filter((x) => !habFaite(x)).length;
+  const pl = (n, mot, mots) => n + ' ' + (n > 1 ? mots || mot + 's' : mot);
+  const detail = [nt ? pl(nt, 'tâche') : '', nm ? pl(nm, 'mail à répondre', 'mails à répondre') : '', nr ? pl(nr, 'rendez-vous', 'rendez-vous') : '', nh ? pl(nh, 'habitude') : '', ne ? pl(ne, 'échéance') : ''].filter(Boolean).join(', ');
   const msg = !tj ? 'Rien de prévu aujourd’hui : profite !' : pj >= 100 ? 'Journée parfaite. Bravo !' : !detail ? 'Presque fini !' : pj >= 75 ? `Plus que ${detail}, tu y es presque !` : pj >= 50 ? `Plus de la moitié. Reste ${detail}.` : fj ? `Bien lancé ! Reste ${detail}.` : `C’est parti : ${detail}.`;
   const R = 46, C = 2 * Math.PI * R, avant = lireLoc('qg2_pct', null);
   const off = C * (1 - Math.min(pj, 100) / 100), offAvant = C * (1 - Math.min(avant == null ? pj : avant.p, 100) / 100);
