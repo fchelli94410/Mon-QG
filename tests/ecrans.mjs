@@ -61,7 +61,7 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
-await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ph-sep span')].map((s) => s.textContent.split(' · ')[0]).join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails'");
+await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails' && !!document.querySelector('.hero .hero-anneau')");
 // 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
 await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
 await verifier('accueil (plus de compteurs, une seule priorité)', "!document.querySelector('.ph-grille') && document.querySelectorAll('.pr-carte').length === 1 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
@@ -73,7 +73,7 @@ await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document
 await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
 await verifier('accueil (bulle d’infos)', "!!document.querySelector('.bulle .neuf')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
-await verifier('accueil (jauge)', "!!document.querySelector('.pl-jauge')");
+await verifier('accueil (anneau de la journée)', "!!document.querySelector('.hero-anneau .plein') && /%/.test(document.querySelector('.hero-anneau .pct').textContent)");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");

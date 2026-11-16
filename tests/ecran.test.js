@@ -395,10 +395,10 @@ test('26. Journal des mails : bloc de l’accueil avec son nombre, hors chiffre 
   await Q.charger();
   homeAvec([m1, m2]);
   S.ecran = 'placard';
-  assert.match(Q.ecranPlacard(), /Journal des mails · 2/);
+  assert.match(Q.ecranPlacard(), /Journal des mails<\/span><em class="ac-n">2</);
   assert.equal(Q.photo().mails.length, 0, 'ne compte pas dans le chiffre Mails');
   homeAvec([]);
-  assert.ok(!/Journal des mails · /.test(Q.ecranPlacard()));
+  assert.ok(!/Journal des mails<\/span><em/.test(Q.ecranPlacard()));
 });
 
 test('27. « Vu » : sort de la liste, ne revient pas au rechargement même si Outlook est en retard', async () => {

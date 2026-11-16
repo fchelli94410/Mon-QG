@@ -972,7 +972,8 @@ function photo() {
 function ecranPlacard() {
   const ph = photo(), mt = cartesMaintenant(), pr = priorites(), top = pr.slice(0, 3), reste = pr.slice(3);
   const mc = mailsConnus();
-  let h = `<div class="pl-ecran accueil-fit ph"><div class="pl-date">${dateLongue()}</div>`;
+  // 16/11 23 h 30 (demande de Franck : une appli ludique, envie d'y aller) : en tête, l'anneau de la journée (objectif 100 %)
+  let h = `<div class="pl-ecran accueil-fit ph${S.entreeFaite ? '' : ' entree'}">${heroJour()}`;
   if (S.erreur) h += `<div class="pl-err">${esc(S.erreur)}</div>`;
   // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre (voir blocAccueil) ; plus de compteurs ni de cartes priorités
   void top; void reste;
@@ -980,22 +981,24 @@ function ecranPlacard() {
   // 0) 16/11 23 h 15 (décision de Franck) : les rendez-vous des prochaines 24 h, en tête (la veille au soir pour un rendez-vous
   //    du matin) ; à moins de 3 h la ligne passe en rouge et clignote. Puis UNE seule priorité, la plus importante.
   const rv = rdvsProches();
-  if (rv.length) h += blocAccueil('Rendez-vous', rv.length, rv.map(ligneRdv), 10, 'taches', '');
+  if (rv.length) h += blocAccueil('🕒 Rendez-vous', rv.length, rv.map(ligneRdv), 10, 'taches', '');
+  // 16/11 23 h 30 : après un rendez-vous, Claude demande comment ça s'est passé (le résumé va au Journal et dans la fiche)
+  const db = rdvsARaconter();
+  if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.map(ligneDebrief), 3, 'taches', '');
   const p1 = top[0];
-  if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span>Ta priorité</span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
+  if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🎯 Ta priorité</span></span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
-  h += blocAccueil('Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
+  h += blocAccueil('✅ Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
   // 2) Échéances : on attend quelqu'un, le délai normal est passé
   const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
-  h += blocAccueil('Échéances', ec.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
+  h += blocAccueil('⏳ Échéances', ec.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
   // 3) Journal des mails : de l'information seulement
   const inf = aLire();
-  h += blocAccueil('Journal des mails', inf.length, inf.map(ligneInfo), 5, 'alire', mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.');
+  h += blocAccueil('📬 Journal des mails', inf.length, inf.map(ligneInfo), 5, 'alire', mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.');
   h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   h += `<p class="pl-aide">Glisse une ligne à droite : fait (ou effacé) · à gauche : plus tard</p>`;
-  // la jauge de la journée (décisions du 04/11) : réglé aujourd'hui sur (réglé + reste)
-  h += jaugeHtml(true);
+  // la jauge de la journée est maintenant l'anneau du haut (heroJour)
   if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
   // la bulle d'infos
   h += bulleInfos();
@@ -1004,7 +1007,44 @@ function ecranPlacard() {
   h += ligneObjectifs();
   h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   setTimeout(retenirCompteurs, 0);
+  setTimeout(animerAnneau, 40);
+  S.entreeFaite = true;
   return h;
+}
+
+/* ---------- 16/11 23 h 30 : l'en-tête ludique (anneau de la journée, série, fête à 100 %) et le débrief des rendez-vous ---------- */
+function heroJour() {
+  const { fj, tj, pj } = jaugeDetail();
+  const hp = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
+  const salut = hp < 5 ? 'Bonne nuit' : hp < 12 ? 'Bonjour' : hp < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const reste = Math.max(0, tj - fj);
+  const msg = !tj ? 'Rien de prévu aujourd’hui : profite !' : pj >= 100 ? 'Journée parfaite. Bravo !' : pj >= 75 ? `Plus que ${reste}, tu y es presque !` : pj >= 50 ? `Plus de la moitié. Encore ${reste}.` : fj ? `Bien lancé ! Encore ${reste}.` : `C’est parti : ${reste} à régler.`;
+  const R = 46, C = 2 * Math.PI * R, avant = lireLoc('qg2_pct', null);
+  const off = C * (1 - Math.min(pj, 100) / 100), offAvant = C * (1 - Math.min(avant == null ? pj : avant.p, 100) / 100);
+  const serie = S.home && S.home.bilan && S.home.bilan.affilee;
+  return `<section class="hero${pj >= 100 ? ' parfait' : ''}"><div class="hero-txt"><div class="hero-salut">${salut} Franck ${pj >= 100 ? '🏆' : '👋'}</div><div class="hero-date">${dateLongue()}</div><div class="hero-msg">${esc(msg)}</div>${serie ? `<div class="hero-serie">🔥 ${serie} jour${serie > 1 ? 's' : ''} d’affilée</div>` : ''}</div>
+    <button class="hero-anneau" data-act="v2:journee" aria-label="${fj} sur ${tj} réglés aujourd'hui, voir le détail"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="fond" cx="55" cy="55" r="${R}"/><circle class="plein" cx="55" cy="55" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${offAvant.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><span class="pct">${pj}<small>%</small></span><span class="sur">${fj}/${tj}</span></button></section>`;
+}
+function animerAnneau() {
+  const c = document.querySelector('.hero-anneau .plein');
+  if (c) c.style.strokeDashoffset = c.dataset.off;
+  const { pj, tj } = jaugeDetail(), avant = lireLoc('qg2_pct', null), a = auj();
+  ecrireLoc('qg2_pct', { p: pj, j: a });
+  // 100 % atteint aujourd'hui (une fois par jour) : feu d'artifice
+  if (tj && pj >= 100 && avant && avant.j === a && avant.p < 100 && lireLoc('qg2_parfait', '') !== a) { ecrireLoc('qg2_parfait', a); fete(true); toast('100 % ! Journée parfaite 🏆'); }
+}
+// Rendez-vous finis depuis moins de 12 h et pas encore racontés
+function rdvsARaconter() {
+  const now = Date.now(), faits = lireLoc('qg2_debrief', []);
+  return S.items.filter((x) => !x.archived && x.type === 'Agenda' && x.date && x.date.start && x.date.start.length > 10 && !faits.includes(x.id))
+    .filter((x) => { const d = new Date(x.date.start).getTime(); const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000; return fin <= now && now - fin < 12 * 3600000; })
+    .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase()) === i);
+}
+function ligneDebrief(x) {
+  const heure = fmtHeure(heureDe(x)).trim();
+  const q = msgClaude(`Débrief : ${x.title}`) + `Je sors du rendez-vous « ${x.title} » (${heure}). Quand je t'ai raconté : note le résumé au Journal Mon QG (noter_journal, type Activité, titre « Débrief : … »), mets à jour la fiche du sujet lié (maj_dossier) et crée les tâches de suite s'il y en a.\nVoici comment ça s'est passé : `;
+  return `<div class="mf-l"><div class="ph-l debrief"><b>${esc(x.title)}</b><span>Terminé à ${esc(x.date.end && x.date.end.length > 10 ? fmtHeure(new Date(x.date.end).toTimeString().slice(0, 5)).trim() : heure)} · raconte-le en 2 phrases, je garde tout</span></div>
+    <div class="mf-act"><a class="mf-b vif" href="${esc(lienClaudeQ(q))}"${EXT()}>🗣️ Raconter</a><button class="mf-b" data-act="pl:debrief:${esc(x.id)}">Rien à dire</button></div></div>`;
 }
 
 /* ---------- 05/11 : priorités, compteurs, bulle d'infos, objectifs ---------- */
@@ -1222,7 +1262,7 @@ function ecranLire() {
 
 // Un bloc de l'accueil : titre + nombre, les premières lignes, puis « Tout voir » si la liste est plus longue
 function blocAccueil(titre, n, lignes, max, voir, vide) {
-  return `<section class="ac-bloc"><div class="ph-sep"><span>${titre}${n ? ' · ' + n : ''}</span></div>${lignes.length ? `<div class="ph-liste">${lignes.slice(0, max).join('')}</div>${lignes.length > max ? `<button class="ac-voir" data-act="pl:photo:${voir}">Tout voir (${lignes.length})</button>` : ''}` : `<p class="ph-vide">${vide}</p>`}</section>`;
+  return `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">${titre}</span>${n ? `<em class="ac-n">${n}</em>` : ''}</span></div>${lignes.length ? `<div class="ph-liste">${lignes.slice(0, max).join('')}</div>${lignes.length > max ? `<button class="ac-voir" data-act="pl:photo:${voir}">Tout voir (${lignes.length})</button>` : ''}` : `<p class="ph-vide">${vide}</p>`}</section>`;
 }
 
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
@@ -2376,7 +2416,7 @@ function lacherLigne(el, d) {
     } else if (k === 't') {
       retires.add('pt:' + id);
       const x = taches().find((y) => y.id === id);
-      if (droite) { modifier(id, { archived: true, faitLe: auj() }); toast('Réglé.'); }
+      if (droite) { modifier(id, { archived: true, faitLe: auj() }); fete(false); toast(['Réglé ✓', 'Bien joué !', 'Et une de moins 💪', 'Top ✓'][Math.floor(Math.random() * 4)]); } // 16/11 : petite fête à chaque tâche réglée
       else bandeauDate(id, { tache: true, fin: () => setTimeout(() => retires.delete('pt:' + id), 8000) }); // 08/11 : comme les mails
       // 09/11 21 h 59 : la ligne restait cachée 8 s seulement, puis revenait pendant que Franck choisissait le jour -> cachée tant que la bande est ouverte
       if (droite) setTimeout(() => retires.delete('pt:' + id), 8000);
@@ -2384,7 +2424,8 @@ function lacherLigne(el, d) {
       if (droite) {
         retires.add('pr:' + id);
         agirRelance(id, 'relance').catch(erreurToast);
-        toast('Fait. Revient dans 7 jours si rien ne bouge.');
+        fete(false);
+        toast('Fait ✓ Revient dans 7 jours si rien ne bouge.');
       } else reporterRelance(id, 'pr:' + id);
     }
     rendu();
@@ -2458,6 +2499,7 @@ app.addEventListener('click', (e) => {
     else if (arg === 'pasrep' || (arg && arg.startsWith('pasrep:'))) { const id = arg.startsWith('pasrep:') ? arg.slice(7) : S.dicteId; journal(id, { statut: 'Traité' }, 'Mail classé, pas de réponse.'); if (S.home && S.home.mails) S.home.mails.liste = mailsAR().filter((x) => x.rowId !== id); S.ecran = 'mails'; rendu(); return; }
     else if (arg && arg.startsWith('traite:')) { const id = arg.slice(7); const m = (enCours() || []).find((x) => x.id === id); if (m) { retires.add('pm:' + id); mailFini(m); toast('Traité.'); } }
     else if (arg && arg.startsWith('effacer:')) { const id = arg.slice(8); const m = aLire().find((x) => x.id === id); if (m) { mailVu(m); toast('Effacé.'); } if (S.ecran === 'lire') { S.ecran = 'placard'; window.scrollTo(0, 0); } }
+    else if (arg && arg.startsWith('debrief:')) { const v = lireLoc('qg2_debrief', []); v.push(arg.slice(8)); ecrireLoc('qg2_debrief', v.slice(-100)); toast('Noté.'); }
     else if (arg && arg.startsWith('lire:')) { S.lireId = arg.slice(5); S.ecran = 'lire'; window.scrollTo(0, 0); }
     else if (arg && arg.startsWith('remettre:')) { const r = reportes(); delete r[arg.slice(9)]; ecrireLoc('qg2_reporte', r); toast('Remis dans ton placard.'); }
     else if (arg === 'badge') {

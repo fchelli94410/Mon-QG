@@ -392,6 +392,38 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ac-bloc .ph-liste { margin-top: 8px; }
 .ac-voir { display: block; width: 100%; margin-top: 8px; padding: 10px 14px; border: 0; border-radius: 14px; background: #EEF3FA; color: #2F4A6D; font: inherit; font-size: 17px; font-weight: 600; }
 .ph-l.retard { border-color: #E8A33D; }
+/* ---------- 16/11 23 h 30 : design ludique ---------- */
+.hero { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; padding: 20px 18px; border-radius: 28px; color: #FFFFFF;
+  background: linear-gradient(135deg, #3A62B8 0%, #6A4BD8 55%, #B04FC7 100%); box-shadow: 0 14px 30px -14px rgba(58, 98, 184, 0.75); position: relative; overflow: hidden; }
+.hero::after { content: ''; position: absolute; inset: -40% -20% auto auto; width: 180px; height: 180px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); pointer-events: none; }
+.hero.parfait { background: linear-gradient(135deg, #1E8F5C 0%, #2FB37A 55%, #F2B705 130%); }
+.hero-txt { flex: 1; min-width: 0; position: relative; z-index: 1; }
+.hero-salut { font-size: 25px; font-weight: 800; line-height: 1.15; }
+.hero-date { font-size: 15px; opacity: 0.85; margin-top: 2px; text-transform: capitalize; }
+.hero-msg { font-size: 17px; font-weight: 600; margin-top: 10px; line-height: 1.3; }
+.hero-serie { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); font-size: 14px; font-weight: 700; }
+.hero-anneau { position: relative; flex: none; width: 112px; height: 112px; border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; z-index: 1; }
+.hero-anneau svg { width: 112px; height: 112px; transform: rotate(-90deg); }
+.hero-anneau circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+.hero-anneau .fond { stroke: rgba(255, 255, 255, 0.22); }
+.hero-anneau .plein { stroke: #FFD45C; transition: stroke-dashoffset 1.2s cubic-bezier(.2, .8, .2, 1); }
+.hero.parfait .hero-anneau .plein { stroke: #FFFFFF; }
+.hero-anneau .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; padding-bottom: 12px; }
+.hero-anneau .pct small { font-size: 15px; margin-left: 1px; }
+.hero-anneau .sur { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 13px; opacity: 0.85; }
+.ac-n { display: inline-block; min-width: 24px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #1F3F94; color: #FFFFFF; font-style: normal; font-size: 13px; letter-spacing: 0; text-align: center; }
+.ph .ph-l { border-radius: 20px; box-shadow: 0 6px 16px -12px rgba(28, 30, 34, 0.45); transition: transform .15s ease; }
+.ph .ph-l:active { transform: scale(0.98); }
+.ph-l.debrief { border-color: #8E5BD8; background: #F6F1FD; }
+.mf-b.vif { background: #8E5BD8; border-color: #8E5BD8; color: #FFFFFF; font-weight: 700; }
+/* arrivée en douceur, bloc par bloc (une fois par ouverture) */
+.ph.entree .hero, .ph.entree .ac-bloc { animation: monte .55s cubic-bezier(.2, .8, .2, 1) both; }
+.ph.entree .ac-bloc:nth-of-type(2) { animation-delay: .08s; } .ph.entree .ac-bloc:nth-of-type(3) { animation-delay: .16s; }
+.ph.entree .ac-bloc:nth-of-type(4) { animation-delay: .24s; } .ph.entree .ac-bloc:nth-of-type(5) { animation-delay: .32s; } .ph.entree .ac-bloc:nth-of-type(6) { animation-delay: .4s; }
+@keyframes monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.hero.parfait .hero-salut { animation: brille 2.4s ease-in-out infinite; }
+@keyframes brille { 50% { text-shadow: 0 0 14px rgba(255, 255, 255, 0.9); } }
+@media (prefers-reduced-motion: reduce) { .ph.entree .hero, .ph.entree .ac-bloc, .hero.parfait .hero-salut { animation: none; } .hero-anneau .plein { transition: none; } }
 /* 16/11 23 h 15 : rendez-vous des prochaines 24 h ; à moins de 3 h : rouge qui clignote */
 .ph-l.rdv { border-color: #3A62B8; background: #F3F6FD; }
 .ph-l.rdv.urgent { border-color: #D9532F; background: #FDF1EE; animation: rdvClignote 1.4s ease-in-out infinite; }
