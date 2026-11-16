@@ -102,14 +102,16 @@ const SANS_FACTURE = [
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Fournisseur reconnu dans le libellé bancaire → mots du justificatif rangé (même fournisseur, date proche)
+// 4e valeur « mensualisé » (16/11) : le prélèvement est une mensualité, la facture a un AUTRE montant (EDF 190 € prélevés, facture 227,41 €)
+// → une facture du même fournisseur et du même bien sur la période suffit, même si son nom porte un autre montant.
 const FOURNISSEURS = [
   [/sdc 26 blvd|l.?adb/, /appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie/i, 45],
   [/sdc 144 mal leclerc|c0381/, /etc gestion|\bAF T\d/i, 45],
-  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 45],
-  [/edf|electricite de france/, /\bedf\b/i, 70],
-  [/ohm energie/, /\bohm\b/i, 70],
+  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 45, true],
+  [/edf|electricite de france/, /\bedf\b/i, 70, true],
+  [/ohm energie/, /\bohm\b/i, 70, true],
   [/canal\+|canal abonnement/, /canal/i, 45],
-  [/accm/, /accm/i, 200],
+  [/accm/, /accm/i, 200, true],
   [/\baxa\b/, /\baxa\b/i, 200],
   [/fideliance/, /fideliance.*(facture|honoraires)/i, 120],
   [/dkair/, /dkair/i, 45],
@@ -162,7 +164,7 @@ export function pointer(ops, justifs, decisions = {}) {
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
     const tri = /\bappel (\d)\b/.exec(lib);
-    const proche = f && justifs.find((j) => (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && !/\d,\d{2}\s*(€|EUR)/i.test(j)
+    const proche = f && justifs.find((j) => (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (f[3] || !/\d,\d{2}\s*(€|EUR)/i.test(j))
       && !j.includes(`LMNP${Number(o.date.slice(2, 4)) - 1}/`) && !new RegExp(`(janv?|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c)[a-z]*${Number(o.date.slice(2, 4)) - 1}\\b`, 'i').test(j)
       && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
     if (proche) { resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }

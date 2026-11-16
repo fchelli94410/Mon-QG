@@ -1,0 +1,22 @@
+// Pointage bancaire : une mensualité (EDF, OHM, eau, charges) est justifiée par la facture du même fournisseur et du même bien,
+// même si le montant de la facture est différent (erreur du 16/11 : EDF 190 € prélevés, facture 227,41 € → « à justifier »).
+import assert from 'node:assert/strict';
+import { pointer } from '../robots/pointage.mjs';
+
+const justifs = [
+  'LMNP26/Arles/2026-03-19 - EDF facture electricite - 227,41 EUR - Arles.pdf',
+  'LMNP26/Arles/2026-05-15 - ACCM Eau - Facture 681261051588 - 42,01 EUR - Arles.pdf',
+  'LMNP26/Courbevoie/2026-03-09 - Bricorama - 3 tickets pince - 33,13 € - Courbevoie.pdf'
+];
+const ops = [
+  { compte: 'Crédit Agricole', date: '2026-03-12', montant: 190, sens: 'debit', libelle: 'Prlv Electricité De France / Chelli Franck' },
+  { compte: 'bunq Arles', date: '2026-06-05', montant: 28, sens: 'debit', libelle: 'ACCM EAU Facture ACCM EAU / FR76' },
+  { compte: 'Crédit Agricole', date: '2026-09-12', montant: 190, sens: 'debit', libelle: 'Prlv Electricité De France / Chelli Franck' },
+  { compte: 'Société Générale', date: '2026-03-10', montant: 50, sens: 'debit', libelle: 'CARTE X2204 BRICORAMA COURBE' }
+];
+const r = pointer(ops, justifs, {});
+assert.equal(r[0].statut, 'justifié', 'mensualité EDF justifiée par la facture EDF d’Arles');
+assert.equal(r[1].statut, 'justifié', 'mensualité eau justifiée par la facture ACCM');
+assert.equal(r[2].statut, 'à justifier', 'pas de facture EDF près de septembre');
+assert.equal(r[3].statut, 'à justifier', 'achat Bricorama : le montant doit toujours correspondre');
+console.log('pointage : OK');
