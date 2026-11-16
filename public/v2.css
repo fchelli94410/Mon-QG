@@ -416,6 +416,8 @@ body:has(.accueil-fit) .pl-coach.fil-coach .hp { width: 48px; height: 48px; alig
 .ph .ph-l:active { transform: scale(0.98); }
 .ph-l.debrief { border-color: #8E5BD8; background: #F6F1FD; }
 .mf-b.vif { background: #8E5BD8; border-color: #8E5BD8; color: #FFFFFF; font-weight: 700; }
+/* 17/11 : « Séance questions » avec Claude en mode vocal */
+.pl-btn.seance { display: flex; align-items: center; justify-content: center; margin: 8px 0 4px; background: linear-gradient(135deg, #8E5BD8, #3A62B8); color: #FFFFFF; font-weight: 800; text-decoration: none; box-shadow: 0 10px 22px -12px rgba(110, 75, 216, 0.8); }
 /* 16/11 23 h 45 : journal de Claude, replié dans « Journée » */
 .rc-act { margin-top: 14px; padding: 10px 14px; border-radius: 16px; background: #FFFFFF; border: 1.5px solid #E3E1DA; }
 .rc-act summary { font-weight: 700; font-size: 17px; cursor: pointer; }

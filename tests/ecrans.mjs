@@ -42,7 +42,7 @@ const home = { enCours: [{ id: 'o1', de: 'Cesare Buscaiolo', sujet: 'Mise à jou
 
 const erreurs = [];
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Europe/Paris' }); // 17/11 : l'iPhone de Franck est à l'heure de Paris (sinon tout casse entre minuit et 1 h)
 await ctx.addInitScript(`localStorage.setItem('qg2_brief', JSON.stringify('${jour}')); localStorage.setItem('qg2_tri', JSON.stringify({ fait: '${jour}', refus: 0, revient: 0 }))`); // test le même à toute heure (sans l'écran « on trie ? » de l'après-midi)
 const pg = await ctx.newPage();
 pg.on('pageerror', (e) => erreurs.push('Erreur JS : ' + e.message));
@@ -61,7 +61,7 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
-await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails' && !!document.querySelector('.hero .hero-anneau')");
+await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).filter((t) => t !== 'Ton bilan du soir').join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails' && !!document.querySelector('.hero .hero-anneau')");
 // 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
 await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
 await verifier('accueil (plus de compteurs, une seule priorité)', "!document.querySelector('.ph-grille') && document.querySelectorAll('.pr-carte').length === 1 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
@@ -112,7 +112,7 @@ await pg2.waitForTimeout(1200);
 if (await pg2.evaluate("document.body.textContent.includes('Tout est réglé')")) erreurs.push('Outlook muet : « Tout est réglé » affiché (faux zéro)');
 if (!(await pg2.evaluate("document.querySelector('.ph-maj.alerte') !== null"))) erreurs.push('Outlook muet : pas d’alerte « Outlook ne répond pas »');
 // 05/11 : carte ouverte par lien (?carte=), glissée au doigt vers la gauche = plus tard
-const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Europe/Paris' }); // 17/11 : l'iPhone de Franck est à l'heure de Paris (sinon tout casse entre minuit et 1 h)
 await ctx3.addInitScript(`localStorage.setItem('qg2_brief', JSON.stringify('${jour}')); localStorage.setItem('qg2_tri', JSON.stringify({ fait: '${jour}', refus: 0, revient: 0 }))`);
 const pg3 = await ctx3.newPage();
 pg3.on('pageerror', (e) => erreurs.push('Erreur JS (carte par lien) : ' + e.message));
@@ -141,6 +141,16 @@ if (await pg3.evaluate(`document.querySelectorAll('.ph-gl[data-k="t"]').length !
 await pg3.reload(); await pg3.waitForTimeout(1200);
 if (await pg3.evaluate(`[...document.querySelectorAll('.ph-gl b')].some((b) => b.textContent === ${JSON.stringify(titreT)})`)) erreurs.push('Liste tâches : la tâche remise à plus tard revient en rouvrant l’appli');
 if (!(await pg3.evaluate("[...document.querySelectorAll('a.ph-gl[data-k=\"t\"]')].every((a) => a.href.includes('claude'))"))) erreurs.push('Liste tâches : toucher une tâche doit ouvrir Claude');
+// 17/11 : une question du Coach -> bloc « Le coach te demande » + bouton « Séance questions avec Claude »
+const pg4 = await ctx3.newPage();
+pg4.on('pageerror', (e) => erreurs.push('Erreur JS (coach) : ' + e.message));
+await pg4.route('**/sw.js', (r) => r.abort());
+await pg4.route('**/api/**', (r) => { const u = r.request().url(); if (u.includes('/api/items')) return r.fulfill({ json: { items, outlook: 'ok' } }); if (u.includes('/api/home')) return r.fulfill({ json: { home: { ...home, coach: [{ rowId: 'c1', texte: 'Avis de situation Insee reçu ?', dossier: true }] } } }); return r.fulfill({ json: { ok: true, items: [] } }); });
+await pg4.clock.setFixedTime(new Date(jour + 'T20:00:00+01:00')); // 17/11 : le soir, le bloc « Ton bilan du soir »
+await pg4.goto(`http://localhost:${PORT}/`); await pg4.waitForTimeout(1200);
+if (!(await pg4.evaluate("(document.querySelector('.pl-btn.seance') || {}).textContent.includes('Bilan du soir') && [...document.querySelectorAll('.ac-t')].some((t) => t.textContent.includes('Ton bilan du soir'))"))) erreurs.push('Soir : bloc « Ton bilan du soir » absent');
+if (!(await pg4.evaluate("!!document.querySelector('.bulle [data-act=\"coach:Oui\"]') && /\\(1( question)?\\)/.test((document.querySelector('.pl-btn.seance') || {}).textContent || '') && document.querySelector('.pl-btn.seance').href.includes('claude')"))) erreurs.push('Coach : question ou bouton « Séance questions » absent');
+await pg4.screenshot({ path: 'tests/capture-coach.png' });
 await browser.close(); srv.close();
 if (erreurs.length) { console.log('ÉCHEC\n' + [...new Set(erreurs)].join('\n')); process.exit(1); }
 console.log('OK : tous les écrans testés sans erreur');
