@@ -779,6 +779,13 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   const deplaces = await deplacer(j.at, moves);
 
+  // 16/11 23 h 55 (« OK » de Franck) : tout mail à drapeau de la boîte de réception (drapeau mis à la main dans Outlook, ou posé
+  // avant la mise en ligne) a sa tâche ✉️ ; sinon il n'était ni dans le journal des mails ni dans les tâches. Pas de doublon (Id Outlook).
+  if (!nuit) {
+    for (const m of inbox.filter((x) => x.flag && x.flag.flagStatus === 'flagged' && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
+      await tacheDuMail(m, null).catch((e) => console.warn('tâche du mail à drapeau', e.message));
+    }
+  }
   // 16/11 23 h : tâches venues d'un mail cochées toutes seules quand Franck a répondu (Envoyés) ou terminé le mail dans Outlook
   let tachesFaites = [];
   if (!nuit) tachesFaites = await cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; });
