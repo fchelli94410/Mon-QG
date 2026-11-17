@@ -6,7 +6,7 @@ import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
-import { synchroniser, apresEnvoi, apresReception } from './_souvenirs.js';
+import { synchroniser, apresEnvoi, apresReception, memoireActive, filsCartes } from './_souvenirs.js';
 import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
@@ -566,6 +566,8 @@ export default async function handler(req, res) {
   const t0 = Date.now();
   const enCoursP = delai(mailsEnCours(), 9000, null).then((v) => { if (v === null) console.warn('en cours : pas de réponse d’Outlook en', Date.now() - t0, 'ms'); return v; }).catch((e) => { console.warn('en cours :', e.message); return null; });
   const importantsP = delai(mailsImportants(), 9000, []).catch(() => []);
+  // 17/11 : dernier point de chaque fil de carte (bouton Claude = la discussion reprend où elle s'était arrêtée)
+  const filsP = memoireActive() ? delai(filsCartes(), 4000, {}).catch(() => ({})) : Promise.resolve({});
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   const now = new Date();
   const today = dayParis(now);
@@ -651,6 +653,7 @@ export default async function handler(req, res) {
     if (Array.isArray(home.enCours)) home.enCoursLu = new Date().toISOString(); // « Outlook vérifié il y a X min »
     // 04/11 : mails importants pas encore traités (bande du coach) = vrai document joint, encore dans la Réception, 7 derniers jours
     home.importants = await importantsP;
+    home.fils = await filsP;
     return send(res, 200, { home });
   } catch (e) {
     return send(res, 502, { error: 'notion', message: notionErrorMessage(e) });

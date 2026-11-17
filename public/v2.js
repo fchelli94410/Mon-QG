@@ -658,7 +658,18 @@ function retenirCarte(cle) { ecrireLoc('qg2_focus', { cle, t: Date.now() }); }
 const memeCarte = (c, f) => !!(c && f) && (c.cle === f || (f[0] === '~' && String(c.cle).replace(/-/g, '').includes(f.slice(1))));
 const lienRetour = (cle) => { const m = String(cle).match(/[0-9a-f]{8}/i); return 'mon-qg.vercel.app/?' + (m ? 'c=' + m[0] : 'carte=' + encodeURIComponent(cle)); };
 // Message envoyé à Claude depuis Mon QG (05/11) : le titre seul + lien discret ; Claude attend que Franck écrive
-const msgClaude = (titre) => `📌 ${String(titre || '').trim()}\n↩ mon-qg.vercel.app\n\n`; // 2 lignes vides : Franck écrit tout de suite en dessous
+// 17/11 (« pas repartir de zéro à chaque fois ») : chaque carte a son fil. Le bouton Claude envoie « 🧵 fil-… » + le dernier point ;
+// Claude retient la discussion sous ce fil (outil retenir), donc la fois suivante il reprend là où on s'était arrêté.
+// Même objet = même fil (tâche du jour, « pour demain », « maintenant » partagent l'id) ; hachage stable, aucun appel réseau.
+const hache = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+const filDe = (cle) => { const id = String(cle || '').replace(/^[a-z]:/, ''); return id && !/^~/.test(cle) ? 'fil-' + hache(id) : ''; };
+const pointFil = (cle) => { const f = filDe(cle), p = f && S.home && S.home.fils && S.home.fils[f]; return p && p.resume ? { ...p, jour: String(p.maj || '').slice(8, 10) + '/' + String(p.maj || '').slice(5, 7) } : null; };
+const msgClaude = (titre, cle) => {
+  const f = filDe(cle), p = pointFil(cle);
+  const fil = f ? `🧵 ${f}${p ? ` · Où on en était (${p.jour}) : ${court(p.resume, 260)}` : ''}\n` : '';
+  return `📌 ${String(titre || '').trim()}\n${fil}↩ mon-qg.vercel.app\n\n`; // 2 lignes vides : Franck écrit tout de suite en dessous
+};
+const ligneFil = (c) => { const p = pointFil(c && c.cle); return p ? `<p class="pr-fil">🧵 Dernier point (${esc(p.jour)}) : ${esc(court(p.resume, 140))}</p>` : ''; };
 const file = () => {
   const l = [...cartesMaintenant(), ...priorites()], f = focusCle();
   const i = f ? l.findIndex((c) => memeCarte(c, f)) : -1;
@@ -1193,6 +1204,7 @@ function cartePriorite(c, i) {
       <h2>${esc(court(c.titre, 70))}</h2>
       ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 170))}</p>` : ''}
       ${nb ? `<p class="pr-noublie">N’oublie pas : ${esc(court(nb, 100))}</p>` : ''}
+      ${ligneFil(c)}
       <div class="pr-btns">${boutonsCarte(c)}</div>
     </article>`;
 }
@@ -1426,7 +1438,7 @@ function ecranCarte() {
       <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span>
       <h1>${esc(c.genre === 'mail' ? court(String(c.titre).replace(/^.*\bpour\s+/i, ''), 32) : c.titre)}</h1>
-      ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}
+      ${c.genre === 'mail' ? corpsMail : `${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
       ${c.pret ? `<div class="pl-pret">${esc(c.pret)}</div>` : ''}`}
     </article>
     <p class="pl-aide pr-aide">${c.genre === 'mailo' ? 'Glisse à droite : réglé · à gauche : plus tard (devient une tâche)' : 'Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)'}</p>

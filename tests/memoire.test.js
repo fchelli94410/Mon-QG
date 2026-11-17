@@ -79,3 +79,31 @@ test('sans réglages Supabase : mémoire signalée comme pas branchée', () => {
   if (avant[0]) process.env.SUPABASE_URL = avant[0];
   if (avant[1]) process.env.SUPABASE_SERVICE_KEY = avant[1];
 });
+
+// 17/11 : fil d'une carte (bouton Claude) : la discussion est retenue sous « fil-… » et son dernier point revient à l'appli
+test('fil de carte : retenu sous son id, relu par l’appli', async () => {
+  const { retenirDiscussion, filsCartes, estFil } = await import('../api/_souvenirs.js');
+  assert.ok(estFil('fil-1abc2def3'));
+  assert.ok(!estFil('d20261117-abc123') && !estFil('fil-') && !estFil('fil-A B'));
+  const base = new Map(), avant = { ...process.env }, vraiFetch = globalThis.fetch;
+  process.env.SUPABASE_URL = 'https://faux.supabase.co'; process.env.SUPABASE_SERVICE_KEY = 'x';
+  globalThis.fetch = async (url, o = {}) => {
+    const u = new URL(url), table = u.pathname.split('/').pop();
+    const rep = (b) => ({ ok: true, status: 200, text: async () => (b === undefined ? '' : JSON.stringify(b)), headers: new Map() });
+    if (table !== 'qg_discussions') return rep(undefined);
+    if (o.method === 'POST') { for (const d of JSON.parse(o.body)) base.set(d.id, d); return rep(undefined); }
+    const id = (u.searchParams.get('id') || '').replace(/^eq\./, '');
+    if (id.startsWith('like.')) return rep([...base.values()].filter((d) => d.id.startsWith('fil-')));
+    return rep(base.has(id) ? [base.get(id)] : []);
+  };
+  try {
+    const r1 = await retenirDiscussion({ discussion_id: 'fil-1abc2def3', titre: 'voir booking pour bail mobilite', franck: 'on regarde Booking', claude: 'Booking accepte 1 à 10 mois', resume: 'Booking possible en bail mobilité ; reste à créer l’annonce.' });
+    assert.equal(r1.discussion_id, 'fil-1abc2def3');
+    const r2 = await retenirDiscussion({ discussion_id: 'fil-1abc2def3', franck: 'je crée l’annonce', claude: 'ok', resume: 'Annonce Booking en cours de création.' });
+    assert.equal(r2.echanges, 2);
+    await retenirDiscussion({ titre: 'autre discussion', resume: 'rien à voir' });
+    const fils = await filsCartes();
+    assert.deepEqual(Object.keys(fils), ['fil-1abc2def3']);
+    assert.equal(fils['fil-1abc2def3'].resume, 'Annonce Booking en cours de création.');
+  } finally { globalThis.fetch = vraiFetch; process.env = avant; }
+});

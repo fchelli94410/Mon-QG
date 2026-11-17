@@ -114,6 +114,17 @@ export async function dernieresDiscussions(n = 8) {
   const r = await sb(`qg_discussions?select=id,titre,resume,maj&order=maj.desc&limit=${n}`);
   return (r || []).map((d) => ({ id: d.id, quand: String(d.maj).slice(0, 16).replace('T', ' '), titre: d.titre, resume: coupe(d.resume, 300) }));
 }
+// 17/11 (demande de Franck : « pas repartir de zéro à chaque fois ») : fil d'une carte de Mon QG.
+// Le bouton Claude d'une carte envoie « 🧵 fil-xxxx » : Claude retient la discussion sous cet id, et la fois suivante
+// le bouton renvoie le dernier point (resume) pour que la nouvelle discussion reprenne là où la précédente s'est arrêtée.
+export const estFil = (id) => /^fil-[a-z0-9]{4,20}$/.test(String(id || ''));
+export async function filsCartes(jours = 120) {
+  const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+  const r = await sb(`qg_discussions?select=id,resume,maj&id=like.fil-*&maj=gte.${encodeURIComponent(depuis)}&order=maj.desc&limit=500`);
+  const out = {};
+  for (const d of r || []) if (estFil(d.id) && d.resume) out[d.id] = { resume: coupe(d.resume, 300), maj: d.maj };
+  return out;
+}
 export async function discussionComplete(id) {
   const r = await sb('qg_discussions?select=*&id=eq.' + encodeURIComponent(id));
   return (r && r[0]) || null;
