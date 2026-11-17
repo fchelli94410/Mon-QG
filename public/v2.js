@@ -1822,17 +1822,29 @@ function ecranRecap() {
       // Tri par heure réelle (« 9 h 30 » avant « 12 h ») ; sans heure à la fin.
       const ph = photo();
       const afaire = [], faits = [];
-      const item = (x, tag, t) => ({ k: heureDe(x) || '99', h: heureDe(x) ? fmtHeure(heureDe(x)).trim() : '', tag, t });
-      jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push(item(x, TAG.rdv, x.title)));
-      jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push(item(x, TAG.hab, x.title)));
-      ph.taches.forEach((x) => afaire.push(item(x, estMail(x) ? TAG.mail : '', String(x.title || '').replace(/^\s*✉️\s*/, ''))));
-      ph.dues.forEach((x) => afaire.push({ k: '99', h: '', tag: TAG.relance, t: x.contact ? x.contact + (x.dossier ? ' · ' + x.dossier : '') : x.dossier || x.title || '' }));
-      jd.cochees.forEach((x) => faits.push({ t: x.title }));
-      if (jd.mailsFaits) faits.push({ t: jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui' });
-      afaire.sort((p, q) => p.k.localeCompare(q.k));
+      // 17/11 1 h (Franck : « ça fait liste de courses ») : une icône de couleur devant chaque ligne selon ce que c'est,
+      // le titre en clair, et dessous une petite ligne qui dit quand (heure, en retard, mail à traiter…)
+      const GENRE = { rdv: ['🕒', 'rdv', 'Rendez-vous'], tache: ['📌', 'tache', 'Tâche'], mail: ['✉️', 'mail', 'Mail à traiter'], relance: ['⏳', 'relance', 'Échéance · on attend une réponse'], hab: ['🔁', 'hab', 'Habitude'] };
+      const heure = (x) => (heureDe(x) ? fmtHeure(heureDe(x)).trim() : '');
+      const sansPrefixe = (t) => String(t || '').replace(/^\s*✉️\s*/, '').replace(/^\s*(traiter le mail|mail)\s*:?\s*/i, '').replace(/^«\s*(.*?)\s*»?$/, '$1').trim() || String(t || '');
+      const item = (x, g, t) => {
+        const retard = g !== 'rdv' && g !== 'hab' && jourDe(x) && jourDe(x) < auj();
+        const quand = retard ? 'En retard · prévue ' + libJour(jourDe(x)).toLowerCase() : heure(x) ? heure(x) + (g === 'tache' ? '' : ' · ' + GENRE[g][2]) : GENRE[g][2] === 'Tâche' ? 'Aujourd’hui' : GENRE[g][2];
+        return { k: heureDe(x) || '99', g, t, sous: quand, retard };
+      };
+      const ligneJ = (o, fait) => `<div class="jl jl2 ${fait ? 'fait' : 'g-' + o.g}${o.retard ? ' retard' : ''}"><span class="jl-ico" aria-hidden="true">${fait ? '✓' : GENRE[o.g][0]}</span><span class="jl-c"><span class="jl-t">${esc(o.t)}</span>${o.sous ? `<span class="jl-s">${esc(o.sous)}</span>` : ''}</span></div>`;
+      jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push(item(x, 'rdv', x.title)));
+      jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push(item(x, 'hab', x.title)));
+      ph.taches.forEach((x) => afaire.push(estMail(x) ? item(x, 'mail', sansPrefixe(x.title)) : item(x, 'tache', x.title)));
+      ph.dues.forEach((x) => afaire.push({ k: '99', g: 'relance', t: x.contact ? x.contact + (x.dossier ? ' · ' + x.dossier : '') : x.dossier || x.title || '', sous: GENRE.relance[2] }));
+      jd.cochees.forEach((x) => faits.push({ g: 'tache', t: x.title }));
+      if (jd.mailsFaits) faits.push({ g: 'mail', t: jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui' });
+      // en retard d'abord, puis par heure, puis le reste
+      afaire.sort((p, q) => (q.retard ? 1 : 0) - (p.retard ? 1 : 0) || p.k.localeCompare(q.k));
+      void ligne;
       h += jaugeHtml(false)
-        + `<div class="rc-lab bleu">À FAIRE (${afaire.length})</div><div class="jl-bloc">` + (afaire.map((o) => ligne(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
-        + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ (${faits.length})</div><div class="jl-bloc">` + faits.map((o) => ligne(o, true)).join('') + '</div>' : '');
+        + `<div class="rc-lab bleu">À FAIRE (${afaire.length})</div><div class="jl-bloc">` + (afaire.map((o) => ligneJ(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
+        + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ (${faits.length})</div><div class="jl-bloc">` + faits.map((o) => ligneJ(o, true)).join('') + '</div>' : '');
     }
     const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
     h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
