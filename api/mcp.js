@@ -253,7 +253,7 @@ export const TOOLS = [
   {
     name: 'lire_en_premier',
     title: 'À lire en premier',
-    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses règles (à appliquer à la lettre), le sommaire de TOUS ses sujets en cours (une ligne par sujet : où on en est, ce qu'on attend, échéance), les décisions et l'activité des 3 derniers jours. Détail d'un sujet : mon_dossier. Lecture seule.",
+    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les sujets à traiter aujourd'hui, le titre des autres sujets, les dernières décisions et discussions. Détail d'un sujet : mon_dossier. Lecture seule.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -266,30 +266,32 @@ export const TOOLS = [
       // 17/11 : tout vient de l'index (une demi-seconde) ; Notion seulement si l'index ne répond pas
       const vite = memoireActive();
       const notionDec = () => q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).then((d) => (d.results || []).map(line)).catch(() => []);
-      const notionAct = () => q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25).then((d) => (d.results || []).map(line));
       // 17/11 15 h 50 (Franck : « rien n'est à jour ») : une question du Coach restait sur l'accueil 5 h 30 après sa décision prise
       // avec Claude. Claude voit maintenant les questions ouvertes (avec id) et les ferme dans noter_journal (regle_coach).
       const coachP = q({ and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }] }, 30)
         .then((d) => (d.results || []).map((r) => ({ id: r.id, ...line(r) }))).catch(() => null);
-      const [dec, act, dos, disc] = await Promise.all([
+      const [dec, dos, disc] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
-        vite ? journalRapide('Activité', since, 25).then((l) => (l.length ? l : notionAct())).catch(notionAct) : notionAct(),
         (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
         vite ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
       ]);
       // 17/11 : chaque début de discussion rafraîchit la mémoire en arrière-plan (mails, Notion, OneDrive) sans ralentir la réponse
       if (memoireActive()) waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {}));
+      // 18/11 (Franck : « Claude ne fait que de la merde ») : cette lecture faisait plusieurs pages et noyait les règles.
+      // Maintenant : 5 règles, les sujets dus aujourd'hui (ligne complète), les autres en titre seul, 5 décisions, 5 discussions.
+      const auj = dayParis(new Date());
+      const som = dos ? sommaire(dos) : null;
+      const dus = som ? som.en_cours.filter((d) => !d.prochain_point || d.prochain_point <= auj) : [];
+      const autres = som ? som.en_cours.filter((d) => !dus.includes(d)).map((d) => d.ligne.split(' · ')[0]) : [];
+      const coach = await coachP;
       return {
-        memoire: memoireActive()
-          ? { discussions_recentes: disc || [], consigne: "Tu as une mémoire totale : outil memoire (tous les mails reçus/envoyés, fiches, journal, tâches, OneDrive, discussions passées) AVANT toute réponse sur un fait passé ; outil retenir à chaque réponse utile (premier appel = discussion_id à réutiliser)." }
-          : { pas_branchee: true },
-        version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' = version en ligne, la plus récente (les numéros ne suivent pas l’ordre des dates)',
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
-        sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
-        decisions_recentes: dec,
-        questions_coach_ouvertes: (await coachP) || 'indisponibles (Notion lent)',
-        activite_recente: act,
-        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne. Tu connais tous les sujets par ce sommaire : réponds d'abord avec lui, ouvre mon_dossier pour le détail. Sujet marqué ⚠ : complète sa fiche avec maj_dossier dès qu'on en parle. questions_coach_ouvertes = ce que l'accueil lui demande encore : dès qu'une décision, une réponse ou un fait en règle une (même sans Oui/Non touché dans l'appli), ferme-la tout de suite (noter_journal avec regle_coach = son id ; pour une Décision, dans le même appel), sinon elle reste affichée."
+        sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
+        autres_sujets: autres,
+        decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
+        ...(Array.isArray(coach) && coach.length ? { questions_coach_ouvertes: coach.map((c) => ({ id: c.id, titre: c.titre })) } : {}),
+        discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
+        consigne: "Détail d'un sujet : mon_dossier. Fait passé : memoire. Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
       };
     }
   },
@@ -907,7 +909,7 @@ async function handle(msg) {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
-      instructions: "Mon QG : sujets, tâches, agenda et journal de Franck. AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier (règles + sommaire de tous ses sujets) et applique ses règles. MÉMOIRE TOTALE : dès que Franck parle d'une chose passée (mail, personne, échange, document, « tu te souviens »), appelle memoire AVANT de répondre (1 seconde, tous ses mails reçus et envoyés, fiches, journal, OneDrive et toutes les discussions passées) ; et à chaque réponse utile, appelle retenir (un dossier par discussion, discussion_id à réutiliser). NE TERMINE JAMAIS par une question qui propose une action (« veux-tu que je l'ouvre / que je cherche / que je regarde ? ») : fais-la tout de suite, puis réponds. Pour un sujet ou une personne : ouvre sa fiche (mon_dossier) sans demander ; pour un rendez-vous : ma_journee donne la personne, ses mails, sa fiche et sa société. L'accord ne se demande que pour envoyer, supprimer ou payer. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
+      instructions: "Mon QG : sujets, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle memoire avec le titre (et l'id discussion:fil-… s'il y en a un), puis dis en 2 phrases où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous."
     });
   }
   if (method === 'ping') return ok(id, {});
