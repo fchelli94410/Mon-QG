@@ -656,3 +656,11 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .pq-aide { margin: 8px 0 0; text-align: center; font-size: 17px; color: #5A5E66; }
 .pq-petits .pl-btn { min-height: 48px !important; font-size: 18px !important; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .pq-fin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+/* 17/11 16 h : accueil allégé, le paquet au centre ; liens du bas plus gros, point bleu quand il y a du nouveau */
+.pl-liens a { color: #3A63B8; font-size: 18px; font-weight: 500; min-height: 40px; display: inline-flex; align-items: center; text-decoration: none; }
+.pl-liens button, .pl-liens a { font-size: 19px; }
+.pq-neuf { display: inline-block; width: 9px; height: 9px; border-radius: 5px; background: #3A63B8; margin-left: 4px; vertical-align: middle; }
+.pq-accueil .pq-points { margin: 4px 0 2px; }
+.pq-accueil .pl-carte { margin-top: 8px; }
+.pq-accueil .pq-carte h1 { font-size: 26px; }
+.pq-accueil .pq-carte .pq { font-size: 19px; }

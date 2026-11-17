@@ -824,7 +824,7 @@ function annuler() {
   clearTimeout(P.timer);
   retires.delete(P.toast.cle);
   P.toast = null;
-  S.ecran = S.ecran === 'paquet' ? 'paquet' : 'carte'; // 17/11 : « Annuler » dans le paquet du jour remet la carte devant
+  S.ecran = ['paquet', 'placard'].includes(S.ecran) ? S.ecran : 'carte'; // 17/11 : « Annuler » dans le paquet (accueil ou plein écran) remet la carte devant
   rendu();
 }
 function mailFini(m) {
@@ -1043,11 +1043,8 @@ function ecranPlacard() {
   // le reste derrière « Voir les N autres rendez-vous » qui les déplie sur place (la Journée ne montre pas ceux de demain)
   const nrv = S.rdvTous ? rv.length : 2;
   if (rv.length) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🕒 Rendez-vous</span></span></div><div class="ph-liste">${rv.slice(0, nrv).map(ligneRdv).join('')}</div>${rv.length > 2 ? `<button class="ac-voir" data-act="pl:rdvtous">${S.rdvTous ? 'Replier' : `Voir ${rv.length - 2 > 1 ? 'les ' + (rv.length - 2) + ' autres rendez-vous' : 'l’autre rendez-vous'}`}</button>` : ''}</section>`;
-  // 16/11 23 h 30 : après un rendez-vous, Claude demande comment ça s'est passé (le résumé va au Journal et dans la fiche)
-  const db = rdvsARaconter();
-  if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.slice(0, 1).map(ligneDebrief), 1, 'taches', ''); // 17/11 : un débrief à la fois (hauteur limitée), le suivant vient après
-  const p1 = top[0];
-  if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🎯 Ta priorité</span></span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
+  // 17/11 16 h (Franck : « trop d'info, indigeste ») : plus de débrief ni de « Ta priorité » sur l'accueil ; le débrief des
+  // rendez-vous passe au bilan du soir, la priorité = la carte du dessus du paquet (même ordre que la liste des tâches)
   // 16/11 23 h 45 : le Coach, une question de suivi à la fois (Oui / Non / Autre chose) ; rien à demander = pas de bloc
   const qc = bulleInfos();
   // 17/11 0 h 15 (demande de Franck : il ne répond qu'à la voix) : « Séance questions » = Claude, en mode vocal, lui pose
@@ -1056,36 +1053,20 @@ function ecranPlacard() {
   // connaître ou mieux connaître un dossier, rappels importants pour demain, remarques ; en journée, seulement s'il y a des questions
   const nq = (S.home && S.home.coach || []).length;
   const soir = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date())) >= 18;
-  const seance = soir ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Bilan du soir à l’oral') + 'Appelle lire_en_premier, puis, UNE CHOSE À LA FOIS, à l’oral et très court : les questions du Coach et des fiches dues (⚠), tes observations pour mieux me connaître ou mieux connaître un dossier, ce qu’il ne faut pas oublier demain, tes remarques. Après chaque réponse : fiche (maj_dossier), tâche, Journal. À la fin : noter_bilan et 2 phrases sur demain. Je réponds à la voix.'))}"${EXT()}>🎙️ Bilan du soir avec Claude</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal.</p>`
+  const seance = soir ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Bilan du soir à l’oral') + 'Appelle lire_en_premier, puis, UNE CHOSE À LA FOIS, à l’oral et très court : comment se sont passés mes rendez-vous du jour (ma_journee), les questions du Coach et des fiches dues (⚠), tes observations pour mieux me connaître ou mieux connaître un dossier, ce qu’il ne faut pas oublier demain, tes remarques. Après chaque réponse : fiche (maj_dossier), tâche, Journal. À la fin : noter_bilan et 2 phrases sur demain. Je réponds à la voix.'))}"${EXT()}>🎙️ Bilan du soir avec Claude</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal.</p>`
     : nq ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Séance questions du Coach') + 'Appelle lire_en_premier, puis pose-moi UNE PAR UNE, à l’oral et très court, toutes les questions du Coach du jour et celles des fiches dont le point est dû (⚠). Après chaque réponse : mets à jour la fiche (maj_dossier), coche ou crée la tâche, note la décision au Journal, puis question suivante. À la fin, dis-moi en 2 phrases ce qui a changé. Je réponds à la voix.'))}"${EXT()}>🎙️ Séance questions avec Claude</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal : il te pose les questions une par une.</p>` : '';
   if (soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🌙 Ton bilan du soir</span></span></div>${seance}</section>`;
-  if (qc && !urgente) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span></span></div>${soir ? '' : seance}${qc}</section>`;
-  else if (urgente && !soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Les autres questions</span></span></div>${seance}</section>`;
-  // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
-  const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
-  // 2) Échéances : on attend quelqu'un, le délai normal est passé
-  const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
-  // 3) Journal des mails : de l'information seulement
-  const inf = aLire();
-  // 17/11 (Franck : « faut scroller beaucoup », puis onglets et lignes serrées « trop petit, on comprend rien », puis
-  // « trouve une autre solution ») : même méthode que « Ta priorité », qu'il aime (une chose à la fois, la suivante chasse
-  // l'autre) : sous la priorité, UNE seule chose « Ensuite », en grand et en entier ; plus aucune liste sur l'accueil.
-  // Les listes complètes s'ouvrent sur leur propre écran par 3 gros boutons écrits en mots (pas de chiffre : seul l'anneau en a un).
-  // Le rappel rose des rendez-vous du bas est retiré (ils sont déjà en tête de l'accueil).
-  const suite = ts[0] ? ligneAFaire(ts[0], 0) : ec[0] ? ligneEcheance(ec[0], 0) : '';
-  if (suite) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">➡️ Ensuite</span></span></div><div class="ph-liste">${suite}</div></section>`;
-  const bouton = (k, titre, sous, plein) => `<button class="ac-liste${plein ? '' : ' vide'}" data-act="pl:photo:${k}"><span class="t">${titre}</span><span class="s">${sous}</span><span class="f" aria-hidden="true">›</span></button>`;
-  h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">📂 Mes listes</span></span></div><div class="ac-listes">`
-    // 17/11 (idée de Franck, « style Tinder ») : les tâches du jour s'ouvrent en paquet de cartes à glisser ; la liste reste dedans
-    + `<button class="ac-liste${ph.taches.length ? '' : ' vide'}" data-act="pl:paquet"><span class="t">🃏 Mes tâches en cartes</span><span class="s">${ph.taches.length ? 'Une à la fois : → fait · ← elle revient' : 'Rien à faire aujourd’hui ✓'}</span><span class="f" aria-hidden="true">›</span></button>`
-    + bouton('relances', '⏳ Échéances', ec.length ? 'Des gens à relancer' : 'Personne à relancer ✓', ec.length > 0)
-    + bouton('alire', '📬 Mails reçus', inf.length ? 'Du nouveau à lire' : mc.liste === null && !mc.frais ? 'Outlook ne répond pas' : 'Rien de nouveau ✓', inf.length > 0)
-    + '</div></section>';
-  h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
-  // la jauge de la journée est maintenant l'anneau du haut (heroJour)
+  // 17/11 16 h : en journée, la question du Coach seule (sans titre ni mode d'emploi) ; la séance à la voix devient un lien en bas
+  if (qc && !urgente) h += `<section class="ac-bloc">${qc}</section>`;
+  // 17/11 16 h (Franck : « trop d'info, indigeste » ; « un côté c'est fait, l'autre ça reste et ça revient jusqu'à zéro ») :
+  // le cœur de l'accueil = le paquet du jour, UNE carte à swiper. Remplace « Ta priorité », « Ensuite » et les 3 gros boutons.
+  const k = paquetCompte();
+  h += `<section class="ac-bloc pq-accueil"><div class="ph-sep"><span><span class="ac-t">🃏 À faire</span></span></div>${k.l.length ? paquetPoints(k) + paquetCarte(k.l) + paquetBoutons(k.l[0]) : paquetFin(k)}</section>`;
+  // Le reste en une ligne de petits liens, un point quand il y a du nouveau ; Outlook n'est signalé que s'il ne répond pas
+  const ec = echeancesTriees(ph.dues), inf = aLire(), pt = (b) => (b ? ' <i class="pq-neuf" aria-label="du nouveau"></i>' : '');
+  if (!mc.frais) h += `<div class="ph-maj alerte">${mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
-  h += ligneObjectifs();
-  h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
+  h += `<div class="pl-liens"><button data-act="pl:photo:taches">Liste</button><button data-act="pl:photo:relances">Échéances${pt(ec.length)}</button><button data-act="pl:photo:alire">Mails${pt(inf.length)}</button>${!soir && nq ? `<a href="${esc(lienClaudeQ(msgClaude('Séance questions du Coach') + 'Appelle lire_en_premier, puis pose-moi UNE PAR UNE, à l’oral et très court, toutes les questions du Coach du jour et celles des fiches dont le point est dû (⚠). Après chaque réponse : mets à jour la fiche (maj_dossier), coche ou crée la tâche, note la décision au Journal (regle_coach), puis question suivante. À la fin, dis-moi en 2 phrases ce qui a changé. Je réponds à la voix.'))}"${EXT()}>🎙️ Questions</a>` : ''}${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées</button>` : ''}</div></div>`;
   setTimeout(retenirCompteurs, 0);
   setTimeout(animerAnneau, 40);
   S.entreeFaite = true;
@@ -1105,7 +1086,7 @@ function heroJour() {
   const reste = tj - fj;
   const prochain = rdvj.filter((x) => !passe(x))[0];
   const msg = !tj ? 'Rien de prévu aujourd’hui : profite !' : pj >= 100 ? 'Journée parfaite. Bravo !'
-    : prochain ? `Prochain rendez-vous : ${court(prochain.title, 40)} à ${fmtHeure(heureDe(prochain)).trim()}.`
+    : prochain && !rdvsProches().length ? `Prochain rendez-vous : ${court(prochain.title, 40)} à ${fmtHeure(heureDe(prochain)).trim()}.` // 17/11 16 h : pas en double avec le bloc Rendez-vous
     : pj >= 75 ? 'Tu y es presque, encore un effort !' : pj >= 50 ? 'Plus de la moitié, continue !' : fj ? 'Bien lancé, continue !' : 'C’est parti !';
   const R = 46, C = 2 * Math.PI * R, avant = lireLoc('qg2_pct', null);
   const off = C * (1 - Math.min(pj, 100) / 100), offAvant = C * (1 - Math.min(avant == null ? pj : avant.p, 100) / 100);
@@ -1424,17 +1405,31 @@ function paquetGlisse(id, fait) {
   rendu();
   fete(fini);
 }
+// 17/11 (Franck : « trop d'info, indigeste ») : le même paquet sert d'accueil (inline) et d'écran plein
+function paquetCompte() { const l = paquet(), nf = paquetEtat().faites.length + (P.toast && /^pt:/.test(P.toast.cle) ? 1 : 0); return { l, nf, total: nf + l.length }; }
+const paquetPoints = ({ nf, total }) => `<div class="pq-points" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < nf ? 'ok' : i === nf ? 'ici' : ''}"></i>`).join('')}</div>`;
+function paquetFin({ nf }) {
+  return `<div class="pq-fin"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">${S.charge ? 'Je charge tes tâches…' : nf ? 'Tout est fait 🎉' : 'Rien à faire aujourd’hui'}</div><div class="pl-sous">${nf ? `${nf} tâche${nf > 1 ? 's' : ''} réglée${nf > 1 ? 's' : ''} aujourd’hui.` : ''}</div></div>`;
+}
 function ecranPaquet() {
-  const l = paquet(), o = paquetEtat(), nf = o.faites.length + (P.toast && /^pt:/.test(P.toast.cle) ? 1 : 0);
-  const total = nf + l.length;
+  const k = paquetCompte(), { l, nf, total } = k;
   const haut = `<div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${l.length ? `Fait : ${nf} sur ${total}` : 'Mes tâches du jour'}</span><button class="pq-liste" data-act="pl:photo:taches">Liste</button></div>`;
-  if (!l.length) return `<div class="pl-ecran carte-fit">${haut}<div class="pl-pousse"></div><div class="pq-fin"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">${S.charge ? 'Je charge tes tâches…' : nf ? 'Tout est fait 🎉' : 'Rien à faire aujourd’hui'}</div><div class="pl-sous">${nf ? `${nf} tâche${nf > 1 ? 's' : ''} réglée${nf > 1 ? 's' : ''} aujourd’hui.` : ''}</div></div><div class="pl-pousse"></div></div>`;
-  const x = l[0], c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour'), revient = o.derriere.includes(x.id);
-  const points = Array.from({ length: total }, (_, i) => `<i class="${i < nf ? 'ok' : i === nf ? 'ici' : ''}"></i>`).join('');
+  if (!l.length) return `<div class="pl-ecran carte-fit">${haut}<div class="pl-pousse"></div>${paquetFin(k)}<div class="pl-pousse"></div></div>`;
   return `<div class="pl-ecran carte-fit pq-ecran">${haut}
-    <div class="pq-points" aria-hidden="true">${points}</div>
+    ${paquetPoints(k)}
     <div class="pl-pousse"></div>
-    <div class="pq-pile">${l.length > 2 ? '<div class="pq-dos d2"></div>' : ''}${l.length > 1 ? '<div class="pq-dos d1"></div>' : ''}
+    ${paquetCarte(l)}
+    <div class="pl-pousse"></div>
+    ${paquetBoutons(l[0])}</div>`;
+}
+function paquetBoutons(x) {
+  const c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour');
+  return `<div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
+    <div class="pl-deux pq-petits"><a class="pl-btn blanc" href="${esc(x.mailId ? c.ouvrir : lienClaudeCarte(c))}"${EXT()}>${x.mailId ? 'Ouvrir le mail' : '✦ Claude'}</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>`;
+}
+function paquetCarte(l) {
+  const o = paquetEtat(), x = l[0], c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour'), revient = o.derriere.includes(x.id);
+  return `<div class="pq-pile">${l.length > 2 ? '<div class="pq-dos d2"></div>' : ''}${l.length > 1 ? '<div class="pq-dos d1"></div>' : ''}
     <article class="pl-carte pq-carte" data-paquet="${esc(x.id)}" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">FAIT</span><span class="pl-tampon tard">PAS ENCORE</span>
       <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(revient ? 'Elle revient · ' + c.etiquette : c.etiquette)}</span>
@@ -1442,10 +1437,7 @@ function ecranPaquet() {
       ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
       ${x.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(x.noublie, 100))}</p>` : ''}
     </article></div>
-    <p class="pq-aide">→ fait · ← pas encore (elle revient)</p>
-    <div class="pl-pousse"></div>
-    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
-    <div class="pl-deux pq-petits"><a class="pl-btn blanc" href="${esc(c.ouvrir && x.mailId ? c.ouvrir : lienClaudeCarte(c))}"${EXT()}>${x.mailId ? 'Ouvrir le mail' : '✦ Claude'}</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div></div>`;
+    <p class="pq-aide">→ fait · ← pas encore (elle revient)</p>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
