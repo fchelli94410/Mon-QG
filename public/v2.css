@@ -196,8 +196,8 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .pl-coach .txt { flex: 1; min-width: 0; }
 .pl-coach .lab { font-size: 16px; font-weight: 600; color: #3A63B8; }
 .pl-coach .phr { font-size: 21px; line-height: 1.4; margin-top: 4px; }
-.pl-coach .on { display: flex; gap: 10px; margin-top: 12px; }
-.pl-coach .on button { min-height: 52px; min-width: 96px; border-radius: 26px; border: 1.5px solid #3A63B8; background: #FFFFFF; color: #3A63B8; font-size: 20px; font-weight: 600; }
+.pl-coach .on { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.pl-coach .on button { flex: 1 1 96px; min-height: 52px; min-width: 96px; border-radius: 26px; border: 1.5px solid #3A63B8; background: #FFFFFF; color: #3A63B8; font-size: 20px; font-weight: 600; }
 .pl-coach .on button:first-child { background: #3A63B8; color: #FFFFFF; }
 .pl-coach .hp { width: 58px; height: 58px; flex-shrink: 0; border-radius: 29px; border: 0; background: #FFFFFF; color: #3A63B8; display: flex; align-items: center; justify-content: center; }
 
@@ -515,8 +515,8 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .bulle .phr { margin-top: 6px; font-size: 21px; line-height: 1.35; color: #1C1E22; font-weight: 600; display: block; text-decoration: none; }
 .bulle .phr.lien { color: #1F3F94; text-decoration: underline; text-underline-offset: 3px; }
 .bulle .vu { margin-top: 10px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #3A63B8; color: #FFFFFF; font-size: 18px; font-weight: 700; font-family: inherit; }
-.bulle .on { display: flex; gap: 10px; margin-top: 10px; }
-.bulle .on button { min-height: 44px; min-width: 88px; border-radius: 22px; border: 1.5px solid #3A63B8; background: #FFFFFF; color: #3A63B8; font-size: 18px; font-weight: 700; font-family: inherit; }
+.bulle .on { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.bulle .on button { flex: 1 1 88px; min-height: 44px; min-width: 88px; border-radius: 22px; border: 1.5px solid #3A63B8; background: #FFFFFF; color: #3A63B8; font-size: 18px; font-weight: 700; font-family: inherit; }
 .bulle .on button:first-child { background: #3A63B8; color: #FFFFFF; }
 .bulle .hp { width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; background: #FFFFFF; color: #3A63B8; display: flex; align-items: center; justify-content: center; }
 .bulle.mini { align-items: center; padding: 8px 12px; border: 0; background: #EEF1F6; box-shadow: none; animation: none; }
