@@ -69,7 +69,7 @@ await verifier('accueil (blocs dans l’ordre)', "[...document.querySelectorAll(
 // chacune avec la prochaine chose en entier ; la liste complète s'ouvre en grand sur son écran
 // puis (« trouve une autre solution ») : comme la priorité, UNE chose « Ensuite » en grand, puis 3 gros boutons vers les listes
 await verifier('accueil (une seule chose Ensuite, en entier)', "document.querySelectorAll('.ph-gl[data-k=\"t\"]').length === 1 && document.querySelector('.ph-gl[data-k=\"t\"] b').textContent.includes('Appeler le notaire') && !document.querySelector('.ph-gl[data-k=\"r\"]') && !document.querySelector('.ph-gl[data-k=\"l\"]')");
-await verifier('accueil (3 gros boutons de listes, en mots)', "[...document.querySelectorAll('.ac-liste .t')].map((b) => b.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Toutes mes tâches|Échéances|Mails reçus' && document.querySelector('.ac-liste[data-act=\"pl:photo:alire\"] .s').textContent === 'Du nouveau à lire'");
+await verifier('accueil (3 gros boutons de listes, en mots)', "[...document.querySelectorAll('.ac-liste .t')].map((b) => b.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Mes tâches en cartes|Échéances|Mails reçus' && document.querySelector('.ac-liste[data-act=\"pl:photo:alire\"] .s').textContent === 'Du nouveau à lire'");
 await verifier('accueil (tient en moins de 2 écrans)', "document.documentElement.scrollHeight < 2 * innerHeight");
 // 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
 await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
@@ -78,6 +78,25 @@ await verifier('accueil (la priorité = la tâche dépassée, pas répétée dan
 // 17/11 : la carte déjà vue avec Claude montre son dernier point, et son bouton Claude repart du même fil
 await verifier('accueil (fil de la carte : dernier point + même fil)', "(() => { const c = document.querySelector('.pr-carte'), f = c && c.querySelector('.pr-fil'), a = c && [...c.querySelectorAll('a')].find((x) => x.textContent === 'Claude'); const q = a ? decodeURIComponent(a.href) : ''; return !!f && f.textContent.includes('Dernier point (16/11)') && /🧵 fil-[a-z0-9]+ · Où on en était \\(16\\/11\\) : Booking accepte/.test(q) && q.indexOf('🧵') < q.indexOf('↩'); })()");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
+// 17/11 (idée de Franck, « style Tinder ») : paquet du jour ; « Pas encore » = la carte repasse derrière et revient
+await clic('pl:paquet');
+const pqTitre = () => pg.evaluate("(document.querySelector('.pq-carte h1') || {}).textContent || ''");
+const pqN = await pg.evaluate("document.querySelectorAll('.pq-points i').length");
+const pq1 = await pqTitre();
+await verifier('paquet (une carte, une pastille par tâche, boutons)', "!!document.querySelector('.pq-carte') && document.querySelectorAll('.pq-points i').length >= 3 && !!document.querySelector('[data-act=\"pl:pqfait\"]') && !!document.querySelector('[data-act=\"pl:pqpas\"]')");
+await pg.screenshot({ path: 'tests/capture-paquet.png' });
+await clic('pl:pqpas');
+if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Pas encore » ne passe pas à la carte suivante');
+for (let i = 1; i < pqN - 1; i++) await clic('pl:pqpas');
+await clic('pl:pqpas');
+if ((await pqTitre()) !== pq1) erreurs.push('Paquet : la carte « pas encore » ne revient pas après les autres');
+await verifier('paquet (carte revenue marquée)', "document.querySelector('.pq-carte .pl-etq').textContent.startsWith('Elle revient')");
+await clic('pl:pqfait');
+await verifier('paquet (fait : carte suivante + Annuler)', "document.querySelectorAll('.pq-points i.ok').length === 1 && !!document.querySelector('[data-act=\"pl:annuler\"]')");
+if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Fait » laisse la carte devant');
+await clic('pl:annuler');
+if ((await pqTitre()) !== pq1) erreurs.push('Paquet : « Annuler » ne remet pas la carte');
+await pg.evaluate("localStorage.removeItem('qg2_paquet')");
 await clic('pl:photo:taches');
 await verifier('liste des tâches : tâche mail ✉️ + Ouvrir le mail, après les autres', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.includes('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");
 await verifier('liste des tâches (tâche jamais vue : fil neuf, sans point)', "(() => { const a = [...document.querySelectorAll('.ph-gl[data-k=\"t\"]')].find((x) => x.textContent.includes('Appeler le notaire')); const q = a ? decodeURIComponent(a.href) : ''; return /🧵 fil-[a-z0-9]+\\n↩/.test(q) && !q.includes('Où on en était'); })()");
@@ -155,7 +174,7 @@ if (!(await pg3.evaluate("!!document.getElementById('bd-date') || /Revient dans 
 // 16/11 23 h 30 : glisser une tâche de l'accueil à gauche = plus tard ; elle ne revient pas en rouvrant l'appli
 await pg3.goto(`http://localhost:${PORT}/`); await pg3.waitForTimeout(1200);
 // 17/11 : les lignes de tâches sont dans la liste qui s'ouvre en touchant la case « Tâches à faire »
-const ouvrirTaches = async () => { await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(400); };
+const ouvrirTaches = async () => { await pg3.click('[data-act="pl:paquet"]'); await pg3.waitForTimeout(400); await pg3.click('[data-act="pl:photo:taches"]'); await pg3.waitForTimeout(400); }; // 17/11 : la liste s'ouvre depuis le paquet
 await ouvrirTaches();
 const glisserLigne = async (sel, dx) => { const el = await pg3.$(sel); await el.evaluate((n) => n.scrollIntoView({ block: "center" })); await pg3.waitForTimeout(700); const b = await el.boundingBox(); /* 16/11 : l'accueil est plus haut, la ligne peut être sous l'écran */ const y = b.y + b.height / 2, x = b.x + b.width / 2; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(x, y) }); for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(x + (dx * i) / 8, y + 2) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pg3.waitForTimeout(500); };
 const nT = await pg3.evaluate("document.querySelectorAll('.ph-gl[data-k=\"t\"]').length");

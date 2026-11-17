@@ -640,3 +640,19 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 
 .ph .ph-l.rdv { padding: 12px 16px; border-radius: 16px; } /* 17/11 : rendez-vous moins hauts */
 .ph .ph-l.rdv b { font-size: 20px; }
+
+/* 17/11 : paquet du jour (style Tinder) — une carte par tâche, deux dos de cartes derrière, une pastille par tâche */
+.pq-liste { min-height: 46px; padding: 0 16px; border: 1.5px solid #CFCDC6; border-radius: 23px; background: #FFFFFF; color: #3A63B8; font: inherit; font-size: 18px; font-weight: 600; }
+.pq-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.pq-points i { width: 22px; height: 6px; border-radius: 3px; background: #E3E1DA; }
+.pq-points i.ok { background: #2F7A4F; }
+.pq-points i.ici { background: #3A63B8; }
+.pq-pile { position: relative; padding-bottom: 26px; }
+.pq-dos { position: absolute; left: 0; right: 0; top: 10px; bottom: 26px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(40,40,30,.06); }
+.pq-dos.d1 { transform: translateY(13px) scale(.95); opacity: .85; }
+.pq-dos.d2 { transform: translateY(26px) scale(.9); opacity: .6; }
+.pq-carte { z-index: 1; min-height: 210px; }
+.carte-fit .pq-carte h1 { -webkit-line-clamp: 5; font-size: 26px; }
+.pq-aide { margin: 8px 0 0; text-align: center; font-size: 17px; color: #5A5E66; }
+.pq-petits .pl-btn { min-height: 48px !important; font-size: 18px !important; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.pq-fin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }

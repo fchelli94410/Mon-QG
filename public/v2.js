@@ -824,7 +824,7 @@ function annuler() {
   clearTimeout(P.timer);
   retires.delete(P.toast.cle);
   P.toast = null;
-  S.ecran = 'carte';
+  S.ecran = S.ecran === 'paquet' ? 'paquet' : 'carte'; // 17/11 : « Annuler » dans le paquet du jour remet la carte devant
   rendu();
 }
 function mailFini(m) {
@@ -1076,7 +1076,8 @@ function ecranPlacard() {
   if (suite) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">➡️ Ensuite</span></span></div><div class="ph-liste">${suite}</div></section>`;
   const bouton = (k, titre, sous, plein) => `<button class="ac-liste${plein ? '' : ' vide'}" data-act="pl:photo:${k}"><span class="t">${titre}</span><span class="s">${sous}</span><span class="f" aria-hidden="true">›</span></button>`;
   h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">📂 Mes listes</span></span></div><div class="ac-listes">`
-    + bouton('taches', '✅ Toutes mes tâches', ts.length > 1 || (ts.length && ec.length) ? 'La liste complète du jour' : ts.length ? 'Rien d’autre que la suivante' : 'Rien à faire aujourd’hui ✓', ts.length > 0)
+    // 17/11 (idée de Franck, « style Tinder ») : les tâches du jour s'ouvrent en paquet de cartes à glisser ; la liste reste dedans
+    + `<button class="ac-liste${ph.taches.length ? '' : ' vide'}" data-act="pl:paquet"><span class="t">🃏 Mes tâches en cartes</span><span class="s">${ph.taches.length ? 'Une à la fois : → fait · ← elle revient' : 'Rien à faire aujourd’hui ✓'}</span><span class="f" aria-hidden="true">›</span></button>`
     + bouton('relances', '⏳ Échéances', ec.length ? 'Des gens à relancer' : 'Personne à relancer ✓', ec.length > 0)
     + bouton('alire', '📬 Mails reçus', inf.length ? 'Du nouveau à lire' : mc.liste === null && !mc.frais ? 'Outlook ne répond pas' : 'Rien de nouveau ✓', inf.length > 0)
     + '</div></section>';
@@ -1380,6 +1381,71 @@ function ecranPhoto() {
   else if (k === 'taches') l = tachesTriees(ph.taches).map(ligneAFaire).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else l = echeancesTriees(ph.dues).map(ligneEcheance).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
   return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">De l’information seulement · touche : ouvrir le mail · Vu ✓ ou glisser : effacer</p>' : k === 'mails' ? '<p class="pl-aide">Ils attendent ta réponse · touche : ouvrir · Traité ✓ (ou à droite) : effacer · à gauche : plus tard (tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+}
+
+/* ---------- Paquet du jour (17/11, idée de Franck : « style Tinder », « tant que j'ai pas fait, ça revient ») ----------
+   Les tâches du jour et en retard, 10 à la fois, une carte par tâche, dans l'ordre de l'accueil.
+   Droite = fait (4 s pour annuler). Gauche = pas encore : la carte passe derrière les autres et revient
+   tant qu'elle n'est pas faite (rien ne change dans Notion). « Autre jour » reste un bouton, jamais un glissement. */
+const PAQUET_MAX = 10;
+function paquetEtat() {
+  const o = lireLoc('qg2_paquet', null);
+  return o && o.jour === auj() ? { derriere: o.derriere || [], faites: o.faites || [], jour: o.jour } : { jour: auj(), derriere: [], faites: [] };
+}
+function paquet() {
+  const dix = tachesTriees(photo().taches).slice(0, PAQUET_MAX), o = paquetEtat();
+  const rang = (x) => o.derriere.indexOf(x.id); // -1 = pas encore passée : reste devant, dans l'ordre de l'accueil
+  return dix.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x) || a.i - b.i).map((v) => v.x);
+}
+function paquetGlisse(id, fait) {
+  const x = taches().find((y) => y.id === id);
+  if (!x) { rendu(); return; }
+  const o = paquetEtat();
+  o.derriere = o.derriere.filter((v) => v !== id);
+  if (!fait) {
+    o.derriere.push(id); ecrireLoc('qg2_paquet', o);
+    if (navigator.vibrate) navigator.vibrate(12);
+    rendu(); return;
+  }
+  ecrireLoc('qg2_paquet', o);
+  const cle = 'pt:' + id;
+  retires.add(cle);
+  clearTimeout(P.timer);
+  if (P.toast && P.toast.commit) P.toast.commit();
+  const commit = () => {
+    P.toast = null;
+    const e = paquetEtat(); if (!e.faites.includes(id)) e.faites.push(id); ecrireLoc('qg2_paquet', e);
+    modifier(id, { archived: true, faitLe: auj() });
+    setTimeout(() => retires.delete(cle), 8000);
+  };
+  P.toast = { msg: ['Fait ✓', 'Bien joué !', 'Et une de moins 💪', 'Top ✓'][Math.floor(Math.random() * 4)], cle, commit };
+  P.timer = setTimeout(() => { const t = P.toast; if (t && t.cle === cle) { commit(); rendu(); } }, 4000);
+  const fini = !paquet().length;
+  rendu();
+  fete(fini);
+}
+function ecranPaquet() {
+  const l = paquet(), o = paquetEtat(), nf = o.faites.length + (P.toast && /^pt:/.test(P.toast.cle) ? 1 : 0);
+  const total = nf + l.length;
+  const haut = `<div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${l.length ? `Fait : ${nf} sur ${total}` : 'Mes tâches du jour'}</span><button class="pq-liste" data-act="pl:photo:taches">Liste</button></div>`;
+  if (!l.length) return `<div class="pl-ecran carte-fit">${haut}<div class="pl-pousse"></div><div class="pq-fin"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">${S.charge ? 'Je charge tes tâches…' : nf ? 'Tout est fait 🎉' : 'Rien à faire aujourd’hui'}</div><div class="pl-sous">${nf ? `${nf} tâche${nf > 1 ? 's' : ''} réglée${nf > 1 ? 's' : ''} aujourd’hui.` : ''}</div></div><div class="pl-pousse"></div></div>`;
+  const x = l[0], c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour'), revient = o.derriere.includes(x.id);
+  const points = Array.from({ length: total }, (_, i) => `<i class="${i < nf ? 'ok' : i === nf ? 'ici' : ''}"></i>`).join('');
+  return `<div class="pl-ecran carte-fit pq-ecran">${haut}
+    <div class="pq-points" aria-hidden="true">${points}</div>
+    <div class="pl-pousse"></div>
+    <div class="pq-pile">${l.length > 2 ? '<div class="pq-dos d2"></div>' : ''}${l.length > 1 ? '<div class="pq-dos d1"></div>' : ''}
+    <article class="pl-carte pq-carte" data-paquet="${esc(x.id)}" data-cle="${esc(c.cle)}">
+      <span class="pl-tampon fait">FAIT</span><span class="pl-tampon tard">PAS ENCORE</span>
+      <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(revient ? 'Elle revient · ' + c.etiquette : c.etiquette)}</span>
+      <h1>${esc(c.titre)}</h1>
+      ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
+      ${x.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(x.noublie, 100))}</p>` : ''}
+    </article></div>
+    <p class="pq-aide">→ fait · ← pas encore (elle revient)</p>
+    <div class="pl-pousse"></div>
+    <div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
+    <div class="pl-deux pq-petits"><a class="pl-btn blanc" href="${esc(c.ouvrir && x.mailId ? c.ouvrir : lienClaudeCarte(c))}"${EXT()}>${x.mailId ? 'Ouvrir le mail' : '✦ Claude'}</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2164,7 +2230,7 @@ function ecranRange() {
 
 // Bandeau après rangement : « Rangé : … » + Changer (8 s)
 // Barre fixe en bas : les menus toujours à portée de pouce
-const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
+const ECRANS_BARRE = ['placard', 'photo', 'paquet', 'tard', 'mails', 'recap', 'attends', 'dossiers', 'vide', 'trizero'];
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
@@ -2492,7 +2558,7 @@ function bougerGlisse(x, y) {
   return true;
 }
 // 05/11 : sur la carte en grand, on peut glisser n'importe où sur la page, pas seulement sur la carte
-const carteSous = (t) => t.closest('.pl-carte') || (S.ecran === 'carte' && t.closest('.carte-fit') ? document.querySelector('.carte-fit .pl-carte') : null);
+const carteSous = (t) => t.closest('.pl-carte') || ((S.ecran === 'carte' || S.ecran === 'paquet') && t.closest('.carte-fit') ? document.querySelector('.carte-fit .pl-carte') : null);
 // 05/11 : une ligne de liste (mails, tâches du jour) se glisse aussi
 const ligneSous = (t) => t.closest('.ph-gl');
 app.addEventListener('touchstart', (e) => {
@@ -2524,6 +2590,7 @@ function lacher() {
   if (Math.abs(d) > 100) {
     el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${d > 0 ? 600 : -600}px) rotate(${d > 0 ? 18 : -18}deg)`;
     const c = (el.dataset.cle && trouverCarte(el.dataset.cle)) || file()[0];
+    if (el.dataset.paquet) { const id = el.dataset.paquet; P.attente = false; setTimeout(() => paquetGlisse(id, d > 0), 180); return; } // 17/11 : paquet du jour
     if (c && c.genre === 'mailo' && d < 0) { P.attente = false; setTimeout(() => mailEnTache(c.src), 180); return; } // 08/11 : mail à gauche = tâche sans date
     if (c && d < 0 && c.genre === 'relance' && c.src && c.src.id) { P.attente = false; setTimeout(() => reporterRelance(c.src.id, c.cle), 180); return; } // 10/11 : échéance à gauche = même bande
     if (c && d < 0 && TACHE_G.includes(c.genre) && c.src && c.src.id) { P.attente = false; setTimeout(() => { retires.add(c.cle); rendu(); bandeauDate(c.src.id, { tache: true }); }, 180); return; } // 08/11 : tâche à gauche = bande « Sans date / Choisir un jour »
@@ -2603,7 +2670,7 @@ function rendu() {
   }
   const focusId = document.activeElement && document.activeElement.id;
   const pl = { placard: ecranPlacard, carte: ecranCarte, vide: ecranVide, brief: ecranBrief, recap: ecranRecap, ecrire: ecranEcrire, repondre: ecranRepondre,
-    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, lire: ecranLire, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, cartedate: ecranCarteDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
+    ajout: ecranAjout, range: ecranRange, mailentier: ecranMailEntier, lire: ecranLire, tard: ecranTard, mails: ecranMails, photo: ecranPhoto, paquet: ecranPaquet, reste: ecranReste, dicter: ecranDicter, aide: ecranAide, propose: ecranPropose, attends: ecranAttends, dossiers: ecranDossiers, triask: () => ecranTriAsk(false), tri: ecranTri, tridate: ecranTriDate, cartedate: ecranCarteDate, idee: ecranIdee, trizero: ecranTriZero }[S.ecran];
   document.body.className = pl ? (S.ecran === 'brief' ? 'mode-brief' : 'mode-placard' + (ECRANS_BARRE.includes(S.ecran) ? ' avec-barre' : '')) : '';
   if (S.ecran === 'carte' && !file().length && !S.charge) S.ecran = 'vide'; // 05/11 : pas « placard vide » avant d'avoir lu les données
   let h;
@@ -2627,6 +2694,14 @@ app.addEventListener('click', (e) => {
   if (a === 'pl' || a === 'br') {
     if (arg === 'go') { S.ecran = file().length ? 'carte' : 'vide'; window.scrollTo(0, 0); }
     else if (arg === 'home') { S.ecran = 'placard'; window.scrollTo(0, 0); }
+    else if (arg === 'paquet') { S.ecran = 'paquet'; window.scrollTo(0, 0); }
+    else if (arg === 'pqfait' || arg === 'pqpas') {
+      const el = document.querySelector('.pq-carte'), id = el && el.dataset.paquet, fait = arg === 'pqfait';
+      if (!id) return;
+      el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${fait ? 600 : -600}px) rotate(${fait ? 18 : -18}deg)`;
+      setTimeout(() => paquetGlisse(id, fait), 180); return;
+    }
+    else if (arg === 'pqjour') { const el = document.querySelector('.pq-carte'), id = el && el.dataset.paquet; if (id) bandeauDate(id, { tache: true }); return; }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }
     else if (arg === 'mails') { S.photo = 'mails'; S.ecran = 'photo'; window.scrollTo(0, 0); } // 08/11 : même liste que le compteur Mails du placard
