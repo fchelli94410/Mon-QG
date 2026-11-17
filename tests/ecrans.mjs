@@ -64,17 +64,17 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
-await verifier('accueil (blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).filter((t) => t !== 'Ton bilan du soir').join('|') === 'Rendez-vous|Ta priorité' && !!document.querySelector('.hero .hero-anneau')");
+await verifier('accueil (blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).filter((t) => t !== 'Ton bilan du soir').join('|') === 'Rendez-vous|Ta priorité|Ensuite|Mes listes' && !!document.querySelector('.hero .hero-anneau')");
 // 17/11 (Franck : trop de défilement, puis onglets « incompréhensibles ») : 3 grandes cases Tâches, Échéances, Mails,
 // chacune avec la prochaine chose en entier ; la liste complète s'ouvre en grand sur son écran
-await verifier('accueil (3 grandes cases dans l’ordre)', "[...document.querySelectorAll('.ac-case .ac-case-t')].map((b) => b.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Tâches à faire|Échéances|Mails reçus' && !document.querySelector('.ph-gl')");
-await verifier('accueil (case Tâches : la prochaine en entier + voir les autres)', "(() => { const c = document.querySelector('.ac-case[data-act=\"pl:photo:taches\"]'); return !!c && c.querySelector('.ac-case-p').textContent.includes('Appeler le notaire') && /Voir les \\d+ autres? ›/.test(c.textContent); })()");
-await verifier('accueil (case Mails : expéditeur et sujet)', "document.querySelector('.ac-case[data-act=\"pl:photo:alire\"] .ac-case-p').textContent.includes('Dr Martin')");
+// puis (« trouve une autre solution ») : comme la priorité, UNE chose « Ensuite » en grand, puis 3 gros boutons vers les listes
+await verifier('accueil (une seule chose Ensuite, en entier)', "document.querySelectorAll('.ph-gl[data-k=\"t\"]').length === 1 && document.querySelector('.ph-gl[data-k=\"t\"] b').textContent.includes('Appeler le notaire') && !document.querySelector('.ph-gl[data-k=\"r\"]') && !document.querySelector('.ph-gl[data-k=\"l\"]')");
+await verifier('accueil (3 gros boutons de listes, en mots)', "[...document.querySelectorAll('.ac-liste .t')].map((b) => b.textContent.replace(/^\\S+\\s/, '')).join('|') === 'Toutes mes tâches|Échéances|Mails reçus' && document.querySelector('.ac-liste[data-act=\"pl:photo:alire\"] .s').textContent === 'Du nouveau à lire'");
 await verifier('accueil (tient en moins de 2 écrans)', "document.documentElement.scrollHeight < 2 * innerHeight");
 // 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
 await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
 await verifier('accueil (plus de compteurs, une seule priorité)', "!document.querySelector('.ph-grille') && document.querySelectorAll('.pr-carte').length === 1 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
-await verifier('accueil (la priorité = la tâche dépassée, pas répétée dans la case Tâches)', "document.querySelector('.pr-carte').textContent.includes('Tâche en retard') && !document.querySelector('.ac-case[data-act=\"pl:photo:taches\"]').textContent.includes('Tâche en retard')");
+await verifier('accueil (la priorité = la tâche dépassée, pas répétée dans Ensuite)', "document.querySelector('.pr-carte').textContent.includes('Tâche en retard') && ![...document.querySelectorAll('.ph-gl b')].some((b) => b.textContent.includes('Tâche en retard'))");
 // 17/11 : la carte déjà vue avec Claude montre son dernier point, et son bouton Claude repart du même fil
 await verifier('accueil (fil de la carte : dernier point + même fil)', "(() => { const c = document.querySelector('.pr-carte'), f = c && c.querySelector('.pr-fil'), a = c && [...c.querySelectorAll('a')].find((x) => x.textContent === 'Claude'); const q = a ? decodeURIComponent(a.href) : ''; return !!f && f.textContent.includes('Dernier point (16/11)') && /🧵 fil-[a-z0-9]+ · Où on en était \\(16\\/11\\) : Booking accepte/.test(q) && q.indexOf('🧵') < q.indexOf('↩'); })()");
 await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
