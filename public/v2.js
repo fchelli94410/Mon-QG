@@ -151,7 +151,9 @@ function pastille() {
   try {
     if (!navigator.setAppBadge) return;
     const ph = photo();
-    const n = (Array.isArray(ph.mails) ? ph.mails.length : 0) + ph.taches.length + ph.dues.length;
+    // 17/11 : le chiffre de l'icône = ce que l'anneau dit qu'il reste (un mail à traiter est déjà une tâche : pas compté deux fois)
+    void ph;
+    const jd = jaugeDetail(), n = jd.tj - jd.fj;
     if (n === dernierBadge) return;
     dernierBadge = n;
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { dernierBadge = -1; });
@@ -537,6 +539,9 @@ function aHeureFixe() {
 }
 
 const lienMailTache = (x) => '/api/home?op=ouvrirmail&id=' + encodeURIComponent(x.mailId);
+// 17/11 (Franck : « 2 mails en haut, 3 dans les tâches ») : UNE seule règle pour dire qu'une tâche est un mail, partout
+// (phrase du haut, liste des tâches, Journée) : mail lié, ou titre qui commence par ✉️ / « Mail … » / « Traiter le mail » / « Lire le mail »
+const estMail = (x) => !!(x && (x.mailId || /^\s*(✉️|mail\b|traiter (le |un )?mail|lire (le |un )?mail|r[ée]pondre au mail)/i.test(x.title || '')));
 function carteTache(x, genre) {
   const j = jourDe(x);
   const dossier = x.parent ? nomProjet(x.parent) : '';
@@ -1009,10 +1014,11 @@ function ecranPlacard() {
   else if (urgente && !soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Les autres questions</span></span></div>${seance}</section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
-  h += blocAccueil('✅ Tâches à faire', ts.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
+  // 17/11 : le chiffre du bloc = toutes les tâches (mails compris) que compte l'anneau, la priorité du dessus comprise
+  h += blocAccueil('✅ Tâches à faire', ph.taches.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
   // 2) Échéances : on attend quelqu'un, le délai normal est passé
   const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
-  h += blocAccueil('⏳ Échéances', ec.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
+  h += blocAccueil('⏳ Échéances', ph.dues.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
   // 3) Journal des mails : de l'information seulement
   const inf = aLire();
   h += blocAccueil('📬 Journal des mails', inf.length, inf.map(ligneInfo), 5, 'alire', mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.');
@@ -1033,13 +1039,14 @@ function ecranPlacard() {
 
 /* ---------- 16/11 23 h 30 : l'en-tête ludique (anneau de la journée, série, fête à 100 %) et le débrief des rendez-vous ---------- */
 function heroJour() {
-  const { fj, tj, pj } = jaugeDetail();
+  const { fj, tj, pj, rdvj, passe } = jaugeDetail();
   const hp = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   const salut = hp < 5 ? 'Bonne nuit' : hp < 12 ? 'Bonjour' : hp < 18 ? 'Bon après-midi' : 'Bonsoir';
   // 16/11 23 h 35 (Franck : « 27 quoi ? ») : on dit ce qui reste, avec les mots (tâches, échéances, rendez-vous)
   // 16/11 23 h 45 (Franck) : ma journée = tâches à faire + mails à répondre (tâches ✉️) + rendez-vous + habitudes (+ échéances)
-  const ph = photo(), nm = ph.taches.filter((x) => x.mailId).length, nt = ph.taches.length - nm, ne = ph.dues.length;
-  const nr = rdvsProches().filter((x) => jourDe(x) === auj() && new Date(x.date.start).getTime() > Date.now()).length;
+  // 17/11 : mêmes listes que l'anneau (jaugeDetail), même règle « mail » (estMail) : la phrase et l'anneau disent toujours la même chose
+  const ph = photo(), nm = ph.taches.filter(estMail).length, nt = ph.taches.length - nm, ne = ph.dues.length;
+  const nr = rdvj.filter((x) => !passe(x)).length;
   const nh = habitudesDuJour().filter((x) => !habFaite(x)).length;
   const pl = (n, mot, mots) => n + ' ' + (n > 1 ? mots || mot + 's' : mot);
   const detail = [nt ? pl(nt, 'tâche') : '', nm ? pl(nm, 'mail à répondre', 'mails à répondre') : '', nr ? pl(nr, 'rendez-vous', 'rendez-vous') : '', nh ? pl(nh, 'habitude') : '', ne ? pl(ne, 'échéance') : ''].filter(Boolean).join(', ');
@@ -1234,7 +1241,7 @@ function ecranReste() {
 //    « Vu ✓ » ou glisser = effacer. Rien à traiter ici : ce qui est à faire est déjà une tâche.
 const EXT = () => (IOS ? '' : ' target="_blank" rel="noopener"');
 function tachesTriees(ts) {
-  const a = auj(), rang = (x) => (jourDe(x) < a ? 0 : x.mailId ? 2 : 1);
+  const a = auj(), rang = (x) => (jourDe(x) < a ? 0 : estMail(x) ? 2 : 1);
   return ts.slice().sort((x, y) => rang(x) - rang(y) || trierDate(x, y));
 }
 // 16/11 22 h 55 (demande de Franck) : chaque ligne numérotée 1, 2, 3… pour voir d'un coup combien il reste à faire
@@ -1242,7 +1249,7 @@ const numero = (i) => (Number.isInteger(i) ? `<span class="ac-num">${i + 1}</spa
 function ligneAFaire(x, i) {
   const retard = jourDe(x) < auj();
   const quand = retard ? 'Dépassée · prévue ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '');
-  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${x.mailId ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
+  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${estMail(x) && !/^\s*✉️/.test(x.title || '') ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
   return x.mailId ? `<div class="mf-l">${a}<div class="mf-act"><a class="mf-b" href="${esc(lienMailTache(x))}">Ouvrir le mail</a></div></div>` : a;
 }
 // Rendez-vous (Notion « Agenda » et agenda Outlook) qui commencent dans les 24 h, ou en cours ; un même rendez-vous une seule fois
@@ -1818,7 +1825,7 @@ function ecranRecap() {
       const item = (x, tag, t) => ({ k: heureDe(x) || '99', h: heureDe(x) ? fmtHeure(heureDe(x)).trim() : '', tag, t });
       jd.rdvj.forEach((x) => (jd.passe(x) ? faits : afaire).push(item(x, TAG.rdv, x.title)));
       jd.hb.forEach((x) => (habFaite(x) ? faits : afaire).push(item(x, TAG.hab, x.title)));
-      ph.taches.forEach((x) => afaire.push(item(x, '', x.title)));
+      ph.taches.forEach((x) => afaire.push(item(x, estMail(x) ? TAG.mail : '', String(x.title || '').replace(/^\s*✉️\s*/, ''))));
       ph.dues.forEach((x) => afaire.push({ k: '99', h: '', tag: TAG.relance, t: x.contact ? x.contact + (x.dossier ? ' · ' + x.dossier : '') : x.dossier || x.title || '' }));
       jd.cochees.forEach((x) => faits.push({ t: x.title }));
       if (jd.mailsFaits) faits.push({ t: jd.mailsFaits + ' mail' + (jd.mailsFaits > 1 ? 's traités' : ' traité') + ' aujourd’hui' });
