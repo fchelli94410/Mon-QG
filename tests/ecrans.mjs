@@ -96,6 +96,11 @@ await pg.evaluate("localStorage.removeItem('qg2_paquet')");
 for (let i = 0; i <= pqN && !(await pqTitre()).includes('Signer'); i++) await clic('pl:pqpas');
 await verifier('paquet (carte mail : ✉️ Mail + ✦ Claude + Autre jour)', "(() => { const b = [...document.querySelectorAll('.pq-petits.trois > *')].map((x) => x.textContent); const a = [...document.querySelectorAll('.pq-petits a')].find((x) => x.textContent.includes('Claude')); const q = a ? decodeURIComponent(a.href) : ''; return b.join('|') === '✉️ Mail|✦ Claude|Autre jour' && /^claude:\\/\\/|^https:\\/\\/claude\\.ai/.test(a.href) && /📌 ✉️ Signer/.test(q) && /🧵 fil-[a-z0-9]+/.test(q) && q.indexOf('🧵') < q.indexOf('↩'); })()");
 await pg.screenshot({ path: 'tests/capture-paquet-mail.png' });
+// toucher la carte elle-même = la même phrase prête que ✦ Claude (sans glisser)
+await pg.evaluate("window.__ouvert = ''; window.open = (u) => { window.__ouvert = u; }");
+await pg.click('.pq-carte h1');
+await pg.waitForTimeout(200);
+await verifier('paquet (toucher la carte = Claude, même phrase que ✦ Claude)', "(() => { const a = [...document.querySelectorAll('.pq-petits a')].find((x) => x.textContent.includes('Claude')); return !!window.__ouvert && !!a && window.__ouvert === a.href && !!document.querySelector('.pq-carte'); })()");
 await pg.evaluate("localStorage.removeItem('qg2_paquet')");
 await clic('pl:photo:taches');
 await verifier('liste des tâches : tâche mail ✉️ + Ouvrir le mail, après les autres', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.includes('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");

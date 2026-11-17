@@ -1440,7 +1440,7 @@ function paquetCarte(l) {
       ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
       ${x.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(x.noublie, 100))}</p>` : ''}
     </article></div>
-    <p class="pq-aide">→ fait · ← pas encore (elle revient)</p>`;
+    <p class="pq-aide">→ fait · ← pas encore · touche = Claude</p>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2525,12 +2525,20 @@ function clicV2(arg) {
 
 
 // 05/11 : toucher une carte priorité = l'ouvre en grand (là, on glisse : gauche = plus tard, droite = réglé)
+// 17/11 soir (Franck) : toucher la carte du paquet = ouvrir Claude avec la même phrase prête et le même fil que « ✦ Claude »
+const ouvrirClaude = (u) => { if (APP_CLAUDE) location.href = u; else window.open(u, '_blank', 'noopener'); };
+app.addEventListener('click', (e) => {
+  const pq = e.target.closest('.pq-carte');
+  if (!pq || e.target.closest('button, a') || Date.now() - (P.finGlisse || 0) < 400) return;
+  const x = S.items.find((y) => y.id === pq.dataset.paquet);
+  if (x) ouvrirClaude(lienClaudeCarte(carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour')));
+});
 app.addEventListener('click', (e) => {
   const el = e.target.closest('.pr-carte');
   if (!el || e.target.closest('button, a') || Date.now() - (P.finGlisse || 0) < 400 || !el.dataset.cle) return;
   // 08/11 8 h 35 (décision de Franck) : toucher une tâche = ouvrir Claude (comme avant) pour agir dessus
   const ct = trouverCarte(el.dataset.cle);
-  if (ct && TACHE_G.includes(ct.genre)) { const u = lienClaudeCarte(ct); if (APP_CLAUDE) location.href = u; else window.open(u, '_blank', 'noopener'); return; }
+  if (ct && TACHE_G.includes(ct.genre)) { ouvrirClaude(lienClaudeCarte(ct)); return; }
   retenirCarte(el.dataset.cle); S.ecran = 'carte'; window.scrollTo(0, 0); rendu();
 });
 
