@@ -74,7 +74,7 @@ await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj')
 // 16/11 23 h 45 : le Coach ne pose que les questions de suivi ; aucune question = pas de bloc (ni bande « N choses à régler »)
 await verifier('accueil (pas de coach sans question)', "!document.querySelector('.bulle') && !document.querySelector('.pl-coach')");
 await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
-await verifier('accueil (anneau de la journée)', "!!document.querySelector('.hero-anneau .plein') && /%/.test(document.querySelector('.hero-anneau .pct').textContent)");
+await verifier('accueil (anneau de la journée)', "!!document.querySelector('.hero-anneau .plein') && /^(\\d+|🏆)$/.test(document.querySelector('.hero-anneau .pct').textContent.trim())");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
 await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
@@ -149,7 +149,7 @@ await pg4.route('**/api/**', (r) => { const u = r.request().url(); if (u.include
 await pg4.clock.setFixedTime(new Date(jour + 'T20:00:00+01:00')); // 17/11 : le soir, le bloc « Ton bilan du soir »
 await pg4.goto(`http://localhost:${PORT}/`); await pg4.waitForTimeout(1200);
 if (!(await pg4.evaluate("(document.querySelector('.pl-btn.seance') || {}).textContent.includes('Bilan du soir') && [...document.querySelectorAll('.ac-t')].some((t) => t.textContent.includes('Ton bilan du soir'))"))) erreurs.push('Soir : bloc « Ton bilan du soir » absent');
-if (!(await pg4.evaluate("!!document.querySelector('.bulle [data-act=\"coach:Oui\"]') && /\\(1( question)?\\)/.test((document.querySelector('.pl-btn.seance') || {}).textContent || '') && document.querySelector('.pl-btn.seance').href.includes('claude')"))) erreurs.push('Coach : question ou bouton « Séance questions » absent');
+if (!(await pg4.evaluate("!!document.querySelector('.bulle [data-act=\"coach:Oui\"]') && /Bilan du soir|Séance questions/.test((document.querySelector('.pl-btn.seance') || {}).textContent || '') && document.querySelector('.pl-btn.seance').href.includes('claude')"))) erreurs.push('Coach : question ou bouton « Séance questions » absent');
 await pg4.screenshot({ path: 'tests/capture-coach.png' });
 // 17/11 : question urgente (« ⚡ ») : bloc « Claude a besoin de toi » juste sous l'anneau, avant les rendez-vous
 const pg5 = await ctx3.newPage();

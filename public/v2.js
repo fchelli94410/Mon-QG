@@ -151,9 +151,10 @@ function pastille() {
   try {
     if (!navigator.setAppBadge) return;
     const ph = photo();
-    // 17/11 1 h (décision de Franck, l'icône affichait 109) : le chiffre de l'icône = tâches à faire (mails à traiter compris,
-    // ce sont des tâches) + rendez-vous du jour pas encore passés. Rien d'autre (ni habitudes, ni échéances, ni mails d'Outlook).
-    const jd = jaugeDetail(), n = ph.taches.length + jd.rdvj.filter((x) => !jd.passe(x)).length;
+    // 17/11 1 h 15 (Franck : « tous les chiffres doivent correspondre ») : le chiffre de l'icône = le chiffre de l'anneau
+    // = ce qui reste à faire aujourd'hui (tâches et mails à traiter, rendez-vous, échéances, habitudes). Jamais la boîte Outlook.
+    void ph;
+    const jd = jaugeDetail(), n = jd.tj - jd.fj;
     if (n === dernierBadge) return;
     dernierBadge = n;
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { dernierBadge = -1; });
@@ -683,10 +684,11 @@ function heureVide(cartes) {
 function etapesBrief() {
   const d = new Date();
   const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
-  const cs = priorites().slice(0, 3);
+  const cs = priorites().slice(0, 1);
   const jour = JOURS_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS_LONG[d.getMonth()];
-  const txt = (rv.length ? 'Rendez-vous à ' + fmtHeure(heureDe(rv[0])).trim() + ', ' + rv[0].title : 'Aucun rendez-vous') + '. ' + cs.map((c, i) => 'Priorité ' + (i + 1) + ' : ' + c.titre).join('. ');
-  return [{ anime: true, jour, rv: rv.slice(0, 2), cs, over: '', text: txt, sub: '' }];
+  const jd = jaugeDetail(), reste = jd.tj - jd.fj;
+  const txt = 'Bonjour Franck. ' + (rv.length ? rv.map((x) => fmtHeure(heureDe(x)).trim() + ', ' + x.title).join('. ') : 'Aucun rendez-vous aujourd’hui') + '. ' + (cs[0] ? 'Ta priorité : ' + cs[0].titre + '. ' : '') + 'Bonne journée !';
+  return [{ anime: true, jour, rv: rv.slice(0, 3), cs, reste, over: '', text: txt, sub: '' }];
 }
 // jingle de 1 s (notes jouées par le téléphone, aucun fichier, gratuit) ; si le téléphone bloque le son, rien ne se passe
 function jingle() {
@@ -732,12 +734,45 @@ function animerCoach() {
   el.classList.add('tape'); sec.classList.add('ecrit'); peindre(); K.timer = setInterval(peindre, vit);
 }
 
+// 17/11 1 h 15 (demande de Franck : « une animation stylée, une petite musique, le programme du jour, envie de commencer
+// de bonne humeur ») : à la 1re ouverture du jour, un lever de soleil ; le bouton « Commencer ma journée » lance la musique
+// (l'iPhone n'autorise le son qu'après un toucher) puis le programme arrive carte par carte.
 function lancerBrief() {
   ecrireLoc('qg2_brief', auj());
+  clearTimeout(B.t1); clearTimeout(B.t2);
   B.steps = etapesBrief();
+  B.phase = 'salut';
   S.ecran = 'brief';
-  jingle();
-  pasBrief(0);
+  rendu();
+}
+function debutJournee() {
+  B.phase = 'prog';
+  musiqueMatin();
+  rendu();
+  setTimeout(() => fete(false), 350);
+  const s = B.steps[0] || {};
+  if (son()) setTimeout(() => parler(s.text || ''), 1800);
+  clearTimeout(B.t1);
+  B.t1 = setTimeout(finBrief, 14000);
+}
+// Petite musique du matin (3 s, jouée par le téléphone, aucun fichier) : nappe douce + arpège en clochettes
+function musiqueMatin() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = jingle.ctx || (jingle.ctx = new C()); if (ctx.state === 'suspended') ctx.resume();
+    const t0 = ctx.currentTime + 0.05, sortie = ctx.createGain();
+    sortie.gain.value = 0.9; sortie.connect(ctx.destination);
+    const note = (f, t, d, vol, type) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (type === 'sine' ? 0.4 : 0.015)); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+      o.connect(g); g.connect(sortie); o.start(t); o.stop(t + d + 0.05);
+    };
+    [261.63, 329.63, 392.0].forEach((f) => note(f, t0, 3.2, 0.05, 'sine')); // nappe do majeur
+    [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, t0 + 0.25 + i * 0.16, 0.9, 0.14, 'triangle')); // arpège qui monte
+    [880.0, 1046.5, 1318.5].forEach((f, i) => note(f, t0 + 1.35 + i * 0.12, 1.6, 0.08, 'triangle')); // petit éclat final
+    [523.25, 659.25, 783.99].forEach((f) => note(f, t0 + 1.7, 1.8, 0.06, 'sine'));
+  } catch { /* pas de son */ }
 }
 function pasBrief(i) {
   clearTimeout(B.t1); clearTimeout(B.t2);
@@ -1007,10 +1042,10 @@ function ecranPlacard() {
   // connaître ou mieux connaître un dossier, rappels importants pour demain, remarques ; en journée, seulement s'il y a des questions
   const nq = (S.home && S.home.coach || []).length;
   const soir = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date())) >= 18;
-  const seance = soir ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Bilan du soir à l’oral') + 'Appelle lire_en_premier, puis, UNE CHOSE À LA FOIS, à l’oral et très court : les questions du Coach et des fiches dues (⚠), tes observations pour mieux me connaître ou mieux connaître un dossier, ce qu’il ne faut pas oublier demain, tes remarques. Après chaque réponse : fiche (maj_dossier), tâche, Journal. À la fin : noter_bilan et 2 phrases sur demain. Je réponds à la voix.'))}"${EXT()}>🎙️ Bilan du soir avec Claude${nq ? ' (' + nq + ' question' + (nq > 1 ? 's' : '') + ')' : ''}</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal.</p>`
-    : nq ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Séance questions du Coach') + 'Appelle lire_en_premier, puis pose-moi UNE PAR UNE, à l’oral et très court, toutes les questions du Coach du jour et celles des fiches dont le point est dû (⚠). Après chaque réponse : mets à jour la fiche (maj_dossier), coche ou crée la tâche, note la décision au Journal, puis question suivante. À la fin, dis-moi en 2 phrases ce qui a changé. Je réponds à la voix.'))}"${EXT()}>🎙️ Séance questions avec Claude (${nq})</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal : il te pose les questions une par une.</p>` : '';
+  const seance = soir ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Bilan du soir à l’oral') + 'Appelle lire_en_premier, puis, UNE CHOSE À LA FOIS, à l’oral et très court : les questions du Coach et des fiches dues (⚠), tes observations pour mieux me connaître ou mieux connaître un dossier, ce qu’il ne faut pas oublier demain, tes remarques. Après chaque réponse : fiche (maj_dossier), tâche, Journal. À la fin : noter_bilan et 2 phrases sur demain. Je réponds à la voix.'))}"${EXT()}>🎙️ Bilan du soir avec Claude</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal.</p>`
+    : nq ? `<a class="pl-btn seance" href="${esc(lienClaudeQ(msgClaude('Séance questions du Coach') + 'Appelle lire_en_premier, puis pose-moi UNE PAR UNE, à l’oral et très court, toutes les questions du Coach du jour et celles des fiches dont le point est dû (⚠). Après chaque réponse : mets à jour la fiche (maj_dossier), coche ou crée la tâche, note la décision au Journal, puis question suivante. À la fin, dis-moi en 2 phrases ce qui a changé. Je réponds à la voix.'))}"${EXT()}>🎙️ Séance questions avec Claude</a><p class="pl-aide">Ouvre Claude, envoie le message, puis passe en mode vocal : il te pose les questions une par une.</p>` : '';
   if (soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🌙 Ton bilan du soir</span></span></div>${seance}</section>`;
-  if (qc && !urgente) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span>${nq > 1 ? `<em class="ac-n">${nq}</em>` : ''}</span></div>${soir ? '' : seance}${qc}</section>`;
+  if (qc && !urgente) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Le coach te demande</span></span></div>${soir ? '' : seance}${qc}</section>`;
   else if (urgente && !soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Les autres questions</span></span></div>${seance}</section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
@@ -1030,7 +1065,7 @@ function ecranPlacard() {
   // 5) rendez-vous du jour, 6) objectifs
   h += rdvAccueil();
   h += ligneObjectifs();
-  h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard (${placard(true).length})</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées (${idees().length})</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
+  h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   setTimeout(retenirCompteurs, 0);
   setTimeout(animerAnneau, 40);
   S.entreeFaite = true;
@@ -1045,17 +1080,18 @@ function heroJour() {
   // 16/11 23 h 35 (Franck : « 27 quoi ? ») : on dit ce qui reste, avec les mots (tâches, échéances, rendez-vous)
   // 16/11 23 h 45 (Franck) : ma journée = tâches à faire + mails à répondre (tâches ✉️) + rendez-vous + habitudes (+ échéances)
   // 17/11 : mêmes listes que l'anneau (jaugeDetail), même règle « mail » (estMail) : la phrase et l'anneau disent toujours la même chose
-  const ph = photo(), nm = ph.taches.filter(estMail).length, nt = ph.taches.length - nm, ne = ph.dues.length;
-  const nr = rdvj.filter((x) => !passe(x)).length;
-  const nh = habitudesDuJour().filter((x) => !habFaite(x)).length;
-  const pl = (n, mot, mots) => n + ' ' + (n > 1 ? mots || mot + 's' : mot);
-  const detail = [nt ? pl(nt, 'tâche') : '', nm ? pl(nm, 'mail à répondre', 'mails à répondre') : '', nr ? pl(nr, 'rendez-vous', 'rendez-vous') : '', nh ? pl(nh, 'habitude') : '', ne ? pl(ne, 'échéance') : ''].filter(Boolean).join(', ');
-  const msg = !tj ? 'Rien de prévu aujourd’hui : profite !' : pj >= 100 ? 'Journée parfaite. Bravo !' : !detail ? 'Presque fini !' : pj >= 75 ? `Plus que ${detail}, tu y es presque !` : pj >= 50 ? `Plus de la moitié. Reste ${detail}.` : fj ? `Bien lancé ! Reste ${detail}.` : `C’est parti : ${detail}.`;
+  // 17/11 1 h 15 (Franck : « le minimum de chiffres, juste ce qu'il faut ») : UN seul chiffre, dans l'anneau = ce qui reste à faire
+  // aujourd'hui (le même que l'icône et que la Journée) ; la phrase est en mots : le prochain rendez-vous ou un encouragement.
+  const reste = tj - fj;
+  const prochain = rdvj.filter((x) => !passe(x))[0];
+  const msg = !tj ? 'Rien de prévu aujourd’hui : profite !' : pj >= 100 ? 'Journée parfaite. Bravo !'
+    : prochain ? `Prochain rendez-vous : ${court(prochain.title, 40)} à ${fmtHeure(heureDe(prochain)).trim()}.`
+    : pj >= 75 ? 'Tu y es presque, encore un effort !' : pj >= 50 ? 'Plus de la moitié, continue !' : fj ? 'Bien lancé, continue !' : 'C’est parti !';
   const R = 46, C = 2 * Math.PI * R, avant = lireLoc('qg2_pct', null);
   const off = C * (1 - Math.min(pj, 100) / 100), offAvant = C * (1 - Math.min(avant == null ? pj : avant.p, 100) / 100);
   const serie = S.home && S.home.bilan && S.home.bilan.affilee;
   return `<section class="hero${pj >= 100 ? ' parfait' : ''}"><div class="hero-txt"><div class="hero-salut">${salut} Franck ${pj >= 100 ? '🏆' : '👋'}</div><div class="hero-date">${dateLongue()}</div><div class="hero-msg">${esc(msg)}</div>${serie ? `<div class="hero-serie">🔥 ${serie} jour${serie > 1 ? 's' : ''} d’affilée</div>` : ''}</div>
-    <button class="hero-anneau" data-act="v2:journee" aria-label="${fj} sur ${tj} réglés aujourd'hui, voir le détail"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="fond" cx="55" cy="55" r="${R}"/><circle class="plein" cx="55" cy="55" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${offAvant.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><span class="pct">${pj}<small>%</small></span><span class="sur">${fj}/${tj}</span></button></section>`;
+    <button class="hero-anneau" data-act="v2:journee" aria-label="${reste} à faire aujourd'hui, voir le détail"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="fond" cx="55" cy="55" r="${R}"/><circle class="plein" cx="55" cy="55" r="${R}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${offAvant.toFixed(1)}" data-off="${off.toFixed(1)}"/></svg><span class="pct">${reste || '🏆'}</span><span class="sur">${reste ? 'à faire' : 'bouclée'}</span></button></section>`;
 }
 function animerAnneau() {
   const c = document.querySelector('.hero-anneau .plein');
@@ -1153,7 +1189,7 @@ function cartePriorite(c, i) {
   const nb = c.src && c.src.noublie;
   return `<article class="pl-carte pr-carte" data-cle="${esc(c.cle)}">
       <span class="pl-tampon fait">RÉGLÉ</span><span class="pl-tampon tard">PLUS TARD</span>
-      <div class="pr-haut"><span class="pr-num">${i + 1}</span><span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span></div>
+      <div class="pr-haut">${i > 0 ? `<span class="pr-num">${i + 1}</span>` : ''}<span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(c.etiquette)}</span></div>
       <h2>${esc(court(c.titre, 70))}</h2>
       ${c.pourquoi ? `<p class="pq">${esc(court(c.pourquoi, 170))}</p>` : ''}
       ${nb ? `<p class="pr-noublie">N’oublie pas : ${esc(court(nb, 100))}</p>` : ''}
@@ -1245,7 +1281,8 @@ function tachesTriees(ts) {
   return ts.slice().sort((x, y) => rang(x) - rang(y) || trierDate(x, y));
 }
 // 16/11 22 h 55 (demande de Franck) : chaque ligne numérotée 1, 2, 3… pour voir d'un coup combien il reste à faire
-const numero = (i) => (Number.isInteger(i) ? `<span class="ac-num">${i + 1}</span>` : '');
+// 17/11 1 h 15 (Franck : le minimum de chiffres) : plus de numéros devant les lignes ; le seul chiffre est celui de l'anneau
+const numero = () => '';
 function ligneAFaire(x, i) {
   const retard = jourDe(x) < auj();
   const quand = retard ? 'Dépassée · prévue ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '');
@@ -1300,7 +1337,9 @@ function ecranLire() {
 
 // Un bloc de l'accueil : titre + nombre, les premières lignes, puis « Tout voir » si la liste est plus longue
 function blocAccueil(titre, n, lignes, max, voir, vide) {
-  return `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">${titre}</span>${n ? `<em class="ac-n">${n}</em>` : ''}</span></div>${lignes.length ? `<div class="ph-liste">${lignes.slice(0, max).join('')}</div>${lignes.length > max ? `<button class="ac-voir" data-act="pl:photo:${voir}">Tout voir (${lignes.length})</button>` : ''}` : `<p class="ph-vide">${vide}</p>`}</section>`;
+  // 17/11 1 h 15 (Franck : le minimum de chiffres) : plus de chiffre à côté des titres de blocs ; les lignes sont numérotées
+  void n;
+  return `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">${titre}</span></span></div>${lignes.length ? `<div class="ph-liste">${lignes.slice(0, max).join('')}</div>${lignes.length > max ? `<button class="ac-voir" data-act="pl:photo:${voir}">Tout voir</button>` : ''}` : `<p class="ph-vide">${vide}</p>`}</section>`;
 }
 
 // Détail d'une tuile de la photo : la liste complète, une ligne par élément, en gros
@@ -1755,14 +1794,21 @@ function ecranVide() {
 }
 
 function ecranBrief() {
-  const s = B.steps[0] || { rv: [], cs: [], jour: '' };
-  const COULS = ['#E8590C', '#7048E8', '#0CA678'];
-  const rv = s.rv && s.rv.length ? s.rv.map((x) => `<div class="bf-rv"><span class="bf-h">${esc(fmtHeure(heureDe(x)).trim())}</span><span class="bf-rt">${esc(court(x.title, 60))}</span></div>`).join('') : '<div class="bf-rv"><span class="bf-rt">Aucun rendez-vous</span></div>';
-  const cs = (s.cs || []).map((c, i) => `<div class="bf-p" style="--c:${COULS[i]};animation-delay:${0.9 + i * 0.45}s"><span class="bf-n">${i + 1}</span><span class="bf-pt">${esc(court(c.titre, 80))}</span></div>`).join('') || '<div class="bf-p" style="--c:#0CA678;animation-delay:.9s"><span class="bf-n">✓</span><span class="bf-pt">Placard vide. Profite.</span></div>';
-  return `<div class="br bf" data-act="br:passer"><div class="br-haut"><button class="br-son" data-act="br:son">${son() ? 'Son : activé' : 'Son : coupé'}</button><button class="br-passer" data-act="br:passer">Passer</button></div>
-    <div class="bf-milieu"><div class="bf-salut">Bonjour Franck <span>👋</span></div><div class="bf-jour">${esc(s.jour)}</div>
-    <div class="bf-bloc">${rv}</div><div class="bf-lab">Tes 3 priorités</div>${cs}</div>
-    <div class="bf-barre"><span></span></div></div>`;
+  const s = B.steps[0] || { rv: [], cs: [], jour: '', reste: 0 };
+  const hp = new Date().getHours();
+  const salut = hp < 12 ? 'Bonjour' : hp < 18 ? 'Bon après-midi' : 'Bonsoir';
+  const ciel = `<div class="lv-ciel" aria-hidden="true"><div class="lv-soleil"></div><div class="lv-halo"></div>${Array.from({ length: 14 }, (_, i) => `<i class="lv-etoile" style="left:${(i * 37) % 100}%;top:${(i * 53) % 45}%;animation-delay:${(i % 5) * 0.4}s"></i>`).join('')}<div class="lv-colline"></div></div>`;
+  if (B.phase !== 'prog') {
+    return `<div class="br lv" data-act="br:debut">${ciel}<div class="lv-milieu"><div class="lv-salut">${salut} Franck</div><div class="lv-jour">${esc(s.jour)}</div>
+      <button class="lv-go" data-act="br:debut">☀️ Commencer ma journée</button><button class="lv-passer" data-act="br:passer">Passer</button></div></div>`;
+  }
+  const rv = (s.rv || []).map((x, i) => `<div class="lv-carte" style="animation-delay:${0.3 + i * 0.35}s"><span class="lv-ico">${x.type === 'Agenda' ? '🕒' : estMail(x) ? '✉️' : '📌'}</span><span class="lv-txt"><b>${esc(fmtHeure(heureDe(x)).trim())}</b> ${esc(court(x.title, 60))}</span></div>`).join('')
+    || '<div class="lv-carte" style="animation-delay:.3s"><span class="lv-ico">🌿</span><span class="lv-txt">Aucun rendez-vous : journée libre</span></div>';
+  const d0 = 0.3 + Math.max(1, (s.rv || []).length) * 0.35;
+  const p = s.cs && s.cs[0] ? `<div class="lv-carte prio" style="animation-delay:${d0}s"><span class="lv-ico">🎯</span><span class="lv-txt"><small>Ta priorité</small>${esc(court(s.cs[0].titre, 90))}</span></div>` : '';
+  const total = `<div class="lv-total" style="animation-delay:${d0 + 0.4}s">${s.reste ? `${s.reste} chose${s.reste > 1 ? 's' : ''} à faire aujourd’hui. Tu vas y arriver 💪` : 'Rien d’obligatoire aujourd’hui. Profite 🌞'}</div>`;
+  return `<div class="br lv prog" data-act="br:passer">${ciel}<div class="lv-milieu"><div class="lv-salut petit">${esc(s.jour)}</div>
+    <div class="lv-prog">${rv}${p}${total}</div><button class="lv-go" style="animation-delay:${d0 + 0.8}s" data-act="br:passer">C’est parti 🚀</button></div></div>`;
 }
 
 // « Ta journée » : aujourd'hui, ou un autre jour en glissant (gauche = jour suivant, droite = jour d'avant)
@@ -1798,7 +1844,7 @@ function jaugeHtml(cliquable) {
   const { fj, tj, pj } = jaugeDetail();
   if (!tj) return '';
   const tag = cliquable ? 'button' : 'div';
-  return `<${tag} class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}"${cliquable ? ' data-act="v2:journee" style="border:0;padding:0;display:block;font:inherit;cursor:pointer;text-align:left"' : ''} role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui${cliquable ? ', toucher pour voir le détail' : ''}"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : '#3F64C4'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span><b class="cpt">${fj}/${tj}</b></${tag}><div class="pl-jtxt">${fj ? fj + ' réglé' + (fj > 1 ? 's' : '') + " aujourd'hui" + (pj >= 100 ? '' : pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : '') : 'Ta journée commence'}</div>`;
+  return `<${tag} class="pl-jauge ph-jauge${pj >= 100 ? ' fini' : ''}"${cliquable ? ' data-act="v2:journee" style="border:0;padding:0;display:block;font:inherit;cursor:pointer;text-align:left"' : ''} role="progressbar" aria-valuenow="${pj}" aria-valuemin="0" aria-valuemax="100" aria-label="${fj} sur ${tj} réglés aujourd'hui${cliquable ? ', toucher pour voir le détail' : ''}"><span style="width:${Math.max(pj, 8)}%;background:${pj >= 100 ? '#2FA36B' : '#3F64C4'}">${pj >= 100 ? '✓ Bouclée' : pj >= 18 ? pj + ' %' : ''}</span></${tag}><div class="pl-jtxt">${pj >= 100 ? 'Journée bouclée 🏆' : `Reste ${tj - fj} à faire` + (pj >= 75 ? ' · tu y es presque' : pj >= 50 ? ' · plus de la moitié' : fj ? ' · bien lancé' : '')}</div>`; // 17/11 : un seul chiffre, le même que l'anneau
 }
 function ecranRecap() {
   const dec = S.jourVu || 0;
@@ -1843,8 +1889,8 @@ function ecranRecap() {
       afaire.sort((p, q) => (q.retard ? 1 : 0) - (p.retard ? 1 : 0) || p.k.localeCompare(q.k));
       void ligne;
       h += jaugeHtml(false)
-        + `<div class="rc-lab bleu">À FAIRE (${afaire.length})</div><div class="jl-bloc">` + (afaire.map((o) => ligneJ(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
-        + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ (${faits.length})</div><div class="jl-bloc">` + faits.map((o) => ligneJ(o, true)).join('') + '</div>' : '');
+        + `<div class="rc-lab bleu">À FAIRE</div><div class="jl-bloc">` + (afaire.map((o) => ligneJ(o, false)).join('') || '<div class="jl fait"><span class="jl-t">Rien, tout est réglé</span></div>') + '</div>'
+        + (faits.length ? `<div class="rc-lab vert">DÉJÀ RÉGLÉ</div><div class="jl-bloc">` + faits.map((o) => ligneJ(o, true)).join('') + '</div>' : '');
     }
     const rv = aHeureFixe().filter((x) => new Date(x.date.end && x.date.end.length > 10 ? x.date.end : x.date.start).getTime() > Date.now() - 30 * 60000);
     h += '<div class="rc-lab rose">RENDEZ-VOUS</div>' + (rv.length ? rv.slice(0, 5).map((x) => `<div class="rc-l">${fmtHeure(heureDe(x)).trim()} · ${esc(court(x.title, 40))}</div>`).join('') : '<div class="rc-l doux">Aucun</div>');
@@ -2096,7 +2142,7 @@ const ECRANS_BARRE = ['placard', 'photo', 'tard', 'mails', 'recap', 'attends', '
 function barre() {
   if (!ECRANS_BARRE.includes(S.ecran)) return '';
   const b = (act, ico, lab, on, n) => `<button class="${on ? 'on' : ''}" data-act="${act}" aria-label="${lab}${n ? ' : ' + n : ''}"${on ? ' aria-current="page"' : ''}><span class="ic">${ico}${n ? `<span class="nb">${n}</span>` : ''}</span><span>${lab}</span></button>`;
-  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', attentesV2().length)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', dossiersV2().encours.length)}</nav>`;
+  return `<nav class="v2-barre" aria-label="Menus">${b('pl:home', BI.placard, 'Placard', S.ecran === 'placard' || S.ecran === 'vide')}${b('v2:journee', BI.jour, 'Journée', S.ecran === 'recap')}${b('v2:claude', IC.micro, 'Ajouter', false)}${b('v2:attends', BI.att, 'J’attends', S.ecran === 'attends', 0)}${b('v2:dossiers', BI.dos, 'Dossiers', S.ecran === 'dossiers', 0)}</nav>`; // 17/11 : plus de pastilles chiffrées (le seul chiffre = l'anneau)
 }
 const BI = {
   placard: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v18M9.5 11v2M14.5 11v2"/></svg>',
@@ -2574,6 +2620,7 @@ app.addEventListener('click', (e) => {
     }
     else if (arg === 'brief') { lancerBrief(); return; }
     else if (arg === 'passer') { finBrief(); return; }
+    else if (arg === 'debut') { debutJournee(); return; }
     else if (arg === 'suivant') { pasBrief(B.pas + 1); return; }
     else if (arg === 'avant') { pasBrief(Math.max(0, B.pas - 1)); return; }
     else if (arg === 'son') {
