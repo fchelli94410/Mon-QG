@@ -664,10 +664,12 @@ const lienRetour = (cle) => { const m = String(cle).match(/[0-9a-f]{8}/i); retur
 const hache = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
 const filDe = (cle) => { const id = String(cle || '').replace(/^[a-z]:/, ''); return id && !/^~/.test(cle) ? 'fil-' + hache(id) : ''; };
 const pointFil = (cle) => { const f = filDe(cle), p = f && S.home && S.home.fils && S.home.fils[f]; return p && p.resume ? { ...p, jour: String(p.maj || '').slice(8, 10) + '/' + String(p.maj || '').slice(5, 7) } : null; };
-const msgClaude = (titre, cle) => {
-  const f = filDe(cle), p = pointFil(cle);
-  const fil = f ? `🧵 ${f}${p ? ` · Où on en était (${p.jour}) : ${court(p.resume, 260)}` : ''}\n` : '';
-  return `📌 ${String(titre || '').trim()}\n${fil}↩ mon-qg.vercel.app\n\n`; // 2 lignes vides : Franck écrit tout de suite en dessous
+// 17/11 soir (« aller sur Claude avec la phrase préparée et la mémoire de cette tâche ») : + ligne « 📝 » = de quoi parle la tâche
+// (mail d'origine, détail écrit à sa création) ; Claude s'en sert pour appeler memoire tout de suite (règle 3).
+const msgClaude = (titre, cle, detail) => {
+  const f = filDe(cle), p = pointFil(cle), d = String(detail || '').replace(/\s+/g, ' ').trim();
+  const fil = f ? `🧵 ${f}${p ? ` · Où on en était (${p.jour}) : ${court(p.resume, 220)}` : ''}\n` : '';
+  return `📌 ${court(String(titre || '').trim(), 120)}\n${d ? `📝 ${court(d, 160)}\n` : ''}${fil}↩ mon-qg.vercel.app\n\n`; // 2 lignes vides : Franck écrit tout de suite en dessous
 };
 const ligneFil = (c) => { const p = pointFil(c && c.cle); return p ? `<p class="pr-fil">🧵 Dernier point (${esc(p.jour)}) : ${esc(court(p.resume, 140))}</p>` : ''; };
 const file = () => {
@@ -1179,7 +1181,7 @@ const trouverCarte = (cle) => [...cartesMaintenant(), ...priorites()].find((c) =
 function lienClaudeCarte(c) {
   const s = c.src || {}, retour = `\n↩ ${lienRetour(c.cle)}`;
   if (c.genre === 'prep') return lienClaudeQ(`Prépare mon rendez-vous de demain${heureDe(s) ? ' à' + fmtHeure(heureDe(s)) : ''} : « ${s.title} ».${c.ouvrir ? ' Fiche : ' + c.ouvrir + '.' : ''} Regarde mes mails, Notion et le journal Mon QG, puis donne-moi en 5 points max : ce qui a été dit, ce que je veux obtenir, les points à ne pas oublier.` + retour);
-  return lienClaudeQ(msgClaude(c.titre, c.cle));
+  return lienClaudeQ(msgClaude(c.titre, c.cle, /^t:/.test(c.cle) && s.detail ? s.detail : ''));
 }
 function boutonsCarte(c) {
   if (c.genre === 'mailo') return boutonOutlook(c).replace('Voir le mail', 'Ouvrir le mail'); // 08/11 : plus de bouton Claude sur un mail
@@ -1422,10 +1424,11 @@ function ecranPaquet() {
     <div class="pl-pousse"></div>
     ${paquetBoutons(l[0])}</div>`;
 }
+// 17/11 soir : ✦ Claude sur TOUTES les cartes du paquet (mails compris), avec la phrase préparée + le fil de la tâche
 function paquetBoutons(x) {
   const c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour');
   return `<div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
-    <div class="pl-deux pq-petits"><a class="pl-btn blanc" href="${esc(x.mailId ? c.ouvrir : lienClaudeCarte(c))}"${EXT()}>${x.mailId ? 'Ouvrir le mail' : '✦ Claude'}</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>`;
+    <div class="pl-deux pq-petits${x.mailId ? ' trois' : ''}">${x.mailId ? `<a class="pl-btn blanc" href="${esc(c.ouvrir)}"${EXT()}>✉️ Mail</a>` : ''}<a class="pl-btn blanc" href="${esc(lienClaudeCarte(c))}"${EXT()}>✦ Claude</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>`;
 }
 function paquetCarte(l) {
   const o = paquetEtat(), x = l[0], c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour'), revient = o.derriere.includes(x.id);
