@@ -193,8 +193,9 @@ export async function questionsDuJour() {
 
 // ---------- Réponse de Franck à une question du Coach ----------
 // Oui : étape franchie, notée dans l'historique ; la prochaine étape et la nouvelle question sont à définir (Claude, dès le lendemain).
-// Non : on reprogramme selon le rythme d'attente ; si on attend quelqu'un dont on a l'adresse, un brouillon de relance est prêt dans Outlook
-//       (jamais envoyé) ; à partir de la 3e fois, le Coach propose d'appeler.
+// Non : on reprogramme selon le rythme d'attente ; à partir de la 3e fois, le Coach propose d'appeler.
+//       17/11 (Franck) : plus AUCUN brouillon créé tout seul. Le robot ne sait pas qui doit agir (Franck ou l'autre) ni ce qui a été
+//       décidé (ex. « j'attends la réponse de Vanessa avant d'envoyer ») : une relance se prépare avec Claude, qui lit la fiche, sur demande.
 // Autre chose : Franck en parle à Claude ; la fiche revient demain si rien n'a changé.
 export function texteRelance(d) {
   const quoi = d.fiche.attend || d.titre;
@@ -214,9 +215,7 @@ export function effetReponse(d, reponse, aujourdhui = dayParis()) {
     props['Reporté au'] = { date: { start: suite ? prochainPoint({ aujourdhui, echeance: d.echeance, attente: !!f.attend }) : plusJours(aujourdhui, 1) } };
   } else if (reponse === 'Non') {
     const n = (d.relances || 0) + 1;
-    const adr = (d.contact.match(MAIL_RE) || [])[0] || null;
-    if (adr && f.attend && n < 3) brouillon = { a: adr, sujet: 'Relance : ' + (f.attend || d.titre).slice(0, 80), texte: texteRelance(d) };
-    f = noter(f, aujourdhui, '✗ pas encore (' + n + (n === 1 ? 're' : 'e') + ' fois)' + (brouillon ? ' : relance prête dans Outlook' : n >= 3 && d.contact ? ' : proposer d’appeler' : ''));
+    f = noter(f, aujourdhui, '✗ pas encore (' + n + (n === 1 ? 're' : 'e') + ' fois)' + (n >= 3 && d.contact ? ' : proposer d’appeler' : ''));
     props['Nombre de relances'] = { number: n };
     props['Reporté au'] = { date: { start: prochainPoint({ aujourdhui, echeance: d.echeance, attente: true, relances: n }) } };
   } else {

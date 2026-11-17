@@ -63,10 +63,10 @@ test('réponse Oui : étape notée, la prochaine étape devient la question suiv
   assert.equal(props['Nombre de relances'].number, 0);
 });
 
-test('réponse Non : relance prête dans Outlook (jamais envoyée), reprogrammée ; 3e fois = plus de brouillon, appel', () => {
+test('réponse Non : reprogrammée, AUCUN brouillon créé tout seul (17/11) ; 3e fois = proposer d’appeler', () => {
   const r1 = effetReponse(D(), 'Non', A);
-  assert.equal(r1.brouillon.a, 'Elisabeth.GASPARD@ag2rlamondiale.fr');
-  assert.match(r1.brouillon.texte, /documents à signer/);
+  assert.equal(r1.brouillon, null);
+  assert.doesNotMatch(r1.props['Détail'].rich_text[0].text.content, /relance prête/);
   assert.equal(r1.props['Reporté au'].date.start, '2026-11-18');
   const r3 = effetReponse(D({ relances: 2 }), 'Non', A);
   assert.equal(r3.brouillon, null);
