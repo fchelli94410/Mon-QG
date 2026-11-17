@@ -231,6 +231,23 @@ function nextWeekday(day) {
   return d.toISOString().slice(0, 10);
 }
 
+// 17/11 : questions du Coach réglées dans une discussion Claude -> « Traité » (réponse gardée si claire), elles quittent l'accueil
+async function fermerCoach(ids, reponse, ds) {
+  if (!Array.isArray(ids) || !ids.length) return null;
+  return Promise.all(ids.slice(0, 20).map(async (id) => {
+    try {
+      if (!/^[0-9a-f-]{32,36}$/i.test(id)) return { id, ok: false, erreur: 'Identifiant invalide.' };
+      const cur = await withRetry(() => notion('pages/' + id));
+      const p = cur.properties || {};
+      if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds) || sel(p.Type) !== 'Coach') return { id, ok: false, erreur: 'Pas une question du Coach.' };
+      const props = { Statut: { select: { name: 'Traité' } } };
+      if (reponse) props['Étiquettes'] = { rich_text: [{ text: { content: 'Réponse (avec Claude) : ' + reponse } }] };
+      await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
+      return { id, ok: true, titre: txt(p.Titre) };
+    } catch (e) { return { id, ok: false, erreur: e.message }; }
+  }));
+}
+
 // ---------- Les outils ----------
 export const TOOLS = [
   {
@@ -250,6 +267,10 @@ export const TOOLS = [
       const vite = memoireActive();
       const notionDec = () => q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).then((d) => (d.results || []).map(line)).catch(() => []);
       const notionAct = () => q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25).then((d) => (d.results || []).map(line));
+      // 17/11 15 h 50 (Franck : « rien n'est à jour ») : une question du Coach restait sur l'accueil 5 h 30 après sa décision prise
+      // avec Claude. Claude voit maintenant les questions ouvertes (avec id) et les ferme dans noter_journal (regle_coach).
+      const coachP = q({ and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }] }, 30)
+        .then((d) => (d.results || []).map((r) => ({ id: r.id, ...line(r) }))).catch(() => null);
       const [dec, act, dos, disc] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
         vite ? journalRapide('Activité', since, 25).then((l) => (l.length ? l : notionAct())).catch(notionAct) : notionAct(),
@@ -266,8 +287,9 @@ export const TOOLS = [
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
         decisions_recentes: dec,
+        questions_coach_ouvertes: (await coachP) || 'indisponibles (Notion lent)',
         activite_recente: act,
-        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne. Tu connais tous les sujets par ce sommaire : réponds d'abord avec lui, ouvre mon_dossier pour le détail. Sujet marqué ⚠ : complète sa fiche avec maj_dossier dès qu'on en parle."
+        consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne. Tu connais tous les sujets par ce sommaire : réponds d'abord avec lui, ouvre mon_dossier pour le détail. Sujet marqué ⚠ : complète sa fiche avec maj_dossier dès qu'on en parle. questions_coach_ouvertes = ce que l'accueil lui demande encore : dès qu'une décision, une réponse ou un fait en règle une (même sans Oui/Non touché dans l'appli), ferme-la tout de suite (noter_journal avec regle_coach = son id ; pour une Décision, dans le même appel), sinon elle reste affichée."
       };
     }
   },
@@ -515,12 +537,17 @@ export const TOOLS = [
         resume: { type: 'string' },
         statut: { type: 'string', enum: ['En cours', 'Terminé'] },
         etape: { type: 'integer', minimum: 1, maximum: 4 },
-        tour: { type: 'integer', minimum: 1, maximum: 3 }
+        tour: { type: 'integer', minimum: 1, maximum: 3 },
+        regle_coach: { type: 'array', items: { type: 'string' }, description: "Id des questions du Coach (questions_coach_ouvertes de lire_en_premier) que cette ligne règle : elles passent « Traité » et quittent l'accueil tout de suite. Sans titre : ferme seulement ces questions." },
+        reponse: { type: 'string', enum: ['Oui', 'Non', 'Autre'], description: 'Réponse claire de Franck à ces questions, si elle existe.' }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const ds = journalDs();
+      const coach = await fermerCoach(a.regle_coach, a.reponse, ds);
+      if (coach && !a.titre && !a.id) return { ok: coach.every((c) => c.ok), questions_coach_fermees: coach };
+      const avecCoach = (r) => (coach ? { ...r, questions_coach_fermees: coach } : r);
       const props = {};
       if (a.titre) props.Titre = { title: [{ text: { content: clip(a.titre) } }] };
       if (a.resume) props['Résumé'] = { rich_text: [{ text: { content: clip(a.resume) } }] };
@@ -532,7 +559,7 @@ export const TOOLS = [
         const cur = await withRetry(() => notion('pages/' + a.id));
         if (cleanId(cur.parent && cur.parent.data_source_id) !== cleanId(ds)) throw new Error('Cette ligne n’est pas dans le Journal Mon QG.');
         await withRetry(() => notion('pages/' + a.id, 'PATCH', { properties: props }));
-        return { ok: true, id: a.id, ligne: 'mise à jour' };
+        return avecCoach({ ok: true, id: a.id, ligne: 'mise à jour' });
       }
       if (!a.titre) throw new Error('Il faut un titre.');
       props.Type = { select: { name: a.type } };
@@ -540,7 +567,7 @@ export const TOOLS = [
       if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
       if (a.type === 'Coach') props.Statut = { select: { name: 'À valider' } };
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
-      return { ok: true, id: created.id, ligne: 'créée' };
+      return avecCoach({ ok: true, id: created.id, ligne: 'créée' });
     }
   },
   {
