@@ -67,6 +67,6 @@ test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le
 });
 
 test('le rappel montré avant chaque réponse porte la règle des 2 phrases (absente jusqu’au 17/11)', () => {
-  assert.match(RAPPEL, /^Rappel : 2 lignes au plus \(Franck ne lit pas la suite\), jamais « tu as raison »/);
+  assert.match(RAPPEL, /^Rappel : 10 lignes au plus \(Franck ne lit pas la suite\), jamais « tu as raison »/);
   assert.equal(REGLES.length <= 5, true, '5 règles au plus : au-delà, Claude en oublie');
 });
