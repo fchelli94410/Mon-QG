@@ -1021,8 +1021,11 @@ function photo() {
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
 // la jauge, les rendez-vous du jour et tes 2 objectifs. Rien n'est caché : si Outlook ne répond pas, c'est écrit.
-// 17/11 : onglet choisi sur l'accueil (Tâches, Échéances ou Mails), gardé d'une ouverture à l'autre
-const ongletAccueil = () => S.onglet || lireLoc('qg2_onglet', 'taches');
+// 17/11 : une grande case de l'accueil = un titre, la prochaine chose en entier, et « Voir … » ; toute la case ouvre la liste
+function caseAccueil(k, titre, n, premier, sous, vide) {
+  if (!n) return `<section class="ac-case vide"><span class="ac-case-t">${titre}</span><span class="ac-case-vide">${vide}</span></section>`;
+  return `<button class="ac-case" data-act="pl:photo:${k}"><span class="ac-case-t">${titre}</span><span class="ac-case-p">${premier}</span>${sous ? `<span class="ac-case-s">${esc(sous)}</span>` : ''}<span class="ac-case-v">${n > 1 ? `Voir les ${n - 1} autre${n > 2 ? 's' : ''}` : 'Ouvrir'} ›</span></button>`;
+}
 function ecranPlacard() {
   const ph = photo(), mt = cartesMaintenant(), pr = priorites(), top = pr.slice(0, 3), reste = pr.slice(3);
   const mc = mailsConnus();
@@ -1066,20 +1069,15 @@ function ecranPlacard() {
   const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
   // 3) Journal des mails : de l'information seulement
   const inf = aLire();
-  // 17/11 (Franck : « faut scroller beaucoup vers le bas pour avoir tout ») : les 3 listes ne sont plus empilées ;
-  // 3 onglets côte à côte (Tâches · Échéances · Mails), une seule liste affichée à la fois, lignes compactes, 5 au plus ;
-  // le rappel rose des rendez-vous du bas est retiré (ils sont déjà en tête de l'accueil)
-  const ong = [
-    { k: 'taches', t: 'Tâches', l: ts.map(ligneAFaire), vide: S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.' },
-    { k: 'relances', t: 'Échéances', l: ec.map(ligneEcheance), vide: 'Personne à relancer.' },
-    { k: 'alire', t: 'Mails', l: inf.map(ligneInfo), vide: mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.' }
-  ];
-  let choix = ong.find((o) => o.k === ongletAccueil());
-  if (!choix || (!choix.l.length && !S.ongletChoisi)) choix = ong.find((o) => o.l.length) || ong[0];
-  h += `<section class="ac-bloc ac-onglets-bloc"><div class="ac-onglets" role="tablist">${ong.map((o) => `<button role="tab" aria-selected="${o === choix}" class="ac-ong${o === choix ? ' on' : ''}" data-act="pl:onglet:${o.k}">${o.t}${o.l.length ? '<i aria-label="à voir"></i>' : ''}</button>`).join('')}</div>`
-    + (choix.l.length ? `<div class="ph-liste compacte">${choix.l.slice(0, 5).join('')}</div>${choix.l.length > 5 ? `<button class="ac-voir" data-act="pl:photo:${choix.k}">Tout voir</button>` : ''}` : `<p class="ph-vide">${choix.vide}</p>`)
-    + (choix.k === 'alire' || !mc.frais ? `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>` : '')
-    + (choix.l.length ? '<p class="pl-aide petit">Glisse à droite : fait · à gauche : plus tard</p>' : '') + '</section>';
+  // 17/11 (Franck : « faut scroller beaucoup ») puis (« les onglets, c'est incompréhensible, trop petit ») : ni listes empilées
+  // ni onglets ; l'accueil montre 3 grandes cases claires (Tâches, Échéances, Mails), chacune avec la prochaine chose écrite
+  // EN ENTIER, en gros ; toucher la case = la liste complète, en grand, sur son propre écran (ecranPhoto).
+  // Le rappel rose des rendez-vous du bas est retiré (ils sont déjà en tête de l'accueil).
+  const t0 = ts[0], e0 = ec[0], m0 = inf[0];
+  h += caseAccueil('taches', '✅ Tâches à faire', ts.length, t0 ? `${jourDe(t0) < auj() ? '⚠️ ' : ''}${estMail(t0) && !/^\s*✉️/.test(t0.title || '') ? '✉️ ' : ''}${esc(t0.title)}` : '', t0 && jourDe(t0) < auj() ? 'En retard' : '', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui ✓');
+  h += caseAccueil('relances', '⏳ Échéances', ec.length, e0 ? esc(court(e0.contact || e0.dossier, 60)) + (e0.contact && e0.dossier ? ` · ${esc(court(e0.dossier, 80))}` : '') : '', e0 && e0.envoye_le ? 'Sans nouvelles depuis ' + joursDepuis(e0.envoye_le) + ' j' : '', 'Personne à relancer ✓');
+  h += caseAccueil('alire', '📬 Mails reçus', inf.length, m0 ? `<b>${esc(quiMail(m0.de))}</b> : ${esc(court(m0.resume || m0.sujet, 110))}` : '', '', mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau ✓');
+  h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
   // la jauge de la journée est maintenant l'anneau du haut (heroJour)
   if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
   h += ligneObjectifs();
@@ -2659,7 +2657,6 @@ app.addEventListener('click', (e) => {
       parler((q ? q.texte : S.ecran === 'placard' ? (inf ? inf.t : 'Rien de nouveau.') : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
-    else if (arg && arg.startsWith('onglet:')) { S.onglet = arg.slice(7); S.ongletChoisi = true; ecrireLoc('qg2_onglet', S.onglet); }
     else if (arg && arg.startsWith('photo:')) { S.photo = arg.slice(6); S.ecran = 'photo'; window.scrollTo(0, 0); }
     else if (arg && arg.startsWith('voir:')) { retenirCarte(arg.slice(5)); S.ecran = 'carte'; window.scrollTo(0, 0); }
     else if (arg === 'reste') { S.ecran = 'reste'; window.scrollTo(0, 0); }
