@@ -151,7 +151,7 @@ export default async function handler(req, res) {
     // domino (10/11) : ligne Mail réglée -> le mail Outlook perd son drapeau (sort du compteur Mails partout)
     const type = page.properties && page.properties.Type && page.properties.Type.select && page.properties.Type.select.name;
     if (type === 'Mail' && b.statut === 'Traité') waitUntil(drapeauTermine(id).catch((e) => console.warn('drapeau', e.message)));
-    // 11/11 : question du Coach sur un sujet -> la fiche avance (Oui), se reprogramme avec une relance prête (Non), ou attend Claude (Autre)
+    // 11/11 : question du Coach sur un sujet -> la fiche avance (Oui), se reprogramme sans brouillon (Non), ou attend Claude (Autre)
     const qd = ((page.properties && page.properties.Question && page.properties.Question.rich_text) || []).map((t) => t.plain_text || '').join('');
     if (type === 'Coach' && b.reponse && qd.startsWith(MARQUE)) {
       const r = await repondreDossier(qd.slice(MARQUE.length).trim(), b.reponse, {

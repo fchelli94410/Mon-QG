@@ -2725,13 +2725,13 @@ app.addEventListener('click', (e) => {
     const q = S.home && S.home.coach && S.home.coach[0];
     if (!q) return;
     S.home.coach.shift();
-    // 11/11 : question sur un sujet -> Oui = étape suivante ; Non = relance prête (ou appel proposé) ; Autre chose = Claude sur ce sujet
+    // 11/11 : question sur un sujet -> Oui = étape suivante ; Non = reprogrammé (appel proposé à la 3e fois) ; Autre chose = Claude sur ce sujet
     if (q.dossier && arg === 'Autre') {
       journal(q.rowId, { statut: 'Traité', reponse: 'Autre' });
       location.href = lienClaudeQ('Sujet « ' + q.texte + ' » : ouvre la fiche (mon_dossier) et parlons-en.');
       return;
     }
-    const msg = q.dossier ? (arg === 'Oui' ? 'Noté : le sujet passe à l’étape suivante.' : 'Noté : je te relance au bon moment (relance prête dans Outlook si on attend quelqu’un).')
+    const msg = q.dossier ? (arg === 'Oui' ? 'Noté : le sujet passe à l’étape suivante.' : 'Noté : je te repose la question au bon moment.')
       : arg === 'Oui' ? 'Noté, le coach s’en occupe.' : 'Noté, je n’y touche pas.';
     journal(q.rowId, { statut: 'Traité', reponse: arg }, msg);
   }
