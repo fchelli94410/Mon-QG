@@ -81,6 +81,7 @@ await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 await clic('pl:onglet:relances');
 await verifier('accueil (onglet Échéances)', "!!document.querySelector('.ac-bloc .ph-gl[data-k=\"r\"]') && !document.querySelector('.ph-gl[data-k=\"t\"]')");
 await clic('pl:onglet:alire');
+await verifier('accueil (journal des mails : date et heure du mail)', "/^Aujourd'hui · \\d{1,2} h \\d{2}$/.test((document.querySelector('.ph-gl[data-k=\"l\"] .quand') || {}).textContent || '')");
 await verifier('accueil (onglet Mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");
 await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
 await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
