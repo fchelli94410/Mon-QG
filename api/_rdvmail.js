@@ -1,0 +1,138 @@
+// 17/11 soir (Franck : « un mail avec un rendez-vous déplacé, tu n'es pas capable de le mettre dans mon agenda ») :
+// un mail qui PREND, DÉPLACE ou ANNULE un rendez-vous de Franck va tout seul dans l'agenda Outlook, sans tâche
+// (décision du 16/11 : un rendez-vous va dans l'agenda, jamais dans les tâches). Une fois dans l'agenda, il a ses
+// rappels iPhone (_rappels.js) et sa place sur l'accueil. Jamais de suppression : un rendez-vous annulé est renommé.
+// Deux sources : 1) lecture directe des mails des sites de rendez-vous (Doctolib…), qui marche même si l'IA est en panne ;
+// 2) le champ « rdv » rendu par l'IA du tri pour tous les autres mails.
+
+export const CAT_RDV = 'Rdv mail Mon QG';
+const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
+const SITES = /doctolib|maiia|qare|keldoc|mondocteur|rdvmedicaux|clicrdv|livi\.fr|planity|calendly|vitesoin|medecindirect/i;
+const RE_DATE = new RegExp('(?:(demain|aujourd.hui)|(\\d{1,2})(?:er)?\\s+(' + Object.keys(MOIS).join('|') + ')(?:\\s+(\\d{4}))?)\\s*(?:,|à|a|-)?\\s*(\\d{1,2})\\s*(?:h|:)\\s*(\\d{2})?', 'gi');
+const pad = (n) => String(n).padStart(2, '0');
+const jourParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const plus = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+// Toutes les « date + heure » d'un texte, dans l'ordre (recu = date de réception, pour « demain » et l'année absente)
+export function datesDuTexte(texte, recu = new Date()) {
+  const base = jourParis(new Date(recu));
+  const out = [];
+  for (const x of String(texte || '').matchAll(RE_DATE)) {
+    const h = Number(x[5]), mn = Number(x[6] || 0);
+    if (h > 23 || mn > 59) continue;
+    let jour;
+    if (x[1]) jour = /demain/i.test(x[1]) ? plus(base, 1) : base;
+    else {
+      const m = MOIS[x[3].toLowerCase()]; const j = Number(x[2]);
+      if (!m || j < 1 || j > 31) continue;
+      let a = Number(x[4]) || Number(base.slice(0, 4));
+      if (!x[4] && `${a}-${pad(m)}-${pad(j)}` < plus(base, -7)) a++; // « 3 janvier » reçu en décembre = l'an prochain
+      jour = `${a}-${pad(m)}-${pad(j)}`;
+    }
+    out.push({ jour, heure: `${pad(h)}:${pad(mn)}`, pos: x.index });
+  }
+  return out;
+}
+
+const etatDe = (s) => /annul/i.test(s) ? 'annule' : /(d[ée]plac|report|d[ée]cal|modifi|chang[ée]|nouvel(le)? (date|horaire))/i.test(s) ? 'deplace' : 'pris';
+
+// Lecture directe d'un mail d'un site de rendez-vous : { jour, heure, titre, etat, ancien_jour?, ancien_heure? } ou null
+export function rdvDuSite(m) {
+  const adr = (((m.from || {}).emailAddress || {}).address || '') + ' ' + (((m.from || {}).emailAddress || {}).name || '');
+  if (!SITES.test(adr)) return null;
+  const sujet = String(m.subject || '');
+  const texte = String(m.texte || m.bodyPreview || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').slice(0, 2000);
+  if (!/(rendez|rdv|consultation|r[ée]servation)/i.test(sujet + ' ' + texte.slice(0, 300))) return null;
+  const etat = etatDe(sujet) === 'pris' ? etatDe(texte.slice(0, 400)) : etatDe(sujet);
+  const ds = datesDuTexte(sujet, m.receivedDateTime);
+  const dt = datesDuTexte(texte, m.receivedDateTime);
+  let neuf = ds[0] || null, ancien = null;
+  if (etat === 'deplace') {
+    // la nouvelle date suit « déplacé au / reporté au / nouveau » ; l'ancienne est l'autre date du mail
+    const apres = /(?:d[ée]plac[ée]e?|report[ée]e?|d[ée]cal[ée]e?|nouvel(?:le)?\s+(?:date|horaire)|nouveau rendez-vous)[^.]{0,40}?$/i;
+    if (!neuf) neuf = dt.find((d) => apres.test(texte.slice(Math.max(0, d.pos - 60), d.pos))) || dt[dt.length - 1] || null;
+    ancien = dt.find((d) => neuf && (d.jour !== neuf.jour || d.heure !== neuf.heure)) || null;
+  } else if (!neuf) neuf = dt[0] || null;
+  if (!neuf) return null;
+  const site = (adr.match(SITES) || ['rendez-vous'])[0].replace(/\.fr$/, '');
+  const avec = (texte.match(/avec\s+((?:Dr\.?|Docteur|Pr\.?|Mme|M\.)\s*[A-ZÀ-Ý][\wÀ-ÿ'-]+(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'-]+)?)/) || [])[1];
+  const titre = (avec ? 'RDV ' + avec : 'RDV médical') + ' (' + site.charAt(0).toUpperCase() + site.slice(1).toLowerCase() + ')';
+  return { jour: neuf.jour, heure: neuf.heure, titre, etat, ancien_jour: ancien && ancien.jour, ancien_heure: ancien && ancien.heure };
+}
+
+// Vérifie ce que rend l'IA (jamais une date inventée ou passée depuis longtemps)
+export function rdvValide(r, maintenant = new Date()) {
+  if (!r || typeof r !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(r.jour || '')) return null;
+  const auj = jourParis(maintenant);
+  if (r.jour < plus(auj, -1) || r.jour > plus(auj, 400)) return null;
+  const heure = /^\d{2}:\d{2}$/.test(r.heure || '') ? r.heure : null;
+  const etat = ['pris', 'deplace', 'annule'].includes(r.etat) ? r.etat : 'pris';
+  const titre = String(r.titre || 'Rendez-vous').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Rendez-vous';
+  const ancien_jour = /^\d{4}-\d{2}-\d{2}$/.test(r.ancien_jour || '') ? r.ancien_jour : null;
+  const ancien_heure = /^\d{2}:\d{2}$/.test(r.ancien_heure || '') ? r.ancien_heure : null;
+  return { jour: r.jour, heure, titre, etat, ancien_jour, ancien_heure };
+}
+
+// Heure de Paris -> instant UTC (gère l'heure d'été)
+export function versUtc(jour, heure) {
+  const guess = new Date(`${jour}T${heure}:00Z`);
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hour12: false }).format(guess);
+  const [hh, mm] = p.split(':').map(Number);
+  const [h0, m0] = heure.split(':').map(Number);
+  return new Date(guess.getTime() - ((hh * 60 + mm) - (h0 * 60 + m0)) * 60000);
+}
+
+const G = 'https://graph.microsoft.com/v1.0';
+const mots = (s) => sansAccent(s).toLowerCase().replace(/\b(rdv|rendez-vous|rendez|vous|avec|le|la|les|de|du|des|medical|dr|docteur)\b/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+const proche = (a, b) => { const A = mots(a), B = new Set(mots(b)); return A.some((w) => B.has(w)); };
+
+// Pose le rendez-vous dans Outlook. Renvoie { fait: 'cree'|'deplace'|'annule'|'deja', titre, quand } ou { erreur }.
+export async function poserRdv(at, r, m) {
+  const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
+  const debutNeuf = r.heure ? versUtc(r.jour, r.heure) : new Date(r.jour + 'T00:00:00Z');
+  const lire = async (de, a) => {
+    const u = `${G}/me/calendarview?startDateTime=${encodeURIComponent(de.toISOString())}&endDateTime=${encodeURIComponent(a.toISOString())}&$top=100&$select=id,subject,start,end,isAllDay,isCancelled,categories,bodyPreview`;
+    const x = await fetch(u, { headers: h });
+    if (!x.ok) throw new Error('Outlook ' + x.status);
+    return ((await x.json()).value || []).filter((e) => !e.isCancelled && !(e.categories || []).includes('Mon QG'));
+  };
+  const debutDe = (e) => new Date(String(e.start.dateTime).slice(0, 19) + 'Z').getTime();
+  const quand = r.jour + (r.heure ? ' ' + r.heure : '');
+  const source = 'Mail : « ' + String(m.subject || '').slice(0, 150) + ' » (' + (((m.from || {}).emailAddress || {}).name || '') + ')';
+  const patch = async (id, corps) => { const x = await fetch(`${G}/me/events/${id}`, { method: 'PATCH', headers: h, body: JSON.stringify(corps) }); if (!x.ok) throw new Error('Outlook ' + x.status); };
+  const creneau = (d) => r.heure
+    ? { start: { dateTime: d.toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(d.getTime() + 30 * 60000).toISOString().slice(0, 19), timeZone: 'UTC' }, isAllDay: false }
+    : { start: { dateTime: r.jour + 'T00:00:00', timeZone: 'Europe/Paris' }, end: { dateTime: plus(r.jour, 1) + 'T00:00:00', timeZone: 'Europe/Paris' }, isAllDay: true };
+
+  // déjà là au même moment (rappel « votre rendez-vous demain », ou Franck l'a mis lui-même) : rien à faire
+  const ceJour = await lire(new Date(debutNeuf.getTime() - 12 * 3600000), new Date(debutNeuf.getTime() + 36 * 3600000));
+  const meme = ceJour.find((e) => (r.heure ? Math.abs(debutDe(e) - debutNeuf.getTime()) < 60000 : String(e.start.dateTime).slice(0, 10) === r.jour) && (proche(e.subject, r.titre) || (e.categories || []).includes(CAT_RDV) || r.heure));
+  if (r.etat === 'annule') {
+    const cible = meme || null;
+    if (!cible) return { fait: 'rien', titre: r.titre, quand };
+    if (/^ANNULÉ/.test(cible.subject || '')) return { fait: 'deja', titre: r.titre, quand };
+    await patch(cible.id, { subject: 'ANNULÉ – ' + cible.subject, showAs: 'free', isReminderOn: false });
+    return { fait: 'annule', titre: cible.subject, quand };
+  }
+  if (meme) return { fait: 'deja', titre: meme.subject, quand };
+
+  if (r.etat === 'deplace') {
+    // l'ancien rendez-vous : à l'ancienne heure si le mail la donne, sinon le prochain du même nom (posé par Mon QG ou par Franck)
+    const maintenant = new Date();
+    const futurs = await lire(new Date(maintenant.getTime() - 2 * 86400000), new Date(maintenant.getTime() + 120 * 86400000));
+    const ancienDebut = r.ancien_jour && r.ancien_heure ? versUtc(r.ancien_jour, r.ancien_heure).getTime() : null;
+    const ancien = (ancienDebut && futurs.find((e) => Math.abs(debutDe(e) - ancienDebut) < 60000))
+      || futurs.find((e) => debutDe(e) !== debutNeuf.getTime() && (e.categories || []).includes(CAT_RDV) && proche(e.subject, r.titre));
+    if (ancien) {
+      await patch(ancien.id, { ...creneau(debutNeuf), isReminderOn: true, reminderMinutesBeforeStart: 60 });
+      return { fait: 'deplace', titre: ancien.subject, quand };
+    }
+  }
+  const x = await fetch(`${G}/me/events`, { method: 'POST', headers: h, body: JSON.stringify({
+    subject: r.titre + (r.etat === 'deplace' ? ' (déplacé)' : ''), ...creneau(debutNeuf), showAs: 'busy', categories: [CAT_RDV],
+    isReminderOn: true, reminderMinutesBeforeStart: 60, body: { contentType: 'text', content: 'Ajouté par Mon QG depuis le mail. ' + source }
+  }) });
+  if (!x.ok) return { erreur: 'Outlook ' + x.status };
+  return { fait: 'cree', titre: r.titre, quand };
+}
