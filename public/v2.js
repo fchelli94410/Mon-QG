@@ -1045,8 +1045,9 @@ function ecranPlacard() {
   //    du matin) ; à moins de 3 h la ligne passe en rouge et clignote. Puis UNE seule priorité, la plus importante.
   const rv = rdvsProches();
   // 17/11 (Franck : « bloquer la hauteur maximum » des rendez-vous) : 2 rendez-vous au plus sur l'accueil (les plus proches),
-  // le reste derrière « Voir les N autres rendez-vous › » qui ouvre la Journée
-  if (rv.length) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🕒 Rendez-vous</span></span></div><div class="ph-liste">${rv.slice(0, 2).map(ligneRdv).join('')}</div>${rv.length > 2 ? `<button class="ac-voir" data-act="v2:journee">Voir ${rv.length - 2 > 1 ? 'les ' + (rv.length - 2) + ' autres rendez-vous' : 'l’autre rendez-vous'} ›</button>` : ''}</section>`;
+  // le reste derrière « Voir les N autres rendez-vous » qui les déplie sur place (la Journée ne montre pas ceux de demain)
+  const nrv = S.rdvTous ? rv.length : 2;
+  if (rv.length) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🕒 Rendez-vous</span></span></div><div class="ph-liste">${rv.slice(0, nrv).map(ligneRdv).join('')}</div>${rv.length > 2 ? `<button class="ac-voir" data-act="pl:rdvtous">${S.rdvTous ? 'Replier' : `Voir ${rv.length - 2 > 1 ? 'les ' + (rv.length - 2) + ' autres rendez-vous' : 'l’autre rendez-vous'}`}</button>` : ''}</section>`;
   // 16/11 23 h 30 : après un rendez-vous, Claude demande comment ça s'est passé (le résumé va au Journal et dans la fiche)
   const db = rdvsARaconter();
   if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.slice(0, 1).map(ligneDebrief), 1, 'taches', ''); // 17/11 : un débrief à la fois (hauteur limitée), le suivant vient après
@@ -2659,6 +2660,7 @@ app.addEventListener('click', (e) => {
       parler((q ? q.texte : S.ecran === 'placard' ? (inf ? inf.t : 'Rien de nouveau.') : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
+    else if (arg === 'rdvtous') { S.rdvTous = !S.rdvTous; }
     else if (arg && arg.startsWith('photo:')) { S.photo = arg.slice(6); S.ecran = 'photo'; window.scrollTo(0, 0); }
     else if (arg && arg.startsWith('voir:')) { retenirCarte(arg.slice(5)); S.ecran = 'carte'; window.scrollTo(0, 0); }
     else if (arg === 'reste') { S.ecran = 'reste'; window.scrollTo(0, 0); }
