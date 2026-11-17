@@ -6,7 +6,7 @@ import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
-import { synchroniser } from './_souvenirs.js';
+import { synchroniser, apresEnvoi, apresReception } from './_souvenirs.js';
 import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
@@ -259,6 +259,17 @@ export default async function handler(req, res) {
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
   // /api/notif : Outlook signale un nouveau mail (ou vérifie l'adresse à la création de l'abonnement)
+  // 17/11 : mail ENVOYÉ par Franck (abonnement « Éléments envoyés ») -> mémoire, fiche, tâche cochée, dans la minute
+  if (op === 'notif-envoyes') {
+    const vt = new URL(req.url, 'http://x').searchParams.get('validationToken');
+    if (vt) { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end(vt); }
+    const corps = (req.body && typeof req.body === 'object') ? req.body : {};
+    const ids = (corps.value || []).filter((n) => n && n.clientState === clientState()).map((n) => (n.resourceData || {}).id).filter(Boolean);
+    console.log('notif envoyés :', ids.length);
+    for (const id of ids.slice(0, 5)) waitUntil(apresEnvoi(id).then((r) => console.log('envoi', JSON.stringify(r).slice(0, 300))).catch((e) => console.warn('envoi :', e.message)));
+    res.statusCode = 202;
+    return res.end();
+  }
   if (op === 'notif') {
     const vt = new URL(req.url, 'http://x').searchParams.get('validationToken');
     if (vt) { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end(vt); }
@@ -266,7 +277,7 @@ export default async function handler(req, res) {
     const ok = (corps.value || []).some((n) => n && n.clientState === clientState());
     console.log('notif outlook :', (corps.value || []).length, ok ? 'ok' : 'refusée');
     if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
-    if (ok) waitUntil(synchroniser({ budgetMs: 25000, parties: ['mails'] }).catch((e) => console.warn('mémoire direct :', e.message)));
+    if (ok) for (const n of (corps.value || []).filter((x) => x && x.clientState === clientState() && x.resourceData && x.resourceData.id).slice(0, 5)) waitUntil(apresReception(n.resourceData.id).catch((e) => console.warn('mémoire reçu :', e.message)));
     res.statusCode = 202;
     return res.end();
   }

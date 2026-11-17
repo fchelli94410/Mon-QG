@@ -7,9 +7,12 @@
 // Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
 // et toutes les 10 minutes (GitHub Actions). La recherche répond en moins d'une seconde (outil « memoire »).
 // Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
-import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
+import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
+import { versDossier, noter, ecrireFiche, dayParis } from './_dossiers.js';
+import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH } from './_liens.js';
+import { waitUntil } from '@vercel/functions';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -34,9 +37,14 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   return t ? JSON.parse(t) : null;
 }
 export async function ecrire(lignes) {
-  const l = (lignes || []).filter((x) => x && x.id);
-  for (let i = 0; i < l.length; i += 200) {
-    await sb('qg_memoire?on_conflict=id', { method: 'POST', body: l.slice(i, i + 200).map((x) => ({ ...x, maj: new Date().toISOString() })), prefer: 'resolution=merge-duplicates,return=minimal' });
+  const l = (lignes || []).filter((x) => x && x.id).map((x) => ({ ...x, maj: new Date().toISOString() }));
+  // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
+  const groupes = {};
+  for (const x of l) { const k = Object.keys(x).sort().join(','); (groupes[k] = groupes[k] || []).push(x); }
+  for (const [cols, g] of Object.entries(groupes)) {
+    for (let i = 0; i < g.length; i += 200) {
+      await sb('qg_memoire?on_conflict=id&columns=' + encodeURIComponent(cols), { method: 'POST', body: g.slice(i, i + 200), prefer: 'resolution=merge-duplicates,return=minimal' });
+    }
   }
   return l.length;
 }
@@ -127,7 +135,7 @@ export function ligneMail(m, dossiers = {}) {
     texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : 3500),
     quand: (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || null,
     lien: m.webLink || null,
-    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId.slice(-24) } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
+    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
   };
 }
 async function graph(at, url, headers = {}) {
@@ -176,7 +184,7 @@ async function syncMails(fin, stats) {
       throw er;
     }
     const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
-    n += await ecrire(msgs.map((m) => ligneMail(m, dossiers)));
+    n += await ecrireRelie(msgs.map((m) => ligneMail(m, dossiers)));
     const der = (d.value || []).slice(-1)[0];
     if (der && der.lastModifiedDateTime) curseur = der.lastModifiedDateTime;
     url = d['@odata.nextLink'] || null;
@@ -204,6 +212,7 @@ function valeur(p) {
     default: return '';
   }
 }
+const relId = (p) => (p && p.type === 'relation' && p.relation && p.relation[0] && p.relation[0].id) || null;
 export function ligneNotion(page, genre) {
   const props = page.properties || {};
   const t = Object.values(props).find((v) => v && v.type === 'title');
@@ -213,9 +222,97 @@ export function ligneNotion(page, genre) {
   const corps = Object.entries(props).filter(([, v]) => v && v.type !== 'title').map(([k, v]) => [k, valeur(v)]).filter(([, v]) => v).map(([k, v]) => k + ' : ' + v).join('\n');
   const quand = valeur(props.Quand) || valeur(props.Date) || page.last_edited_time;
   const archive = !!(props['Archivé'] && props['Archivé'].checkbox);
-  return { id: 'notion:' + page.id, source, titre: coupe(titre, 300), personnes: coupe(valeur(props.Contact) || valeur(props.De) || '', 300), texte: coupe(corps, 6000), quand: quand || null, lien: page.url || null,
-    meta: { notion_id: page.id, ...(type ? { type } : {}), ...(archive ? { clos: true } : {}), modifie: page.last_edited_time } };
+  const meta = { notion_id: page.id, ...(type ? { type } : {}), ...(archive ? { clos: true } : {}), modifie: page.last_edited_time };
+  if (source === 'fiche') meta.dossier = versDossier(page);
+  if (source === 'tache') {
+    const parent = relId(props['Projet parent']);
+    if (parent) meta.parent = parent;
+    if (valeur(props.Date)) meta.date = valeur(props.Date).slice(0, 16);
+    const io = valeur(props['Id Outlook']);
+    if (io) meta.id_outlook = io;
+    if (page.created_time) meta.cree = page.created_time;
+  }
+  if (source === 'relance') Object.assign(meta, { statut: valeur(props.Statut) || null, prochaine: valeur(props['Prochaine relance']) || null, projet: valeur(props.Projet) || null });
+  if (source === 'journal' && valeur(props.Statut)) meta.statut = valeur(props.Statut);
+  return { id: 'notion:' + page.id, source, titre: coupe(titre, 300), personnes: coupe(valeur(props.Contact) || valeur(props.De) || '', 300), texte: coupe(corps, 6000), quand: quand || null, lien: page.url || null, meta };
 }
+// Références d'une fiche (n° client, contrats, téléphones…) : rangées dans le corps de la page Notion
+async function refsDeFiche(id) {
+  const out = [];
+  let cursor, n = 0;
+  do {
+    const r = await withRetry(() => notion(`blocks/${id}/children?page_size=100${cursor ? '&start_cursor=' + cursor : ''}`));
+    for (const b of r.results || []) { const v = b[b.type] || {}; const t = rich(v.rich_text); if (t) out.push(t); }
+    cursor = r.has_more ? r.next_cursor : null;
+  } while (cursor && ++n < 3);
+  return out.join('\n').slice(0, 6000);
+}
+
+// ---------- Liens fiche <-> éléments (calculés à l'écriture) ----------
+let PROFILS = { at: 0, l: null };
+export async function profilsFiches({ frais = false } = {}) {
+  if (!frais && PROFILS.l && Date.now() - PROFILS.at < 30000) return PROFILS.l;
+  const r = await sb('qg_memoire?select=id,titre,refs,meta&source=eq.fiche&limit=2000');
+  PROFILS = { at: Date.now(), l: (r || []).map((f) => profilFiche({ id: f.id.replace(/^notion:/, ''), titre: f.titre, refs: f.refs, dossier: (f.meta || {}).dossier, clos: !!(f.meta || {}).clos })) };
+  return PROFILS.l;
+}
+const A_RELIER = new Set(['mail_recu', 'mail_envoye', 'tache', 'relance', 'journal', 'discussion']);
+// Calcule fiche_id (lien automatique, 80 % et plus) ; renvoie les cas à 50-80 % pour le Coach
+export function relier(lignes, profils) {
+  const doutes = [];
+  for (const l of lignes) {
+    if (!A_RELIER.has(l.source)) continue;
+    if (l.source === 'tache' && l.meta && l.meta.parent) { l.fiche_id = l.meta.parent; l.lien_score = 1; continue; } // lien posé à la main (Projet parent)
+    const fp = l.source === 'relance' && l.meta && l.meta.projet ? ficheDuProjet(l.meta.projet, profils) : null;
+    if (fp) { l.fiche_id = fp.id; l.lien_score = 0.9; continue; }
+    const el = { titre: [l.titre, l.meta && l.meta.projet].filter(Boolean).join(' · '), texte: l.source === 'journal' || l.source === 'discussion' ? String(l.texte || '').slice(0, 800) : l.texte, personnes: l.personnes };
+    const m = meilleureFiche(el, profils);
+    if (m.mode === 'auto') { l.fiche_id = m.fiche_id; l.lien_score = m.score; }
+    else if (m.mode === 'coach') doutes.push({ ligne: l, ...m });
+  }
+  return doutes;
+}
+async function ecrireRelie(lignes, { coach = false } = {}) {
+  const profils = await profilsFiches().catch(() => []);
+  const doutes = profils.length ? relier(lignes, profils) : [];
+  const n = await ecrire(lignes);
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, 'lien:' + d.ligne.id).catch(() => {});
+  return n;
+}
+// Question du Coach (posée au bilan du soir), une seule fois par élément
+export async function questionCoach(titre, resume, cleUnique) {
+  const k = 'coach:' + cleUnique;
+  const deja = await etatLire(k).catch(() => ({}));
+  if (deja.le) return false;
+  await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: coupe(titre, 190) } }] }, 'Résumé': { rich_text: [{ text: { content: coupe(resume, 1900) } }] },
+    Type: { select: { name: 'Coach' } }, Statut: { select: { name: 'À valider' } }, Quand: { date: { start: new Date().toISOString() } } } }));
+  await etatEcrire(k, { le: new Date().toISOString() });
+  return true;
+}
+
+// ---------- Index tenu à jour à CHAQUE écriture Notion faite par Mon QG (appli, Claude, tri) ----------
+// La page renvoyée par Notion après l'écriture suffit : pas de relecture.
+const genreDe = (page) => {
+  const ds = cleanDs(page.parent && (page.parent.data_source_id || page.parent.database_id));
+  if (ds && ds === cleanDs(journalDs())) return 'journal';
+  if (ds && ds === cleanDs(relancesDs())) return 'relance';
+  if (ds && ds === cleanDs(config().dataSource)) return 'liste';
+  return null;
+};
+const cleanDs = (x) => String(x || '').replace(/-/g, '').toLowerCase();
+export async function indexerPage(page) {
+  if (!memoireActive() || !page || page.object !== 'page') return false;
+  const genre = genreDe(page);
+  if (!genre) return false;
+  if (page.in_trash || page.archived) { await effacer(['notion:' + page.id]); return true; }
+  const l = ligneNotion(page, genre);
+  await ecrireRelie([l], { coach: l.source === 'tache' });
+  if (l.source === 'fiche') PROFILS.at = 0;
+  return true;
+}
+surPageEcrite((page) => { if (memoireActive()) waitUntil(indexerPage(page).catch((e) => console.warn('index page', e.message))); });
+
 async function syncNotion(fin, stats) {
   const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds]) => ds);
   let n = 0, suite = false;
@@ -232,7 +329,11 @@ async function syncNotion(fin, stats) {
       }));
       const pages = (d.results || []).filter((p) => p.object === 'page');
       const vivantes = pages.filter((p) => !p.in_trash && !p.archived);
-      n += await ecrire(vivantes.map((p) => ligneNotion(p, genre)));
+      const lignes = vivantes.map((p) => ligneNotion(p, genre));
+      for (const l of lignes.filter((x) => x.source === 'fiche')) l.refs = await refsDeFiche(l.meta.notion_id).catch(() => '');
+      if (lignes.some((x) => x.source === 'fiche')) { await ecrire(lignes.filter((x) => x.source === 'fiche')); PROFILS.at = 0; }
+      n += await ecrireRelie(lignes.filter((x) => x.source !== 'fiche'));
+      n += lignes.filter((x) => x.source === 'fiche').length;
       const jetees = pages.filter((p) => p.in_trash || p.archived).map((p) => 'notion:' + p.id);
       if (jetees.length) await effacer(jetees);
       const der = pages.slice(-1)[0];
@@ -293,7 +394,110 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
     if (Date.now() > fin) { suite = true; break; }
     try { if (await etapes[p](fin, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
   }
+  if (Date.now() < fin + 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
   await etatEcrire('verrou', {});
   if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
+}
+
+// ---------- Lecture rapide (un appel, sans Notion) ----------
+// Sujet complet : fiche + tâches ouvertes + relances + mails reliés + journal + discussions
+export async function sujetComplet({ recherche, id } = {}) {
+  return sb('rpc/qg_sujet', { method: 'POST', body: { q: recherche || null, fid: id || null } });
+}
+// Fiches ouvertes (même forme que dossiersOuverts) pour le sommaire de lire_en_premier
+export async function dossiersRapides() {
+  const r = await sb('qg_memoire?select=meta&source=eq.fiche&meta->>clos=is.null&limit=2000');
+  const l = (r || []).map((x) => (x.meta || {}).dossier).filter((d) => d && d.id && !d.archive);
+  return l.length ? l : null;
+}
+export async function journalRapide(type, depuis, n = 25) {
+  const r = await sb(`qg_memoire?select=titre,texte,quand,meta&source=eq.journal&meta->>type=eq.${encodeURIComponent(type)}&quand=gte.${encodeURIComponent(depuis)}&order=quand.desc&limit=${n}`);
+  return (r || []).map((x) => ({ quand: String(x.quand || '').slice(0, 10), titre: x.titre, resume: (String(x.texte || '').match(/Résumé : ([^\n]*)/) || [])[1] || null }));
+}
+
+// ---------- Mail ENVOYÉ par Franck : rattaché à sa fiche et tâche cochée, dès l'envoi ----------
+const rt = (s) => ({ rich_text: s ? [{ type: 'text', text: { content: String(s).slice(0, 1990) } }] : [] });
+async function noterSurFiche(ficheId, m, sens) {
+  const page = await withRetry(() => notion('pages/' + ficheId));
+  const d = versDossier(page);
+  const quand = sens === 'envoyé' ? m.sentDateTime : m.receivedDateTime;
+  const jour = dayParis(new Date(quand));
+  if (d.dernierFait && d.dernierFait >= jour && (d.fiche.histo || []).some((h) => h.includes(String(m.subject || '').slice(0, 40)))) return false; // déjà noté
+  const qui = sens === 'envoyé' ? (((m.toRecipients || [])[0] || {}).emailAddress || {}) : ((m.from || {}).emailAddress || {});
+  const f = noter(d.fiche, jour, `mail ${sens} ${sens === 'envoyé' ? 'à' : 'de'} ${qui.name || qui.address || 'contact'} : « ${String(m.subject || '').slice(0, 80)} »`);
+  const props = { 'Détail': rt(ecrireFiche(f)), 'Envoyé le': { date: { start: jour } }, 'Nombre de relances': { number: 0 } };
+  if (sens === 'envoyé') props['Reporté au'] = { date: { start: dayParis(new Date(new Date(quand).getTime() + 4 * 86400000)) } };
+  await withRetry(() => notion('pages/' + ficheId, 'PATCH', { properties: props }));
+  return true;
+}
+export async function tachesOuvertes() {
+  const r = await sb('qg_memoire?select=id,titre,texte,quand,meta,fiche_id&source=eq.tache&meta->>clos=is.null&limit=1000');
+  const t = (r || []).map((x) => ({ id: x.id.replace(/^notion:/, ''), titre: x.titre, detail: (String(x.texte || '').match(/Détail : ([^\n]*)/) || [])[1] || '', cree: (x.meta || {}).cree || null, id_outlook: (x.meta || {}).id_outlook || null, fiche_id: x.fiche_id || (x.meta || {}).parent || null }));
+  // conversation du mail de chaque tâche « mail » (lue dans l'index, sans Outlook)
+  const ids = t.filter((x) => x.id_outlook).map((x) => '"mail:' + x.id_outlook.replace(/"/g, '') + '"');
+  if (ids.length) {
+    const ms = await sb('qg_memoire?select=id,meta&id=in.(' + encodeURIComponent(ids.join(',')) + ')').catch(() => []);
+    const conv = Object.fromEntries((ms || []).map((m) => [m.id.slice(5), (m.meta || {}).conv]));
+    for (const x of t) if (x.id_outlook) x.conv = conv[x.id_outlook] || null;
+  }
+  return t;
+}
+export async function apresEnvoi(messageId, { at: atDonne } = {}) {
+  if (!memoireActive()) return { ok: false, erreur: 'mémoire pas branchée' };
+  const at = atDonne || await jetonServeur();
+  if (!at) return { ok: false, erreur: 'Outlook' };
+  const m = await graph(at, `/me/messages/${encodeURIComponent(messageId)}?$select=${CHAMPS_MAIL}`, { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' });
+  if (m.isDraft) return { ok: true, brouillon: true };
+  const dossiers = (await etatLire('mails').catch(() => ({}))).dossiers || {};
+  const l = ligneMail(m, dossiers);
+  l.source = 'mail_envoye';
+  const profils = await profilsFiches({ frais: true });
+  const lien = meilleureFiche({ titre: l.titre, texte: l.texte, personnes: l.personnes }, profils);
+  if (lien.mode === 'auto') { l.fiche_id = lien.fiche_id; l.lien_score = lien.score; }
+  await ecrire([l]);
+  const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [] };
+  if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
+  else if (lien.mode === 'coach') { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, 'lien:' + l.id).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
+  // tâches réglées par ce mail
+  const envoi = { ...m, texte: (m.body && m.body.content) || m.bodyPreview || '' };
+  const notes = (await tachesOuvertes()).map((t) => ({ t, ...tacheRegleeParEnvoi(t, envoi) })).filter((x) => x.score >= SEUIL_COACH).sort((a, b) => b.score - a.score);
+  const sures = notes.filter((x) => x.score >= SEUIL_AUTO);
+  if (sures.length <= 3) { // garde-fou : plus de 3 d'un coup = règle qui s'emballe, rien coché
+    const { modifierItem } = await import('./_cascade.js');
+    for (const x of sures) {
+      await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) });
+      out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
+    }
+  }
+  for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 2)) {
+    if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
+  }
+  if (out.taches_cochees.length) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
+    Titre: { title: [{ text: { content: coupe(`Tâche cochée seule : mail envoyé à ${((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact'}`, 190) } }] },
+    'Résumé': { rich_text: [{ text: { content: coupe(out.taches_cochees.map((t) => `• ${t.titre} (${Math.round(t.score * 100)} %, ${t.pourquoi})`).join('\n') + `\nMail « ${m.subject || ''} »` + (out.fiche ? ` rattaché à « ${out.fiche.titre} ».` : '.'), 1900) } }] },
+    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } } } })).catch((e) => console.warn('journal envoi', e.message));
+  return out;
+}
+// Mail REÇU : copié et rattaché à sa fiche tout de suite (l'historique de la fiche reste noté par le tri, en direct lui aussi)
+export async function apresReception(messageId, { at: atDonne } = {}) {
+  if (!memoireActive()) return { ok: false };
+  const at = atDonne || await jetonServeur();
+  if (!at) return { ok: false };
+  const m = await graph(at, `/me/messages/${encodeURIComponent(messageId)}?$select=${CHAMPS_MAIL}`, { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' });
+  const dossiers = (await etatLire('mails').catch(() => ({}))).dossiers || {};
+  const l = ligneMail(m, dossiers);
+  await ecrireRelie([l], { coach: l.source === 'mail_recu' });
+  return { ok: true, fiche: l.fiche_id || null };
+}
+// Éléments récents encore sans fiche (une fiche vient d'être créée ou complétée) : on retente le lien
+export async function relierRecents({ jours = 45, max = 400 } = {}) {
+  const depuis = new Date(Date.now() - jours * 86400000).toISOString();
+  const r = await sb(`qg_memoire?select=id,source,titre,texte,personnes,meta&fiche_id=is.null&source=in.(mail_recu,mail_envoye,tache,relance,journal,discussion)&quand=gte.${encodeURIComponent(depuis)}&order=quand.desc&limit=${max}`);
+  const lignes = r || [];
+  const profils = await profilsFiches({ frais: true });
+  relier(lignes, profils);
+  const relies = lignes.filter((l) => l.fiche_id).map((l) => ({ id: l.id, source: l.source, fiche_id: l.fiche_id, lien_score: l.lien_score }));
+  for (let i = 0; i < relies.length; i += 200) await sb('qg_memoire?on_conflict=id&columns=id,source,fiche_id,lien_score', { method: 'POST', body: relies.slice(i, i + 200), prefer: 'resolution=merge-duplicates,return=minimal' });
+  return relies.length;
 }

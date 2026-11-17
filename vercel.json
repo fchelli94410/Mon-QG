@@ -68,6 +68,10 @@
       "destination": "/api/home?op=tri"
     },
     {
+      "source": "/api/notif-envoyes",
+      "destination": "/api/home?op=notif-envoyes"
+    },
+    {
       "source": "/api/notif",
       "destination": "/api/home?op=notif"
     },

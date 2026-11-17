@@ -134,8 +134,12 @@ export async function notion(path, method = 'GET', body) {
     err.code = data.code;
     throw err;
   }
+  // 17/11 : chaque page écrite par Mon QG part tout de suite dans l'index (mémoire), sans relecture ni attente
+  if (method !== 'GET' && data && data.object === 'page') for (const fn of ECOUTEURS) { try { fn(data); } catch { /* jamais bloquant */ } }
   return data;
 }
+const ECOUTEURS = [];
+export function surPageEcrite(fn) { ECOUTEURS.push(fn); }
 
 export function notionErrorMessage(e) {
   if (e.status === 401) return 'La clé Notion (NOTION_TOKEN) est refusée. Vérifie-la sur Vercel.';

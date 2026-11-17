@@ -14,31 +14,37 @@ const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_te
 // ---------- Abonnement Outlook (créé ou renouvelé à chaque tri ; dure 3 jours, renouvelé avant) ----------
 export const clientState = () => crypto.createHash('sha256').update('mon-qg-notif-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '')).digest('hex').slice(0, 64);
 const NOTIF_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif';
+// 17/11 : 2e abonnement sur les mails ENVOYÉS (un mail envoyé à un contact est rattaché à sa fiche et coche sa tâche dès l'envoi)
+const NOTIF_ENV_URL = () => (process.env.MONQG_URL || 'https://mon-qg.vercel.app') + '/api/notif-envoyes';
 
-export async function garderAbonnement(at, etat) {
+async function unAbonnement(at, etat, { url, resource, kId, kFin }) {
   const dans = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' };
-  // un seul abonnement : on supprime les doublons (sinon Outlook prévient plusieurs fois pour le même mail)
+  // un seul abonnement par adresse : on supprime les doublons (sinon Outlook prévient plusieurs fois pour le même mail)
   try {
     const l = await (await fetch(`${G}/subscriptions`, { headers: h })).json();
-    const miens = (l.value || []).filter((x) => x.notificationUrl === NOTIF_URL())
-      .sort((x, y) => (x.id === etat.subId ? -1 : y.id === etat.subId ? 1 : String(y.expirationDateTime).localeCompare(String(x.expirationDateTime))));
-    if (miens.length) { etat.subId = miens[0].id; etat.subFin = miens[0].expirationDateTime; }
+    const miens = (l.value || []).filter((x) => x.notificationUrl === url)
+      .sort((x, y) => (x.id === etat[kId] ? -1 : y.id === etat[kId] ? 1 : String(y.expirationDateTime).localeCompare(String(x.expirationDateTime))));
+    if (miens.length) { etat[kId] = miens[0].id; etat[kFin] = miens[0].expirationDateTime; }
     for (const x of miens.slice(1)) await fetch(`${G}/subscriptions/${x.id}`, { method: 'DELETE', headers: h });
   } catch (e) { console.warn('abonnements', e.message); }
-  if (etat.subId && etat.subFin && new Date(etat.subFin).getTime() - Date.now() > 24 * 3600 * 1000) return 'ok';
-  if (etat.subId) {
-    const r = await fetch(`${G}/subscriptions/${etat.subId}`, { method: 'PATCH', headers: h, body: JSON.stringify({ expirationDateTime: dans(70) }) });
-    if (r.ok) { etat.subFin = (await r.json()).expirationDateTime; return 'renouvelé'; }
+  if (etat[kId] && etat[kFin] && new Date(etat[kFin]).getTime() - Date.now() > 24 * 3600 * 1000) return 'ok';
+  if (etat[kId]) {
+    const r = await fetch(`${G}/subscriptions/${etat[kId]}`, { method: 'PATCH', headers: h, body: JSON.stringify({ expirationDateTime: dans(70) }) });
+    if (r.ok) { etat[kFin] = (await r.json()).expirationDateTime; return 'renouvelé'; }
   }
   const r = await fetch(`${G}/subscriptions`, { method: 'POST', headers: h, body: JSON.stringify({
-    changeType: 'created', notificationUrl: NOTIF_URL(), resource: "me/mailFolders('inbox')/messages",
-    expirationDateTime: dans(70), clientState: clientState()
+    changeType: 'created', notificationUrl: url, resource, expirationDateTime: dans(70), clientState: clientState()
   }) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { console.warn('abonnement outlook', r.status, d.error && d.error.message); return 'raté ' + r.status; }
-  etat.subId = d.id; etat.subFin = d.expirationDateTime;
+  if (!r.ok) { console.warn('abonnement outlook', resource, r.status, d.error && d.error.message); return 'raté ' + r.status; }
+  etat[kId] = d.id; etat[kFin] = d.expirationDateTime;
   return 'créé';
+}
+export async function garderAbonnement(at, etat) {
+  const recus = await unAbonnement(at, etat, { url: NOTIF_URL(), resource: "me/mailFolders('inbox')/messages", kId: 'subId', kFin: 'subFin' });
+  const envoyes = await unAbonnement(at, etat, { url: NOTIF_ENV_URL(), resource: "me/mailFolders('sentitems')/messages", kId: 'subEnvId', kFin: 'subEnvFin' }).catch((e) => 'raté ' + e.message);
+  return envoyes === 'ok' || envoyes === 'renouvelé' || envoyes === 'créé' ? recus : recus + ' (envoyés : ' + envoyes + ')';
 }
 
 // ---------- Réveiller Claude sur GitHub ----------

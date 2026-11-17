@@ -4,6 +4,7 @@
 // PATCH /api/journal?id=...  { envoyer: true, texte }  -> bouton « Envoyer » appuyé par Franck dans l'appli (jeton Outlook de son appareil)
 // (ex. un mail passé à « Traité », une tâche automatique « Masquée » depuis l'écran d'accueil). Uniquement les lignes de ce tableau ; rien n'est supprimé.
 import { guard, send, readBody, notion, notionErrorMessage, withRetry, DEFAULT_JOURNAL } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from './_direct.js';
 import { readMsCookies, getSendToken, createDraft } from './_ms.js';
 import { jetonServeur, drapeauTermine } from './_tri.js';

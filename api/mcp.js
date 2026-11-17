@@ -14,7 +14,7 @@ import { jetonServeur, drapeauTermine, lignesDesMails } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
-import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete } from './_souvenirs.js';
+import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
 
 const TZ = 'Europe/Paris';
@@ -246,11 +246,15 @@ export const TOOLS = [
       const line = (r) => { const p = r.properties || {}; return { quand: (p.Quand && p.Quand.date && p.Quand.date.start || '').slice(0, 10), titre: txt(p.Titre), resume: txt(p['Résumé']) || null }; };
       // 11/11 : le sommaire des sujets remplace les 60 dernières décisions (presque toutes des réglages de l'appli, déjà codés).
       // Toutes les décisions restent dans le Journal (mon_journal) ; celles des 3 derniers jours sont renvoyées ici.
+      // 17/11 : tout vient de l'index (une demi-seconde) ; Notion seulement si l'index ne répond pas
+      const vite = memoireActive();
+      const notionDec = () => q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).then((d) => (d.results || []).map(line)).catch(() => []);
+      const notionAct = () => q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25).then((d) => (d.results || []).map(line));
       const [dec, act, dos, disc] = await Promise.all([
-        q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).catch(() => ({ results: [] })),
-        q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25),
-        dossiersOuverts().catch(() => null),
-        memoireActive() ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
+        vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
+        vite ? journalRapide('Activité', since, 25).then((l) => (l.length ? l : notionAct())).catch(notionAct) : notionAct(),
+        (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
+        vite ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
       ]);
       // 17/11 : chaque début de discussion rafraîchit la mémoire en arrière-plan (mails, Notion, OneDrive) sans ralentir la réponse
       if (memoireActive()) waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {}));
@@ -261,8 +265,8 @@ export const TOOLS = [
         version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' = version en ligne, la plus récente (les numéros ne suivent pas l’ordre des dates)',
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
-        decisions_recentes: (dec.results || []).map(line),
-        activite_recente: (act.results || []).map(line),
+        decisions_recentes: dec,
+        activite_recente: act,
         consigne: "Applique ces règles à toute la discussion. La décision la plus récente l'emporte sur une plus ancienne. Tu connais tous les sujets par ce sommaire : réponds d'abord avec lui, ouvre mon_dossier pour le détail. Sujet marqué ⚠ : complète sa fiche avec maj_dossier dès qu'on en parle."
       };
     }
@@ -714,10 +718,23 @@ export const TOOLS = [
   {
     name: 'mon_dossier',
     title: 'Un sujet en détail',
-    description: "Fiche complète d'un sujet de Franck (carte Dossier) : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre du sujet.' } } },
+    description: "UN SEUL APPEL suffit pour « où en est X ? » : fiche complète d'un sujet de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, nom ou adresse du contact, projet ou référence (ex. « Cleerz », « Suffren », « 5037839052 »).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
+      // 17/11 : réponse en un appel depuis l'index (fiche + tâches + relances + mails reliés + journal), mis à jour à chaque changement
+      if (memoireActive() && (a.id || a.recherche)) {
+        const r = await sujetComplet({ recherche: a.recherche, id: a.id }).catch((e) => { console.warn('sujet index', e.message); return null; });
+        if (r && r.trouve) {
+          const d = r.fiche.dossier || {};
+          return { source: 'index (à jour à chaque changement)', id: r.fiche.id, titre: r.fiche.titre, domaine: d.domaine || null, etat: d.etat || null, ...(d.fiche || {}),
+            references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
+            question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
+            taches_ouvertes: r.taches_ouvertes, relances: r.relances, mails_relies: r.mails, journal: r.journal, discussions: r.discussions,
+            ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_sujets_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
+            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails." };
+        }
+      }
       const tous = await dossiersOuverts();
       let d = trouverDossier(tous, a);
       // 12/11 : un sujet clos reste consultable (fiche archivée, jamais supprimée)

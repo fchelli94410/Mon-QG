@@ -1,6 +1,7 @@
 // POST /api/batch  { updates: [{ id, patch }] }  -> plusieurs modifications d'un coup (nouvel ordre d'une liste)
 // Mêmes règles que /api/item : uniquement la base du QG, jamais de suppression.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { modifierItem } from './_cascade.js';
 
 const MAX = 60;

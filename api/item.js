@@ -1,6 +1,7 @@
 // PATCH /api/item?id=...  -> modifie une fiche existante (titre, type, date, domaine, terminé, état, projet, ordre)
 // Aucune suppression possible : « terminer » ou « archiver » coche simplement la case Archivé.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { modifierItem } from './_cascade.js';
 import { waitUntil } from '@vercel/functions';
 import { jetonServeur } from './_tri.js';

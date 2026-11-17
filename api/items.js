@@ -2,6 +2,7 @@
 // POST /api/items  -> crée une nouvelle fiche
 import crypto from 'node:crypto';
 import { config, guard, send, readBody, notion, notionErrorMessage, toItem, toProperties, DEFAULT_JOURNAL } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { relancesDs } from './_relances.js';
 import { rangerTaches } from './_ranger.js';
 import { garderConnexion } from './_tri.js';

@@ -1,6 +1,7 @@
 // POST /api/event { title, start, end, invites } (connexion Outlook lue dans les cookies de l'appareil)
 // -> crée le rendez-vous directement dans l'agenda Outlook de Franck (rien dans Notion).
 import { guard, send, readBody } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { getMsToken, createMsEvent, readMsCookies, saveMsCookies, clearMsCookies } from './_ms.js';
 
 export default async function handler(req, res) {

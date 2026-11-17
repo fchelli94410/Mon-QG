@@ -4,6 +4,7 @@
 // action « retour »  : « Annuler » — remet les valeurs d'avant (statut, dates, compteur) envoyées par l'écran.
 // Uniquement les fiches de cette base ; rien n'est supprimé.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
+import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
 import { getRelance, creerRelance, reponseRecue } from './_relances.js';
 import { changerRelance } from './_cascade.js';
 import { jetonServeur } from './_tri.js';
