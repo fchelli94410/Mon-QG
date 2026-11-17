@@ -86,6 +86,7 @@ async function api(path, opts = {}) {
   try { data = await r.json(); } catch { /* rien */ }
   if (r.status === 401) { S.login = true; rendu(); throw new Error('login'); }
   if (!r.ok) throw new Error(data.message || 'Erreur ' + r.status);
+  if (opts.method && opts.method !== 'GET') apresEcriture(path);
   return data;
 }
 
@@ -232,9 +233,8 @@ async function modifier(id, corps, msgOk, { dominos = true } = {}) {
     appliquerEffets(etatEcran(), eff);
     for (const e of [...locaux, ...eff]) { const k = e.k === 'item' ? 'i' : 'r'; if (!locaux.includes(e)) JV.noter(k, e.id, e.set); JV.confirmer(k, e.id); }
     JV.confirmer('i', id);
-    const autres = eff.filter((e) => !locaux.some((l) => l.id === e.id));
     if (msgOk || eff.length) toast((msgOk || 'Enregistré.') + (eff.length ? ' ' + resumeEffets(eff) : ''));
-    if (autres.length) charger(); // le serveur a vu plus de dominos que l'écran : on recharge pour tout montrer
+    // 17/11 : le rechargement complet après l'écriture est fait par apresEcriture (dans api), pour toutes les actions
     diffuser();
   } catch (e) {
     JV.retirer('i', id, Object.keys(corps));
@@ -2781,9 +2781,63 @@ async function nouvelleVersion() {
   location.reload();
   return true;
 }
-window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-// 04/11 : appli restée ouverte sur l'accueil -> nouvelles données toutes les 2 minutes (nouveaux mails, coach à jour), sans toucher aux autres écrans
-setInterval(() => { if (document.visibilityState === 'visible' && S.ecran === 'placard' && !document.body.classList.contains('parle')) charger(); }, 120000);
+/* ---------- rafraîchissement automatique (17/11) ----------
+   Avant : une tâche déplacée (par Claude, Notion ou un autre appareil) restait affichée avec son ancienne date
+   jusqu'à un rechargement à la main. Maintenant les données se rechargent toutes seules :
+   1. au retour dans l'appli (onglet ou appli remis au premier plan : visibilitychange, focus, pageshow) ;
+   2. juste après chaque écriture réussie (tâche, fiche, relance, journal, mail) ;
+   3. toutes les 30 s tant que l'écran est visible (sauf pendant une saisie ou une dictée).
+   Les changements tout juste faits restent affichés grâce au journal « en vol » (etat.js), même si Notion est en retard. */
+const RAF = { vol: false, encore: false, retour: 0, t: null };
+const RAFRAICHIR_MS = 30000;
+const SANS_RECHARGE = /[?&]op=(proposer|correction|erreur)\b/; // demandes qui ne changent aucune donnée
+// Un seul rechargement complet à la fois ; s'il en faut un autre pendant ce temps, il part juste après (données fraîches)
+function rafraichir() {
+  if (S.login) return;
+  if (RAF.vol) { RAF.encore = true; return; }
+  RAF.vol = true;
+  Promise.resolve().then(() => charger()).catch(() => {}).finally(() => {
+    RAF.vol = false;
+    if (RAF.encore) { RAF.encore = false; rafraichir(); }
+  });
+}
+// 2. après une écriture : on regroupe les écritures rapprochées (ex. ordre de plusieurs dossiers) en un seul rechargement
+function apresEcriture(path) {
+  if (SORTIE || SANS_RECHARGE.test(String(path || ''))) return;
+  clearTimeout(RAF.t);
+  RAF.t = setTimeout(rafraichir, 250);
+}
+// Un geste (glisser une carte, déplacer un dossier) coupé par la sortie de l'appli ne doit jamais bloquer l'écran :
+// rendu() ne redessine rien tant qu'un geste est « en cours », et le pouls ne tourne pas.
+function libererGestes() {
+  clearTimeout(DL.t);
+  if (DL.el) { try { DL.el.classList.remove('dl-prise'); DL.el.style.transform = ''; } catch { /* rien */ } DL.el = null; }
+  if (P.drag || P.el) { try { if (P.el) { P.el.style.transition = ''; P.el.style.transform = ''; } } catch { /* rien */ } }
+  P.drag = false; P.el = null; P.dx = 0; P.touche = false; P.sens = ''; P.ligne = false;
+}
+// 1. retour dans l'appli : un seul rechargement même si visibilitychange, focus et pageshow arrivent ensemble
+function auRetour() {
+  if (document.visibilityState === 'hidden') return false;
+  if (Date.now() - RAF.retour < 1500) return false;
+  RAF.retour = Date.now();
+  rafraichir();
+  return true;
+}
+const enSaisie = () => {
+  const a = document.activeElement;
+  return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') || a.isContentEditable));
+};
+// 3. toutes les 30 s, écran visible, sauf pendant un geste, une saisie, une dictée ou l'animation du matin
+function ticRafraichir() {
+  if (document.visibilityState !== 'visible' || S.login || P.drag || DL.el || enSaisie()) return false;
+  if (document.body.classList.contains('parle') || ['brief', 'dicter', 'ecrire', 'repondre', 'ajout', 'propose'].includes(S.ecran)) return false;
+  rafraichir();
+  return true;
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); else auRetour(); });
+window.addEventListener('focus', () => auRetour());
+window.addEventListener('blur', libererGestes);
+setInterval(ticRafraichir, RAFRAICHIR_MS);
 // 10/11 : « pouls » toutes les 10 s (appli visible) : si une base a bougé (Claude, robots, autre appareil), on recharge
 // seulement ce qui a changé. Gratuit : 3 petites lectures Notion, pas de lecture Outlook.
 const POULS = { l: null, r: null, j: null, enCours: false };
@@ -2812,13 +2866,18 @@ function toutEnregistrer() {
     const b = document.getElementById('bd-date'); if (b && b._sans && !b._touchee) { clearTimeout(b._t); b._sans(); }
   } finally { SORTIE = false; }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') toutEnregistrer(); });
-window.addEventListener('pagehide', toutEnregistrer);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { K.txt = ''; animerCoach(); if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion(); charger(); (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(() => charger(), ms)); } });
-setInterval(() => { if (document.visibilityState === 'visible' && ['placard', 'mails'].includes(S.ecran) && mailsAR().length) charger(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { toutEnregistrer(); libererGestes(); } });
+window.addEventListener('pagehide', () => { toutEnregistrer(); libererGestes(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  K.txt = ''; animerCoach(); if (focusCle() && ['placard', 'carte'].includes(S.ecran)) S.ecran = 'carte'; nouvelleVersion();
+  RAF.retour = 0; auRetour(); // le retour par l'onglet recharge toujours (focus/pageshow juste après ne rechargent pas en double)
+  (reCharge || []).forEach(clearTimeout); reCharge = [5000, 15000, 30000].map((ms) => setTimeout(rafraichir, ms));
+});
 fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
 setInterval(() => { if (['placard', 'carte', 'vide'].includes(S.ecran) && !P.drag) { proposerTriAuto(); rendu(); } }, 60000);
 rendu();
+RAF.retour = Date.now(); // le pageshow du démarrage ne relance pas un 2e chargement
 charger();
 
 // appli disponible même avec un réseau faible (réseau d'abord, cache en secours)
@@ -2843,4 +2902,4 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // Accès réservé aux tests automatiques (tests/ecran.test.js) : rien ne change pour Franck
-if (globalThis.__QG_TEST__) globalThis.__QG__ = { S, JV, P, retires, placard, priorites, photo, VUES, dossiersV2, attentesV2, sansSuite, sansDate, modifier, agirRelance, cocher, partir, charger, cartesMaintenant, file, toutEnregistrer, recu, pouls, POULS, mailFini, mailVu, mailDrapeau, aLire, ecranPlacard, ecranPhoto, auj, annuler, jaugeDetail, enregistrer, trier, decideIdee, aHeureFixe, cartesPrep, habitudesDuJour, ajouter };
+if (globalThis.__QG_TEST__) globalThis.__QG__ = { S, JV, P, retires, placard, priorites, photo, VUES, dossiersV2, attentesV2, sansSuite, sansDate, modifier, agirRelance, cocher, partir, charger, cartesMaintenant, file, toutEnregistrer, recu, pouls, POULS, RAF, RAFRAICHIR_MS, rafraichir, apresEcriture, auRetour, ticRafraichir, libererGestes, DL, mailFini, mailVu, mailDrapeau, aLire, ecranPlacard, ecranPhoto, auj, annuler, jaugeDetail, enregistrer, trier, decideIdee, aHeureFixe, cartesPrep, habitudesDuJour, ajouter };

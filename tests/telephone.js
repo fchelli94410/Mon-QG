@@ -21,17 +21,27 @@ globalThis.document = {
   addEventListener: (t, f) => { (ecouteurs[t] = ecouteurs[t] || []).push(f); }, body: el(), visibilityState: 'visible'
 };
 globalThis.window = globalThis;
-globalThis.addEventListener = () => {};
+const ecouteursFenetre = {}; // focus, pageshow, blur… : enregistrés, déclenchés seulement par les tests (revenir)
+globalThis.addEventListener = (t, f) => { (ecouteursFenetre[t] = ecouteursFenetre[t] || []).push(f); };
 globalThis.matchMedia = () => ({ matches: false });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'node', platform: 'node', maxTouchPoints: 0, onLine: true }, configurable: true });
 globalThis.location = { search: '', pathname: '/', protocol: 'http:', href: 'http://localhost/', reload() {} };
 globalThis.history = { replaceState() {} };
 globalThis.caches = { keys: async () => [], delete: async () => true };
 globalThis.BroadcastChannel = class { postMessage() {} };
-globalThis.setInterval = () => 0; // pas de minuterie qui tourne toute seule pendant les tests
+export const minuteries = []; // minuteries de l'écran : notées, jamais lancées toutes seules (un test peut en déclencher une)
+globalThis.setInterval = (f, ms) => { minuteries.push({ f, ms }); return 0; }; // pas de minuterie qui tourne toute seule pendant les tests
 const vraiTimeout = setTimeout;
 globalThis.setTimeout = (f, ms, ...a) => { const t = vraiTimeout(f, ms, ...a); if (t && t.unref) t.unref(); return t; };
 export const cacher = () => { document.visibilityState = 'hidden'; (ecouteurs.visibilitychange || []).forEach((f) => f()); document.visibilityState = 'visible'; };
+// Franck revient dans l'appli : 'visibilitychange' (onglet / appli remis au premier plan), 'focus' (fenêtre) ou 'pageshow'
+// (focus seul = fenêtre d'ordinateur restée visible derrière Claude : la page est visible, aucun visibilitychange)
+export const revenir = (comment) => {
+  document.visibilityState = 'visible';
+  if (comment === 'visibilitychange') { (ecouteurs.visibilitychange || []).forEach((f) => f()); return; }
+  (ecouteursFenetre[comment] || []).forEach((f) => f(comment === 'pageshow' ? { persisted: false } : {}));
+};
+export const quitter = () => { document.visibilityState = 'hidden'; (ecouteurs.visibilitychange || []).forEach((f) => f()); };
 
 // ---------- serveur ----------
 let M = creerMonde();
