@@ -200,6 +200,43 @@ async function syncMails(fin, stats) {
   let url = `/me/messages?$filter=${filtre}&$orderby=lastModifiedDateTime asc&$top=50&$select=${CHAMPS_MAIL}${avecPJ}`;
   const hdr = { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' };
   let curseur = depuis, n = 0, suite = false, sansPJ = !!e.sansPJ;
+  // 18/11 (raté syndic Montévrain : mails du 07 au 12/11 absents de la mémoire) : le passage historique part de 2000
+  // et n'en était qu'à 2022. D'abord les mails RÉCENTS : les nouveautés depuis le dernier passage, puis la descente
+  // du plus récent au plus ancien sur 2 ans, jusqu'à rejoindre le passage historique.
+  const champs = CHAMPS_MAIL + (sansPJ ? '' : avecPJ);
+  const r = await etatLire('mails_recents').catch(() => ({}));
+  const rec = { haut: r.haut || null, bas: r.bas || null, fini: !!r.fini };
+  const limite = new Date(Date.now() - 730 * 86400000).toISOString();
+  const debut = new Date().toISOString();
+  const lot = async (u) => {
+    const d = await graph(at, u, hdr);
+    const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
+    n += await ecrireRelie(msgs.map((m) => ligneMail(m, dossiers)));
+    return d;
+  };
+  if (rec.haut) {
+    let u = `/me/messages?$filter=${encodeURIComponent(`lastModifiedDateTime ge ${rec.haut}`)}&$orderby=lastModifiedDateTime asc&$top=50&$select=${champs}`;
+    while (u && Date.now() < fin) {
+      const d = await lot(u);
+      const der = (d.value || []).slice(-1)[0];
+      if (der && der.lastModifiedDateTime) rec.haut = der.lastModifiedDateTime;
+      u = d['@odata.nextLink'] || null;
+      await etatEcrire('mails_recents', rec);
+    }
+  } else rec.haut = debut;
+  if (!rec.fini) {
+    let u = `/me/messages?$filter=${encodeURIComponent(`lastModifiedDateTime lt ${rec.bas || debut}`)}&$orderby=lastModifiedDateTime desc&$top=50&$select=${champs}`;
+    while (u && Date.now() < fin) {
+      const d = await lot(u);
+      const der = (d.value || []).slice(-1)[0];
+      if (der && der.lastModifiedDateTime) rec.bas = der.lastModifiedDateTime;
+      u = d['@odata.nextLink'] || null;
+      if (!u || (rec.bas && (rec.bas < limite || rec.bas <= depuis))) { rec.fini = true; u = null; }
+      await etatEcrire('mails_recents', rec);
+    }
+    if (!rec.fini) { stats.mails = n; return true; }
+  }
+  await etatEcrire('mails_recents', rec);
   while (url) {
     if (Date.now() > fin) { suite = true; break; }
     let d;
