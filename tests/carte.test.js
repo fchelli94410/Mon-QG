@@ -68,3 +68,7 @@ test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le
   assert.deepEqual(dossiersDeLaCarte(c, ['bilans holdings 2025']).dossiers, ['02 - Activités Professionnelles']);
   assert.deepEqual(dossiersDeLaCarte(CARTE, ['bilans holdings 2025']).dossiers, [], 'sans la ligne, rien : c’était le trou du 17/11');
 });
+
+test('le rappel montré avant chaque réponse porte la règle des 2 phrases (absente jusqu’au 17/11)', () => {
+  assert.match(RAPPEL, /^Rappel des règles de Franck : AVANT D'ÉCRIRE TA RÉPONSE, 2 phrases courtes MAXIMUM/);
+});
