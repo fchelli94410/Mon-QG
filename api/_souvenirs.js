@@ -21,7 +21,9 @@ export const memoireActive = () => !!(base() && cle());
 
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
-const coupe = (s, n) => { s = plat(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+// 18/11 : un emoji coupé en deux (moitié seule) faisait refuser tout le paquet par la base : la synchro des mails reçus était bloquée.
+export const sansMoitie = (s) => String(s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const coupe = (s, n) => { s = plat(s); return sansMoitie(s.length > n ? s.slice(0, n - 1) + '…' : s); };
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------
@@ -30,7 +32,7 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   const r = await fetch(base() + '/rest/v1/' + path, {
     method,
     headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    ...(body !== undefined ? { body: JSON.stringify(body, (k, v) => (typeof v === 'string' ? sansMoitie(v) : v)) } : {})
   });
   if (!r.ok) throw new Error('mémoire ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const t = await r.text();
@@ -91,12 +93,31 @@ export async function elementComplet(id) {
   const r = await sb('qg_memoire?select=id,source,titre,personnes,texte,quand,lien,meta&id=eq.' + encodeURIComponent(id));
   return (r && r[0]) || null;
 }
-export async function etatMemoire() {
-  const [e, n] = await Promise.all([
+// 18/11 (« 40 secondes pour un oui/non ») : l'état complet de la mémoire en un appel, donné dès lire_en_premier :
+// combien de chaque chose, heure de la dernière mise à jour, ce qui est en panne.
+export async function etatMemoire({ detail = false } = {}) {
+  const [e, n, compte] = await Promise.all([
     etatLire('synchro').catch(() => ({})),
-    fetch(base() + '/rest/v1/qg_memoire?select=id&limit=1', { headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), Prefer: 'count=estimated' } }).then((r) => Number(String(r.headers.get('content-range') || '').split('/')[1]) || null).catch(() => null)
+    fetch(base() + '/rest/v1/qg_memoire?select=id&limit=1', { headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), Prefer: 'count=estimated' } }).then((r) => Number(String(r.headers.get('content-range') || '').split('/')[1]) || null).catch(() => null),
+    detail ? sb('rpc/qg_compte', { method: 'POST', body: {} }).catch(() => null) : null
   ]);
+  if (detail) return resumeEtat(e, compte, n);
   return { elements: n, derniere_synchro: e._maj || null, ...(e.retard ? { rattrapage_en_cours: true } : {}) };
+}
+const NOMS = { document: 'fichiers OneDrive (nom + dossier, pas le contenu)', mail_recu: 'mails reçus', mail_envoye: 'mails envoyés', mail_pub: 'pubs', fiche: 'fiches', tache: 'tâches', journal: 'lignes du journal', relance: 'relances', discussion: 'discussions Claude' };
+export function resumeEtat(e = {}, compte, n) {
+  const contenu = {};
+  for (const [k, v] of Object.entries(compte || {})) contenu[NOMS[k] || k] = v;
+  const pannes = Object.entries(e).filter(([k]) => k.endsWith('_erreur')).map(([k, v]) => `${k.replace('_erreur', '')} : ${String(v).slice(0, 120)}`);
+  return {
+    total: n || Object.values(compte || {}).reduce((a, b) => a + b, 0) || null,
+    contenu: compte ? contenu : 'compte indisponible',
+    derniere_mise_a_jour: e._maj || null,
+    ...(e.retard ? { rattrapage_en_cours: true } : {}),
+    pannes: pannes.length ? pannes : 'aucune',
+    ou_vit_chaque_sujet: 'CARTE.md (OneDrive 00 - Claude)',
+    texte_des_fichiers: "lu seulement par l'index du PC (OCR, chaque nuit) ; pas visible depuis Mon QG"
+  };
 }
 
 // ---------- Discussions avec Claude (un dossier par discussion) ----------

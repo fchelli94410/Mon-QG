@@ -132,3 +132,21 @@ test('mémoire sans mots : liste les plus récents (discussions du jour) au lieu
     if (avant.cle === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = avant.cle;
   }
 });
+
+// 18/11 : un emoji coupé en deux bloquait la synchro des mails ; l'état de la mémoire tient en un appel
+import { sansMoitie, resumeEtat } from '../api/_souvenirs.js';
+test('emoji coupé en deux : la moitié seule est retirée, les emojis entiers restent', () => {
+  assert.equal(sansMoitie('ok \uD83D'), 'ok ');
+  assert.equal(sansMoitie('\uDE00 fin'), ' fin');
+  assert.equal(sansMoitie('salut 😀'), 'salut 😀');
+  assert.doesNotThrow(() => JSON.parse(JSON.stringify(sansMoitie('x\uD83D'))));
+});
+test('état de la mémoire : comptes lisibles, heure, pannes', () => {
+  const r = resumeEtat({ _maj: '2026-11-17T23:18:00Z', mails_erreur: 'mémoire 400', documents: 1 }, { document: 10, mail_recu: 2 }, 12);
+  assert.equal(r.total, 12);
+  assert.equal(r.contenu['mails reçus'], 2);
+  assert.match(Object.keys(r.contenu).join(), /OneDrive/);
+  assert.equal(r.derniere_mise_a_jour, '2026-11-17T23:18:00Z');
+  assert.deepEqual(r.pannes, ['mails : mémoire 400']);
+  assert.equal(resumeEtat({}, null, null).pannes, 'aucune');
+});

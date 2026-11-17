@@ -271,17 +271,18 @@ export const TOOLS = [
       // avec Claude. Claude voit maintenant les questions ouvertes (avec id) et les ferme dans noter_journal (regle_coach).
       const coachP = q({ and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }] }, 30)
         .then((d) => (d.results || []).map((r) => ({ id: r.id, ...line(r) }))).catch(() => null);
-      const [dec, act, dos, disc] = await Promise.all([
+      const [dec, act, dos, disc, etat] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
         vite ? journalRapide('Activité', since, 25).then((l) => (l.length ? l : notionAct())).catch(notionAct) : notionAct(),
         (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
-        vite ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
+        vite ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null),
+        vite ? etatMemoire({ detail: true }).catch(() => null) : Promise.resolve(null)
       ]);
       // 17/11 : chaque début de discussion rafraîchit la mémoire en arrière-plan (mails, Notion, OneDrive) sans ralentir la réponse
       if (memoireActive()) waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {}));
       return {
         memoire: memoireActive()
-          ? { discussions_recentes: disc || [], consigne: "Tu as une mémoire totale : outil memoire (tous les mails reçus/envoyés, fiches, journal, tâches, OneDrive, discussions passées) AVANT toute réponse sur un fait passé ; outil retenir à chaque réponse utile (premier appel = discussion_id à réutiliser)." }
+          ? { etat: etat || 'indisponible', discussions_recentes: disc || [], consigne: "Tu as une mémoire totale : outil memoire (tous les mails reçus/envoyés, fiches, journal, tâches, OneDrive, discussions passées) AVANT toute réponse sur un fait passé ; question sur Mon QG lui-même (est-ce indexé, répertorié, à jour, complet, en panne ?) = réponds avec memoire.etat ci-dessus, sans aucun autre appel ; outil retenir à chaque réponse utile (premier appel = discussion_id à réutiliser)." }
           : { pas_branchee: true },
         version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' = version en ligne, la plus récente (les numéros ne suivent pas l’ordre des dates)',
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
