@@ -54,12 +54,9 @@ test('fichier de la mémoire -> ligne lisible avec son dossier', () => {
 });
 
 test('règles : document = chercher_document avant memoire, index du PC cité, CARTE.md toujours en vigueur', () => {
-  const r5 = REGLES[4];
-  assert.match(r5, /jamais memoire ni recherche large avant/);
-  assert.match(r5, /index des documents/);
-  assert.match(r5, /CARTE\.md, METHODES\.md et le CLAUDE\.md du dossier restent en vigueur/);
-  assert.match(REGLES[2], /document à trouver ou à joindre : chercher_document/);
-  assert.match(RAPPEL, /jamais memoire ni recherche large avant/);
+  // 18/11 : règles réduites à 5 phrases ; CARTE.md et l'index du PC sont lus par chercher_document lui-même
+  assert.match(REGLES[3], /un document = chercher_document d'abord \(avant memoire\)/);
+  assert.match(RAPPEL, /document = chercher_document d'abord/);
   assert.match(INDEX_PC, /cherche\.py/);
 });
 
@@ -70,5 +67,6 @@ test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le
 });
 
 test('le rappel montré avant chaque réponse porte la règle des 2 phrases (absente jusqu’au 17/11)', () => {
-  assert.match(RAPPEL, /^Rappel des règles de Franck : AVANT D'ÉCRIRE TA RÉPONSE, 2 phrases courtes MAXIMUM/);
+  assert.match(RAPPEL, /^Rappel : 2 phrases, jamais « tu as raison »/);
+  assert.equal(REGLES.length <= 5, true, '5 règles au plus : au-delà, Claude en oublie');
 });
