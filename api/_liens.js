@@ -5,6 +5,7 @@
 // nom et prénom du contact (85 %), mots du titre de la fiche (75 % au plus).
 export const SEUIL_AUTO = 0.8;
 export const SEUIL_COACH = 0.5;
+export const QUESTION_UTILE = /^(adresse|nom|destinataire)/;
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const STOP = new Set(('avec pour dans sans sous chez votre notre vous nous leur leurs elle elles mais donc alors cette tout tous toute toutes plus moins tres bien fait faire faite mail mails message objet bonjour merci cordialement suite demande dossier sujet point reponse reponses envoi envoye envoyer recu recus nouveau nouvelle prochaine etape attend attente rendez vous facture factures document documents franck chelli contact contacts info infos question questions relance relances tache taches projet projets ' +
@@ -24,7 +25,8 @@ export function references(s) {
   for (const m of t.matchAll(/\b[A-Z]{1,4}-?\d{4,}(?:-[A-Z0-9]+)?\b/gi)) out.add(norm(m[0]).replace(/-/g, ''));
   for (const m of t.matchAll(/(?<!\d|\d[,.])\d(?:[  ]?\d){4,}(?!\d|[,.]\d)/g)) {
     const n = m[0].replace(/\D/g, '');
-    if (n.length >= 5 && n.length <= 20 && !/^(19|20)\d{2}$/.test(n)) out.add(n);
+    // 17/11 soir : 5 chiffres tout seuls = code postal (94410 relié à des newsletters), jamais une référence
+    if (n.length >= 6 && n.length <= 20) out.add(n);
   }
   return out;
 }
