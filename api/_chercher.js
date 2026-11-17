@@ -35,6 +35,45 @@ async function notionCherche(q) {
   });
 }
 
+// 17/11 (raté « bilans FCI ») : CARTE.md (OneDrive 00 - Claude) dit où vit chaque sujet. Elle est lue AVANT toute fouille,
+// et le dossier qu'elle indique est fouillé en premier : plus de recherche large à l'aveugle.
+const CARTE = '00 - Claude/CARTE.md';
+const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const VIDES = new Set(['les', 'des', 'du', 'de', 'la', 'le', 'pour', 'avec', 'nos', 'mes', 'mon', 'ma', 'une', 'un', 'et', 'sur', 'dans', 'aux']);
+const motsDe = (qs) => [...new Set(qs.flatMap((q) => sansAccent(q).split(/[^a-z0-9]+/)).filter((w) => w.length >= 3 && !VIDES.has(w) && !/^\d+$/.test(w)))];
+const contient = (texte, w) => new RegExp('(^|[^a-z0-9])' + w + 's?([^a-z0-9]|$)').test(sansAccent(texte));
+
+// Pure : à partir du texte de la carte et des formulations, les lignes utiles et les dossiers OneDrive à fouiller d'abord.
+export function dossiersDeLaCarte(texte, requetes) {
+  const mots = motsDe(Array.isArray(requetes) ? requetes : [requetes]);
+  const lignes = [], dossiers = [];
+  for (const b of String(texte || '').split(/\n(?=## )/)) {
+    const od = b.split('\n').find((l) => /^- OneDrive\s*:/.test(l));
+    if (!od) continue;
+    const brut = od.replace(/^- OneDrive\s*:\s*/, '').replace(/\([^)]*\)/g, '');
+    const [base, reste] = brut.includes('→') ? [brut.split('→')[0].trim(), brut.split('→')[1]] : ['', brut];
+    const subs = reste.split(',').map((x) => x.trim()).filter(Boolean);
+    const vises = subs.filter((x) => mots.some((w) => contient(x, w)));
+    if (vises.length) dossiers.push(...vises.map((x) => (base ? base + '/' + x : x)));
+    else if (base && mots.some((w) => contient(b, w))) dossiers.push(base);
+    else continue;
+    lignes.push(...b.split('\n').filter((l) => /^(## |- (OneDrive|Règles|Sujets liés)\s*:)/.test(l)));
+  }
+  return { lignes, dossiers: [...new Set(dossiers)] };
+}
+
+async function lireCarte(at) {
+  const r = await fetch(G + '/me/drive/root:/' + CARTE.split('/').map(encodeURIComponent).join('/') + ':/content', { headers: { Authorization: 'Bearer ' + at } });
+  if (!r.ok) throw new Error('CARTE.md illisible (' + r.status + ')');
+  return r.text();
+}
+
+async function dansDossier(at, dossier, q) {
+  const chemin = dossier.split('/').map(encodeURIComponent).join('/');
+  const d = await graph(at, `/me/drive/root:/${chemin}:/search(q='${encodeURIComponent(net(q))}')?$top=25&$select=name,webUrl,parentReference,file,lastModifiedDateTime`);
+  return (d.value || []).filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
+}
+
 // requetes : 1 à 4 formulations (ex. ["facture eau ACCM", "ACCM", "Saur"]) — chaque source est fouillée avec chacune
 export async function chercherDocument(requetes) {
   const qs = [...new Set((Array.isArray(requetes) ? requetes : [requetes]).map(net).filter(Boolean))].slice(0, 4);
@@ -48,16 +87,27 @@ export async function chercherDocument(requetes) {
     }
     return { source: nom, cherche: qs, trouve: res.length, resultats: res.slice(0, 20), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
   };
+  // 1. CARTE.md d'abord : le bon dossier, et la fouille dedans, avant la recherche large
+  let carte;
+  const nomC = 'CARTE.md → bon dossier';
+  if (!at) carte = { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
+  else {
+    try {
+      const plan = dossiersDeLaCarte(await lireCarte(at), qs);
+      const res = plan.dossiers.length ? await fouille(nomC, async (q) => (await Promise.all(plan.dossiers.map((d) => dansDossier(at, d, q).catch(() => [])))).flat()) : { source: nomC, trouve: 0, resultats: [] };
+      carte = { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
+    } catch (e) { carte = { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
+  }
   const [od, ol, no] = await Promise.all([
     at ? fouille('OneDrive', (q) => oneDrive(at, q)) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
     at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q)) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
     fouille('Notion (tâches, relances, journal, pages)', notionCherche)
   ]);
-  const sources = [od, ol, no];
+  const sources = [carte, od, ol, no];
   return {
     cherche: qs,
     sources,
     a_fouiller_aussi_par_claude: ['Gmail (connecteur Gmail)', 'Google Drive (connecteur Google Drive)'],
-    consigne: "Montre à Franck une ligne par source (y compris Gmail et Google Drive fouillés avec tes connecteurs). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    consigne: "Commence par la source « CARTE.md → bon dossier » : si le document y est, réponds avec, sans fouiller plus loin. Sinon montre à Franck une ligne par source (y compris Gmail et Google Drive fouillés avec tes connecteurs). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
   };
 }

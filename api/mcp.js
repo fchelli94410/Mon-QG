@@ -737,7 +737,7 @@ export const TOOLS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: "OBLIGATOIRE avant de dire qu'un document manque ou de le demander à Franck : fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
+    description: "PREMIER APPEL pour tout document à trouver, et OBLIGATOIRE avant de dire qu'un document manque ou de le demander à Franck : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque sujet) et fouille le dossier qu'elle indique, puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
