@@ -1,7 +1,8 @@
 // CARTE.md lue avant toute recherche de document (raté « bilans FCI » du 17/11) : le bon dossier sort de la carte.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dossiersDeLaCarte } from '../api/_chercher.js';
+import { dossiersDeLaCarte, ligneFichier, INDEX_PC } from '../api/_chercher.js';
+import { REGLES, RAPPEL } from '../api/_regles.js';
 
 const CARTE = `# Carte du second cerveau
 
@@ -43,4 +44,31 @@ test('sous-dossiers : accents, pluriel et chemins complets', () => {
 test('rien qui correspond : aucun dossier, pas de faux lien sur un mot vide ou un nombre', () => {
   assert.deepEqual(dossiersDeLaCarte(CARTE, ['les 2025 de']).dossiers, []);
   assert.deepEqual(dossiersDeLaCarte('', ['FCI']).dossiers, []);
+});
+
+// 17/11, cause réelle : memoire (appelée en premier pour « un document ») noyait le fichier sous les mails,
+// et l'index des documents du PC n'était cité nulle part.
+test('fichier de la mémoire -> ligne lisible avec son dossier', () => {
+  const l = ligneFichier({ titre: '2025 - Bilan - FCI.pdf', quand: '2026-10-21 17:46', lien: 'https://x', infos: { dossier: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts' } });
+  assert.deepEqual(l, { nom: '2025 - Bilan - FCI.pdf', dossier: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts', lien: 'https://x', modifie: '2026-10-21' });
+});
+
+test('règles : document = chercher_document avant memoire, index du PC cité, CARTE.md toujours en vigueur', () => {
+  const r5 = REGLES[4];
+  assert.match(r5, /jamais memoire ni recherche large avant/);
+  assert.match(r5, /index des documents/);
+  assert.match(r5, /CARTE\.md, METHODES\.md et le CLAUDE\.md du dossier restent en vigueur/);
+  assert.match(REGLES[2], /document à trouver ou à joindre : chercher_document/);
+  assert.match(RAPPEL, /jamais memoire ni recherche large avant/);
+  assert.match(INDEX_PC, /cherche\.py/);
+});
+
+test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le thème pro grâce à la ligne Sujets liés', () => {
+  const c = CARTE.replace('- Sujets liés : reprise de la compta', '- Sujets liés : holding (FCI = holding de participations de Franck), reprise de la compta');
+  assert.deepEqual(dossiersDeLaCarte(c, ['bilans holdings 2025']).dossiers, ['02 - Activités Professionnelles']);
+  assert.deepEqual(dossiersDeLaCarte(CARTE, ['bilans holdings 2025']).dossiers, [], 'sans la ligne, rien : c’était le trou du 17/11');
+});
+
+test('le rappel montré avant chaque réponse porte la règle des 2 phrases (absente jusqu’au 17/11)', () => {
+  assert.match(RAPPEL, /^Rappel des règles de Franck : AVANT D'ÉCRIRE TA RÉPONSE, 2 phrases courtes MAXIMUM/);
 });

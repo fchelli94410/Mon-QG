@@ -4,6 +4,7 @@
 // Gmail et Google Drive ne sont pas reliés au serveur : le résultat le dit, Claude doit les fouiller avec ses connecteurs.
 import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
+import { chercher } from './_souvenirs.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const net = (s) => String(s || '').replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -38,10 +39,15 @@ async function notionCherche(q) {
 // 17/11 (raté « bilans FCI ») : CARTE.md (OneDrive 00 - Claude) dit où vit chaque sujet. Elle est lue AVANT toute fouille,
 // et le dossier qu'elle indique est fouillé en premier : plus de recherche large à l'aveugle.
 const CARTE = '00 - Claude/CARTE.md';
+// L'index des documents (texte des scans, lu par OCR) vit sur le PC de Franck, pas dans le nuage : Mon QG ne peut pas le lire d'ici.
+export const INDEX_PC = "Index des documents du PC (seul à lire le texte des scans) : sur le PC, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : 00 - Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
+// Pure : un fichier de la mémoire (source document) -> ligne de résultat
+export const ligneFichier = (x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: String(x.quand || '').slice(0, 10) });
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const VIDES = new Set(['les', 'des', 'du', 'de', 'la', 'le', 'pour', 'avec', 'nos', 'mes', 'mon', 'ma', 'une', 'un', 'et', 'sur', 'dans', 'aux']);
 const motsDe = (qs) => [...new Set(qs.flatMap((q) => sansAccent(q).split(/[^a-z0-9]+/)).filter((w) => w.length >= 3 && !VIDES.has(w) && !/^\d+$/.test(w)))];
-const contient = (texte, w) => new RegExp('(^|[^a-z0-9])' + w + 's?([^a-z0-9]|$)').test(sansAccent(texte));
+// singulier ou pluriel dans les deux sens (« holdings » trouve « holding », « bilan » trouve « bilans »)
+const contient = (texte, w) => new RegExp('(^|[^a-z0-9])' + w.replace(/(.{3,})s$/, '$1') + 's?([^a-z0-9]|$)').test(sansAccent(texte));
 
 // Pure : à partir du texte de la carte et des formulations, les lignes utiles et les dossiers OneDrive à fouiller d'abord.
 export function dossiersDeLaCarte(texte, requetes) {
@@ -98,16 +104,19 @@ export async function chercherDocument(requetes) {
       carte = { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
     } catch (e) { carte = { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
   }
+  // 2. Liste de tous les fichiers OneDrive gardée par la mémoire (1 s), FICHIERS SEULS : sans ce filtre les mails passent devant
+  //    (raté « bilans FCI » du 17/11 : « 2025 - Bilan - FCI.pdf » y était, noyé sous les mails de « bilans holdings »).
+  const fichiers = await fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier));
   const [od, ol, no] = await Promise.all([
     at ? fouille('OneDrive', (q) => oneDrive(at, q)) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
     at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q)) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
     fouille('Notion (tâches, relances, journal, pages)', notionCherche)
   ]);
-  const sources = [carte, od, ol, no];
+  const sources = [carte, fichiers, od, ol, no];
   return {
     cherche: qs,
     sources,
-    a_fouiller_aussi_par_claude: ['Gmail (connecteur Gmail)', 'Google Drive (connecteur Google Drive)'],
-    consigne: "Commence par la source « CARTE.md → bon dossier » : si le document y est, réponds avec, sans fouiller plus loin. Sinon montre à Franck une ligne par source (y compris Gmail et Google Drive fouillés avec tes connecteurs). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    a_fouiller_aussi_par_claude: ['Gmail (connecteur Gmail)', 'Google Drive (connecteur Google Drive)', INDEX_PC],
+    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holdings » pour FCI), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (y compris Gmail et Google Drive fouillés avec tes connecteurs). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
   };
 }
