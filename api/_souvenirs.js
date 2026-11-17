@@ -11,7 +11,7 @@ import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_li
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
 import { versDossier, noter, ecrireFiche, dayParis } from './_dossiers.js';
-import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH } from './_liens.js';
+import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
 import { waitUntil } from '@vercel/functions';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -279,7 +279,9 @@ export function relier(lignes, profils) {
     const el = { titre: [l.titre, l.meta && l.meta.projet].filter(Boolean).join(' · '), texte: l.source === 'journal' || l.source === 'discussion' ? String(l.texte || '').slice(0, 800) : l.texte, personnes: l.personnes };
     const m = meilleureFiche(el, profils);
     if (m.mode === 'auto') { l.fiche_id = m.fiche_id; l.lien_score = m.score; }
-    else if (m.mode === 'coach') doutes.push({ ligne: l, ...m });
+    // 17/11 19 h 45 (Franck : « que des informations avec de l'intérêt ») : le Coach ne demande un lien que si une PERSONNE
+    // du sujet est dans l'élément (adresse, nom) ; jamais pour des mots du titre ou un numéro seuls (newsletters, pubs)
+    else if (m.mode === 'coach' && QUESTION_UTILE.test(m.pourquoi || '')) doutes.push({ ligne: l, ...m });
   }
   return doutes;
 }

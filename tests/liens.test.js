@@ -69,6 +69,18 @@ test('tâche avec « Projet parent » : reliée à sa fiche sans calcul ; tâche
   assert.equal(doutes.length, 0);
 });
 
+test('17/11 : newsletters — code postal (94410) jamais une référence ; mots du titre seuls = ni lien ni question du Coach', () => {
+  assert.ok(!references('Franck Chelli, 94410 Saint-Maurice').has('94410'));
+  const pb = profilFiche({ id: 'F-PB', titre: 'Construire le chef de projet product builder', refs: 'github fchelli94410, code 94410' });
+  const fam = profilFiche({ id: 'F-FAM', titre: 'famille' });
+  const lignes = [
+    { id: 'mail:n1', source: 'mail_recu', titre: 'Alex Hugo : faut-il regarder l’épisode ?', texte: 'Désinscription — Franck Chelli 94410 Saint-Maurice', personnes: 'news@tele.example', meta: {} },
+    { id: 'mail:n2', source: 'mail_recu', titre: 'Et si vos prochaines vacances étaient en famille ?', texte: 'Promo', personnes: 'promo@voyage.example', meta: {} }
+  ];
+  assert.equal(relier(lignes, [pb, fam]).length, 0);
+  assert.equal(lignes[0].fiche_id, undefined);
+});
+
 test('relance reliée par son champ Projet', () => {
   const l = [{ id: 'notion:r1', source: 'relance', titre: 'Résiliation box Orange : recommandé', texte: '', personnes: '', meta: { projet: 'Suffren' } }];
   relier(l, fiches);
