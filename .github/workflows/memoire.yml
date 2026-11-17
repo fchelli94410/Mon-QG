@@ -1,0 +1,27 @@
+name: Mémoire totale (mails, Notion, OneDrive)
+# 17/11 : copie cherchable de tout, rafraîchie toutes les 10 minutes. Tant qu'il reste du retard (premier remplissage),
+# on rappelle tout de suite, jusqu'à 25 fois par passage.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: memoire
+  cancel-in-progress: false
+jobs:
+  synchro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Mettre la mémoire à jour
+        run: |
+          for i in $(seq 1 25); do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=memoire" || echo '{}')
+            echo "$i : $R"
+            if [ "$(echo "$R" | jq -r '.suite // false' 2>/dev/null)" != "true" ] && [ "$(echo "$R" | jq -r '.deja_en_cours // false' 2>/dev/null)" != "true" ]; then break; fi
+            sleep 5
+          done

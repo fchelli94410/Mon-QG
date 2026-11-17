@@ -1,0 +1,81 @@
+// Mémoire totale (17/11) : ce qui part dans la base cherchable pour chaque mail, fiche Notion, fichier et discussion.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ligneMail, ligneNotion, ligneFichier, ligneDiscussion, memoireActive, SOURCES_DEFAUT } from '../api/_souvenirs.js';
+
+const dossiers = { F1: 'inbox', 'nom:F1': 'Boîte de réception', F2: 'sentitems', 'nom:F2': 'Éléments envoyés', 'nom:F3': 'Sans intérêt', F4: 'deleteditems', 'nom:F4': 'Éléments supprimés' };
+const mail = (x) => ({ id: 'AAMk1', subject: 'Facture eau', from: { emailAddress: { name: 'Saur', address: 'factures@saur.example' } }, toRecipients: [{ emailAddress: { name: 'Franck', address: 'moi@example.org' } }], receivedDateTime: '2026-11-10T08:00:00Z', sentDateTime: '2026-11-10T07:59:00Z', parentFolderId: 'F1', body: { content: 'Bonjour,\n\n\nVoici la facture.' }, attachments: [{ name: 'facture-123.pdf' }], webLink: 'https://outlook/x', conversationId: 'CONV', ...x });
+
+test('mail reçu : personnes, pièces jointes, texte et dossier', () => {
+  const l = ligneMail(mail(), dossiers);
+  assert.equal(l.id, 'mail:AAMk1');
+  assert.equal(l.source, 'mail_recu');
+  assert.match(l.personnes, /Saur <factures@saur\.example>/);
+  assert.match(l.texte, /^Pièces jointes : facture-123\.pdf/);
+  assert.match(l.texte, /Voici la facture/);
+  assert.equal(l.meta.dossier, 'Boîte de réception');
+  assert.deepEqual(l.meta.pieces_jointes, ['facture-123.pdf']);
+  assert.equal(l.quand, '2026-11-10T08:00:00Z');
+});
+
+test('mail envoyé : rangé comme envoyé, daté de l’envoi', () => {
+  const l = ligneMail(mail({ parentFolderId: 'F2' }), dossiers);
+  assert.equal(l.source, 'mail_envoye');
+  assert.equal(l.quand, '2026-11-10T07:59:00Z');
+});
+
+test('pub (« Sans intérêt ») : gardée à part et courte ; mail supprimé marqué', () => {
+  const p = ligneMail(mail({ parentFolderId: 'F3', bodyPreview: 'Promo', body: { content: 'x'.repeat(5000) } }), dossiers);
+  assert.equal(p.source, 'mail_pub');
+  assert.ok(p.texte.length <= 300);
+  assert.ok(!SOURCES_DEFAUT.includes('mail_pub'));
+  assert.equal(ligneMail(mail({ parentFolderId: 'F4' }), dossiers).meta.supprime, true);
+});
+
+test('texte d’un long mail coupé', () => {
+  const l = ligneMail(mail({ body: { content: 'mot '.repeat(3000) }, attachments: [] }), dossiers);
+  assert.ok(l.texte.length <= 3500);
+});
+
+const page = (props, x = {}) => ({ id: 'p1', url: 'https://notion/p1', last_edited_time: '2026-11-16T10:00:00.000Z', properties: props, ...x });
+const titre = (t) => ({ type: 'title', title: [{ plain_text: t }] });
+const texte = (t) => ({ type: 'rich_text', rich_text: [{ plain_text: t }] });
+const choix = (t) => ({ type: 'select', select: { name: t } });
+
+test('Notion : fiche de sujet, tâche, journal, relance', () => {
+  const f = ligneNotion(page({ 'Élément': titre('Suffren 27'), Type: choix('Projet'), 'Détail': texte('Où on en est : vente le 18/11'), Contact: texte('Sylvain Mirault'), 'Archivé': { type: 'checkbox', checkbox: true } }), 'liste');
+  assert.equal(f.source, 'fiche');
+  assert.equal(f.id, 'notion:p1');
+  assert.match(f.texte, /Détail : Où on en est : vente le 18\/11/);
+  assert.equal(f.personnes, 'Sylvain Mirault');
+  assert.equal(f.meta.clos, true);
+  assert.equal(ligneNotion(page({ 'Élément': titre('Appeler Orange'), Type: choix('Tâche') }), 'liste').source, 'tache');
+  const j = ligneNotion(page({ Titre: titre('Décision X'), Type: choix('Décision'), Quand: { type: 'date', date: { start: '2026-11-17' } } }), 'journal');
+  assert.equal(j.source, 'journal');
+  assert.equal(j.quand, '2026-11-17');
+  assert.equal(ligneNotion(page({ Dossier: titre('BRED') }), 'relance').source, 'relance');
+});
+
+test('OneDrive : nom et dossier du fichier', () => {
+  const l = ligneFichier({ id: 'f9', name: 'Facture Fideliance 00406529.pdf', parentReference: { path: '/drive/root:/LMNP26/Arles' }, lastModifiedDateTime: '2026-11-01T00:00:00Z', webUrl: 'https://od/f9', size: 20480 });
+  assert.equal(l.source, 'document');
+  assert.equal(l.texte, 'LMNP26/Arles/Facture Fideliance 00406529.pdf');
+  assert.equal(l.meta.taille_ko, 20);
+});
+
+test('discussion : résumé, faits et échanges cherchables', () => {
+  const l = ligneDiscussion({ id: 'd1', titre: 'Trajet Bercy 2', resume: 'Bus 111 puis 24', faits: ['Franck ne veut pas traverser le périph'], echanges: [{ quand: '2026-11-17T07:30:00Z', franck: 'quel bus ?', claude: '111 puis 24' }], sujets: 'Bercy 2', maj: '2026-11-17T07:40:00Z' });
+  assert.equal(l.id, 'discussion:d1');
+  assert.equal(l.source, 'discussion');
+  assert.match(l.texte, /périph/);
+  assert.match(l.texte, /Franck : quel bus \?/);
+  assert.equal(l.meta.discussion_id, 'd1');
+});
+
+test('sans réglages Supabase : mémoire signalée comme pas branchée', () => {
+  const avant = [process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY];
+  delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY;
+  assert.equal(memoireActive(), false);
+  if (avant[0]) process.env.SUPABASE_URL = avant[0];
+  if (avant[1]) process.env.SUPABASE_SERVICE_KEY = avant[1];
+});

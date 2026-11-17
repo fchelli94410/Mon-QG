@@ -6,6 +6,7 @@ import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
 import { waitUntil } from '@vercel/functions';
+import { synchroniser } from './_souvenirs.js';
 import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
@@ -265,6 +266,7 @@ export default async function handler(req, res) {
     const ok = (corps.value || []).some((n) => n && n.clientState === clientState());
     console.log('notif outlook :', (corps.value || []).length, ok ? 'ok' : 'refusée');
     if (ok) waitUntil(trierMails({ direct: true }).catch((e) => console.warn('direct :', e.message)));
+    if (ok) waitUntil(synchroniser({ budgetMs: 25000, parties: ['mails'] }).catch((e) => console.warn('mémoire direct :', e.message)));
     res.statusCode = 202;
     return res.end();
   }
@@ -432,6 +434,12 @@ export default async function handler(req, res) {
       console.warn('regrouper', e.message);
       return send(res, 500, { error: 'serveur', message: e.message });
     }
+  }
+  // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée toutes les 10 min par GitHub Actions
+  if (op === 'memoire') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try { return send(res, 200, await synchroniser({ budgetMs: 50000 })); }
+    catch (e) { console.warn('mémoire', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {

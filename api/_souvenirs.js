@@ -1,0 +1,299 @@
+// Mémoire totale de Mon QG (17/11, demande de Franck : « que Claude se rappelle de tout, tout de suite »).
+// Une base Postgres (Supabase, gratuite) garde une copie cherchable de TOUT :
+//   - tous les mails reçus et envoyés (sujet, personnes, texte, noms des pièces jointes), tous dossiers confondus ;
+//   - Notion : fiches des sujets (ouvertes et closes), tâches, journal (décisions, activité, bilans), relances ;
+//   - OneDrive : nom et dossier de chaque fichier ;
+//   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges).
+// Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
+// et toutes les 10 minutes (GitHub Actions). La recherche répond en moins d'une seconde (outil « memoire »).
+// Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
+import { jetonServeur } from './_tri.js';
+import { relancesDs } from './_relances.js';
+
+const G = 'https://graph.microsoft.com/v1.0';
+const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const cle = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+export const memoireActive = () => !!(base() && cle());
+
+const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
+const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+const coupe = (s, n) => { s = plat(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
+
+// ---------- Base ----------
+async function sb(path, { method = 'GET', body, prefer } = {}) {
+  if (!memoireActive()) throw Object.assign(new Error('mémoire pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY manquants sur Vercel)'), { pasBranchee: true });
+  const r = await fetch(base() + '/rest/v1/' + path, {
+    method,
+    headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+  if (!r.ok) throw new Error('mémoire ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+export async function ecrire(lignes) {
+  const l = (lignes || []).filter((x) => x && x.id);
+  for (let i = 0; i < l.length; i += 200) {
+    await sb('qg_memoire?on_conflict=id', { method: 'POST', body: l.slice(i, i + 200).map((x) => ({ ...x, maj: new Date().toISOString() })), prefer: 'resolution=merge-duplicates,return=minimal' });
+  }
+  return l.length;
+}
+async function effacer(ids) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const liste = ids.slice(i, i + 100).map((x) => '"' + String(x).replace(/"/g, '') + '"').join(',');
+    await sb('qg_memoire?id=in.(' + encodeURIComponent(liste) + ')', { method: 'DELETE', prefer: 'return=minimal' });
+  }
+}
+export async function etatLire(k) {
+  const r = await sb('qg_etat?select=valeur,maj&cle=eq.' + encodeURIComponent(k));
+  return (r && r[0]) ? { ...r[0].valeur, _maj: r[0].maj } : {};
+}
+export async function etatEcrire(k, valeur) {
+  await sb('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle: k, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
+}
+
+// ---------- Recherche ----------
+export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];
+export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
+export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
+  const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
+  const rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q: String(question || ''), sources: src, depuis: depuis || null, jusqua: jusqua || null, limite: Math.min(Math.max(Number(limite) || 15, 1), 50) } });
+  return (rows || []).map((r) => ({
+    source: r.source, titre: r.titre, quand: r.quand ? String(r.quand).slice(0, 16).replace('T', ' ') : null,
+    ...(r.personnes ? { personnes: coupe(r.personnes, 200) } : {}), extrait: coupe(r.extrait, 400), ...(r.lien ? { lien: r.lien } : {}),
+    ...(r.meta && Object.keys(r.meta).length ? { infos: r.meta } : {}), id: r.id
+  }));
+}
+export async function elementComplet(id) {
+  const r = await sb('qg_memoire?select=id,source,titre,personnes,texte,quand,lien,meta&id=eq.' + encodeURIComponent(id));
+  return (r && r[0]) || null;
+}
+export async function etatMemoire() {
+  const [e, n] = await Promise.all([
+    etatLire('synchro').catch(() => ({})),
+    fetch(base() + '/rest/v1/qg_memoire?select=id&limit=1', { headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), Prefer: 'count=estimated' } }).then((r) => Number(String(r.headers.get('content-range') || '').split('/')[1]) || null).catch(() => null)
+  ]);
+  return { elements: n, derniere_synchro: e._maj || null, ...(e.retard ? { rattrapage_en_cours: true } : {}) };
+}
+
+// ---------- Discussions avec Claude (un dossier par discussion) ----------
+const nouvelId = () => 'd' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 8);
+export function ligneDiscussion(d) {
+  const faits = (d.faits || []).map((f) => '- ' + f).join('\n');
+  const echanges = (d.echanges || []).slice(-30).map((e) => `[${String(e.quand || '').slice(0, 16)}] Franck : ${e.franck || ''}\nClaude : ${e.claude || ''}`).join('\n');
+  return { id: 'discussion:' + d.id, source: 'discussion', titre: d.titre || 'Discussion', personnes: d.sujets || '', texte: coupe([d.resume, faits, echanges].filter(Boolean).join('\n'), 12000), quand: d.maj || new Date().toISOString(), lien: null, meta: { discussion_id: d.id, debut: d.debut } };
+}
+export async function retenirDiscussion(a) {
+  const maintenant = new Date().toISOString();
+  let d = null;
+  if (a.discussion_id) { const r = await sb('qg_discussions?select=*&id=eq.' + encodeURIComponent(a.discussion_id)); d = r && r[0]; }
+  if (!d) d = { id: a.discussion_id && /^[\w-]{4,60}$/.test(a.discussion_id) ? a.discussion_id : nouvelId(), titre: '', resume: '', faits: [], echanges: [], sujets: '', debut: maintenant, origine: a.origine || 'claude' };
+  if (a.titre) d.titre = coupe(a.titre, 120);
+  if (a.resume) d.resume = coupe(a.resume, 3000);
+  if (a.sujets) d.sujets = coupe([d.sujets, a.sujets].filter(Boolean).join(' · '), 500);
+  const faits = (Array.isArray(a.faits) ? a.faits : a.faits ? [a.faits] : []).map((f) => coupe(f, 400)).filter(Boolean);
+  d.faits = [...(d.faits || []), ...faits.filter((f) => !(d.faits || []).includes(f))].slice(-120);
+  if (a.franck || a.claude) d.echanges = [...(d.echanges || []), { quand: maintenant, franck: coupe(a.franck, 1500), claude: coupe(a.claude, 1500) }].slice(-200);
+  d.maj = maintenant;
+  if (!d.titre) d.titre = coupe(a.franck || d.resume || 'Discussion', 80);
+  await sb('qg_discussions?on_conflict=id', { method: 'POST', body: [d], prefer: 'resolution=merge-duplicates,return=minimal' });
+  await ecrire([ligneDiscussion(d)]);
+  return { ok: true, discussion_id: d.id, titre: d.titre, faits_retenus: d.faits.length, echanges: d.echanges.length };
+}
+export async function dernieresDiscussions(n = 8) {
+  const r = await sb(`qg_discussions?select=id,titre,resume,maj&order=maj.desc&limit=${n}`);
+  return (r || []).map((d) => ({ id: d.id, quand: String(d.maj).slice(0, 16).replace('T', ' '), titre: d.titre, resume: coupe(d.resume, 300) }));
+}
+export async function discussionComplete(id) {
+  const r = await sb('qg_discussions?select=*&id=eq.' + encodeURIComponent(id));
+  return (r && r[0]) || null;
+}
+
+// ---------- Mails (Outlook, tous dossiers) ----------
+const adr = (x) => { const e = (x && x.emailAddress) || {}; return [e.name, e.address && '<' + e.address + '>'].filter(Boolean).join(' '); };
+export function ligneMail(m, dossiers = {}) {
+  const dossier = dossiers[m.parentFolderId] || '';
+  const envoye = dossier === 'sentitems';
+  const pub = /sans int[ée]r[êe]t|courrier ind[ée]sirable|junk/i.test(dossiers['nom:' + m.parentFolderId] || '') || dossier === 'junkemail';
+  const pjs = (m.attachments || []).map((p) => p.name).filter(Boolean);
+  const corps = (m.body && m.body.content) || m.bodyPreview || '';
+  return {
+    id: 'mail:' + m.id,
+    source: envoye ? 'mail_envoye' : pub ? 'mail_pub' : 'mail_recu',
+    titre: coupe(m.subject || '(sans objet)', 300),
+    personnes: coupe([adr(m.from), ...(m.toRecipients || []).map(adr), ...(m.ccRecipients || []).map(adr)].filter(Boolean).join(', '), 1000),
+    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : 3500),
+    quand: (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || null,
+    lien: m.webLink || null,
+    meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId.slice(-24) } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
+  };
+}
+async function graph(at, url, headers = {}) {
+  const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at, ...headers } });
+  if (!r.ok) throw Object.assign(new Error('Microsoft ' + r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
+  return r.json();
+}
+async function dossiersMail(at) {
+  const out = {};
+  for (const k of ['sentitems', 'deleteditems', 'junkemail', 'drafts', 'inbox', 'archive']) {
+    const f = await graph(at, `/me/mailFolders/${k}?$select=id,displayName`).catch(() => null);
+    if (f) { out[f.id] = k; out['nom:' + f.id] = f.displayName; }
+  }
+  let url = '/me/mailFolders?$top=100&$select=id,displayName,childFolderCount&includeHiddenFolders=false';
+  const aVoir = [];
+  for (let n = 0; url && n < 10; n++) {
+    const d = await graph(at, url).catch(() => null);
+    if (!d) break;
+    for (const f of d.value || []) { out['nom:' + f.id] = out['nom:' + f.id] || f.displayName; if (f.childFolderCount) aVoir.push(f); }
+    url = d['@odata.nextLink'] || null;
+  }
+  for (const p of aVoir.slice(0, 40)) {
+    const d = await graph(at, `/me/mailFolders/${p.id}/childFolders?$top=100&$select=id,displayName`).catch(() => null);
+    for (const f of (d && d.value) || []) out['nom:' + f.id] = p.displayName + '/' + f.displayName;
+  }
+  return out;
+}
+const CHAMPS_MAIL = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,parentFolderId,conversationId,webLink,isDraft,bodyPreview,body,hasAttachments';
+async function syncMails(fin, stats) {
+  const at = await jetonServeur();
+  if (!at) { stats.mails_erreur = 'connexion Outlook à refaire dans Mon QG'; return false; }
+  const e = await etatLire('mails');
+  let dossiers = e.dossiers;
+  if (!dossiers || !e.dossiersLe || Date.now() - new Date(e.dossiersLe) > 86400000) dossiers = await dossiersMail(at);
+  const depuis = e.depuis || '2000-01-01T00:00:00Z';
+  const filtre = encodeURIComponent(`lastModifiedDateTime ge ${depuis}`);
+  const avecPJ = e.sansPJ ? '' : '&$expand=' + encodeURIComponent('attachments($select=name)');
+  let url = `/me/messages?$filter=${filtre}&$orderby=lastModifiedDateTime asc&$top=50&$select=${CHAMPS_MAIL}${avecPJ}`;
+  const hdr = { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' };
+  let curseur = depuis, n = 0, suite = false, sansPJ = !!e.sansPJ;
+  while (url) {
+    if (Date.now() > fin) { suite = true; break; }
+    let d;
+    try { d = await graph(at, url, hdr); } catch (er) {
+      if (!sansPJ && er.status === 400) { sansPJ = true; url = url.replace(avecPJ, ''); continue; } // $expand refusé : sans les noms de pièces jointes
+      throw er;
+    }
+    const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
+    n += await ecrire(msgs.map((m) => ligneMail(m, dossiers)));
+    const der = (d.value || []).slice(-1)[0];
+    if (der && der.lastModifiedDateTime) curseur = der.lastModifiedDateTime;
+    url = d['@odata.nextLink'] || null;
+    await etatEcrire('mails', { depuis: curseur, dossiers, dossiersLe: e.dossiersLe && dossiers === e.dossiers ? e.dossiersLe : new Date().toISOString(), sansPJ });
+  }
+  stats.mails = n;
+  return suite;
+}
+
+// ---------- Notion (fiches, tâches, journal, relances) ----------
+function valeur(p) {
+  if (!p) return '';
+  switch (p.type) {
+    case 'title': return rich(p.title);
+    case 'rich_text': return rich(p.rich_text);
+    case 'select': return (p.select && p.select.name) || '';
+    case 'multi_select': return (p.multi_select || []).map((x) => x.name).join(', ');
+    case 'status': return (p.status && p.status.name) || '';
+    case 'date': return (p.date && p.date.start) || '';
+    case 'checkbox': return p.checkbox ? 'oui' : '';
+    case 'number': return p.number == null ? '' : String(p.number);
+    case 'email': return p.email || '';
+    case 'phone_number': return p.phone_number || '';
+    case 'url': return p.url || '';
+    default: return '';
+  }
+}
+export function ligneNotion(page, genre) {
+  const props = page.properties || {};
+  const t = Object.values(props).find((v) => v && v.type === 'title');
+  const titre = t ? rich(t.title) : '(sans titre)';
+  const type = valeur(props.Type);
+  const source = genre === 'journal' ? 'journal' : genre === 'relance' ? 'relance' : type === 'Projet' ? 'fiche' : 'tache';
+  const corps = Object.entries(props).filter(([, v]) => v && v.type !== 'title').map(([k, v]) => [k, valeur(v)]).filter(([, v]) => v).map(([k, v]) => k + ' : ' + v).join('\n');
+  const quand = valeur(props.Quand) || valeur(props.Date) || page.last_edited_time;
+  const archive = !!(props['Archivé'] && props['Archivé'].checkbox);
+  return { id: 'notion:' + page.id, source, titre: coupe(titre, 300), personnes: coupe(valeur(props.Contact) || valeur(props.De) || '', 300), texte: coupe(corps, 6000), quand: quand || null, lien: page.url || null,
+    meta: { notion_id: page.id, ...(type ? { type } : {}), ...(archive ? { clos: true } : {}), modifie: page.last_edited_time } };
+}
+async function syncNotion(fin, stats) {
+  const sources = [[config().dataSource, 'liste'], [journalDs(), 'journal'], [relancesDs(), 'relance']].filter(([ds]) => ds);
+  let n = 0, suite = false;
+  for (const [ds, genre] of sources) {
+    const k = 'notion:' + ds;
+    const e = await etatLire(k);
+    let curseur = e.depuis || '2000-01-01T00:00:00.000Z';
+    let start;
+    do {
+      if (Date.now() > fin) { suite = true; break; }
+      const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
+        page_size: 100, sorts: [{ timestamp: 'last_edited_time', direction: 'ascending' }],
+        filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: curseur } }, ...(start ? { start_cursor: start } : {})
+      }));
+      const pages = (d.results || []).filter((p) => p.object === 'page');
+      const vivantes = pages.filter((p) => !p.in_trash && !p.archived);
+      n += await ecrire(vivantes.map((p) => ligneNotion(p, genre)));
+      const jetees = pages.filter((p) => p.in_trash || p.archived).map((p) => 'notion:' + p.id);
+      if (jetees.length) await effacer(jetees);
+      const der = pages.slice(-1)[0];
+      if (der) curseur = der.last_edited_time;
+      start = d.has_more ? d.next_cursor : null;
+      await etatEcrire(k, { depuis: curseur });
+    } while (start);
+  }
+  stats.notion = n;
+  return suite;
+}
+
+// ---------- OneDrive (noms et dossiers des fichiers) ----------
+export function ligneFichier(f) {
+  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
+  return { id: 'fichier:' + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
+    meta: { dossier, ...(f.size ? { taille_ko: Math.round(f.size / 1024) } : {}) } };
+}
+async function syncOneDrive(fin, stats) {
+  const at = await jetonServeur('Files.ReadWrite offline_access');
+  if (!at) { stats.documents_erreur = 'connexion OneDrive à refaire'; return false; }
+  const e = await etatLire('onedrive');
+  let url = e.suite || e.delta || '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size';
+  let n = 0, suite = false;
+  while (url) {
+    if (Date.now() > fin) { suite = true; break; }
+    let d;
+    try { d = await graph(at, url); } catch (er) {
+      if (er.status === 410) { url = '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size'; continue; } // lien périmé : on repart du début
+      throw er;
+    }
+    const v = d.value || [];
+    n += await ecrire(v.filter((f) => f.file && !f.deleted).map(ligneFichier));
+    const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
+    if (sup.length) await effacer(sup);
+    if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
+    else { await etatEcrire('onedrive', { suite: null, delta: d['@odata.deltaLink'] || null }); url = null; }
+  }
+  stats.documents = n;
+  return suite;
+}
+
+// ---------- Synchronisation ----------
+// budgetMs : temps maximum (les fonctions Vercel s'arrêtent à 60 s). Chaque partie reprend où elle s'était arrêtée.
+// Un seul passage à la fois (verrou de 70 s) ; les écritures sont sans doublon (même id = mise à jour).
+export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mails', 'onedrive'], force = false } = {}) {
+  if (!memoireActive()) return { ok: false, erreur: 'mémoire pas branchée' };
+  const debut = Date.now();
+  const fin = debut + budgetMs;
+  const v = await etatLire('verrou').catch(() => ({}));
+  if (!force && v.jusqua && new Date(v.jusqua) > new Date()) return { ok: true, deja_en_cours: true };
+  await etatEcrire('verrou', { jusqua: new Date(fin + 25000).toISOString() });
+  const stats = {};
+  let suite = false;
+  const etapes = { notion: syncNotion, mails: syncMails, onedrive: syncOneDrive };
+  for (const p of parties) {
+    if (!etapes[p]) continue;
+    if (Date.now() > fin) { suite = true; break; }
+    try { if (await etapes[p](fin, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
+  }
+  await etatEcrire('verrou', {});
+  if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
+  return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
+}

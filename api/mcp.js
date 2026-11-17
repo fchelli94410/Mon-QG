@@ -14,6 +14,7 @@ import { jetonServeur, drapeauTermine, lignesDesMails } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
+import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
 
 const TZ = 'Europe/Paris';
@@ -245,12 +246,18 @@ export const TOOLS = [
       const line = (r) => { const p = r.properties || {}; return { quand: (p.Quand && p.Quand.date && p.Quand.date.start || '').slice(0, 10), titre: txt(p.Titre), resume: txt(p['Résumé']) || null }; };
       // 11/11 : le sommaire des sujets remplace les 60 dernières décisions (presque toutes des réglages de l'appli, déjà codés).
       // Toutes les décisions restent dans le Journal (mon_journal) ; celles des 3 derniers jours sont renvoyées ici.
-      const [dec, act, dos] = await Promise.all([
+      const [dec, act, dos, disc] = await Promise.all([
         q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).catch(() => ({ results: [] })),
         q({ and: [{ property: 'Type', select: { equals: 'Activité' } }, { property: 'Quand', date: { on_or_after: since } }] }, 25),
-        dossiersOuverts().catch(() => null)
+        dossiersOuverts().catch(() => null),
+        memoireActive() ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
       ]);
+      // 17/11 : chaque début de discussion rafraîchit la mémoire en arrière-plan (mails, Notion, OneDrive) sans ralentir la réponse
+      if (memoireActive()) waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {}));
       return {
+        memoire: memoireActive()
+          ? { discussions_recentes: disc || [], consigne: "Tu as une mémoire totale : outil memoire (tous les mails reçus/envoyés, fiches, journal, tâches, OneDrive, discussions passées) AVANT toute réponse sur un fait passé ; outil retenir à chaque réponse utile (premier appel = discussion_id à réutiliser)." }
+          : { pas_branchee: true },
         version_mon_qg: (process.env.VERCEL_GIT_COMMIT_SHA || 'locale').slice(0, 7) + ' = version en ligne, la plus récente (les numéros ne suivent pas l’ordre des dates)',
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets: dos ? sommaire(dos) : 'sommaire indisponible (Notion lent) : utilise mes_projets',
@@ -649,6 +656,54 @@ export const TOOLS = [
     }
   },
   {
+    name: 'memoire',
+    title: 'Mémoire totale (tout retrouver en 1 s)',
+    description: "À APPELER EN PREMIER dès que Franck parle d'une chose passée ou demande une info (un mail, une personne, une facture, un échange, « on en avait parlé », « tu te souviens », un document, une date) : cherche en UNE SECONDE dans la mémoire de Mon QG, tenue à jour en continu : TOUS ses mails reçus et envoyés (tous dossiers, texte + pièces jointes), fiches des sujets (même closes), tâches, journal (décisions, bilans, activité), relances, fichiers OneDrive et TOUTES les discussions passées avec Claude. Remplace la fouille des mails : ne dis jamais « je n'ai pas ce mail » sans l'avoir appelée. Plusieurs mots = mieux (nom + sujet). Pour lire un élément en entier (mail complet, discussion complète) : rappelle avec id. Lecture seule.",
+    inputSchema: { type: 'object', properties: {
+      question: { type: 'string', description: "Mots à chercher (ex. « facture Saur Arles », « Sylvain Orange résiliation », « trajet Bercy »)." },
+      sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
+      depuis: { type: 'string', description: 'Facultatif : AAAA-MM-JJ' }, jusqua: { type: 'string', description: 'Facultatif : AAAA-MM-JJ' },
+      limite: { type: 'integer', minimum: 1, maximum: 50 },
+      id: { type: 'string', description: "Id d'un résultat (mail:…, notion:…, discussion:…) pour le lire en entier." }
+    } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      if (!memoireActive()) {
+        if (!a.question) return { erreur: 'mémoire pas encore branchée' };
+        return { memoire_pas_branchee: true, a_la_place: await chercherDocument([a.question]) };
+      }
+      if (a.id) {
+        const id = String(a.id);
+        if (id.startsWith('discussion:')) { const d = await discussionComplete(id.slice(11)); if (d) return d; }
+        const e = await elementComplet(id);
+        return e || { introuvable: true, id };
+      }
+      if (!String(a.question || '').trim()) return { erreur: 'question vide' };
+      const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
+      waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {})); // la mémoire se rafraîchit en arrière-plan
+      return {
+        question: a.question, trouve: resultats.length, resultats, memoire: etat,
+        consigne: resultats.length
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne."
+          : "Rien dans la mémoire avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis chercher_document, Gmail, Drive, Internet, avant de dire que ça n'existe pas."
+      };
+    }
+  },
+  {
+    name: 'retenir',
+    title: 'Retenir la discussion',
+    description: "À APPELER À CHAQUE RÉPONSE où quelque chose d'utile a été dit (info, décision, demande, résultat, préférence de Franck) : enregistre la discussion en cours dans sa mémoire (un dossier par discussion), pour que toute future discussion s'en souvienne. Premier appel sans discussion_id : il en renvoie un, à réutiliser pour toute la discussion. franck = ce qu'il a dit/demandé (court, ses mots), claude = ce que tu as répondu ou fait (court, avec les chiffres, noms et dates), faits = les infos durables à retenir (une phrase chacune), resume = où en est la discussion (réécrit à chaque fois), sujets = mots-clés (personnes, sociétés, biens). Ne remplace pas maj_dossier ni noter_journal (Décision).",
+    inputSchema: { type: 'object', properties: {
+      discussion_id: { type: 'string' }, titre: { type: 'string', maxLength: 120 },
+      franck: { type: 'string' }, claude: { type: 'string' },
+      faits: { type: 'array', items: { type: 'string' } }, resume: { type: 'string' }, sujets: { type: 'string' }
+    } },
+    async run(a) {
+      if (!memoireActive()) return { ok: false, erreur: 'mémoire pas encore branchée : rien enregistré (le dire à Franck une fois).' };
+      return retenirDiscussion(a);
+    }
+  },
+  {
     name: 'chercher_document',
     title: 'Chercher un document partout',
     description: "OBLIGATOIRE avant de dire qu'un document manque ou de le demander à Franck : fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
@@ -808,7 +863,7 @@ async function handle(msg) {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
-      instructions: "Mon QG : sujets, tâches, agenda et journal de Franck. AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier (règles + sommaire de tous ses sujets) et applique ses règles. NE TERMINE JAMAIS par une question qui propose une action (« veux-tu que je l'ouvre / que je cherche / que je regarde ? ») : fais-la tout de suite, puis réponds. Pour un sujet ou une personne : ouvre sa fiche (mon_dossier) sans demander ; pour un rendez-vous : ma_journee donne la personne, ses mails, sa fiche et sa société. L'accord ne se demande que pour envoyer, supprimer ou payer. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
+      instructions: "Mon QG : sujets, tâches, agenda et journal de Franck. AU DÉBUT DE CHAQUE DISCUSSION, appelle d'abord lire_en_premier (règles + sommaire de tous ses sujets) et applique ses règles. MÉMOIRE TOTALE : dès que Franck parle d'une chose passée (mail, personne, échange, document, « tu te souviens »), appelle memoire AVANT de répondre (1 seconde, tous ses mails reçus et envoyés, fiches, journal, OneDrive et toutes les discussions passées) ; et à chaque réponse utile, appelle retenir (un dossier par discussion, discussion_id à réutiliser). NE TERMINE JAMAIS par une question qui propose une action (« veux-tu que je l'ouvre / que je cherche / que je regarde ? ») : fais-la tout de suite, puis réponds. Pour un sujet ou une personne : ouvre sa fiche (mon_dossier) sans demander ; pour un rendez-vous : ma_journee donne la personne, ses mails, sa fiche et sa société. L'accord ne se demande que pour envoyer, supprimer ou payer. Chaque décision de Franck : noter_journal type Décision tout de suite. Réponses courtes en français. Jamais de suppression."
     });
   }
   if (method === 'ping') return ok(id, {});
