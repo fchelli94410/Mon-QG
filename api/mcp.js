@@ -689,9 +689,9 @@ export const TOOLS = [
   {
     name: 'memoire',
     title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "À APPELER EN PREMIER dès que Franck parle d'une chose passée ou demande une info (un mail, une personne, une facture, un échange, « on en avait parlé », « tu te souviens », un document, une date) : cherche en UNE SECONDE dans la mémoire de Mon QG, tenue à jour en continu : TOUS ses mails reçus et envoyés (tous dossiers, texte + pièces jointes), fiches des sujets (même closes), tâches, journal (décisions, bilans, activité), relances, fichiers OneDrive et TOUTES les discussions passées avec Claude. Remplace la fouille des mails : ne dis jamais « je n'ai pas ce mail » sans l'avoir appelée. Plusieurs mots = mieux (nom + sujet). Pour lire un élément en entier (mail complet, discussion complète) : rappelle avec id. Lecture seule.",
+    description: "À APPELER EN PREMIER dès que Franck parle d'une chose passée ou demande une info (un mail, une personne, une facture, un échange, « on en avait parlé », « tu te souviens », un document, une date) : cherche en UNE SECONDE dans la mémoire de Mon QG, tenue à jour en continu : TOUS ses mails reçus et envoyés (tous dossiers, texte + pièces jointes), fiches des sujets (même closes), tâches, journal (décisions, bilans, activité), relances, fichiers OneDrive et TOUTES les discussions passées avec Claude. Remplace la fouille des mails : ne dis jamais « je n'ai pas ce mail » sans l'avoir appelée. Plusieurs mots = mieux (nom + sujet). Sans question : liste les plus récents de la période (ex. discussions du jour : sources = discussion, depuis = date du jour). Pour lire un élément en entier (mail complet, discussion complète) : rappelle avec id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
-      question: { type: 'string', description: "Mots à chercher (ex. « facture Saur Arles », « Sylvain Orange résiliation », « trajet Bercy »)." },
+      question: { type: 'string', description: "Mots à chercher (ex. « facture Saur Arles », « Sylvain Orange résiliation », « trajet Bercy »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
       depuis: { type: 'string', description: 'Facultatif : AAAA-MM-JJ' }, jusqua: { type: 'string', description: 'Facultatif : AAAA-MM-JJ' },
       limite: { type: 'integer', minimum: 1, maximum: 50 },
@@ -709,11 +709,11 @@ export const TOOLS = [
         const e = await elementComplet(id);
         return e || { introuvable: true, id };
       }
-      if (!String(a.question || '').trim()) return { erreur: 'question vide' };
+      // 17/11 : sans mots, liste les éléments les plus récents (ex. discussions du jour) au lieu de « question vide »
       const [resultats, etat] = await Promise.all([chercher(a.question, a), etatMemoire().catch(() => null)]);
       waitUntil(synchroniser({ budgetMs: 40000 }).catch(() => {})); // la mémoire se rafraîchit en arrière-plan
       return {
-        question: a.question, trouve: resultats.length, resultats, memoire: etat,
+        question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
         consigne: resultats.length
           ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne."
           : "Rien dans la mémoire avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis chercher_document, Gmail, Drive, Internet, avant de dire que ça n'existe pas."

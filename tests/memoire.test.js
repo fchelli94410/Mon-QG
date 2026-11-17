@@ -107,3 +107,28 @@ test('fil de carte : retenu sous son id, relu par l’appli', async () => {
     assert.equal(fils['fil-1abc2def3'].resume, 'Annonce Booking en cours de création.');
   } finally { globalThis.fetch = vraiFetch; process.env = avant; }
 });
+
+test('mémoire sans mots : liste les plus récents (discussions du jour) au lieu de « question vide »', async () => {
+  const { chercher } = await import('../api/_souvenirs.js');
+  const avant = { url: process.env.SUPABASE_URL, cle: process.env.SUPABASE_SERVICE_KEY, fetch: global.fetch };
+  process.env.SUPABASE_URL = 'https://base.example'; process.env.SUPABASE_SERVICE_KEY = 'k';
+  const vus = [];
+  global.fetch = async (url, o = {}) => { vus.push({ url: String(url), body: o.body }); return new Response(JSON.stringify([{ id: 'discussion:d1', source: 'discussion', titre: 'Accueil', quand: '2026-11-17T18:00:00Z', texte: 'Résumé', meta: {} }]), { status: 200 }); };
+  try {
+    const r = await chercher('  ', { sources: ['discussion'], depuis: '2026-11-17', jusqua: '2026-11-17' });
+    assert.equal(r.length, 1);
+    assert.equal(r[0].id, 'discussion:d1');
+    assert.equal(r[0].extrait, 'Résumé');
+    assert.match(vus[0].url, /qg_memoire\?.*source=in\.\(discussion\)/);
+    assert.match(vus[0].url, /quand=gte\.2026-11-17&/);
+    assert.match(vus[0].url, /quand=lte\.2026-11-17T23%3A59%3A59\.999Z/);
+    assert.match(vus[0].url, /order=quand\.desc/);
+    await chercher('Suffren', { jusqua: '2026-11-17' });
+    assert.match(vus[1].url, /rpc\/qg_chercher/);
+    assert.equal(JSON.parse(vus[1].body).jusqua, '2026-11-17T23:59:59.999Z');
+  } finally {
+    global.fetch = avant.fetch;
+    if (avant.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = avant.url;
+    if (avant.cle === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = avant.cle;
+  }
+});
