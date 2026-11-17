@@ -92,6 +92,11 @@ if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Fait » laisse la carte
 await clic('pl:annuler');
 if ((await pqTitre()) !== pq1) erreurs.push('Paquet : « Annuler » ne remet pas la carte');
 await pg.evaluate("localStorage.removeItem('qg2_paquet')");
+// 17/11 soir : une carte venue d'un mail garde ✦ Claude (phrase préparée + 📝 de quoi parle la tâche + fil), à côté de ✉️ Mail
+for (let i = 0; i <= pqN && !(await pqTitre()).includes('Signer'); i++) await clic('pl:pqpas');
+await verifier('paquet (carte mail : ✉️ Mail + ✦ Claude + Autre jour)', "(() => { const b = [...document.querySelectorAll('.pq-petits.trois > *')].map((x) => x.textContent); const a = [...document.querySelectorAll('.pq-petits a')].find((x) => x.textContent.includes('Claude')); const q = a ? decodeURIComponent(a.href) : ''; return b.join('|') === '✉️ Mail|✦ Claude|Autre jour' && /^claude:\\/\\/|^https:\\/\\/claude\\.ai/.test(a.href) && /📌 ✉️ Signer/.test(q) && /🧵 fil-[a-z0-9]+/.test(q) && q.indexOf('🧵') < q.indexOf('↩'); })()");
+await pg.screenshot({ path: 'tests/capture-paquet-mail.png' });
+await pg.evaluate("localStorage.removeItem('qg2_paquet')");
 await clic('pl:photo:taches');
 await verifier('liste des tâches : tâche mail ✉️ + Ouvrir le mail, après les autres', "[...document.querySelectorAll('.ph-gl[data-k=\"t\"] b')].some((b) => b.textContent.includes('✉️ Signer')) && [...document.querySelectorAll('.mf-act a.mf-b')].some((a) => a.textContent === 'Ouvrir le mail' && a.href.includes('op=ouvrirmail'))");
 await verifier('liste des tâches (tâche jamais vue : fil neuf, sans point)', "(() => { const a = [...document.querySelectorAll('.ph-gl[data-k=\"t\"]')].find((x) => x.textContent.includes('Appeler le notaire')); const q = a ? decodeURIComponent(a.href) : ''; return /🧵 fil-[a-z0-9]+\\n↩/.test(q) && !q.includes('Où on en était'); })()");
