@@ -65,9 +65,22 @@ export async function etatEcrire(k, valeur) {
 // ---------- Recherche ----------
 export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'];
 export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
+// « jusqu'au 17/11 » = toute la journée du 17/11 (une date seule valait minuit : la journée était perdue)
+const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
 export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
-  const rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q: String(question || ''), sources: src, depuis: depuis || null, jusqua: jusqua || null, limite: Math.min(Math.max(Number(limite) || 15, 1), 50) } });
+  const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
+  const q = String(question || '').trim();
+  let rows;
+  if (q) rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q, sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n } });
+  else {
+    // 17/11 : sans mots (« les discussions d'aujourd'hui »), liste les plus récents de la période au lieu de répondre « question vide »
+    const f = [`source=in.(${src.join(',')})`];
+    if (depuis) f.push('quand=gte.' + encodeURIComponent(depuis));
+    if (jusqua) f.push('quand=lte.' + encodeURIComponent(finDeJour(jusqua)));
+    rows = ((await sb(`qg_memoire?select=id,source,titre,personnes,quand,lien,meta,texte&${f.join('&')}&order=quand.desc.nullslast&limit=${n}`)) || [])
+      .map((r) => ({ ...r, extrait: r.texte }));
+  }
   return (rows || []).map((r) => ({
     source: r.source, titre: r.titre, quand: r.quand ? String(r.quand).slice(0, 16).replace('T', ' ') : null,
     ...(r.personnes ? { personnes: coupe(r.personnes, 200) } : {}), extrait: coupe(r.extrait, 400), ...(r.lien ? { lien: r.lien } : {}),
