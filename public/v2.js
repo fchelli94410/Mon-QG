@@ -1063,7 +1063,7 @@ function ecranPlacard() {
   // 17/11 16 h (Franck : « trop d'info, indigeste » ; « un côté c'est fait, l'autre ça reste et ça revient jusqu'à zéro ») :
   // le cœur de l'accueil = le paquet du jour, UNE carte à swiper. Remplace « Ta priorité », « Ensuite » et les 3 gros boutons.
   const k = paquetCompte();
-  h += `<section class="ac-bloc pq-accueil"><div class="ph-sep"><span><span class="ac-t">🃏 À faire</span></span></div>${k.l.length ? paquetPoints(k) + paquetCarte(k.l) + paquetBoutons(k.l[0]) : paquetFin(k)}</section>`;
+  h += `<section class="ac-bloc pq-accueil"><div class="ph-sep"><span><span class="ac-t">🃏 À faire</span></span></div>${k.l.length ? paquetPoints(k) + paquetCarte(k.l, k) + paquetBoutons(k.l[0]) : paquetFin(k)}</section>`;
   // Le reste en une ligne de petits liens, un point quand il y a du nouveau ; Outlook n'est signalé que s'il ne répond pas
   const ec = echeancesTriees(ph.dues), inf = aLire(), pt = (b) => (b ? ' <i class="pq-neuf" aria-label="du nouveau"></i>' : '');
   if (!mc.frais) h += `<div class="ph-maj alerte">${mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
@@ -1373,12 +1373,24 @@ function ecranPhoto() {
 const PAQUET_MAX = 10;
 function paquetEtat() {
   const o = lireLoc('qg2_paquet', null);
-  return o && o.jour === auj() ? { derriere: o.derriere || [], faites: o.faites || [], jour: o.jour } : { jour: auj(), derriere: [], faites: [] };
+  return o && o.jour === auj() ? { derriere: o.derriere || [], faites: o.faites || [], ordre: o.ordre || [], jour: o.jour } : { jour: auj(), derriere: [], faites: [], ordre: [] };
 }
+// 17/11 soir (« savoir que je suis à la tâche 1, 2, 3… ») : chaque tâche garde son numéro de la journée (ordre) ;
+// la carte de devant = le trait bleu, qui avance à chaque « pas encore » ; toucher un trait = aller à cette tâche
 function paquet() {
   const dix = tachesTriees(photo().taches).slice(0, PAQUET_MAX), o = paquetEtat();
-  const rang = (x) => o.derriere.indexOf(x.id); // -1 = pas encore passée : reste devant, dans l'ordre de l'accueil
-  return dix.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x) || a.i - b.i).map((v) => v.x);
+  const neuves = dix.filter((x) => !o.ordre.includes(x.id)).map((x) => x.id);
+  if (neuves.length) { o.ordre = [...o.ordre, ...neuves]; ecrireLoc('qg2_paquet', o); }
+  const rang = (x) => o.derriere.indexOf(x.id); // -1 = pas encore passée : reste devant, dans l'ordre du jour
+  return dix.sort((a, b) => rang(a) - rang(b) || o.ordre.indexOf(a.id) - o.ordre.indexOf(b.id));
+}
+function paquetVa(id) {
+  const o = paquetEtat(), l = paquet(), i = l.findIndex((x) => x.id === id);
+  if (i < 1) return;
+  // les cartes sautées passent derrière, dans l'ordre : le feuilletage continue ensuite normalement
+  const saut = l.slice(0, i).map((x) => x.id);
+  o.derriere = [...o.derriere.filter((v) => !saut.includes(v)), ...saut];
+  ecrireLoc('qg2_paquet', o); rendu();
 }
 function paquetGlisse(id, fait) {
   const x = taches().find((y) => y.id === id);
@@ -1408,8 +1420,19 @@ function paquetGlisse(id, fait) {
   fete(fini);
 }
 // 17/11 (Franck : « trop d'info, indigeste ») : le même paquet sert d'accueil (inline) et d'écran plein
-function paquetCompte() { const l = paquet(), nf = paquetEtat().faites.length + (P.toast && /^pt:/.test(P.toast.cle) ? 1 : 0); return { l, nf, total: nf + l.length }; }
-const paquetPoints = ({ nf, total }) => `<div class="pq-points" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < nf ? 'ok' : i === nf ? 'ici' : ''}"></i>`).join('')}</div>`;
+// Numéros : chaque tâche garde sa place du jour (faite ou pas) ; ici = place de la carte de devant
+function paquetCompte() {
+  const l = paquet(), o = paquetEtat(), enCours = P.toast && /^pt:/.test(P.toast.cle) ? P.toast.cle.slice(3) : '';
+  const faites = new Set([...o.faites, ...(enCours ? [enCours] : [])]), reste = new Set(l.map((x) => x.id));
+  const ids = o.ordre.filter((id) => faites.has(id) || reste.has(id));
+  return { l, nf: faites.size, total: ids.length, ids, faites, ici: l.length ? ids.indexOf(l[0].id) : -1 };
+}
+const paquetPoints = ({ ids, faites, ici }) => {
+  const bouge = P.pqIci !== undefined && ici !== P.pqIci; P.pqIci = ici;
+  return `<div class="pq-points" role="group" aria-label="Tâche ${ici + 1} sur ${ids.length}">${ids.map((id, i) => faites.has(id)
+    ? `<span class="pq-pt ok" aria-label="Tâche ${i + 1} faite"><i></i></span>`
+    : `<button class="pq-pt${i === ici ? ' ici' + (bouge ? ' bouge' : '') : ''}" data-act="pl:pqva:${esc(id)}" aria-label="Aller à la tâche ${i + 1}"><i></i></button>`).join('')}</div>`;
+};
 function paquetFin({ nf }) {
   return `<div class="pq-fin"><span class="pl-ok">${IC.ok}</span><div class="pl-titre">${S.charge ? 'Je charge tes tâches…' : nf ? 'Tout est fait 🎉' : 'Rien à faire aujourd’hui'}</div><div class="pl-sous">${nf ? `${nf} tâche${nf > 1 ? 's' : ''} réglée${nf > 1 ? 's' : ''} aujourd’hui.` : ''}</div></div>`;
 }
@@ -1420,7 +1443,7 @@ function ecranPaquet() {
   return `<div class="pl-ecran carte-fit pq-ecran">${haut}
     ${paquetPoints(k)}
     <div class="pl-pousse"></div>
-    ${paquetCarte(l)}
+    ${paquetCarte(l, k)}
     <div class="pl-pousse"></div>
     ${paquetBoutons(l[0])}</div>`;
 }
@@ -1430,17 +1453,20 @@ function paquetBoutons(x) {
   return `<div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
     <div class="pl-deux pq-petits${x.mailId ? ' trois' : ''}">${x.mailId ? `<a class="pl-btn blanc" href="${esc(c.ouvrir)}"${EXT()}>✉️ Mail</a>` : ''}<a class="pl-btn blanc" href="${esc(lienClaudeCarte(c))}"${EXT()}>✦ Claude</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>`;
 }
-function paquetCarte(l) {
+// 17/11 soir : la carte porte son numéro (« 3/9 ») ; toucher la carte = Claude avec la phrase préparée (comme ✦ Claude) ;
+// la nouvelle carte sort de la pile (animation seulement quand la carte de devant change, pas à chaque rafraîchissement)
+function paquetCarte(l, k = paquetCompte()) {
   const o = paquetEtat(), x = l[0], c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour'), revient = o.derriere.includes(x.id);
+  const arrive = P.pqDevant !== undefined && P.pqDevant !== x.id; P.pqDevant = x.id;
   return `<div class="pq-pile">${l.length > 2 ? '<div class="pq-dos d2"></div>' : ''}${l.length > 1 ? '<div class="pq-dos d1"></div>' : ''}
-    <article class="pl-carte pq-carte" data-paquet="${esc(x.id)}" data-cle="${esc(c.cle)}">
+    <article class="pl-carte pq-carte${arrive ? ' arrive' : ''}" data-paquet="${esc(x.id)}" data-cle="${esc(c.cle)}" data-claude="${esc(lienClaudeCarte(c))}">
       <span class="pl-tampon fait">FAIT</span><span class="pl-tampon tard">PAS ENCORE</span>
-      <span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(revient ? 'Elle revient · ' + c.etiquette : c.etiquette)}</span>
+      <div class="pq-tete"><span class="pl-etq" style="color:${c.coul};background:${c.coul}17">${esc(revient ? 'Elle revient · ' + c.etiquette : c.etiquette)}</span><span class="pq-num">${k.ici + 1}<small>/${k.total}</small></span></div>
       <h1>${esc(c.titre)}</h1>
       ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
       ${x.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(x.noublie, 100))}</p>` : ''}
     </article></div>
-    <p class="pq-aide">→ fait · ← pas encore (elle revient)</p>`;
+    <p class="pq-aide">→ fait · ← pas encore · touche : Claude</p>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »
@@ -2524,6 +2550,12 @@ function clicV2(arg) {
 }
 
 
+// 17/11 soir : toucher la carte du paquet = Claude avec la phrase préparée + la mémoire de la tâche (comme ✦ Claude)
+app.addEventListener('click', (e) => {
+  const el = e.target.closest('.pq-carte');
+  if (!el || e.target.closest('button, a') || Date.now() - (P.finGlisse || 0) < 400 || !el.dataset.claude) return;
+  const u = el.dataset.claude; if (APP_CLAUDE) location.href = u; else window.open(u, '_blank', 'noopener');
+});
 // 05/11 : toucher une carte priorité = l'ouvre en grand (là, on glisse : gauche = plus tard, droite = réglé)
 app.addEventListener('click', (e) => {
   const el = e.target.closest('.pr-carte');
@@ -2696,6 +2728,7 @@ app.addEventListener('click', (e) => {
       el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${fait ? 600 : -600}px) rotate(${fait ? 18 : -18}deg)`;
       setTimeout(() => paquetGlisse(id, fait), 180); return;
     }
+    else if (arg.startsWith('pqva:')) { paquetVa(arg.slice(5)); return; }
     else if (arg === 'pqjour') { const el = document.querySelector('.pq-carte'), id = el && el.dataset.paquet; if (id) bandeauDate(id, { tache: true }); return; }
     else if (arg === 'journee') { S.ecran = 'accueil'; window.scrollTo(0, 0); }
     else if (arg === 'tardvoir') { S.ecran = 'tard'; window.scrollTo(0, 0); }

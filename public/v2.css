@@ -643,10 +643,21 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 
 /* 17/11 : paquet du jour (style Tinder) — une carte par tâche, deux dos de cartes derrière, une pastille par tâche */
 .pq-liste { min-height: 46px; padding: 0 16px; border: 1.5px solid #CFCDC6; border-radius: 23px; background: #FFFFFF; color: #3A63B8; font: inherit; font-size: 18px; font-weight: 600; }
-.pq-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
-.pq-points i { width: 22px; height: 6px; border-radius: 3px; background: #E3E1DA; }
-.pq-points i.ok { background: #2F7A4F; }
-.pq-points i.ici { background: #3A63B8; }
+/* 17/11 soir : un trait par tâche, à sa place du jour ; le bleu (plus long) suit la carte de devant ; on peut toucher un trait */
+.pq-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 10px; }
+.pq-pt { display: flex; align-items: center; justify-content: center; height: 30px; padding: 0 2px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pq-pt i { display: block; width: 18px; height: 6px; border-radius: 3px; background: #E3E1DA; transition: width .25s ease, background .25s ease; }
+.pq-pt.ok i { background: #2F7A4F; }
+.pq-pt.ici i { width: 34px; background: #3A63B8; }
+.pq-pt.bouge i { animation: pq-trait .3s ease; }
+@keyframes pq-trait { from { width: 18px; opacity: .5; } to { width: 34px; opacity: 1; } }
+.pq-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pq-num { flex: none; font-size: 22px; font-weight: 700; color: #1F2329; line-height: 1.6; }
+.pq-num small { font-size: 17px; font-weight: 500; color: #8A8D93; }
+.pq-carte { cursor: pointer; }
+.pq-carte.arrive { animation: pq-arrive .28s ease-out; }
+@keyframes pq-arrive { from { transform: translateY(13px) scale(.95); opacity: .7; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pq-pt i, .pq-pt.bouge i, .pq-carte.arrive { transition: none; animation: none; } }
 .pq-pile { position: relative; padding-bottom: 26px; }
 .pq-dos { position: absolute; left: 0; right: 0; top: 10px; bottom: 26px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(40,40,30,.06); }
 .pq-dos.d1 { transform: translateY(13px) scale(.95); opacity: .85; }

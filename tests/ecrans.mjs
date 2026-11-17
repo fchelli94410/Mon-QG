@@ -80,14 +80,21 @@ const pqN = await pg.evaluate("document.querySelectorAll('.pq-points i').length"
 const pq1 = await pqTitre();
 await verifier('paquet (une carte, une pastille par tâche, boutons)', "!!document.querySelector('.pq-carte') && document.querySelectorAll('.pq-points i').length >= 3 && !!document.querySelector('[data-act=\"pl:pqfait\"]') && !!document.querySelector('[data-act=\"pl:pqpas\"]')");
 await pg.screenshot({ path: 'tests/capture-paquet.png' });
+// 17/11 soir : numéro « 1/N » sur la carte ; le trait bleu suit la carte ; toucher la carte = Claude préparé ; toucher un trait = cette tâche
+const pqIci = "[...document.querySelectorAll('.pq-points .pq-pt')].findIndex((b) => b.classList.contains('ici'))";
+await verifier('paquet (numéro 1/N, 1er trait bleu, carte = lien Claude)', `document.querySelector('.pq-num').textContent === '1/' + ${pqN} && ${pqIci} === 0 && /📌 /.test(decodeURIComponent(document.querySelector('.pq-carte').dataset.claude))`);
 await clic('pl:pqpas');
 if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Pas encore » ne passe pas à la carte suivante');
+await verifier('paquet (pas encore : 2/N, le trait bleu avance)', `document.querySelector('.pq-num').textContent === '2/' + ${pqN} && ${pqIci} === 1`);
+await pg.click('.pq-points .pq-pt:nth-child(1)'); await pg.waitForTimeout(150);
+if ((await pqTitre()) !== pq1) erreurs.push('Paquet : toucher le 1er trait ne ramène pas la 1re tâche');
+await clic('pl:pqpas');
 for (let i = 1; i < pqN - 1; i++) await clic('pl:pqpas');
 await clic('pl:pqpas');
 if ((await pqTitre()) !== pq1) erreurs.push('Paquet : la carte « pas encore » ne revient pas après les autres');
 await verifier('paquet (carte revenue marquée)', "document.querySelector('.pq-carte .pl-etq').textContent.startsWith('Elle revient')");
 await clic('pl:pqfait');
-await verifier('paquet (fait : carte suivante + Annuler)', "document.querySelectorAll('.pq-points i.ok').length === 1 && !!document.querySelector('[data-act=\"pl:annuler\"]')");
+await verifier('paquet (fait : carte suivante + Annuler)', "document.querySelectorAll('.pq-pt.ok').length === 1 && !!document.querySelector('[data-act=\"pl:annuler\"]')");
 if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Fait » laisse la carte devant');
 await clic('pl:annuler');
 if ((await pqTitre()) !== pq1) erreurs.push('Paquet : « Annuler » ne remet pas la carte');
