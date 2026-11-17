@@ -1044,10 +1044,12 @@ function ecranPlacard() {
   // 0) 16/11 23 h 15 (décision de Franck) : les rendez-vous des prochaines 24 h, en tête (la veille au soir pour un rendez-vous
   //    du matin) ; à moins de 3 h la ligne passe en rouge et clignote. Puis UNE seule priorité, la plus importante.
   const rv = rdvsProches();
-  if (rv.length) h += blocAccueil('🕒 Rendez-vous', rv.length, rv.map(ligneRdv), 10, 'taches', '');
+  // 17/11 (Franck : « bloquer la hauteur maximum » des rendez-vous) : 2 rendez-vous au plus sur l'accueil (les plus proches),
+  // le reste derrière « Voir les N autres rendez-vous › » qui ouvre la Journée
+  if (rv.length) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🕒 Rendez-vous</span></span></div><div class="ph-liste">${rv.slice(0, 2).map(ligneRdv).join('')}</div>${rv.length > 2 ? `<button class="ac-voir" data-act="v2:journee">Voir ${rv.length - 2 > 1 ? 'les ' + (rv.length - 2) + ' autres rendez-vous' : 'l’autre rendez-vous'} ›</button>` : ''}</section>`;
   // 16/11 23 h 30 : après un rendez-vous, Claude demande comment ça s'est passé (le résumé va au Journal et dans la fiche)
   const db = rdvsARaconter();
-  if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.map(ligneDebrief), 3, 'taches', '');
+  if (db.length) h += blocAccueil('🗣️ Comment ça s’est passé ?', 0, db.slice(0, 1).map(ligneDebrief), 1, 'taches', ''); // 17/11 : un débrief à la fois (hauteur limitée), le suivant vient après
   const p1 = top[0];
   if (p1) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">🎯 Ta priorité</span></span></div><div class="pr-liste">${cartePriorite(p1, 0)}</div></section>`;
   // 16/11 23 h 45 : le Coach, une question de suivi à la fois (Oui / Non / Autre chose) ; rien à demander = pas de bloc

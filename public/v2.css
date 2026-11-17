@@ -638,3 +638,5 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .ac-case-v { align-self: flex-end; margin-top: 2px; font-size: 18px; font-weight: 700; color: #1F3F94; }
 .ac-case.vide { background: #EEF8F1; border-color: #CFE8D8; box-shadow: none; cursor: default; }
 .ac-case-vide { font-size: 19px; font-weight: 700; color: #1E6B43; }
+.ph .ph-l.rdv { padding: 12px 16px; border-radius: 16px; } /* 17/11 : rendez-vous moins hauts */
+.ph .ph-l.rdv b { font-size: 20px; }
