@@ -151,9 +151,9 @@ function pastille() {
   try {
     if (!navigator.setAppBadge) return;
     const ph = photo();
-    // 17/11 : le chiffre de l'icône = ce que l'anneau dit qu'il reste (un mail à traiter est déjà une tâche : pas compté deux fois)
-    void ph;
-    const jd = jaugeDetail(), n = jd.tj - jd.fj;
+    // 17/11 1 h (décision de Franck, l'icône affichait 109) : le chiffre de l'icône = tâches à faire (mails à traiter compris,
+    // ce sont des tâches) + rendez-vous du jour pas encore passés. Rien d'autre (ni habitudes, ni échéances, ni mails d'Outlook).
+    const jd = jaugeDetail(), n = ph.taches.length + jd.rdvj.filter((x) => !jd.passe(x)).length;
     if (n === dernierBadge) return;
     dernierBadge = n;
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { dernierBadge = -1; });
