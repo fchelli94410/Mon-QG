@@ -1021,6 +1021,8 @@ function photo() {
 // Accueil (décisions du 05/11) : en haut tes 3 priorités du jour (cartes à glisser : droite = réglé, gauche = plus tard),
 // puis la bulle d'infos du coach, les 3 compteurs (Mails, Tâches, Relances) qui tournent comme une horloge à volets quand un chiffre baisse,
 // la jauge, les rendez-vous du jour et tes 2 objectifs. Rien n'est caché : si Outlook ne répond pas, c'est écrit.
+// 17/11 : onglet choisi sur l'accueil (Tâches, Échéances ou Mails), gardé d'une ouverture à l'autre
+const ongletAccueil = () => S.onglet || lireLoc('qg2_onglet', 'taches');
 function ecranPlacard() {
   const ph = photo(), mt = cartesMaintenant(), pr = priorites(), top = pr.slice(0, 3), reste = pr.slice(3);
   const mc = mailsConnus();
@@ -1060,21 +1062,26 @@ function ecranPlacard() {
   else if (urgente && !soir && seance) h += `<section class="ac-bloc"><div class="ph-sep"><span><span class="ac-t">💬 Les autres questions</span></span></div>${seance}</section>`;
   // 1) Tâches à faire : dépassées (⚠️), puis aujourd'hui, puis réponses aux mails (✉️) — sans la priorité affichée au-dessus
   const ts = tachesTriees(ph.taches).filter((x) => !p1 || p1.cle !== 't:' + x.id);
-  // 17/11 : le chiffre du bloc = toutes les tâches (mails compris) que compte l'anneau, la priorité du dessus comprise
-  h += blocAccueil('✅ Tâches à faire', ph.taches.length, ts.map(ligneAFaire), 8, 'taches', S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.');
   // 2) Échéances : on attend quelqu'un, le délai normal est passé
   const ec = echeancesTriees(ph.dues).filter((x) => !p1 || p1.cle !== 'r:' + x.id);
-  h += blocAccueil('⏳ Échéances', ph.dues.length, ec.map(ligneEcheance), 5, 'relances', 'Personne à relancer.');
   // 3) Journal des mails : de l'information seulement
   const inf = aLire();
-  h += blocAccueil('📬 Journal des mails', inf.length, inf.map(ligneInfo), 5, 'alire', mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.');
-  h += `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>`;
-  h += `<p class="pl-aide">Glisse une ligne à droite : fait (ou effacé) · à gauche : plus tard</p>`;
+  // 17/11 (Franck : « faut scroller beaucoup vers le bas pour avoir tout ») : les 3 listes ne sont plus empilées ;
+  // 3 onglets côte à côte (Tâches · Échéances · Mails), une seule liste affichée à la fois, lignes compactes, 5 au plus ;
+  // le rappel rose des rendez-vous du bas est retiré (ils sont déjà en tête de l'accueil)
+  const ong = [
+    { k: 'taches', t: 'Tâches', l: ts.map(ligneAFaire), vide: S.charge && !S.items.length ? 'Je charge tes tâches…' : 'Rien à faire aujourd’hui.' },
+    { k: 'relances', t: 'Échéances', l: ec.map(ligneEcheance), vide: 'Personne à relancer.' },
+    { k: 'alire', t: 'Mails', l: inf.map(ligneInfo), vide: mc.liste === null && !mc.frais ? 'Outlook ne répond pas pour le moment.' : 'Rien de nouveau.' }
+  ];
+  let choix = ong.find((o) => o.k === ongletAccueil());
+  if (!choix || (!choix.l.length && !S.ongletChoisi)) choix = ong.find((o) => o.l.length) || ong[0];
+  h += `<section class="ac-bloc ac-onglets-bloc"><div class="ac-onglets" role="tablist">${ong.map((o) => `<button role="tab" aria-selected="${o === choix}" class="ac-ong${o === choix ? ' on' : ''}" data-act="pl:onglet:${o.k}">${o.t}${o.l.length ? '<i aria-label="à voir"></i>' : ''}</button>`).join('')}</div>`
+    + (choix.l.length ? `<div class="ph-liste compacte">${choix.l.slice(0, 5).join('')}</div>${choix.l.length > 5 ? `<button class="ac-voir" data-act="pl:photo:${choix.k}">Tout voir</button>` : ''}` : `<p class="ph-vide">${choix.vide}</p>`)
+    + (choix.k === 'alire' || !mc.frais ? `<div class="ph-maj${mc.frais ? '' : ' alerte'}">${mc.frais ? 'Outlook vérifié ' + ilYa(mc.t) : mc.t ? '⚠︎ Outlook ne répond pas · dernière lecture ' + ilYa(mc.t) : enCours() === undefined ? 'Je lis ta boîte Outlook…' : '⚠︎ Outlook ne répond pas pour le moment'}</div>` : '')
+    + (choix.l.length ? '<p class="pl-aide petit">Glisse à droite : fait · à gauche : plus tard</p>' : '') + '</section>';
   // la jauge de la journée est maintenant l'anneau du haut (heroJour)
   if (badgeAProposer()) h += `<button class="pl-maint" data-act="pl:badge"><span class="e">ICÔNE</span><span class="t">Afficher le chiffre de ce qui reste à faire sur l'icône</span></button>`;
-  // (le Coach est maintenant juste sous « Ta priorité »)
-  // 5) rendez-vous du jour, 6) objectifs
-  h += rdvAccueil();
   h += ligneObjectifs();
   h += `<div class="pl-liens">${placard(true).length ? `<button data-act="pl:tardvoir">Plus tard</button>` : ''}${idees().length ? `<button data-act="v2:idees">Idées</button>` : ''}<button data-act="pl:brief">Brief</button><button data-act="pl:journee">Listes</button></div></div>`;
   setTimeout(retenirCompteurs, 0);
@@ -1298,7 +1305,7 @@ const numero = () => '';
 function ligneAFaire(x, i) {
   const retard = jourDe(x) < auj();
   const quand = retard ? 'Dépassée · prévue ' + esc(libJour(jourDe(x)).toLowerCase()) : 'Aujourd’hui' + (heureDe(x) ? ' · ' + esc(fmtHeure(heureDe(x)).trim()) : '');
-  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${estMail(x) && !/^\s*✉️/.test(x.title || '') ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span>${quand}</span></a>`;
+  const a = `<a class="ph-l ph-gl${retard ? ' retard' : ''}" data-k="t" data-id="${esc(x.id)}" href="${esc(lienClaudeCarte(carteTache(x, 'jour')))}"${EXT()}><b>${numero(i)}${retard ? '⚠️ ' : ''}${estMail(x) && !/^\s*✉️/.test(x.title || '') ? '✉️ ' : ''}${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}${x.noublie ? `<span class="det">N’oublie pas : ${esc(court(x.noublie, 80))}</span>` : ''}<span${!retard && !heureDe(x) ? ' class="q-auj"' : ''}>${quand}</span></a>`;
   return x.mailId ? `<div class="mf-l">${a}<div class="mf-act"><a class="mf-b" href="${esc(lienMailTache(x))}">Ouvrir le mail</a></div></div>` : a;
 }
 // Rendez-vous (Notion « Agenda » et agenda Outlook) qui commencent dans les 24 h, ou en cours ; un même rendez-vous une seule fois
@@ -2646,6 +2653,7 @@ app.addEventListener('click', (e) => {
       parler((q ? q.texte : S.ecran === 'placard' ? (inf ? inf.t : 'Rien de nouveau.') : texteCoach()) + (c ? ' ' + c.titre + '. ' + c.pourquoi : ''));
       return;
     }
+    else if (arg && arg.startsWith('onglet:')) { S.onglet = arg.slice(7); S.ongletChoisi = true; ecrireLoc('qg2_onglet', S.onglet); }
     else if (arg && arg.startsWith('photo:')) { S.photo = arg.slice(6); S.ecran = 'photo'; window.scrollTo(0, 0); }
     else if (arg && arg.startsWith('voir:')) { retenirCarte(arg.slice(5)); S.ecran = 'carte'; window.scrollTo(0, 0); }
     else if (arg === 'reste') { S.ecran = 'reste'; window.scrollTo(0, 0); }

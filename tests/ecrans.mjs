@@ -64,7 +64,10 @@ const clic = async (act) => { const b = await pg.$(`[data-act="${act}"]`); if (!
 await pg.goto(`http://localhost:${PORT}/`);
 await pg.waitForTimeout(1200);
 // 16/11 23 h 30 (décision de Franck) : l'accueil = 3 blocs dans cet ordre : Tâches à faire, Échéances, Journal des mails
-await verifier('accueil (3 blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).filter((t) => t !== 'Ton bilan du soir').join('|') === 'Rendez-vous|Ta priorité|Tâches à faire|Échéances|Journal des mails' && !!document.querySelector('.hero .hero-anneau')");
+await verifier('accueil (blocs dans l’ordre)', "[...document.querySelectorAll('.ac-bloc .ac-t')].map((s) => s.textContent.replace(/^\\S+\\s/, '')).filter((t) => t !== 'Ton bilan du soir').join('|') === 'Rendez-vous|Ta priorité' && !!document.querySelector('.hero .hero-anneau')");
+// 17/11 (Franck : trop de défilement) : 3 onglets Tâches · Échéances · Mails, une seule liste à la fois, Tâches d'abord
+await verifier('accueil (3 onglets, Tâches ouvert)', "[...document.querySelectorAll('.ac-ong')].map((b) => b.textContent.trim()).join('|') === 'Tâches|Échéances|Mails' && document.querySelector('.ac-ong.on').textContent.includes('Tâches') && !document.querySelector('.ph-gl[data-k=\"r\"]') && !document.querySelector('.ph-gl[data-k=\"l\"]')");
+await verifier('accueil (tient en moins de 2 écrans)', "document.documentElement.scrollHeight < 2 * innerHeight");
 // 16/11 23 h 15 : rendez-vous des prochaines 24 h en tête (une seule fois), puis UNE seule priorité
 await verifier('accueil (rendez-vous 24 h, une seule fois)', "document.querySelectorAll('.ph-l.rdv').length === 1 && document.querySelector('.ph-l.rdv').textContent.includes('Rendez-vous test')");
 await verifier('accueil (plus de compteurs, une seule priorité)', "!document.querySelector('.ph-grille') && document.querySelectorAll('.pr-carte').length === 1 && !document.querySelector('[data-act=\"pl:photo:mails\"]')");
@@ -73,18 +76,20 @@ await verifier('accueil (tâche mail ✉️ + Ouvrir le mail, après les autres)
 // 17/11 : la carte déjà vue avec Claude montre son dernier point, et son bouton Claude repart du même fil
 await verifier('accueil (fil de la carte : dernier point + même fil)', "(() => { const c = document.querySelector('.pr-carte'), f = c && c.querySelector('.pr-fil'), a = c && [...c.querySelectorAll('a')].find((x) => x.textContent === 'Claude'); const q = a ? decodeURIComponent(a.href) : ''; return !!f && f.textContent.includes('Dernier point (16/11)') && /🧵 fil-[a-z0-9]+ · Où on en était \\(16\\/11\\) : Booking accepte/.test(q) && q.indexOf('🧵') < q.indexOf('↩'); })()");
 await verifier('accueil (tâche jamais vue : fil neuf, sans point)', "(() => { const a = [...document.querySelectorAll('.ph-gl[data-k=\"t\"]')].find((x) => x.textContent.includes('Appeler le notaire')); const q = a ? decodeURIComponent(a.href) : ''; return /🧵 fil-[a-z0-9]+\\n↩/.test(q) && !q.includes('Où on en était'); })()");
-await verifier('accueil (échéance)', "!!document.querySelector('.ac-bloc .ph-gl[data-k=\"r\"]')");
-await verifier('accueil (journal des mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");
+await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
+await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
+await clic('pl:onglet:relances');
+await verifier('accueil (onglet Échéances)', "!!document.querySelector('.ac-bloc .ph-gl[data-k=\"r\"]') && !document.querySelector('.ph-gl[data-k=\"t\"]')");
+await clic('pl:onglet:alire');
+await verifier('accueil (onglet Mails : Vu seulement)', "document.body.textContent.includes('Dr Martin') && [...document.querySelectorAll('.ac-bloc .ph-gl[data-k=\"l\"]')].length === 1 && !!document.querySelector('[data-act=\"pl:effacer:l1\"]') && ![...document.querySelectorAll('.mf-b')].some((b) => b.textContent.includes('Claude'))");
 await verifier('accueil (plus de boutons Plus tard / Jamais / Fait)', "!document.querySelector('[data-act=\"pl:jamais\"]') && !document.querySelector('.ph-trois')");
 await verifier('accueil (Outlook vérifié)', "document.querySelector('.ph-maj').textContent.includes('Outlook vérifié')");
 // 16/11 23 h 45 : le Coach ne pose que les questions de suivi ; aucune question = pas de bloc (ni bande « N choses à régler »)
 await verifier('accueil (pas de coach sans question)', "!document.querySelector('.bulle') && !document.querySelector('.pl-coach')");
-await verifier('accueil (rendez-vous une seule fois)', "document.querySelectorAll('.pl-rdvs .l').length === 2");
+await verifier('accueil (rendez-vous une seule fois, plus de rappel rose en bas)', "!document.querySelector('.pl-rdvs')");
 await verifier('accueil (anneau de la journée)', "!!document.querySelector('.hero-anneau .plein') && /^(\\d+|🏆)$/.test(document.querySelector('.hero-anneau .pct').textContent.trim())");
 // 05/11 23 h 25 (décision de Franck) : objectifs mis de côté, plus rien sur l'accueil
 await verifier('accueil (objectifs cachés)', "!document.querySelector('.obj')");
-await verifier('accueil (rappel N’oublie pas)', "document.body.textContent.includes('N’oublie pas : les photos')");
-await pg.screenshot({ path: 'tests/capture-accueil.png', fullPage: true });
 // 16/11 23 h 55 : toucher une info du journal ouvre le mail en entier dans l'appli ; « Vu ✓ (effacer) » l'efface et revient à l'accueil
 await clic('pl:lire:l1');
 await verifier('journal des mails : lecture du mail dans l’appli', "document.body.textContent.includes('Résultats d’analyse') && !!document.querySelector('[data-act=\"pl:effacer:l1\"]')");

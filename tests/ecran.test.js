@@ -395,7 +395,7 @@ test('26. Journal des mails : bloc de l’accueil sans chiffre (17/11 : un seul 
   await Q.charger();
   homeAvec([m1, m2]);
   S.ecran = 'placard';
-  assert.match(Q.ecranPlacard(), /Journal des mails<\/span><\/span>/);
+  assert.match(Q.ecranPlacard(), /data-act="pl:onglet:alire">Mails/); // 17/11 : onglet Mails
   assert.ok(!/class="ac-n"/.test(Q.ecranPlacard()), 'plus de chiffre à côté des titres de blocs');
   assert.equal(Q.photo().mails.length, 0, 'ne compte pas dans le chiffre Mails');
   homeAvec([]);
