@@ -321,6 +321,25 @@ test('20. rendez-vous retiré : sort de « Maintenant », de la journée et de l
   degeler(M());
 });
 
+test('20 bis. rendez-vous sans heure (minuit) : jamais en rouge ; le rendez-vous à vraie heure passe devant, sans doublon', async () => {
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoDe = (d) => { const off = -d.getTimezoneOffset(); return jourIsoLocal(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00' + (off >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(off) / 60)) + ':' + pad(Math.abs(off) % 60); };
+  const jourIsoLocal = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const dans50 = new Date(Date.now() + 50 * 60000);
+  if (jourIsoLocal(dans50) !== ajd) return; // tard le soir : le cas ne se pose pas
+  const minuit = new Date(ajd + 'T00:00:00'), fin = new Date(ajd + 'T23:00:00');
+  ajouterItem(M(), { title: 'Signature vente', type: 'Agenda', date: { start: isoDe(minuit), end: isoDe(fin) } });
+  ajouterItem(M(), { title: 'RDV médical', type: 'Agenda', date: isoDe(dans50) });
+  await Q.charger();
+  const mt = Q.cartesMaintenant().map((c) => c.titre);
+  assert.ok(!mt.includes('Signature vente'), 'pas de « Maintenant · 0 h »');
+  assert.equal(mt[0], 'RDV médical', 'le rendez-vous à vraie heure est en rouge 1 h avant');
+  const h = Q.ecranPlacard();
+  assert.equal((h.match(/RDV médical/g) || []).length, 1, 'pas de doublon carte rouge + liste');
+  assert.match(h, /Aujourd’hui · heure à confirmer/);
+  assert.doesNotMatch(h, /En cours · 0 h/);
+});
+
 test('21. habitude faite : comptée « réglée » dans la jauge, jamais dans les tâches', async () => {
   const h = ajouterItem(M(), { title: 'Marcher 30 min', type: 'Habitude', frequence: 'Chaque jour' });
   await Q.charger();
