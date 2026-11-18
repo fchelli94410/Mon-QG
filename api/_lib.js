@@ -143,7 +143,7 @@ export function surPageEcrite(fn) { ECOUTEURS.push(fn); }
 
 export function notionErrorMessage(e) {
   if (e.status === 401) return 'La clé Notion (NOTION_TOKEN) est refusée. Vérifie-la sur Vercel.';
-  if (e.status === 404 || e.code === 'object_not_found') return 'Notion ne trouve pas la base. As-tu bien ajouté la connexion « Mon QG » à la base Notion ?';
+  if (e.status === 404 || e.code === 'object_not_found') return 'Notion ne trouve pas cet élément (identifiant faux ou élément supprimé).';
   if (e.status === 429) return 'Notion demande de ralentir. Réessaie dans quelques secondes.';
   return 'Erreur Notion : ' + e.message;
 }

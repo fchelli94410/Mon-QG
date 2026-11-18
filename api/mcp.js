@@ -10,7 +10,7 @@ import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
-import { jetonServeur, drapeauTermine, lignesDesMails } from './_tri.js';
+import { jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL } from './_tri.js';
 import { createDraft, getMsEvents } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
@@ -85,10 +85,10 @@ async function contexteRdv(atCal, evs) {
     if (!d) return;
     const gens = [d.organizer, ...(d.attendees || [])].map((x) => (x && x.emailAddress) || {}).filter((x) => x.address && !/altedis\.com$|chelli/i.test(x.address + ' ' + (x.name || '')));
     const vus = new Set();
-    const personnes = [];
-    for (const p of gens) {
+    // 18/11 (audit) : les invités en même temps (avant : un par un, jusqu'à ~17 s pour 5 invités)
+    const uniques = gens.filter((p) => { const k = String(p.address).toLowerCase(); if (vus.has(k)) return false; vus.add(k); return true; });
+    const personnes = await Promise.all(uniques.map(async (p) => {
       const adr = String(p.address).toLowerCase();
-      if (vus.has(adr)) continue; vus.add(adr);
       const dom = adr.split('@')[1] || '';
       let mails = [];
       if (atMail) {
@@ -100,9 +100,9 @@ async function contexteRdv(atCal, evs) {
       const fiche = dossiers.find((f) => norm(f.contact).includes(adr) || (nom.length > 4 && norm(f.contact + ' ' + f.titre).includes(nom)));
       const site = dom && !PERSO_DOM.test(dom) ? 'https://' + dom : null;
       const presentation = site ? await presentationSite(site) : null;
-      personnes.push({ nom: p.name || adr, adresse: adr, ...(site ? { site_societe: site } : {}), ...(presentation ? { presentation_societe: presentation } : {}),
-        derniers_mails: mails, ...(fiche ? { sujet_lie: { id: fiche.id, titre: fiche.titre, ou: fiche.fiche.ou } } : {}) });
-    }
+      return { nom: p.name || adr, adresse: adr, ...(site ? { site_societe: site } : {}), ...(presentation ? { presentation_societe: presentation } : {}),
+        derniers_mails: mails, ...(fiche ? { sujet_lie: { id: fiche.id, titre: fiche.titre, ou: fiche.fiche.ou } } : {}) };
+    }));
     if (!personnes.length && !d.bodyPreview) return;
     out[e.id] = { description: String(d.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 300) || null, personnes,
       consigne: "Pour dire « à quel sujet » : description, puis derniers mails, puis sujet lié ; si rien, ouvre le site de la société (ou cherche la personne sur Internet) et dis qui elle est et ce qu'elle fait, sans demander." };
@@ -303,6 +303,14 @@ export const TOOLS = [
     annotations: { readOnlyHint: true },
     async run(args) {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? args.date : dayParis(new Date());
+      // 18/11 (audit) : agenda Outlook et liste Notion lus en même temps
+      const agendaP = (async () => {
+        const at = await jetonServeur('Calendars.ReadWrite offline_access');
+        const debut = new Date(day + 'T00:00:00Z'); debut.setUTCHours(debut.getUTCHours() - 14);
+        const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
+        return { at, r: at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' } };
+      })();
+      agendaP.catch(() => {});
       const items = await allItems();
       const projets = Object.fromEntries(items.filter((i) => i.type === 'Projet').map((i) => [i.id, i.title]));
       const short = (i) => ({
@@ -317,10 +325,7 @@ export const TOOLS = [
       // Rendez-vous Outlook du jour (acceptés et provisoires), avec le jeton gardé côté serveur
       let outlook = [], note = null;
       try {
-        const at = await jetonServeur('Calendars.ReadWrite offline_access');
-        const debut = new Date(day + 'T00:00:00Z'); debut.setUTCHours(debut.getUTCHours() - 14);
-        const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
-        const r = at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' };
+        const { at, r } = await agendaP;
         if (r.events) {
           const duJour = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day);
           // 12/11 : chaque rendez-vous arrive avec son contexte (qui, derniers mails, fiche du sujet, site de la société),
@@ -592,9 +597,10 @@ export const TOOLS = [
       let id = a.repondreA || '';
       if (!id && a.recherche) {
         const q = encodeURIComponent('"' + String(a.recherche).replace(/"/g, ' ') + '"');
-        const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=5&$select=id,subject,from,receivedDateTime`, { headers: { Authorization: 'Bearer ' + at } });
+        const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=10&$select=id,subject,from,receivedDateTime,isDraft`, { headers: { Authorization: 'Bearer ' + at } });
         if (!r.ok) return { erreur: 'Recherche Outlook impossible (' + r.status + ').' };
-        const l = ((await r.json()).value || []).filter((m) => !/^(re|tr|fw)?\s*:?\s*\[?brouillon/i.test(m.subject || '')).sort((x, y) => String(y.receivedDateTime).localeCompare(String(x.receivedDateTime)));
+        // 18/11 (audit) : jamais répondre à un brouillon ni à un mail de Franck lui-même (la réponse lui serait adressée)
+        const l = ((await r.json()).value || []).filter((m) => !m.isDraft && !MOI_MAIL.test(((m.from || {}).emailAddress || {}).address || '') && !/^(re|tr|fw)?\s*:?\s*\[?brouillon/i.test(m.subject || '')).sort((x, y) => String(y.receivedDateTime).localeCompare(String(x.receivedDateTime)));
         if (!l.length) return { trouve: 0, message: 'Aucun mail ne correspond : demande des mots plus précis à Franck.' };
         const choix = l.map((m) => ({ id: m.id, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), sujet: m.subject, recu: m.receivedDateTime }));
         const sujets = new Set(l.map((m) => String(m.subject || '').replace(/^((re|tr|fw|fwd)\s*:\s*)+/i, '').trim().toLowerCase()));
@@ -803,6 +809,12 @@ export const TOOLS = [
         d = versDossier(page);
       } else {
         d = trouverDossier(tous, a);
+        // 18/11 : un sujet clos (que mon_dossier sait renvoyer) n'était pas trouvé ici -> Claude en créait un doublon
+        if (Array.isArray(d) && !d.length && a.id) {
+          const arch = await dossiersOuverts({ archives: true }).catch(() => []);
+          const x = trouverDossier(arch, { id: a.id });
+          if (!Array.isArray(x)) d = x;
+        }
         if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, consigne: 'Crée-le avec nouveau=true, titre et domaine.' };
       }
       const props = propsMiseAJour(d, a, aujourdhui);

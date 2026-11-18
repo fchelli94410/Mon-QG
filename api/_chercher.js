@@ -88,26 +88,35 @@ export async function chercherDocument(requetes) {
   const fouille = async (nom, fn) => {
     const vus = new Set(), res = [];
     const erreurs = [];
-    for (const q of qs) {
-      try { for (const x of await fn(q)) { const k = x.lien || JSON.stringify(x); if (!vus.has(k)) { vus.add(k); res.push(x); } } } catch (e) { erreurs.push(`${q} : ${e.message}`); }
-    }
+    // 18/11 (audit) : les formulations en même temps, pas l'une après l'autre
+    const lots = await Promise.allSettled(qs.map((q) => fn(q)));
+    lots.forEach((l, i) => {
+      if (l.status === 'rejected') { erreurs.push(`${qs[i]} : ${l.reason && l.reason.message}`); return; }
+      for (const x of l.value) { const k = x.lien || JSON.stringify(x); if (!vus.has(k)) { vus.add(k); res.push(x); } }
+    });
     return { source: nom, cherche: qs, trouve: res.length, resultats: res.slice(0, 20), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
   };
-  // 1. CARTE.md d'abord : le bon dossier, et la fouille dedans, avant la recherche large
-  let carte;
+  // 1. CARTE.md : le bon dossier, et la fouille dedans (toutes les sources partent en même temps : 18/11, audit)
   const nomC = 'CARTE.md → bon dossier';
-  if (!at) carte = { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
-  else {
+  const carteP = (async () => {
+    if (!at) return { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
     try {
       const plan = dossiersDeLaCarte(await lireCarte(at), qs);
-      const res = plan.dossiers.length ? await fouille(nomC, async (q) => (await Promise.all(plan.dossiers.map((d) => dansDossier(at, d, q).catch(() => [])))).flat()) : { source: nomC, trouve: 0, resultats: [] };
-      carte = { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
-    } catch (e) { carte = { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
-  }
+      // un dossier de la carte en erreur est signalé, au lieu d'afficher « 0 trouvé »
+      const dansLaCarte = async (q) => {
+        const r = await Promise.allSettled(plan.dossiers.map((d) => dansDossier(at, d, q)));
+        if (r.every((x) => x.status === 'rejected')) throw r[0].reason;
+        return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
+      };
+      const res = plan.dossiers.length ? await fouille(nomC, dansLaCarte) : { source: nomC, trouve: 0, resultats: [] };
+      return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
+    } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
+  })();
   // 2. Liste de tous les fichiers OneDrive gardée par la mémoire (1 s), FICHIERS SEULS : sans ce filtre les mails passent devant
   //    (raté « bilans FCI » du 17/11 : « 2025 - Bilan - FCI.pdf » y était, noyé sous les mails de « bilans holdings »).
-  const fichiers = await fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier));
-  const [od, ol, no] = await Promise.all([
+  const [carte, fichiers, od, ol, no] = await Promise.all([
+    carteP,
+    fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier)),
     at ? fouille('OneDrive', (q) => oneDrive(at, q)) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
     at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q)) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
     fouille('Notion (tâches, relances, journal, pages)', notionCherche)

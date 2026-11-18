@@ -92,7 +92,7 @@ export async function poserRdv(at, r, m) {
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
   const debutNeuf = r.heure ? versUtc(r.jour, r.heure) : new Date(r.jour + 'T00:00:00Z');
   const lire = async (de, a) => {
-    const u = `${G}/me/calendarview?startDateTime=${encodeURIComponent(de.toISOString())}&endDateTime=${encodeURIComponent(a.toISOString())}&$top=100&$select=id,subject,start,end,isAllDay,isCancelled,categories,bodyPreview`;
+    const u = `${G}/me/calendarview?startDateTime=${encodeURIComponent(de.toISOString())}&endDateTime=${encodeURIComponent(a.toISOString())}&$top=100&$select=id,subject,start,end,isAllDay,isCancelled,categories,bodyPreview,attendees`;
     const x = await fetch(u, { headers: h });
     if (!x.ok) throw new Error('Outlook ' + x.status);
     return ((await x.json()).value || []).filter((e) => !e.isCancelled && !(e.categories || []).includes('Mon QG'));
@@ -107,9 +107,13 @@ export async function poserRdv(at, r, m) {
 
   // déjà là au même moment (rappel « votre rendez-vous demain », ou Franck l'a mis lui-même) : rien à faire
   const ceJour = await lire(new Date(debutNeuf.getTime() - 12 * 3600000), new Date(debutNeuf.getTime() + 36 * 3600000));
-  const meme = ceJour.find((e) => (r.heure ? Math.abs(debutDe(e) - debutNeuf.getTime()) < 60000 : String(e.start.dateTime).slice(0, 10) === r.jour) && (proche(e.subject, r.titre) || (e.categories || []).includes(CAT_RDV) || r.heure));
+  // 18/11 (audit) : seulement un rendez-vous qui ressemble (même nom ou posé par Mon QG), jamais n'importe quel
+  // événement à la même minute ; et jamais une réunion avec des invités (Outlook leur enverrait la modification).
+  const ressemble = (e) => proche(e.subject, r.titre) || (e.categories || []).includes(CAT_RDV);
+  const sansInvites = (e) => !(e.attendees || []).length;
+  const meme = ceJour.find((e) => (r.heure ? Math.abs(debutDe(e) - debutNeuf.getTime()) < 60000 : String(e.start.dateTime).slice(0, 10) === r.jour) && ressemble(e));
   if (r.etat === 'annule') {
-    const cible = meme || null;
+    const cible = meme && sansInvites(meme) ? meme : null;
     if (!cible) return { fait: 'rien', titre: r.titre, quand };
     if (/^ANNULÉ/.test(cible.subject || '')) return { fait: 'deja', titre: r.titre, quand };
     await patch(cible.id, { subject: 'ANNULÉ – ' + cible.subject, showAs: 'free', isReminderOn: false });
@@ -122,8 +126,8 @@ export async function poserRdv(at, r, m) {
     const maintenant = new Date();
     const futurs = await lire(new Date(maintenant.getTime() - 2 * 86400000), new Date(maintenant.getTime() + 120 * 86400000));
     const ancienDebut = r.ancien_jour && r.ancien_heure ? versUtc(r.ancien_jour, r.ancien_heure).getTime() : null;
-    const ancien = (ancienDebut && futurs.find((e) => Math.abs(debutDe(e) - ancienDebut) < 60000))
-      || futurs.find((e) => debutDe(e) !== debutNeuf.getTime() && (e.categories || []).includes(CAT_RDV) && proche(e.subject, r.titre));
+    const ancien = (ancienDebut && futurs.find((e) => Math.abs(debutDe(e) - ancienDebut) < 60000 && ressemble(e) && sansInvites(e)))
+      || futurs.find((e) => debutDe(e) !== debutNeuf.getTime() && (e.categories || []).includes(CAT_RDV) && proche(e.subject, r.titre) && sansInvites(e));
     if (ancien) {
       await patch(ancien.id, { ...creneau(debutNeuf), isReminderOn: true, reminderMinutesBeforeStart: 60 });
       return { fait: 'deplace', titre: ancien.subject, quand };

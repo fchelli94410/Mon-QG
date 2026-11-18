@@ -23,7 +23,7 @@ const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim(
 const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 // 18/11 : couper au milieu d'un emoji laissait un demi-caractère que la base refusait (« Unicode low surrogate… ») :
 // la synchro des mails échouait à chaque passage depuis le 17/11 9 h 30. On retire les demi-caractères isolés.
-const propre = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const propre = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g, '');
 const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
@@ -45,8 +45,16 @@ export async function ecrire(lignes) {
   const groupes = {};
   for (const x of l) { const k = Object.keys(x).sort().join(','); (groupes[k] = groupes[k] || []).push(x); }
   for (const [cols, g] of Object.entries(groupes)) {
+    const url = 'qg_memoire?on_conflict=id&columns=' + encodeURIComponent(cols);
+    const opts = { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal' };
     for (let i = 0; i < g.length; i += 200) {
-      await sb('qg_memoire?on_conflict=id&columns=' + encodeURIComponent(cols), { method: 'POST', body: g.slice(i, i + 200), prefer: 'resolution=merge-duplicates,return=minimal' });
+      const paquet = g.slice(i, i + 200);
+      // 18/11 : une seule ligne refusée faisait échouer tout le paquet, et la synchro butait dessus à chaque passage :
+      // en cas de refus, on réécrit ligne par ligne et on saute seulement la fautive.
+      try { await sb(url, { ...opts, body: paquet }); } catch (e) {
+        if (e.pasBranchee || paquet.length === 1) throw e;
+        for (const x of paquet) await sb(url, { ...opts, body: [x] }).catch(() => {});
+      }
     }
   }
   return l.length;
@@ -195,64 +203,67 @@ async function syncMails(fin, stats) {
   const at = await jetonServeur();
   if (!at) { stats.mails_erreur = 'connexion Outlook à refaire dans Mon QG'; return false; }
   const e = await etatLire('mails');
-  let dossiers = e.dossiers;
-  if (!dossiers || !e.dossiersLe || Date.now() - new Date(e.dossiersLe) > 86400000) dossiers = await dossiersMail(at);
-  const depuis = e.depuis || '2000-01-01T00:00:00Z';
-  const filtre = encodeURIComponent(`lastModifiedDateTime ge ${depuis}`);
-  const avecPJ = e.sansPJ ? '' : '&$expand=' + encodeURIComponent('attachments($select=name)');
-  let url = `/me/messages?$filter=${filtre}&$orderby=lastModifiedDateTime asc&$top=50&$select=${CHAMPS_MAIL}${avecPJ}`;
+  let dossiers = e.dossiers, dossiersLe = e.dossiersLe;
+  let curseur = e.depuis || '2000-01-01T00:00:00Z', sansPJ = !!e.sansPJ, n = 0;
+  const sauver = () => etatEcrire('mails', { depuis: curseur, dossiers, dossiersLe, sansPJ });
+  // 18/11 : la liste des dossiers (jusqu'à ~56 appels) est gardée tout de suite, pas seulement en fin d'historique
+  if (!dossiers || !dossiersLe || Date.now() - new Date(dossiersLe) > 86400000) {
+    dossiers = await dossiersMail(at); dossiersLe = new Date().toISOString(); await sauver();
+  }
+  const PJ = '&$expand=' + encodeURIComponent('attachments($select=name)');
   const hdr = { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' };
-  let curseur = depuis, n = 0, suite = false, sansPJ = !!e.sansPJ;
-  // 18/11 (raté syndic Montévrain : mails du 07 au 12/11 absents de la mémoire) : le passage historique part de 2000
-  // et n'en était qu'à 2022. D'abord les mails RÉCENTS : les nouveautés depuis le dernier passage, puis la descente
-  // du plus récent au plus ancien sur 2 ans, jusqu'à rejoindre le passage historique.
-  const champs = CHAMPS_MAIL + (sansPJ ? '' : avecPJ);
+  const requete = (filtre, sens) => `/me/messages?$filter=${encodeURIComponent(filtre)}&$orderby=lastModifiedDateTime ${sens}&$top=50&$select=${CHAMPS_MAIL}${sansPJ ? '' : PJ}`;
+  // une page : écrite dans la mémoire ; $expand refusé (400) -> on continue sans les noms de pièces jointes
+  const lot = async (u) => {
+    let d;
+    try { d = await graph(at, u, hdr); } catch (er) {
+      if (sansPJ || er.status !== 400) throw er;
+      sansPJ = true; await sauver();
+      d = await graph(at, u.replace(PJ, ''), hdr);
+    }
+    const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
+    n += await ecrireRelie(msgs.map((m) => ligneMail(m, dossiers)));
+    const suiv = d['@odata.nextLink'] || null;
+    return { der: (d.value || []).slice(-1)[0], suiv: suiv && sansPJ ? suiv.replace(PJ, '') : suiv };
+  };
+  // 18/11 (raté syndic Montévrain : mails du 07 au 12/11 absents de la mémoire) : l'historique partait de 2000 et n'en
+  // était qu'à 2022. D'abord les mails RÉCENTS : les nouveautés depuis le dernier passage (haut), puis la descente du
+  // plus récent au plus ancien sur 2 ans (bas). L'historique ne fait ensuite que ce qui est plus vieux que « bas ».
   const r = await etatLire('mails_recents').catch(() => ({}));
   const rec = { haut: r.haut || null, bas: r.bas || null, fini: !!r.fini };
   const limite = new Date(Date.now() - 730 * 86400000).toISOString();
   const debut = new Date().toISOString();
-  const lot = async (u) => {
-    const d = await graph(at, u, hdr);
-    const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
-    n += await ecrireRelie(msgs.map((m) => ligneMail(m, dossiers)));
-    return d;
-  };
   if (rec.haut) {
-    let u = `/me/messages?$filter=${encodeURIComponent(`lastModifiedDateTime ge ${rec.haut}`)}&$orderby=lastModifiedDateTime asc&$top=50&$select=${champs}`;
+    let u = requete(`lastModifiedDateTime ge ${rec.haut}`, 'asc');
     while (u && Date.now() < fin) {
-      const d = await lot(u);
-      const der = (d.value || []).slice(-1)[0];
+      const { der, suiv } = await lot(u);
       if (der && der.lastModifiedDateTime) rec.haut = der.lastModifiedDateTime;
-      u = d['@odata.nextLink'] || null;
+      u = suiv;
       await etatEcrire('mails_recents', rec);
     }
-  } else rec.haut = debut;
+  } else { rec.haut = debut; await etatEcrire('mails_recents', rec); }
   if (!rec.fini) {
-    let u = `/me/messages?$filter=${encodeURIComponent(`lastModifiedDateTime lt ${rec.bas || debut}`)}&$orderby=lastModifiedDateTime desc&$top=50&$select=${champs}`;
+    let u = requete(`lastModifiedDateTime lt ${rec.bas || debut}`, 'desc');
     while (u && Date.now() < fin) {
-      const d = await lot(u);
-      const der = (d.value || []).slice(-1)[0];
+      const { der, suiv } = await lot(u);
       if (der && der.lastModifiedDateTime) rec.bas = der.lastModifiedDateTime;
-      u = d['@odata.nextLink'] || null;
-      if (!u || (rec.bas && (rec.bas < limite || rec.bas <= depuis))) { rec.fini = true; u = null; }
+      u = suiv;
+      if (!u || (rec.bas && (rec.bas < limite || rec.bas <= curseur))) { rec.fini = true; u = null; }
       await etatEcrire('mails_recents', rec);
     }
     if (!rec.fini) { stats.mails = n; return true; }
   }
-  await etatEcrire('mails_recents', rec);
+  // historique : seulement le plus vieux que « bas » (le reste est déjà fait par la descente)
+  const plafond = rec.bas || debut;
+  let url = curseur < plafond ? requete(`lastModifiedDateTime ge ${curseur} and lastModifiedDateTime lt ${plafond}`, 'asc') : null;
+  let suite = false;
   while (url) {
     if (Date.now() > fin) { suite = true; break; }
-    let d;
-    try { d = await graph(at, url, hdr); } catch (er) {
-      if (!sansPJ && er.status === 400) { sansPJ = true; url = url.replace(avecPJ, ''); continue; } // $expand refusé : sans les noms de pièces jointes
-      throw er;
-    }
-    const msgs = (d.value || []).filter((m) => !m.isDraft && dossiers[m.parentFolderId] !== 'drafts');
-    n += await ecrireRelie(msgs.map((m) => ligneMail(m, dossiers)));
-    const der = (d.value || []).slice(-1)[0];
+    const { der, suiv } = await lot(url);
     if (der && der.lastModifiedDateTime) curseur = der.lastModifiedDateTime;
-    url = d['@odata.nextLink'] || null;
-    await etatEcrire('mails', { depuis: curseur, dossiers, dossiersLe: e.dossiersLe && dossiers === e.dossiers ? e.dossiersLe : new Date().toISOString(), sansPJ });
+    url = suiv;
+    if (!url) curseur = plafond;
+    await sauver();
   }
   stats.mails = n;
   return suite;
@@ -455,12 +466,15 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   const stats = {};
   let suite = false;
   const etapes = { notion: syncNotion, mails: syncMails, onedrive: syncOneDrive };
-  for (const p of parties) {
-    if (!etapes[p]) continue;
+  // 18/11 : les mails (gros rattrapage) passent en dernier et laissent 8 s pour relier les mails aux fiches :
+  // avant, ils prenaient tout le budget, OneDrive n'était plus jamais synchronisé et la liaison dépassait les 60 s de Vercel.
+  const ordre = ['notion', 'onedrive', 'mails'].filter((p) => parties.includes(p));
+  for (const p of ordre) {
     if (Date.now() > fin) { suite = true; break; }
-    try { if (await etapes[p](fin, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
+    const finEtape = p === 'mails' && parties.includes('notion') ? fin - 8000 : fin;
+    try { if (await etapes[p](finEtape, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
   }
-  if (Date.now() < fin + 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
+  if (Date.now() < fin && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
   await etatEcrire('verrou', {});
   if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
