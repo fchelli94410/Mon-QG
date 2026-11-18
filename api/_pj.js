@@ -174,13 +174,13 @@ const resteMs = (fin) => fin - Date.now();
 
 function attendre(p, ms) { return Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), Math.max(1000, ms)))]); }
 
-async function geminiDoc(mime, buf, { complet, fin, causes }) {
+async function geminiDoc(mime, buf, { complet, fin, causes, reserve = 28000 }) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) { causes.push('Gemini : clé absente'); return null; }
-  const modeles = [...new Set([process.env.GEMINI_VISION_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'].filter(Boolean))];
+  const modeles = [...new Set([process.env.GEMINI_VISION_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter(Boolean))];
   for (const model of modeles) {
     // garder au moins 28 s pour Claude si Gemini échoue (transcrire 3 pages prend ~20 s)
-    const temps = Math.min(complet ? 20000 : 15000, resteMs(fin) - 28000);
+    const temps = Math.min(complet ? 30000 : 15000, resteMs(fin) - reserve);
     if (temps < 5000) { causes.push(`Gemini ${model} : pas le temps`); break; }
     try {
       const r = await attendre(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -230,7 +230,10 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF ou image.' };
   if (buf.length > MAX_LECTURE) return { erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
   const causes = [];
-  const r = (await geminiDoc(mime, buf, { complet, fin, causes })) || (await claudeDoc(mime, buf, { complet, fin, causes }));
+  // Texte complet : Claude d'abord (rapide et sûr, quelques centimes) ; résumé : Gemini d'abord (gratuit).
+  const r = complet
+    ? (await claudeDoc(mime, buf, { complet, fin, causes })) || (await geminiDoc(mime, buf, { complet, fin, causes, reserve: 1500 }))
+    : (await geminiDoc(mime, buf, { complet, fin, causes })) || (await claudeDoc(mime, buf, { complet, fin, causes }));
   if (r) return causes.length ? { ...r, essais_rates: causes } : r;
   console.warn('lecture impossible :', causes.join(' | '));
   return { erreur: 'Lecture impossible.', causes };
