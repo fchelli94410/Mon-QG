@@ -1,7 +1,7 @@
 // Recherche d'un document dans TOUTES les sources de Franck en un seul appel (09/11, décision de Franck).
 // Règle : aucun document ne se demande à Franck sans ce résultat, source par source.
 // Mon QG fouille lui-même OneDrive, Outlook (mails + pièces jointes) et Notion (tâches, relances, journal, pages).
-// Gmail et Google Drive ne sont pas reliés au serveur : le résultat le dit, Claude doit les fouiller avec ses connecteurs.
+// Franck n'utilise ni Gmail ni Google Drive : Claude ne doit JAMAIS les fouiller (18/11).
 import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
@@ -125,7 +125,8 @@ export async function chercherDocument(requetes) {
   return {
     cherche: qs,
     sources,
-    a_fouiller_aussi_par_claude: ['Gmail (connecteur Gmail)', 'Google Drive (connecteur Google Drive)', INDEX_PC],
-    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holdings » pour FCI), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (y compris Gmail et Google Drive fouillés avec tes connecteurs). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
+    a_fouiller_aussi_par_claude: [INDEX_PC],
+    ne_jamais_fouiller: "Gmail et Google Drive : Franck ne s'en sert pas",
+    consigne: "Commence par « CARTE.md → bon dossier », puis « Mémoire : tous les fichiers OneDrive » : si le document y est, réponds avec, sans fouiller plus loin. Si les mots de la demande ne sont pas ceux du rangement (ex. « holdings » pour FCI), relis lignes_de_la_carte et rappelle avec le nom de la société ou du bien. Sinon montre à Franck une ligne par source (jamais Gmail ni Google Drive). Si une source est en erreur ou pas fouillée, tu n'as PAS le droit de lui demander le document. Ne demande que s'il est introuvable partout ET indispensable."
   };
 }
