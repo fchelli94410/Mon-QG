@@ -1419,6 +1419,21 @@ function paquetGlisse(id, fait) {
   rendu();
   fete(fini);
 }
+// 18/11 (« je dégage cette tâche, elle n'est plus d'actualité ») : abandonnée = rangée (Archivé) SANS « Fait le » ;
+// elle sort du paquet et du compte « Fait : n sur N » ; une note « abandonnée, pas faite » part dans la fiche (Claude le saura)
+function paquetLache(id) {
+  const x = taches().find((y) => y.id === id);
+  if (!x) { rendu(); return; }
+  const o = paquetEtat(); o.derriere = o.derriere.filter((v) => v !== id); ecrireLoc('qg2_paquet', o);
+  const cle = 'pl:' + id;
+  retires.add(cle);
+  clearTimeout(P.timer);
+  if (P.toast && P.toast.commit) P.toast.commit();
+  const commit = () => { P.toast = null; modifier(id, { archived: true, faitLe: null, abandon: true }); setTimeout(() => retires.delete(cle), 8000); };
+  P.toast = { msg: 'Abandonnée (pas faite)', cle, commit };
+  P.timer = setTimeout(() => { const t = P.toast; if (t && t.cle === cle) { commit(); rendu(); } }, 4000);
+  rendu();
+}
 // 17/11 (Franck : « trop d'info, indigeste ») : le même paquet sert d'accueil (inline) et d'écran plein
 // Numéros : chaque tâche garde sa place du jour (faite ou pas) ; ici = place de la carte de devant
 function paquetCompte() {
@@ -1451,7 +1466,8 @@ function ecranPaquet() {
 function paquetBoutons(x) {
   const c = carteTache(x, jourDe(x) < auj() ? 'retard' : 'jour');
   return `<div class="pl-deux"><button class="pl-btn blanc" data-act="pl:pqpas">Pas encore</button><button class="pl-btn vert" data-act="pl:pqfait">Fait ✓</button></div>
-    <div class="pl-deux pq-petits${x.mailId ? ' trois' : ''}">${x.mailId ? `<a class="pl-btn blanc" href="${esc(c.ouvrir)}"${EXT()}>✉️ Mail</a>` : ''}<a class="pl-btn blanc" href="${esc(lienClaudeCarte(c))}"${EXT()}>✦ Claude</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>`;
+    <div class="pl-deux pq-petits${x.mailId ? ' trois' : ''}">${x.mailId ? `<a class="pl-btn blanc" href="${esc(c.ouvrir)}"${EXT()}>✉️ Mail</a>` : ''}<a class="pl-btn blanc" href="${esc(lienClaudeCarte(c))}"${EXT()}>✦ Claude</a><button class="pl-btn blanc" data-act="pl:pqjour">Autre jour</button></div>
+    <button class="pq-lache" data-act="pl:pqlache">Abandonner · plus d’actualité</button>`;
 }
 // 17/11 soir : la carte porte son numéro (« 3/9 ») ; toucher la carte = Claude avec la phrase préparée (comme ✦ Claude) ;
 // la nouvelle carte sort de la pile (animation seulement quand la carte de devant change, pas à chaque rafraîchissement)
@@ -2729,6 +2745,12 @@ app.addEventListener('click', (e) => {
       if (!id) return;
       el.style.transition = 'transform .2s ease'; el.style.transform = `translateX(${fait ? 600 : -600}px) rotate(${fait ? 18 : -18}deg)`;
       setTimeout(() => paquetGlisse(id, fait), 180); return;
+    }
+    else if (arg === 'pqlache') {
+      const el = document.querySelector('.pq-carte'), id = el && el.dataset.paquet;
+      if (!id) return;
+      el.style.transition = 'transform .2s ease, opacity .2s ease'; el.style.transform = 'translateY(300px) scale(.9)'; el.style.opacity = '0';
+      setTimeout(() => paquetLache(id), 180); return;
     }
     else if (arg.startsWith('pqva:')) { paquetVa(arg.slice(5)); return; }
     else if (arg === 'pqjour') { const el = document.querySelector('.pq-carte'), id = el && el.dataset.paquet; if (id) bandeauDate(id, { tache: true }); return; }

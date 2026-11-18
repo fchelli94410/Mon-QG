@@ -460,6 +460,7 @@ export const TOOLS = [
         id: { type: 'string' },
         titre_recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
         fait: { type: 'boolean' },
+        abandon: { type: 'boolean', description: "true = Franck laisse tomber la tâche (plus d'actualité) : elle est rangée mais PAS comptée comme faite. Jamais fait=true dans ce cas." },
         nouveau_titre: { type: 'string', maxLength: 60, description: '60 caractères maximum, mots simples, sans jargon.' },
         date: { type: 'string', description: 'AAAA-MM-JJ ou AAAA-MM-JJTHH:MM ; chaîne vide pour retirer la date.' },
         case: { type: 'integer', minimum: 1, maximum: 4 },
@@ -481,6 +482,7 @@ export const TOOLS = [
       }
       const body = {};
       if (typeof a.fait === 'boolean') { body.archived = a.fait; body.faitLe = a.fait ? new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()) : null; }
+      if (a.abandon === true) { body.archived = true; body.faitLe = null; body.abandon = true; } // 18/11 : rangée, PAS faite
       if (a.nouveau_titre && String(a.nouveau_titre).trim().length > 60) throw new Error('Titre trop long : 60 caractères maximum, en mots simples. Réécris-le puis réessaie.');
       if (a.nouveau_titre) body.title = a.nouveau_titre;
       if (typeof a.date === 'string') body.date = a.date ? { start: parisDate(a.date) } : null;
@@ -489,7 +491,7 @@ export const TOOLS = [
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
       const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
-      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
+      return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived && !body.abandon, ...(body.abandon ? { abandonnee: true } : {}), date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
     }
   },
   {
