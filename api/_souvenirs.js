@@ -525,9 +525,15 @@ export async function tachesOuvertes() {
   // conversation du mail de chaque tâche « mail » (lue dans l'index, sans Outlook)
   const ids = t.filter((x) => x.id_outlook).map((x) => '"mail:' + x.id_outlook.replace(/"/g, '') + '"');
   if (ids.length) {
-    const ms = await sb('qg_memoire?select=id,meta&id=in.(' + encodeURIComponent(ids.join(',')) + ')').catch(() => []);
-    const conv = Object.fromEntries((ms || []).map((m) => [m.id.slice(5), (m.meta || {}).conv]));
-    for (const x of t) if (x.id_outlook) x.conv = conv[x.id_outlook] || null;
+    const ms = await sb('qg_memoire?select=id,titre,personnes,meta&id=in.(' + encodeURIComponent(ids.join(',')) + ')').catch(() => []);
+    const parId = Object.fromEntries((ms || []).map((m) => [m.id.slice(5), m]));
+    for (const x of t) {
+      const m = x.id_outlook && parId[x.id_outlook];
+      if (!x.id_outlook) continue;
+      x.conv = (m && (m.meta || {}).conv) || null;
+      // objet et expéditeur du mail (1re personne = l'expéditeur) : la réponse peut changer de conversation dans Outlook
+      if (m) { x.mail_objet = m.titre || ''; x.mail_de = (String(m.personnes || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [''])[0]; }
+    }
   }
   return t;
 }

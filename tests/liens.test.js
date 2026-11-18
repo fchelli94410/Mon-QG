@@ -119,3 +119,31 @@ test('score d’un mail par mots du titre plafonné à 75 % (jamais automatique 
   const r = scoreLien({ titre: 'Suffren vente diagnostics clés box', personnes: '', texte: '' }, suffren);
   assert.equal(r.score, 0.75);
 });
+
+// 18/11 cas DNI espagnol : Outlook a rangé la réponse dans une autre conversation, titre de tâche « Vérifie… »
+const tacheDni = { titre: 'Vérifie tes documents pour le suivi du DNI espagnol (. Con.)', cree: '2026-11-17T09:00:00Z', conv: 'CONV-A',
+  detail: 'Mail de . Con. Paris. Documentación : « RE: Documento de identidad español: estado del expediente »',
+  mail_objet: 'RE: Documento de identidad español: estado del expediente', mail_de: 'cog.paris.doc@maec.es' };
+const envoiDni = { subject: 'RE: Documento de identidad español: estado del expediente', texte: 'Buenos días', conversationId: 'CONV-B', sentDateTime: '2026-11-18T01:40:00Z',
+  toRecipients: [{ emailAddress: { name: 'Con. Paris. Documentación', address: 'COG.paris.doc@maec.es' } }] };
+
+test('cas DNI : réponse au même objet et à la même personne, autre conversation -> cochée (95 %)', () => {
+  const r = tacheRegleeParEnvoi(tacheDni, envoiDni);
+  assert.equal(r.score, 0.95, JSON.stringify(r));
+});
+
+test('même objet mais envoyé à quelqu’un d’autre : rien de coché', () => {
+  const r = tacheRegleeParEnvoi(tacheDni, { ...envoiDni, toRecipients: [{ emailAddress: { name: 'Autre', address: 'autre@exemple.fr' } }] });
+  assert.ok(r.score < SEUIL_AUTO);
+});
+
+test('objet lu dans le détail si le mail n’est pas dans l’index : question du Coach seulement', () => {
+  const { mail_objet, mail_de, ...sansIndex } = tacheDni;
+  const r = tacheRegleeParEnvoi(sansIndex, envoiDni);
+  assert.ok(r.score >= SEUIL_COACH && r.score < SEUIL_AUTO, JSON.stringify(r));
+});
+
+test('« TR: » ou « RE: RE: » devant l’objet ne change rien ; un objet trop court ne compte pas', () => {
+  assert.equal(tacheRegleeParEnvoi(tacheDni, { ...envoiDni, subject: 'RE: RE: Documento de identidad español: estado del expediente' }).score, 0.95);
+  assert.equal(tacheRegleeParEnvoi({ ...tacheDni, mail_objet: 'RE: Info', titre: 'Voir' }, { ...envoiDni, subject: 'Info' }).score, 0);
+});
