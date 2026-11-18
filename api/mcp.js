@@ -11,7 +11,7 @@ import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL } from './_tri.js';
-import { createDraft, getMsEvents } from './_ms.js';
+import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
@@ -37,14 +37,15 @@ function keyOk(req) {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function allItems() {
+async function allItems(seulement) {
   const { dataSource } = config();
   const items = [];
   let cursor; let n = 0;
+  const filter = seulement ? { and: [{ property: 'Archivé', checkbox: { equals: false } }, seulement] } : { property: 'Archivé', checkbox: { equals: false } };
   do {
     const page = await withRetry(() => notion(`data_sources/${dataSource}/query`, 'POST', {
       page_size: 100,
-      filter: { property: 'Archivé', checkbox: { equals: false } },
+      filter,
       ...(cursor ? { start_cursor: cursor } : {})
     }));
     for (const r of page.results || []) if (r.object === 'page' && !r.in_trash) items.push(toItem(r));
@@ -73,8 +74,11 @@ async function presentationSite(url) {
 }
 async function contexteRdv(atCal, evs) {
   if (!atCal || !evs.length) return {};
-  const atMail = await jetonServeur().catch(() => null);
-  const dossiers = await dossiersOuverts().catch(() => []);
+  // 18/11 (chrono : ma_journee 13 à 15 s) : jeton mail et sujets lus en même temps ; les sujets seulement s'il y a un invité
+  // à relier, d'abord dans l'index (comme lire_en_premier), Notion seulement si l'index ne répond pas
+  const atMailP = jetonServeur().catch(() => null);
+  let dossiersP = null;
+  const lesDossiers = () => (dossiersP = dossiersP || (memoireActive() ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts()).catch(() => []));
   const errs = [];
   const g = async (at, path) => { const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + at } }); if (!r.ok) errs.push(r.status + ' ' + path.split('?')[0].slice(0, 40)); return r.ok ? r.json() : null; };
   const out = {};
@@ -90,16 +94,19 @@ async function contexteRdv(atCal, evs) {
     const personnes = await Promise.all(uniques.map(async (p) => {
       const adr = String(p.address).toLowerCase();
       const dom = adr.split('@')[1] || '';
+      const site = dom && !PERSO_DOM.test(dom) ? 'https://' + dom : null;
+      const presentationP = site ? presentationSite(site) : Promise.resolve(null); // en même temps que les mails
       let mails = [];
+      const atMail = await atMailP;
       if (atMail) {
         const m = await g(atMail, `/me/messages?$search=${encodeURIComponent('"participants:' + adr + '"')}&$top=5&$select=subject,receivedDateTime,from,bodyPreview`).catch(() => null);
         mails = ((m && m.value) || []).filter((x) => !/^(Invitation|Accepté|Accepted|Updated invitation|Invitation mise à jour)/i.test(x.subject || ''))
           .map((x) => ({ date: String(x.receivedDateTime || '').slice(0, 10), sujet: x.subject, extrait: String(x.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 200) }));
       }
       const nom = norm(p.name || '');
+      const dossiers = (await lesDossiers()) || [];
       const fiche = dossiers.find((f) => norm(f.contact).includes(adr) || (nom.length > 4 && norm(f.contact + ' ' + f.titre).includes(nom)));
-      const site = dom && !PERSO_DOM.test(dom) ? 'https://' + dom : null;
-      const presentation = site ? await presentationSite(site) : null;
+      const presentation = await presentationP;
       return { nom: p.name || adr, adresse: adr, ...(site ? { site_societe: site } : {}), ...(presentation ? { presentation_societe: presentation } : {}),
         derniers_mails: mails, ...(fiche ? { sujet_lie: { id: fiche.id, titre: fiche.titre, ou: fiche.fiche.ou } } : {}) };
     }));
@@ -160,11 +167,14 @@ async function boiteOutlook(at) {
 export const CAT_TACHE = 'Tâche Mon QG';
 export async function marquerTraite(cle, { garder = false } = {}) {
   const ds = journalDs();
-  const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
-  const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
+  // 18/11 (chrono) : Journal et boîte Outlook lus en même temps (avant : l'un après l'autre)
+  const dP = withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 50, filter: { and: [{ property: 'Type', select: { equals: 'Mail' } }, { property: 'Statut', select: { equals: 'À valider' } }] } }));
+  dP.catch(() => {});
   const at = await jetonServeur().catch(() => null);
   let boite = [];
   if (at) { try { boite = await boiteOutlook(at); } catch (e) { console.warn('traité boîte', e.message); } }
+  const d = await dP;
+  const lignes = (d.results || []).map((r) => ({ id: r.id, de: txt(r.properties.De), sujet: txt(r.properties.Titre), question: txt(r.properties.Question) }));
   const parId = cle && /^[A-Za-z0-9_=+\/-]{20,}$/.test(cle) && !/\s/.test(cle);
   const mots = parId ? [] : norm(cle).split(/\s+/).filter((w) => w.length >= 3);
   const colle = (l) => { const t = norm(l.de + ' ' + l.sujet); return mots.length && mots.every((w) => t.includes(w)); };
@@ -248,6 +258,25 @@ async function fermerCoach(ids, reponse, ds) {
   }));
 }
 
+// 18/11 : rendez-vous Outlook fait (ou décoché) depuis une discussion Claude : catégorie « Fait (Mon QG) », il sort de Mon QG.
+// Rien n'est supprimé (la suppression reste soumise à l'accord de Franck) ; seul « fait » / « abandon » est possible ici.
+const jetonAgenda = () => jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+async function rdvParTitre(q) {
+  const at = await jetonAgenda();
+  if (!at) return [];
+  const r = await getMsEvents(at, new Date(Date.now() - 8 * 86400000).toISOString(), new Date(Date.now() + 2 * 86400000).toISOString());
+  return (r.events || []).filter((e) => norm(e.title).includes(q));
+}
+async function rdvOutlookFait(a, id) {
+  const fait = a.abandon === true ? true : a.fait;
+  if (typeof fait !== 'boolean') return { modifie: false, raison: "Pour un rendez-vous Outlook, seul « fait » (ou abandon) se fait ici ; pour changer l'heure ou le titre, passe par Outlook." };
+  const r = await finirRdv(await jetonAgenda(), id, fait);
+  if (r.erreur) return { modifie: false, raison: r.erreur };
+  const it = r.item;
+  return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.abandon !== true, ...(a.abandon === true ? { abandonnee: true } : {}),
+    date: it.date ? it.date.start : null, outlook: fait ? 'Catégorie « ' + CAT_FAIT + ' » posée : sorti de Mon QG, toujours dans l’agenda Outlook (rien supprimé).' : 'Catégorie « ' + CAT_FAIT + ' » retirée : il revient dans Mon QG.' }), { garder: !fait });
+}
+
 // ---------- Les outils ----------
 export const TOOLS = [
   {
@@ -298,7 +327,7 @@ export const TOOLS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du sujet liée, site de leur société. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
+    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du sujet liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -308,10 +337,15 @@ export const TOOLS = [
         const at = await jetonServeur('Calendars.ReadWrite offline_access');
         const debut = new Date(day + 'T00:00:00Z'); debut.setUTCHours(debut.getUTCHours() - 14);
         const fin = new Date(day + 'T00:00:00Z'); fin.setUTCHours(fin.getUTCHours() + 38);
-        return { at, r: at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' } };
+        const r = at ? await getMsEvents(at, debut.toISOString(), fin.toISOString()) : { error: 'Outlook non connecté' };
+        // 18/11 (chrono) : le contexte des rendez-vous se prépare pendant la lecture de Notion (avant : après, à la suite)
+        const duJour = r.events ? r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day) : [];
+        const ctx = r.events ? await contexteRdv(at, duJour.slice(0, 6)).catch((e) => ({ _erreur: e.message })) : {};
+        return { r, duJour, ctx };
       })();
       agendaP.catch(() => {});
-      const items = await allItems();
+      // 18/11 (chrono) : seulement les fiches utiles ici (datées, et les dossiers pour leur nom) : moins de pages à lire
+      const items = await allItems({ or: [{ property: 'Date', date: { is_not_empty: true } }, { property: 'Type', select: { equals: 'Projet' } }] });
       const projets = Object.fromEntries(items.filter((i) => i.type === 'Projet').map((i) => [i.id, i.title]));
       const short = (i) => ({
         id: i.id, titre: i.title, type: i.type, domaine: i.domain || null,
@@ -325,13 +359,12 @@ export const TOOLS = [
       // Rendez-vous Outlook du jour (acceptés et provisoires), avec le jeton gardé côté serveur
       let outlook = [], note = null;
       try {
-        const { at, r } = await agendaP;
+        const { r, duJour, ctx } = await agendaP;
         if (r.events) {
-          const duJour = r.events.filter((e) => (String(e.date.start).length > 10 ? dayParis(new Date(e.date.start)) : e.date.start) === day);
           // 12/11 : chaque rendez-vous arrive avec son contexte (qui, derniers mails, fiche du sujet, site de la société),
           // pour qu'une discussion Claude normale réponde « à quel sujet » sans s'arrêter à l'agenda
-          const ctx = await contexteRdv(at, duJour.slice(0, 6)).catch((e) => ({ _erreur: e.message }));
-          outlook = duJour.map((e) => ({ titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end, ...(ctx[e.id] ? { contexte: ctx[e.id] } : {}) }));
+          // 18/11 : avec son id, pour le cocher fait avec modifier_tache (avant : impossible, il restait affiché)
+          outlook = duJour.map((e) => ({ id: e.id, titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end, ...(ctx[e.id] ? { contexte: ctx[e.id] } : {}) }));
           if (ctx._erreur) note = 'Contexte des rendez-vous indisponible (' + ctx._erreur + ')';
         }
         else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
@@ -453,7 +486,7 @@ export const TOOLS = [
   {
     name: 'modifier_tache',
     title: 'Modifier ou cocher une tâche',
-    description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck.",
+    description: "Modifie une tâche existante de Franck : la marquer faite (fait=true coche « Archivé », rien n'est supprimé), changer sa date, sa case, son domaine, son titre ou son rappel « N'oublie pas ». Donne l'id (vu dans ma_journee ou mes_projets) ; sinon donne le titre et l'outil cherche parmi les tâches non faites. Si plusieurs tâches correspondent, il renvoie la liste : demande alors laquelle à Franck. Marche aussi pour un rendez-vous Outlook (id ms_… vu dans ma_journee, ou son titre) : fait=true le sort de Mon QG ; il reste dans l'agenda Outlook avec la catégorie « Fait (Mon QG) », rien n'est supprimé, donc pas besoin du connecteur Microsoft 365 ni de l'accord de Franck pour ça.",
     inputSchema: {
       type: 'object',
       properties: { mail: MAIL_PARAM, echeance: ECHEANCE_PARAM,
@@ -472,11 +505,20 @@ export const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       let id = a.id;
+      if (id && String(id).startsWith('ms_')) return rdvOutlookFait(a, id);
       if (!id) {
         const q = norm(a.titre_recherche || '');
         if (!q) throw new Error('Il faut un id ou des mots du titre.');
         const found = (await allItems()).filter((i) => i.type !== 'Projet' && norm(i.title).includes(q));
-        if (!found.length) return { modifie: false, raison: 'Aucune tâche non faite ne correspond à « ' + a.titre_recherche + ' ».' };
+        if (!found.length) {
+          // 18/11 (bug « Signature vente Suffren ») : pas de tâche -> un rendez-vous Outlook de ces 8 derniers jours ou de demain ?
+          if (typeof a.fait === 'boolean' || a.abandon === true) {
+            const rdv = await rdvParTitre(q).catch(() => []);
+            if (rdv.length === 1) return rdvOutlookFait(a, rdv[0].id);
+            if (rdv.length > 1) return { modifie: false, raison: 'Plusieurs rendez-vous Outlook correspondent, demande lequel.', choix: rdv.slice(0, 8).map((e) => ({ id: e.id, titre: e.title, date: e.date.start })) };
+          }
+          return { modifie: false, raison: 'Aucune tâche non faite ne correspond à « ' + a.titre_recherche + ' ».' };
+        }
         if (found.length > 1) return { modifie: false, raison: 'Plusieurs tâches correspondent, demande laquelle.', choix: found.slice(0, 8).map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null })) };
         id = found[0].id;
       }
@@ -915,12 +957,16 @@ export const TOOLS = [
 
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
 const RESEAU = new Map();
+const LENTS = [];
 if (typeof globalThis.fetch === 'function' && !globalThis.fetch.__chrono) {
   const f0 = globalThis.fetch;
   const f = async (u, o) => {
     const h = (String(u).match(/^https?:\/\/([^/]+)/) || [])[1] || '?';
     const t = Date.now();
-    try { return await f0(u, o); } finally { const c = RESEAU.get(h) || [0, 0]; c[0]++; c[1] += Date.now() - t; RESEAU.set(h, c); }
+    try { return await f0(u, o); } finally {
+      const ms = Date.now() - t; const c = RESEAU.get(h) || [0, 0]; c[0]++; c[1] += ms; RESEAU.set(h, c);
+      if (ms > 1000 && LENTS.length < 5) LENTS.push(nomCourt(h) + ' ' + ((o && o.method) || 'GET') + ' ' + String(u).replace(/^https?:\/\/[^/]+/, '').split('?')[0].replace(/[0-9a-f-]{32,36}/gi, '…').slice(0, 50) + ' ' + ms + ' ms');
+    }
   };
   f.__chrono = true;
   globalThis.fetch = f;
@@ -951,8 +997,8 @@ async function handle(msg) {
   if (method === 'tools/call') {
     const tool = TOOLS.find((t) => t.name === params.name);
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
-    const t0 = Date.now(); RESEAU.clear();
-    const chrono = (etat) => console.log('outil', tool.name, Date.now() - t0, 'ms', etat, '|', [...RESEAU].map(([h, [n, ms]]) => nomCourt(h) + ' ' + n + '× ' + ms + ' ms').join(', '));
+    const t0 = Date.now(); RESEAU.clear(); LENTS.length = 0;
+    const chrono = (etat) => console.log('outil', tool.name, Date.now() - t0, 'ms', etat, '|', [...RESEAU].map(([h, [n, ms]]) => nomCourt(h) + ' ' + n + '× ' + ms + ' ms').join(', '), LENTS.length ? '| lents : ' + LENTS.join(' ; ') : '');
     try {
       const raw = await tool.run(params.arguments || {});
       chrono('ok');

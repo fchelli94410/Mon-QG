@@ -94,6 +94,11 @@ export async function appliquer(effets) {
 // ---------- modifier une fiche (tâche, rendez-vous, dossier, idée, habitude) ----------
 export async function modifierItem(id, body, { dominos = true } = {}) {
   const out = {};
+  // 18/11 (chrono) : les attentes ouvertes sont lues PENDANT l'écriture de la fiche (avant : après) quand le changement peut
+  // les toucher (fait, date, titre) ; la fiche n'écrit rien dans les attentes, donc la lecture est la même.
+  const b0 = body || {};
+  const relancesP = dominos && ('archived' in b0 || 'date' in b0 || 'title' in b0) ? monde({ relances: true }) : null;
+  if (relancesP) relancesP.catch(() => {});
   const item = await withRetry(() => patchItem(id, body, out));
   const avant = out.avant;
   // 18/11 : « Abandonner » = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
@@ -104,7 +109,7 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
   if (dominos && avant) {
     const bz = besoins(avant, body);
     if (bz.relances || bz.items) {
-      const m = await monde(bz);
+      const m = relancesP && !bz.items && !bz.fermeesAvec ? await relancesP : await monde(bz);
       effets = await appliquer(effetsItem(avant, item, m));
       if (effets.some((e) => e.k === 'item')) bz.rappels = true;
     }

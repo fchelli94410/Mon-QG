@@ -6,6 +6,7 @@ import { modifierItem } from './_cascade.js';
 import { waitUntil } from '@vercel/functions';
 import { jetonServeur } from './_tri.js';
 import { fermerMailDeTache } from './_mailtache.js';
+import { finirRdv } from './_ms.js';
 
 // 16/11 (règle 8) : tâche cochée dans l'appli -> son mail lié (colonne « Id Outlook ») passe « terminé » et quitte la boîte au prochain passage
 async function fermerMailLie(id) {
@@ -22,6 +23,13 @@ export default async function handler(req, res) {
   const id = String((req.query && req.query.id) || new URL(req.url, 'http://x').searchParams.get('id') || '');
   try {
     const body = await readBody(req);
+    // 18/11 : rendez-vous Outlook (id « ms_… ») coché fait / décoché -> catégorie « Fait (Mon QG) », rien n'est supprimé
+    if (id.startsWith('ms_')) {
+      if (!body || typeof body.archived !== 'boolean') return send(res, 400, { error: 'input', message: 'Un rendez-vous Outlook se change dans Outlook ; ici, seulement « fait ».' });
+      const r = await finirRdv(await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null), id, body.archived);
+      if (r.erreur) return send(res, 502, { error: 'outlook', message: r.erreur });
+      return send(res, 200, { item: r.item, effets: [] });
+    }
     // porte unique : la fiche + tous ses dominos (attentes liées, tâches du dossier, rappels Outlook)
     const { item, effets } = await modifierItem(id, body, { dominos: !(body && body.sansDominos) }); // sansDominos : « Changer » tâche <-> attente
     if (body && body.archived === true && item && item.type === 'Tâche') waitUntil(fermerMailLie(id).catch((e) => console.warn('mail lié', e.message)));
