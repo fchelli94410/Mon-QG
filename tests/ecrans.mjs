@@ -98,6 +98,13 @@ await verifier('paquet (fait : carte suivante + Annuler)', "document.querySelect
 if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Fait » laisse la carte devant');
 await clic('pl:annuler');
 if ((await pqTitre()) !== pq1) erreurs.push('Paquet : « Annuler » ne remet pas la carte');
+// 18/11 : « Abandonner » = la carte sort, le total baisse de 1, aucune pastille « faite » ; Annuler la remet
+await pg.evaluate(() => document.querySelector('.pq-lache').scrollIntoView({ block: 'end' })); await pg.screenshot({ path: 'tests/capture-paquet-abandon.png', fullPage: true }); await pg.evaluate(() => window.scrollTo(0, 0));
+await clic('pl:pqlache'); await pg.waitForTimeout(250);
+await verifier('paquet (abandonner : carte sortie, total -1, rien compté fait)', `document.querySelectorAll('.pq-pt.ok').length === 0 && document.querySelector('.pq-num').textContent.endsWith('/' + (${pqN} - 1)) && !!document.querySelector('[data-act="pl:annuler"]')`);
+if ((await pqTitre()) === pq1) erreurs.push('Paquet : « Abandonner » laisse la carte devant');
+await clic('pl:annuler');
+if ((await pqTitre()) !== pq1) erreurs.push('Paquet : « Annuler » ne remet pas la carte abandonnée');
 await pg.evaluate("localStorage.removeItem('qg2_paquet')");
 // 17/11 soir : une carte venue d'un mail garde ✦ Claude (phrase préparée + 📝 de quoi parle la tâche + fil), à côté de ✉️ Mail
 for (let i = 0; i <= pqN && !(await pqTitre()).includes('Signer'); i++) await clic('pl:pqpas');

@@ -664,6 +664,7 @@ button.ph-l { width: 100%; border: 0; font-family: inherit; text-align: left; }
 .pq-dos.d2 { transform: translateY(26px) scale(.9); opacity: .6; }
 .pq-carte { z-index: 1; min-height: 210px; }
 .carte-fit .pq-carte h1 { -webkit-line-clamp: 5; font-size: 26px; }
+.pq-lache { display: block; margin: 6px auto 0; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #8A4B45; font: inherit; font-size: 17px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .pq-aide { margin: 8px 0 0; text-align: center; font-size: 17px; color: #5A5E66; }
 .pq-petits.trois {grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pq-petits.trois .pl-btn { font-size: 16px !important; padding: 0 4px; }

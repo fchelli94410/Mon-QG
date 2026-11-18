@@ -96,6 +96,10 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
   const out = {};
   const item = await withRetry(() => patchItem(id, body, out));
   const avant = out.avant;
+  // 18/11 : « Abandonner » = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
+  if (body && body.abandon === true && item.archived) {
+    await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ' : abandonnée par Franck, PAS faite (plus d’actualité).' } }] } }] })).catch((e) => console.warn('note abandon', e.message));
+  }
   let effets = [];
   if (dominos && avant) {
     const bz = besoins(avant, body);
