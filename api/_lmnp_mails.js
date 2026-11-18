@@ -53,10 +53,21 @@ const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${(
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 
 // Décide où va un mail (sans réseau) : { regle, bien, dossier } ou null si le mail n'est pas un mail LMNP
-export function destination(m, texte = '') {
+// 18/11 : expéditeur inconnu mais « LMNP » dans le sujet ou le nom d'une pièce jointe -> dossier LMNP quand même
+// (le bien si un seul bien est nommé, sinon « Justificatifs à classer »). Le corps du mail n'est pas lu : trop de faux positifs.
+const NOMS_BIENS = [[/havre|raspail/i, 'Le Havre'], [/courbevoie/i, 'Courbevoie'], [/saint[- ]?maurice|st[- ]?maurice/i, 'Saint-Maurice'], [/mont[ée]vrain/i, 'Montévrain'], [/arles|borie/i, 'Arles']];
+const MOT_LMNP = { de: /./, type: 'Document LMNP' };
+export function destination(m, texte = '', nomsPJ = '') {
   const de = adresse(m);
   const r = REGLES.find((x) => x.de.test(de));
-  if (!r) return null;
+  if (!r) {
+    const vu = `${m.subject || ''} ${nomsPJ}`;
+    if (!/lmnp/i.test(vu)) return null;
+    const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
+    const biens = NOMS_BIENS.filter(([re]) => re.test(vu)).map(([, b]) => b);
+    if (biens.length === 1) return { regle: MOT_LMNP, bien: biens[0], dossier: `${dossierAn(an)}/${BIEN_DOSSIER[biens[0]]}` };
+    return { regle: MOT_LMNP, bien: null, dossier: `${dossierAn(an)}/Justificatifs à classer` };
+  }
   if (r.sujet && !r.sujet.test(m.subject || '')) return null;
   if (r.dossierFixe) return { regle: r, bien: r.bien, dossier: r.dossierFixe };
   const tout = `${m.subject || ''} ${texte}`;
@@ -112,7 +123,8 @@ export async function rangerMailsLMNP(at, mails, etat) {
       if (r.ok) texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
       const toutes = await listerPJ(at, m.id);
       const pjsLmnp = toutes.filter(VRAI_DOC);
-      const dest = destination(m, texte + ' ' + pjsLmnp.map((p) => p.nom).join(' '));
+      const nomsPJ = pjsLmnp.map((p) => p.nom).join(' ');
+      const dest = destination(m, texte + ' ' + nomsPJ, nomsPJ);
       const fac = dest ? null : factureConnue(m, texte);
       const pjs = dest || fac ? pjsLmnp : toutes.filter(PJ_TOUT);
       faits.add(cleMail(m));
