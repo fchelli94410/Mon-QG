@@ -913,6 +913,20 @@ export const TOOLS = [
   }
 ];
 
+// 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
+const RESEAU = new Map();
+if (typeof globalThis.fetch === 'function' && !globalThis.fetch.__chrono) {
+  const f0 = globalThis.fetch;
+  const f = async (u, o) => {
+    const h = (String(u).match(/^https?:\/\/([^/]+)/) || [])[1] || '?';
+    const t = Date.now();
+    try { return await f0(u, o); } finally { const c = RESEAU.get(h) || [0, 0]; c[0]++; c[1] += Date.now() - t; RESEAU.set(h, c); }
+  };
+  f.__chrono = true;
+  globalThis.fetch = f;
+}
+const nomCourt = (h) => (h.includes('notion') ? 'notion' : h.includes('graph.microsoft') ? 'outlook' : h.includes('login.microsoft') ? 'jeton' : h.includes('supabase') ? 'memoire' : h);
+
 // ---------- Protocole (JSON-RPC, sans session) ----------
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const fail = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -937,11 +951,15 @@ async function handle(msg) {
   if (method === 'tools/call') {
     const tool = TOOLS.find((t) => t.name === params.name);
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
+    const t0 = Date.now(); RESEAU.clear();
+    const chrono = (etat) => console.log('outil', tool.name, Date.now() - t0, 'ms', etat, '|', [...RESEAU].map(([h, [n, ms]]) => nomCourt(h) + ' ' + n + '× ' + ms + ' ms').join(', '));
     try {
       const raw = await tool.run(params.arguments || {});
+      chrono('ok');
       const data = tool.name === 'lire_en_premier' ? raw : Object.assign({}, raw, { rappel: RAPPEL });
       return ok(id, { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
     } catch (e) {
+      chrono('erreur');
       return ok(id, { isError: true, content: [{ type: 'text', text: e.status ? notionErrorMessage(e) : 'Erreur : ' + e.message }] });
     }
   }
