@@ -57,13 +57,28 @@ export const DOSSIERS_COMPTA = {
   LMNP: `${LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables`,
   FCI: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts',
   'Chelsy Invest': '02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts',
-  'Impôts perso': '03 - Finances personnelles/31 - Impôts'
+  'Impôts perso': '03 - Finances personnelles/31 - Impôts',
+  // 18/11 : SCI et SAS où Franck a des parts (bilans envoyés par Panda Services)
+  Othenys: '01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)/Administratif',
+  SleepingParis: '01 - Immobilier/13.SCI & SAS/132.SleepingParis (SAS)/Administratif',
+  Les3M: '01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif',
+  Freeriders: '01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif',
+  BoostInvest: '01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif',
+  Les5Fantastiques: '01 - Immobilier/13.SCI & SAS/136.Les5Fantastiques (SAS)/Administratif',
+  LeTrident: '01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif'
 };
 const MARQUES = [
   ['LMNP', /lmnp|loueur|meubl[ée]|524762275|le havre|raspail|courbevoie|saint[- ]?maurice|st[- ]maurice|mont[ée]vrain|arles|borie/gi],
   ['FCI', /\bF\.?C\.?I\b/g],
   ['Chelsy Invest', /chelsy/gi],
-  ['Impôts perso', /imp[ôo]t sur le revenu|\b2042\b|pr[ée]l[èe]vement [àa] la source|revenus du foyer/gi]
+  ['Impôts perso', /imp[ôo]t sur le revenu|\b2042\b|pr[ée]l[èe]vement [àa] la source|revenus du foyer/gi],
+  ['Othenys', /othenys/gi],
+  ['SleepingParis', /sleeping\s*paris/gi],
+  ['Les3M', /les\s*3\s*m\b/gi],
+  ['Freeriders', /free\s*riders/gi],
+  ['BoostInvest', /boost\s*invest/gi],
+  ['Les5Fantastiques', /(les\s*)?5\s*fantastiques/gi],
+  ['LeTrident', /\btrident\b/gi]
 ];
 // Le sujet qui revient le plus dans le texte ; null si aucun ou ex aequo (rien n'est deviné)
 export function sujetCompta(texte) {
