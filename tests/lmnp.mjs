@@ -1,7 +1,7 @@
 // Tests des règles de l'outil LMNP (sans réseau) : node tests/lmnp.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { destination, nomFichier, factureConnue, nomFacture } from '../api/_lmnp_mails.js';
+import { destination, nomFichier, factureConnue, nomFacture, sujetCompta, COMPTABLE, DOSSIERS_COMPTA } from '../api/_lmnp_mails.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle, decisionsCorrigees, decisionValide, nonReconnus } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
@@ -219,8 +219,15 @@ assert.equal(destination(mail('service-client@ohm-energie.com', 'Votre facture')
 assert.equal(destination(mail('contact@axa.fr', 'Votre avis d\'échéance'), 'contrat 10473214904').bien, 'Arles');
 assert.equal(destination(mail('contact@axa.fr', 'Votre attestation'), 'contrat auto 999'), null); // AXA perso : ignoré
 assert.equal(destination(mail('ami@gmail.com', 'Facture')), null);
-assert.equal(destination(mail('v.soubrier@crowe-fideliance.fr', 'RE: LMNP 2025 – points à régler')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables');
-assert.equal(destination(mail('v.soubrier@crowe-fideliance.fr', 'Bilan FCI 2025')), null); // Fideliance hors LMNP : pas dans le dossier LMNP
+// 18/11 : documents des comptables rangés d'après leur CONTENU
+assert.equal(sujetCompta('Grands-livres Monsieur CHELLI Franck STUDIO MONTEVRAIN LOYERS ARLES LE HAVRE COURBEVOIE CHELSY INVEST 2025 FCI 2025'), 'LMNP');
+assert.equal(sujetCompta('Bilan 2025 FCI SAS holding, comptes annuels de FCI'), 'FCI');
+assert.equal(sujetCompta('Liasse fiscale Chelsy Invest 2025'), 'Chelsy Invest');
+assert.equal(sujetCompta('Déclaration 2042 impôt sur le revenu 2025'), 'Impôts perso');
+assert.equal(sujetCompta('Facture honoraires'), null); // rien de sûr : pas deviné
+assert.equal(sujetCompta('FCI et Chelsy Invest'), null); // ex aequo : pas deviné
+assert.equal(COMPTABLE.test('v.soubrier@crowe-fideliance.fr'), true);
+assert.equal(DOSSIERS_COMPTA.LMNP, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables');
 assert.equal(destination(mail('inconnu@exemple.fr', 'Facture LMNP Courbevoie')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie');
 assert.equal(destination(mail('inconnu@exemple.fr', 'Documents'), '', 'Attestation LMNP 2025.pdf').dossier.endsWith('LMNP26/Justificatifs à classer'), true);
 assert.equal(destination(mail('inconnu@exemple.fr', 'Facture'), 'parle de LMNP dans le corps', 'facture.pdf'), null); // corps non lu

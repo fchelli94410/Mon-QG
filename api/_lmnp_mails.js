@@ -3,7 +3,7 @@
 // Règles fixes : l'expéditeur (et, si besoin, un numéro de contrat lu dans le mail) donne le bien. Pas d'IA.
 // En cas de doute : « LMNPaa/Justificatifs à classer » (rien n'est perdu, rien n'est jamais supprimé ni écrasé).
 import crypto from 'node:crypto';
-import { listerPJ, envoyerOneDrive } from './_pj.js';
+import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
 
@@ -37,8 +37,6 @@ export const REGLES = [
   { de: /ohm-energie\.com/i, type: 'Électricité OHM', bien: parContrat },
   { de: /\baxa\b|axa\.fr/i, type: 'Assurance AXA', bien: parContrat, sinonIgnorer: true, sujet: /avis d.[ée]ch[ée]ance|attestation|cotisation|contrat/i },
   { de: /redbysfr|red by sfr/i, type: 'Box RED by SFR', bien: 'Arles' },
-  // 18/11 : l'expert-comptable (Fideliance) : seuls ses mails LMNP vont dans « Échanges comptables » (FCI, Chelsy Invest, impôts perso : non)
-  { de: /crowe-fideliance\.fr|fideliance\.fr/i, type: 'Fideliance', bien: 'LMNP', sujet: /lmnp/i, dossierFixe: `${LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables` },
   { de: /orange\.(fr|com)/i, type: 'Box Orange', bien: (t) => (/9078470130/.test(t) ? 'Courbevoie' : null), sinonIgnorer: true, sujet: /facture/i }
 ];
 
@@ -51,6 +49,28 @@ export const RECUES = '04 - Quotidien/Pièces jointes reçues';
 export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
 const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
+
+// 18/11 : les comptables (Fideliance, Panda Services) écrivent sur plusieurs sujets à la fois (LMNP, FCI, Chelsy Invest, impôts perso) :
+// le sujet du mail ne suffit pas. Chaque PDF est LU (Gemini, puis Claude) et rangé selon son contenu.
+export const COMPTABLE = /crowe-fideliance\.fr|fideliance|pandaservices\.fr/i;
+export const DOSSIERS_COMPTA = {
+  LMNP: `${LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables`,
+  FCI: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts',
+  'Chelsy Invest': '02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts',
+  'Impôts perso': '03 - Finances personnelles/31 - Impôts'
+};
+const MARQUES = [
+  ['LMNP', /lmnp|loueur|meubl[ée]|524762275|le havre|raspail|courbevoie|saint[- ]?maurice|st[- ]maurice|mont[ée]vrain|arles|borie/gi],
+  ['FCI', /\bF\.?C\.?I\b/g],
+  ['Chelsy Invest', /chelsy/gi],
+  ['Impôts perso', /imp[ôo]t sur le revenu|\b2042\b|pr[ée]l[èe]vement [àa] la source|revenus du foyer/gi]
+];
+// Le sujet qui revient le plus dans le texte ; null si aucun ou ex aequo (rien n'est deviné)
+export function sujetCompta(texte) {
+  const t = String(texte || '');
+  const sc = MARQUES.map(([nom, re]) => [nom, (t.match(re) || []).length]).sort((a, b) => b[1] - a[1]);
+  return sc[0][1] > 0 && sc[0][1] > sc[1][1] ? sc[0][0] : null;
+}
 
 // Décide où va un mail (sans réseau) : { regle, bien, dossier } ou null si le mail n'est pas un mail LMNP
 // 18/11 : expéditeur inconnu mais « LMNP » dans le sujet ou le nom d'une pièce jointe -> dossier LMNP quand même
@@ -69,7 +89,6 @@ export function destination(m, texte = '', nomsPJ = '') {
     return { regle: MOT_LMNP, bien: null, dossier: `${dossierAn(an)}/Justificatifs à classer` };
   }
   if (r.sujet && !r.sujet.test(m.subject || '')) return null;
-  if (r.dossierFixe) return { regle: r, bien: r.bien, dossier: r.dossierFixe };
   const tout = `${m.subject || ''} ${texte}`;
   const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
   if (r.pinel && r.pinel.test(tout) && !/\b00433\b/.test(tout)) return { regle: r, bien: 'Montévrain F2 (Pinel, hors LMNP)', dossier: PINEL };
@@ -87,13 +106,18 @@ export function nomFichier(m, dest, pj) {
 
 // mails : messages Outlook (id, subject, from, receivedDateTime, hasAttachments, internetMessageId, bodyPreview)
 // etat : objet persistant du tri (garde la liste des mails déjà rangés)
-export async function rangerMailsLMNP(at, mails, etat) {
+export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() } = {}) {
   const faits = new Set(etat.lmnpFaits || []);
   const ranges = [], aClasser = [], autres = [], echecs = [], chemins = []; // chemins : « dossier/nom » de chaque fichier déposé (écrit au journal)
   const liens = []; // 16/11 23 h : { mid, chemin } -> le journal des mails de l'appli dit où la pièce jointe de CE mail a été rangée
   const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
   const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
   const vus = new Set();
+  // 18/11 : lecture des PDF des comptables seulement en début de passage (la fonction a 60 s en tout)
+  const finLecture = debutTri + 15000;
+  const comptaFaits = new Set(etat.comptaFaits || []);
+  const comptaEssais = etat.comptaEssais || {};
+  let reportes = 0, lectures = 0;
   // 12/11 : frais connus (reçus Navigo…) : le justificatif EST le mail (la pièce jointe n'est qu'un logo) ->
   // le mail entier (.eml) va dans « FRAIS AAAA/MMAA » de la société, une seule fois par mail
   const fraisFaits = new Set(etat.fraisFaits || []);
@@ -124,8 +148,41 @@ export async function rangerMailsLMNP(at, mails, etat) {
       const toutes = await listerPJ(at, m.id);
       const pjsLmnp = toutes.filter(VRAI_DOC);
       const nomsPJ = pjsLmnp.map((p) => p.nom).join(' ');
+      const facC = factureConnue(m, texte);
+      if (!facC && COMPTABLE.test(adresse(m)) && pjsLmnp.length) {
+        // une pièce jointe lue par passage au plus (lire un PDF prend 10 à 30 s) ; les autres aux passages suivants
+        // après 3 passages sans pouvoir lire : rangée d'après son nom, le sujet et le texte du mail (jamais en boucle)
+        let reste = 0;
+        for (const pj of pjsLmnp) {
+          const cle = cleMail(m) + crypto.createHash('sha1').update(String(pj.id)).digest('base64').slice(0, 6);
+          if (comptaFaits.has(cle)) continue;
+          const essais = comptaEssais[cle] || 0;
+          const peutLire = lectures < 1 && Date.now() < finLecture;
+          if (!peutLire && essais < 3) { comptaEssais[cle] = essais + 1; reste++; continue; }
+          const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
+          if (!d.ok) throw new Error('téléchargement ' + d.status);
+          const buf = Buffer.from(await d.arrayBuffer());
+          let lu = '';
+          const pdf = /\.pdf$/i.test(pj.nom || '') || /pdf/i.test(pj.type || '');
+          if (peutLire && (pdf || /^image\//i.test(pj.type || ''))) {
+            lectures++;
+            const r2 = await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000 });
+            if (!r2.erreur) lu = [r2.type, r2.emetteur, r2.bien_ou_sujet, r2.resume, r2.texte].join(' ');
+          }
+          // le contenu du document d'abord ; s'il ne tranche pas : le nom du fichier, le sujet, puis le texte du mail
+          const quoi = sujetCompta(lu) || sujetCompta(pj.nom) || sujetCompta(m.subject) || sujetCompta(texte);
+          const dossier = quoi ? DOSSIERS_COMPTA[quoi] : `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
+          const nom = nomRecu(m, pj);
+          await envoyerOneDrive(at, dossier, nom, buf);
+          (quoi ? ranges : autres).push(nom);
+          chemins.push(`${dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+          comptaFaits.add(cle); delete comptaEssais[cle];
+        }
+        if (reste) reportes += reste; else faits.add(cleMail(m));
+        continue;
+      }
       const dest = destination(m, texte + ' ' + nomsPJ, nomsPJ);
-      const fac = dest ? null : factureConnue(m, texte);
+      const fac = dest ? null : facC;
       const pjs = dest || fac ? pjsLmnp : toutes.filter(PJ_TOUT);
       faits.add(cleMail(m));
       if (!pjs.length) continue;
@@ -158,7 +215,9 @@ export async function rangerMailsLMNP(at, mails, etat) {
     }
   }
   etat.lmnpFaits = [...faits].slice(-400);
-  return { ranges, aClasser, autres, echecs, chemins, liens };
+  etat.comptaFaits = [...comptaFaits].slice(-200);
+  etat.comptaEssais = Object.fromEntries(Object.entries(comptaEssais).slice(-50));
+  return { ranges, aClasser, autres, echecs, chemins, liens, reportes };
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).

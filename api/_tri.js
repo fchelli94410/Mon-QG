@@ -786,7 +786,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       if (jf.rt) L.etat.rt = jf.rt;
       const immoId = await dossierNom(j.at, IMMO).catch(() => null);
       const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
-      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat);
+      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat, { debutTri: debut });
     }
   } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); }
 
