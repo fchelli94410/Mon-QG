@@ -221,6 +221,9 @@ assert.equal(destination(mail('contact@axa.fr', 'Votre attestation'), 'contrat a
 assert.equal(destination(mail('ami@gmail.com', 'Facture')), null);
 assert.equal(destination(mail('v.soubrier@crowe-fideliance.fr', 'RE: LMNP 2025 – points à régler')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables');
 assert.equal(destination(mail('v.soubrier@crowe-fideliance.fr', 'Bilan FCI 2025')), null); // Fideliance hors LMNP : pas dans le dossier LMNP
+assert.equal(destination(mail('inconnu@exemple.fr', 'Facture LMNP Courbevoie')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie');
+assert.equal(destination(mail('inconnu@exemple.fr', 'Documents'), '', 'Attestation LMNP 2025.pdf').dossier.endsWith('LMNP26/Justificatifs à classer'), true);
+assert.equal(destination(mail('inconnu@exemple.fr', 'Facture'), 'parle de LMNP dans le corps', 'facture.pdf'), null); // corps non lu
 assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
 const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
 assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
