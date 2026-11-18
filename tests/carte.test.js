@@ -68,6 +68,10 @@ test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le
 
 test('le rappel montré avant chaque réponse porte la règle des 10 lignes (absente jusqu’au 17/11)', () => {
   assert.match(RAPPEL, /^Rappel : 10 lignes au plus \(Franck ne lit pas la suite\), jamais « tu as raison »/);
+  assert.match(REGLES[0], /« parfait », « compris », ni « d'accord » en ouverture/);
+  assert.match(REGLES[0], /une erreur = une phrase, la bonne valeur/);
+  assert.match(REGLES[0], /vérifié étape par étape/);
+  assert.match(RAPPEL, /chiffre vérifié avant d'être dit/);
   assert.equal(REGLES.length <= 5, true, '5 règles au plus : au-delà, Claude en oublie');
 });
 
