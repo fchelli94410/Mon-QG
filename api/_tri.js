@@ -872,8 +872,28 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 }
 
 // Jeton Outlook gardé côté serveur (connexion du tri), pour les routes qui écrivent un brouillon
+// 18/11 (chrono) : chaque appel relisait la ligne d'état dans Notion (2 appels), redemandait un jeton à Microsoft et
+// réécrivait la clé dans Notion : ~1 s par outil qui touche Outlook, parfois 2 fois dans le même outil.
+// Le jeton (valable 60 à 90 min) est gardé 30 min en mémoire par périmètre ; les appels simultanés partagent la même demande.
+const JETONS = new Map();
+export function oublierJetons() { JETONS.clear(); LIGNE = null; }
 export async function jetonServeur(scope) {
-  const L = await ligneEtat();
+  const k = scope || '';
+  const c = JETONS.get(k);
+  if (c && c.exp > Date.now()) return c.p;
+  const p = jetonNeuf(scope);
+  JETONS.set(k, { p, exp: Date.now() + 30 * 60000 });
+  p.then((at) => { if (!at) JETONS.delete(k); }, () => JETONS.delete(k));
+  return p;
+}
+// la ligne d'état (requête lente sur le gros Journal) est lue une fois pour les demandes simultanées de plusieurs périmètres
+let LIGNE = null;
+function ligneJeton() {
+  if (!LIGNE || LIGNE.exp < Date.now()) { const p = ligneEtat(); LIGNE = { p, exp: Date.now() + 60000 }; p.catch(() => { LIGNE = null; }); }
+  return LIGNE.p;
+}
+async function jetonNeuf(scope) {
+  const L = await ligneJeton();
   const j = L.etat.rt ? await jetonMail(L.etat.rt, scope) : null;
   if (!j || !j.at) return null;
   if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }

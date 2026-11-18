@@ -112,7 +112,31 @@ export async function getMsToken(refreshToken) {
 const utc = (d) => (d.dateTime && d.timeZone === 'UTC' && !/[Z+]/.test(d.dateTime.slice(19)) ? d.dateTime.replace(/\.\d+$/, '') + 'Z' : d.dateTime || d.date);
 const dayBefore = (ymd) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
-function toEvent(e) {
+// 18/11 (bug « Signature vente Suffren ») : un rendez-vous Outlook ne pouvait pas être marqué fait (ni dans l'appli, ni par Claude)
+// et restait affiché. « Fait » = catégorie Outlook « Fait (Mon QG) » : le rendez-vous reste dans l'agenda (RIEN n'est supprimé,
+// aucun invité n'est prévenu) mais sort de Mon QG. Décocher retire la catégorie.
+export const CAT_FAIT = 'Fait (Mon QG)';
+export async function finirRdv(accessToken, id, fait = true) {
+  const brut = String(id || '').replace(/^ms_/, '');
+  if (!accessToken) return { erreur: 'Outlook non connecté côté serveur : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+  if (!brut) return { erreur: 'Rendez-vous sans identifiant.' };
+  const url = 'https://graph.microsoft.com/v1.0/me/events/' + encodeURIComponent(brut);
+  const h = { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' };
+  const r = await fetch(url + '?$select=id,subject,start,end,isAllDay,categories', { headers: h });
+  if (r.status === 404) return { erreur: 'Rendez-vous introuvable dans Outlook (déjà supprimé ?).' };
+  if (!r.ok) return { erreur: 'Outlook ne répond pas (' + r.status + ')' };
+  const e = await r.json();
+  const avant = e.categories || [];
+  const categories = fait ? [...new Set([...avant, CAT_FAIT])] : avant.filter((c) => c !== CAT_FAIT);
+  if (categories.length !== avant.length) {
+    const w = await fetch(url, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ categories }) });
+    if (w.status === 403) return { erreur: 'Outlook n’autorise pas encore l’écriture : reconnecte Outlook dans Réglages.' };
+    if (!w.ok) return { erreur: 'Outlook a refusé (' + w.status + ')' };
+  }
+  return { ok: true, item: { ...toEvent({ ...e, categories }), archived: !!fait } };
+}
+
+export function toEvent(e) {
   let date;
   if (e.isAllDay) {
     // journée entière : on garde le jour (sans heure) ; Outlook met la fin au lendemain minuit
@@ -139,7 +163,7 @@ export async function getMsEvents(accessToken, startDate, endDate) {
       if (r.status === 401) return { expired: true };
       if (!r.ok) return { error: `Outlook ne répond pas (${r.status})` };
       const data = await r.json();
-      for (const e of data.value || []) if (!e.isCancelled && !(e.categories || []).includes('Mon QG')) events.push(toEvent(e)); // les rappels de tâches Mon QG ne sont pas des rendez-vous
+      for (const e of data.value || []) if (!e.isCancelled && !(e.categories || []).includes('Mon QG') && !(e.categories || []).includes(CAT_FAIT)) events.push(toEvent(e)); // les rappels de tâches Mon QG ne sont pas des rendez-vous ; un rendez-vous fait sort de Mon QG
       url = data['@odata.nextLink'] || null;
     }
     return { events };

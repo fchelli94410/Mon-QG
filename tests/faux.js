@@ -80,6 +80,13 @@ export function ajouterRappel(M, o) {
   return id;
 }
 
+// vrai rendez-vous Outlook (pas un rappel Mon QG), ex. « Signature vente Suffren »
+export function ajouterRdv(M, o) {
+  const id = o.id || ('rdv' + (++seq));
+  M.events.set(id, { id, subject: o.subject, isAllDay: !!o.isAllDay, isCancelled: false, start: { dateTime: o.start, timeZone: 'UTC' }, end: { dateTime: o.end || o.start, timeZone: 'UTC' }, categories: o.categories || [] });
+  return id;
+}
+
 export const page = (M, id) => M.pages.get(clean(id));
 // Notion en retard : ses listes renvoient l'état d'avant tant que degeler() n'est pas appelé (les lectures d'une fiche restent à jour)
 export const figer = (M) => { M.fige = new Map([...M.pages].map(([k, v]) => [k, structuredClone(v)])); };
@@ -136,7 +143,7 @@ export function installer(M) {
   global.fetch = async (url, opts = {}) => {
     url = String(url);
     const method = (opts.method || 'GET').toUpperCase();
-    const corps = opts.body ? JSON.parse(opts.body) : null;
+    const corps = typeof opts.body === 'string' && /^\s*[[{]/.test(opts.body) ? JSON.parse(opts.body) : null; // demande de jeton Microsoft : formulaire, pas du JSON
     M.appels.push({ method, url, corps });
     if (M.retard) await new Promise((r) => setTimeout(r, M.retard));
     if (url.startsWith('https://api.notion.com/v1/')) return notion(M, method, url.slice('https://api.notion.com/v1/'.length), corps);
@@ -199,6 +206,10 @@ function graph(M, method, url, corps) {
   const u = new URL(url);
   let m;
   if (/\/me\/calendarview$/i.test(u.pathname)) return rep(200, { value: structuredClone([...M.events.values()]) });
+  if (method === 'DELETE') { M.suppressions = (M.suppressions || 0) + 1; return rep(204, {}); } // ne doit jamais arriver sans l'accord de Franck
+  if (method === 'GET' && (m = u.pathname.match(/\/me\/events\/(.+)$/))) {
+    const e = M.events.get(decodeURIComponent(m[1])); return e ? rep(200, structuredClone(e)) : rep(404, {});
+  }
   if (method === 'POST' && /\/me\/events$/i.test(u.pathname)) {
     const id = 'ev' + (++seq);
     M.events.set(id, { id, ...corps, categories: corps.categories || [] });
