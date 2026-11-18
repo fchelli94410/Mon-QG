@@ -101,10 +101,31 @@ export function meilleureFiche(el, profils) {
 // - même conversation que le mail de la tâche : 100 % ;
 // - nom et prénom du destinataire dans le titre de la tâche : 85 % (90 % avec une référence commune) ;
 // - seulement une référence commune : 70 % (question du Coach).
+// 18/11 (cas DNI espagnol) : Outlook peut ranger la réponse dans une AUTRE conversation. Alors on compare l'objet
+// (sans « RE: », « TR: »…) au mail de la tâche, quel que soit le titre de la tâche (« Vérifie… ») :
+// - même objet ET envoyé à l'expéditeur de ce mail : 95 % ; même objet seul : 70 % (question du Coach).
+export function objetNu(s) {
+  let t = String(s || '').trim();
+  for (let i = 0; i < 6; i++) { const u = t.replace(/^\s*(re|tr|fw|fwd|aw|wg|rv|r|ré|réf)\s*(\[\d+\])?\s*:\s*/i, ''); if (u === t) break; t = u; }
+  return norm(t).replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// objet du mail d'une tâche : celui de l'index, sinon celui écrit dans le détail (« Mail de X : « objet » »)
+function objetTache(tache) {
+  if (tache.mail_objet) return tache.mail_objet;
+  const m = String(tache.detail || '').match(/«\s*([^»]{6,})\s*»?/);
+  return m ? m[1] : '';
+}
 const TACHE_MAIL = /^\s*(✉️|📧|mail\b|e-?mail\b|repondre|répondre|réponse|reponse|ecrire|écrire|envoyer|renvoyer|relancer|traiter le mail|contacter|demander)/i;
 export function tacheRegleeParEnvoi(tache, envoi) {
   if (envoi.sentDateTime && tache.cree && String(envoi.sentDateTime) < String(tache.cree)) return { score: 0, pourquoi: 'mail envoyé avant la tâche' };
   if (tache.conv && envoi.conversationId && tache.conv === envoi.conversationId) return { score: 1, pourquoi: 'réponse dans la conversation du mail' };
+  const oT = objetNu(objetTache(tache)), oE = objetNu(envoi.subject);
+  if (oT.length >= 8 && oT === oE) {
+    const exp = adresses(tache.mail_de || '');
+    const aLui = (envoi.toRecipients || []).concat(envoi.ccRecipients || []).some((r) => exp.has(String(((r && r.emailAddress) || {}).address || '').toLowerCase()));
+    if (aLui) return { score: 0.95, pourquoi: 'réponse au mail de la tâche (même objet, même personne)' };
+    if (!exp.size) return { score: 0.7, pourquoi: 'même objet que le mail de la tâche' };
+  }
   if (!TACHE_MAIL.test(tache.titre || '')) return { score: 0, pourquoi: '' };
   const dest = (envoi.toRecipients || []).map((r) => (r && r.emailAddress) || {}).filter((e) => e.name || e.address);
   const titre = tache.titre + ' ' + (tache.detail || '');
