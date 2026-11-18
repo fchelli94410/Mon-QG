@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
-import { modifierItem, changerRelance } from './_cascade.js';
+import { modifierItem, changerRelance, rappelsApres } from './_cascade.js';
 import { oauth, bearerOk, WWW_AUTH } from './_oauth.js';
 import { REGLES, RAPPEL } from './_regles.js';
 import { waitUntil } from '@vercel/functions';
@@ -273,6 +273,7 @@ async function rdvOutlookFait(a, id) {
   if (typeof fait !== 'boolean') return { modifie: false, raison: "Pour un rendez-vous Outlook, seul « fait » (ou abandon) se fait ici ; pour changer l'heure ou le titre, passe par Outlook." };
   const r = await finirRdv(await jetonAgenda(), id, fait);
   if (r.erreur) return { modifie: false, raison: r.erreur };
+  rappelsApres('rendez-vous ' + id); // 18/11 soir : son alarme « ⏰ Dans 1 h » est coupée (ou rallumée) en arrière-plan
   const it = r.item;
   return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.abandon !== true, ...(a.abandon === true ? { abandonnee: true } : {}),
     date: it.date ? it.date.start : null, outlook: fait ? 'Catégorie « ' + CAT_FAIT + ' » posée : sorti de Mon QG, toujours dans l’agenda Outlook (rien supprimé).' : 'Catégorie « ' + CAT_FAIT + ' » retirée : il revient dans Mon QG.' }), { garder: !fait });
@@ -510,11 +511,13 @@ export const TOOLS = [
       if (!id) {
         const q = norm(a.titre_recherche || '');
         if (!q) throw new Error('Il faut un id ou des mots du titre.');
+        // 18/11 soir (chrono) : l'agenda Outlook est lu PENDANT la lecture des tâches (avant : après), seulement pour fait/abandon
+        const rdvP = typeof a.fait === 'boolean' || a.abandon === true ? rdvParTitre(q).catch(() => []) : null;
         const found = (await allItems()).filter((i) => i.type !== 'Projet' && norm(i.title).includes(q));
         if (!found.length) {
           // 18/11 (bug « Signature vente Suffren ») : pas de tâche -> un rendez-vous Outlook de ces 8 derniers jours ou de demain ?
-          if (typeof a.fait === 'boolean' || a.abandon === true) {
-            const rdv = await rdvParTitre(q).catch(() => []);
+          if (rdvP) {
+            const rdv = await rdvP;
             if (rdv.length === 1) return rdvOutlookFait(a, rdv[0].id);
             if (rdv.length > 1) return { modifie: false, raison: 'Plusieurs rendez-vous Outlook correspondent, demande lequel.', choix: rdv.slice(0, 8).map((e) => ({ id: e.id, titre: e.title, date: e.date.start })) };
           }

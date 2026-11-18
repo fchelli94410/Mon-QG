@@ -163,3 +163,51 @@ test('chrono avec Notion/Outlook lents (300 ms par appel) : chaque outil du « c
   assert.ok(journee < 1500, 'ma_journee (' + journee + ' ms)');
   assert.ok(tache + journal + rdv < 2500, '« c’est fait » complet sous 2,5 s côté serveur');
 });
+
+// ---------- 18/11 soir : rendez-vous fait = plus d'alarme ni de rappel iPhone ----------
+const R = await import('../api/_rappels.js');
+const dansH = (h) => new Date(Date.now() + h * 3600000).toISOString().slice(0, 19) + '.0000000';
+
+test('rendez-vous fait : son alarme « ⏰ Dans 1 h » est coupée (Fait : …) et son rappel iPhone éteint, rien supprimé', async () => {
+  ajouterRdv(M, { id: 'suffren', subject: 'Signature vente Suffren', start: dansH(5), end: dansH(6) });
+  await R.syncRappels({ force: true });
+  const alarme = () => [...M.events.values()].find((e) => /Signature vente Suffren/.test(e.subject) && e.id !== 'suffren');
+  assert.ok(alarme() && alarme().isReminderOn, 'alarme créée avant');
+  assert.equal(M.events.get('suffren').isReminderOn, true, 'rappel iPhone posé avant');
+  const r = await outil('modifier_tache')({ id: 'ms_suffren', fait: true });
+  assert.equal(r.modifie, true);
+  assert.equal(M.events.get('suffren').isReminderOn, false, 'le rendez-vous fait ne sonne plus');
+  await R.syncRappels({ force: true });
+  assert.equal(alarme().isReminderOn, false, 'alarme coupée');
+  assert.match(alarme().subject, /^Fait : /);
+  assert.equal(M.events.get('suffren').isReminderOn, false, 'la synchro ne rallume pas le rappel');
+  assert.equal(suppressions(), 0);
+  // décoché : tout revient
+  await outil('modifier_tache')({ id: 'ms_suffren', fait: false });
+  await R.syncRappels({ force: true });
+  assert.equal(M.events.get('suffren').isReminderOn, true);
+  assert.equal(alarme().isReminderOn, true);
+  assert.equal(suppressions(), 0);
+});
+
+test('rendez-vous fait (Claude ou appli) : la synchro des rappels part tout de suite en arrière-plan', async () => {
+  const raisons = []; C.brancherRappels((x) => raisons.push(x));
+  try {
+    ajouterRdv(M, { id: 'suffren', subject: 'Signature vente Suffren', start: dansH(5) });
+    await outil('modifier_tache')({ id: 'ms_suffren', fait: true });
+    assert.equal(raisons.length, 1);
+  } finally { C.brancherRappels(() => {}); }
+});
+
+test('« c’est fait » par titre : tâches Notion et agenda Outlook lus en même temps (300 ms par appel)', async () => {
+  for (let i = 0; i < 20; i++) ajouterItem(M, { title: 'Tâche ' + i, date: ajd });
+  ajouterRdv(M, { id: 'suffren', subject: 'Signature vente Suffren', start: ajd + 'T09:00:00.0000000' });
+  await outil('ma_journee')({}); // jeton déjà pris
+  M.retard = 300;
+  const t0 = Date.now();
+  const r = await outil('modifier_tache')({ titre_recherche: 'Signature vente Suffren', fait: true });
+  const ms = Date.now() - t0;
+  console.log('chrono (300 ms/appel) : rendez-vous fait par son titre ' + ms + ' ms');
+  assert.equal(r.modifie, true);
+  assert.ok(ms < 1100, 'recherche Notion + Outlook en parallèle, puis lecture + écriture du rendez-vous (' + ms + ' ms)');
+});

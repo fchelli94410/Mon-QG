@@ -2,7 +2,7 @@
 // Aucune suppression possible : « terminer » ou « archiver » coche simplement la case Archivé.
 import { guard, send, readBody, notionErrorMessage } from './_lib.js';
 import './_souvenirs.js'; // 17/11 : toute page écrite part tout de suite dans l'index (mémoire)
-import { modifierItem } from './_cascade.js';
+import { modifierItem, rappelsApres } from './_cascade.js';
 import { waitUntil } from '@vercel/functions';
 import { jetonServeur } from './_tri.js';
 import { fermerMailDeTache } from './_mailtache.js';
@@ -28,6 +28,7 @@ export default async function handler(req, res) {
       if (!body || typeof body.archived !== 'boolean') return send(res, 400, { error: 'input', message: 'Un rendez-vous Outlook se change dans Outlook ; ici, seulement « fait ».' });
       const r = await finirRdv(await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null), id, body.archived);
       if (r.erreur) return send(res, 502, { error: 'outlook', message: r.erreur });
+      rappelsApres('rendez-vous ' + id); // 18/11 soir : son alarme « ⏰ Dans 1 h » est coupée (ou rallumée) en arrière-plan
       return send(res, 200, { item: r.item, effets: [] });
     }
     // porte unique : la fiche + tous ses dominos (attentes liées, tâches du dossier, rappels Outlook)

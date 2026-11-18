@@ -3,6 +3,7 @@
 // même appli fermée. Jamais de suppression : une tâche faite ou retirée garde son rendez-vous, rappel coupé.
 import { notion, withRetry, config, toItem } from './_lib.js';
 import { jetonServeur } from './_tri.js';
+import { CAT_FAIT } from './_ms.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PROP = 'String {7c3e2a51-9b4d-4f0e-8a61-2d5c9e0b4f17} Name QgTache';
@@ -48,6 +49,7 @@ async function synchro({ force = false } = {}) {
   let url = `${G}/me/calendarview?startDateTime=${enc(debut.toISOString())}&endDateTime=${enc(new Date(now.getTime() + 60 * 86400000).toISOString())}`
     + `&$top=100&$select=id,subject,start,end,isReminderOn,reminderMinutesBeforeStart,isAllDay,isCancelled,categories&$expand=singleValueExtendedProperties($filter=id eq '${PROP}')`;
   const reels = []; // 16/11 : vrais rendez-vous (pas créés par Mon QG)
+  const faits = new Set(); // 18/11 soir : rendez-vous cochés faits (catégorie « Fait (Mon QG) ») : plus d'alarme ni de rappel
   for (let p = 0; url && p < 10; p++) {
     const r = await fetch(url, { headers: h });
     if (!r.ok) return 'Outlook ' + r.status;
@@ -55,6 +57,7 @@ async function synchro({ force = false } = {}) {
     for (const e of j.value || []) {
       const v = (e.singleValueExtendedProperties || [])[0];
       if (v && v.value) evs.set(v.value, e);
+      else if ((e.categories || []).includes(CAT_FAIT)) faits.add('rdv1h:' + e.id.slice(-40));
       else if (!(e.categories || []).includes('Mon QG')) reels.push(e);
     }
     url = j['@odata.nextLink'] || null;
@@ -136,7 +139,7 @@ async function synchro({ force = false } = {}) {
   }
   for (const [cle, a] of evs) {
     if (!cle.startsWith('rdv1h:') || vus.has(cle) || !a.isReminderOn || new Date(deGraph(a.start) + 'Z') <= now) continue;
-    const r = await patch(a.id, { isReminderOn: false, subject: 'Annulé : ' + String(a.subject || '').replace(/^⏰ /, '') });
+    const r = await patch(a.id, { isReminderOn: false, subject: (faits.has(cle) ? 'Fait : ' : 'Annulé : ') + String(a.subject || '').replace(/^⏰ /, '') });
     if (r.ok) coupes++;
   }
   return `rappels : ${crees} créé(s), ${modifies} recalé(s), ${coupes} coupé(s), ${alarmes} alarme(s) de rendez-vous`;

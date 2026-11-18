@@ -16,7 +16,7 @@ const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_te
 // rappels Outlook : resynchronisés en arrière-plan après un changement (remplaçable dans les tests)
 let suiteRappels = (raison) => waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels (' + raison + ') :', e.message)));
 export function brancherRappels(fn) { suiteRappels = fn; }
-const rappelsApres = (raison) => { if (suiteRappels) suiteRappels(raison); };
+export const rappelsApres = (raison) => { if (suiteRappels) suiteRappels(raison); };
 
 // relance lue avec sa colonne « Lien QG » (si elle existe)
 const relanceDe = (page) => versRelance(page); // lienQG compris

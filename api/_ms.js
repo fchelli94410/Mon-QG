@@ -129,7 +129,8 @@ export async function finirRdv(accessToken, id, fait = true) {
   const avant = e.categories || [];
   const categories = fait ? [...new Set([...avant, CAT_FAIT])] : avant.filter((c) => c !== CAT_FAIT);
   if (categories.length !== avant.length) {
-    const w = await fetch(url, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ categories }) });
+    // 18/11 soir : fait = son rappel iPhone ne sonne plus (décoché : la synchro des rappels le rallume) ; rien n'est supprimé
+    const w = await fetch(url, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify(fait ? { categories, isReminderOn: false } : { categories }) });
     if (w.status === 403) return { erreur: 'Outlook n’autorise pas encore l’écriture : reconnecte Outlook dans Réglages.' };
     if (!w.ok) return { erreur: 'Outlook a refusé (' + w.status + ')' };
   }
