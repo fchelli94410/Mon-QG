@@ -70,3 +70,10 @@ test('le rappel montré avant chaque réponse porte la règle des 10 lignes (abs
   assert.match(RAPPEL, /^Rappel : 10 lignes au plus \(Franck ne lit pas la suite\), jamais « tu as raison »/);
   assert.equal(REGLES.length <= 5, true, '5 règles au plus : au-delà, Claude en oublie');
 });
+
+test('jamais renvoyer le travail à Franck ni lister des infos « à fournir » sans avoir tout fouillé (raté du 18/11)', () => {
+  assert.match(REGLES[1], /« si tu veux », « c'est une option », « reste à fournir »/);
+  assert.match(REGLES[3], /fouille TOUTES les sources/);
+  assert.doesNotMatch(REGLES[3], /premier qui répond/);
+  assert.match(RAPPEL, /info manquante = fouille tout avant de la lui demander/);
+});
