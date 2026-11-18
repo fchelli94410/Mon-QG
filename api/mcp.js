@@ -991,7 +991,8 @@ async function handle(msg) {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
-      instructions: "Mon QG : sujets, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle memoire avec le titre (et l'id discussion:fil-… s'il y en a un), puis dis où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous."
+      // 18/11 : règle de forme mise ici aussi (lue même si Claude répond sans appeler un seul outil)
+      instructions: "RÉPONSES À FRANCK : 5 lignes au plus, mots de tous les jours, la réponse dès la 1re ligne ; relis avant d'envoyer et raccourcis tant que ça dépasse ; jamais « tu as raison », « parfait », « compris » ; ne lui donne pas raison par défaut. Mon QG : sujets, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle memoire avec le titre (et l'id discussion:fil-… s'il y en a un), puis dis où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous."
     });
   }
   if (method === 'ping') return ok(id, {});
