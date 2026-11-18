@@ -633,13 +633,16 @@ function placard(tard = false) {
   return [...retard, ...mo.filter(gardeMail), ...rl, ...jour, ...lan, ...ss].filter((c) => c.genre === 'mailo' || garde(c));
 }
 
-// Rendez-vous ou tâche à heure fixe qui commence dans moins de 45 min (ou en cours) : grande carte « Maintenant »
+// 18/11 (décision) : un rendez-vous à minuit pile = un rendez-vous sans heure (« heure à confirmer ») :
+// jamais en rouge « Maintenant · 0 h » ; c'est le rendez-vous à vraie heure qui passe devant
+const sansHeure = (x) => heureDe(x) === '00:00';
+// Rendez-vous ou tâche à VRAIE heure qui commence dans moins d'1 h (ou en cours) : grande carte « Maintenant »
 function cartesMaintenant() {
   const now = Date.now(), v = vus().cles;
   return aHeureFixe().filter((x) => {
-    const d = minutesDe(x.date.start); if (!d) return false;
+    const d = minutesDe(x.date.start); if (!d || sansHeure(x)) return false;
     const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d.getTime() + 30 * 60000;
-    return d.getTime() - now < 45 * 60000 && fin > now && !v.includes('h:' + x.id) && !retires.has('h:' + x.id);
+    return d.getTime() - now < 60 * 60000 && fin > now && !v.includes('h:' + x.id) && !retires.has('h:' + x.id);
   }).map((x) => {
     const mn = Math.round((minutesDe(x.date.start).getTime() - now) / 60000);
     return {
@@ -944,7 +947,7 @@ function texteCoach() {
 const lienClaudeQ = (q) => CLAUDE_NEW + '?q=' + encodeURIComponent(q.slice(0, 600));
 function coachRdv() {
   const now = Date.now(), out = [];
-  for (const x of aHeureFixe().filter((y) => y.type === 'Agenda')) {
+  for (const x of aHeureFixe().filter((y) => y.type === 'Agenda' && !sansHeure(y))) {
     const d = new Date(x.date.start).getTime(); if (isNaN(d)) continue;
     const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000;
     const mn = Math.round((d - now) / 60000), h = fmtHeure(heureDe(x)).trim(), t = court(x.title, 60);
@@ -1040,7 +1043,10 @@ function ecranPlacard() {
   if (mt.length) h += `<button class="pl-maint${new Date(mt[0].src.date.start).getTime() <= Date.now() ? ' live' : ''}" data-act="pl:voir:${esc(mt[0].cle)}"><span class="e">${esc(mt[0].etiquette)}</span><span class="t">${esc(mt[0].titre)}</span></button>`;
   // 0) 16/11 23 h 15 (décision de Franck) : les rendez-vous des prochaines 24 h, en tête (la veille au soir pour un rendez-vous
   //    du matin) ; à moins de 3 h la ligne passe en rouge et clignote. Puis UNE seule priorité, la plus importante.
-  const rv = rdvsProches();
+  // 18/11 (« ça surcharge l'interface ») : le rendez-vous déjà dans la carte rouge « Maintenant » sort de la liste
+  const enHaut = mt.length ? mt[0].src : null;
+  const memeRdv = (x, y) => x.id === y.id || ((x.title || '').trim().toLowerCase() === (y.title || '').trim().toLowerCase() && heureDe(x) === heureDe(y));
+  const rv = rdvsProches().filter((x) => !enHaut || !memeRdv(x, enHaut));
   // 17/11 (Franck : « bloquer la hauteur maximum » des rendez-vous) : 2 rendez-vous au plus sur l'accueil (les plus proches),
   // le reste derrière « Voir les N autres rendez-vous » qui les déplie sur place (la Journée ne montre pas ceux de demain)
   const nrv = S.rdvTous ? rv.length : 2;
@@ -1298,15 +1304,16 @@ function rdvsProches() {
   const now = Date.now();
   return S.items.filter((x) => !x.archived && x.type === 'Agenda' && x.date && x.date.start && x.date.start.length > 10)
     .filter((x) => { const d = new Date(x.date.start).getTime(); const fin = x.date.end && x.date.end.length > 10 ? new Date(x.date.end).getTime() : d + 30 * 60000; return fin > now && d - now < 24 * 3600000; })
-    .sort((p, q) => String(p.date.start).localeCompare(String(q.date.start)))
+    // 18/11 : les rendez-vous sans heure (minuit pile) après ceux qui ont une vraie heure
+    .sort((p, q) => (sansHeure(p) ? 1 : 0) - (sansHeure(q) ? 1 : 0) || String(p.date.start).localeCompare(String(q.date.start)))
     .filter((x, i, l) => l.findIndex((y) => (y.title || '').trim().toLowerCase() === (x.title || '').trim().toLowerCase() && y.date.start === x.date.start) === i);
 }
 function ligneRdv(x) {
   const d = new Date(x.date.start).getTime(), mn = Math.round((d - Date.now()) / 60000);
-  const heure = fmtHeure(heureDe(x)).trim();
-  const quand = mn <= 0 ? 'En cours · ' + heure : mn < 60 ? 'Dans ' + mn + ' min · ' + heure : mn < 180 ? 'Dans ' + Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0') + ' · ' + heure : (jourDe(x) === auj() ? 'Aujourd’hui · ' : 'Demain · ') + heure;
-  const href = lienClaudeQ(`J'ai un rendez-vous ${jourDe(x) === auj() ? 'aujourd’hui' : 'demain'} à ${heure} : « ${x.title} ». Regarde dans mes mails, mon agenda, Notion et le journal Mon QG ce qui le concerne, et dis-moi en 3 points max ce que je dois préparer ou ne pas oublier (adresse, documents, heure de départ).`);
-  return `<a class="ph-l rdv${mn < 180 ? ' urgent' : ''}" href="${esc(href)}"${EXT()}><b>🕒 ${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${esc(quand)}</span></a>`;
+  const heure = fmtHeure(heureDe(x)).trim(), sh = sansHeure(x);
+  const quand = sh ? (jourDe(x) === auj() ? 'Aujourd’hui' : 'Demain') + ' · heure à confirmer' : mn <= 0 ? 'En cours · ' + heure : mn < 60 ? 'Dans ' + mn + ' min · ' + heure : mn < 180 ? 'Dans ' + Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0') + ' · ' + heure : (jourDe(x) === auj() ? 'Aujourd’hui · ' : 'Demain · ') + heure;
+  const href = lienClaudeQ(`J'ai un rendez-vous ${jourDe(x) === auj() ? 'aujourd’hui' : 'demain'} ${sh ? '(heure à confirmer)' : 'à ' + heure} : « ${x.title} ». Regarde dans mes mails, mon agenda, Notion et le journal Mon QG ce qui le concerne, et dis-moi en 3 points max ce que je dois préparer ou ne pas oublier (adresse, documents, heure de départ).`);
+  return `<a class="ph-l rdv${mn < 180 && !sh ? ' urgent' : ''}"href="${esc(href)}"${EXT()}><b>🕒 ${esc(x.title)}</b>${x.detail ? `<span class="det">${esc(court(x.detail, 120))}</span>` : ''}<span>${esc(quand)}</span></a>`;
 }
 const echeancesTriees = (ds) => ds.slice().sort((a, b) => String(a.prochaine_relance || '9').localeCompare(String(b.prochaine_relance || '9')));
 function ligneEcheance(x, i) {
