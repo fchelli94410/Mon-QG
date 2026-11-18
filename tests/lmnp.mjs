@@ -226,6 +226,9 @@ assert.equal(sujetCompta('Liasse fiscale Chelsy Invest 2025'), 'Chelsy Invest');
 assert.equal(sujetCompta('Déclaration 2042 impôt sur le revenu 2025'), 'Impôts perso');
 assert.equal(sujetCompta('Facture honoraires'), null); // rien de sûr : pas deviné
 assert.equal(sujetCompta('FCI et Chelsy Invest'), null); // ex aequo : pas deviné
+assert.equal(sujetCompta('BOOST INVEST plaquette du 01 01 2025 au 31 12 2025, SCI Boost Invest'), 'BoostInvest');
+assert.equal(DOSSIERS_COMPTA.BoostInvest, '01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif');
+assert.equal(sujetCompta('SCI LES FREERIDERS comptes annuels'), 'Freeriders');
 assert.equal(COMPTABLE.test('v.soubrier@crowe-fideliance.fr'), true);
 assert.equal(DOSSIERS_COMPTA.LMNP, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables');
 assert.equal(destination(mail('inconnu@exemple.fr', 'Facture LMNP Courbevoie')).dossier, '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie');
