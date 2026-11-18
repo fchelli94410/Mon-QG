@@ -9,6 +9,7 @@ import { suivreMailsDossiers, suivreEnvoisDossiers, questionsDuJour } from './_d
 // 4. Lignes « Mail » À valider dont Franck s'est occupé (répondu, supprimé) → « Traité ».
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
 import crypto from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
@@ -896,6 +897,14 @@ async function jetonNeuf(scope) {
   const L = await ligneJeton();
   const j = L.etat.rt ? await jetonMail(L.etat.rt, scope) : null;
   if (!j || !j.at) return null;
-  if (j.rt && j.rt !== L.etat.rt) { L.etat.rt = j.rt; await ecrireEtat(L, L.etat).catch(() => {}); }
+  // 18/11 (chrono en ligne : cette écriture du bloc Notion prenait 13 à 16 s et bloquait l'outil) : la nouvelle clé est gardée
+  // en arrière-plan, au plus une fois toutes les 12 h. L'ancienne clé reste valable (Microsoft ne la révoque pas, 90 jours).
+  if (j.rt && j.rt !== L.etat.rt) {
+    L.etat.rt = j.rt;
+    if (!L.etat.rtLe || Date.now() - L.etat.rtLe > 12 * 3600 * 1000) {
+      L.etat.rtLe = Date.now();
+      waitUntil(ecrireEtat(L, L.etat).catch((e) => console.warn('clé outlook', e.message)));
+    }
+  }
   return j.at;
 }

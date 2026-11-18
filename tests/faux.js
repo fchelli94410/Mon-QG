@@ -158,8 +158,12 @@ function notion(M, method, path, corps) {
   let m;
   if ((m = path.match(/^blocks\/([0-9a-f-]+)\/children/i))) { // contenu d'une page (blocs)
     const k = clean(m[1]); M.blocs = M.blocs || new Map();
-    if (method === 'PATCH') { const l = M.blocs.get(k) || []; for (const b of corps.children || []) l.push({ ...b, paragraph: b.paragraph && { rich_text: (b.paragraph.rich_text || []).map((t) => ({ plain_text: (t.text && t.text.content) || '', text: t.text })) } }); M.blocs.set(k, l); return rep(200, { results: l }); }
+    if (method === 'PATCH') { const l = M.blocs.get(k) || []; for (const b of corps.children || []) l.push({ ...b, id: nouvelId(), paragraph: b.paragraph && { rich_text: (b.paragraph.rich_text || []).map((t) => ({ plain_text: (t.text && t.text.content) || '', text: t.text })) } }); M.blocs.set(k, l); return rep(200, { results: l }); }
     return rep(200, { results: structuredClone(M.blocs.get(k) || []), has_more: false });
+  }
+  if (method === 'PATCH' && (m = path.match(/^blocks\/([0-9a-f-]+)$/i))) { // modifier un bloc (ex. état chiffré du tri)
+    for (const l of (M.blocs || new Map()).values()) { const b = l.find((x) => clean(x.id) === clean(m[1])); if (b) { Object.assign(b, corps); return rep(200, b); } }
+    return rep(404, { code: 'object_not_found', message: 'bloc introuvable' });
   }
   if (method === 'GET' && (m = path.match(/^pages\/([0-9a-f-]+)$/i))) {
     const p = M.pages.get(clean(m[1])); return p ? rep(200, structuredClone(p)) : rep(404, { code: 'object_not_found', message: 'introuvable' });

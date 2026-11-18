@@ -3,6 +3,7 @@
 // Jamais de suppression : « fait » = case Archivé cochée.
 // Accès protégé par une clé secrète (réglage Vercel MCP_KEY), passée dans l'adresse : /api/mcp?key=...
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { config, notion, notionErrorMessage, toItem, toProperties, patchItem, assurerNoublie, withRetry, readBody, DEFAULT_JOURNAL, DOMAINS } from './_lib.js';
 import { relancesDs, isDay, addDays, relance, openRelances, getRelance, relanceProps } from './_relances.js';
 import { modifierItem, changerRelance } from './_cascade.js';
@@ -956,11 +957,14 @@ export const TOOLS = [
 ];
 
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
-const RESEAU = new Map();
-const LENTS = [];
+// chaque demande a son propre compteur (plusieurs discussions peuvent appeler en même temps la même instance)
+const COMPTEUR = new AsyncLocalStorage();
 if (typeof globalThis.fetch === 'function' && !globalThis.fetch.__chrono) {
   const f0 = globalThis.fetch;
   const f = async (u, o) => {
+    const cpt = COMPTEUR.getStore();
+    if (!cpt) return f0(u, o);
+    const { RESEAU, LENTS } = cpt;
     const h = (String(u).match(/^https?:\/\/([^/]+)/) || [])[1] || '?';
     const t = Date.now();
     try { return await f0(u, o); } finally {
@@ -997,7 +1001,15 @@ async function handle(msg) {
   if (method === 'tools/call') {
     const tool = TOOLS.find((t) => t.name === params.name);
     if (!tool) return fail(id, -32602, 'Outil inconnu : ' + params.name);
-    const t0 = Date.now(); RESEAU.clear(); LENTS.length = 0;
+    // 18/11 : chrono de l'outil (temps total + appels réseau de CETTE demande) dans les journaux Vercel
+    return COMPTEUR.run({ RESEAU: new Map(), LENTS: [] }, () => appeler(id, tool, params));
+  }
+  return fail(id, -32601, 'Méthode inconnue : ' + method);
+}
+async function appeler(id, tool, params) {
+  {
+    const { RESEAU, LENTS } = COMPTEUR.getStore();
+    const t0 = Date.now();
     const chrono = (etat) => console.log('outil', tool.name, Date.now() - t0, 'ms', etat, '|', [...RESEAU].map(([h, [n, ms]]) => nomCourt(h) + ' ' + n + '× ' + ms + ' ms').join(', '), LENTS.length ? '| lents : ' + LENTS.join(' ; ') : '');
     try {
       const raw = await tool.run(params.arguments || {});
@@ -1009,7 +1021,6 @@ async function handle(msg) {
       return ok(id, { isError: true, content: [{ type: 'text', text: e.status ? notionErrorMessage(e) : 'Erreur : ' + e.message }] });
     }
   }
-  return fail(id, -32601, 'Méthode inconnue : ' + method);
 }
 
 export default async function handler(req, res) {

@@ -124,6 +124,26 @@ test('jeton Outlook : lu une seule fois pour plusieurs outils (avant : à chaque
   assert.ok(lignes <= 1, 'ligne d’état du Journal lue une fois : ' + lignes);
 });
 
+test('nouvelle clé Outlook : son écriture dans Notion (13 à 16 s en ligne) ne bloque plus l’outil, au plus 1 fois / 12 h', async () => {
+  // état « clé gardée il y a 2 jours » : la clé tournée doit être sauvée, mais en arrière-plan
+  const L = await T.ligneEtat(); await T.ecrireEtat(L, { ...L.etat, rtLe: Date.now() - 48 * 3600 * 1000 }); T.oublierJetons();
+  const vrai = global.fetch; let ecritures = 0;
+  global.fetch = async (u, o = {}) => {
+    if (String(u).includes('/blocks/') && (o.method || 'GET') !== 'GET') { ecritures++; await new Promise((r) => setTimeout(r, 3000)); }
+    return vrai(u, o);
+  };
+  try {
+    const t0 = Date.now();
+    const at = await T.jetonServeur('Calendars.ReadWrite offline_access');
+    const ms = Date.now() - t0;
+    assert.equal(at, 'faux');
+    assert.ok(ms < 1000, 'jeton rendu sans attendre l’écriture (' + ms + ' ms)');
+    assert.equal(ecritures, 1, 'la clé est quand même sauvée (en arrière-plan)');
+    await T.jetonServeur('Mail.ReadWrite offline_access'); // autre périmètre, clé encore tournée : pas de 2e écriture
+    assert.equal(ecritures, 1);
+  } finally { global.fetch = vrai; }
+});
+
 test('chrono avec Notion/Outlook lents (300 ms par appel) : chaque outil du « c’est fait » en moins de 2 s', async () => {
   for (let i = 0; i < 120; i++) ajouterItem(M, { title: 'Tâche ' + i, date: i % 3 ? ajd : null });
   const t = ajouterItem(M, { title: 'Signer chez le notaire', date: ajd });
