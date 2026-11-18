@@ -424,6 +424,14 @@ async function syncNotion(fin, stats) {
 }
 
 // ---------- OneDrive (noms et dossiers des fichiers) ----------
+// 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
+// ~34 000 lignes qui encombraient les recherches. Les fichiers restent dans OneDrive.
+const DOSSIER_TECH = /(^|\/)(node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*)(\/|$)|_(fichiers|files)(\/|$)/i;
+const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
+export function fichierTechnique(f) {
+  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
+  return DOSSIER_TECH.test(decodeURIComponent(dossier)) || FICHIER_TECH.test(f.name || '');
+}
 export function ligneFichier(f) {
   const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
   return { id: 'fichier:' + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
@@ -443,7 +451,7 @@ async function syncOneDrive(fin, stats) {
       throw er;
     }
     const v = d.value || [];
-    n += await ecrire(v.filter((f) => f.file && !f.deleted).map(ligneFichier));
+    n += await ecrire(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier));
     const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
     if (sup.length) await effacer(sup);
     if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }

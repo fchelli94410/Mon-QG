@@ -139,3 +139,13 @@ test('mail coupé au milieu d’un emoji : aucun demi-caractère (la base refusa
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(l)));
   assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(l.texte), false);
 });
+
+test('fichiers techniques (code, caches, pages web enregistrées) jamais mis en mémoire', async () => {
+  const { fichierTechnique } = await import('../api/_souvenirs.js');
+  const f = (path, name) => ({ name, parentReference: { path: '/drive/root:/' + path } });
+  assert.equal(fichierTechnique(f('05 - Projets/56.Mon QG appli/code/node_modules/zod', 'index.js')), true);
+  assert.equal(fichierTechnique(f('05 - Projets/x/.venv/Lib/site-packages/a', 'b.py')), true);
+  assert.equal(fichierTechnique(f('05 - Projets/x/bin/Release', 'System.dll')), true);
+  assert.equal(fichierTechnique(f('02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts', '2025 - Bilan - FCI.pdf')), false);
+  assert.equal(fichierTechnique(f('01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif', '2025 - Bilan - BoostInvest.pdf')), false);
+});
