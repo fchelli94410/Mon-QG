@@ -37,6 +37,8 @@ export const REGLES = [
   { de: /ohm-energie\.com/i, type: 'Électricité OHM', bien: parContrat },
   { de: /\baxa\b|axa\.fr/i, type: 'Assurance AXA', bien: parContrat, sinonIgnorer: true, sujet: /avis d.[ée]ch[ée]ance|attestation|cotisation|contrat/i },
   { de: /redbysfr|red by sfr/i, type: 'Box RED by SFR', bien: 'Arles' },
+  // 18/11 : l'expert-comptable (Fideliance) : seuls ses mails LMNP vont dans « Échanges comptables » (FCI, Chelsy Invest, impôts perso : non)
+  { de: /crowe-fideliance\.fr|fideliance\.fr/i, type: 'Fideliance', bien: 'LMNP', sujet: /lmnp/i, dossierFixe: `${LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables` },
   { de: /orange\.(fr|com)/i, type: 'Box Orange', bien: (t) => (/9078470130/.test(t) ? 'Courbevoie' : null), sinonIgnorer: true, sujet: /facture/i }
 ];
 
@@ -56,6 +58,7 @@ export function destination(m, texte = '') {
   const r = REGLES.find((x) => x.de.test(de));
   if (!r) return null;
   if (r.sujet && !r.sujet.test(m.subject || '')) return null;
+  if (r.dossierFixe) return { regle: r, bien: r.bien, dossier: r.dossierFixe };
   const tout = `${m.subject || ''} ${texte}`;
   const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
   if (r.pinel && r.pinel.test(tout) && !/\b00433\b/.test(tout)) return { regle: r, bien: 'Montévrain F2 (Pinel, hors LMNP)', dossier: PINEL };
