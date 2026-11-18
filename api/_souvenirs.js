@@ -21,7 +21,10 @@ export const memoireActive = () => !!(base() && cle());
 
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
-const coupe = (s, n) => { s = plat(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+// 18/11 : couper au milieu d'un emoji laissait un demi-caractère que la base refusait (« Unicode low surrogate… ») :
+// la synchro des mails échouait à chaque passage depuis le 17/11 9 h 30. On retire les demi-caractères isolés.
+const propre = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------

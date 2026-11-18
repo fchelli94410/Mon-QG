@@ -281,7 +281,7 @@ export const TOOLS = [
       // Maintenant : 5 règles, les sujets dus aujourd'hui (ligne complète), les autres en titre seul, 5 décisions, 5 discussions.
       const auj = dayParis(new Date());
       const som = dos ? sommaire(dos) : null;
-      const dus = som ? som.en_cours.filter((d) => !d.prochain_point || d.prochain_point <= auj) : [];
+      const dus = som ? som.en_cours.filter((d) => d.prochain_point && d.prochain_point <= auj) : [];
       const autres = som ? som.en_cours.filter((d) => !dus.includes(d)).map((d) => d.ligne.split(' · ')[0]) : [];
       const coach = await coachP;
       return {
@@ -291,7 +291,7 @@ export const TOOLS = [
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
         ...(Array.isArray(coach) && coach.length ? { questions_coach_ouvertes: coach.map((c) => ({ id: c.id, titre: c.titre })) } : {}),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
-        consigne: "Détail d'un sujet : mon_dossier. Fait passé : memoire. Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
+        consigne: "Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
       };
     }
   },
@@ -529,7 +529,7 @@ export const TOOLS = [
   {
     name: 'noter_journal',
     title: 'Noter dans le journal',
-    description: "Écrit une ligne dans le Journal Mon QG : une Décision (Franck vient de décider quelque chose : à noter TOUT DE SUITE, Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
+    description: "Écrit une ligne dans le Journal Mon QG : une Décision (Franck vient de décider quelque chose : Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
@@ -583,7 +583,7 @@ export const TOOLS = [
   {
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
-    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Seulement après que Franck a validé le texte. Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
+    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
     inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -691,7 +691,7 @@ export const TOOLS = [
   {
     name: 'memoire',
     title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "À APPELER EN PREMIER dès que Franck parle d'une chose passée ou demande une info (un mail, une personne, un échange, « on en avait parlé », « tu te souviens », une date) : cherche en UNE SECONDE dans la mémoire de Mon QG, tenue à jour en continu : TOUS ses mails reçus et envoyés (tous dossiers, texte + pièces jointes), fiches des sujets (même closes), tâches, journal (décisions, bilans, activité), relances, fichiers OneDrive et TOUTES les discussions passées avec Claude. Un DOCUMENT à trouver (bilan, facture, contrat, attestation, scan…) : PAS ici, chercher_document d'abord (CARTE.md + bon dossier + liste des fichiers) ; ici les mails passent devant les fichiers. Remplace la fouille des mails : ne dis jamais « je n'ai pas ce mail » sans l'avoir appelée. Plusieurs mots = mieux (nom + sujet). Sans question : liste les plus récents de la période (ex. discussions du jour : sources = discussion, depuis = date du jour). Pour lire un élément en entier (mail complet, discussion complète) : rappelle avec id. Lecture seule.",
+    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des sujets (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + sujet). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
       question: { type: 'string', description: "Mots à chercher (ex. « facture Saur Arles », « Sylvain Orange résiliation », « trajet Bercy »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },
@@ -718,14 +718,14 @@ export const TOOLS = [
         question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
         consigne: resultats.length
           ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne."
-          : "Rien dans la mémoire avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis chercher_document, Gmail, Drive, Internet, avant de dire que ça n'existe pas."
+          : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }
   },
   {
     name: 'retenir',
     title: 'Retenir la discussion',
-    description: "À APPELER À CHAQUE RÉPONSE où quelque chose d'utile a été dit (info, décision, demande, résultat, préférence de Franck) : enregistre la discussion en cours dans sa mémoire (un dossier par discussion), pour que toute future discussion s'en souvienne. Premier appel sans discussion_id : il en renvoie un, à réutiliser pour toute la discussion. Si le premier message contient « 🧵 fil-… » (bouton Claude d'une carte de Mon QG), utilise CE fil comme discussion_id dès le premier appel : la prochaine discussion sur la carte repartira de ton resume. franck = ce qu'il a dit/demandé (court, ses mots), claude = ce que tu as répondu ou fait (court, avec les chiffres, noms et dates), faits = les infos durables à retenir (une phrase chacune), resume = où en est la discussion (réécrit à chaque fois), sujets = mots-clés (personnes, sociétés, biens). Ne remplace pas maj_dossier ni noter_journal (Décision).",
+    description: "Enregistre la discussion en cours dans la mémoire (un dossier par discussion), pour que les suivantes s'en souviennent. Premier appel sans discussion_id : il en renvoie un, à réutiliser pour toute la discussion. Si le premier message contient « 🧵 fil-… » (bouton Claude d'une carte de Mon QG), utilise CE fil comme discussion_id dès le premier appel : la prochaine discussion sur la carte repartira de ton resume. franck = ce qu'il a dit/demandé (court, ses mots), claude = ce que tu as répondu ou fait (court, avec les chiffres, noms et dates), faits = les infos durables à retenir (une phrase chacune), resume = où en est la discussion (réécrit à chaque fois), sujets = mots-clés (personnes, sociétés, biens). Ne remplace pas maj_dossier ni noter_journal (Décision).",
     inputSchema: { type: 'object', properties: {
       discussion_id: { type: 'string' }, titre: { type: 'string', maxLength: 120 },
       franck: { type: 'string' }, claude: { type: 'string' },
@@ -739,7 +739,7 @@ export const TOOLS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: "PREMIER APPEL pour tout document à trouver, et OBLIGATOIRE avant de dire qu'un document manque ou de le demander à Franck : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque sujet) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
+    description: "Trouve un document : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque sujet) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Gmail et Google Drive restent à fouiller avec tes connecteurs. Lecture seule.",
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
@@ -747,7 +747,7 @@ export const TOOLS = [
   {
     name: 'mon_dossier',
     title: 'Un sujet en détail',
-    description: "UN SEUL APPEL suffit pour « où en est X ? » : fiche complète d'un sujet de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. À lire AVANT de répondre sur un sujet, au lieu de fouiller les mails (seulement si la fiche ne suffit pas, puis mets-la à jour avec maj_dossier). Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
+    description: "Pour « où en est X ? » : fiche complète d'un sujet de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, nom ou adresse du contact, projet ou référence (ex. « Cleerz », « Suffren », « 5037839052 »).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
@@ -781,7 +781,7 @@ export const TOOLS = [
   {
     name: 'maj_dossier',
     title: 'Mettre à jour un sujet',
-    description: "Crée ou met à jour la fiche d'un sujet de Franck, À CHAQUE info nouvelle (mail lu, décision, démarche faite, réponse attendue) : c'est ce qui permet de lui répondre vite et de le relancer. Tout sujet en cours a une fiche, même petit (ex. « Amende Opel »). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
+    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
@@ -909,7 +909,7 @@ async function handle(msg) {
       protocolVersion: PROTOCOL,
       capabilities: { tools: {} },
       serverInfo: { name: 'mon-qg', title: 'Mon QG', version: '2.4.0' },
-      instructions: "Mon QG : sujets, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle memoire avec le titre (et l'id discussion:fil-… s'il y en a un), puis dis en 2 phrases où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous."
+      instructions: "Mon QG : sujets, tâches, agenda, mails et mémoire de Franck. Au début de chaque discussion, appelle lire_en_premier et applique ses 5 règles. Message venu d'une carte Mon QG (« 📌 titre », parfois « 🧵 fil-… ») : appelle memoire avec le titre (et l'id discussion:fil-… s'il y en a un), puis dis où en est la tâche et la prochaine étape, ou fais ce que Franck a écrit dessous."
     });
   }
   if (method === 'ping') return ok(id, {});

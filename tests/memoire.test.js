@@ -132,3 +132,10 @@ test('mémoire sans mots : liste les plus récents (discussions du jour) au lieu
     if (avant.cle === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = avant.cle;
   }
 });
+
+test('mail coupé au milieu d’un emoji : aucun demi-caractère (la base refusait tout le lot, synchro bloquée le 17/11)', () => {
+  const corps = 'a'.repeat(3498) + '😀😀😀';
+  const l = ligneMail({ id: 'm1', subject: 'x', body: { content: corps }, receivedDateTime: '2026-11-17T09:00:00Z' }, {});
+  assert.doesNotThrow(() => JSON.parse(JSON.stringify(l)));
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(l.texte), false);
+});
