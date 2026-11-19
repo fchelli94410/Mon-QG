@@ -78,13 +78,33 @@ export const SOURCES = ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache'
 export const SOURCES_DEFAUT = SOURCES.filter((s) => s !== 'mail_pub');
 // « jusqu'au 17/11 » = toute la journée du 17/11 (une date seule valait minuit : la journée était perdue)
 const finDeJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d + 'T23:59:59.999Z' : (d || null);
+const tropLong = (e) => /57014|statement timeout/.test(String(e && e.message));
+const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est sont pour par sur dans avec sans pas plus que qui quoi ce cette ces mon ma mes ton ta tes son sa ses as tu il elle on nous vous ils elles fait faire prêt prête début fin voir être avoir'.split(' '));
+// mots les plus parlants d'une phrase (noms, lieux, numéros) : 3, puis 2, puis 1 ; jamais deux fois la même liste
+export function motsForts(q) {
+  const mots = [...new Set(String(q).toLowerCase().replace(/[«»"“”'’?!.,;:()\[\]📌📝🧵↩·…-]/g, ' ').split(/\s+/))]
+    .filter((m) => m.length > 2 && !MOTS_VIDES.has(m) && !/^fil$|vercel|mon-qg/.test(m))
+    .sort((a, b) => (/\d/.test(b) - /\d/.test(a)) || b.length - a.length);
+  const out = [];
+  for (const k of [3, 2, 1]) { const l = mots.slice(0, k).join(' '); if (l && l !== String(q).trim().toLowerCase() && !out.includes(l)) out.push(l); }
+  return out;
+}
 export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
   const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
   const q = String(question || '').trim();
   let rows;
-  if (q) rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q, sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n } });
-  else {
+  if (q) {
+    // 19/11 (« aucune mémoire quand j'ouvre Claude depuis une carte ») : avec 150 000 éléments, une phrase entière
+    // (titre de carte, question du Coach) dépassait le temps permis par la base (erreur 57014) et Claude repartait de zéro.
+    // En cas de dépassement, on recommence avec les 3, puis 2, puis 1 mots les plus parlants (les plus longs).
+    const essais = [q, ...motsForts(q)];
+    for (let i = 0; i < essais.length; i++) {
+      try { rows = await sb('rpc/qg_chercher', { method: 'POST', body: { q: essais[i], sources: src, depuis: depuis || null, jusqua: finDeJour(jusqua), limite: n } }); break; } catch (e) {
+        if (!tropLong(e) || i === essais.length - 1) throw e;
+      }
+    }
+  } else {
     // 17/11 : sans mots (« les discussions d'aujourd'hui »), liste les plus récents de la période au lieu de répondre « question vide »
     const f = [`source=in.(${src.join(',')})`];
     if (depuis) f.push('quand=gte.' + encodeURIComponent(depuis));
