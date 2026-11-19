@@ -149,3 +149,28 @@ test('fichiers techniques (code, caches, pages web enregistrées) jamais mis en 
   assert.equal(fichierTechnique(f('02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts', '2025 - Bilan - FCI.pdf')), false);
   assert.equal(fichierTechnique(f('01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif', '2025 - Bilan - BoostInvest.pdf')), false);
 });
+
+test('mémoire : phrase trop longue pour la base (57014) → recommence avec les mots forts (19/11, carte sans mémoire)', async () => {
+  const { chercher, motsForts } = await import('../api/_souvenirs.js');
+  assert.deepEqual(motsForts('Dupont'), []);
+  assert.equal(motsForts("📌 Le contrat pour l'Airbnb de début décembre est-il prêt ?")[0].split(' ').length, 3);
+  const avant = { url: process.env.SUPABASE_URL, cle: process.env.SUPABASE_SERVICE_KEY, fetch: global.fetch };
+  process.env.SUPABASE_URL = 'https://base.example'; process.env.SUPABASE_SERVICE_KEY = 'k';
+  const qs = [];
+  global.fetch = async (url, o = {}) => {
+    const q = JSON.parse(o.body).q; qs.push(q);
+    if (q.split(' ').length > 3) return new Response('{"code":"57014","message":"canceling statement due to statement timeout"}', { status: 500 });
+    return new Response(JSON.stringify([{ id: 'notion:f1', source: 'fiche', titre: 'Contrat Airbnb de début décembre', extrait: 'x', meta: {} }]), { status: 200 });
+  };
+  try {
+    const r = await chercher("Le contrat pour l'Airbnb de début décembre est-il prêt ?");
+    assert.equal(r[0].id, 'notion:f1');
+    assert.equal(qs.length, 2);
+    global.fetch = async () => new Response('{"code":"42P01","message":"autre erreur"}', { status: 500 });
+    await assert.rejects(chercher('contrat Airbnb décembre voyageuse Londres'), /42P01/);
+  } finally {
+    global.fetch = avant.fetch;
+    if (avant.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = avant.url;
+    if (avant.cle === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = avant.cle;
+  }
+});
