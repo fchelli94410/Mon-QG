@@ -1284,7 +1284,7 @@ function ecranReste() {
 // 1. Tâches à faire : dépassées d'abord (⚠️), puis celles d'aujourd'hui, puis les réponses aux mails (✉️, mêmes tâches).
 // 2. Échéances : on attend quelqu'un et le délai normal est passé -> il faut réagir.
 // 3. Journal des mails : de l'information seulement (ce qui est arrivé et ce que Claude en a fait) ; toucher = ouvrir le mail,
-//    « Vu ✓ » ou glisser = effacer. Rien à traiter ici : ce qui est à faire est déjà une tâche.
+//    « Lu, effacer » ou glisser = effacer. Rien à traiter ici : ce qui est à faire est déjà une tâche.
 const EXT = () => (IOS ? '' : ' target="_blank" rel="noopener"');
 function tachesTriees(ts) {
   const a = auj(), rang = (x) => (jourDe(x) < a ? 0 : estMail(x) ? 2 : 1);
@@ -1330,7 +1330,7 @@ function quandRecu(iso) {
 }
 function ligneInfo(m) {
   return `<div class="mf-l"><div class="ph-l ph-gl" role="button" tabindex="0" data-k="l" data-id="${esc(m.id)}" data-act="pl:lire:${esc(m.id)}"><b>${esc(quiMail(m.de))}${m.lu ? '' : ' •'}</b>${m.recu ? `<span class="quand">${esc(quandRecu(m.recu))}</span>` : ''}<span>${esc(court(m.resume || m.sujet, 110))}</span>${m.resume ? `<span class="det">${esc(court(m.sujet, 70))}</span>` : ''}${m.doute ? `<span class="det doute">? Je ne sais pas à quoi correspond ce document (mis dans « Pièces jointes reçues »)</span>` : m.fait ? `<span class="det fait">✓ ${esc(court(m.fait, 140))}</span>` : ''}</div>
-      <div class="mf-act">${m.doute ? `<a class="mf-b" href="${esc(lienClaudeQ(msgClaude(`Document à identifier : mail de ${m.de || ''} · « ${m.sujet || ''} »`) + `Je ne sais pas à quoi correspond ce document (${m.fait || 'rangé dans Pièces jointes reçues'}). Lis le mail et la pièce jointe, dis-moi ce que c'est en une phrase, puis range-le au bon endroit quand je t'ai répondu.`))}"${EXT()}>✦ Je te dis</a>` : ''}<button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Vu ✓</button></div></div>`;
+      <div class="mf-act">${m.doute ? `<a class="mf-b" href="${esc(lienClaudeQ(msgClaude(`Document à identifier : mail de ${m.de || ''} · « ${m.sujet || ''} »`) + `Je ne sais pas à quoi correspond ce document (${m.fait || 'rangé dans Pièces jointes reçues'}). Lis le mail et la pièce jointe, dis-moi ce que c'est en une phrase, puis range-le au bon endroit quand je t'ai répondu.`))}"${EXT()}>✦ Je te dis</a>` : ''}<button class="mf-b" data-act="pl:effacer:${esc(m.id)}">Lu, effacer</button></div></div>`;
 }
 S.lus = S.lus || {};
 function ecranLire() {
@@ -1349,7 +1349,7 @@ function ecranLire() {
     <div class="pl-pousse"></div>
     ${l.lien ? `<a class="pl-btn blanc" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
     <a class="pl-btn bleu" href="${esc(lienClaudeQ(msgClaude(`Mail de ${l.de || m.de || ''} · « ${l.sujet || m.sujet || ''} »`) + 'Lis ce mail. Avec ce que je te dis, mets à jour la fiche du sujet (maj_dossier), les tâches et le journal. Voici ce que j’en dis : '))}"${EXT()}>✦ Dire à Claude</a>
-    ${m.id ? `<button class="pl-btn vert" data-act="pl:effacer:${esc(m.id)}">Vu ✓ (effacer)</button>` : ''}</div>`;
+    ${m.id ? `<button class="pl-btn vert" data-act="pl:effacer:${esc(m.id)}">Lu, effacer</button>` : ''}</div>`;
 }
 
 // Un bloc de l'accueil : titre + nombre, les premières lignes, puis « Tout voir » si la liste est plus longue
@@ -1370,7 +1370,7 @@ function ecranPhoto() {
       <div class="mf-act"><button class="mf-b" data-act="pl:traite:${esc(m.id)}">Traité ✓</button></div></div>`).join('') || '<p class="ph-vide">Aucun mail en cours.</p>';
   else if (k === 'taches') l = tachesTriees(ph.taches).map(ligneAFaire).join('') || '<p class="ph-vide">Rien aujourd’hui.</p>';
   else l = echeancesTriees(ph.dues).map(ligneEcheance).join('') || '<p class="ph-vide">Rien n’est arrivé à échéance.</p>';
-  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">De l’information seulement · touche : ouvrir le mail · Vu ✓ ou glisser : effacer</p>' : k === 'mails' ? '<p class="pl-aide">Ils attendent ta réponse · touche : ouvrir · Traité ✓ (ou à droite) : effacer · à gauche : plus tard (tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
+  return `<div class="pl-ecran"><div class="pl-haut"><button class="pl-rond" data-act="pl:home" aria-label="Retour">${IC.ret}</button><span class="pl-cpt">${lab}</span></div>${l.includes('ph-gl') ? (k === 'alire' ? '<p class="pl-aide">De l’information seulement · touche : ouvrir le mail · Lu, effacer (ou glisser)</p>' : k === 'mails' ? '<p class="pl-aide">Ils attendent ta réponse · touche : ouvrir · Traité ✓ (ou à droite) : effacer · à gauche : plus tard (tâche)</p>' : k === 'relances' ? '<p class="pl-aide">Glisse à droite : action faite, revient dans 7 jours si rien ne bouge · à gauche : plus tard (sans date ou un jour)</p>' : '<p class="pl-aide">Glisse à droite : réglé · à gauche : plus tard (sans date ou un jour)</p>') : ''}<div class="ph-liste">${l}</div></div>`;
 }
 
 /* ---------- Paquet du jour (17/11, idée de Franck : « style Tinder », « tant que j'ai pas fait, ça revient ») ----------
