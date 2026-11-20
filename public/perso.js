@@ -22,7 +22,7 @@
   }
   async function chargerManque() {
     try { manque = await api('/api/gestion?s=perso&an=2026'); } catch (e) { manque = { erreur: e.message }; }
-    if (onglet === 'manque' || onglet === 'courant' || onglet === 'ou') rendu();
+    if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') rendu();
   }
   function connexion(msg) {
     app.innerHTML = `<form class="connexion"><h1>Mes comptes perso</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
@@ -35,7 +35,7 @@
     };
   }
 
-  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['ou', 'Où trouver'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs']];
+  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['collecte', 'Collecte'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs']];
   // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
   let commun = null;
   async function chargerCommun() {
@@ -65,7 +65,7 @@
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   function brancher() {
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant' || onglet === 'ou') && !manque) chargerManque(); if (onglet === 'commun' && !commun) chargerCommun(); rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') && !manque) chargerManque(); if (onglet === 'commun' && !commun) chargerCommun(); rendu(); }; });
     app.querySelectorAll('[data-ch]').forEach((i) => { i.onkeydown = (ev) => { if (ev.key === 'Enter') i.blur(); }; i.onchange = () => corriger(i); });
     const f = document.getElementById('f-gerant');
     if (f) f.onsubmit = async (ev) => { ev.preventDefault(); gerant = Number(f.querySelector('input').value.replace(/\s/g, '')) || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); };
@@ -153,7 +153,7 @@
     if (onglet === '2025') corps = vue2025();
     else if (onglet === '2026') corps = vue2026();
     else if (onglet === 'manque') corps = vueManque();
-    else if (onglet === 'ou') corps = window.OuTrouver.html(manque);
+    else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');
     else if (onglet === 'commun') corps = vueCommun();
     else corps = vueCourant();
     app.innerHTML = entete() + corps;
@@ -163,6 +163,6 @@
 
   app.innerHTML = '<p class="charge">Chargement…</p>';
   charger();
-  if (onglet === 'manque' || onglet === 'courant' || onglet === 'ou') chargerManque();
+  if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') chargerManque();
   if (onglet === 'commun') chargerCommun();
 })();
