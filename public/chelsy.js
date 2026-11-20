@@ -78,12 +78,27 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `<section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (22.Chelsy Invest). Détail et réponses : <a href="/gestion?s=chelsy">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (22.Chelsy Invest). Détail et réponses : <a href="/gestion?s=chelsy">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+  }
+
+
+  // 20/11 : mode « On en est où ? » (une carte à la fois), le même que l'outil LMNP (public/lmnp-jeu.js)
+  function brancherJeu() {
+    const b = document.getElementById('jeu-go');
+    if (!b || !window.LMNPJeu || !manque || manque.erreur) return;
+    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: 2026, nom: 'Chelsy Invest',
+      recharger: () => { manque = null; chargerManque(); },
+      decider: async (cle, decision) => {
+        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'chelsy', an: 2026, cle, decision }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || 'Erreur ' + r.status);
+      } });
   }
 
   function rendu() {
     const corps = onglet === '2026' ? vue2026() : onglet === 'manque' ? vueManque() : vue2025();
     app.innerHTML = entete() + corps;
+    brancherJeu();
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if (onglet === 'manque' && !manque) chargerManque(); rendu(); }; });
     const c = document.getElementById('c-loyer');
     if (c) c.onchange = () => { loyer12 = c.checked; rendu(); };

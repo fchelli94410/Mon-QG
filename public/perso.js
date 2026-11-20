@@ -115,7 +115,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `<section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration de mai 2027, reçus ou attendus, et l'impôt 2026 estimé
@@ -134,6 +134,20 @@
     return tete + `<section class="bloc"><h2>Papiers pour la déclaration de mai 2027</h2><ul class="afaire">${lignes.join('')}</ul></section>`;
   }
 
+
+  // 20/11 : mode « On en est où ? » (une carte à la fois), le même que l'outil LMNP (public/lmnp-jeu.js)
+  function brancherJeu() {
+    const b = document.getElementById('jeu-go');
+    if (!b || !window.LMNPJeu || !manque || manque.erreur) return;
+    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: 2026, nom: 'Compta perso',
+      recharger: () => { manque = null; chargerManque(); },
+      decider: async (cle, decision) => {
+        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'perso', an: 2026, cle, decision }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || 'Erreur ' + r.status);
+      } });
+  }
+
   function rendu() {
     let corps = '';
     if (onglet === '2025') corps = vue2025();
@@ -143,6 +157,7 @@
     else corps = vueCourant();
     app.innerHTML = entete() + corps;
     brancher();
+    brancherJeu();
   }
 
   app.innerHTML = '<p class="charge">Chargement…</p>';
