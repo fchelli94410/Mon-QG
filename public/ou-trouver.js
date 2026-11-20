@@ -1,36 +1,33 @@
-// 20/11 : onglet « Où trouver » commun aux outils Perso et Chelsy (même idée que l'onglet Collecte du LMNP).
-// Chaque document du catalogue (api/_gestion.js) est classé : arrive seul par mail, envoyé par le comptable, ou à aller chercher par Franck.
+// 20/11 : onglet « Collecte » commun aux outils Perso et Chelsy, même présentation que l'onglet documents du LMNP (public/lmnp.js, vueDocuments).
+// Chaque document du catalogue (api/_gestion.js) : quand, comment il arrive (mail / comptable / toi), reçus.
 // Pas de coffre à mots de passe ici : ces sites (banques, impots.gouv, AG2R, LCL…) demandent un code SMS, un robot ne peut pas s'y connecter.
 (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SMS = /cr[ée]dit agricole|impots\.gouv|lcl|ag2r|banque|courtier|binance|bunq|francetravail|code sms/i;
-  const FREQ = { mois: 'chaque mois', trimestre: 'chaque trimestre', an: 'chaque année', 'an-1': 'chaque année (année d’avant)', 'an+1': 'chaque année (début d’année suivante)', unique: 'une fois' };
-  function etat(doc) {
-    const c = doc.cases || [];
-    const att = c.filter((x) => x.etat !== 'a_venir');
-    const ok = att.filter((x) => x.etat === 'ok' || x.etat === 'sansobjet').length;
-    return att.length ? `${ok}/${att.length}` : '—';
+  const QUAND = { mois: 'Chaque mois', trimestre: 'Chaque trimestre', an: 'Chaque année', 'an+1': "Chaque année (reçu l'année suivante)", 'an-1': 'Chaque année (exercice précédent)', unique: 'Une fois' };
+  function collecte(doc) {
+    if (doc.collecte === 'mail') return { auto: 'oui', texte: `Arrive par mail, rangé tout seul (${doc.ou})` };
+    if (doc.collecte === 'comptable') return { auto: 'comptable', texte: `Envoyé par le comptable, rangé tout seul (${doc.ou})` };
+    return { auto: 'non', texte: `À télécharger par toi : ${doc.ou}` };
   }
-  function html(donnees) {
-    if (!donnees) return '<p class="charge">Lecture de OneDrive…</p>';
-    if (donnees.erreur) return `<div class="bloc"><p class="erreur">${esc(donnees.erreur)}</p></div>`;
-    const paquets = { mail: [], comptable: [], toi: [] };
-    for (const gr of donnees.groupes || []) for (const doc of gr.docs || []) {
-      if (doc.id === 'sansClasser') continue;
-      const k = paquets[doc.collecte] ? doc.collecte : 'toi';
-      paquets[k].push({ gr: gr.nom, doc });
-    }
-    const ligne = ({ gr, doc }, avecSms) => `<tr><td class="doc">${esc(doc.nom)}<small>${esc(gr)} · ${esc(FREQ[doc.freq] || '')}</small></td>
-      <td class="txt">${esc(doc.ou || '—')}${avecSms && SMS.test(doc.ou || '') ? ' <span class="pastille">code SMS</span>' : ''}</td><td>${etat(doc)}</td></tr>`;
-    const table = (liste, avecSms) => liste.length ? `<div class="defile"><table class="calcul"><thead><tr><th>Document</th><th>Où / qui</th><th>Reçus</th></tr></thead><tbody>${liste.map((x) => ligne(x, avecSms)).join('')}</tbody></table></div>` : '<p class="vide">Aucun.</p>';
-    const nSms = paquets.toi.filter(({ doc }) => SMS.test(doc.ou || '')).length;
-    return `<div class="resume">
-      <div class="tuile" style="--c:var(--ok)"><div class="nb">${paquets.mail.length}</div><div class="nom">Arrivent seuls par mail</div></div>
-      <div class="tuile" style="--c:var(--venir)"><div class="nb">${paquets.comptable.length}</div><div class="nom">Envoyés par le comptable</div></div>
-      <div class="tuile" style="--c:var(--manque)"><div class="nb">${paquets.toi.length}</div><div class="nom">À aller chercher par toi</div></div></div>
-      <section class="bloc"><h2>1. À aller chercher par toi</h2><p class="phrase">${nSms} de ces sites demandent un code SMS : aucun robot ne peut s’y connecter, même avec le mot de passe. Télécharge le fichier, puis envoie-le-moi ou dépose-le dans OneDrive : je le range et le renomme.</p>${table(paquets.toi, true)}</section>
-      <section class="bloc"><h2>2. Envoyés par le comptable (Fideliance)</h2><p class="sous">Rangés tout seuls quand le mail arrive. S’ils tardent, je prépare la relance en brouillon.</p>${table(paquets.comptable)}</section>
-      <section class="bloc"><h2>3. Arrivent seuls par mail</h2><p class="sous">Rien à faire : la pièce jointe est rangée dans OneDrive avec un nom clair.</p>${table(paquets.mail)}</section>`;
+  function html(donnees, nom) {
+    const d = donnees;
+    if (!d) return '<p class="charge">Lecture de OneDrive…</p>';
+    if (d.erreur) return `<div class="bloc"><p class="erreur">${esc(d.erreur)}</p></div>`;
+    let nAuto = 0, nCompta = 0, nToi = 0, nUne = 0;
+    const sections = (d.groupes || []).map((g) => {
+      const docs = (g.docs || []).filter((doc) => doc.id !== 'sansClasser');
+      if (!docs.length) return '';
+      const lignes = docs.map((doc) => {
+        const c = collecte(doc);
+        if (c.auto === 'oui') nAuto++; else if (c.auto === 'comptable') nCompta++; else if (doc.freq === 'unique') nUne++; else nToi++;
+        const att = (doc.cases || []).filter((x) => x.etat !== 'a_venir'); const ok = att.filter((x) => x.etat === 'ok').length;
+        const badge = c.auto === 'oui' ? '<span class="pastille ok">automatique</span>' : c.auto === 'comptable' ? '<span class="pastille robot">comptable</span>' : '<span class="pastille toi">toi</span>';
+        return `<tr><td class="doc">${esc(doc.nom)}</td><td>${QUAND[doc.freq] || ''}</td><td class="txt">${badge} ${esc(c.texte)}</td><td>${att.length ? `${ok}/${att.length}` : '—'}</td></tr>`;
+      }).join('');
+      return `<section class="bloc"><h2>${esc(g.nom)}</h2><div class="defile"><table class="chiffres docs"><thead><tr><th class="doc">Document</th><th>Quand</th><th class="txt">Comment il arrive</th><th>Reçus ${esc(d.an || '')}</th></tr></thead><tbody>${lignes}</tbody></table></div></section>`;
+    }).join('');
+    return `<section class="bloc"><h2>Tous les documents ${esc(nom)}</h2><p class="phrase">${nAuto + nCompta + nToi + nUne} documents suivis : <b>${nAuto}</b> arrivent tout seuls par mail, <b>${nCompta}</b> sont envoyés par le comptable, <b>${nToi}</b> restent à télécharger par toi chaque mois ou chaque année, et <b>${nUne}</b> sont à fournir une seule fois.</p>
+      <p class="sous">Pas de mots de passe à saisir ici : ces sites (Crédit Agricole, impots.gouv, LCL, AG2R…) demandent un code SMS, aucun robot ne peut s’y connecter. Télécharge le fichier, puis envoie-le-moi ou dépose-le dans OneDrive : je le range et le renomme.</p></section>${sections}`;
   }
   window.OuTrouver = { html };
 })();
