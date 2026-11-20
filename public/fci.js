@@ -35,7 +35,7 @@
 
   const ONGLETS = [['2025', 'Bilan 2025'], ['2026', 'Estimation 2026'], ['manque', 'Ce qui manque'], ['collecte', 'Collecte']];
   function entete() {
-    return `<header class="entete"><h1>FCI</h1></header>
+    return `<header class="entete"><h1>FCI</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   const tableau = (lignes, totalNom, total) => `<table class="calcul"><tbody>${lignes.map((l) => `<tr><td>${esc(l.libelle)}</td><td>${eur(l.montant)}</td></tr>`).join('')}
