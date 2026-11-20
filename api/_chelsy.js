@@ -30,7 +30,7 @@ export const ANNEE_2025 = {
   quotesParts2025: { les3m: 146, freeriders: 1872, trident: 1943 },
   points: [
     { titre: 'Bilan 2025 cohérent', detail: 'Bénéfice 4 349 €, mais petite perte pour l’impôt (−226 €) une fois les parts des SCI 2025 prises à la place de celles de 2024 : pas d’impôt sur les sociétés.', ok: true },
-    { titre: 'Réduction mécénat de 600 €', detail: 'Pour le don de 1 000 €. Pas d’impôt en 2025 : à récupérer (remboursement ou report).', action: 'Question posée à Fideliance (visio du 25/11).' },
+    { titre: 'Réduction mécénat de 600 €', detail: 'Pour le don de 1 000 €. Pas d’impôt en 2025 : elle n’est pas remboursée, elle se reporte sur l’impôt des 5 années suivantes (2026 à 2030).', action: 'Question posée à Fideliance (visio du 25/11).' },
     { titre: 'Loyer du bureau', detail: '2 988 € : identique au chiffre de la base commune (recette du LMNP Saint-Maurice).', ok: true }
   ],
   bilan: { dat: 20000, caCourant: 4312, caExcedent: 25561, ccTrident: 5035, ccFreeriders: 8958, detteLes3M: 25716, capitauxPropres: 36980 }
@@ -54,15 +54,22 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}
   const totC = charges.reduce((s, x) => s + x.montant, 0), totP = produits.reduce((s, x) => s + x.montant, 0);
   const resultat = totP - totC;
   const fiscal = resultat; // parts SCI 2026 supposées égales à celles de 2025
-  return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, resultatFiscal: fiscal, impot: impotSocietes(fiscal), mecenatReporte: ANNEE_2025.fiscal.mecenat, loyerToutLAnnee };
+  return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, resultatFiscal: fiscal, impotAvantMecenat: impotSocietes(fiscal), impot: Math.max(0, impotSocietes(fiscal) - ANNEE_2025.fiscal.mecenat), mecenatReporte: Math.max(0, ANNEE_2025.fiscal.mecenat - impotSocietes(fiscal)), loyerToutLAnnee };
 }
 
+// Les points « identique à la base commune » sont recalculés : une correction dans la base les fait passer en rouge
+function pointsChelsy(base) {
+  const loyerBilan = ANNEE_2025.charges.find((c) => c.commun === 'loyer_bureau_sm_chelsy').montant;
+  const loyerBase = valeur(base, 'loyer_bureau_sm_chelsy', 2025);
+  return ANNEE_2025.points.map((p) => (p.titre === 'Loyer du bureau'
+    ? { ...p, ok: loyerBase === loyerBilan, detail: loyerBase === loyerBilan ? p.detail : `Bilan : ${loyerBilan.toLocaleString('fr-FR')} € ; base commune : ${loyerBase.toLocaleString('fr-FR')} €. À vérifier.` } : p));
+}
 export function etatChelsy(base = BASE_COMMUNE) {
   const totC = ANNEE_2025.charges.reduce((s, x) => s + x.montant, 0), totP = ANNEE_2025.produits.reduce((s, x) => s + x.montant, 0);
   return {
     maj: new Date().toISOString(),
     // résultat = produits − charges + réduction mécénat (comptée en moins d'impôt)
-    a2025: { ...ANNEE_2025, totalCharges: totC, totalProduits: totP, controleOk: totP - totC + ANNEE_2025.fiscal.mecenat === ANNEE_2025.resultat,
+    a2025: { ...ANNEE_2025, points: pointsChelsy(base), totalCharges: totC, totalProduits: totP, controleOk: totP - totC + ANNEE_2025.fiscal.mecenat === ANNEE_2025.resultat,
       controleFiscal: ANNEE_2025.resultat + ANNEE_2025.fiscal.reintegre - ANNEE_2025.fiscal.deduit === ANNEE_2025.fiscal.resultat,
       loyerCommun: valeur(base, 'loyer_bureau_sm_chelsy', 2025) },
     a2026: estimer2026(base), a2026SansNovDec: estimer2026(base, { loyerToutLAnnee: false })

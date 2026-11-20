@@ -1,0 +1,34 @@
+// Lecture OneDrive sans aucune dépendance (20/11, contre-audit) : utilisée par _lmnp.js ET _commun.js
+// (_lmnp.js importe _commun.js : la lecture stricte vit ici pour éviter la boucle entre les deux fichiers).
+const G = 'https://graph.microsoft.com/v1.0';
+
+// GET Graph : 404 → null ; 401/403 → erreur « reconnect » ; 429/5xx → 3 essais, puis erreur
+export async function g(at, url) {
+  for (let essai = 0; essai < 3; essai++) {
+    const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
+    if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
+    if (r.status === 404) return null;
+    if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 600 * (essai + 1))); continue; }
+    if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+    return r.json();
+  }
+  throw new Error('OneDrive ne répond pas');
+}
+export const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+
+// 20/11 (audit) : lecture avant réécriture d'un fichier JSON. Seul un fichier absent (404) permet de partir de zéro ;
+// une lecture en échec (OneDrive en panne, JSON illisible) refuse l'écriture : sinon le PUT effacerait tout ce qui était gardé.
+export async function lireJsonStrict(at, chemin) {
+  let d;
+  try { d = await g(at, cheminApi(chemin) + ':/content'); } catch (e) {
+    if (e.reconnect) throw e;
+    const err = new Error(`Impossible de relire « ${String(chemin).split('/').pop()} » (${e.message}) : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré. Réessaie dans une minute.`);
+    err.lecture = true; throw err;
+  }
+  if (d === null) return {};
+  if (typeof d !== 'object' || Array.isArray(d)) {
+    const err = new Error(`« ${String(chemin).split('/').pop()} » est illisible : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré.`);
+    err.lecture = true; throw err;
+  }
+  return d;
+}

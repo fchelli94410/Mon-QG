@@ -70,19 +70,23 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = false, miss
   const deficits = ANNEE_2025.fiscal.deficitsAvant - ANNEE_2025.fiscal.resultat; // 262 863 € à reporter
   // Les pertes passées effacent un bénéfice jusqu'à 1 M€ : pas d'impôt tant qu'il en reste
   const imposable = Math.max(0, resultat - deficits);
-  return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, deficitsReportes: deficits, impot: impotSocietes(imposable), loyerToutLAnnee, missions };
+  // Pertes à reporter après 2026 : celles d'avant, moins ce qui efface un bénéfice, plus la perte de l'année
+  const deficitsFin = resultat >= 0 ? deficits - Math.min(deficits, resultat) : deficits - resultat;
+  return { charges, produits, totalCharges: totC, totalProduits: totP, resultat, deficitsReportes: deficits, deficitsFin, impot: impotSocietes(imposable), loyerToutLAnnee, missions };
 }
 
 export function etatFci(base = BASE_COMMUNE) {
   const a = ANNEE_2025;
   const totC = a.charges.reduce((s, x) => s + x.montant, 0), totP = a.produits.reduce((s, x) => s + x.montant, 0);
-  const cot = valeur(base, 'gerant_fci_cotisations', 2025), sal = valeur(base, 'gerant_fci_salaire', 2025), loyer = valeur(base, 'loyer_bureau_sm_fci', 2025);
+  const ligne = (id) => a.charges.find((c) => c.commun === id).montant;
+  const communOk = ['gerant_fci_cotisations', 'gerant_fci_salaire', 'loyer_bureau_sm_fci'].every((id) => valeur(base, id, 2025) === ligne(id));
+  const points = a.points.map((p) => (p.titre.startsWith('Loyer, salaire') ? { ...p, ok: communOk, detail: communOk ? p.detail : 'Un chiffre de la base commune ne correspond plus au bilan : à vérifier dans « Chiffres communs ».' } : p));
   return {
     maj: new Date().toISOString(),
-    a2025: { ...a, totalCharges: totC, totalProduits: totP,
+    a2025: { ...a, points, totalCharges: totC, totalProduits: totP,
       controleOk: Math.abs(totP - totC - a.resultat) <= 1, // arrondis du bilan à l'euro
       controleFiscal: a.resultat + a.fiscal.reintegre - a.fiscal.deduit === a.fiscal.resultat,
-      communOk: cot === 26439 && sal === 2578 && loyer === 9588 },
+      communOk },
     a2026: estimer2026(base), a2026LoyerContinue: estimer2026(base, { loyerToutLAnnee: true })
   };
 }

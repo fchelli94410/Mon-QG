@@ -13,15 +13,15 @@ test('bilan 2025 : charges et produits redonnent la perte (−41 422 €) et le 
 
 test('estimation 2026 : perte, pas d’impôt, pertes à reporter 262 863 €', () => {
   const e = estimer2026();
-  assert.equal(e.resultat, -13418);
+  assert.equal(e.resultat, -13416);
   assert.equal(e.impot, 0);
   assert.equal(e.deficitsReportes, 262863);
-  assert.equal(estimer2026(BASE, { loyerToutLAnnee: true }).resultat, -17413);
+  assert.equal(estimer2026(BASE, { loyerToutLAnnee: true }).resultat, -17411);
 });
 
 test('le PER vient de la base commune : une correction change l’estimation', () => {
   const b = fusion(BASE, { 'flux.per_ag2r.annees.2026': 0 });
-  assert.equal(estimer2026(b).resultat, -13418 + 3690);
+  assert.equal(estimer2026(b).resultat, -13416 + 3688);
 });
 
 test('les pertes passées effacent un gros bénéfice futur', () => {

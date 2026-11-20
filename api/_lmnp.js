@@ -6,6 +6,7 @@
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
+import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -21,7 +22,7 @@ const COPRO = /syndic|appel de fonds|appels? (de )?provisions?|\bAF T\d|copro|ch
 const PRET = /int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t/i;
 const BOOKING = /booking.*commission|commission.*booking/i;
 // Fichiers à ne jamais compter comme justificatif
-const EXCLU = /pas une facture|doublon|\bbon de livraison\b/i;
+export const EXCLU = /pas une facture|doublon|\bbon de livraison\b/i;
 
 // freq : 'mois' (mois = liste des mois attendus, jour = jour habituel d'arrivée), 'trimestre', 'an' (limite = mois),
 //        'an+1' (document de l'année reçu l'année suivante, avant le mois « limite »).
@@ -173,25 +174,34 @@ const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).get
 // Date de dernière modification (fichier classé à la main dont le nom n'a pas de date)
 const dateModif = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
 // Date lue au début du nom : « 2026-05-19 - … », « 2026-05 - … », « 2026 - … »
+// 20/11 (audit) : nom avec l'année seule (« 2025 - Relevé n°12 du 31_12_2025 - … ») : le mois est lu dans
+// « du JJ_MM_AAAA », « du JJ/MM/AAAA » ou « daté du JJ mois » (relevé du 31_12 = décembre).
+const MOIS_LONGS = ['janvier', 'f[ée]vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao[ûu]t', 'septembre', 'octobre', 'novembre', 'd[ée]cembre'];
+const DU_DATE = /\bdu\s+(0?[1-9]|[12]\d|3[01])[_/.-](0?[1-9]|1[0-2])[_/.-](20\d\d)(?!\d)/i;
+const DATE_DU_MOIS = new RegExp(`\\bdat[ée]e? du\\s+(0?[1-9]|[12]\\d|3[01])(?:er)?\\s+(${MOIS_LONGS.join('|')})(?:\\s+(20\\d\\d))?`, 'i');
 export function dateDuNom(nom) {
-  const m = /^\s*(20\d\d)(?:[-_. ](0[1-9]|1[0-2]))?(?:[-_. ](0[1-9]|[12]\d|3[01]))?(?!\d)/.exec(String(nom || ''));
+  const s = String(nom || '');
+  const m = /^\s*(20\d\d)(?:[-_. ](0[1-9]|1[0-2]))?(?:[-_. ](0[1-9]|[12]\d|3[01]))?(?!\d)/.exec(s);
   if (!m) return null;
+  if (!m[2]) {
+    const d = DU_DATE.exec(s);
+    // 20/11 (contre-audit) : « 2025 - Relevé n°12 du 02_01_2026 » = relevé de décembre 2025 arrêté début janvier
+    if (d && +d[3] === +m[1] + 1 && +d[2] === 1) return { an: +m[1], mois: 12, jour: null };
+    if (d) return { an: +d[3], mois: +d[2], jour: +d[1] };
+    const t = DATE_DU_MOIS.exec(s);
+    if (t) return { an: t[3] ? +t[3] : +m[1], mois: MOIS_LONGS.findIndex((x) => new RegExp(`^${x}$`, 'i').test(t[2])) + 1, jour: +t[1] };
+  }
   return { an: +m[1], mois: m[2] ? +m[2] : null, jour: m[3] ? +m[3] : null };
+}
+// Année passée par l'appli (route ou outil) : un entier de 2015 à 2100, sinon null
+export function anValide(an) {
+  const t = typeof an === 'number' ? String(an) : String(an == null ? '' : an).trim();
+  return /^\d{4}$/.test(t) && +t >= 2015 && +t <= 2100 ? +t : null;
 }
 
 // ---------- OneDrive (lecture seule) ----------
-export async function g(at, url) {
-  for (let essai = 0; essai < 3; essai++) {
-    const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
-    if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
-    if (r.status === 404) return null;
-    if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 600 * (essai + 1))); continue; }
-    if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
-    return r.json();
-  }
-  throw new Error('OneDrive ne répond pas');
-}
-export const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+// 20/11 (contre-audit) : g, cheminApi et lireJsonStrict vivent dans _jsonsur.js (sans dépendance), partagés avec _commun.js
+export { g, cheminApi, lireJsonStrict };
 
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
 export async function fichiersDe(at, dossier) {
@@ -250,8 +260,22 @@ export function cases(doc, fichiers, an, auj) {
     const t = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(`${f.dossier || ''}/${f.nom}`) && !EXCLU.test(f.nom)));
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
   }
-  if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : nommé avec l'année de l'exercice, ou reçu en début d'année
-    const t = bons.filter((f) => f.d.an === an - 1 || (f.d.an === an && (f.d.mois || 1) <= 6));
+  if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse)
+    // 20/11 (audit) : nom daté avec un mois (AAAA-MM…) = date de réception → compte pour l'exercice an-1 s'il est reçu dans l'année an ;
+    // nom avec l'année seule (« 2025 - Bilan … ») = année de l'exercice
+    // 20/11 (contre-audit) : reçu de janvier à juillet de l'année an (un tableau d'amortissement de prêt reçu en
+    // septembre n'est pas la liasse), plus tard seulement si le nom cite l'exercice ; nom daté au 31/12 (« 2025-12-31 - Bilan FCI 2025 ») = date de clôture de l'exercice
+    const date = (f) => /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(f.nom);
+    const exercice = (f) => {
+      if (!dateDuNom(f.nom)) return f.d.an - 1; // sans date dans le nom (classé par Franck) : date de modification
+      if (!date(f)) return f.d.an; // année seule : année de l'exercice
+      if (f.d.mois === 12 && f.d.jour === 31) return f.d.an;
+      if (f.d.mois <= 7) return f.d.an - 1;
+      // reçu après juillet : compte seulement si le nom cite l'exercice (« 2026-09-10 - Liasse … (liasse 2025) », liasse en retard)
+      const reste = f.nom.replace(/^\s*20\d\d[-_. ]\d\d(?:[-_. ]\d\d)?/, '');
+      return new RegExp(`(?<!\\d)${f.d.an - 1}(?!\\d)`).test(reste) ? f.d.an - 1 : null;
+    };
+    const t = bons.filter((f) => exercice(f) === an - 1);
     return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
   }
   if (doc.freq === 'cumul') { // export sur période : à jour si le plus récent date de moins de 40 jours
@@ -334,11 +358,12 @@ export async function deposerPointage(at, an, data) {
 }
 // Arbitrage de Franck depuis l'outil (ex. « perso ») : gardé dans les décisions, appliqué tout de suite au dernier pointage
 export async function deciderPointage(at, an, cle, decision) {
-  an = Number(an);
+  an = anValide(an);
+  if (!an) return { erreur: 'année illisible' };
   if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40})$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
   const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
     .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
-  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  const decisions = await lireJsonStrict(at, decisionsChemin(an));
   decisions[cle] = decision;
   await ecrire(decisionsChemin(an), decisions);
   const p = await contenuJson(at, pointageChemin(an));
@@ -362,9 +387,10 @@ export function decisionValide(cle, decision) {
   return false;
 }
 export async function deciderDoc(at, an, cle, decision) {
-  an = Number(an);
+  an = anValide(an);
+  if (!an) return { erreur: 'année illisible' };
   if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
-  const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
+  const decisions = await lireJsonStrict(at, decisionsChemin(an));
   decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
   const r = await fetch(`${G}${cheminApi(decisionsChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
@@ -534,7 +560,7 @@ export function categorieImmo(texte) {
 // Dotation de la première année d'un achat à amortir (prorata au jour près, durée lue dans la remarque « N ans », sinon 10 ans)
 export function dotationAchat(montant, date, remarque, an) {
   const m = /(\d+)\s*ans?\b/i.exec(String(remarque || ''));
-  const duree = m ? Number(m[1]) : 10;
+  const duree = m && Number(m[1]) > 0 ? Number(m[1]) : 10; // « 0 an » illisible : durée par défaut
   if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
   const d = dateDuNom(String(date || ''));
   const debut = d && d.an === an ? Date.UTC(an, (d.mois || 1) - 1, d.jour || 1) : Date.UTC(an, 0, 1);
@@ -759,7 +785,7 @@ export const TRANCHES = [0, 11, 30, 41, 45];
 // Projection au 31/12 + impôt dû au titre du LMNP.
 // plus : { [bien]: { recettes, charges } } en centimes, saisis par Franck ; sinon, rythme moyen des mois déjà connus.
 export function projeter(ch, { tmi = 30, plus = {} } = {}) {
-  const tauxIR = TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
+  const tauxIR = tmi !== null && tmi !== '' && TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
   const biens = ch.biens.map((b) => {
     const restants = b.moisCouverts ? 12 - b.moisCouverts : 0;
     const auto = {
@@ -902,7 +928,7 @@ export async function lancerAutomatisme(id, site) {
 // Bilan envoyé par un robot à la fin de son passage (jeton GitHub vérifié par la route)
 export async function enregistrerBilanRobot(at, an, site, b) {
   if (!/^[a-z]+$/.test(String(site || ''))) return { erreur: 'site illisible' };
-  const bilans = (await contenuJson(at, bilansChemin(an))) || {};
+  const bilans = await lireJsonStrict(at, bilansChemin(an));
   bilans[site] = { quand: new Date().toISOString(), ranges: Number(b.ranges) || 0, deja: Number(b.deja) || 0, erreur: String(b.erreur || '').slice(0, 200), sansAcces: !!b.sansAcces };
   await ecrireJson(at, bilansChemin(an), bilans);
   return { ok: true };
@@ -910,7 +936,7 @@ export async function enregistrerBilanRobot(at, an, site, b) {
 // Réglages de Franck : changer la méthode d'un document, ajouter ou retirer une source
 export async function modifierReglages(at, an, action, x) {
   an = Number(an);
-  const r = (await contenuJson(at, reglagesChemin(an))) || { methodes: {}, ajouts: [] };
+  const r = await lireJsonStrict(at, reglagesChemin(an));
   r.methodes = r.methodes || {}; r.ajouts = r.ajouts || [];
   if (action === 'methode') {
     if (!/^[a-z]+\|[a-z0-9]+$/.test(String(x.cle || '')) || !METHODES.test(String(x.collecte || ''))) return { erreur: 'réglage illisible' };

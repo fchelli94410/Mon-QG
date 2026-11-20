@@ -5,21 +5,24 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   let onglet = new URLSearchParams(location.search).get('o') || '2025';
+  const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
   let d = null, manque = null, loyer12 = false;
 
   async function api(url) {
     const r = await fetch(url, { credentials: 'same-origin' });
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.message || 'Erreur ' + r.status);
+    if (!r.ok) throw new Error(j.message || j.erreur || 'Erreur ' + r.status);
     return j;
   }
   async function charger() {
-    try { d = await api('/api/fci'); rendu(); }
-    catch (e) { if (e.message !== 'connexion') app.innerHTML = `<div class="bloc"><p class="erreur">${esc(e.message)}</p></div>`; }
+    try { d = await api('/api/fci'); }
+    catch (e) { if (e.message === 'connexion') return; d = { erreur: e.message }; }
+    rendu();
   }
   async function chargerManque() {
-    try { manque = await api('/api/gestion?s=fci&an=2026'); } catch (e) { manque = { erreur: e.message }; }
+    // 20/11 (audit) : après un 401, le formulaire de connexion reste affiché (pas de re-rendu)
+    try { manque = await api('/api/gestion?s=fci&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: e.message }; }
     if (onglet === 'manque' || onglet === 'collecte') rendu();
   }
   function connexion(msg) {
@@ -29,7 +32,8 @@
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
-      if (r.ok) { app.innerHTML = '<p class="charge">Chargement…</p>'; charger(); } else connexion('Mot de passe incorrect.');
+      // 20/11 (audit) : après connexion, recharger aussi ce que l'onglet courant affiche
+      if (r.ok) { app.innerHTML = '<p class="charge">Chargement…</p>'; charger(); if (onglet === 'manque' || onglet === 'collecte') chargerManque(); } else connexion('Mot de passe incorrect.');
     };
   }
 
@@ -68,7 +72,9 @@
       <h3>Charges</h3>${tableau(e.charges, 'Total des charges', e.totalCharges)}
       <h3>Produits</h3>${tableau(e.produits, 'Total des produits', e.totalProduits)}
       <table class="calcul"><tbody><tr class="tot"><td>Résultat estimé</td><td>${eur(e.resultat)}</td></tr><tr><td>Impôt sur les sociétés</td><td>${eur(e.impot)}</td></tr></tbody></table>
-      <p class="phrase">FCI perdrait environ ${eur(-e.resultat)} en 2026 : pas d’impôt. Il lui reste ${eur(e.deficitsReportes)} de pertes passées, qui effaceront ses bénéfices futurs.</p></section>`;
+      <p class="phrase">${e.resultat < 0
+        ? `FCI perdrait environ ${eur(-e.resultat)} en 2026 : pas d’impôt. Il lui restera ${eur(e.deficitsFin)} de pertes, qui effaceront ses bénéfices futurs.`
+        : `FCI gagnerait environ ${eur(e.resultat)} en 2026${e.impot ? ` : ${eur(e.impot)} d’impôt sur les sociétés` : ' : pas d’impôt, grâce aux pertes passées'}. Il lui restera ${eur(e.deficitsFin)} de pertes à reporter.`}</p></section>`;
   }
 
   function vueManque() {
@@ -79,25 +85,26 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (21.FCI). Détail et réponses : <a href="/gestion?s=fci">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (21.FCI). Détail et réponses : <a href="/gestion?s=fci">écran complet</a>.</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Mode « On en est où ? » (une carte à la fois), le même que l'outil LMNP (public/lmnp-jeu.js)
   function brancherJeu() {
     const b = document.getElementById('jeu-go');
     if (!b || !window.LMNPJeu || !manque || manque.erreur) return;
-    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: 2026, nom: 'FCI',
+    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: AN, pref: 'fci|', nom: 'FCI',
       recharger: () => { manque = null; chargerManque(); },
       decider: async (cle, decision) => {
-        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'fci', an: 2026, cle, decision }) });
+        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'fci', an: AN, cle, decision }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || 'Erreur ' + r.status);
       } });
   }
 
+  // 20/11 (audit) : les onglets chiffrés attendent les chiffres (ou disent qu'ils sont indisponibles) sans bloquer « Ce qui manque » et « Collecte »
+  const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
-    if (!d) return;
-    const corps = onglet === '2026' ? vue2026() : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de FCI') : vue2025();
+    const corps = onglet === '2026' ? chiffres(vue2026) : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de FCI') : chiffres(vue2025);
     app.innerHTML = entete() + corps;
     brancherJeu();
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/fci?o=' + onglet); if ((onglet === 'manque' || onglet === 'collecte') && !manque) chargerManque(); rendu(); }; });

@@ -96,7 +96,8 @@
   function aClasser(d) {
     const lignes = [];
     for (const gr of d.groupes) for (const f of gr.aClasser || []) {
-      const options = gr.docs.map((x) => `<option value="${esc(gr.id + '|' + x.id)}">${esc(x.nom)}</option>`).join('');
+      // 20/11 (audit) : n'importe quel document de la société, groupe du fichier d'abord
+      const options = [gr, ...d.groupes.filter((x) => x !== gr)].flatMap((g) => g.docs.map((x) => `<option value="${esc(g.id + '|' + x.id)}">${esc(g === gr ? x.nom : g.nom + ' · ' + x.nom)}</option>`)).join('');
       lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span><a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a><br>
         <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Pas un document à suivre</option></select>
         <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
@@ -135,7 +136,10 @@
   function rendu() {
     const d = donnees, t = d.total;
     document.title = d.titre;
-    document.documentElement.style.setProperty('--accent', d.couleur);
+    // 20/11 (audit) : couleur de la société ; en mode sombre, éclaircie (liens et boutons lisibles) avec un texte foncé dessus
+    const sombre = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+    document.documentElement.style.setProperty('--accent', sombre ? `color-mix(in srgb, ${d.couleur} 40%, #fff)` : d.couleur);
+    document.documentElement.style.setProperty('--sur-accent', sombre ? '#0B1F14' : '#fff');
     app.innerHTML = entete() + `<p class="phrase-soc">${esc(d.resume)}</p>
       <div class="resume">
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${t.ok}</div><div class="nom">Reçus</div></div>
