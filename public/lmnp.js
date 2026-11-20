@@ -6,7 +6,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let an = new Date().getFullYear();
   let donnees = null;
-  let onglet = 'manque';
+  let onglet = new URLSearchParams(location.search).get('o') || 'manque'; // 20/11 : lien direct depuis « Mes comptes » (?o=collecte)
   let chiffres = null;
   let impot = null;
   let tmi = 30;
@@ -634,4 +634,7 @@
 
   app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>';
   charger();
+  if (onglet === 'collecte') chargerCollecte();
+  else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
+  else if (onglet === 'impot') chargerImpot();
 })();
