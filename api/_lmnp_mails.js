@@ -177,17 +177,17 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
           if (!d.ok) throw new Error('téléchargement ' + d.status);
           const buf = Buffer.from(await d.arrayBuffer());
-          let lu = '';
+          let lu = '', typeLu = '';
           const pdf = /\.pdf$/i.test(pj.nom || '') || /pdf/i.test(pj.type || '');
           if (peutLire && (pdf || /^image\//i.test(pj.type || ''))) {
             lectures++;
             const r2 = await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000 });
-            if (!r2.erreur) lu = [r2.type, r2.emetteur, r2.bien_ou_sujet, r2.resume, r2.texte].join(' ');
+            if (!r2.erreur) { lu = [r2.type, r2.emetteur, r2.bien_ou_sujet, r2.resume, r2.texte].join(' '); typeLu = r2.type || ''; }
           }
           // le contenu du document d'abord ; s'il ne tranche pas : le nom du fichier, le sujet, puis le texte du mail
           const quoi = sujetCompta(lu) || sujetCompta(pj.nom) || sujetCompta(m.subject) || sujetCompta(texte);
           const dossier = quoi ? DOSSIERS_COMPTA[quoi] : `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
-          const nom = nomRecu(m, pj);
+          const nom = typeLu ? nomCompta(m, pj, typeLu, quoi) : nomRecu(m, pj);
           await envoyerOneDrive(at, dossier, nom, buf);
           (quoi ? ranges : autres).push(nom);
           chemins.push(`${dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
@@ -284,6 +284,17 @@ export function nomRecu(m, pj) {
   const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || 'Inconnu';
   const sujet = net(String(m.subject || '').replace(/^((re|tr|fwd?)\s*:\s*)+/i, ''), 50) || 'Sans objet';
   return `${jourParis(m.receivedDateTime)} - ${net(de, 30)} - ${sujet} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
+}
+
+// 20/11 (Franck) : un document lu est nommé d'après ce qu'il EST, pas d'après le nom abrégé choisi par l'expéditeur
+// (ex. « gd livre.pdf » -> « AAAA-MM-JJ - Grand livre comptable - LMNP - Expéditeur (gd livre).pdf »),
+// pour être retrouvé ensuite avec des mots de tous les jours.
+export function nomCompta(m, pj, typeLu, quoi) {
+  const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);
+  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+  const de = ((m.from || {}).emailAddress || {}).name || 'Inconnu';
+  const t = net(String(typeLu).replace(/-/g, ' '), 50);
+  return `${jourParis(m.receivedDateTime)} - ${t.charAt(0).toUpperCase() + t.slice(1)}${quoi ? ' - ' + quoi : ''} - ${net(de, 30)} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
 }
 
 // ---------- Dépôt par les robots des sites (GitHub Actions) ----------

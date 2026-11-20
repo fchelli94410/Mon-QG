@@ -73,11 +73,19 @@ export async function envoyerOneDrive(at, dossier, nom, buf) {
 
 // Range les pièces jointes d'un mail dans un dossier OneDrive.
 // seulement : mots du nom de fichier à garder (sinon tous les vrais documents, sans les images de signature).
-export async function rangerPJ(at, { messageId, dossier, seulement, avecImages = false }) {
+// nom (20/11, demande de Franck) : nom clair (ce qu'est le document), une seule pièce jointe à la fois ;
+// sans nom, la date du mail est mise devant le nom d'origine.
+export async function rangerPJ(at, { messageId, dossier, seulement, avecImages = false, nom = '' }) {
   const tout = await listerPJ(at, messageId);
   const mots = String(seulement || '').toLowerCase().split(/\s+/).filter(Boolean);
   const choix = tout.filter((x) => (mots.length ? mots.every((m) => String(x.nom).toLowerCase().includes(m)) : (avecImages || !x.image)));
   if (!choix.length) return { ranges: [], pieces_jointes: tout, message: 'Aucune pièce jointe ne correspond.' };
+  if (nom && choix.length > 1) return { ranges: [], pieces_jointes: tout, message: 'Un nom = une seule pièce jointe : précise « seulement ».' };
+  let jour = '';
+  if (!nom) {
+    const mr = await g(at, `/me/messages/${encodeURIComponent(messageId)}?$select=receivedDateTime`);
+    if (mr.ok) { const d = (await mr.json()).receivedDateTime; if (d) jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(d)); }
+  }
   const ranges = [];
   const echecs = [];
   for (const x of choix) {
@@ -85,13 +93,22 @@ export async function rangerPJ(at, { messageId, dossier, seulement, avecImages =
       const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}/$value`);
       if (!r.ok) throw new Error('téléchargement Outlook ' + r.status);
       const buf = Buffer.from(await r.arrayBuffer());
-      ranges.push(await envoyerOneDrive(at, dossier, x.nom, buf));
+      ranges.push(await envoyerOneDrive(at, dossier, nomRange(x.nom, nom, jour), buf));
     } catch (e) {
       if (e.reconnect) throw e;
       echecs.push({ nom: x.nom, erreur: e.message });
     }
   }
   return { ranges, echecs, dossier: propre(dossier) };
+}
+
+// Nom final : le nom clair donné (extension d'origine gardée), sinon « AAAA-MM-JJ - nom d'origine »
+export function nomRange(origine, nom, jour) {
+  const ext = (/\.[a-z0-9]+$/i.exec(origine || '') || [''])[0].toLowerCase();
+  const net = (x) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim();
+  if (nom) return net(nom).replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 120) + ext;
+  const o = net(origine);
+  return jour && !/^20\d\d-\d\d/.test(o) ? `${jour} - ${o}` : o;
 }
 
 // ---------- Fichiers OneDrive → pièces jointes d'un brouillon Outlook (décision du 05/11) ----------
