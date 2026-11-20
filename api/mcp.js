@@ -15,6 +15,7 @@ import { jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL } from './_tri.j
 import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
+import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
 
@@ -715,6 +716,19 @@ export const TOOLS = [
         if (e.reconnect) return { erreur: "OneDrive refuse l'écriture : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
         throw e;
       }
+    }
+  },
+  {
+    name: 'ajouter_charge_lmnp',
+    title: 'Ajouter une dépense au registre LMNP',
+    description: "Ajoute UNE dépense oubliée à l'onglet Charges du registre LMNP de l'année (OneDrive LMNPaa/« LMNP AAAA - Registre.xlsx »), à la ligne qui suit la dernière remplie. Rien n'est effacé ni remplacé ; refus si la même ligne (date, bien, objet) existe déjà. bien : Le Havre, Montévrain, Saint-Maurice, Arles ou Courbevoie. date : AAAA-MM-JJ (ou AAAA-MM). montant = TTC payé ; deductible = part déductible (par défaut = montant). Seulement des faits lus dans un document (le dire dans justificatif et remarque).",
+    inputSchema: { type: 'object', properties: { date: { type: 'string' }, bien: { type: 'string' }, categorie: { type: 'string', description: 'Ex. Prêt, Copropriété, Énergie, Équipement…' }, fournisseur: { type: 'string' }, objet: { type: 'string' }, montant: { type: 'number' }, deductible: { type: 'number' }, traitement: { type: 'string', description: 'Charge (par défaut), À amortir, Perso, Exclu, À venir.' }, justificatif: { type: 'string' }, remarque: { type: 'string' } }, required: ['date', 'bien', 'fournisseur', 'objet', 'montant'] },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      try { return await ajouterChargeLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
   {
