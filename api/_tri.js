@@ -160,6 +160,9 @@ export async function garderConnexion(refreshToken) {
   await ecrireEtat(L, { ...L.etat, rt: refreshToken, rtLe: Date.now() });
 }
 
+// Règles Outlook « Copie dans Archive (1/2) et (2/2) » créées le 20/11/2026 : tout mail reçu depuis a sa copie dans Archive
+export const COPIE_ARCHIVE_DEPUIS = '2026-11-20T12:00:00Z';
+
 export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
   const c = msConfig();
   if (c.error || !c.secret || !rt) return null;
@@ -699,6 +702,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const r = regleDe(m);
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
       aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`);
+      // 20/11 : une règle Outlook copie déjà chaque mail reçu dans Archive : on ne le redéplace pas (pas de doublon), Franck vide sa boîte lui-même
+      if (String(m.receivedDateTime || '') >= COPIE_ARCHIVE_DEPUIS) { m.fait = true; continue; }
       if (archive) { moves.push({ id: m.id, vers: archive }); parDossier.Archive = (parDossier.Archive || 0) + 1; m.fait = true; }
       continue;
     }
