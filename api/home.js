@@ -15,7 +15,8 @@ import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, dec
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
-import { etatPerso, estimer2026 } from './_perso.js';
+import { etatPerso, estimer2026, annee2026 } from './_perso.js';
+import { BASE as BASE_COMMUNE, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -353,8 +354,27 @@ export default async function handler(req, res) {
   // Outil « Mes comptes perso » (page /perso) : impôt 2025 vérifié, estimation 2026 (calculs écrits dans _perso.js, sans réseau)
   if (op === 'perso') {
     if (!guard(req, res)) return;
+    // les chiffres partagés viennent de la base commune (corrections de Franck comprises) ; sans OneDrive, valeurs de départ
+    let base = BASE_COMMUNE;
+    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
-    return send(res, 200, g != null ? estimer2026(g) : etatPerso());
+    return send(res, 200, g != null ? estimer2026(g, annee2026(base)) : etatPerso(base));
+  }
+  // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
+  if (op === 'commun') {
+    if (!guard(req, res)) return;
+    try {
+      const ecrit = req.method === 'POST';
+      const at = await jetonServeur(ecrit ? 'Files.ReadWrite offline_access' : 'Files.Read.All offline_access');
+      if (!at) return send(res, ecrit ? 503 : 200, ecrit ? { error: 'onedrive', message: 'Connexion OneDrive indisponible.' } : { ...vueCommun(BASE_COMMUNE), horsLigne: true });
+      if (ecrit) {
+        const b = (req.body && typeof req.body === 'object') ? req.body : {};
+        const r = await modifierCommun(at, b.chemin, b.valeur, b.note);
+        return send(res, r.erreur ? 400 : 200, r);
+      }
+      const { base, modifs } = await lireCommun(at);
+      return send(res, 200, { ...vueCommun(base), modifs });
+    } catch (e) { console.warn('commun', e.message); return send(res, 500, { error: 'serveur', message: 'OneDrive ne répond pas, réessaie.' }); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'gestion' || op === 'gestion-decision') {

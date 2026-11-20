@@ -1,0 +1,40 @@
+// 20/11 : base commune des 4 outils — un chiffre corrigé une fois change tous les calculs qui l'utilisent.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { BASE, part, repartir, fusion, cheminValide, vueCommun } = await import('../api/_commun.js');
+const { etatPerso, loyersMontevrain } = await import('../api/_perso.js');
+
+test('Montévrain : clé du prêt = prix d’achat (studio 27,94 %, F2 68,89 %, parking 3,17 %)', () => {
+  assert.equal(Math.round(part(BASE, 'montevrain_pret', 'studio') * 10000), 2794);
+  assert.equal(Math.round(part(BASE, 'montevrain_pret', 'f2') * 10000), 6889);
+  assert.equal(Math.round(part(BASE, 'montevrain_pret', 'parking') * 10000), 317);
+});
+
+test('intérêts LCL 2025 partagés comme dans la déclaration (F2 5 226,03 €, studio 2 119,31 €)', () => {
+  const r = repartir(BASE, 'lcl_montevrain_interets', 2025);
+  assert.equal(r.f2, 5226.03);
+  assert.equal(r.studio, 2119.31);
+});
+
+test('une correction dans la base change l’impôt perso estimé', () => {
+  const avant = etatPerso(BASE).a2026.connus[1].montant;
+  const b = fusion(BASE, { 'flux.lcl_montevrain_interets.annees.2026': { valeur: 4000 } });
+  const apres = etatPerso(b).a2026.connus[1].montant;
+  assert.equal(avant, loyersMontevrain(BASE, 2026));
+  // (4 000 - 354,53) × (68,89 % + 3,17 %) ≈ 2 627 € de frais en plus pour le F2 et le parking
+  assert.equal(avant - apres, 2627, `loyers nets ${avant} -> ${apres}`);
+});
+
+test('seuls des chiffres existants peuvent être corrigés', () => {
+  assert.ok(cheminValide('flux.per_ag2r.annees.2027'.split('.')));
+  assert.ok(!cheminValide('flux.inconnu.annees.2026'.split('.')));
+  assert.ok(!cheminValide('cles.montevrain_pret.parts.cave.poids'.split('.')));
+  assert.deepEqual(fusion(BASE, { 'flux.x.y': 3 }), BASE);
+});
+
+test('vue de l’écran : chaque chiffre dit quels outils l’utilisent', () => {
+  const v = vueCommun(BASE);
+  const sm = v.flux.find((f) => f.id === 'loyer_bureau_sm_fci');
+  assert.deepEqual(sm.outils, ['lmnp', 'fci']);
+  assert.equal(v.cles[0].parts.length, 3);
+});
