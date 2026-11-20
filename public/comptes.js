@@ -80,7 +80,7 @@
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Quatre outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
-        <div class="bilan"><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${tm.pret ? `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer` : 'Comptage en cours…'}</span></div></header>
+        <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${tm.pret ? `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer` : 'Comptage en cours…'}</span></div></header>
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas">
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers du bureau, prêts et copropriété de Montévrain, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
@@ -90,8 +90,28 @@
           <li>Pointage bancaire FCI et Chelsy<span class="etat gris">après tes relevés</span></li>
           <li>Clients, devis et factures<span class="etat gris">à venir</span></li></ul></div>
       </section>`;
+    brancherJeu();
   }
 
+  // 20/11 : un seul « On en est où ? » pour les 4 outils, cartes regroupées par site (public/lmnp-jeu.js, ouvrirTout)
+  const poster = async (url, corps) => {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error('Reconnecte-toi (mot de passe Mon QG), puis réessaie.');
+    if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || 'Erreur ' + r.status);
+  };
+  function brancherJeu() {
+    const b = document.getElementById('jeu-tout');
+    if (!b || !window.LMNPJeu || !window.LMNPJeu.ouvrirTout) return;
+    b.onclick = () => {
+      const sources = OUTILS.filter((o) => (etat[o.id] || {}).manque && !etat[o.id].manque.erreur).map((o) => ({
+        ent: o.id, nom: o.id === 'lmnp' ? 'LMNP' : o.id === 'perso' ? 'Perso' : o.nom, donnees: etat[o.id].manque,
+        decider: o.id === 'lmnp' ? (cle, decision) => poster('/api/lmnp-decision', { an: 2026, cle, decision })
+          : (cle, decision) => poster('/api/gestion-decision', { societe: o.id, an: 2026, cle, decision })
+      }));
+      window.LMNPJeu.ouvrirTout({ sources, an: 2026, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } demarrer(); } });
+    };
+  }
   function demarrer() {
     rendu();
     let bloque = false;
