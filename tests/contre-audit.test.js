@@ -255,3 +255,38 @@ test('R4-3 : 211/221 Juridique — « comptes clos », « AGOA », « dépôt co
   assert.ok(!ok('fci', J, '2026-05-02 - Statuts mis à jour - dépôt au greffe - FCI.pdf', 'greffe'));
   assert.ok(!ok('fci', J, "2026-06-20 - Décisions de l'associé unique - nomination commissaire aux comptes - FCI.pdf", 'appro'));
 });
+
+// Relecture 5 (20/11) : promos et avis écartés, annulations / attentes écartées, montants avec plusieurs « € TTC ».
+test('R5-1 : avis de prix, promos, annulations et attentes ne sont pas des factures', () => {
+  for (const [de, sujet] of [
+    ['no-reply@ovh.com', 'Nouveaux tarifs : ce qui change sur votre facture'],
+    ['newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée'],
+    ['no-reply@ovh.com', 'Payez moins sur vos factures avec le prélèvement'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Nouveau tarif Navigo au 1er janvier'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Navigo : grève le 5 décembre, prévoyez vos trajets'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Achetez votre Navigo sur votre téléphone'],
+    ['service@paypal.fr', 'Paiement à OVH SAS annulé'],
+    ['service@paypal.fr', 'Votre paiement à OpenAI, LLC est en attente'],
+    ['service@paypal.fr', 'Vous avez autorisé un paiement à OpenAI'],
+    ['billing@hostinger.com', 'Invoice #H123 cancelled'],
+    ['billing@hostinger.com', 'Your invoice is due in 7 days'],
+    ['billing@hostinger.com', 'Get 80% off — invoice later'],
+    ['no-reply@ovh.com', 'Votre facture pro forma']
+  ]) assert.equal(fraisConnu(mail4(de, sujet, '12,00 €')), null, sujet);
+});
+test('R5-2 : les vrais reçus restent acceptés', () => {
+  for (const [de, sujet] of [
+    ['billing@hostinger.com', 'Your payment was successful'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre paiement Navigo a été accepté'],
+    ['no-reply@ovh.com', 'Votre facture est disponible - modification tarifaire'],
+    ['invoice+statements@mail.anthropic.com', 'Your Claude Max subscription has been cancelled - final invoice']
+  ]) assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
+});
+test('R5-3 : le montant payé, pas le premier « € TTC »', () => {
+  assert.equal(montantMail('Hébergement 3,99 € TTC, nom de domaine 7,99 € TTC. Total TTC : 11,98 €'), '11,98 EUR');
+  assert.equal(montantMail('Abonnement 4,79 € TTC x 3 mois = 14,37 € TTC'), '14,37 EUR');
+  assert.equal(montantMail('Remise -1,00 € TTC. Total TTC 14,40 €'), '14,40 EUR');
+  assert.equal(montantMail('Subtotal €18.00 VAT €3.60 Total €21.60'), '21,60 EUR');
+  assert.equal(montantMail('Prix TTC 14,40 € au lieu de 18,00 € TTC'), '14,40 EUR');
+  assert.equal(montantMail('4,79 € TTC (3,99 € HT)'), '4,79 EUR');
+});
