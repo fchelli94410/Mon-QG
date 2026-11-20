@@ -332,3 +332,19 @@ test('R7-2 : montants', () => {
   assert.equal(montantMail('Total payé en 3 fois : 3 x 40,00 € = 120,00 €'), '120,00 EUR');
   assert.equal(montantMail('= ' + '123 '.repeat(50000)), null);
 });
+
+// Relecture 8 (20/11) : vraies factures avec « souscription », « mandat SEPA », « Format PDF » ; « = » d'une autre ligne ignoré.
+test('R8-1 : vraies factures gardées', () => {
+  for (const [de, sujet] of [['billing@hostinger.com', 'Facture FR123 : souscription Hostinger'], ['no-reply@ovh.com', 'Votre facture OVHcloud - paiement par mandat SEPA'],
+    ['microsoft-noreply@microsoft.com', 'Votre facture Microsoft 365 Business – abonnement annuel avec augmentation de licences'],
+    ['invoice+statements@mail.anthropic.com', 'Invoice #123 – Format PDF'], ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre attestation de souscription Navigo Annuel']])
+    assert.ok(fraisConnu(mail4(de, sujet, 'Microsoft 365 Business Standard 12,00 €')), sujet);
+});
+test('R8-2 : le montant du libellé, pas un « = » plus loin', () => {
+  assert.equal(montantMail('Amount paid €24.00 VAT = €4.00'), '24,00 EUR');
+  assert.equal(montantMail('Total TTC 24,00 € Solde restant = 0,00 €'), '24,00 EUR');
+  assert.equal(montantMail('Montant TTC 120,00 € soit 3 mensualités = 40,00 €'), '120,00 EUR');
+  assert.equal(montantMail('Amount paid €18.00 Receipt number 2345 Claude Pro x1 = €15.00'), '18,00 EUR');
+  assert.equal(montantMail('ChatGPT Plus 1 × €20.00 = €20.00 Tax (20%) €4.00 Total €24.00'), '24,00 EUR');
+  assert.equal(montantMail('Montant payé : 3 x 40,00 € = 120,00 €'), '120,00 EUR');
+});
