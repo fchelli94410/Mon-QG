@@ -6,10 +6,11 @@ assert.deepEqual(impotBareme(24741), { brut: 1446, decote: 243, net: 1203 });
 assert.equal(impotBareme(10000).net, 0);
 // Pinel : la réduction s'arrête à l'impôt dû
 assert.deepEqual(avecReduction(1203, 4340), { utilisee: 1203, perdue: 3137, reste: 0 });
-// 2026 : sans salaire, tout le Pinel est perdu ; ~40 500 € de revenu de gérant l'utilisent en entier
+// 2026 : sans salaire, tout le Pinel est perdu ; ~34 700 € de revenu de gérant l'utilisent en entier
+// (20/11 : loyers Montévrain sans intérêts d'emprunt depuis le prêt LCL à 0 % -> 5 241 € au lieu de 15 €)
 assert.equal(estimer2026(0).pinelPerdu, 4340);
-assert.equal(revenuPourPinel(), 40500);
-assert.equal(estimer2026(40500).revenuImposable, 37452);
+assert.equal(revenuPourPinel(), 34700);
+assert.equal(estimer2026(34700).revenuImposable, 37458);
 const e = etatPerso();
 assert.ok(e.a2025.controleOk);
 assert.equal(e.a2025.avecPinel.utilisee, 1203);

@@ -41,7 +41,7 @@
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   function brancher() {
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if (onglet === 'manque' && !manque) chargerManque(); rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant') && !manque) chargerManque(); rendu(); }; });
     const f = document.getElementById('f-gerant');
     if (f) f.onsubmit = async (ev) => { ev.preventDefault(); gerant = Number(f.querySelector('input').value.replace(/\s/g, '')) || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); };
   }
@@ -75,7 +75,8 @@
       <tr><td>Réduction Pinel utilisée</td><td>${eur(e.pinelUtilise)}</td></tr>
       <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
       <tr><td>Impôt à payer</td><td>${eur(e.impotFinal)}</td></tr></tbody></table>
-      <p class="phrase">Sans salaire de FCI, tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faut environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser ; les cotisations sociales s'ajoutent (question posée à Fideliance : rémunération ou dividendes).</p></section>
+      <p class="phrase">Sans salaire de FCI, tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai 2027</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? 'compte à l’étranger à déclarer (1 500 € d’amende sinon)' : 'rien à déclarer'}</li>`).join('')}
       <li>Allocation France Travail et Pinel (4 340 €) à reporter.</li></ul></section>`;
@@ -92,17 +93,33 @@
     return `<section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
+  // Étape 3 (20/11) : les papiers de la déclaration de mai 2027, reçus ou attendus, et l'impôt 2026 estimé
+  const ICONE = { ok: '✅', a_venir: '⏳', manque: '⚠', a_verifier: '🔎', introuvable: '✖' };
+  function vueCourant() {
+    const e = d.a2026.sansSalaire;
+    const tete = `<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus 2026 », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
+      <p class="phrase">Impôt 2026 estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}). À revoir après la visio Fideliance du 25/11.</p></section>`;
+    if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
+    if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
+    const lignes = [];
+    for (const gr of manque.groupes.filter((x) => x.id === 'justificatifs')) for (const doc of gr.docs) {
+      const c = doc.cases[0] || { etat: 'a_venir' };
+      lignes.push(`<li><span class="bien">${ICONE[c.etat] || ''}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(c.etat === 'ok' ? 'reçu' : doc.ou)}</span></span><span class="quand">${c.etat === 'ok' ? '' : c.limite ? 'avant le ' + esc(dateFr(c.limite)) : ''}</span></li>`);
+    }
+    return tete + `<section class="bloc"><h2>Papiers pour la déclaration de mai 2027</h2><ul class="afaire">${lignes.join('')}</ul></section>`;
+  }
+
   function rendu() {
     let corps = '';
     if (onglet === '2025') corps = vue2025();
     else if (onglet === '2026') corps = vue2026();
     else if (onglet === 'manque') corps = vueManque();
-    else corps = '<section class="bloc"><h2>Au fil de l’eau</h2><p>Étape 3 : tes dépenses perso classées chaque mois (perso ou FCI), à partir de tes relevés. Pas encore commencé.</p></section>';
+    else corps = vueCourant();
     app.innerHTML = entete() + corps;
     brancher();
   }
 
   app.innerHTML = '<p class="charge">Chargement…</p>';
   charger();
-  if (onglet === 'manque') chargerManque();
+  if (onglet === 'manque' || onglet === 'courant') chargerManque();
 })();
