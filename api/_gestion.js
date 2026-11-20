@@ -151,7 +151,9 @@ export const SOCIETES = {
           { id: 'cessions', nom: 'Relevé annuel des cessions (plus-values bourse)', freq: 'an', apres: 3, mots: /cessions?.{0,20}valeurs|plus.values|instruments financiers/i, collecte: 'toi', ou: 'banque ou courtier' },
           { id: 'per', nom: 'Attestation fiscale PER / retraite AG2R', freq: 'an', apres: 3, mots: /ag2r|\bper\b|madelin|[ée]pargne retraite/i, collecte: 'toi', ou: 'AG2R La Mondiale (espace client)' },
           { id: 'pinel', nom: 'Justificatifs Pinel (loyers et charges du bien)', freq: 'an', apres: 3, mots: /pinel/i, collecte: 'toi', ou: 'gestionnaire du bien Pinel' },
-          { id: 'francetravail', nom: 'Attestation fiscale France Travail', freq: 'an', apres: 3, mots: /france ?travail|p[ôo]le emploi/i, collecte: 'toi', ou: 'francetravail.fr (Mes attestations)' }
+          { id: 'francetravail', nom: 'Attestation fiscale France Travail', freq: 'an', apres: 3, mots: /france ?travail|p[ôo]le emploi/i, collecte: 'toi', ou: 'francetravail.fr (Mes attestations)' },
+          { id: 'interetslcl', nom: 'Attestation des intérêts du prêt LCL (Montévrain)', freq: 'an', apres: 3, mots: /int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier)|RELEVEANNUELDINTERETS/i, collecte: 'toi', ou: 'LCL (espace client, documents, février)' },
+          { id: 'recapbaltard', nom: 'Récapitulatif annuel de gérance Baltard (F2 Pinel)', freq: 'an', apres: 3, mots: /baltard|r[ée]capitulatif annuel|\bcrg\b.{0,20}annuel/i, collecte: 'toi', ou: 'Immo Baltard (à demander à Karine Lerman)' }
         ]
       }
     ]
