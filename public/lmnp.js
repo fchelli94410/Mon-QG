@@ -320,6 +320,15 @@
       ${det.length ? `<ul class="points">${det.map((p) => `<li>À détailler : ${esc(p)}</li>`).join('')}</ul>` : ''}</section>`;
   }
 
+  // 20/11 : chiffres partagés avec les autres outils (base commune, corrigeable dans /perso?o=commun)
+  function blocCoherence(c) {
+    const l = c.coherence || [];
+    if (!l.length) return '';
+    const ko = l.filter((x) => !x.ok).length;
+    return `<section class="bloc"><h2>Chiffres communs avec les autres outils ${ko ? `(${ko} écart${ko > 1 ? 's' : ''})` : '✅'}</h2>
+      <p class="sous">Ce que le registre compte, comparé à la base commune (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
+      <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok ? '✅' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? '' : ` · écart ${eur(x.ecart)}`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
+  }
   function vueChiffres() {
     const c = chiffres;
     if (!c || c.charge) return '<p class="charge">Lecture du registre…</p>';
@@ -335,6 +344,7 @@
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
       ${alerteReports(c)}
+      ${blocCoherence(c)}
       <section class="bloc"><h2>Par bien</h2><p class="sous">Chiffres connus à ce jour (la plupart des recettes vont jusqu'à septembre ou octobre).</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th><th>Recettes</th><th>Charges</th><th>Avant amort.</th><th>Amortissements</th><th>Après amort.</th></tr></thead>
       <tbody>${lignes}<tr class="tot"><td class="doc">Total</td><td>${eur(t.recettes)}</td><td>${eur(t.charges)}</td><td>${eur(t.avantAmort)}</td><td>${eur(t.amort)}</td><td>${eur(t.avantAmort - t.amort)}</td></tr></tbody></table></div></section>

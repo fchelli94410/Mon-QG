@@ -2,10 +2,17 @@
 // Un chiffre partagé par plusieurs outils est écrit UNE seule fois ici (ou corrigé dans le fichier OneDrive « Données communes »),
 // et chaque outil le lit : si Franck change le chiffre, tous les tableaux suivent. Les parts de partage (clés) sont écrites à part.
 // Valeurs de départ = lues dans les documents (source notée) ; les corrections de Franck sont gardées dans OneDrive, avec la date.
-import { g, cheminApi } from './_lmnp.js';
-
+// (pas d'import de _lmnp.js : l'outil LMNP lit cette base, il faut éviter la boucle entre les deux fichiers)
 export const FICHIER = '00 - Claude/Données communes.json';
 const G = 'https://graph.microsoft.com/v1.0';
+const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+async function g(at, url) {
+  const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
+  if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+  return r.json();
+}
 
 export const BASE = {
   // ---------- Clés de partage ----------
@@ -62,7 +69,7 @@ export const BASE = {
     copro_montevrain_parking: { libelle: 'Copropriété Montévrain : parking en sous-sol', cle: 'montevrain_copro_parking', outils: ['perso'],
       annees: { 2025: 144.79 }, source: 'Relevé Matera 2025' },
     loyer_bureau_sm_fci: { libelle: 'Loyer du bureau de Saint-Maurice payé par FCI', de: 'fci', vers: 'lmnp', outils: ['lmnp', 'fci'],
-      annees: { 2025: 9588 }, source: 'Mail de Fideliance du 26/10/2026 (compte de l’habitation principale)' },
+      annees: { 2025: 9588, 2026: 5593 }, source: 'Mail de Fideliance du 26/10/2026 (2025) ; registre LMNP 2026 : 7 × 799 € de janvier à juillet' },
     loyer_bureau_sm_chelsy: { libelle: 'Loyer du bureau de Saint-Maurice payé par Chelsy Invest', de: 'chelsy', vers: 'lmnp', outils: ['lmnp', 'chelsy'],
       annees: { 2025: 2988, 2026: 2490 }, source: 'Mail de Fideliance du 26/10/2026 (2025) ; 249 €/mois de janvier à octobre 2026' },
     gerant_fci_salaire: { libelle: 'Salaire de gérant versé par FCI', de: 'fci', vers: 'perso', outils: ['fci', 'perso'],
@@ -131,6 +138,29 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
   const r = await fetch(`${G}${cheminApi(FICHIER)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(modifs, null, 1) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   return { ok: true, chemin, valeur: v, avant: avant ?? null };
+}
+
+// ---------- Contrôle de cohérence : le registre LMNP utilise-t-il les mêmes chiffres que la base ? ----------
+// ch = chiffres LMNP (montants en centimes, lignes par bien). Rend une ligne par chiffre partagé connu pour l'année.
+const CONTROLES = [
+  { flux: ['lcl_montevrain_interets'], bien: 'Montévrain', part: 'studio', sens: 'charges', libelle: 'Intérêts du prêt LCL (part du studio)', mots: /int[ée]r[êe]ts?|emprunt|\blcl\b/i, sauf: /assur/i },
+  { flux: ['lcl_montevrain_assurance'], bien: 'Montévrain', part: 'studio', sens: 'charges', libelle: 'Assurance du prêt LCL (part du studio)', mots: /assur.{0,30}(pr[êe]t|emprunt|lcl)|(pr[êe]t|emprunt|lcl).{0,30}assur/i },
+  { flux: ['copro_montevrain_generales', 'copro_montevrain_batiment'], bien: 'Montévrain', part: 'studio', sens: 'charges', libelle: 'Charges de copropriété (part du studio)', mots: /copro|syndic|matera|\basl\b|appel de fonds/i },
+  { flux: ['loyer_bureau_sm_fci'], bien: 'Saint-Maurice', sens: 'recettes', libelle: 'Loyer du bureau payé par FCI', mots: /\bfci\b/i },
+  { flux: ['loyer_bureau_sm_chelsy'], bien: 'Saint-Maurice', sens: 'recettes', libelle: 'Loyer du bureau payé par Chelsy Invest', mots: /chelsy|\bci\b/i }
+];
+export function controleCommun(ch, base, an) {
+  const out = [];
+  for (const c of CONTROLES) {
+    if (!c.flux.some((id) => valeur(base, id, an))) continue;
+    const attendu = Math.round(c.flux.reduce((s, id) => s + (c.part ? ((repartir(base, id, an) || {})[c.part] || 0) : valeur(base, id, an)), 0) * 100);
+    const b = (ch.biens || []).find((x) => x.nom === c.bien) || {};
+    const lignes = (c.sens === 'charges' ? b.lignesCharges : b.lignesRecettes) || [];
+    const vues = lignes.filter((l) => { const t = `${l.fournisseur || l.source || ''} ${l.objet || ''} ${l.categorie || ''}`; return c.mots.test(t) && !(c.sauf && c.sauf.test(t)); });
+    const registre = vues.reduce((s, l) => s + (c.sens === 'charges' ? (l.deductible || 0) : (l.compte === false ? 0 : l.montant || 0)), 0);
+    out.push({ libelle: c.libelle, bien: c.bien, attendu, registre, ecart: registre - attendu, ok: Math.abs(registre - attendu) <= 100, lignes: vues.length });
+  }
+  return out;
 }
 
 // Vue lisible pour l'écran « Données communes » : chaque chiffre, ses années, et sa part par outil

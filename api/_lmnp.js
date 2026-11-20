@@ -5,6 +5,7 @@
 
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
+import { lireCommun, controleCommun } from './_commun.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -799,7 +800,10 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const [charges, recettes, amortissements, reports, immobilisations, bilan] = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o) => lireOnglet(at, chemin, o).catch(() => null)));
   if (!charges || !recettes) return { an, absent: true, registre: chemin };
   const ch = calculerChiffres({ charges, recettes, amortissements: amortissements || [], reports: reports || [], an });
-  const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
+  // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
+  let coherence = [];
+  try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
+  const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
   cacheChiffres = { an, t: Date.now(), data };
   return data;
 }
