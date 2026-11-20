@@ -18,6 +18,7 @@ import { etatGestion, deciderGestion } from './_gestion.js';
 import { etatPerso, estimer2026, annee2026 } from './_perso.js';
 import { BASE as BASE_COMMUNE, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
+import { etatFci } from './_fci.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -367,6 +368,13 @@ export default async function handler(req, res) {
     let base = BASE_COMMUNE;
     try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
     return send(res, 200, etatChelsy(base));
+  }
+  // Outil FCI (page /fci, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
+  if (op === 'fci') {
+    if (!guard(req, res)) return;
+    let base = BASE_COMMUNE;
+    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
+    return send(res, 200, etatFci(base));
   }
   // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
   if (op === 'commun') {

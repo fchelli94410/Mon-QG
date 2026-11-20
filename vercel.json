@@ -92,6 +92,14 @@
       "destination": "/chelsy.html"
     },
     {
+      "source": "/api/fci",
+      "destination": "/api/home?op=fci"
+    },
+    {
+      "source": "/fci",
+      "destination": "/fci.html"
+    },
+    {
       "source": "/perso",
       "destination": "/perso.html"
     },
