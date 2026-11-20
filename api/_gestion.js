@@ -33,8 +33,8 @@ const RBE = /\brbe\b|b[ée]n[ée]ficiaires? effectifs?/i;
 // 20/11 (audit) : le dossier 223 de Chelsy Invest contient aussi les bilans et comptes courants des SCI :
 // un nom qui cite une SCI ne vaut jamais pour un document propre à Chelsy Invest
 // Dans un dossier Juridique, une décision ne vaut approbation que si elle parle des comptes (pas une modification des statuts)
-const COMPTES_JURIDIQUE = /approbation|approuv|comptes (?:annuels|de l.exercice|20\d\d)|affectation du r[ée]sultat|\bAGO\b|assembl[ée]e g[ée]n[ée]rale ordinaire/i;
-const DEPOT_JURIDIQUE = /d[ée]p[ôo]t des comptes|comptes annuels|GRF.?CERT|certificat de d[ée]p[ôo]t/i;
+const COMPTES_JURIDIQUE = /approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\d\d)|affectation du r[ée]sultat|\bAGOA?\b|\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\d\d/i;
+const DEPOT_JURIDIQUE = /d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\d\d)|GRF.?CERT|certificat de d[ée]p[ôo]t/i;
 // 20/11 (contre-audit) : avis d'impôt et attestation AG2R : celui qui vient en premier dans le nom décide
 // (« Avis d'impôt 2026 - attestation AG2R jointe » = avis ; « Ag2r - … - Avis d'imposition » = PER, cas de tests/gestion.mjs)
 const AVIS_IR = /^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)/i;

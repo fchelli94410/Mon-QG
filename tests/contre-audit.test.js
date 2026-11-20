@@ -213,3 +213,45 @@ test('montant payé : le TTC passe avant le HT', () => {
   assert.equal(montantMail('Total HT 3,99 € TTC 4,79 €'), '4,79 EUR');
   assert.equal(montantMail('Votre facture de 12,00 €'), '12,00 EUR');
 });
+
+// Relecture 4 (20/11) : régressions des correctifs du tour 3.
+const mail4 = (address, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name: '' } }, receivedDateTime: '2026-11-14T09:00:00Z', bodyPreview });
+
+test('R4-1 : une vraie facture qui parle de modification / mise à jour / tarif / conditions reste une facture FCI', () => {
+  const MS = 'Microsoft 365 Business Standard 12,00 €';
+  for (const [de, sujet, att] of [
+    ['noreply@ovh.com', 'Votre facture de modification de service FR123', 'OVH'],
+    ['noreply@ovhcloud.com', 'Facture FR123 - modification de votre abonnement', 'OVH'],
+    ['noreply@ovh.com', 'Votre facture FR123 - conditions de paiement', 'OVH'],
+    ['microsoft-noreply@microsoft.com', 'Votre facture Microsoft 365 Business - mise à jour de licences', 'Microsoft 365'],
+    ['billing@hostinger.com', 'Votre facture Hostinger - renouvellement à tarif préférentiel', 'Hostinger'],
+    ['billing@hostinger.com', 'Invoice H_3 - Terms renewal', 'Hostinger'],
+    ['noreply@email.openai.com', 'Your receipt from OpenAI, LLC - modification de votre abonnement', 'OpenAI (ChatGPT)']
+  ]) assert.equal((fraisConnu(mail4(de, sujet, MS)) || {}).libelle, att, sujet);
+  // les avis d'information restent écartés
+  for (const sujet of ['Changes to your ChatGPT billing and invoices', 'Modification de nos conditions : vos factures', 'Your upcoming invoice for Claude Max'])
+    assert.equal(fraisConnu(mail4('noreply@tm.openai.com', sujet)), null, sujet);
+});
+
+test('R4-2 : « 4,79 € TTC (3,99 € HT) » → le TTC écrit après le montant', () => {
+  assert.equal(montantMail('Montant : 4,79 € TTC (3,99 € HT)'), '4,79 EUR');
+  assert.equal(montantMail('Total : 35,88 € TTC dont TVA 5,98 €'), '35,88 EUR');
+  assert.equal(montantMail('Total HT 3,99 € TTC 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('Total HT : 3,99 € - TVA : 0,80 € - Total TTC : 4,79 €'), '4,79 EUR');
+});
+
+test('R4-3 : 211/221 Juridique — « comptes clos », « AGOA », « dépôt comptes 2025 » restent reconnus', () => {
+  const J = '02 - Activités Professionnelles/21.FCI/211 - Juridique', CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
+  const ok = (soc, dos, nom, doc) => {
+    const e = etatDepuisFichiers(SOCIETES[soc], new Map([[dos, { fichiers: [{ id: 'jabcdef1', nom, lien: 'x', dossier: dos }] }]]), 2026, '2026-11-20', {});
+    return e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === doc).cases.some((c) => c.etat === 'ok');
+  };
+  assert.ok(ok('fci', J, "2026-06-20 - Décisions de l'associé unique - comptes clos le 31_12_2025 - FCI.pdf", 'appro'));
+  assert.ok(ok('fci', J, '2026-06-20 - PV AGOA 2026 - FCI.pdf', 'appro'));
+  assert.ok(ok('chelsy', CJ, '2026-06-30 - PV AGOA 2026 - Chelsy Invest.pdf', 'appro'));
+  assert.ok(ok('fci', J, '2026-07-10 - Greffe - dépôt comptes 2025 - FCI.pdf', 'greffe'));
+  assert.ok(ok('fci', J, '2026-07-10 - Accusé de réception greffe - comptes 2025 - FCI.pdf', 'greffe'));
+  // toujours écartés (R1 de la 3e relecture)
+  assert.ok(!ok('fci', J, '2026-05-02 - Statuts mis à jour - dépôt au greffe - FCI.pdf', 'greffe'));
+  assert.ok(!ok('fci', J, "2026-06-20 - Décisions de l'associé unique - nomination commissaire aux comptes - FCI.pdf", 'appro'));
+});

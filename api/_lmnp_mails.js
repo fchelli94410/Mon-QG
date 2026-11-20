@@ -264,8 +264,10 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
 const FCI_214 = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
 // 20/11 (3e relecture) : « facture(s) » mais pas « facturation » ; reçus de paiement réussis (« payment successful », « a été payée », PayPal « paiement à »)
 const VRAIE_FACTURE = /factures?\b|invoice|receipt|votre re[çc]u|re[çc]u (?:de |du |pour )?(?:votre |ton )?paiement|payment received|paiement re[çc]u|payment successful|paiement (?:r[ée]ussi|effectu[ée]|accept[ée])|a [ée]t[ée] pay[ée]e?|paiement (?:à|a)\s|payment to\s/i;
-const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|\boffre|\boffer|-\s?\d+\s?%|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid|upcoming|[àa] venir|informations? de facturation|adresse de facturation|tarif|pas pu [êe]tre pay|rejet|[ée]ch[ée]ance d[ée]pass[ée]e|travaux|perturbation|interrompu|newsletter|changes? to your|mise [àa] jour|modification|conditions|\bterms\b|politique|policy/i;
-const estFacture = (sujet) => VRAIE_FACTURE.test(sujet) && !PAS_FACTURE.test(sujet);
+const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|-\s?\d+\s?%|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid|upcoming|[àa] venir|informations? de facturation|adresse de facturation|pas pu [êe]tre pay|rejet|[ée]ch[ée]ance d[ée]pass[ée]e|travaux|perturbation|interrompu|newsletter/i;
+const INFO_FACTURE = /tarif|changes? to your|mise [àa] jour|modification|conditions|\bterms\b|politique|policy|\boffre|\boffer/i;
+const UNE_FACTURE = /^\W*(?:\[[^\]]*\]\s*)?(?:facture|invoice|receipt|re[çc]u)\b|\b(?:votre|your|la|the)\s+(?:facture|invoice|re[çc]u|receipt)\b|\b(?:facture|invoice)\s*(?:n[°o]\s*)?[A-Z_#-]*\d{3,}|re[çc]u (?:de |pour )?votre paiement|receipt for your payment|payment to\s/i;
+const estFacture = (sujet) => VRAIE_FACTURE.test(sujet) && !PAS_FACTURE.test(sujet) && (!INFO_FACTURE.test(sujet) || UNE_FACTURE.test(sujet));
 // Microsoft : seul l'abonnement Microsoft 365 Business / Entreprise de FCI (jamais Famille, Personnel, Store, Xbox, Minecraft, Rewards…)
 const MS_PERSO = /famille|family|personnel|personal|\bstore\b|xbox|minecraft|rewards|surface|game ?pass|ebay|bing|skype/i;
 const msPro = (vu) => /365|office/i.test(vu) && /\b(?:business|entreprises?|enterprise|E[35])\b/i.test(vu) && !MS_PERSO.test(vu);
@@ -276,7 +278,7 @@ export const FRAIS = [
   { de: DOMAINE('anthropic\\.com'), marchand: 'anthropic', societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true },
   { de: DOMAINE('openai\\.com'), marchand: 'openai', societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true },
   { de: DOMAINE('ovh(?:cloud)?\\.(?:com|net|fr|ca|eu)'), marchand: 'ovh', societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true },
-  { de: DOMAINE('microsoft\\.com'), marchand: 'microsoft', verifie: msPro, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
+  { de: DOMAINE('microsoft\\.com|microsoftonline\\.com'), marchand: 'microsoft', verifie: msPro, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
   { de: DOMAINE('hostinger\\.(?:com|fr)'), marchand: 'hostinger', societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true }
 ];
 const PAYPAL = /@(?:[\w-]+\.)*paypal\.[a-z]{2,3}(?:\.[a-z]{2})?(?![\w.-])/i;
@@ -286,7 +288,7 @@ export const fraisConnu = (m) => {
   const vu = `${sujet} ${m.bodyPreview || ''}`;
   const direct = FRAIS.find((f) => f.de.test(de));
   if (direct) {
-    if (!direct.pj) return direct.sujet.test(sujet) && !PAS_FACTURE.test(sujet) ? direct : null; // Navigo : le mail est le justificatif (pas les infos trafic)
+    if (!direct.pj) return direct.sujet.test(sujet) && !PAS_FACTURE.test(sujet) && (!INFO_FACTURE.test(sujet) || /navigo|justificatif|attestation|re[çc]u/i.test(sujet)) ? direct : null; // Navigo : le mail est le justificatif (pas les infos trafic)
     return estFacture(sujet) && (!direct.verifie || direct.verifie(vu)) ? direct : null;
   }
   // PayPal : un reçu de paiement ENVOYÉ à l'un des 5 fournisseurs (« … à OVH SAS »), jamais un remboursement
@@ -307,6 +309,8 @@ export function montantMail(texte) {
   const t0 = String(texte || '');
   // « Total HT 3,99 € TTC 4,79 € » : le montant payé (TTC, total TTC, montant payé) passe avant le premier montant venu
   const apres = /(?:\bTTC\b|total (?:TTC|pay[ée]|due|charged)|montant (?:pay[ée]|total)|amount (?:paid|charged))/i.exec(t0);
+  const avant = new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)\\s*TTC\\b(?!\\s*:?\\s*(?:€|eur)?\\s*\\d)`, 'i').exec(t0); // « 4,79 € TTC (3,99 € HT) »
+  if (avant) return `${avant[1].slice(0, -3).replace(/\D/g, '')},${avant[1].slice(-2)} EUR`;
   const t = apres && (MONTANT_EUR.test(t0.slice(apres.index)) || MONTANT_USD.test(t0.slice(apres.index))) ? t0.slice(apres.index) : t0;
   const net = (v) => `${v.slice(0, -3).replace(/\D/g, '')},${v.slice(-2)}`;
   const e = MONTANT_EUR.exec(t);
