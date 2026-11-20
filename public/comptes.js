@@ -11,7 +11,7 @@
     societe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>'
   };
   const OUTILS = [
-    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=2026', chiffres: null },
+    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=2026', chiffres: '/api/lmnp?vue=chiffres&an=2026' },
     { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=2026', chiffres: '/api/perso' },
     { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=2026', chiffres: '/api/chelsy' },
     { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=2026', chiffres: '/api/fci' }
@@ -43,9 +43,8 @@
     if (o.id === 'perso' && d) return { nb: eur(d.a2026.sansSalaire.impotFinal), lib: 'd’impôt prévu en 2026', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') ? ['Pinel oublié : corriger avant le 30/11', '+1 203 €'] : ['Réduction Pinel par an', '4 340 €']] };
     if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
     if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter', eur(d.a2026.deficitsReportes)]] };
-    if (o.id === 'lmnp' && e.manque && !e.manque.erreur) {
-      const t = e.manque.total || {};
-      return { nb: String(t.ok || 0), lib: 'documents 2026 reçus', lignes: [['À vérifier', String(t.a_verifier || 0)], ['À venir', String(t.a_venir || 0)]] };
+    if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
+      return { nb: eur((d.fiscal ? d.fiscal.imposable : 0) / 100), lib: 'imposable en 2026 à ce jour', lignes: [['Recettes 2026 à ce jour', eur(d.total.recettes / 100)], ['Charges 2026 à ce jour', eur(d.total.charges / 100)]] };
     }
     return null;
   }
@@ -62,12 +61,12 @@
       ? `<div class="chiffre"><span class="nb">${esc(r.nb)}</span><span class="lib">${esc(r.lib)}</span></div>
          <div class="lignes">${r.lignes.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`
       : '<div class="squelette" style="width:55%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:80%"></div>';
-    const manque = o.id === 'lmnp' ? `${o.url}` : `${o.url}?o=manque`;
+    const manque = `${o.url}?o=manque`;
     return `<article class="outil" style="--c:${o.c}">
       <div class="tete"><div class="ico">${ICO[o.ico]}</div><div><h2>${esc(o.nom)}</h2><p class="role">${esc(o.role)}</p></div></div>
       ${corps}
       <div>${pastilleManque(o)}</div>
-      <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a>${o.id === 'lmnp' ? '' : `<a href="${o.url}?o=collecte">Collecte</a>`}</div>
+      <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a><a href="${o.url}?o=collecte">Collecte</a></div>
     </article>`;
   }
   function totalManque() {
