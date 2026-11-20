@@ -61,7 +61,7 @@ assert.ok(e.total.manque > 0 && e.total.introuvable === 1);
 // Réponses acceptées
 assert.ok(decisionGestionValide('doc|banque|releve|2026-10', 'introuvable'));
 assert.ok(decisionGestionValide('fic|01FRNT2NOXPHMT7OTWSVA3MHAEOH46G35K', 'banque|frais'));
-assert.ok(!decisionGestionValide('doc|banque|releve|2026-10', 'depose'));
+assert.ok(decisionGestionValide('doc|banque|releve|2026-10', 'depose')); // 20/11 : « c'est dans A TRAITER » (mode « On en est où ? »)
 assert.ok(!decisionGestionValide('../x', 'ignore'));
 // Chaque document a un id unique dans son groupe et des mots-clés
 for (const s of Object.values(SOCIETES)) for (const g of s.groupes) {
