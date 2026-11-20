@@ -264,9 +264,9 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
 const FCI_214 = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
 // 20/11 (3e relecture) : « facture(s) » mais pas « facturation » ; reçus de paiement réussis (« payment successful », « a été payée », PayPal « paiement à »)
 const VRAIE_FACTURE = /factures?\b|invoice|receipt|votre re[çc]u|re[çc]u (?:de |du |pour )?(?:votre |ton )?paiement|payment received|paiement re[çc]u|payment (?:was )?successful|paiement (?:r[ée]ussi|effectu[ée]|accept[ée])|a [ée]t[ée] pay[ée]e?|paiement (?:à|a)\s|payment to\s/i;
-const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|(?<![\w#])-\s?\d+\s?%(?!\s*discount applied)|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid|upcoming|[àa] venir|informations? de facturation|adresse de facturation|pas pu [êe]tre pay|rejet|[ée]ch[ée]ance d[ée]pass[ée]e|travaux|perturbation|interrompu|newsletter|(?:annul|cancel)(?!.*(?:final invoice|facture finale|derni[èe]re facture))|en attente|\bpending\b|litige|dispute|en cours de traitement|(?<!pr[ée]l[èe]vement )autoris|pro.?forma|\bdevis\b|\bdue in \d|arrive [àa] [ée]ch[ée]ance|free trial|invoice preview|aper[çc]u de (?:votre |la )?facture|\d+\s?%\s?off|gr[èe]ve|concours|achetez|payez moins|[ée]conomisez|save up|introducing|nouveaut[ée]s|(?:facturation|offre|d[ée]marche)s? (?:simplifi|all[ée]g)|factures? all[ée]g[ée]e|invoice your/i;
+const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|(?<![\w#])-\s?\d+\s?%(?!\s*discount applied)|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid|upcoming|[àa] venir|informations? de facturation|adresse de facturation|pas pu [êe]tre pay|rejet|[ée]ch[ée]ance d[ée]pass[ée]e|travaux|perturbation|interrompu|newsletter|(?:annul|cancel)(?!.*(?:final invoice|facture finale|derni[èe]re facture))|en attente|\bpending\b|litige|dispute|en cours de traitement|(?<!pr[ée]l[èe]vement )autoris|pro.?forma|\bdevis\b|\bdue in\b|arrive [àa] [ée]ch[ée]ance|free trial|\bpreview\b(?! features)|aper[çc]u de (?:votre |la )?facture|\d+\s?%\s?off|gr[èe]ve|concours|achetez|payez moins|[ée]conomisez|save up|introducing|nouveaut[ée]s?|(?:facturation|offre|d[ée]marche)s? (?:simplifi|all[ée]g)|factures? all[ée]g[ée]e|invoice your|impossible|suspendu|n'a pas pu|n’a pas pu|augment|[ée]volu|gratuit|inscription|souscri|mandat|mode d'emploi|va changer|ce qui change|change de format|sondage|survey|webinar|votre avis|\barrive\b|devient|sera (?:envoy|disponible)|will (?:be charged|look)|is (?:changing|moving)|\bformat\b|explained|\btips\b|heads up|coming soon|action needed|\baddress\b|contient une erreur|prochaine facture|next invoice|estimation|estimate|simulation|aper[çc]u/i;
 const INFO_FACTURE = /tarif|changes? to your|mise [àa] jour|modification|conditions|\bterms\b|politique|policy|\boffre|\boffer/i;
-const UNE_FACTURE = /^\W*(?:\[[^\]]*\]\s*)?(?:facture|invoice|receipt|re[çc]u)\b|^\W*(?:\[[^\]]*\]\s*)?(?:[^:|–-]{0,60}[:|–-]\s*)?(?:votre|your|la|the)\s+(?:facture|invoice|re[çc]u|receipt)\b|\b(?:votre|your)\s+(?:facture|invoice)\s+(?:est|is)\s+(?:disponible|pr[êe]te|ready|available)|\b(?:modification|rectification|correction) de votre facture|\b(?:facture|invoice)\s*(?:n[°o]\s*)?[A-Z_#-]*\d{3,}|re[çc]u (?:de |pour )?votre paiement|receipt for your payment|payment to\s/i;
+const UNE_FACTURE = /^\W*(?:\[[^\]]*\]\s*)?(?:facture|invoice|receipt|re[çc]u)\b|^\W*(?:\[[^\]]*\]\s*)?(?:(?![^:|–-]*(?:offre|offer|tarif|change|modif|mise [àa] jour|terms|conditions|plan|nouveau|new|info|important|attention|sondage|survey)\b)[^:|–-]{0,60}[:|–-]\s*)?(?:votre|your|la|the)\s+(?:facture|invoice|re[çc]u|receipt)\b|\b(?:votre|your)\s+(?:facture|invoice)\s+(?:est|is)\s+(?:disponible|pr[êe]te|ready|available)|\b(?:modification|rectification|correction) de votre facture|\b(?:facture|invoice)\s*(?:n[°o]\s*)?[A-Z_#-]*\d{3,}|re[çc]u (?:de |pour )?votre paiement|receipt for your payment|payment to\s/i;
 const estFacture = (sujet) => VRAIE_FACTURE.test(sujet) && !PAS_FACTURE.test(sujet) && (!INFO_FACTURE.test(sujet) || UNE_FACTURE.test(sujet));
 // Microsoft : seul l'abonnement Microsoft 365 Business / Entreprise de FCI (jamais Famille, Personnel, Store, Xbox, Minecraft, Rewards…)
 const MS_PERSO = /famille|family|personnel|personal|\bstore\b|xbox|minecraft|rewards|surface|game ?pass|ebay|bing|skype/i;
@@ -274,7 +274,7 @@ const msPro = (vu) => /365|office/i.test(vu) && /\b(?:business|entreprises?|ente
 // de : adresse de l'expéditeur (domaine du fournisseur, pas son nom affiché) ; marchand : nom du bénéficiaire dans un reçu PayPal
 const DOMAINE = (d) => new RegExp(`@(?:[\\w-]+\\.)*(?:${d})(?![\\w.-])`, 'i'); // fin d'adresse : pas « ovh.com.phish.ru »
 export const FRAIS = [
-  { de: DOMAINE('iledefrance-mobilites\\.fr|ratp\\.fr'), sujet: /re[çc]u|justificatif|attestation|facture|rechargement|relev[ée] de consommation|pr[ée]l[èe]vement|[ée]ch[ée]ancier|^\W*votre (?:achat|forfait)\b|confirmation d(?:e (?:votre |l')?|'|’)(?:achat|paiement|commande)|achat.{0,25}(?:effectu|valid|confirm)|paiement.{0,20}(?:accept|effectu|valid|confirm)|commande.{0,25}(?:enregistr|confirm|valid)/i, societe: 'FCI', libelle: 'Navigo', dossier: FCI_214 },
+  { de: DOMAINE('iledefrance-mobilites\\.fr|ratp\\.fr'), sujet: /re[çc]u|justificatif|attestation|facture|rechargement.{0,25}(?:effectu|valid|confirm|r[ée]ussi)|^\W*votre rechargement\b|relev[ée] de consommation|avis de pr[ée]l[èe]vement|pr[ée]l[èe]vement.{0,25}(?:effectu|du \d|de \d|mensuel)|^\W*votre pr[ée]l[èe]vement (?:navigo|du|de)\b(?!.{0,30}augment)|^\W*votre (?:achat|forfait)\b.{0,40}(?:effectu|valid|confirm|enregistr|pay|r[ée]gl)|confirmation d(?:e (?:votre |l')?|'|’)(?:achat|paiement|commande)|achat.{0,25}(?:effectu|valid|confirm)|paiement.{0,20}(?:accept|effectu|valid|confirm)|commande.{0,25}(?:enregistr|confirm|valid)/i, societe: 'FCI', libelle: 'Navigo', dossier: FCI_214 },
   { de: DOMAINE('anthropic\\.com'), marchand: 'anthropic', societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true },
   { de: DOMAINE('openai\\.com'), marchand: 'openai', societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true },
   { de: DOMAINE('ovh(?:cloud)?\\.(?:com|net|fr|ca|eu)'), marchand: 'ovh', societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true },
@@ -306,28 +306,25 @@ const NOMBRE = '(\\d{1,3}(?:[ \\u00a0\\u202f.,]\\d{3})+[,.]\\d{2}|\\d{1,6}[,.]\\
 const MONTANT_EUR = new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)|(?:€|eur)\\s*${NOMBRE}`, 'i');
 const MONTANT_USD = new RegExp(`(?:US)?\\$\\s*${NOMBRE}|(?<![\\d.,])${NOMBRE}\\s*(?:usd|\\$)`, 'i');
 export function montantMail(texte) {
-  const t0 = String(texte || '');
-  // « Total HT 3,99 € TTC 4,79 € » : le montant payé passe avant le premier montant venu.
-  // 20/11 (5e relecture) : d'abord un libellé explicite (total TTC, montant payé, « = »), sinon le dernier « X € TTC », sinon « TTC » ou « Total »
+  const t0 = String(texte || '').slice(0, 5000); // le sujet et l'aperçu suffisent (et pas de texte géant à parcourir)
+  // Ordre (relectures 5 à 7 du 20/11) : 1) libellé écrit « total TTC / montant payé / montant TTC / amount paid »,
+  // puis un « = » après lui (« Total payé : 3 x 40,00 € = 120,00 € ») ; 2) le dernier « X € TTC » (pas une remise) ;
+  // 3) le dernier « = » valable (pas dans un lien, pas après HT, TVA, taxe, sous-total, remise, et pas suivi d'un montant HT) ;
+  // 4) « TTC » ou « Total » (pas « Total HT ») ; sinon le premier montant venu.
   const suivi = (i) => MONTANT_EUR.test(t0.slice(i)) || MONTANT_USD.test(t0.slice(i));
-  // 20/11 (6e relecture) : les libellés écrits d'abord ; « = » seulement s'il n'y en a pas (ni dans un lien, ni après TVA, ni suivi de HT)
-  const lib = /total (?:TTC|pay[ée]|due|charged)|montant (?:pay[ée]|total|TTC)|amount (?:paid|charged)/i.exec(t0);
-  const egal = [...t0.matchAll(new RegExp(`(?<![\\w?&/#])=\\s*(?=[€$]?\\s*\\d)(?!\\s*[€$]?\\s*${NOMBRE}\\s*(?:€|eur\\b)?\\s*HT\\b)`, 'gi'))]
-    .find((x) => !/TVA[^=]{0,15}$/i.test(t0.slice(0, x.index)));
-  const fort = lib && suivi(lib.index) ? lib : egal || null;
-  if (!(fort && suivi(fort.index))) {
-    const ttc = [...t0.matchAll(new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)\\s*TTC\\b(?!\\s*:?\\s*(?:€|eur)?\\s*\\d)`, 'gi'))] // « 4,79 € TTC (3,99 € HT) »
-      .filter((x) => !/(?:-|au lieu de)\s*$/i.test(t0.slice(0, x.index))); // pas une remise « -1,00 € TTC »
-    if (ttc.length) { const v = ttc[ttc.length - 1][1]; return `${v.slice(0, -3).replace(/\D/g, '')},${v.slice(-2)} EUR`; }
-  }
-  const apres = fort && suivi(fort.index) ? fort : /(?:\bTTC\b|\btotal\b(?!\s*HT))/i.exec(t0);
-  const t = apres && suivi(apres.index) ? t0.slice(apres.index) : t0;
   const net = (v) => `${v.slice(0, -3).replace(/\D/g, '')},${v.slice(-2)}`;
-  const e = MONTANT_EUR.exec(t);
-  if (e) return `${net(e[1] || e[2])} EUR`;
-  const u = MONTANT_USD.exec(t);
-  if (u) return `${net(u[1] || u[2])} USD`;
-  return null;
+  const lire = (t) => { const e = MONTANT_EUR.exec(t); if (e) return `${net(e[1] || e[2])} EUR`; const u = MONTANT_USD.exec(t); return u ? `${net(u[1] || u[2])} USD` : null; };
+  const egaux = (debut) => [...t0.matchAll(new RegExp(`(?<![\\w?&/#])=\\s*(?=(?:US)?[€$]?\\s*\\d)(?!\\s*(?:US)?[€$]?\\s*${NOMBRE}\\s*(?:€|eur\\b)?\\s*HT\\b)`, 'gi'))]
+    .filter((x) => x.index >= debut && !/(?:\bHT|TVA|\btax(?:e|es)?|sous-total|subtotal|remise|[ée]conomie|discount)[^=]{0,15}$/i.test(t0.slice(0, x.index)) && suivi(x.index));
+  const lib = /total (?:TTC|pay[ée]|due|charged)|montant (?:pay[ée]|total(?!\s*HT)|TTC)|amount (?:paid|charged)/i.exec(t0);
+  if (lib && suivi(lib.index)) { const e = egaux(lib.index); return lire(t0.slice(e.length ? e[e.length - 1].index : lib.index)); }
+  const ttc = [...t0.matchAll(new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)\\s*TTC\\b(?!\\s*:?\\s*(?:€|eur)?\\s*\\d)`, 'gi'))] // « 4,79 € TTC (3,99 € HT) »
+    .filter((x) => !/(?:-|au lieu de)\s*$/i.test(t0.slice(0, x.index))); // pas une remise « -1,00 € TTC » ni un ancien prix
+  if (ttc.length) return `${net(ttc[ttc.length - 1][1])} EUR`;
+  const e = egaux(0);
+  if (e.length) return lire(t0.slice(e[e.length - 1].index));
+  const apres = /\bTTC\b|\btotal\b(?!\s*HT)/i.exec(t0);
+  return lire(apres && suivi(apres.index) ? t0.slice(apres.index) : t0);
 }
 // « AAAA-MM-JJ - Navigo - justificatif d'achat - FCI.eml » ; abonnements : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf »
 export function nomFrais(m, pj, f, detail = null) {

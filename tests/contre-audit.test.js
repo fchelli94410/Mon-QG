@@ -312,3 +312,23 @@ test('R6-2 : confirmations Navigo et factures aux mots proches acceptées', () =
   ]) assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
   assert.equal(fraisConnu(mail4('newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée')), null);
 });
+
+// Relecture 7 (20/11) : pubs Navigo et avis « Offre : votre facture » écartés ; montants avec « = » et « Montant total HT ».
+test('R7-1 : pubs et avis écartés, vrais reçus gardés', () => {
+  const idf = 'ne-pas-repondre@iledefrance-mobilites.fr';
+  for (const [de, sujet] of [[idf, 'Votre forfait Navigo augmente'], [idf, 'Votre achat de billets pour le concert'], [idf, 'Rechargement impossible'],
+    [idf, 'Votre prélèvement Navigo augmente'], [idf, 'Prélèvement SEPA : mandat à signer'], ['no-reply@ovh.com', 'Offre spéciale : votre facture OVH'],
+    ['no-reply@ovh.com', 'Info : votre facture va changer'], ['no-reply@ovh.com', 'Your invoice is due in two weeks'], ['no-reply@ovh.com', 'Estimation : votre facture du mois prochain']])
+    assert.equal(fraisConnu(mail4(de, sujet, '12,00 €')), null, sujet);
+  for (const [de, sujet] of [[idf, 'Votre rechargement Navigo'], [idf, 'Confirmation de commande Navigo'], ['no-reply@ovh.com', 'OVHcloud : votre facture n°FR123456'],
+    ['billing@hostinger.com', 'Hostinger - Your invoice is ready']])
+    assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
+});
+test('R7-2 : montants', () => {
+  assert.equal(montantMail('Montant total HT 100,00 € Montant total TTC 120,00 €'), '120,00 EUR');
+  assert.equal(montantMail('HT = 3,99 €, TVA = 0,80 €, TTC = 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('Remise = 1,00 € ; Total 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('Subtotal = $20.00 Tax = $4.00 Total = $24.00'), '24,00 USD');
+  assert.equal(montantMail('Total payé en 3 fois : 3 x 40,00 € = 120,00 €'), '120,00 EUR');
+  assert.equal(montantMail('= ' + '123 '.repeat(50000)), null);
+});
