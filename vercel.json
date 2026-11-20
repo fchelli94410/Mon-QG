@@ -84,6 +84,14 @@
       "destination": "/api/home?op=commun"
     },
     {
+      "source": "/api/chelsy",
+      "destination": "/api/home?op=chelsy"
+    },
+    {
+      "source": "/chelsy",
+      "destination": "/chelsy.html"
+    },
+    {
       "source": "/perso",
       "destination": "/perso.html"
     },
