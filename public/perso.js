@@ -60,7 +60,9 @@
       <p class="sous">Source : ${esc(String(c.source || '').split('/').pop())}</p></section>`).join('');
     const flux = commun.flux.map((f) => `<li><span class="bien">${esc(f.outils.map((o) => OUTIL[o] || o).join(' · '))}</span><span>${esc(f.libelle)}<br><span class="ou">${esc(f.source)}</span>
       ${f.annees.map((a) => `<br><label class="champ-l">${a.an} : <input data-ch="flux.${esc(f.id)}.annees.${a.an}" inputmode="decimal" value="${String(a.montant).replace('.', ',')}" size="9"> €</label>${a.repartition ? ` <span class="ou">(${Object.entries(a.repartition).map(([q, v]) => `${esc(q)} ${eur(v)}`).join(', ')})</span>` : ''}`).join('')}</span></li>`).join('');
-    return `${cles}<section class="bloc"><h2>Chiffres partagés entre les outils</h2><p class="sous">Corrige un montant puis touche Entrée : tous les tableaux qui l’utilisent suivent. L’ancienne valeur est gardée.</p><ul class="afaire">${flux}</ul></section>`;
+    // 20/11 (contre-audit) : corrections illisibles (OneDrive en panne) : les chiffres affichés sont ceux de départ
+    const alerte = commun.incomplet || commun.horsLigne ? '<div class="bloc"><p class="erreur">OneDrive ne répond pas : tes corrections n’ont pas pu être lues, les chiffres ci-dessous sont ceux de départ. Réessaie dans une minute avant de corriger.</p></div>' : '';
+    return `${alerte}${cles}<section class="bloc"><h2>Chiffres partagés entre les outils</h2><p class="sous">Corrige un montant puis touche Entrée : tous les tableaux qui l’utilisent suivent. L’ancienne valeur est gardée.</p><ul class="afaire">${flux}</ul></section>`;
   }
   async function corriger(input) {
     input.disabled = true;

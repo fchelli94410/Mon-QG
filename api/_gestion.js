@@ -19,13 +19,25 @@ const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 // Mots communs aux deux sociétés
 const BILAN = /bilan|liasse|plaquette|\b20(65|33|72)\b|comptes annuels/i;
 const APPRO = /approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\bPV\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\bAGOA?\b/i;
-const GREFFE = /^(?!.*kbis).*(?:greffe|GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t)/i; // 20/11 (audit) : un Kbis du greffe n'est pas le dépôt des comptes
+// 20/11 (audit) : un Kbis du greffe n'est pas le dépôt des comptes ; 20/11 (contre-audit) : mais un certificat de dépôt des comptes
+// qui cite aussi le Kbis l'est (le dépôt domine le nom). « Greffe » seul ne suffit que si le nom ne parle pas de Kbis.
+const GREFFE = /GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe/i;
 const IS = /imp[ôo]t sur les soci[ée]t[ée]s|\b2572\b|solde (d.)?IS|acompte.{0,10}IS|\bIS\b.{0,10}(solde|acompte|20\d\d)/i;
 const CFE = /\bcfe\b|cotisation fonci[èe]re des entreprises/i;
 const FIDELIANCE = /fideliance/i;
+// 20/11 (contre-audit) : relevé du mois et relevé annuel des frais : le premier mot du nom décide
+// (« Relevé compte courant - frais bancaires inclus » = relevé du mois ; « Frais bancaires 2025 » ou « Relevé annuel des frais » = frais)
+const RELEVE_FCI = /^(?!.*relev[ée] annuel)(?:(?!frais bancaires).)*(?:compte courant|relev[ée])/i;
+const FRAIS_FCI = /relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)/i;
 const RBE = /\brbe\b|b[ée]n[ée]ficiaires? effectifs?/i;
 // 20/11 (audit) : le dossier 223 de Chelsy Invest contient aussi les bilans et comptes courants des SCI :
 // un nom qui cite une SCI ne vaut jamais pour un document propre à Chelsy Invest
+// Dans un dossier Juridique, une décision ne vaut approbation que si elle parle des comptes (pas une modification des statuts)
+const COMPTES_JURIDIQUE = /approbation|comptes|affectation/i;
+// 20/11 (contre-audit) : avis d'impôt et attestation AG2R : celui qui vient en premier dans le nom décide
+// (« Avis d'impôt 2026 - attestation AG2R jointe » = avis ; « Ag2r - … - Avis d'imposition » = PER, cas de tests/gestion.mjs)
+const AVIS_IR = /^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)/i;
+const PER_AG2R = /^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\bper\b|madelin|[ée]pargne retraite)/i;
 const sansSCI = (re) => new RegExp(`^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:${re.source})`, re.flags);
 
 // Champs d'un document (mêmes que l'outil LMNP) :
@@ -43,8 +55,8 @@ export const SOCIETES = {
       {
         id: 'banque', nom: 'Banque', gestion: 'Crédit Agricole (compte courant FCI)', dossiers: [`${FCI}/215 - Banque`],
         docs: [
-          { id: 'releve', nom: 'Relevé du compte courant', freq: 'mois', mois: TOUS, jour: 28, mots: /^(?!.*relev[ée] annuel)(?!.*frais bancaires).*(?:compte courant|relev[ée])/i, collecte: 'toi', ou: 'Crédit Agricole Pro (code SMS)' },
-          { id: 'frais', nom: 'Relevé annuel des frais bancaires', freq: 'an', apres: 2, mots: /frais.{0,30}(bancaires|instruments|tarif)|relev[ée] annuel/i, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)' }
+          { id: 'releve', nom: 'Relevé du compte courant', freq: 'mois', mois: TOUS, jour: 28, mots: RELEVE_FCI, collecte: 'toi', ou: 'Crédit Agricole Pro (code SMS)' },
+          { id: 'frais', nom: 'Relevé annuel des frais bancaires', freq: 'an', apres: 2, mots: FRAIS_FCI, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)' }
         ]
       },
       {
@@ -55,10 +67,10 @@ export const SOCIETES = {
           { id: 'free', nom: 'Box internet Free (payée par FCI depuis août 2025)', freq: 'mois', mois: TOUS, jour: 5, mots: /\bfree\b(?![ -]?mobile)/i, collecte: 'toi', ou: 'Free (espace abonné)' },
           { id: 'navigo', nom: 'Navigo', freq: 'mois', mois: TOUS, jour: 10, mots: /navigo|iledefrance|ratp/i, collecte: 'mail', ou: 'Île-de-France Mobilités' },
           // 20/11 (Franck) : abonnements dont la facture arrive par mail ; liste complétée au fil des mails reçus
-          { id: 'claude', nom: 'Abonnement Claude (Anthropic)', freq: 'mois', mois: TOUS, jour: 14, mots: /anthropic|claude\.ai|abonnement claude/i, collecte: 'mail', ou: 'reçu Anthropic par mail' },
+          { id: 'claude', nom: 'Abonnement Claude (Anthropic)', freq: 'mois', mois: TOUS, jour: 14, mots: /anthropic|claude\.ai|abonnement claude|(?<![\w-])claude (?:pro|max|team)\b|re[çc]u claude\b|(?:^|\s)-\s*claude\s*-/i, collecte: 'mail', ou: 'reçu Anthropic par mail' },
           { id: 'openai', nom: 'Abonnement ChatGPT (OpenAI)', freq: 'mois', mois: TOUS, jour: 28, mots: /openai|chatgpt/i, collecte: 'mail', ou: 'reçu OpenAI ou PayPal par mail' },
           { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'mois', mois: TOUS, jour: 5, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail' },
-          { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 3, mots: /microsoft 365|office 365|microsoft office|\bm365\b/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
+          { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 3, mots: /^(?!.*(?:\bstore\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\bm365\b|microsoft\b.*\bfci\b)/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
           { id: 'hostinger', nom: 'Hébergement Hostinger (site et mail FCI)', freq: 'an', limite: 5, mots: /hostinger/i, collecte: 'mail', ou: 'facture Hostinger ou PayPal par mail' },
           { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
         ]
@@ -69,8 +81,10 @@ export const SOCIETES = {
         docs: [
           { id: 'bilan', nom: 'Bilan et liasse de l’exercice précédent', freq: 'an-1', limite: 5, mots: BILAN, collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
           { id: 'fec', nom: 'Fichier des écritures comptables (FEC)', freq: 'an-1', limite: 6, mots: /\bfec\b|[ée]critures comptables/i, collecte: 'comptable', ou: 'Fideliance' },
-          { id: 'appro', nom: 'Décisions de l’associé unique (approbation des comptes)', freq: 'an', limite: 6, mots: APPRO, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
-          { id: 'greffe', nom: 'Dépôt des comptes au greffe', freq: 'an', limite: 7, mots: GREFFE, collecte: 'comptable', ou: 'Fideliance (dans le mois après l’approbation)' },
+          // 20/11 (contre-audit) : décisions d'approbation et dépôt au greffe souvent rangés dans 211 Juridique : lus là aussi,
+          // par le document seulement (doc.dossiers), pour ne pas mettre les Kbis et statuts « à classer » dans ce groupe
+          { id: 'appro', nom: 'Décisions de l’associé unique (approbation des comptes)', freq: 'an', limite: 6, mots: APPRO, dossiers: [`${FCI}/211 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
+          { id: 'greffe', nom: 'Dépôt des comptes au greffe', freq: 'an', limite: 7, mots: GREFFE, dossiers: [`${FCI}/211 - Juridique`], collecte: 'comptable', ou: 'Fideliance (dans le mois après l’approbation)' },
           { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', limite: 5, mots: IS, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: CFE, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' }
         ]
@@ -89,7 +103,8 @@ export const SOCIETES = {
   chelsy: {
     id: 'chelsy', nom: 'Chelsy Invest', titre: 'Gestion Chelsy Invest', couleur: '#7C2D12', domaine: 'Immobilier',
     resume: 'Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)',
-    attendu: /chelsy|\bCI\b(?= )|les ?3 ?m\b|freeriders|trident/i,
+    // 20/11 (contre-audit) : « CI » en majuscules, en début de texte ou après une espace (pas « celle-ci »)
+    attendu: { test: (t) => /chelsy|les ?3 ?m\b|freeriders|trident/i.test(t) || /(?:^|\s)CI(?=[\s:,.;)]|$)/.test(t) },
     decisions: (an) => `${CI}/223 - Bilans et impôts/Gestion Chelsy Invest ${an} - décisions.json`,
     groupes: [
       {
@@ -122,8 +137,8 @@ export const SOCIETES = {
         dossiers: [`${CI}/223 - Bilans et impôts`],
         docs: [
           { id: 'bilan', nom: 'Bilan et liasse de l’exercice précédent', freq: 'an-1', limite: 5, mots: sansSCI(/bilan|liasse|plaquette|\b20(65|33)\b|comptes annuels/i), collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
-          { id: 'appro', nom: 'PV d’assemblée générale (approbation des comptes)', freq: 'an', limite: 6, mots: sansSCI(APPRO), collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
-          { id: 'affectation', nom: 'Décision d’affectation du résultat', freq: 'an', limite: 6, mots: sansSCI(/affectation du r[ée]sultat/i), collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'appro', nom: 'PV d’assemblée générale (approbation des comptes)', freq: 'an', limite: 6, mots: sansSCI(APPRO), dossiers: [`${CI}/221 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
+          { id: 'affectation', nom: 'Décision d’affectation du résultat', freq: 'an', limite: 6, mots: sansSCI(/affectation du r[ée]sultat/i), dossiers: [`${CI}/221 - Juridique`], collecte: 'comptable', ou: 'Fideliance' },
           { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', limite: 5, mots: sansSCI(IS), collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: sansSCI(CFE), collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
           { id: 'fideliance', nom: 'Factures d’honoraires Fideliance (bilan et AG)', freq: 'an', limite: 6, mots: sansSCI(FIDELIANCE), dossiers: [`${CI}/224 - Factures et frais`], collecte: 'mail', ou: 'Fideliance' },
@@ -156,7 +171,7 @@ export const SOCIETES = {
         docs: [
           { id: 'avance', nom: 'Avance de janvier (réductions et crédits d’impôt)', freq: 'an', limite: 2, mots: /avance de r[ée]ductions|avance.{0,20}cr[ée]dits? d.imp[ôo]t/i, collecte: 'toi', ou: 'impots.gouv (messagerie)' },
           { id: 'decla', nom: 'Déclaration de revenus (copie et accusé de réception)', freq: 'an', limite: 6, mots: /d[ée]claration.{0,20}revenus|\b2042\b|accus[ée] de r[ée]ception.{0,40}(d[ée]claration|imp[ôo]t|revenus)|(d[ée]claration|imp[ôo]t|revenus).{0,40}accus[ée] de r[ée]ception/i, collecte: 'toi', ou: 'impots.gouv (Mes documents)' },
-          { id: 'avis', nom: 'Avis d’impôt sur le revenu', freq: 'an', limite: 9, mots: /^(?!.*ag2r).*(?:avis.{0,25}imp[ôo]t|avis d.imposition)/i, collecte: 'toi', ou: 'impots.gouv (Mes documents, fin juillet)' }
+          { id: 'avis', nom: 'Avis d’impôt sur le revenu', freq: 'an', limite: 9, mots: AVIS_IR, collecte: 'toi', ou: 'impots.gouv (Mes documents, fin juillet)' }
         ]
       },
       {
@@ -166,7 +181,7 @@ export const SOCIETES = {
         docs: [
           { id: 'ifu', nom: 'IFU des banques et de la bourse', freq: 'an', apres: 3, mots: /\bifu\b|imprim[ée] fiscal unique|revenus mobiliers/i, collecte: 'toi', ou: 'chaque banque (février-mars)' },
           { id: 'cessions', nom: 'Relevé annuel des cessions (plus-values bourse)', freq: 'an', apres: 3, mots: /cessions?.{0,20}valeurs|plus.values|instruments financiers/i, collecte: 'toi', ou: 'banque ou courtier' },
-          { id: 'per', nom: 'Attestation fiscale PER / retraite AG2R', freq: 'an', apres: 3, mots: /ag2r|\bper\b|madelin|[ée]pargne retraite/i, collecte: 'toi', ou: 'AG2R La Mondiale (espace client)' },
+          { id: 'per', nom: 'Attestation fiscale PER / retraite AG2R', freq: 'an', apres: 3, mots: PER_AG2R, collecte: 'toi', ou: 'AG2R La Mondiale (espace client)' },
           { id: 'pinel', nom: 'Justificatifs Pinel (loyers et charges du bien)', freq: 'an', apres: 3, mots: /pinel/i, collecte: 'toi', ou: 'gestionnaire du bien Pinel' },
           { id: 'francetravail', nom: 'Attestation fiscale France Travail', freq: 'an', apres: 3, mots: /france ?travail|p[ôo]le emploi/i, collecte: 'toi', ou: 'francetravail.fr (Mes attestations)' },
           { id: 'interetslcl', nom: 'Attestation des intérêts du prêt LCL (Montévrain)', freq: 'an', apres: 3, mots: /int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier|emprunt)|RELEVEANNUELDINTERETS/i, collecte: 'toi', ou: 'LCL (espace client, documents, février)' },
@@ -194,7 +209,10 @@ const dateModifIso = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { a
 export function anneeRevenus(f, apres) {
   const r = /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)\b/i.exec(f.nom || '');
   if (r) return +r[1];
-  const d = dateDuNom(f.nom) || (f.pour ? dateModifIso(f.modifie) : null);
+  const d0 = dateDuNom(f.nom);
+  // 20/11 (contre-audit) : sans date dans le nom, rangé dans « Revenus AAAA » → revenus AAAA
+  if (!d0) { const dos = /\bRevenus (20\d\d)\b/.exec(String(f.dossier || '')); if (dos) return +dos[1]; }
+  const d = d0 || (f.pour ? dateModifIso(f.modifie) : null);
   if (!d) return null;
   if (d.mois && `${d.an}-${p2(d.mois)}-${p2(d.jour || 1)}` <= finMois(d.an, apres)) return d.an - 1;
   return d.an;
@@ -248,7 +266,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}) {
     const docs = gr.docs.map((doc) => {
       let fs = fichiers;
       // dossiers propres au document (ex. factures Fideliance de Chelsy Invest dans 224)
-      if (doc.dossiers) fs = unique([...fs, ...de(doc.dossiers.map((d) => (typeof d === 'function' ? d(an) : d))).map(classe)]);
+      // dossiersMots : filtre des fichiers venus de ces dossiers seulement (ex. dans 211 Juridique, seules les décisions sur les comptes)
+      if (doc.dossiers) fs = unique([...fs, ...de(doc.dossiers.map((d) => (typeof d === 'function' ? d(an) : d))).filter((f) => !doc.dossiersMots || f.pour || doc.dossiersMots.test(f.nom)).map(classe)]);
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj);

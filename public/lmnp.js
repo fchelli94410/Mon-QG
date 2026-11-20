@@ -67,7 +67,7 @@
     const a = document.getElementById('actu');
     if (a) a.onclick = () => (avecChiffres(onglet) ? chargerChiffres(true) : onglet === 'impot' ? chargerImpot(true) : onglet === 'collecte' ? (charger(true), chargerCollecte()) : charger(true));
     const jg = document.getElementById('jeu-go');
-    if (jg && window.LMNPJeu) jg.onclick = () => window.LMNPJeu.ouvrir({ donnees, an, recharger: () => charger(true) });
+    if (jg && window.LMNPJeu) jg.onclick = () => window.LMNPJeu.ouvrir({ donnees, an, pref: 'lmnp|', recharger: () => charger(true) }); // 20/11 : mêmes clés « plus tard » que /comptes
     const fb = document.getElementById('filtre-bien');
     if (fb) fb.onchange = () => { filtreBien = fb.value; rendu(); };
     const t = document.getElementById('tmi');

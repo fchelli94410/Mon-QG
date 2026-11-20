@@ -15,7 +15,7 @@ test('les 5 fournisseurs (et leurs reçus PayPal) sont reconnus, rangés dans FR
     [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2345-6789', { bodyPreview: 'Amount paid €21.60' }), 'claude', '2026-11-14 - Anthropic (abonnement Claude) - 21,60 EUR - FCI.pdf'],
     [mail('noreply@tm.openai.com', 'OpenAI', 'Your ChatGPT receipt', { bodyPreview: 'Total $20.00' }), 'openai', '2026-11-14 - OpenAI (ChatGPT) - 20,00 USD - FCI.pdf'],
     [mail('noreply@ovh.com', 'OVHcloud', 'Votre facture FR12345 - 4,79 €'), 'ovh', '2026-11-14 - OVH - 4,79 EUR - FCI.pdf'],
-    [mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Personnel'), 'microsoft', '2026-11-14 - Microsoft 365 - FCI.pdf'],
+    [mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Business Standard'), 'microsoft', '2026-11-14 - Microsoft 365 - FCI.pdf'],
     [mail('billing@hostinger.com', 'Hostinger', 'Invoice H_123456 paid'), 'hostinger', '2026-11-14 - Hostinger - FCI.pdf'],
     [mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Hostinger International', { bodyPreview: 'Vous avez envoyé un paiement de 35,88 € EUR à Hostinger' }), 'hostinger', '2026-11-14 - Hostinger - 35,88 EUR - FCI.pdf']
   ];
@@ -33,6 +33,8 @@ test('les 5 fournisseurs (et leurs reçus PayPal) sont reconnus, rangés dans FR
 });
 
 test('les autres mails de ces expéditeurs ne sont pas pris pour des factures', () => {
+  // 20/11 (contre-audit) : Microsoft 365 Personnel / Famille = abonnement perso, pas une facture de FCI
+  assert.equal(fraisConnu(mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Personnel')), null);
   assert.equal(fraisConnu(mail('account-security-noreply@accountprotection.microsoft.com', 'Microsoft', 'Activité de connexion inhabituelle')), null);
   assert.equal(fraisConnu(mail('microsoft-noreply@microsoft.com', 'Microsoft Store', 'Votre commande Microsoft Store - Surface Pro')), null);
   assert.equal(fraisConnu(mail('news@ovh.com', 'OVHcloud', 'Découvrez nos nouveautés')), null);

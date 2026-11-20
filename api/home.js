@@ -259,6 +259,12 @@ const hourParis = (iso) => (iso && iso.length > 10
   ? new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
   : '');
 
+// 20/11 (contre-audit) : erreur d'une route OneDrive → réponse. Une lecture en échec avant écriture (e.lecture : rien n'a été
+// écrit, pour ne rien effacer) donne un 503 avec son message, comme les routes gestion et lmnp-decision ; sinon 500 et le message par défaut.
+export function reponseErreur(e, defaut) {
+  return e && e.lecture ? { status: 503, corps: { error: 'serveur', message: e.message } } : { status: 500, corps: { error: 'serveur', message: defaut } };
+}
+
 export default async function handler(req, res) {
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
@@ -331,7 +337,7 @@ export default async function handler(req, res) {
         return send(res, 200, await modifierReglages(at, an, b.action, b));
       }
       return send(res, 200, await etatCollecte(at, an));
-    } catch (e) { console.warn('collecte', e.message); return send(res, 500, { error: 'serveur', message: 'OneDrive ou GitHub ne répond pas, réessaie.' }); }
+    } catch (e) { console.warn('collecte', e.message); const r = reponseErreur(e, 'OneDrive ou GitHub ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Bilan d'un robot à la fin de son passage (robots GitHub de Franck seulement)
   if (op === 'lmnp-robot-bilan') {
@@ -341,7 +347,7 @@ export default async function handler(req, res) {
       if (!at) return send(res, 503, { error: 'onedrive' });
       const b = (req.body && typeof req.body === 'object') ? req.body : {};
       return send(res, 200, await enregistrerBilanRobot(at, Number(b.an) || new Date().getFullYear(), b.site, b));
-    } catch (e) { console.warn('bilan robot', e.message); return send(res, 500, { error: 'serveur' }); }
+    } catch (e) { console.warn('bilan robot', e.message); const r = reponseErreur(e, 'Enregistrement impossible.'); return send(res, r.status, r.corps); }
   }
   // Arbitrage d'un paiement sans justificatif (outil LMNP, mot de passe Mon QG)
   if (op === 'lmnp-decision') {
@@ -394,9 +400,10 @@ export default async function handler(req, res) {
         const r = await modifierCommun(at, b.chemin, b.valeur, b.note);
         return send(res, r.erreur ? 400 : 200, r);
       }
-      const { base, modifs } = await lireCommun(at);
-      return send(res, 200, { ...vueCommun(base), modifs });
-    } catch (e) { console.warn('commun', e.message); return send(res, 500, { error: 'serveur', message: 'OneDrive ne répond pas, réessaie.' }); }
+      // lecture en échec : base par défaut affichée, signalée « incomplet » (les corrections de Franck n'ont pas pu être lues)
+      const { base, modifs, incomplet } = await lireCommun(at);
+      return send(res, 200, { ...vueCommun(base), modifs, ...(incomplet ? { incomplet: true } : {}) });
+    } catch (e) { console.warn('commun', e.message); const r = reponseErreur(e, 'OneDrive ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'gestion' || op === 'gestion-decision') {

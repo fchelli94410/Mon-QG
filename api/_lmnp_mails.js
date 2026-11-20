@@ -258,39 +258,57 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).
 // 20/11 (audit) : + abonnements de FCI dont la facture arrive par mail (Anthropic, OpenAI, OVH, Microsoft, Hostinger),
-// envoyés par le fournisseur ou par PayPal (reçu qui cite le fournisseur). Seuls les mails de facture ou de reçu sont pris.
+// envoyés par le fournisseur ou par PayPal (reçu de paiement à l'un de ces fournisseurs).
+// 20/11 (contre-audit) : le tri reçoit TOUTE la boîte (même sans pièce jointe) : seuls les vrais factures et reçus de paiement
+// réussis sont pris. Relances, échecs de paiement, alertes, promos, remboursements, commandes sans facture : jamais.
 const FCI_214 = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
-const SUJET_FACTURE = /re[çc]u|facture|invoice|receipt|paiement|payment|commande|order|renouvel|abonnement|subscription|billing|factura/i;
+const VRAIE_FACTURE = /factur|invoice|receipt|votre re[çc]u|re[çc]u (?:de |du |pour )?(?:votre |ton )?paiement|payment received|paiement re[çc]u/i;
+const PAS_FACTURE = /[ée]chec|[ée]chou|failed|\bfail|declined|refus|action requise|action required|expir|renew now|relance|rappel|reminder|alerte|\balert|threshold|seuil|black friday|cyber monday|promo|\boffre|\boffer|-\s?\d+\s?%|\d+\s?% de r[ée]duction|rembours|refund|vous avez re[çc]u|you(?:'ve| have) received|bon de commande|probl[èe]me de paiement|impay|overdue|past due|en attente de paiement|unpaid/i;
+const estFacture = (sujet) => VRAIE_FACTURE.test(sujet) && !PAS_FACTURE.test(sujet);
+// Microsoft : seul l'abonnement Microsoft 365 Business / Entreprise de FCI (jamais Famille, Personnel, Store, Xbox, Minecraft, Rewards…)
+const MS_PERSO = /famille|family|personnel|personal|\bstore\b|xbox|minecraft|rewards|surface|game ?pass|ebay|bing|skype/i;
+const msPro = (vu) => /365|office/i.test(vu) && /\b(?:business|entreprises?|enterprise|E[35])\b/i.test(vu) && !MS_PERSO.test(vu);
+// de : adresse de l'expéditeur (domaine du fournisseur, pas son nom affiché) ; marchand : nom du bénéficiaire dans un reçu PayPal
+const DOMAINE = (d) => new RegExp(`@(?:[\\w-]+\\.)*(?:${d})\\b`, 'i');
 export const FRAIS = [
   { de: /iledefrance-mobilites\.fr|@ratp\.fr/i, societe: 'FCI', libelle: 'Navigo', dossier: FCI_214 },
-  { de: /anthropic/i, cite: /anthropic|claude\.ai|\bclaude (pro|max)\b/i, societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
-  { de: /openai/i, cite: /openai|chatgpt/i, societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
-  { de: /@ovh\.|ovhcloud|\bovh\b/i, cite: /\bovh(cloud)?\b/i, societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
-  { de: /@microsoft\.com|microsoft/i, cite: /microsoft 365|office 365|microsoft office/i, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true, sujet: /^(?!.*(store|xbox|surface)).*(?:facture|invoice|receipt|re[çc]u|commande|order|abonnement|subscription|renouvel|billing)/i },
-  { de: /hostinger/i, cite: /hostinger/i, societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE }
+  { de: DOMAINE('anthropic\\.com'), marchand: 'anthropic', societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true },
+  { de: DOMAINE('openai\\.com'), marchand: 'openai', societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true },
+  { de: DOMAINE('ovh(?:cloud)?\\.(?:com|net|fr|ca|eu)'), marchand: 'ovh', societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true },
+  { de: DOMAINE('microsoft\\.com'), marchand: 'microsoft', verifie: msPro, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
+  { de: DOMAINE('hostinger\\.(?:com|fr)'), marchand: 'hostinger', societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true }
 ];
-const PAYPAL = /paypal/i;
+const PAYPAL = /@(?:[\w-]+\.)*paypal\.[a-z.]+\b/i;
 export const fraisConnu = (m) => {
   const de = adresse(m);
   const sujet = String(m.subject || '');
-  const direct = FRAIS.find((f) => f.de.test(de));
-  if (direct) return !direct.sujet || direct.sujet.test(sujet) ? direct : null;
-  if (!PAYPAL.test(de) || !SUJET_FACTURE.test(sujet)) return null;
   const vu = `${sujet} ${m.bodyPreview || ''}`;
-  return FRAIS.find((f) => f.cite && f.cite.test(vu)) || null;
+  const direct = FRAIS.find((f) => f.de.test(de));
+  if (direct) {
+    if (!direct.pj) return direct; // Navigo : le mail est le justificatif
+    return estFacture(sujet) && (!direct.verifie || direct.verifie(vu)) ? direct : null;
+  }
+  // PayPal : un reçu de paiement ENVOYÉ à l'un des 5 fournisseurs (« … à OVH SAS »), jamais un remboursement
+  if (!PAYPAL.test(de) || !estFacture(sujet) || /rembours|refund/i.test(vu)) return null;
+  return FRAIS.find((f) => f.marchand && new RegExp(`(?:^|\\s)(?:à|a|to)\\s+(?:la soci[ée]t[ée]\\s+)?${f.marchand}\\b`, 'i').test(vu) && (!f.verifie || f.verifie(vu))) || null;
 };
 export function dossierFrais(m, f) {
   const j = jourParis(m.receivedDateTime);
   return `${f.dossier}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}`;
 }
 // Montant lu dans le sujet ou l'aperçu du mail : « 21,60 EUR », « 20,00 USD » ; null si rien de sûr
+// 20/11 (contre-audit) : séparateur de milliers espace, point ou virgule (« 1 234,56 », « 1.234,56 », « 1,234.56 ») :
+// les 2 derniers chiffres sont les centimes, tout séparateur avant eux est un séparateur de milliers.
+const NOMBRE = '(\\d{1,3}(?:[ \\u00a0\\u202f.,]\\d{3})+[,.]\\d{2}|\\d{1,6}[,.]\\d{2})(?!\\d)';
+const MONTANT_EUR = new RegExp(`(?<![\\d.,])${NOMBRE}\\s*(?:€|eur\\b)|(?:€|eur)\\s*${NOMBRE}`, 'i');
+const MONTANT_USD = new RegExp(`(?:US)?\\$\\s*${NOMBRE}|(?<![\\d.,])${NOMBRE}\\s*(?:usd|\\$)`, 'i');
 export function montantMail(texte) {
   const t = String(texte || '');
-  const e = /(\d{1,5}(?:[ \u00a0.]\d{3})*[,.]\d{2})\s*(€|eur\b)|(€|eur)\s*(\d{1,5}(?:[ \u00a0.]\d{3})*[,.]\d{2})/i.exec(t);
-  const u = /(?:US)?\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})|(\d{1,5}(?:,\d{3})*\.\d{2})\s*(usd|\$)/i.exec(t);
-  const net = (x, dec) => { const s = String(x).replace(/[ \u00a0]/g, ''); const i = s.lastIndexOf(dec); return s.slice(0, i).replace(/[.,]/g, '') + ',' + s.slice(i + 1); };
-  if (e) { const v = e[1] || e[4]; return `${net(v, /,\d{2}$/.test(v) ? ',' : '.')} EUR`; }
-  if (u) return `${net(u[1] || u[2], '.')} USD`;
+  const net = (v) => `${v.slice(0, -3).replace(/\D/g, '')},${v.slice(-2)}`;
+  const e = MONTANT_EUR.exec(t);
+  if (e) return `${net(e[1] || e[2])} EUR`;
+  const u = MONTANT_USD.exec(t);
+  if (u) return `${net(u[1] || u[2])} USD`;
   return null;
 }
 // « AAAA-MM-JJ - Navigo - justificatif d'achat - FCI.eml » ; abonnements : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf »

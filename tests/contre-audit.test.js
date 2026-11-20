@@ -1,0 +1,186 @@
+// Contre-audit du 20/11 : défauts prouvés par le contre-audit, un test par point (écrit avant la correction).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fraisConnu, montantMail } from '../api/_lmnp_mails.js';
+import { SOCIETES, casesGestion, etatDepuisFichiers, anneeRevenus } from '../api/_gestion.js';
+import { BIENS, cases, dateDuNom } from '../api/_lmnp.js';
+
+const AUJ = '2026-11-20';
+const docG = (s, gr, id) => SOCIETES[s].groupes.find((g) => g.id === gr).docs.find((d) => d.id === id);
+let n = 0; const f = (nom, extra = {}) => [{ id: 'ca' + (n++) + 'abcd', nom, lien: 'x', dossier: '', ...extra }];
+
+// ---------- I1 : seules de vraies factures ou reçus de paiement réussis sont rangés chez FCI ----------
+const mail = (address, name, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name } }, receivedDateTime: '2026-11-14T09:00:00Z', hasAttachments: false, bodyPreview });
+test('I1 : relances, échecs, alertes, promos, remboursements et achats perso Microsoft ne sont pas des factures FCI', () => {
+  const refuses = [
+    mail('support@ovh.com', 'OVHcloud', 'Renouvellement de vos services : action requise'),
+    mail('support@ovh.com', 'OVHcloud', 'Échec du paiement de votre commande'),
+    mail('support@ovh.com', 'OVHcloud', 'Votre bon de commande 123456'),
+    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your payment failed'),
+    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Billing alert: usage threshold reached'),
+    mail('marketing@hostinger.com', 'Hostinger', 'Black Friday : -80 % sur votre abonnement'),
+    mail('billing@hostinger.com', 'Hostinger', 'Your subscription expires in 7 days - renew now'),
+    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre reçu Microsoft : Minecraft Java Edition'),
+    mail('microsoftrewards@email.microsoftrewards.com', 'Microsoft Rewards', 'Votre commande Microsoft Rewards'),
+    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Action requise : problème de paiement pour votre abonnement'),
+    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre abonnement Microsoft 365 Famille a été renouvelé'),
+    mail('service@paypal.fr', 'PayPal', 'Vous avez reçu un remboursement de OVH', 'remboursement 4,79 € de OVH SAS'),
+    // cas du contre-audit (mails.mjs)
+    mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Personnel'),
+    mail('no-reply@mail.anthropic.com', 'Anthropic', 'Your Claude Max subscription will renew soon'),
+    mail('noreply@tm.openai.com', 'OpenAI', 'Your OpenAI order confirmation'),
+    mail('jean.dupont@gmail.com', 'Jean (ex-anthropic)', 'Re: facture'),
+    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à eBay', 'Vous avez payé 15,00 € EUR à vendeur123 pour Microsoft Office 2021 clé'),
+    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Claude Pro Plomberie'),
+    mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement', 'Vous avez envoyé 50,00 € à Claude Maxwell')
+  ];
+  for (const m of refuses) assert.equal(fraisConnu(m), null, m.subject);
+});
+test('I1 : les vraies factures et reçus restent reconnus ; Navigo inchangé', () => {
+  const ok = [
+    [mail('invoice+statements@mail.anthropic.com', 'Anthropic, PBC', 'Your receipt from Anthropic, PBC #2557-1219-8367'), 'Anthropic (abonnement Claude)'],
+    [mail('noreply@ovh.com', 'OVHcloud', 'Votre facture OVHcloud FR123456'), 'OVH'],
+    [mail('billing@hostinger.com', 'Hostinger', 'Invoice for your Hostinger order'), 'Hostinger'],
+    [mail('microsoft-noreply@microsoft.com', 'Microsoft', 'Votre facture Microsoft 365 Business Standard'), 'Microsoft 365'],
+    [mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à OVH SAS'), 'OVH'],
+    [mail('service@paypal.fr', 'PayPal', 'Reçu de votre paiement à Hostinger International', 'Vous avez envoyé un paiement de 35,88 € EUR à Hostinger'), 'Hostinger'],
+    [mail('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre reçu Navigo'), 'Navigo'],
+    [mail('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre attestation'), 'Navigo']
+  ];
+  for (const [m, lib] of ok) assert.equal((fraisConnu(m) || {}).libelle, lib, m.subject);
+});
+
+// ---------- I2 : base commune — une lecture OneDrive en échec n'efface jamais les corrections de Franck ----------
+test('I2 : GET 503 → aucun PUT, erreur « lecture » ; 404 → départ à vide autorisé', async () => {
+  const { modifierCommun } = await import('../api/_commun.js');
+  const avant = globalThis.fetch;
+  let puts = 0;
+  globalThis.fetch = async (u, o = {}) => (o.method === 'PUT' ? (puts++, { ok: true, status: 200 }) : { ok: false, status: 503 });
+  let err = null;
+  try { await modifierCommun('t', 'flux.per_ag2r.annees.2026', '3700'); } catch (e) { err = e; } finally { globalThis.fetch = avant; }
+  assert.equal(puts, 0, 'aucun PUT');
+  assert.ok(err && err.lecture, 'erreur de lecture signalée');
+  // fichier absent : la première correction peut être écrite
+  globalThis.fetch = async (u, o = {}) => (o.method === 'PUT' ? (puts++, { ok: true, status: 200 }) : { ok: false, status: 404 });
+  try { assert.equal((await modifierCommun('t', 'flux.per_ag2r.annees.2026', '3700')).ok, true); } finally { globalThis.fetch = avant; }
+  assert.equal(puts, 1);
+});
+test('I2 : lecture simple en échec → base par défaut, signalée incomplète', async () => {
+  const { lireCommun, BASE } = await import('../api/_commun.js');
+  const avant = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 503 });
+  let r;
+  try { r = await lireCommun('t'); } finally { globalThis.fetch = avant; }
+  assert.equal(r.incomplet, true);
+  assert.deepEqual(r.base, JSON.parse(JSON.stringify(BASE)));
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ 'flux.per_ag2r.annees.2026': { valeur: 3700 } }) });
+  try { r = await lireCommun('t'); } finally { globalThis.fetch = avant; }
+  assert.ok(!r.incomplet);
+  assert.equal(r.base.flux.per_ag2r.annees[2026], 3700);
+});
+test('I2 / m8 : une erreur de lecture devient un 503 avec son message (routes commun, lmnp-collecte, lmnp-robot-bilan)', async () => {
+  const { reponseErreur } = await import('../api/home.js');
+  const e = Object.assign(new Error('Impossible de relire « Données communes.json »'), { lecture: true });
+  assert.deepEqual(reponseErreur(e, 'défaut'), { status: 503, corps: { error: 'serveur', message: e.message } });
+  assert.deepEqual(reponseErreur(new Error('x'), 'défaut'), { status: 500, corps: { error: 'serveur', message: 'défaut' } });
+});
+
+// ---------- m1 : décisions d'approbation rangées dans 211 / 221 Juridique ----------
+test('m1 : approbation FCI rangée dans 211 Juridique → appro ok, sans polluer « À classer »', () => {
+  const J = '02 - Activités Professionnelles/21.FCI/211 - Juridique';
+  const fj = [{ id: 'j1abcd', nom: "2026-06-20 - Décisions de l'associé unique - approbation des comptes 2025 - FCI.pdf", lien: 'x', dossier: J },
+    { id: 'j2abcd', nom: '2026-07-10 - Greffe - certificat de dépôt des comptes - FCI.pdf', lien: 'x', dossier: J },
+    { id: 'j3abcd', nom: '2026-01-15 - Extrait Kbis - FCI.pdf', lien: 'x', dossier: J }];
+  const e = etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: fj }]]), 2026, AUJ, {});
+  const comptes = e.groupes.find((g) => g.id === 'comptes');
+  assert.equal(comptes.docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
+  assert.equal(comptes.docs.find((d) => d.id === 'greffe').cases[0].etat, 'ok');
+  assert.deepEqual(comptes.aClasser, []);
+  assert.deepEqual(e.groupes.find((g) => g.id === 'juridique').aClasser, []);
+});
+test('m1 : PV d’AG de Chelsy Invest rangé dans 221 Juridique → appro ok', () => {
+  const CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
+  const cj = [{ id: 'j4abcd', nom: '2026-06-25 - PV AGO approbation des comptes 2025 - Chelsy Invest.pdf', lien: 'x', dossier: CJ }];
+  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[CJ, { fichiers: cj }]]), 2026, AUJ, {});
+  assert.equal(e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
+});
+
+// ---------- m2 : an-1, réception de janvier à juillet ; nom daté au 31/12 = exercice clos ----------
+test('m2 : tableau d’amortissement de prêt reçu en septembre 2026 → exercice 2025 manquant', () => {
+  const amort = BIENS.find((b) => b.id === 'fiscal').docs.find((x) => x.id === 'amort');
+  assert.equal(cases(amort, f("2026-09-12 - Tableau d'amortissement du prêt BRED - Saint-Maurice.pdf"), 2026, AUJ)[0].etat, 'manque');
+  assert.equal(cases(amort, f('2026-05-12 - Tableau des amortissements LMNP 2025.pdf'), 2026, AUJ)[0].etat, 'ok');
+  // reçu après juillet : seulement si le nom cite l'exercice (liasse en retard, test existant d'audit-docs)
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI - Fideliance (liasse 2025).pdf'), 2026, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI.pdf'), 2026, AUJ)[0].etat, 'manque');
+});
+test('m2 : « 2025-12-31 - Bilan FCI 2025 » compte pour l’exercice 2025', () => {
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2025-12-31 - Bilan FCI 2025.pdf'), 2026, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-11-02 - Situation intermédiaire bilan 2026.pdf'), 2026, AUJ)[0].etat, 'manque');
+});
+
+// ---------- m3 : mots ----------
+test('m3 : « Reçu Claude Pro » et « Facture Microsoft - FCI » reconnus ; Jean-Claude et Store toujours exclus', () => {
+  const m = (s, g, d) => docG(s, g, d).mots;
+  assert.ok(m('fci', 'frais', 'claude').test('2026-10-14 - Reçu Claude Pro - FCI.pdf'));
+  assert.equal(casesGestion(docG('fci', 'frais', 'claude'), f('2026-10-14 - Reçu Claude Pro - FCI.pdf'), 2026, AUJ)[9].etat, 'ok');
+  assert.ok(m('fci', 'frais', 'microsoft').test('2026-02-10 - Facture Microsoft - FCI.pdf'));
+  assert.ok(!m('fci', 'frais', 'claude').test('2026-05-12 - Facture plomberie Jean-Claude Dupont - FCI.pdf'));
+  assert.ok(!m('fci', 'frais', 'microsoft').test('2026-03-02 - Microsoft Store - Surface Pro - FCI.pdf'));
+});
+test('m3 : le document qui domine le nom gagne (avis qui cite AG2R, dépôt qui cite Kbis, relevé qui cite les frais)', () => {
+  const m = (s, g, d) => docG(s, g, d).mots;
+  assert.ok(m('perso', 'declaration', 'avis').test("2026-08-01 - Avis d'impôt 2026 - attestation AG2R jointe.pdf"));
+  assert.ok(m('fci', 'comptes', 'greffe').test('2026-07-10 - Greffe - certificat de dépôt des comptes et Kbis à jour - FCI.pdf'));
+  assert.ok(m('fci', 'banque', 'releve').test('2026-02-28 - Relevé compte courant - frais bancaires inclus - FCI.pdf'));
+  assert.ok(!m('fci', 'banque', 'frais').test('2026-02-28 - Relevé compte courant - frais bancaires inclus - FCI.pdf'));
+  // cas existants préservés
+  assert.ok(!m('perso', 'declaration', 'avis').test("2025 - Ag2r - 144 Rue Du Marechal Leclerc - Avis d'imposition - Perso.pdf"));
+  assert.ok(m('perso', 'justificatifs', 'per').test("2025 - Ag2r - 144 Rue Du Marechal Leclerc - Avis d'imposition - Perso.pdf"));
+  assert.ok(!m('fci', 'comptes', 'greffe').test('2026-03-01 - Extrait Kbis - Greffe - FCI.pdf'));
+  assert.ok(!m('fci', 'banque', 'releve').test('2026-01-31 - Relevé annuel des frais bancaires - FCI.pdf'));
+  assert.ok(m('fci', 'banque', 'frais').test('2026-01-31 - Relevé annuel des frais bancaires - FCI.pdf'));
+});
+
+// ---------- m4 : relevé de décembre arrêté début janvier ----------
+test('m4 : « 2025 - Relevé n°12 du 02_01_2026 » = décembre 2025', () => {
+  const d = dateDuNom('2025 - Relevé n°12 du 02_01_2026 - FCI.pdf');
+  assert.equal(d.an, 2025);
+  assert.equal(d.mois, 12);
+  assert.equal(casesGestion(docG('fci', 'banque', 'releve'), f('2025 - Relevé n°12 du 02_01_2026 - FCI.pdf'), 2025, AUJ)[11].etat, 'ok');
+  assert.deepEqual(dateDuNom('2025 - Relevé n°12 du 31_12_2025 - FCI.pdf'), { an: 2025, mois: 12, jour: 31 });
+});
+
+// ---------- m5 : justificatif sans date dans « Revenus AAAA » ----------
+test('m5 : « IFU Boursorama.pdf » dans « Revenus 2025 » = revenus 2025', () => {
+  const D = '03 - Finances personnelles/31 - Impôts/Revenus 2025';
+  assert.equal(anneeRevenus({ nom: 'IFU Boursorama.pdf', dossier: D }, 3), 2025);
+  assert.equal(casesGestion(docG('perso', 'justificatifs', 'ifu'), f('IFU Boursorama.pdf', { dossier: D, modifie: '2026-03-05T10:00:00Z' }), 2025, AUJ)[0].etat, 'ok');
+});
+
+// ---------- m6 : montants ----------
+test('m6 : « 1,234.56 » (anglais) et « 1 234,56 » → 1234,56 EUR', () => {
+  assert.equal(montantMail('Total 1,234.56 €'), '1234,56 EUR');
+  assert.equal(montantMail('Total 1 234,56 €'), '1234,56 EUR');
+  assert.equal(montantMail('Prix 1.199,00 €'), '1199,00 EUR');
+  assert.equal(montantMail('Total : 4,79 € TTC'), '4,79 EUR');
+  assert.equal(montantMail('Amount paid €21.60 Date 12.05.2026'), '21,60 EUR');
+  assert.equal(montantMail('$1,200.00 USD'), '1200,00 USD');
+});
+
+// ---------- m7 : « CI » de Chelsy Invest ----------
+test('m7 : « celle-ci » n’est pas Chelsy Invest ; « CI : relevé » l’est', () => {
+  const a = SOCIETES.chelsy.attendu;
+  assert.equal(a.test('Relancer le plombier, celle-ci doit envoyer la facture'), false);
+  assert.equal(a.test('CI : relevé'), true);
+  assert.equal(a.test('Bilan CI 2025'), true);
+  assert.equal(a.test('ci : relevé'), false);
+  assert.equal(a.test('Chelsy : bilan'), true);
+});
+
+// ---------- m9 : clés « plus tard » de /lmnp identiques à celles de /comptes ----------
+test('m9 : public/lmnp.js ouvre le jeu avec pref « lmnp| »', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
+  assert.match(src, /LMNPJeu\.ouvrir\(\{[^}]*pref: 'lmnp\|'/);
+});

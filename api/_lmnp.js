@@ -6,6 +6,7 @@
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
+import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -184,6 +185,8 @@ export function dateDuNom(nom) {
   if (!m) return null;
   if (!m[2]) {
     const d = DU_DATE.exec(s);
+    // 20/11 (contre-audit) : « 2025 - Relevé n°12 du 02_01_2026 » = relevé de décembre 2025 arrêté début janvier
+    if (d && +d[3] === +m[1] + 1 && +d[2] === 1) return { an: +m[1], mois: 12, jour: null };
     if (d) return { an: +d[3], mois: +d[2], jour: +d[1] };
     const t = DATE_DU_MOIS.exec(s);
     if (t) return { an: t[3] ? +t[3] : +m[1], mois: MOIS_LONGS.findIndex((x) => new RegExp(`^${x}$`, 'i').test(t[2])) + 1, jour: +t[1] };
@@ -197,18 +200,8 @@ export function anValide(an) {
 }
 
 // ---------- OneDrive (lecture seule) ----------
-export async function g(at, url) {
-  for (let essai = 0; essai < 3; essai++) {
-    const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
-    if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
-    if (r.status === 404) return null;
-    if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 600 * (essai + 1))); continue; }
-    if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
-    return r.json();
-  }
-  throw new Error('OneDrive ne répond pas');
-}
-export const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+// 20/11 (contre-audit) : g, cheminApi et lireJsonStrict vivent dans _jsonsur.js (sans dépendance), partagés avec _commun.js
+export { g, cheminApi, lireJsonStrict };
 
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
 export async function fichiersDe(at, dossier) {
@@ -270,8 +263,19 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse)
     // 20/11 (audit) : nom daté avec un mois (AAAA-MM…) = date de réception → compte pour l'exercice an-1 s'il est reçu dans l'année an ;
     // nom avec l'année seule (« 2025 - Bilan … ») = année de l'exercice
-    const recu = (f) => /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(f.nom) || !dateDuNom(f.nom); // sans date dans le nom : date de modification
-    const t = bons.filter((f) => (recu(f) ? f.d.an === an : f.d.an === an - 1));
+    // 20/11 (contre-audit) : reçu de janvier à juillet de l'année an (un tableau d'amortissement de prêt reçu en
+    // septembre n'est pas la liasse), plus tard seulement si le nom cite l'exercice ; nom daté au 31/12 (« 2025-12-31 - Bilan FCI 2025 ») = date de clôture de l'exercice
+    const date = (f) => /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(f.nom);
+    const exercice = (f) => {
+      if (!dateDuNom(f.nom)) return f.d.an - 1; // sans date dans le nom (classé par Franck) : date de modification
+      if (!date(f)) return f.d.an; // année seule : année de l'exercice
+      if (f.d.mois === 12 && f.d.jour === 31) return f.d.an;
+      if (f.d.mois <= 7) return f.d.an - 1;
+      // reçu après juillet : compte seulement si le nom cite l'exercice (« 2026-09-10 - Liasse … (liasse 2025) », liasse en retard)
+      const reste = f.nom.replace(/^\s*20\d\d[-_. ]\d\d(?:[-_. ]\d\d)?/, '');
+      return new RegExp(`(?<!\\d)${f.d.an - 1}(?!\\d)`).test(reste) ? f.d.an - 1 : null;
+    };
+    const t = bons.filter((f) => exercice(f) === an - 1);
     return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
   }
   if (doc.freq === 'cumul') { // export sur période : à jour si le plus récent date de moins de 40 jours
@@ -323,22 +327,6 @@ const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
-// 20/11 (audit) : lecture avant réécriture d'un fichier de décisions. Seul un fichier absent (404) permet de partir de zéro ;
-// une lecture en échec (OneDrive en panne, JSON illisible) refuse l'écriture : sinon le PUT effacerait toutes les décisions.
-export async function lireJsonStrict(at, chemin) {
-  let d;
-  try { d = await g(at, cheminApi(chemin) + ':/content'); } catch (e) {
-    if (e.reconnect) throw e;
-    const err = new Error(`Impossible de relire « ${String(chemin).split('/').pop()} » (${e.message}) : rien n'est enregistré, pour ne pas effacer tes réponses déjà données. Réessaie dans une minute.`);
-    err.lecture = true; throw err;
-  }
-  if (d === null) return {};
-  if (typeof d !== 'object' || Array.isArray(d)) {
-    const err = new Error(`« ${String(chemin).split('/').pop()} » est illisible : rien n'est enregistré, pour ne pas effacer tes réponses déjà données.`);
-    err.lecture = true; throw err;
-  }
-  return d;
-}
 export async function sourcesPointage(at, an) {
   an = Number(an);
   const releves = [];

@@ -5,14 +5,8 @@
 // (pas d'import de _lmnp.js : l'outil LMNP lit cette base, il faut éviter la boucle entre les deux fichiers)
 export const FICHIER = '00 - Claude/Données communes.json';
 const G = 'https://graph.microsoft.com/v1.0';
-const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
-async function g(at, url) {
-  const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
-  if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
-  return r.json();
-}
+// 20/11 (contre-audit) : lecture OneDrive commune avec l'outil LMNP (module sans dépendance, pas de boucle d'import)
+import { cheminApi, lireJsonStrict } from './_jsonsur.js';
 
 export const BASE = {
   // ---------- Clés de partage ----------
@@ -123,9 +117,16 @@ export function repartir(base, id, an) {
 }
 
 // ---------- OneDrive ----------
-export async function lireCommun(at) {
-  let modifs = {};
-  try { modifs = (await g(at, cheminApi(FICHIER) + ':/content')) || {}; } catch (e) { if (e.reconnect) throw e; }
+// 20/11 (contre-audit) : lecture pour AFFICHER : si OneDrive ne répond pas, la base par défaut est montrée, signalée
+// « incomplet » (les corrections de Franck n'ont pas pu être lues). strict = lecture avant écriture : seul un fichier
+// absent (404) permet de partir de zéro, sinon une erreur « lecture » est levée et rien n'est écrit.
+export async function lireCommun(at, { strict = false } = {}) {
+  let modifs;
+  try { modifs = await lireJsonStrict(at, FICHIER); } catch (e) {
+    if (e.reconnect || strict) throw e;
+    console.warn('commun', e.message);
+    return { base: fusion(BASE, {}), modifs: {}, incomplet: true };
+  }
   return { base: fusion(BASE, modifs), modifs };
 }
 // Franck corrige un chiffre : gardé avec la date et l'ancienne valeur (rien n'est effacé)
@@ -134,7 +135,7 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
   if (!cheminValide(bouts)) return { erreur: 'Chiffre inconnu.' };
   const v = Number(String(valeurNouvelle).replace(',', '.').replace(/\s/g, ''));
   if (!isFinite(v) || v < 0) return { erreur: 'Montant illisible.' };
-  const { base, modifs } = await lireCommun(at);
+  const { base, modifs } = await lireCommun(at, { strict: true });
   const avant = bouts.reduce((o, k) => (o || {})[k], base);
   modifs[chemin] = { valeur: v, avant: avant ?? null, le: new Date().toISOString(), note: String(note || '').slice(0, 200) };
   const r = await fetch(`${G}${cheminApi(FICHIER)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(modifs, null, 1) });
