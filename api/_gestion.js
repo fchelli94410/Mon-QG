@@ -150,8 +150,9 @@ export const SOCIETES = {
         ]
       },
       {
-        id: 'justificatifs', nom: 'Justificatifs des revenus de l’année', gestion: 'Reçus en début d’année suivante, pour la déclaration de mai',
-        dossiers: [(an) => `${PERSO}/31 - Impôts/Revenus ${an}`, (an) => `${PERSO}/31 - Impôts/Revenus ${an + 1}`],
+        id: 'justificatifs', nom: 'Justificatifs des revenus de l’année', gestion: 'Reçus en début d’année suivante, pour la déclaration de mai', sansClasser: true,
+        // 20/11 : la taxe foncière de Montévrain (studio + F2 + parking) est rangée avec le bien, pas dans « Revenus AAAA »
+        dossiers: [(an) => `${PERSO}/31 - Impôts/Revenus ${an}`, (an) => `${PERSO}/31 - Impôts/Revenus ${an + 1}`, '01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/3 - Taxe foncière et assurance'],
         docs: [
           { id: 'ifu', nom: 'IFU des banques et de la bourse', freq: 'an', apres: 3, mots: /\bifu\b|imprim[ée] fiscal unique|revenus mobiliers/i, collecte: 'toi', ou: 'chaque banque (février-mars)' },
           { id: 'cessions', nom: 'Relevé annuel des cessions (plus-values bourse)', freq: 'an', apres: 3, mots: /cessions?.{0,20}valeurs|plus.values|instruments financiers/i, collecte: 'toi', ou: 'banque ou courtier' },
@@ -161,7 +162,7 @@ export const SOCIETES = {
           { id: 'interetslcl', nom: 'Attestation des intérêts du prêt LCL (Montévrain)', freq: 'an', apres: 3, mots: /int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier)|RELEVEANNUELDINTERETS/i, collecte: 'toi', ou: 'LCL (espace client, documents, février)' },
           { id: 'recapbaltard', nom: 'Récapitulatif annuel de gérance Baltard (F2 Pinel)', freq: 'an', apres: 3, mots: /baltard|r[ée]capitulatif annuel|\bcrg\b.{0,20}annuel/i, collecte: 'toi', ou: 'Immo Baltard (à demander à Karine Lerman)' },
           // 20/11 (relecture de la déclaration 2025) : chaque case remplie doit avoir son justificatif
-          { id: 'tfmontevrain', nom: 'Taxe foncière Montévrain (F2 et parking, revenus fonciers)', freq: 'an', limite: 12, mots: /taxe fonci[èe]re.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}taxe fonci[èe]re/i, collecte: 'toi', ou: 'impots.gouv (espace particulier, avis de taxe foncière)' },
+          { id: 'tfmontevrain', nom: 'Taxe foncière Montévrain (F2 et parking, revenus fonciers)', freq: 'an', limite: 12, mots: /taxe fonci[èe]re.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}taxe fonci[èe]re|\bMTV\b.{0,10}taxe fonci[èe]re/i, collecte: 'toi', ou: 'impots.gouv (espace particulier, avis de taxe foncière)' },
           { id: 'copromontevrain', nom: 'Relevé annuel des charges de copropriété Montévrain', freq: 'an', apres: 6, mots: /r[ée]capitulatif de charges|charges? de copro.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}charges? de copro|matera|\basl\b/i, collecte: 'toi', ou: 'syndic ASL Immobilier (avant : Matera)' },
           { id: 'gerant', nom: 'Montant du revenu de gérant FCI et de la CSG déductible (cases 1GB et 6DE)', freq: 'an', apres: 4, mots: /2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant/i, collecte: 'comptable', ou: 'Fideliance (avec le bilan FCI)' },
           { id: 'etranger', nom: 'Relevés annuels des comptes à l’étranger (Binance, bunq) pour le formulaire 3916', freq: 'an', apres: 4, mots: /binance|bunq|\b3916\b/i, collecte: 'toi', ou: 'Binance et bunq (relevé annuel ou attestation)' },
