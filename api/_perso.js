@@ -50,8 +50,10 @@ export const ANNEE_2025 = {
 export const ANNEE_2026 = {
   connus: [
     { libelle: 'Allocation France Travail (travailleur indépendant), versée le 23/03/2026', montant: 4787, abattement: true },
-    // 20/11 : prêt LCL renégocié à 0 % le 07/11/2025 -> plus d'intérêts à déduire en 2026 (5 226 € déduits en 2025)
-    { libelle: 'Loyers Montévrain (estimation : comme 2025, mais sans intérêts d’emprunt, prêt LCL à 0 %)', montant: 5241, abattement: false }
+    // 20/11 : prêt LCL renégocié le 07/11/2025, 12 mois sans intérêts (tableau LCL du 03/11/2026) : en 2026, seulement
+    // 354,53 € d'intérêts (échéance du 07/12/2026) et 1 059,96 € d'assurance ; part du F2 68,9 % -> 244 € et 730 €.
+    // 2025 : 5 226 € d'intérêts et 808 € d'assurance déduits -> loyers nets 2026 ≈ 15 + 5 226 - 244 + 808 - 730 = 5 075 €
+    { libelle: 'Loyers Montévrain (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)', montant: 5075, abattement: false }
   ],
   // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
   noteGerant: 'Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire : en 2025, 2 578 € de salaire = 27 655 € déclarés. Montant 2026 demandé à Fideliance.',
