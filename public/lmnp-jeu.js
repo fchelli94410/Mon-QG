@@ -14,31 +14,31 @@
   const ENCOURAGE = ['Bien joué !', 'Et une de moins !', 'Ça avance !', 'Super !', 'Parfait !', 'Tu gères !'];
 
   // Les cartes à passer, dans l'ordre : documents, paiements, questions
-  function cartes(d) {
+  function cartes(d, pref = '') {
     const out = [];
     if (!d.biens && d.groupes) d = { ...d, biens: d.groupes };
     for (const b of d.biens || []) for (const doc of b.docs || []) {
       if (doc.id === 'depenses') continue; // remplacé par les paiements un par un
       const cs = (doc.cases || []).filter((c) => c.etat === 'manque' && !c.depose);
       if (!cs.length) continue;
-      const cle = `doc|${b.id}|${doc.id}|${cs.map((c) => c.periode).join(',')}`;
+      const cle = pref + `doc|${b.id}|${doc.id}|${cs.map((c) => c.periode).join(',')}`;
       if (remis(cle)) continue;
       out.push({ type: 'doc', cle, bien: b.id === 'banques' ? 'Banques' : b.id === 'fiscal' ? 'Impôts' : b.nom, titre: doc.nom,
         quand: cs.map((c) => c.libelle).join(', '), ou: doc.ou, collecte: doc.collecte || doc.source, decisions: cs.map((c) => `doc|${b.id}|${doc.id}|${c.periode}`) });
     }
     // Fichiers rangés que l'outil ne reconnaît pas : Franck dit quel document c'est
     for (const b of d.biens || []) for (const f of b.aClasser || []) {
-      const cle = 'fic|' + f.id;
+      const cle = pref + 'fic|' + f.id;
       if (remis(cle)) continue;
-      out.push({ type: 'fichier', cle, bien: b.nom, titre: f.nom, lien: f.lien, options: (b.docs || []).filter((x) => x.id !== 'depenses').map((x) => ({ v: `${b.id}|${x.id}`, t: x.nom })) });
+      out.push({ type: 'fichier', cle, fic: 'fic|' + f.id, bien: b.nom, titre: f.nom, lien: f.lien, options: (b.docs || []).filter((x) => x.id !== 'depenses').map((x) => ({ v: `${b.id}|${x.id}`, t: x.nom })) });
     }
     for (const l of ((d.pointage && d.pointage.aJustifier) || [])) {
-      const cle = 'pay|' + l.cle;
+      const cle = pref + 'pay|' + l.cle;
       if (remis(cle)) continue;
       out.push({ type: 'paiement', cle, src: l, bien: l.bien && l.bien !== 'Tous les biens' ? l.bien : l.compte, titre: `${eur(l.montant)} — ${String(l.libelle).slice(0, 70)}`, quand: l.date.split('-').reverse().join('/') });
     }
     for (const q of (d.questions || [])) {
-      const cle = 'q|' + q.rowId;
+      const cle = pref + 'q|' + q.rowId;
       if (remis(cle)) continue;
       out.push({ type: 'question', cle, src: q, bien: 'Question', titre: q.texte, detail: q.detail });
     }
@@ -55,8 +55,8 @@
   let etat = null;
   // 20/11 : aussi pour « Mes comptes perso » et Chelsy Invest : decider(cle, decision) enregistre la réponse
   // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
-  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP' }) {
-    const file = cartes(donnees);
+  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret }) {
+    const file = pret || cartes(donnees);
     etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom,
       decider: decider || ((cle, decision) => envoyer('/api/lmnp-decision', { an, cle, decision })) };
     let ov = document.getElementById('jeu');
@@ -124,9 +124,9 @@
     bouton.classList.add('attente');
     try {
       if (c.type === 'question') await envoyer('/api/journal?id=' + encodeURIComponent(c.src.rowId), { statut: 'Traité', reponse: a === 'oui' ? 'Oui' : 'Non' }, 'PATCH');
-      else if (c.type === 'paiement') { if (a === 'perso') await etat.decider(c.src.cle, 'perso'); else remettre(c.cle); }
-      else if (c.type === 'fichier') await etat.decider(c.cle, choix);
-      else for (const k of c.decisions) await etat.decider(k, a);
+      else if (c.type === 'paiement') { if (a === 'perso') await (c.dec || etat.decider)(c.src.cle, 'perso'); else remettre(c.cle); }
+      else if (c.type === 'fichier') await (c.dec || etat.decider)(c.fic || c.cle, choix);
+      else for (const k of c.decisions) await (c.dec || etat.decider)(k, a);
       etat.faits++;
       suivante(carte, 'droite', ENCOURAGE[etat.faits % ENCOURAGE.length]);
     } catch (e) {
@@ -149,7 +149,7 @@
     const complet = rienAFaire || etat.tard === 0;
     const titre = complet ? 'Tu es à jour !' : 'Bravo !';
     const phrase = rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
-      : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. Ton ${etat.nom} est à jour.`
+      : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. ${etat.nom === 'de tes comptes' ? 'Tes comptes sont à jour.' : 'Ton ' + etat.nom + ' est à jour.'}`
         : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard. Je te les redemande dans 2 jours.`;
     ov.innerHTML = `<div class="jeu-haut"><button class="jeu-x" data-j="fermer" aria-label="Fermer">✕</button><div class="jeu-barre"><i style="width:100%"></i></div></div>
       <div class="jeu-scene"><div class="jeu-fin"><div class="jeu-trophee ${calme() ? '' : 'saute'}">${complet ? '🏆' : '💪'}</div><h2>${titre}</h2><p>${esc(phrase)}</p>
@@ -171,5 +171,20 @@
     })(t0);
   }
 
-  window.LMNPJeu = { ouvrir, cartes };
+  // 20/11 (Franck) : un seul « On en est où ? » pour LMNP, Perso, Chelsy et FCI, page « Mes comptes ».
+  // sources = [{ ent, nom, donnees, decider }] ; les cartes sont regroupées par site (même site = à la suite).
+  const site = (c) => String(c.ou || c.bien || '').split(/[(:,]/)[0].trim().toLowerCase() || 'zzz';
+  function ouvrirTout({ sources, an, recharger }) {
+    const file = [];
+    for (const src of sources) for (const c of cartes(src.donnees, src.ent + '|')) {
+      file.push({ ...c, dec: src.decider, bien: `${src.nom} · ${c.bien}` });
+    }
+    const ordre = new Map();
+    for (const c of file) { const k = site(c); ordre.set(k, (ordre.get(k) || 0) + 1); }
+    const rang = (c) => (c.type === 'doc' ? 0 : 1);
+    file.sort((x, y) => rang(x) - rang(y) || (ordre.get(site(y)) - ordre.get(site(x))) || site(x).localeCompare(site(y)));
+    return ouvrir({ file, an, recharger, nom: 'de tes comptes' });
+  }
+
+  window.LMNPJeu = { ouvrir, ouvrirTout, cartes };
 })();
