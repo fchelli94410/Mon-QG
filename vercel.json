@@ -80,6 +80,10 @@
       "destination": "/api/home?op=perso"
     },
     {
+      "source": "/api/commun",
+      "destination": "/api/home?op=commun"
+    },
+    {
       "source": "/perso",
       "destination": "/perso.html"
     },

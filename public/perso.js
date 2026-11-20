@@ -35,13 +35,38 @@
     };
   }
 
-  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['courant', 'Au fil de l’eau']];
+  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs']];
+  // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
+  let commun = null;
+  async function chargerCommun() {
+    try { commun = await api('/api/commun'); } catch (e) { commun = { erreur: e.message }; }
+    if (onglet === 'commun') rendu();
+  }
+  const OUTIL = { lmnp: 'LMNP', perso: 'Perso', fci: 'FCI', chelsy: 'Chelsy Invest' };
+  function vueCommun() {
+    if (!commun) return '<p class="charge">Lecture de la base commune…</p>';
+    if (commun.erreur) return `<div class="bloc"><p class="erreur">${esc(commun.erreur)}</p></div>`;
+    const cles = commun.cles.map((c) => `<section class="bloc"><h2>Partage : ${esc(c.libelle)}</h2><table class="calcul"><tbody>
+      ${c.parts.map((p) => `<tr><td>${esc(p.libelle)}</td><td>${p.pourcent.toLocaleString('fr-FR')} %</td></tr>`).join('')}</tbody></table>
+      <p class="sous">Calculé sur les prix d’achat. Source : ${esc(String(c.source || '').split('/').pop())}</p></section>`).join('');
+    const flux = commun.flux.map((f) => `<li><span class="bien">${esc(f.outils.map((o) => OUTIL[o] || o).join(' · '))}</span><span>${esc(f.libelle)}<br><span class="ou">${esc(f.source)}</span>
+      ${f.annees.map((a) => `<br><label class="champ-l">${a.an} : <input data-ch="flux.${esc(f.id)}.annees.${a.an}" inputmode="decimal" value="${String(a.montant).replace('.', ',')}" size="9"> €</label>${a.repartition ? ` <span class="ou">(${Object.entries(a.repartition).map(([q, v]) => `${esc(q)} ${eur(v)}`).join(', ')})</span>` : ''}`).join('')}</span></li>`).join('');
+    return `${cles}<section class="bloc"><h2>Chiffres partagés entre les outils</h2><p class="sous">Corrige un montant puis touche Entrée : tous les tableaux qui l’utilisent suivent. L’ancienne valeur est gardée.</p><ul class="afaire">${flux}</ul></section>`;
+  }
+  async function corriger(input) {
+    input.disabled = true;
+    const r = await fetch('/api/commun', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chemin: input.dataset.ch, valeur: input.value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(j.erreur || j.message || 'Erreur'); input.disabled = false; return; }
+    commun = null; d = null; await Promise.all([chargerCommun(), charger()]);
+  }
   function entete() {
     return `<header class="entete"><h1>Mes comptes perso</h1></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   function brancher() {
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant') && !manque) chargerManque(); rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant') && !manque) chargerManque(); if (onglet === 'commun' && !commun) chargerCommun(); rendu(); }; });
+    app.querySelectorAll('[data-ch]').forEach((i) => { i.onkeydown = (ev) => { if (ev.key === 'Enter') i.blur(); }; i.onchange = () => corriger(i); });
     const f = document.getElementById('f-gerant');
     if (f) f.onsubmit = async (ev) => { ev.preventDefault(); gerant = Number(f.querySelector('input').value.replace(/\s/g, '')) || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); };
   }
@@ -114,6 +139,7 @@
     if (onglet === '2025') corps = vue2025();
     else if (onglet === '2026') corps = vue2026();
     else if (onglet === 'manque') corps = vueManque();
+    else if (onglet === 'commun') corps = vueCommun();
     else corps = vueCourant();
     app.innerHTML = entete() + corps;
     brancher();
@@ -122,4 +148,5 @@
   app.innerHTML = '<p class="charge">Chargement…</p>';
   charger();
   if (onglet === 'manque' || onglet === 'courant') chargerManque();
+  if (onglet === 'commun') chargerCommun();
 })();

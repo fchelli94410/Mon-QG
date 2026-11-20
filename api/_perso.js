@@ -3,6 +3,8 @@
 // par mail est rangé seul dans « 31 - Impôts/Revenus AAAA » (api/_lmnp_mails.js, fiscalPerso), l'onglet montre ce qui est reçu ou attendu.
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
+import { BASE as BASE_COMMUNE, repartir, valeur } from './_commun.js';
+
 // Barème des revenus 2025 (loi de finances 2026, service-public.fr) ; sert aussi d'estimation pour 2026 tant que le barème 2026 n'est pas voté.
 export const BAREME = {
   annee: 2025,
@@ -47,20 +49,27 @@ export const ANNEE_2025 = {
 };
 
 // ---------- 2026 : revenus connus au 20/11/2026 ----------
-export const ANNEE_2026 = {
-  connus: [
-    { libelle: 'Allocation France Travail (travailleur indépendant), versée le 23/03/2026', montant: 4787, abattement: true },
-    // 20/11 : prêt LCL renégocié le 07/11/2025, 12 mois sans intérêts (tableau LCL du 03/11/2026) : en 2026, seulement
-    // 354,53 € d'intérêts (échéance du 07/12/2026) et 1 059,96 € d'assurance ; part du F2 68,9 % -> 244 € et 730 €.
-    // 2025 : 5 226 € d'intérêts et 808 € d'assurance déduits -> loyers nets 2026 ≈ 15 + 5 226 - 244 + 808 - 730 = 5 075 €
-    { libelle: 'Loyers Montévrain (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)', montant: 5075, abattement: false }
-  ],
-  // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
-  noteGerant: 'Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire : en 2025, 2 578 € de salaire = 27 655 € déclarés. Montant 2026 demandé à Fideliance.',
-  per: 3690, // AG2R, payé par FCI (599,15 €/mois dès novembre + prime 2 490 €), déduit du revenu de gérant
-  pinel: 4340,
-  comptesEtranger: [{ nom: 'bunq (Pays-Bas)', ouvert: 2026, aDeclarer: true }, { nom: 'Binance', ouvert: 2025, aDeclarer: true }, { nom: 'Trade Republic (IBAN français)', ouvert: 2026, aDeclarer: false }]
-};
+// Loyers nets Montévrain (F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
+// Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
+// 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
+export function loyersMontevrain(base, an) {
+  const frais = (a, lots) => ['lcl_montevrain_interets', 'lcl_montevrain_assurance'].reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
+  return Math.round(15 + frais(2025, ['f2']) - frais(an, ['f2', 'parking']));
+}
+export function annee2026(base = BASE_COMMUNE) {
+  return {
+    connus: [
+      { libelle: 'Allocation France Travail (travailleur indépendant), versée le 23/03/2026', montant: 4787, abattement: true },
+      { libelle: 'Loyers Montévrain F2 et parking (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)', montant: loyersMontevrain(base, 2026), abattement: false }
+    ],
+    // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
+    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire : en 2025, ${valeur(base, 'gerant_fci_salaire', 2025).toLocaleString('fr-FR')} € de salaire + ${valeur(base, 'gerant_fci_cotisations', 2025).toLocaleString('fr-FR')} € de cotisations = 27 655 € déclarés. Montant 2026 demandé à Fideliance.`,
+    per: valeur(base, 'per_ag2r', 2026), // AG2R, payé par FCI, déduit du revenu de gérant
+    pinel: 4340,
+    comptesEtranger: [{ nom: 'bunq (Pays-Bas)', ouvert: 2026, aDeclarer: true }, { nom: 'Binance', ouvert: 2025, aDeclarer: true }, { nom: 'Trade Republic (IBAN français)', ouvert: 2026, aDeclarer: false }]
+  };
+}
+export const ANNEE_2026 = annee2026();
 
 // Estimation de l'impôt 2026 pour un revenu de gérant donné (case 1GB, après cotisations sociales)
 export function estimer2026(revenuGerant, d = ANNEE_2026) {
@@ -78,13 +87,14 @@ export function revenuPourPinel(d = ANNEE_2026) {
   return null;
 }
 
-export function etatPerso() {
+export function etatPerso(base = BASE_COMMUNE) {
   const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
   const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
+  const d = annee2026(base);
   return {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
-    a2026: { ...ANNEE_2026, sansSalaire: estimer2026(0), cible: revenuPourPinel() }
+    a2026: { ...d, sansSalaire: estimer2026(0, d), cible: revenuPourPinel(d) }
   };
 }

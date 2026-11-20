@@ -1,0 +1,110 @@
+// Base commune des outils LMNP, Mes comptes perso, FCI et Chelsy Invest (20/11, demande de Franck).
+// Un chiffre partagé par plusieurs outils est écrit UNE seule fois ici (ou corrigé dans le fichier OneDrive « Données communes »),
+// et chaque outil le lit : si Franck change le chiffre, tous les tableaux suivent. Les parts de partage (clés) sont écrites à part.
+// Valeurs de départ = lues dans les documents (source notée) ; les corrections de Franck sont gardées dans OneDrive, avec la date.
+import { g, cheminApi } from './_lmnp.js';
+
+export const FICHIER = '00 - Claude/Données communes.json';
+const G = 'https://graph.microsoft.com/v1.0';
+
+export const BASE = {
+  // ---------- Clés de partage ----------
+  cles: {
+    // Montévrain : un seul achat (VEFA 2019, lots 75, 76, 154, 161) et un seul prêt LCL pour 3 lots.
+    // Clé = prix d'achat de chaque lot (tableau « PRORATA EMPRUNT MONTEVRAIN » de Fideliance, 18/11/2026).
+    montevrain_pret: {
+      libelle: 'Prêt LCL Montévrain (intérêts, assurance, capital)',
+      source: '01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-18 - Fideliance - Prorata emprunt Montévrain studio F2 - Compta LMNP.xlsx',
+      parts: {
+        studio: { poids: 88000, libelle: 'Studio (LMNP)', outil: 'lmnp' },
+        f2: { poids: 217000, libelle: 'F2 Pinel (revenus fonciers, perso)', outil: 'perso' },
+        parking: { poids: 10000, libelle: 'Parking (revenus fonciers, perso)', outil: 'perso' }
+      }
+    }
+  },
+  // ---------- Chiffres partagés (par année) ----------
+  flux: {
+    lcl_montevrain_interets: { libelle: 'Intérêts du prêt LCL Montévrain', cle: 'montevrain_pret', outils: ['lmnp', 'perso'],
+      annees: { 2025: 7586.17, 2026: 354.53 }, source: 'Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : échéance du 07/12 seule)' },
+    lcl_montevrain_assurance: { libelle: 'Assurance du prêt LCL Montévrain', cle: 'montevrain_pret', outils: ['lmnp', 'perso'],
+      annees: { 2025: 1173.54, 2026: 1059.96 }, source: 'Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : 12 × 88,33 €)' },
+    loyer_bureau_sm_fci: { libelle: 'Loyer du bureau de Saint-Maurice payé par FCI', de: 'fci', vers: 'lmnp', outils: ['lmnp', 'fci'],
+      annees: { 2025: 9588 }, source: 'Mail de Fideliance du 26/10/2026 (compte de l’habitation principale)' },
+    loyer_bureau_sm_chelsy: { libelle: 'Loyer du bureau de Saint-Maurice payé par Chelsy Invest', de: 'chelsy', vers: 'lmnp', outils: ['lmnp', 'chelsy'],
+      annees: { 2025: 2988, 2026: 2490 }, source: 'Mail de Fideliance du 26/10/2026 (2025) ; 249 €/mois de janvier à octobre 2026' },
+    gerant_fci_salaire: { libelle: 'Salaire de gérant versé par FCI', de: 'fci', vers: 'perso', outils: ['fci', 'perso'],
+      annees: { 2024: 17458, 2025: 2578 }, source: 'Bilan FCI 2025 (Fideliance, 27/04/2026)' },
+    gerant_fci_cotisations: { libelle: 'Cotisations du gérant payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG)', de: 'fci', vers: 'perso', outils: ['fci', 'perso'],
+      annees: { 2025: 26439 }, source: 'Bilan FCI 2025 : 14 559 + 4 116 + 2 917 + 1 746 + 3 101' },
+    per_ag2r: { libelle: 'Plan retraite AG2R payé par FCI', de: 'fci', vers: 'perso', outils: ['fci', 'perso'],
+      annees: { 2025: 3004.98, 2026: 3690 }, source: 'Attestations AG2R ; 599,15 €/mois dès novembre 2026 + prime 2 490 €' }
+  }
+};
+
+const arrondi = (x) => Math.round(x * 100) / 100;
+
+// Applique les corrections de Franck : { "flux.<id>.annees.<an>": valeur, "cles.<id>.parts.<part>.poids": valeur }
+export function fusion(base, modifs = {}) {
+  const b = JSON.parse(JSON.stringify(base));
+  for (const [chemin, m] of Object.entries(modifs || {})) {
+    const v = m && typeof m === 'object' && 'valeur' in m ? m.valeur : m;
+    const bouts = String(chemin).split('.');
+    if (!cheminValide(bouts)) continue;
+    let o = b;
+    for (const k of bouts.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[bouts[bouts.length - 1]] = Number(v);
+  }
+  return b;
+}
+// Seuls des montants existants peuvent être corrigés (ou une année ajoutée à un chiffre existant)
+export function cheminValide(bouts) {
+  if (bouts[0] === 'flux') return bouts.length === 4 && !!BASE.flux[bouts[1]] && bouts[2] === 'annees' && /^20\d\d$/.test(bouts[3]);
+  if (bouts[0] === 'cles') return bouts.length === 5 && !!(BASE.cles[bouts[1]] || {}).parts && !!BASE.cles[bouts[1]].parts[bouts[3]] && bouts[2] === 'parts' && bouts[4] === 'poids';
+  return false;
+}
+
+// Part (0 à 1) d'un lot dans une clé
+export function part(base, cleId, qui) {
+  const c = base.cles[cleId];
+  if (!c || !c.parts[qui]) return 0;
+  const total = Object.values(c.parts).reduce((s, p) => s + (Number(p.poids) || 0), 0);
+  return total ? (Number(c.parts[qui].poids) || 0) / total : 0;
+}
+// Montant d'un chiffre partagé pour une année (0 si inconnu)
+export function valeur(base, id, an) { return Number(((base.flux[id] || {}).annees || {})[an]) || 0; }
+// Montant d'un chiffre partagé pour une année, découpé selon sa clé : { studio: …, f2: …, parking: … }
+export function repartir(base, id, an) {
+  const f = base.flux[id];
+  if (!f || !f.cle) return null;
+  const total = valeur(base, id, an);
+  return Object.fromEntries(Object.keys(base.cles[f.cle].parts).map((q) => [q, arrondi(total * part(base, f.cle, q))]));
+}
+
+// ---------- OneDrive ----------
+export async function lireCommun(at) {
+  let modifs = {};
+  try { modifs = (await g(at, cheminApi(FICHIER) + ':/content')) || {}; } catch (e) { if (e.reconnect) throw e; }
+  return { base: fusion(BASE, modifs), modifs };
+}
+// Franck corrige un chiffre : gardé avec la date et l'ancienne valeur (rien n'est effacé)
+export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
+  const bouts = String(chemin || '').split('.');
+  if (!cheminValide(bouts)) return { erreur: 'Chiffre inconnu.' };
+  const v = Number(String(valeurNouvelle).replace(',', '.').replace(/\s/g, ''));
+  if (!isFinite(v) || v < 0) return { erreur: 'Montant illisible.' };
+  const { base, modifs } = await lireCommun(at);
+  const avant = bouts.reduce((o, k) => (o || {})[k], base);
+  modifs[chemin] = { valeur: v, avant: avant ?? null, le: new Date().toISOString(), note: String(note || '').slice(0, 200) };
+  const r = await fetch(`${G}${cheminApi(FICHIER)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(modifs, null, 1) });
+  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  return { ok: true, chemin, valeur: v, avant: avant ?? null };
+}
+
+// Vue lisible pour l'écran « Données communes » : chaque chiffre, ses années, et sa part par outil
+export function vueCommun(base) {
+  const cles = Object.entries(base.cles).map(([id, c]) => ({ id, libelle: c.libelle, source: c.source,
+    parts: Object.entries(c.parts).map(([q, p]) => ({ id: q, libelle: p.libelle, outil: p.outil, poids: p.poids, pourcent: Math.round(part(base, id, q) * 10000) / 100 })) }));
+  const flux = Object.entries(base.flux).map(([id, f]) => ({ id, libelle: f.libelle, outils: f.outils, de: f.de || null, vers: f.vers || null, source: f.source, cle: f.cle || null,
+    annees: Object.entries(f.annees).map(([an, montant]) => ({ an: Number(an), montant, repartition: f.cle ? repartir(base, id, an) : null })) }));
+  return { cles, flux };
+}
