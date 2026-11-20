@@ -20,7 +20,7 @@
   }
   async function chargerManque() {
     try { manque = await api('/api/gestion?s=chelsy&an=2026'); } catch (e) { manque = { erreur: e.message }; }
-    if (onglet === 'manque') rendu();
+    if (onglet === 'manque' || onglet === 'ou') rendu();
   }
   function connexion(msg) {
     app.innerHTML = `<form class="connexion"><h1>Chelsy Invest</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
@@ -33,7 +33,7 @@
     };
   }
 
-  const ONGLETS = [['2025', 'Bilan 2025'], ['2026', 'Estimation 2026'], ['manque', 'Ce qui manque']];
+  const ONGLETS = [['2025', 'Bilan 2025'], ['2026', 'Estimation 2026'], ['manque', 'Ce qui manque'], ['ou', 'Où trouver']];
   function entete() {
     return `<header class="entete"><h1>Chelsy Invest</h1></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
@@ -96,15 +96,15 @@
   }
 
   function rendu() {
-    const corps = onglet === '2026' ? vue2026() : onglet === 'manque' ? vueManque() : vue2025();
+    const corps = onglet === '2026' ? vue2026() : onglet === 'manque' ? vueManque() : onglet === 'ou' ? window.OuTrouver.html(manque) : vue2025();
     app.innerHTML = entete() + corps;
     brancherJeu();
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if (onglet === 'manque' && !manque) chargerManque(); rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if ((onglet === 'manque' || onglet === 'ou') && !manque) chargerManque(); rendu(); }; });
     const c = document.getElementById('c-loyer');
     if (c) c.onchange = () => { loyer12 = c.checked; rendu(); };
   }
 
   app.innerHTML = '<p class="charge">Chargement…</p>';
   charger();
-  if (onglet === 'manque') chargerManque();
+  if (onglet === 'manque' || onglet === 'ou') chargerManque();
 })();
