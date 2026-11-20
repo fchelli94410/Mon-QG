@@ -1,5 +1,6 @@
 // Outil « Mes comptes perso » (20/11, demande de Franck) : impôt sur le revenu du foyer, même présentation que l'outil LMNP.
-// Étape 1 = déclaration des revenus 2025, étape 2 = revenus 2026, étape 3 = comptabilité au fil de l'eau (à venir).
+// Étape 1 = déclaration des revenus 2025, étape 2 = revenus 2026, étape 3 = au fil de l'eau (20/11) : chaque papier fiscal reçu
+// par mail est rangé seul dans « 31 - Impôts/Revenus AAAA » (api/_lmnp_mails.js, fiscalPerso), l'onglet montre ce qui est reçu ou attendu.
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 // Barème des revenus 2025 (loi de finances 2026, service-public.fr) ; sert aussi d'estimation pour 2026 tant que le barème 2026 n'est pas voté.
@@ -49,8 +50,11 @@ export const ANNEE_2025 = {
 export const ANNEE_2026 = {
   connus: [
     { libelle: 'Allocation France Travail (travailleur indépendant), versée le 23/03/2026', montant: 4787, abattement: true },
-    { libelle: 'Loyers Montévrain (estimation, comme 2025)', montant: 15, abattement: false }
+    // 20/11 : prêt LCL renégocié à 0 % le 07/11/2025 -> plus d'intérêts à déduire en 2026 (5 226 € déduits en 2025)
+    { libelle: 'Loyers Montévrain (estimation : comme 2025, mais sans intérêts d’emprunt, prêt LCL à 0 %)', montant: 5241, abattement: false }
   ],
+  // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
+  noteGerant: 'Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire : en 2025, 2 578 € de salaire = 27 655 € déclarés. Montant 2026 demandé à Fideliance.',
   per: 3690, // AG2R, payé par FCI (599,15 €/mois dès novembre + prime 2 490 €), déduit du revenu de gérant
   pinel: 4340,
   comptesEtranger: [{ nom: 'bunq (Pays-Bas)', ouvert: 2026, aDeclarer: true }, { nom: 'Binance', ouvert: 2025, aDeclarer: true }, { nom: 'Trade Republic (IBAN français)', ouvert: 2026, aDeclarer: false }]

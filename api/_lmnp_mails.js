@@ -215,6 +215,12 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           await envoyerOneDrive(at, fac.dossier, nom, buf);
           ranges.push(nom);
           chemins.push(`${fac.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+        } else if (fiscalPerso(m, pj)) {
+          const fp = fiscalPerso(m, pj);
+          const nom = nomFiscal(m, pj, fp);
+          await envoyerOneDrive(at, fp.dossier, nom, buf);
+          ranges.push(nom);
+          chemins.push(`${fp.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         } else {
           const nom = nomRecu(m, pj);
           const dossier = `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
@@ -295,6 +301,32 @@ export function nomCompta(m, pj, typeLu, quoi) {
   const de = ((m.from || {}).emailAddress || {}).name || 'Inconnu';
   const t = net(String(typeLu).replace(/-/g, ' '), 50);
   return `${jourParis(m.receivedDateTime)} - ${t.charAt(0).toUpperCase() + t.slice(1)}${quoi ? ' - ' + quoi : ''} - ${net(de, 30)} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
+}
+
+// 20/11 — « Mes comptes perso », étape 3 (accord de Franck) : les papiers utiles à la déclaration de revenus
+// (IFU, attestations fiscales, intérêts d'emprunt, reçus de dons, PER) vont tout seuls dans « 31 - Impôts/Revenus AAAA »,
+// avec un nom clair. Reçus de janvier à juin : revenus de l'année précédente ; ensuite : revenus de l'année en cours.
+const FISCAL = [
+  [/\bifu\b|imprim[ée] fiscal unique|revenus mobiliers|2561/i, 'IFU (relevé fiscal)'],
+  [/int[ée]r[êe]ts.{0,40}(pr[êe]t|emprunt|immobilier)|releveannueldinterets/i, 'Attestation intérêts d’emprunt'],
+  [/re[çc]u fiscal|re[çc]u.{0,20}don/i, 'Reçu fiscal (don)'],
+  [/[ée]pargne retraite|\bper\b.{0,30}(fiscal|attestation)|attestation fiscale.{0,40}(retraite|ag2r|mondiale)/i, 'Attestation fiscale PER'],
+  [/attestation fiscale|imprim[ée] fiscal|r[ée]capitulatif fiscal|relev[ée] fiscal/i, 'Attestation fiscale']
+];
+export function fiscalPerso(m, pj, auj = new Date()) {
+  const vu = `${m.subject || ''} ${pj.nom || ''}`;
+  const t = FISCAL.find(([re]) => re.test(vu));
+  if (!t || !/\.(pdf|jpe?g|png|heic)$/i.test(pj.nom || '')) return null;
+  const jour = jourParis(m.receivedDateTime || auj.toISOString());
+  const an = Number(jour.slice(0, 4)), mois = Number(jour.slice(5, 7));
+  const revenus = mois <= 6 ? an - 1 : an;
+  return { type: t[1], revenus, dossier: `03 - Finances personnelles/31 - Impôts/Revenus ${revenus}` };
+}
+export function nomFiscal(m, pj, fp) {
+  const net = (x, n) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, n);
+  const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
+  const de = ((m.from || {}).emailAddress || {}).name || 'Inconnu';
+  return `${jourParis(m.receivedDateTime)} - ${fp.type} revenus ${fp.revenus} - ${net(de, 30)} (${net(String(pj.nom || '').replace(/\.[a-z0-9]+$/i, ''), 40)})${ext}`;
 }
 
 // ---------- Dépôt par les robots des sites (GitHub Actions) ----------

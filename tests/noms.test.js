@@ -20,6 +20,18 @@ test('rangement à la main : nom clair donné, extension d\'origine gardée', ()
   assert.equal(nomRange('gd livre.pdf', 'Grand livre: 2025.pdf', ''), 'Grand livre- 2025.pdf');
 });
 
+const { fiscalPerso, nomFiscal } = await import('../api/_lmnp_mails.js');
+test('papier fiscal perso : rangé dans Revenus de la bonne année, nom clair', () => {
+  const ifu = { ...m, receivedDateTime: '2027-02-20T10:00:00Z', subject: 'Votre IFU 2026' };
+  const fp = fiscalPerso(ifu, { nom: 'doc.pdf' });
+  assert.equal(fp.dossier, '03 - Finances personnelles/31 - Impôts/Revenus 2026');
+  assert.equal(nomFiscal(ifu, { nom: 'doc.pdf' }, fp), '2027-02-20 - IFU (relevé fiscal) revenus 2026 - Comptable Test (doc).pdf');
+  const don = fiscalPerso({ ...m, subject: 'Votre reçu fiscal' }, { nom: 'recu.pdf' });
+  assert.equal(don.revenus, 2026);
+  assert.equal(fiscalPerso({ ...m, subject: 'Facture novembre' }, { nom: 'f.pdf' }), null);
+  assert.equal(fiscalPerso({ ...m, subject: 'Votre IFU' }, { nom: 'logo.gif' }), null);
+});
+
 test('rangement à la main sans nom : la date du mail devant, jamais deux fois', () => {
   assert.equal(nomRange('gd livre.pdf', '', '2026-11-18'), '2026-11-18 - gd livre.pdf');
   assert.equal(nomRange('2026-11-18 - x.pdf', '', '2026-11-18'), '2026-11-18 - x.pdf');
