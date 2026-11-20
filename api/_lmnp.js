@@ -792,6 +792,36 @@ async function lireOnglet(at, chemin, onglet) {
   return enObjets(r.values);
 }
 
+// 20/11 : Claude ajoute une dépense oubliée au registre (onglet Charges), à la ligne suivant la dernière remplie.
+// Jamais d'effacement ni de remplacement ; refus si la même ligne (date, bien, objet) existe déjà.
+export function ligneChargeValide(l) {
+  const n = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  if (!ORDRE_BIENS.includes(String(l.bien || ''))) return { erreur: 'Bien inconnu : ' + ORDRE_BIENS.join(', ') };
+  if (!/^20\d\d-\d\d(-\d\d)?$/.test(String(l.date || ''))) return { erreur: 'Date AAAA-MM ou AAAA-MM-JJ.' };
+  const ttc = n(l.montant), ded = l.deductible == null || l.deductible === '' ? ttc : n(l.deductible);
+  if (!isFinite(ttc) || !isFinite(ded) || Math.abs(ded) > Math.abs(ttc) + 0.01) return { erreur: 'Montants illisibles (déductible ≤ montant).' };
+  if (!String(l.objet || '').trim() || !String(l.fournisseur || '').trim()) return { erreur: 'Fournisseur et objet obligatoires.' };
+  return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, String(l.traitement || 'Charge'), String(l.justificatif || ''), String(l.remarque || '')] };
+}
+export async function ajouterChargeLMNP(at, an, l) {
+  const v = ligneChargeValide(l);
+  if (v.erreur) return v;
+  const chemin = registreChemin(Number(an) || Number(String(l.date).slice(0, 4)));
+  const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Charges')`;
+  const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
+  if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
+  if (!u.ok) throw new Error('OneDrive a répondu ' + u.status);
+  const used = await u.json();
+  const deja = (used.values || []).some((r) => String(r[0]) === v.valeurs[0] && r[1] === v.valeurs[1] && String(r[4]).trim().toLowerCase() === v.valeurs[4].trim().toLowerCase());
+  if (deja) return { erreur: 'Cette ligne existe déjà dans le registre.' };
+  const derniere = Number((/(\d+)$/.exec(String(used.address || '').split(':').pop()) || [])[1]) || (used.values || []).length;
+  const n = derniere + 1;
+  const r = await fetch(`${ws}/range(address='A${n}:J${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [v.valeurs] }) });
+  if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')');
+  cacheChiffres = null;
+  return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs };
+}
+
 let cacheChiffres = null;
 export async function chiffresLMNP(at, { an, frais = false } = {}) {
   an = Number(an) || Number(aujourdhuiParis().slice(0, 4));

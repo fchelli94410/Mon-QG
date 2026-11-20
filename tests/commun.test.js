@@ -40,6 +40,14 @@ test('registre LMNP 2026 comparé à la base : loyers du bureau OK, assurance du
   assert.equal(r['Assurance du prêt LCL (part du studio)'].registre, 0);
 });
 
+test('ligne de dépense LMNP : vérifiée avant d’être écrite', async () => {
+  const { ligneChargeValide } = await import('../api/_lmnp.js');
+  const ok = ligneChargeValide({ date: '2026-12', bien: 'Montévrain', categorie: 'Prêt', fournisseur: 'LCL', objet: 'Assurance prêt part studio', montant: 1059.96, deductible: 296.15 });
+  assert.equal(ok.valeurs[6], 296.15);
+  assert.ok(ligneChargeValide({ date: '2026-12', bien: 'Paris', fournisseur: 'x', objet: 'y', montant: 1 }).erreur);
+  assert.ok(ligneChargeValide({ date: '2026-12', bien: 'Arles', fournisseur: 'x', objet: 'y', montant: 1, deductible: 5 }).erreur);
+});
+
 test('une correction dans la base change l’impôt perso estimé', () => {
   const avant = etatPerso(BASE).a2026.connus[1].montant;
   const b = fusion(BASE, { 'flux.lcl_montevrain_interets.annees.2026': { valeur: 4000 } });
