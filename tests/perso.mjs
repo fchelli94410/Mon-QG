@@ -1,0 +1,17 @@
+// Tests de l'outil « Mes comptes perso » (sans réseau) : node tests/perso.mjs
+import assert from 'node:assert/strict';
+import { impotBareme, avecReduction, estimer2026, revenuPourPinel, etatPerso, ANNEE_2025 } from '../api/_perso.js';
+// Avis 2026 sur les revenus 2025 : revenu imposable 24 741 → barème 1 446, décote 243, impôt 1 203
+assert.deepEqual(impotBareme(24741), { brut: 1446, decote: 243, net: 1203 });
+assert.equal(impotBareme(10000).net, 0);
+// Pinel : la réduction s'arrête à l'impôt dû
+assert.deepEqual(avecReduction(1203, 4340), { utilisee: 1203, perdue: 3137, reste: 0 });
+// 2026 : sans salaire, tout le Pinel est perdu ; ~40 500 € de revenu de gérant l'utilisent en entier
+assert.equal(estimer2026(0).pinelPerdu, 4340);
+assert.equal(revenuPourPinel(), 40500);
+assert.equal(estimer2026(40500).revenuImposable, 37452);
+const e = etatPerso();
+assert.ok(e.a2025.controleOk);
+assert.equal(e.a2025.avecPinel.utilisee, 1203);
+assert.equal(ANNEE_2025.points.length, 3);
+console.log('OK : Mes comptes perso');

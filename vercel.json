@@ -76,6 +76,14 @@
       "destination": "/gestion.html"
     },
     {
+      "source": "/api/perso",
+      "destination": "/api/home?op=perso"
+    },
+    {
+      "source": "/perso",
+      "destination": "/perso.html"
+    },
+    {
       "source": "/api/tri",
       "destination": "/api/home?op=tri"
     },
