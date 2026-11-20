@@ -16,6 +16,16 @@ test('intérêts LCL 2025 partagés comme dans la déclaration (F2 5 226,03 €,
   assert.equal(r.studio, 2119.31);
 });
 
+test('copropriété Montévrain 2025 : 3 508,50 € partagés entre studio, F2 et parkings', () => {
+  const ids = ['copro_montevrain_generales', 'copro_montevrain_batiment', 'copro_montevrain_parking'];
+  const t = { studio: 0, f2: 0, parking: 0 };
+  for (const id of ids) for (const [q, v] of Object.entries(repartir(BASE, id, 2025))) t[q] += v;
+  assert.equal(Math.round((t.studio + t.f2 + t.parking) * 100) / 100, 3508.5);
+  assert.equal(Math.round(t.f2), 2241);
+  assert.equal(Math.round(t.studio), 917);
+  assert.equal(Math.round(t.parking), 351);
+});
+
 test('une correction dans la base change l’impôt perso estimé', () => {
   const avant = etatPerso(BASE).a2026.connus[1].montant;
   const b = fusion(BASE, { 'flux.lcl_montevrain_interets.annees.2026': { valeur: 4000 } });

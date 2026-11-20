@@ -48,7 +48,7 @@
     if (commun.erreur) return `<div class="bloc"><p class="erreur">${esc(commun.erreur)}</p></div>`;
     const cles = commun.cles.map((c) => `<section class="bloc"><h2>Partage : ${esc(c.libelle)}</h2><table class="calcul"><tbody>
       ${c.parts.map((p) => `<tr><td>${esc(p.libelle)}</td><td>${p.pourcent.toLocaleString('fr-FR')} %</td></tr>`).join('')}</tbody></table>
-      <p class="sous">Calculé sur les prix d’achat. Source : ${esc(String(c.source || '').split('/').pop())}</p></section>`).join('');
+      <p class="sous">Source : ${esc(String(c.source || '').split('/').pop())}</p></section>`).join('');
     const flux = commun.flux.map((f) => `<li><span class="bien">${esc(f.outils.map((o) => OUTIL[o] || o).join(' · '))}</span><span>${esc(f.libelle)}<br><span class="ou">${esc(f.source)}</span>
       ${f.annees.map((a) => `<br><label class="champ-l">${a.an} : <input data-ch="flux.${esc(f.id)}.annees.${a.an}" inputmode="decimal" value="${String(a.montant).replace('.', ',')}" size="9"> €</label>${a.repartition ? ` <span class="ou">(${Object.entries(a.repartition).map(([q, v]) => `${esc(q)} ${eur(v)}`).join(', ')})</span>` : ''}`).join('')}</span></li>`).join('');
     return `${cles}<section class="bloc"><h2>Chiffres partagés entre les outils</h2><p class="sous">Corrige un montant puis touche Entrée : tous les tableaux qui l’utilisent suivent. L’ancienne valeur est gardée.</p><ul class="afaire">${flux}</ul></section>`;

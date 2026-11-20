@@ -20,6 +20,32 @@ export const BASE = {
         f2: { poids: 217000, libelle: 'F2 Pinel (revenus fonciers, perso)', outil: 'perso' },
         parking: { poids: 10000, libelle: 'Parking (revenus fonciers, perso)', outil: 'perso' }
       }
+    },
+    // Copropriété Montévrain : le syndic envoie UN relevé pour les 4 lots (145/10 000). Tantièmes de chaque lot lus dans le
+    // règlement de copropriété Artenova (2019) : F2 lot 75 = 93, studio lot 76 = 38, parkings 154 et 161 = 7 + 7.
+    montevrain_copro_generales: {
+      libelle: 'Charges de copropriété générales et eau (tantièmes généraux)',
+      source: '01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/2 - Copropriété/2019 - MTV Reglement copropriete et EDD Artenova.pdf',
+      parts: {
+        studio: { poids: 38, libelle: 'Studio (LMNP)', outil: 'lmnp' },
+        f2: { poids: 93, libelle: 'F2 Pinel (perso)', outil: 'perso' },
+        parking: { poids: 14, libelle: '2 parkings (perso)', outil: 'perso' }
+      }
+    },
+    // Charges du bâtiment C (ascenseur, électricité, chaufferie, chauffage, compteurs) : seulement les 2 logements,
+    // dans le rapport de leurs tantièmes du bâtiment C (F2 271, studio 111).
+    montevrain_copro_batiment: {
+      libelle: 'Charges du bâtiment C et chauffage (tantièmes du bâtiment C)',
+      source: '01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/2 - Copropriété/2019 - MTV Reglement copropriete et EDD Artenova.pdf',
+      parts: {
+        studio: { poids: 111, libelle: 'Studio (LMNP)', outil: 'lmnp' },
+        f2: { poids: 271, libelle: 'F2 Pinel (perso)', outil: 'perso' }
+      }
+    },
+    montevrain_copro_parking: {
+      libelle: 'Charges du parking en sous-sol',
+      source: 'Relevé de charges 2025 du syndic (Matera, 23/10/2026)',
+      parts: { parking: { poids: 14, libelle: '2 parkings (perso)', outil: 'perso' } }
     }
   },
   // ---------- Chiffres partagés (par année) ----------
@@ -28,6 +54,13 @@ export const BASE = {
       annees: { 2025: 7586.17, 2026: 354.53 }, source: 'Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : échéance du 07/12 seule)' },
     lcl_montevrain_assurance: { libelle: 'Assurance du prêt LCL Montévrain', cle: 'montevrain_pret', outils: ['lmnp', 'perso'],
       annees: { 2025: 1173.54, 2026: 1059.96 }, source: 'Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : 12 × 88,33 €)' },
+    // Dépenses réelles 2025 du relevé Matera (3 508,50 € en tout), regroupées par clé de partage
+    copro_montevrain_generales: { libelle: 'Copropriété Montévrain : charges générales et eau', cle: 'montevrain_copro_generales', outils: ['lmnp', 'perso'],
+      annees: { 2025: 2134.32 }, source: 'Relevé Matera 2025 : générales 1 084,57 + eau chaude 755,66 + eau froide 294,09' },
+    copro_montevrain_batiment: { libelle: 'Copropriété Montévrain : bâtiment C et chauffage', cle: 'montevrain_copro_batiment', outils: ['lmnp', 'perso'],
+      annees: { 2025: 1229.39 }, source: 'Relevé Matera 2025 : ascenseur C 129,41 + bâtiment 53,24 + chaufferie 133,04 + chauffage 661,06 + compteurs 252,64' },
+    copro_montevrain_parking: { libelle: 'Copropriété Montévrain : parking en sous-sol', cle: 'montevrain_copro_parking', outils: ['perso'],
+      annees: { 2025: 144.79 }, source: 'Relevé Matera 2025' },
     loyer_bureau_sm_fci: { libelle: 'Loyer du bureau de Saint-Maurice payé par FCI', de: 'fci', vers: 'lmnp', outils: ['lmnp', 'fci'],
       annees: { 2025: 9588 }, source: 'Mail de Fideliance du 26/10/2026 (compte de l’habitation principale)' },
     loyer_bureau_sm_chelsy: { libelle: 'Loyer du bureau de Saint-Maurice payé par Chelsy Invest', de: 'chelsy', vers: 'lmnp', outils: ['lmnp', 'chelsy'],
