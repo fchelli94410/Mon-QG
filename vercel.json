@@ -64,6 +64,18 @@
       "destination": "/lmnp.html"
     },
     {
+      "source": "/api/gestion",
+      "destination": "/api/home?op=gestion"
+    },
+    {
+      "source": "/api/gestion-decision",
+      "destination": "/api/home?op=gestion-decision"
+    },
+    {
+      "source": "/gestion",
+      "destination": "/gestion.html"
+    },
+    {
       "source": "/api/tri",
       "destination": "/api/home?op=tri"
     },

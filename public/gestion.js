@@ -1,0 +1,156 @@
+// Outils de gestion FCI, Chelsy Invest et Compta perso — écran « Ce qui manque » (même principe que l'outil LMNP).
+// Les règles sont côté serveur (api/_gestion.js) ; ici on affiche et on enregistre les réponses de Franck.
+(function () {
+  const app = document.getElementById('app');
+  const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
+  const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso']];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const params = new URLSearchParams(location.search);
+  let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : 'fci';
+  let an = new Date().getFullYear();
+  let donnees = null;
+
+  async function charger(frais) {
+    const btn = document.getElementById('actu');
+    if (btn) { btn.disabled = true; btn.textContent = 'Lecture de OneDrive…'; }
+    try {
+      const r = await fetch(`/api/gestion?s=${societe}&an=${an}${frais ? '&frais=1' : ''}`, { credentials: 'same-origin' });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || d.erreur || 'Erreur ' + r.status);
+      donnees = d;
+      rendu();
+    } catch (e) {
+      app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
+      brancher();
+    }
+  }
+
+  function connexion(msg) {
+    app.innerHTML = `<form class="connexion"><h1>Gestion</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
+      <button class="btn" type="submit">Entrer</button>${msg ? `<p class="erreur">${esc(msg)}</p>` : ''}</form>`;
+    const f = app.querySelector('form');
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
+      if (r.ok) { app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>'; charger(); } else connexion('Mot de passe incorrect.');
+    };
+    f.querySelector('input').focus();
+  }
+
+  function entete() {
+    const maj = donnees ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
+    return `<header class="entete"><h1>Gestion</h1>
+      <div class="societes">${SOCIETES.map(([id, nom]) => `<button data-soc="${id}" class="${id === societe ? 'actif' : ''}">${esc(nom)}</button>`).join('')}</div>
+      <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
+      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>`;
+  }
+
+  function changer(fn) { fn(); donnees = null; history.replaceState(null, '', '/gestion?s=' + societe); app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }
+  function brancher() {
+    app.querySelectorAll('[data-soc]').forEach((b) => { b.onclick = () => changer(() => { societe = b.dataset.soc; }); });
+    app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => changer(() => { an = +b.dataset.an; }); });
+    const a = document.getElementById('actu');
+    if (a) a.onclick = () => charger(true);
+    app.querySelectorAll('[data-decider]').forEach((b) => { b.onclick = () => decider(JSON.parse(b.dataset.cles), b.dataset.decider, b); });
+    app.querySelectorAll('[data-classer]').forEach((b) => { b.onclick = () => classer(b.dataset.classer, b); });
+  }
+
+  async function envoyer(corps, bouton) {
+    bouton.disabled = true; bouton.textContent = '…';
+    try {
+      const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe, an, ...corps }) });
+      if (r.status === 401) return connexion();
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
+      charger(true);
+    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+  }
+  const decider = (cles, decision, bouton) => envoyer({ cles, decision }, bouton);
+  function classer(id, bouton) {
+    const choix = (document.getElementById('cl-' + id) || {}).value;
+    if (choix) envoyer({ cle: 'fic|' + id, decision: choix }, bouton);
+  }
+
+  const ouTrouver = (doc) => (doc.collecte === 'mail' ? `Arrive par mail, rangé tout seul (${doc.ou})` : doc.collecte === 'comptable' ? `Envoyé par le comptable : ${doc.ou}` : `À télécharger par toi : ${doc.ou}`);
+
+  // Liste « à récupérer » : un document manquant par ligne, périodes regroupées, avec les 2 réponses possibles
+  function aRecuperer(d) {
+    const lignes = [];
+    for (const gr of d.groupes) for (const doc of gr.docs) {
+      const manque = doc.cases.filter((c) => c.etat === 'manque');
+      if (!manque.length) continue;
+      const cles = JSON.stringify(manque.map((c) => `doc|${gr.id}|${doc.id}|${c.periode}`));
+      lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(ouTrouver(doc))}</span>
+        <span class="choix"><button class="btn petit" data-decider="sansobjet" data-cles='${esc(cles)}'>N'existe pas</button>
+        <button class="btn petit" data-decider="introuvable" data-cles='${esc(cles)}'>Je ne l'ai pas</button></span></span>
+        <span class="quand">${esc(manque.map((c) => c.libelle).join(', '))}</span></li>`);
+    }
+    for (const a of d.attendus || []) lignes.push(`<li><span class="bien">Mon QG</span><span>${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a>` : esc(a.titre)}<br><span class="ou">${esc(a.source)}</span></span><span class="quand">${a.date ? esc(a.date.split('-').reverse().slice(0, 2).join('/')) : 'attendu'}</span></li>`);
+    return lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
+  }
+
+  function aClasser(d) {
+    const lignes = [];
+    for (const gr of d.groupes) for (const f of gr.aClasser || []) {
+      const options = gr.docs.map((x) => `<option value="${esc(gr.id + '|' + x.id)}">${esc(x.nom)}</option>`).join('');
+      lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span><a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a><br>
+        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Pas un document à suivre</option></select>
+        <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
+    }
+    return lignes.length ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers de ${d.an} que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
+  }
+
+  function caseHtml(c, span) {
+    const sp = span > 1 ? ` colspan="${span}"` : '';
+    if (c.etat === 'ok' && !(c.fichiers || []).length) return `<td class="c ok"${sp} title="N'existe pas (décidé par toi)"><span>${span > 1 ? "✓ N'existe pas" : '✓'}</span></td>`;
+    const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
+    const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'introuvable' ? '∅' : c.etat === 'a_verifier' ? '?' : '·';
+    const etiquette = span > 1 ? `${texte} ${c.etat === 'ok' ? (c.fichiers.length > 1 ? c.fichiers.length + ' documents' : 'Reçu') : ETATS[c.etat]}${span >= 12 ? ' — ' + c.libelle : ''}` : texte;
+    const contenu = c.etat === 'ok' ? `<a href="${esc(c.fichiers[0].lien)}" target="_blank" rel="noopener">${esc(etiquette)}</a>` : `<span>${esc(etiquette)}</span>`;
+    return `<td class="c ${c.etat}"${sp} title="${esc(titre)}">${contenu}</td>`;
+  }
+  function ligneDoc(doc) {
+    let cellules = '';
+    if (doc.freq === 'mois') {
+      const parMois = new Map(doc.cases.map((c) => [+c.periode.slice(5, 7), c]));
+      for (let m = 1; m <= 12; m++) cellules += parMois.has(m) ? caseHtml(parMois.get(m), 1) : '<td class="c rien"></td>';
+    } else if (doc.freq === 'trimestre') cellules = doc.cases.map((c) => caseHtml(c, 3)).join('');
+    else cellules = caseHtml(doc.cases[0], 12);
+    return `<tr><td class="doc">${esc(doc.nom)}<small>${esc(ouTrouver(doc))}</small></td>${cellules}</tr>`;
+  }
+  function carteGroupe(gr) {
+    const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier + (gr.compte.introuvable || 0);
+    const pct = attendus ? Math.round((gr.compte.ok / attendus) * 100) : 100;
+    const alerte = gr.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${gr.dossiersAbsents.map(esc).join(', ')}</p>` : '';
+    return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(gr.nom)}</h3><span class="gestion">${esc(gr.gestion)}</span>
+      <span class="jauge" style="color:var(${pct === 100 ? '--ok' : gr.compte.manque ? '--manque' : '--verif'})">${pct} % reçu</span></div>${alerte}
+      <div class="defile"><table class="grille"><thead><tr><th class="doc"></th>${MOIS.map((m) => `<th>${m}</th>`).join('')}</tr></thead>
+      <tbody>${gr.docs.map(ligneDoc).join('')}</tbody></table></div></section>`;
+  }
+
+  function rendu() {
+    const d = donnees, t = d.total;
+    document.title = d.titre;
+    document.documentElement.style.setProperty('--accent', d.couleur);
+    app.innerHTML = entete() + `<p class="phrase-soc">${esc(d.resume)}</p>
+      <div class="resume">
+      <div class="tuile" style="--c:var(--ok)"><div class="nb">${t.ok}</div><div class="nom">Reçus</div></div>
+      <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>
+      <div class="tuile" style="--c:var(--introuvable)"><div class="nb">${t.introuvable}</div><div class="nom">Tu ne les as pas</div></div>
+      <div class="tuile" style="--c:var(--venir)"><div class="nb">${t.a_venir}</div><div class="nom">À venir</div></div></div>
+      ${aClasser(d)}
+      <section class="bloc"><h2>À récupérer</h2><p class="sous">Documents en retard au ${d.aujourdhui.split('-').reverse().join('/')}, et où les trouver.</p>${aRecuperer(d)}</section>
+      <div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
+      <span><i style="background:var(--manque-fond);border:1px solid var(--manque)"></i>Manquant</span>
+      <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span>
+      <span><i style="background:var(--introuvable-fond);border:1px solid var(--introuvable)"></i>Tu ne l'as pas</span></div>
+      ${d.groupes.map(carteGroupe).join('')}`;
+    brancher();
+  }
+
+  app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>';
+  charger();
+})();
