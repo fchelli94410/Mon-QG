@@ -15,6 +15,7 @@ import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, dec
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
+import { etatPerso, estimer2026 } from './_perso.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -348,6 +349,12 @@ export default async function handler(req, res) {
       const b = (req.body && typeof req.body === 'object') ? req.body : {};
       return send(res, 200, /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision));
     } catch (e) { console.warn('decision', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
+  }
+  // Outil « Mes comptes perso » (page /perso) : impôt 2025 vérifié, estimation 2026 (calculs écrits dans _perso.js, sans réseau)
+  if (op === 'perso') {
+    if (!guard(req, res)) return;
+    const g = new URL(req.url, 'http://x').searchParams.get('gerant');
+    return send(res, 200, g != null ? estimer2026(g) : etatPerso());
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
   if (op === 'gestion' || op === 'gestion-decision') {

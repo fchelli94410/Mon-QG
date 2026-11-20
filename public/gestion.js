@@ -7,6 +7,7 @@
   const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso']];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
+  if (params.get('s') === 'perso') location.replace('/perso');
   let societe = SOCIETES.some(([id]) => id === params.get('s')) ? params.get('s') : 'fci';
   let an = new Date().getFullYear();
   let donnees = null;
@@ -50,7 +51,7 @@
 
   function changer(fn) { fn(); donnees = null; history.replaceState(null, '', '/gestion?s=' + societe); app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }
   function brancher() {
-    app.querySelectorAll('[data-soc]').forEach((b) => { b.onclick = () => changer(() => { societe = b.dataset.soc; }); });
+    app.querySelectorAll('[data-soc]').forEach((b) => { b.onclick = () => (b.dataset.soc === 'perso' ? (location.href = '/perso') : changer(() => { societe = b.dataset.soc; })); });
     app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => changer(() => { an = +b.dataset.an; }); });
     const a = document.getElementById('actu');
     if (a) a.onclick = () => charger(true);

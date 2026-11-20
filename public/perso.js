@@ -1,0 +1,108 @@
+// Outil « Mes comptes perso » : onglets 2025 (déclaration vérifiée), 2026 (estimation), Ce qui manque, Au fil de l'eau (étape 3, à venir).
+// Les règles et les chiffres sont côté serveur (api/_perso.js) ; « Ce qui manque » vient de api/_gestion.js (catalogue perso).
+(function () {
+  const app = document.getElementById('app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
+  const dateFr = (iso) => String(iso || '').split('-').reverse().join('/');
+  let onglet = new URLSearchParams(location.search).get('o') || '2025';
+  let d = null, manque = null, estimation = null;
+  let gerant = 0;
+
+  async function api(url) {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (r.status === 401) { connexion(); throw new Error('connexion'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || 'Erreur ' + r.status);
+    return j;
+  }
+  async function charger() {
+    try { d = await api('/api/perso'); gerant = d.a2026.cible || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); }
+    catch (e) { if (e.message !== 'connexion') app.innerHTML = `<div class="bloc"><p class="erreur">${esc(e.message)}</p></div>`; }
+  }
+  async function chargerManque() {
+    try { manque = await api('/api/gestion?s=perso&an=2026'); } catch (e) { manque = { erreur: e.message }; }
+    if (onglet === 'manque') rendu();
+  }
+  function connexion(msg) {
+    app.innerHTML = `<form class="connexion"><h1>Mes comptes perso</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
+      <button class="btn" type="submit">Entrer</button>${msg ? `<p class="erreur">${esc(msg)}</p>` : ''}</form>`;
+    const f = app.querySelector('form');
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
+      if (r.ok) { app.innerHTML = '<p class="charge">Chargement…</p>'; charger(); } else connexion('Mot de passe incorrect.');
+    };
+  }
+
+  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['courant', 'Au fil de l’eau']];
+  function entete() {
+    return `<header class="entete"><h1>Mes comptes perso</h1></header>
+      <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
+  }
+  function brancher() {
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if (onglet === 'manque' && !manque) chargerManque(); rendu(); }; });
+    const f = document.getElementById('f-gerant');
+    if (f) f.onsubmit = async (ev) => { ev.preventDefault(); gerant = Number(f.querySelector('input').value.replace(/\s/g, '')) || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); };
+  }
+
+  function vue2025() {
+    const a = d.a2025;
+    const points = a.points.map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
+      <span class="sous">${esc(p.detail)}</span><br><span>➜ ${esc(p.action)}</span></div>`).join('');
+    return `<div class="resume">
+      <div class="tuile" style="--c:var(--venir)"><div class="nb">${eur(a.avis.impot)}</div><div class="nom">Impôt 2025 payé</div></div>
+      <div class="tuile" style="--c:var(--ok)"><div class="nb">${eur(a.avis.rembourse)}</div><div class="nom">Remboursé le ${dateFr(a.avis.rembourseLe)}</div></div>
+      <div class="tuile" style="--c:var(--manque)"><div class="nb">${eur(a.avecPinel.utilisee)}</div><div class="nom">En trop (Pinel oublié)</div></div>
+      <div class="tuile" style="--c:var(--verif)"><div class="nb">${a.avis.tmi} %</div><div class="nom">Taux de ta dernière tranche</div></div></div>
+      <section class="bloc"><h2>À faire (${a.points.length})</h2>${points}</section>
+      <section class="bloc"><h2>Le calcul de ton impôt 2025</h2><table class="calcul"><tbody>
+      ${a.revenus.map((r) => `<tr><td>${esc(r.libelle)}</td><td>${eur(r.montant)}</td></tr>`).join('')}
+      <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
+      <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
+      <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration 2025 (OneDrive, 31 - Impôts).</p></section>`;
+  }
+
+  function vue2026() {
+    const a = d.a2026, e = estimation || a.sansSalaire;
+    return `<section class="bloc"><h2>Ton impôt 2026 (estimation)</h2>
+      <p class="sous">Revenus connus au 20/11 : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)} (déduits). Barème ${d.bareme} en attendant celui de 2026.</p>
+      <form id="f-gerant" class="champ"><label>Revenu de gérant 2026 (après cotisations) <input inputmode="numeric" value="${e.revenuGerant}"></label><button class="btn">Calculer</button></form>
+      <table class="calcul"><tbody>
+      <tr><td>Revenu imposable</td><td>${eur(e.revenuImposable)}</td></tr>
+      <tr><td>Impôt avant Pinel</td><td>${eur(e.net)}</td></tr>
+      <tr><td>Réduction Pinel utilisée</td><td>${eur(e.pinelUtilise)}</td></tr>
+      <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
+      <tr><td>Impôt à payer</td><td>${eur(e.impotFinal)}</td></tr></tbody></table>
+      <p class="phrase">Sans salaire de FCI, tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faut environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser ; les cotisations sociales s'ajoutent (question posée à Fideliance : rémunération ou dividendes).</p></section>
+      <section class="bloc"><h2>Pour la déclaration de mai 2027</h2><ul class="points">
+      ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? 'compte à l’étranger à déclarer (1 500 € d’amende sinon)' : 'rien à déclarer'}</li>`).join('')}
+      <li>Allocation France Travail et Pinel (4 340 €) à reporter.</li></ul></section>`;
+  }
+
+  function vueManque() {
+    if (!manque) return '<p class="charge">Lecture de OneDrive…</p>';
+    if (manque.erreur) return `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
+    const lignes = [];
+    for (const gr of manque.groupes) for (const doc of gr.docs) {
+      const c = doc.cases.filter((x) => x.etat === 'manque');
+      if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
+    }
+    return `<section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+  }
+
+  function rendu() {
+    let corps = '';
+    if (onglet === '2025') corps = vue2025();
+    else if (onglet === '2026') corps = vue2026();
+    else if (onglet === 'manque') corps = vueManque();
+    else corps = '<section class="bloc"><h2>Au fil de l’eau</h2><p>Étape 3 : tes dépenses perso classées chaque mois (perso ou FCI), à partir de tes relevés. Pas encore commencé.</p></section>';
+    app.innerHTML = entete() + corps;
+    brancher();
+  }
+
+  app.innerHTML = '<p class="charge">Chargement…</p>';
+  charger();
+  if (onglet === 'manque') chargerManque();
+})();
