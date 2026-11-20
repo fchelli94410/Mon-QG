@@ -16,6 +16,7 @@
   // Les cartes à passer, dans l'ordre : documents, paiements, questions
   function cartes(d) {
     const out = [];
+    if (!d.biens && d.groupes) d = { ...d, biens: d.groupes };
     for (const b of d.biens || []) for (const doc of b.docs || []) {
       if (doc.id === 'depenses') continue; // remplacé par les paiements un par un
       const cs = (doc.cases || []).filter((c) => c.etat === 'manque' && !c.depose);
@@ -52,9 +53,12 @@
   };
 
   let etat = null;
-  function ouvrir({ donnees, an, recharger }) {
+  // 20/11 : aussi pour « Mes comptes perso » et Chelsy Invest : decider(cle, decision) enregistre la réponse
+  // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
+  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP' }) {
     const file = cartes(donnees);
-    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length };
+    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom,
+      decider: decider || ((cle, decision) => envoyer('/api/lmnp-decision', { an, cle, decision })) };
     let ov = document.getElementById('jeu');
     if (!ov) { ov = document.createElement('div'); ov.id = 'jeu'; document.body.appendChild(ov); }
     ov.className = 'jeu ouvert';
@@ -120,9 +124,9 @@
     bouton.classList.add('attente');
     try {
       if (c.type === 'question') await envoyer('/api/journal?id=' + encodeURIComponent(c.src.rowId), { statut: 'Traité', reponse: a === 'oui' ? 'Oui' : 'Non' }, 'PATCH');
-      else if (c.type === 'paiement') { if (a === 'perso') await envoyer('/api/lmnp-decision', { an: etat.an, cle: c.src.cle, decision: 'perso' }); else remettre(c.cle); }
-      else if (c.type === 'fichier') await envoyer('/api/lmnp-decision', { an: etat.an, cle: c.cle, decision: choix });
-      else for (const k of c.decisions) await envoyer('/api/lmnp-decision', { an: etat.an, cle: k, decision: a });
+      else if (c.type === 'paiement') { if (a === 'perso') await etat.decider(c.src.cle, 'perso'); else remettre(c.cle); }
+      else if (c.type === 'fichier') await etat.decider(c.cle, choix);
+      else for (const k of c.decisions) await etat.decider(k, a);
       etat.faits++;
       suivante(carte, 'droite', ENCOURAGE[etat.faits % ENCOURAGE.length]);
     } catch (e) {
@@ -144,8 +148,8 @@
     const ov = document.getElementById('jeu');
     const complet = rienAFaire || etat.tard === 0;
     const titre = complet ? 'Tu es à jour !' : 'Bravo !';
-    const phrase = rienAFaire ? 'Rien ne manque : tous tes documents LMNP sont là.'
-      : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. Ton LMNP est à jour.`
+    const phrase = rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
+      : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. Ton ${etat.nom} est à jour.`
         : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard. Je te les redemande dans 2 jours.`;
     ov.innerHTML = `<div class="jeu-haut"><button class="jeu-x" data-j="fermer" aria-label="Fermer">✕</button><div class="jeu-barre"><i style="width:100%"></i></div></div>
       <div class="jeu-scene"><div class="jeu-fin"><div class="jeu-trophee ${calme() ? '' : 'saute'}">${complet ? '🏆' : '💪'}</div><h2>${titre}</h2><p>${esc(phrase)}</p>

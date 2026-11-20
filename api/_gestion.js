@@ -174,7 +174,8 @@ export const cheminsGroupe = (gr, an) => gr.dossiers.map((d) => (typeof d === 'f
 // Décision de Franck sur un document manquant (doc|<groupe>|<doc>|<période>) ou un fichier non reconnu (fic|<id>)
 export function decisionGestionValide(cle, decision) {
   cle = String(cle || ''); decision = String(decision || '');
-  if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable)$/.test(decision);
+  // 20/11 : « depose » (mis dans A TRAITER) depuis le mode « On en est où ? », comme l'outil LMNP
+  if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable|depose)$/.test(decision);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|[a-z]+\|[a-z0-9]+)$/i.test(decision);
   return false;
 }
@@ -252,7 +253,7 @@ export async function deciderGestion(at, societe, an, cle, decision) {
   if (!soc || !an || !decisionGestionValide(cle, decision)) return { erreur: 'décision illisible' };
   const chemin = soc.decisions(an);
   const decisions = (await contenuJson(at, chemin)) || {};
-  decisions[cle] = decision;
+  decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
   const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   caches.delete(`${soc.id}|${an}`);
