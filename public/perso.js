@@ -61,7 +61,7 @@
     commun = null; d = null; await Promise.all([chargerCommun(), charger()]);
   }
   function entete() {
-    return `<header class="entete"><h1>Mes comptes perso</h1></header>
+    return `<header class="entete"><h1>Mes comptes perso</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   function brancher() {

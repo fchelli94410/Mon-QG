@@ -1,0 +1,103 @@
+// Page d'accueil « Mes comptes » (20/11) : les 4 outils de gestion côte à côte (LMNP, Perso, Chelsy Invest, FCI).
+// Chaque carte se remplit seule dès que son outil répond (une lenteur OneDrive n'en bloque aucune autre).
+(function () {
+  const app = document.getElementById('app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
+  const ICO = {
+    maison: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>',
+    perso: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    holding: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5"/></svg>',
+    societe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>'
+  };
+  const OUTILS = [
+    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=2026', chiffres: null },
+    { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=2026', chiffres: '/api/perso' },
+    { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=2026', chiffres: '/api/chelsy' },
+    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=2026', chiffres: '/api/fci' }
+  ];
+  const etat = {};
+
+  async function api(url) {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (r.status === 401) { const e = new Error('connexion'); e.connexion = true; throw e; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || 'Erreur ' + r.status);
+    return j;
+  }
+  function connexion(msg) {
+    app.innerHTML = `<form class="connexion"><h1>Mes comptes</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
+      <button class="btn" type="submit">Entrer</button>${msg ? `<p class="erreur">${esc(msg)}</p>` : ''}</form>`;
+    const f = app.querySelector('form');
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
+      if (r.ok) demarrer(); else connexion('Mot de passe incorrect.');
+    };
+  }
+
+  // Ce que chaque carte montre : un grand chiffre, deux lignes, l'état des documents
+  function resume(o) {
+    const e = etat[o.id] || {};
+    const d = e.chiffres;
+    if (o.id === 'perso' && d) return { nb: eur(d.a2026.sansSalaire.impotFinal), lib: 'd’impôt prévu en 2026', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') ? ['Pinel oublié : corriger avant le 30/11', '+1 203 €'] : ['Réduction Pinel par an', '4 340 €']] };
+    if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
+    if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter', eur(d.a2026.deficitsReportes)]] };
+    if (o.id === 'lmnp' && e.manque && !e.manque.erreur) {
+      const t = e.manque.total || {};
+      return { nb: String(t.ok || 0), lib: 'documents 2026 reçus', lignes: [['À vérifier', String(t.a_verifier || 0)], ['À venir', String(t.a_venir || 0)]] };
+    }
+    return null;
+  }
+  function pastilleManque(o) {
+    const m = (etat[o.id] || {}).manque;
+    if (!m) return '<span class="etat gris">Lecture de OneDrive…</span>';
+    if (m.erreur) return '<span class="etat gris">Documents : indisponible</span>';
+    const n = (m.total && m.total.manque) || 0;
+    return n ? `<span class="etat rouge">${n} document${n > 1 ? 's' : ''} manquant${n > 1 ? 's' : ''}</span>` : '<span class="etat vert">Rien ne manque</span>';
+  }
+  function carte(o) {
+    const r = resume(o);
+    const corps = r
+      ? `<div class="chiffre"><span class="nb">${esc(r.nb)}</span><span class="lib">${esc(r.lib)}</span></div>
+         <div class="lignes">${r.lignes.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`
+      : '<div class="squelette" style="width:55%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:80%"></div>';
+    const manque = o.id === 'lmnp' ? `${o.url}` : `${o.url}?o=manque`;
+    return `<article class="outil" style="--c:${o.c}">
+      <div class="tete"><div class="ico">${ICO[o.ico]}</div><div><h2>${esc(o.nom)}</h2><p class="role">${esc(o.role)}</p></div></div>
+      ${corps}
+      <div>${pastilleManque(o)}</div>
+      <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a>${o.id === 'lmnp' ? '' : `<a href="${o.url}?o=collecte">Collecte</a>`}</div>
+    </article>`;
+  }
+  function totalManque() {
+    let n = 0, pret = true;
+    for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (!m.erreur) n += (m.total && m.total.manque) || 0; }
+    return { n, pret };
+  }
+  function rendu() {
+    const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const tm = totalManque();
+    app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
+        <p>Quatre outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
+        <div class="bilan"><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${tm.pret ? `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer` : 'Comptage en cours…'}</span></div></header>
+      <section class="grille">${OUTILS.map(carte).join('')}</section>
+      <section class="bas">
+        <div class="carte2"><h3>Chiffres communs</h3><p>Loyers du bureau, prêts et copropriété de Montévrain, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
+          <a class="lien" href="/perso?o=commun">Voir et corriger les chiffres communs →</a></div>
+        <div class="carte2"><h3>Bientôt dans FCI</h3><p>La gestion de FCI va grandir, dans la même appli et avec les mêmes chiffres.</p>
+          <ul class="feuille"><li>Suivi des dépenses et de ce que FCI te doit<span class="etat gris">en préparation</span></li>
+          <li>Pointage bancaire FCI et Chelsy<span class="etat gris">après tes relevés</span></li>
+          <li>Clients, devis et factures<span class="etat gris">à venir</span></li></ul></div>
+      </section>`;
+  }
+
+  function demarrer() {
+    rendu();
+    let bloque = false;
+    const prendre = (o, cle, url) => api(url).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
+      .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: e.message } }; rendu(); });
+    for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }
+  }
+  demarrer();
+})();
