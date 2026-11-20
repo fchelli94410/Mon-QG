@@ -290,3 +290,25 @@ test('R5-3 : le montant payé, pas le premier « € TTC »', () => {
   assert.equal(montantMail('Prix TTC 14,40 € au lieu de 18,00 € TTC'), '14,40 EUR');
   assert.equal(montantMail('4,79 € TTC (3,99 € HT)'), '4,79 EUR');
 });
+
+// Relecture 6 (20/11) : « = » ne passe plus avant « Total TTC » ; confirmations Navigo ; mots inclus dans d'autres.
+test('R6-1 : le montant payé malgré un « = » plus tôt', () => {
+  assert.equal(montantMail('https://www.ovh.com/manager/?ref=fr#/billing Prix HT 3,99 € Total TTC 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('TVA (20%) = 0,80 € Total TTC 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('Taux TVA = 20 % Montant HT 3,99 € Montant TTC 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('12 mois x 1,99 € = 23,88 € HT TVA 4,78 € Total TTC 28,66 €'), '28,66 EUR');
+  assert.equal(montantMail('Abonnement 4,79 € TTC x 3 mois = 14,37 € TTC'), '14,37 EUR');
+});
+test('R6-2 : confirmations Navigo et factures aux mots proches acceptées', () => {
+  for (const [de, sujet] of [
+    ['ne-pas-repondre@iledefrance-mobilites.fr', "Confirmation d'achat Navigo Mois"],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre achat a bien été effectué'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Confirmation de votre paiement'],
+    ['ne-pas-repondre@iledefrance-mobilites.fr', 'Votre prélèvement Navigo Annuel'],
+    ['noreply@tm.openai.com', 'Your receipt from OpenAI - usage-based spending'],
+    ['no-reply@ovh.com', 'Facture FR123456 en devise USD'],
+    ['no-reply@ovh.com', 'Votre facture simplifiée OVHcloud'],
+    ['billing@hostinger.com', "Hostinger : votre facture pour l'offre Premium H_123"]
+  ]) assert.ok(fraisConnu(mail4(de, sujet, '12,00 €')), sujet);
+  assert.equal(fraisConnu(mail4('newsletter@ovhcloud.com', 'Découvrez nos offres : votre facture allégée')), null);
+});
