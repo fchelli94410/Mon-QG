@@ -13,7 +13,7 @@ import { waitUntil } from '@vercel/functions';
 import { syncRappels } from './_rappels.js';
 import { jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL } from './_tri.js';
 import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
-import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers } from './_pj.js';
+import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
@@ -715,6 +715,19 @@ export const TOOLS = [
         if (e.reconnect) return { erreur: "OneDrive refuse l'écriture : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
         throw e;
       }
+    }
+  },
+  {
+    name: 'dezipper',
+    title: 'Ouvrir un zip dans OneDrive',
+    description: "Ouvre un fichier .zip rangé dans le OneDrive de Franck : son contenu est mis dans un dossier du même nom, juste à côté (« Revenus 2025/impot_revenu2025.zip » → « Revenus 2025/impot_revenu2025/ »). Le zip reste en place, rien n'est écrasé (nom pris = renommé). Renvoie le chemin de chaque fichier : lis-les ensuite avec lire_piece_jointe (fichier = chemin). Zip reçu par mail : d'abord ranger_piece_jointe, puis dezipper. dossier (facultatif) : autre dossier de destination. Limites : 60 Mo de zip, 150 Mo une fois ouvert, pas de zip protégé par mot de passe.",
+    inputSchema: { type: 'object', properties: { fichier: { type: 'string', description: 'Chemin OneDrive du .zip depuis la racine, ou lien OneDrive.' }, dossier: { type: 'string', description: 'Facultatif : dossier de destination (sinon un dossier du nom du zip, à côté).' } }, required: ['fichier'] },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      try { return await dezipperOneDrive(at, a.fichier, { dossier: a.dossier }); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
   {

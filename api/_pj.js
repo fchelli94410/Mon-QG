@@ -3,6 +3,8 @@
 // donc un zip de 9 Mo (bail du Havre) ou plus passe sans problème. Gratuit (Microsoft Graph).
 // Jamais de suppression ni d'écrasement : si le nom existe déjà dans le dossier, OneDrive renomme (« nom 1.pdf »).
 
+import { lireZip } from './_zip.js';
+
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
 const MORCEAU = 320 * 1024 * 10; // 3,2 Mo (multiple de 320 Kio, exigé par OneDrive)
@@ -274,4 +276,31 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin })) };
+}
+
+// ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------
+// Le zip reste en place ; son contenu va dans un dossier du même nom, à côté (« impot_revenu2025.zip » → « impot_revenu2025/ »).
+// Jamais d'écrasement (nom pris = renommé). Ensuite chaque fichier se lit avec lire_piece_jointe.
+const MAX_ZIP = 60 * 1024 * 1024;
+export async function dezipperOneDrive(at, fichier, { dossier } = {}) {
+  const p = propre(String(fichier || '').replace(/^.*?\/Documents\//, '').replace(/%[0-9A-F]{2}/gi, (x) => { try { return decodeURIComponent(x); } catch { return x; } }));
+  if (!/\.zip$/i.test(p)) return { erreur: 'Donne le chemin OneDrive d’un fichier .zip.' };
+  const url = '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/') + ':';
+  const m = await g(at, url + '?$select=name,size,file');
+  if (m.status === 404) return { erreur: 'Zip introuvable dans OneDrive : ' + p };
+  if (!m.ok) throw new Error('OneDrive a répondu ' + m.status);
+  const info = await m.json();
+  if ((info.size || 0) > MAX_ZIP) return { erreur: 'Zip trop gros (plus de 60 Mo).' };
+  const d = await g(at, url + '/content');
+  if (!d.ok) throw new Error('OneDrive a répondu ' + d.status + ' (téléchargement du zip)');
+  const fichiers = lireZip(Buffer.from(await d.arrayBuffer()));
+  const cible = propre(dossier) || p.replace(/\.zip$/i, '');
+  const ranges = [], echecs = [];
+  for (const f of fichiers) {
+    const parties = f.nom.split('/');
+    const nom = parties.pop();
+    try { const r = await envoyerOneDrive(at, [cible, ...parties].join('/'), nom, f.donnees); ranges.push({ ...r, chemin: [cible, ...parties, r.nom].join('/') }); }
+    catch (e) { if (e.reconnect) throw e; echecs.push({ nom: f.nom, erreur: e.message }); }
+  }
+  return { zip: p, dossier: cible, fichiers: ranges.length, ranges, echecs };
 }
