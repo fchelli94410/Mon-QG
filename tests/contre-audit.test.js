@@ -184,3 +184,32 @@ test('m9 : public/lmnp.js ouvre le jeu avec pref « lmnp| »', async () => {
   const src = fs.readFileSync(new URL('../public/lmnp.js', import.meta.url), 'utf8');
   assert.match(src, /LMNPJeu\.ouvrir\(\{[^}]*pref: 'lmnp\|'/);
 });
+
+// ---------- 3e relecture (20/11) ----------
+const mailR = (address, name, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name } }, receivedDateTime: '2026-11-14T09:00:00Z', hasAttachments: false, bodyPreview });
+test('R1 : un acte du greffe rangé dans 211 Juridique n’est pas le dépôt des comptes', () => {
+  const J = '02 - Activités Professionnelles/21.FCI/211 - Juridique';
+  const etat = (nom, id = 'greffe') => etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: [{ id: 'g1abcd', nom, lien: 'x', dossier: J }] }]]), 2026, AUJ, {}).groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === id).cases[0].etat;
+  assert.equal(etat('2026-03-10 - Greffe - modification des statuts (transfert de siège) - FCI.pdf'), 'manque');
+  assert.equal(etat('2026-02-01 - Récépissé greffe - nomination du président - FCI.pdf'), 'manque');
+  assert.equal(etat('2026-07-10 - Greffe - certificat de dépôt des comptes - FCI.pdf'), 'ok');
+  assert.equal(etat("2026-03-01 - Décisions de l'associé unique - nomination commissaire aux comptes - FCI.pdf", 'appro'), 'manque');
+  assert.equal(etat('2026-06-20 - PV AGO 2026 - FCI.pdf', 'appro'), 'ok');
+});
+test('R2 : « facturation », « upcoming invoice », impayés reformulés ne sont pas des factures FCI', () => {
+  for (const m of [mailR('noreply@ovh.com', 'OVHcloud', 'Vos informations de facturation ont été modifiées'), mailR('noreply@ovh.com', 'OVHcloud', 'Évolution de nos tarifs et de la facturation au 1er janvier'), mailR('billing@hostinger.com', 'Hostinger', 'Mettez à jour votre adresse de facturation'), mailR('no-reply@mail.anthropic.com', 'Anthropic', 'Your upcoming invoice for Claude Max'), mailR('no-reply@mail.anthropic.com', 'Anthropic', "Claude Pro : votre facture n'a pas pu être payée"), mailR('noreply@ovh.com', 'OVHcloud', 'Votre facture FR123 - prélèvement rejeté'), mailR('billing@hostinger.com', 'Hostinger', 'Facture H_123 - échéance dépassée'), mailR('noreply@ovh.com.phish.ru', 'OVH', 'Votre facture')]) assert.equal(fraisConnu(m), null, m.subject);
+  assert.equal((fraisConnu(mailR('noreply@ovh.com', 'OVHcloud', 'Votre facture OVHcloud FR56821439')) || {}).libelle, 'OVH');
+  assert.equal((fraisConnu(mailR('billing@hostinger.com', 'Hostinger', 'Invoice H_12345678')) || {}).libelle, 'Hostinger');
+  assert.equal((fraisConnu(mailR('billing@hostinger.com', 'Hostinger', 'Payment successful')) || {}).libelle, 'Hostinger');
+  assert.equal((fraisConnu(mailR('service@paypal.fr', 'PayPal', 'Vous avez envoyé un paiement à Hostinger', 'paiement de 13,19 € à Hostinger')) || {}).libelle, 'Hostinger');
+});
+test('R3 : un mail IDFM / RATP qui n’est pas un justificatif n’est pas rangé chez FCI', () => {
+  assert.equal(fraisConnu(mailR('newsletter@iledefrance-mobilites.fr', 'Île-de-France Mobilités', 'Travaux : RER B interrompu ce week-end')), null);
+  assert.equal(fraisConnu(mailR('info@ratp.fr', 'RATP', 'Perturbations ligne A ce week-end')), null);
+  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre justificatif de paiement Navigo')) || {}).libelle, 'Navigo');
+  assert.equal((fraisConnu(mailR('noreply@iledefrance-mobilites.fr', 'IDFM', 'Votre attestation')) || {}).libelle, 'Navigo');
+});
+test('montant payé : le TTC passe avant le HT', () => {
+  assert.equal(montantMail('Total HT 3,99 € TTC 4,79 €'), '4,79 EUR');
+  assert.equal(montantMail('Votre facture de 12,00 €'), '12,00 EUR');
+});
