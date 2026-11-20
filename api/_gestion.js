@@ -101,7 +101,10 @@ export const SOCIETES = {
           { id: 'les3m', nom: 'Les 3M : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /les ?3 ?m.{0,40}(plaquette|bilan|comptes|ag)|(plaquette|bilan|comptes).{0,40}les ?3 ?m/i, collecte: 'comptable', ou: 'Fideliance' },
           { id: 'cc3m', nom: 'Les 3M : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /compte courant.{0,30}chelsy|\bcc\b.{0,10}chelsy/i, collecte: 'comptable', ou: 'Fideliance' },
           { id: 'freeriders', nom: 'Les Freeriders : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /freeriders/i, collecte: 'comptable', ou: 'Fideliance' },
-          { id: 'trident', nom: 'Le Trident : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /trident/i, collecte: 'comptable', ou: 'Fideliance' }
+          { id: 'trident', nom: 'Le Trident : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /trident/i, collecte: 'comptable', ou: 'Fideliance' },
+          // 20/11 (relecture du bilan 2025) : le bilan compte aussi les avances aux SCI Le Trident (5 035 €) et Les Freeriders (8 958 €)
+          { id: 'ccfreeriders', nom: 'Les Freeriders : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /freeriders.{0,40}compte courant|compte courant.{0,40}freeriders/i, collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'cctrident', nom: 'Le Trident : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /trident.{0,40}compte courant|compte courant.{0,40}trident/i, collecte: 'comptable', ou: 'Fideliance' }
         ]
       },
       {
@@ -113,7 +116,10 @@ export const SOCIETES = {
           { id: 'affectation', nom: 'Décision d’affectation du résultat', freq: 'an', limite: 6, mots: /affectation du r[ée]sultat/i, collecte: 'comptable', ou: 'Fideliance' },
           { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', limite: 5, mots: IS, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: CFE, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-          { id: 'fideliance', nom: 'Factures d’honoraires Fideliance (bilan et AG)', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
+          { id: 'fideliance', nom: 'Factures d’honoraires Fideliance (bilan et AG)', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' },
+          // 20/11 (relecture du bilan 2025) : le don de 1 000 € donne 600 € de réduction mécénat → le reçu fiscal est obligatoire
+          { id: 'recudon', nom: 'Reçu fiscal du don (réduction mécénat)', freq: 'an', limite: 12, mots: /re[çc]u fiscal|re[çc]u.{0,20}don|cerfa.{0,10}11580|saint.?amour/i, collecte: 'toi', ou: 'association bénéficiaire (Saint-Amour)' },
+          { id: 'droits', nom: 'Justificatif des droits d’enregistrement (240 € en 2025)', freq: 'an', limite: 12, mots: /droits? d.enregistrement|enregistrement/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel) ou Fideliance' }
         ]
       },
       {
@@ -153,7 +159,13 @@ export const SOCIETES = {
           { id: 'pinel', nom: 'Justificatifs Pinel (loyers et charges du bien)', freq: 'an', apres: 3, mots: /pinel/i, collecte: 'toi', ou: 'gestionnaire du bien Pinel' },
           { id: 'francetravail', nom: 'Attestation fiscale France Travail', freq: 'an', apres: 3, mots: /france ?travail|p[ôo]le emploi/i, collecte: 'toi', ou: 'francetravail.fr (Mes attestations)' },
           { id: 'interetslcl', nom: 'Attestation des intérêts du prêt LCL (Montévrain)', freq: 'an', apres: 3, mots: /int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier)|RELEVEANNUELDINTERETS/i, collecte: 'toi', ou: 'LCL (espace client, documents, février)' },
-          { id: 'recapbaltard', nom: 'Récapitulatif annuel de gérance Baltard (F2 Pinel)', freq: 'an', apres: 3, mots: /baltard|r[ée]capitulatif annuel|\bcrg\b.{0,20}annuel/i, collecte: 'toi', ou: 'Immo Baltard (à demander à Karine Lerman)' }
+          { id: 'recapbaltard', nom: 'Récapitulatif annuel de gérance Baltard (F2 Pinel)', freq: 'an', apres: 3, mots: /baltard|r[ée]capitulatif annuel|\bcrg\b.{0,20}annuel/i, collecte: 'toi', ou: 'Immo Baltard (à demander à Karine Lerman)' },
+          // 20/11 (relecture de la déclaration 2025) : chaque case remplie doit avoir son justificatif
+          { id: 'tfmontevrain', nom: 'Taxe foncière Montévrain (F2 et parking, revenus fonciers)', freq: 'an', limite: 12, mots: /taxe fonci[èe]re.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}taxe fonci[èe]re/i, collecte: 'toi', ou: 'impots.gouv (espace particulier, avis de taxe foncière)' },
+          { id: 'copromontevrain', nom: 'Relevé annuel des charges de copropriété Montévrain', freq: 'an', apres: 6, mots: /r[ée]capitulatif de charges|charges? de copro.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}charges? de copro|matera|\basl\b/i, collecte: 'toi', ou: 'syndic ASL Immobilier (avant : Matera)' },
+          { id: 'gerant', nom: 'Montant du revenu de gérant FCI et de la CSG déductible (cases 1GB et 6DE)', freq: 'an', apres: 4, mots: /2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant/i, collecte: 'comptable', ou: 'Fideliance (avec le bilan FCI)' },
+          { id: 'etranger', nom: 'Relevés annuels des comptes à l’étranger (Binance, bunq) pour le formulaire 3916', freq: 'an', apres: 4, mots: /binance|bunq|\b3916\b/i, collecte: 'toi', ou: 'Binance et bunq (relevé annuel ou attestation)' },
+          { id: 'plateformes', nom: 'Récapitulatifs annuels des plateformes (Airbnb, Booking) pour la rubrique économie collaborative', freq: 'an', apres: 2, mots: /airbnb.{0,40}(annuel|r[ée]capitulatif|rapport)|booking.{0,40}(annuel|r[ée]capitulatif)|(annuel|rapport).{0,30}(airbnb|booking)/i, collecte: 'toi', ou: 'Airbnb et Booking (espace hôte, janvier)' }
         ]
       }
     ]
