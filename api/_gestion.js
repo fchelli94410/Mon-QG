@@ -51,6 +51,12 @@ export const SOCIETES = {
           { id: 'note', nom: 'Factures et justificatifs du mois', freq: 'mois', mois: TOUS, jour: 28, mots: /./, collecte: 'toi', ou: 'factures, tickets et notes de frais du mois' },
           { id: 'free', nom: 'Box internet Free (payée par FCI depuis août 2025)', freq: 'mois', mois: TOUS, jour: 5, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (espace abonné)' },
           { id: 'navigo', nom: 'Navigo', freq: 'mois', mois: TOUS, jour: 10, mots: /navigo|iledefrance|ratp/i, collecte: 'mail', ou: 'Île-de-France Mobilités' },
+          // 20/11 (Franck) : abonnements dont la facture arrive par mail ; liste complétée au fil des mails reçus
+          { id: 'claude', nom: 'Abonnement Claude (Anthropic)', freq: 'mois', mois: TOUS, jour: 14, mots: /anthropic|\bclaude\b/i, collecte: 'mail', ou: 'reçu Anthropic par mail' },
+          { id: 'openai', nom: 'Abonnement ChatGPT (OpenAI)', freq: 'mois', mois: TOUS, jour: 28, mots: /openai|chatgpt/i, collecte: 'mail', ou: 'reçu OpenAI ou PayPal par mail' },
+          { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'mois', mois: TOUS, jour: 5, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail' },
+          { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 3, mots: /microsoft/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
+          { id: 'hostinger', nom: 'Hébergement Hostinger (site et mail FCI)', freq: 'an', limite: 5, mots: /hostinger/i, collecte: 'mail', ou: 'facture Hostinger ou PayPal par mail' },
           { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
         ]
       },
