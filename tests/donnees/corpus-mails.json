@@ -1,0 +1,3839 @@
+{
+ "sujets": [
+  {
+   "de": "account-security-noreply@accountprotection.microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Activité de connexion inhabituelle",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Facture FR123 : souscription Hostinger",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Get 80% off — invoice later",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Hostinger - Your invoice is ready",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Hostinger : votre facture pour l'offre Premium H_123",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Invoice #H123 cancelled",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Invoice H_3 - Terms renewal",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Votre facture Hostinger - renouvellement à tarif préférentiel",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your invoice is due in 7 days",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your payment was successful",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Facture H_123 - échéance dépassée",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Invoice H_123456 paid",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Invoice H_12345678",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Invoice for your Hostinger order",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Mettez à jour votre adresse de facturation",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Payment successful",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Your subscription expires in 7 days - renew now",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "info@ratp.fr",
+   "nom": "RATP",
+   "sujet": "Perturbations ligne A ce week-end",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Invoice #123 – Format PDF",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your Claude Max subscription has been cancelled - final invoice",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "nom": "Anthropic, PBC",
+   "sujet": "Your receipt from Anthropic, PBC #2345-6789",
+   "apercu": "Amount paid €21.60",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "nom": "Anthropic, PBC",
+   "sujet": "Your receipt from Anthropic, PBC #2557-1219-8367",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "jean.dupont@gmail.com",
+   "nom": "Jean (ex-anthropic)",
+   "sujet": "Re: facture",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "marketing@hostinger.com",
+   "nom": "Hostinger",
+   "sujet": "Black Friday : -80 % sur votre abonnement",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business - mise à jour de licences",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business – abonnement annuel avec augmentation de licences",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft Store",
+   "sujet": "Votre commande Microsoft Store - Surface Pro",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Action requise : problème de paiement pour votre abonnement",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Votre abonnement Microsoft 365 Famille a été renouvelé",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Votre facture Microsoft 365 Business Standard",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Votre facture Microsoft 365 Personnel",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "nom": "Microsoft",
+   "sujet": "Votre reçu Microsoft : Minecraft Java Edition",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "microsoftrewards@email.microsoftrewards.com",
+   "nom": "Microsoft Rewards",
+   "sujet": "Votre commande Microsoft Rewards",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Achetez votre Navigo sur votre téléphone",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Confirmation d'achat Navigo Mois",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de commande Navigo",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre paiement",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo : grève le 5 décembre, prévoyez vos trajets",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Nouveau tarif Navigo au 1er janvier",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement SEPA : mandat à signer",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Rechargement impossible",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre achat a bien été effectué",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre achat de billets pour le concert",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre attestation de souscription Navigo Annuel",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo augmente",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre paiement Navigo a été accepté",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo Annuel",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo augmente",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre rechargement Navigo",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "news@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Découvrez nos nouveautés",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "newsletter@iledefrance-mobilites.fr",
+   "nom": "Île-de-France Mobilités",
+   "sujet": "Travaux : RER B interrompu ce week-end",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "newsletter@ovhcloud.com",
+   "sujet": "Découvrez nos offres : votre facture allégée",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "newsletter@ovhcloud.com",
+   "sujet": "Découvrez nos offres : votre facture allégée",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "nom": "Anthropic",
+   "sujet": "Billing alert: usage threshold reached",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "nom": "Anthropic",
+   "sujet": "Claude Pro : votre facture n'a pas pu être payée",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "nom": "Anthropic",
+   "sujet": "Your Claude Max subscription will renew soon",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "nom": "Anthropic",
+   "sujet": "Your payment failed",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "nom": "Anthropic",
+   "sujet": "Your upcoming invoice for Claude Max",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Estimation : votre facture du mois prochain",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture FR123456 en devise USD",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Info : votre facture va changer",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Nouveaux tarifs : ce qui change sur votre facture",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "OVHcloud : votre facture n°FR123456",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Offre spéciale : votre facture OVH",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Payez moins sur vos factures avec le prélèvement",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture OVHcloud - paiement par mandat SEPA",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture est disponible - modification tarifaire",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture pro forma",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture simplifiée OVHcloud",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Your invoice is due in two weeks",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@email.openai.com",
+   "sujet": "Your receipt from OpenAI, LLC - modification de votre abonnement",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "nom": "IDFM",
+   "sujet": "Votre attestation",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "nom": "IDFM",
+   "sujet": "Votre justificatif de paiement Navigo",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "nom": "IDFM",
+   "sujet": "Votre reçu Navigo",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Votre facture FR123 - conditions de paiement",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Votre facture de modification de service FR123",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Vos informations de facturation ont été modifiées",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Votre facture FR123 - prélèvement rejeté",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Votre facture FR12345 - 4,79 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Votre facture OVHcloud FR123456",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Votre facture OVHcloud FR56821439",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Évolution de nos tarifs et de la facturation au 1er janvier",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovh.com.phish.ru",
+   "nom": "OVH",
+   "sujet": "Votre facture",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@ovhcloud.com",
+   "sujet": "Facture FR123 - modification de votre abonnement",
+   "apercu": "Microsoft 365 Business Standard 12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Changes to your ChatGPT billing and invoices",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Modification de nos conditions : vos factures",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your receipt from OpenAI - usage-based spending",
+   "apercu": "12,00 €",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your upcoming invoice for Claude Max",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "nom": "OpenAI",
+   "sujet": "Your ChatGPT receipt",
+   "apercu": "Total $20.00",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "nom": "OpenAI",
+   "sujet": "Your OpenAI order confirmation",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Paiement à OVH SAS annulé",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre paiement à OpenAI, LLC est en attente",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez autorisé un paiement à OpenAI",
+   "apercu": "12,00 €",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement à Amazon",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement à Claude Pro Plomberie",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement à Hostinger International",
+   "apercu": "Vous avez envoyé un paiement de 35,88 € EUR à Hostinger",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement à OVH SAS",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement à eBay",
+   "apercu": "Vous avez payé 15,00 € EUR à vendeur123 pour Microsoft Office 2021 clé",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Reçu de votre paiement",
+   "apercu": "Vous avez envoyé 50,00 € à Claude Maxwell",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Vous avez envoyé un paiement à Hostinger",
+   "apercu": "paiement de 13,19 € à Hostinger",
+   "attendu": true,
+   "src": "tests"
+  },
+  {
+   "de": "service@paypal.fr",
+   "nom": "PayPal",
+   "sujet": "Vous avez reçu un remboursement de OVH",
+   "apercu": "remboursement 4,79 € de OVH SAS",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "support@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Renouvellement de vos services : action requise",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "support@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Votre bon de commande 123456",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "support@ovh.com",
+   "nom": "OVHcloud",
+   "sujet": "Échec du paiement de votre commande",
+   "attendu": false,
+   "src": "tests"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture OVHcloud FR12345678",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Nouvelle facture disponible",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture n° FR56789012 disponible",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Mise à jour de nos conditions de facturation",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Modification de votre facture",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture est disponible - modification tarifaire",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Nouveaux tarifs : ce qui change sur votre facture",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Payez moins sur vos factures avec le prélèvement",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Économisez sur vos factures : passez à l'annuel",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture a été payée",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre commande a été payée",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre bon de commande",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Invoice #H_12345678",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your invoice is ready",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your domain is about to expire",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Get 80% off — invoice later",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Save up to 75% on hosting",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your payment was successful",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Payment successful",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your receipt from Anthropic, PBC #2345-6789",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your Anthropic, PBC invoice is available",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "news@anthropic.com",
+   "sujet": "Introducing Claude 5 — invoice your clients faster",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT Plus receipt",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your receipt from OpenAI LLC #1234-5678",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Updates to our Terms of Use",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT subscription has been canceled",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@openai.com",
+   "sujet": "Your OpenAI API account has been funded - receipt",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business Standard",
+   "apercu": "Facture pour Microsoft 365 Business Standard 12,00 € TTC",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Famille",
+   "apercu": "Microsoft 365 Famille 99,00 €",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Your Microsoft invoice G012345678 is ready",
+   "apercu": "Microsoft 365 Business Basic",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft est disponible",
+   "apercu": "Microsoft 365 Business Standard. Pour gérer vos abonnements Xbox...",
+   "attendu": true,
+   "src": "r5",
+   "connu": "cas limite accepté (relecture 9)"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Nouveautés Microsoft 365 Business : votre facture simplifiée",
+   "apercu": "Microsoft 365 Business",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à OVH SAS",
+   "apercu": "Vous avez envoyé un paiement de 4,79 € EUR à OVH SAS",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Hostinger International Ltd",
+   "apercu": "Montant 35,88 €",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez autorisé un paiement à OpenAI",
+   "apercu": "Paiement automatique à OpenAI LLC",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu pour votre paiement à Anthropic",
+   "apercu": "Vous avez payé 21,60 EUR à Anthropic",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement à Amazon",
+   "apercu": "à Amazon",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Microsoft Corporation",
+   "apercu": "Microsoft Xbox Game Pass",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Mise à jour de nos conditions d'utilisation",
+   "apercu": "Paiement à OVH",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre paiement automatique à OpenAI, LLC a été modifié",
+   "apercu": "à OpenAI",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre reçu de paiement à OVH",
+   "apercu": "à OVH SAS",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre justificatif d'achat Navigo",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo : travaux sur la ligne A ce week-end",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo Liberté+ : nouvelle offre pour vos trajets",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo : jeu concours, gagnez votre forfait",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre attestation Navigo annuelle",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Nouveau tarif Navigo au 1er janvier",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo : grève le 5 décembre, prévoyez vos trajets",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Achetez votre Navigo sur votre téléphone",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre paiement Navigo a été accepté",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Rappel : votre facture est disponible",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre service va être suspendu – facture impayée",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture de résiliation",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Avoir n° AFR123456 disponible",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your receipt for order #1234 - 50% discount applied",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft Azure est disponible",
+   "apercu": "Azure abonnement",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture pour Microsoft 365 Entreprise Standard",
+   "apercu": "Microsoft 365 Entreprise Standard",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Apps for business",
+   "apercu": "Microsoft 365 Apps for business",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre paiement à OpenAI, LLC est en attente",
+   "apercu": "à OpenAI, LLC",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Paiement à OVH SAS annulé",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez annulé votre paiement automatique à OpenAI",
+   "apercu": "à OpenAI",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement à OVH SAS",
+   "apercu": "Vous avez envoyé 4,79 € EUR à OVH SAS",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Paiement à Hostinger International en cours de traitement",
+   "apercu": "à Hostinger",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Litige ouvert concernant votre paiement à Hostinger",
+   "apercu": "à Hostinger",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre paiement à Anthropic a été mis en attente",
+   "apercu": "à Anthropic",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture OVH est en attente de règlement",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Résiliation : votre dernière facture",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "billing@ovh.com",
+   "sujet": "Votre facture FR123456 - Paiement en cours",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your invoice #H123 is pending",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Invoice #H123 cancelled",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your order has been cancelled - invoice H123",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your Claude Max subscription has been cancelled - final invoice",
+   "attendu": true,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "ChatGPT - Your free trial ends soon - invoice preview",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your invoice from OpenAI is overdue",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "noreply@hostinger.com",
+   "sujet": "Your invoice is due in 7 days",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture arrive à échéance",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture pro forma",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Devis n°123456 - votre facture pro-forma",
+   "attendu": false,
+   "src": "r5"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture OVHcloud FR12345678 est disponible",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "OVHcloud - Facture FR56789012",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture annuelle OVHcloud FR123456",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture de votre abonnement annuel",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture n° FR12345 - Renouvellement annuel",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "[OVHcloud] Votre facture FR4567890",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Paiement accepté - facture FR1234567",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre reçu de paiement - prélèvement autorisé",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture FR123456 - Paiement par prélèvement autorisé",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business Standard est disponible",
+   "apercu": "Microsoft 365 Business Standard",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft G012345678 est prête",
+   "apercu": "Microsoft 365 Business Basic",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Facture Microsoft 365 Business Basic - abonnement annuel",
+   "apercu": "Microsoft 365 Business Basic",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Microsoft 365 Business Standard : votre facture",
+   "apercu": "Microsoft 365 Business Standard",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Votre facture Hostinger H_12345678",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Hostinger - Votre facture est disponible",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your Hostinger invoice is ready",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Payment successful - Invoice H_1234567",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Receipt for your Hostinger order #12345",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Votre reçu Hostinger - Premium Web Hosting (annuel)",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your Claude Pro receipt",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your receipt from Anthropic, PBC #2345-6789 - Claude Max (annual)",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your receipt from OpenAI #1234-5678",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement à Hostinger International Ltd",
+   "apercu": "Hostinger",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à OpenAI, LLC",
+   "apercu": "Paiement à OpenAI, LLC 20,00 USD",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Anthropic, PBC",
+   "apercu": "à Anthropic, PBC",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement automatique à OVH SAS",
+   "apercu": "Paiement automatique autorisé à OVH SAS",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu pour votre paiement autorisé à OVH SAS",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Microsoft Ireland",
+   "apercu": "à Microsoft 365 Business",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez autorisé un paiement à OVH SAS",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement en attente à OVH SAS",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre reçu Navigo Annuel",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Navigo Annuel : votre attestation",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre achat Navigo",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo Mois de novembre",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de commande Navigo",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre paiement a été accepté",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de paiement - Navigo Liberté+",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Navigo Liberté+ : votre relevé de consommation",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo Annuel",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Navigo Annuel : échéancier de prélèvement",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Achat validé : forfait Navigo semaine",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre facture Navigo Liberté+ d'octobre",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre commande Navigo a bien été enregistrée",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Navigo Easy : rechargement effectué",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre rechargement Navigo",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@ratp.fr",
+   "sujet": "Votre ticket de transport - justificatif",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Facture FR123 - Réglée",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Votre facture OVHcloud du 01/11/2026",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "OVHcloud : votre facture du mois d'octobre",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@hostinger.com",
+   "sujet": "Hostinger: Your invoice for Business Web Hosting",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@hostinger.com",
+   "sujet": "Invoice paid - Save up to 75% on renewal",
+   "attendu": false,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Hostinger : votre facture pour l'offre Premium H_123",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Hostinger : votre facture pour l'offre Premium",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Microsoft 365 Business Standard (offre annuelle) : votre facture",
+   "apercu": "Microsoft 365 Business Standard",
+   "attendu": true,
+   "src": "r6",
+   "connu": "cas limite accepté (relecture 9)"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture simplifiée OVHcloud",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ratp.fr",
+   "sujet": "Votre facture simplifiée",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre facture simplifiée Navigo",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture FR123456 en devise USD",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your OpenAI API invoice - amount due in full",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your receipt from OpenAI - usage-based spending",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your receipt from Anthropic - Claude Team (preview features)",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@intl.paypal.com",
+   "sujet": "Receipt for your payment to Anthropic, PBC",
+   "apercu": "You sent a payment to Anthropic, PBC",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement de 4,79 € EUR à OVH SAS",
+   "apercu": "à OVH SAS",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre reçu de paiement - OVHcloud (abonnement annuel)",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation d'achat",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation d'achat Navigo Mois",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Île-de-France Mobilités : confirmation de votre achat",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre achat a bien été effectué",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre paiement",
+   "attendu": true,
+   "src": "r6"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Offre spéciale : votre facture OVH",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Bon plan - votre facture allégée",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : votre facture va changer",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Important : votre facture évolue",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Nouveau : votre facture change de format",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Important : votre facture évolue le 1er janvier",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : votre facture électronique arrive",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Attention : votre facture contient une erreur",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Rappel - votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Sondage : votre facture vous satisfait-elle ?",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Votre avis : votre facture est-elle claire ?",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Changement : votre facture sera envoyée par email",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info | votre facture passe au format électronique",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Nouveauté – votre facture en ligne",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : nouvelles conditions, votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Important: your invoice format is changing",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Update: your invoice will look different",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Heads up – your invoice is moving",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Webinar: your invoice, simplified",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Tips: your invoice explained",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Survey: your invoice experience",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Action needed: your invoice address",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Notice: your invoice will be charged tomorrow",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Your invoice will be charged soon",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Coming soon: your receipt in the app",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : votre facture sera prélevée le 5",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : votre facture sera disponible demain",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Changement de tarif : votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Changement d'offre - votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Votre facture évolue : découvrez le nouveau format",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Évolution : la facture électronique obligatoire",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Info : la facture électronique devient obligatoire",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Facture électronique : ce qui change en 2026",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Your invoice is due in two weeks",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Invoice due in one week",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Preview your next invoice",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Your invoice preview is ready",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Aperçu de votre prochaine facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Aperçu : votre prochaine facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Votre prochaine facture OVHcloud",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Your next invoice",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Facture simplifiée : ce qui change",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Your pending invoice",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Invoice pending approval",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Votre facture sera prélevée sous 5 jours",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Prélèvement autorisé pour votre facture",
+   "attendu": false,
+   "src": "r7",
+   "connu": "cas limite accepté (relecture 9)"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Autorisation de prélèvement : votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Pré-autorisation de votre facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Special offer: your invoice discount",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Special offer – your invoice could be lower",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Changes to your plan: your invoice",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "New terms - your invoice",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Devis / facture n°12345",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Votre devis-facture",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Estimation : votre facture du mois prochain",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Estimate: your invoice for next month",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Simulation : votre facture 2027",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "OVHcloud : votre facture n°FR123456",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "facturation@ovh.com",
+   "sujet": "Hostinger - Your invoice is ready",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "billing@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business est disponible",
+   "apercu": "Microsoft 365 Business Standard",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "billing@microsoft.com",
+   "sujet": "Important : votre facture Microsoft 365 Business évolue",
+   "apercu": "Microsoft 365 Business Standard",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo augmente",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo évolue au 1er janvier",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo : nouveau tarif",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre achat de billets pour le concert",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre achat : découvrez nos offres",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait est suspendu",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo n'a pas pu être renouvelé",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement : nouveau tarif",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement : nouveau tarif au 1er janvier",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo augmente",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Changement de date de prélèvement",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre échéancier a été modifié",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre échéancier 2027 est disponible",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Rechargement impossible",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Rechargement de votre passe Navigo : mode d'emploi",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Rechargez votre forfait sur votre téléphone",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Le rechargement par téléphone arrive",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement SEPA : mandat à signer",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Mise à jour de votre prélèvement",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo Semaine",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo va expirer",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait vous attend : souscrivez",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement autorisé",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement : informations importantes",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Prélèvements suspendus pendant la grève",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo gratuit en août ?",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Imagine R : inscriptions ouvertes",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Gagnez votre forfait Navigo",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait offert jusqu'au 31/12",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre commande",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de commande",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Commande confirmée",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Relevé de consommation Navigo Liberté+",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Votre achat a été effectué",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation d'achat Navigo",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "noreply@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de paiement",
+   "attendu": true,
+   "src": "r7"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Prélèvement autorisé à OVH SAS",
+   "apercu": "Vous avez autorisé un paiement à OVH SAS",
+   "attendu": false,
+   "src": "r7"
+  },
+  {
+   "de": "microsoftstore@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business – abonnement annuel avec augmentation de licences",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "microsoftstore@microsoft.com",
+   "sujet": "Your invoice for Microsoft 365 Business Basic is available",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your invoice from Anthropic — subscription",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Invoice #123 – Format PDF",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Facture FR123 : souscription Hostinger",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Votre facture Hostinger pour la souscription n° 12345",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Reçu de votre paiement – souscription Premium Web Hosting",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your Hostinger invoice H_123456 for Premium Web Hosting",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Facture FR12345678 disponible",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Votre facture OVHcloud du 01/11/2026 - prélèvement SEPA (mandat RUM)",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Votre facture OVHcloud - paiement par mandat SEPA",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@ovh.com",
+   "sujet": "Facture FR123456 – Hébergement Web Perso – nouveau format",
+   "attendu": true,
+   "src": "r8",
+   "connu": "cas limite accepté (relecture 9)"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT receipt",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your OpenAI API invoice is available",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT Plus receipt - payment successful",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your receipt from OpenAI, LLC – ChatGPT Team (monthly, 2 seats added)",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement à Anthropic",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu pour votre paiement à Hostinger International Ltd",
+   "apercu": "Paiement à Hostinger",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Receipt for your payment to OpenAI, LLC",
+   "apercu": "payment to OpenAI",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement automatique à OVH SAS",
+   "apercu": "paiement automatique à OVH SAS mandat de facturation",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Hostinger (souscription)",
+   "apercu": "à Hostinger",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre reçu Navigo",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre achat",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre achat de forfait Navigo Mois a bien été effectué",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo Annuel : prélèvement du 05/11",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Attestation Navigo Annuel 2026",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre attestation de souscription Navigo Annuel",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre rechargement Navigo Mois de novembre",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Rechargement de votre passe Navigo effectué",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo Mois de décembre",
+   "attendu": false,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre relevé de consommation Navigo Liberté+ - octobre 2026",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre facture Navigo Liberté+ d'octobre est disponible",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Justificatif de paiement Navigo Easy",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre échéancier Navigo Annuel",
+   "attendu": false,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo Annuel : votre échéancier 2026-2027",
+   "attendu": false,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo Annuel de novembre",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement mensuel Navigo",
+   "attendu": true,
+   "src": "r8"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture OVHcloud n°FR78451236 est disponible",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "billing@ovhcloud.com",
+   "sujet": "Your OVHcloud invoice IE1234567 is available",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Facture FR98765432 — Renouvellement de vos services",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture FR78451236 a bien été réglée",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Rappel : votre facture FR123456 arrive à échéance",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre nom de domaine expire bientôt",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Paiement de votre facture FR123456 : échec du prélèvement",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "news@ovhcloud.com",
+   "sujet": "OVHcloud Black Friday : -50 % sur les VPS",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre commande n°212345678 a été validée",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Avoir AFR987654 : remboursement de votre facture FR123456",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "billing@ovhcloud.com",
+   "sujet": "Your OVHcloud invoice payment failed",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture FR123456 est impayée",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 Business Premium est disponible",
+   "apercu": "Facture G0123 Microsoft 365 Business Premium",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Your invoice for Microsoft 365 E3 is ready",
+   "apercu": "Invoice G099",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre reçu de paiement Microsoft 365 Business Basic",
+   "apercu": "Merci pour votre paiement",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "msonlineservicesteam@microsoftonline.com",
+   "sujet": "Votre facture Office 365 Entreprise E1 est disponible",
+   "apercu": "Office 365 E1",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft est disponible",
+   "apercu": "Microsoft 365 Personnel 69,00 €",
+   "attendu": false,
+   "src": "r9",
+   "connu": "cas limite accepté (relecture 9)"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Échec du paiement de votre abonnement Microsoft 365 Business Standard",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre abonnement Microsoft 365 Business Standard sera renouvelé le 01/12",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft Azure",
+   "apercu": "Azure pay-as-you-go",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "microsoft-noreply@microsoft.com",
+   "sujet": "Votre facture Microsoft 365 est disponible",
+   "apercu": "Votre abonnement Microsoft 365 Famille",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your Hostinger receipt for order #H12345678",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Facture H_98765432 – Hébergement Business",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Your hosting plan expires in 3 days",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Payment failed for invoice H_123",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "marketing@hostinger.com",
+   "sujet": "Cyber Monday: up to 80% off + free domain",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "billing@hostinger.com",
+   "sujet": "Reminder: invoice H_123 is unpaid",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your receipt from Anthropic, PBC #2611-0042-7731",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "invoice+statements@mail.anthropic.com",
+   "sujet": "Your invoice from Anthropic, PBC #INV-2026-1120",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "billing@mail.anthropic.com",
+   "sujet": "Your Claude Pro payment failed — update your payment method",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "no-reply@mail.anthropic.com",
+   "sujet": "Claude Max: your plan will renew on December 1",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "news@anthropic.com",
+   "sujet": "Introducing Claude for Excel",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT Plus receipt [#2245-1290]",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your OpenAI API invoice for October 2026",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your ChatGPT Plus subscription payment was declined",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "OpenAI API: you have reached your usage limit",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "noreply@email.openai.com",
+   "sujet": "Introducing GPT-6",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à OVH SAS",
+   "apercu": "Vous avez envoyé un paiement de 14,39 € EUR à OVH SAS",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Anthropic, PBC",
+   "apercu": "Vous avez envoyé 21,60 € EUR à Anthropic, PBC",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Microsoft Ireland Operations Ltd",
+   "apercu": "Microsoft 365 Business Standard 12,60 €",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez autorisé un paiement à Hostinger International Ltd",
+   "apercu": "Paiement autorisé",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez reçu un paiement de OVH SAS",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Rappel : votre paiement automatique à OVH SAS",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à Microsoft",
+   "apercu": "Xbox Game Pass Ultimate",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Votre remboursement de Hostinger",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Reçu de votre paiement à OpenAI, LLC - en attente",
+   "apercu": "à OpenAI, LLC",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Confirmation de votre achat : Forfait Navigo Mois décembre 2026",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre justificatif de paiement Navigo Annuel",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre attestation employeur Navigo 2026",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre commande de passe Navigo Easy a été confirmée",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre prélèvement Navigo du 5 décembre a été effectué",
+   "attendu": true,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Rappel : rechargez votre forfait Navigo avant le 1er",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Prélèvement Navigo : échec de paiement",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Navigo : nouveaux tarifs au 1er janvier 2027",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo Mois de janvier",
+   "attendu": false,
+   "src": "r9"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "You sent a payment of $20.00 USD to OpenAI, LLC",
+   "apercu": "You sent a payment of $20.00 USD to OpenAI, LLC",
+   "attendu": true,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement de 4,79 € EUR à Amazon",
+   "apercu": "à Amazon",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Paiement de 4,79 € EUR à OVH SAS en attente",
+   "apercu": "à OVH SAS",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "service@paypal.fr",
+   "sujet": "Vous avez envoyé un paiement de 35,88 € EUR à Hostinger International Ltd",
+   "attendu": true,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Info : votre facture FR123456 est disponible",
+   "attendu": true,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Important : votre facture FR123456",
+   "attendu": true,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Information : la facture électronique devient obligatoire en 2026",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Attention : votre facture va changer",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "no-reply@ovh.com",
+   "sujet": "Votre facture électronique FR123456 est disponible",
+   "attendu": true,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre forfait Navigo sera prélevé le 5 décembre",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "ne-pas-repondre@iledefrance-mobilites.fr",
+   "sujet": "Votre commande de passe Navigo Easy n'a pas pu être validée",
+   "attendu": false,
+   "src": "r9-ctl"
+  },
+  {
+   "de": "noreply@tm.openai.com",
+   "sujet": "Your invoice is due in 3 days",
+   "attendu": false,
+   "src": "r9-ctl"
+  }
+ ],
+ "montants": [
+  {
+   "texte": "$1,200.00 USD",
+   "attendu": "1200,00 USD",
+   "src": "tests"
+  },
+  {
+   "texte": "12 mois x 1,99 € = 23,88 € HT TVA 4,78 € Total TTC 28,66 €",
+   "attendu": "28,66 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "4,79 € TTC (3,99 € HT)",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Abonnement 4,79 € TTC x 3 mois = 14,37 € TTC",
+   "attendu": "14,37 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Amount paid €18.00 Receipt number 2345 Claude Pro x1 = €15.00",
+   "attendu": "18,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Amount paid €21.60 Date 12.05.2026",
+   "attendu": "21,60 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Amount paid €24.00 VAT = €4.00",
+   "attendu": "24,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "ChatGPT Plus 1 × €20.00 = €20.00 Tax (20%) €4.00 Total €24.00",
+   "attendu": "24,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "HT = 3,99 €, TVA = 0,80 €, TTC = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Hébergement 3,99 € TTC, nom de domaine 7,99 € TTC. Total TTC : 11,98 €",
+   "attendu": "11,98 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Montant : 4,79 € TTC (3,99 € HT)",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Montant TTC 120,00 € soit 3 mensualités = 40,00 €",
+   "attendu": "120,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Montant payé : 3 x 40,00 € = 120,00 €",
+   "attendu": "120,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Montant total HT 100,00 € Montant total TTC 120,00 €",
+   "attendu": "120,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Prix 1.199,00 €",
+   "attendu": "1199,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Prix TTC 14,40 € au lieu de 18,00 € TTC",
+   "attendu": "14,40 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Remise -1,00 € TTC. Total TTC 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Remise = 1,00 € ; Total 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Subtotal = $20.00 Tax = $4.00 Total = $24.00",
+   "attendu": "24,00 USD",
+   "src": "tests"
+  },
+  {
+   "texte": "Subtotal €18.00 VAT €3.60 Total €21.60",
+   "attendu": "21,60 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "TVA (20%) = 0,80 € Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Taux TVA = 20 % Montant HT 3,99 € Montant TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total 1 234,50 €",
+   "attendu": "1234,50 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total 1 234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total 1,234.56 €",
+   "attendu": "1234,56 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total : 35,88 € TTC dont TVA 5,98 €",
+   "attendu": "35,88 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total : 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total HT 3,99 € TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total HT : 3,99 € - TVA : 0,80 € - Total TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total TTC 24,00 € Solde restant = 0,00 €",
+   "attendu": "24,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Total payé en 3 fois : 3 x 40,00 € = 120,00 €",
+   "attendu": "120,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "Votre facture de 12,00 €",
+   "attendu": "12,00 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "https://www.ovh.com/manager/?ref=fr#/billing Prix HT 3,99 € Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "tests"
+  },
+  {
+   "texte": "rien ici",
+   "attendu": null,
+   "src": "tests"
+  },
+  {
+   "texte": "1 234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "12,00 € TTC",
+   "attendu": "12,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total TTC : 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total HT 12,00 € Total TTC 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Montant HT : 3,99 € TVA : 0,80 € Montant TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "$20.00 USD",
+   "attendu": "20,00 USD",
+   "src": "r5"
+  },
+  {
+   "texte": "Total: $20.00",
+   "attendu": "20,00 USD",
+   "src": "r5"
+  },
+  {
+   "texte": "EUR 21,60",
+   "attendu": "21,60 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Vous avez envoyé un paiement de 4,79 € EUR à OVH SAS",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Facture du 01/11/2026 : 3,99 € HT soit 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Prix : 3,99 € HT / mois. TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total 1.234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "1,234.56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "14,40€TTC",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "12 € TTC",
+   "attendu": null,
+   "src": "r5"
+  },
+  {
+   "texte": "Montant total : 120,00 € dont TVA 20,00 €",
+   "attendu": "120,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Sous-total 10,00 € TVA (20%) 2,00 € Total TTC 12,00 €",
+   "attendu": "12,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Amount paid €21.60",
+   "attendu": "21,60 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total HT 100,00 € TVA 20 % 20,00 € TTC 120,00 €",
+   "attendu": "120,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Facture FR12345 du 12.11.2026 montant 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Votre facture de 1 200,00 € TTC est disponible",
+   "attendu": "1200,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total TTC 1 234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Montant TTC : 12,00 EUR (soit 10,00 EUR HT)",
+   "attendu": "12,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "3,99 € HT, 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total due: 20,00 € — Tax included",
+   "attendu": "20,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "TVA 0,80 € TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Votre facture d'un montant de 14,40 € TTC est disponible. Prochain prélèvement : 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Plan Pro 18,00 € HT — TVA 3,60 € — Total 21,60 € TTC",
+   "attendu": "21,60 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Montant : 21,60 € (dont TVA 3,60 €)",
+   "attendu": "21,60 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total TTC: €14.40",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total TTC 14,40 EUR",
+   "attendu": "14,40 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Total: 20,00 € HT - 24,00 € TTC",
+   "attendu": "24,00 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Réf. 2026-11 : 1 234 € soit 1 234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r5"
+  },
+  {
+   "texte": "Paid $20.00 on Nov 1, 2026",
+   "attendu": "20,00 USD",
+   "src": "r5"
+  },
+  {
+   "texte": "Amount paid $21.60 Subtotal $18.00",
+   "attendu": "21,60 USD",
+   "src": "r5"
+  },
+  {
+   "texte": "Subtotal $18.00 Tax $3.60 Total $21.60 Amount paid $21.60",
+   "attendu": "21,60 USD",
+   "src": "r5"
+  },
+  {
+   "texte": "Votre facture OVHcloud Total : 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Montant TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Montant TTC : 4,79 € (HT 3,99 €)",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Total HT 3,99 € TVA 0,80 € Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Facture FR123 3,99 € HT 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Réf=ABC123 Total TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "https://ovh.com/?id=12&x=y Total : 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Commande #A=1 Montant 9,99 € Total 14,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Bonjour, Prix 3,99 € HT = 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Votre abonnement 12 mois x 1,99 € = 23,88 € HT TVA 4,78 € Total TTC 28,66 €",
+   "attendu": "28,66 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Your receipt Amount paid $20.00 Subtotal $20.00",
+   "attendu": "20,00 USD",
+   "src": "r6"
+  },
+  {
+   "texte": "Claude Pro $20.00 Tax $4.00 Total $24.00 Amount paid $24.00",
+   "attendu": "24,00 USD",
+   "src": "r6"
+  },
+  {
+   "texte": "ChatGPT Plus Subtotal $20.00 Tax $4.00 Total $24.00",
+   "attendu": "24,00 USD",
+   "src": "r6"
+  },
+  {
+   "texte": "Microsoft 365 Business Basic 5,60 € HT TVA 20 % 1,12 € Total 6,72 €",
+   "attendu": "6,72 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Hostinger Premium 2,99 € x 12 = 35,88 € Remise -10,00 € Total : 25,88 €",
+   "attendu": "25,88 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Reçu de votre paiement à OpenAI 20,00 $ USD",
+   "attendu": "20,00 USD",
+   "src": "r6"
+  },
+  {
+   "texte": "Navigo Annuel 88,80 € TTC prélevé le 05/11",
+   "attendu": "88,80 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Prix 5,99 € TTC au lieu de 7,99 € TTC",
+   "attendu": "5,99 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Total HT 10,00 € Total TTC 12,00 € Montant payé 12,00 €",
+   "attendu": "12,00 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Sous-total 20,00 € Remise -5,00 € TTC Total TTC 18,00 €",
+   "attendu": "18,00 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Facture\nTotal HT 3,99 €\nTVA 0,80 €\nTotal TTC\n4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Total TTC = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Votre facture n°=FR123 - Montant : 1 234,56 € TTC",
+   "attendu": "1234,56 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Facture 1.234,56 € TTC (1.028,80 € HT)",
+   "attendu": "1234,56 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Total : 14,40 € dont TVA 2,40 €",
+   "attendu": "14,40 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Montant HT 3,99 € TVA = 0,80 € Total 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Domaine .fr 1 an 6,99 € HT soit 8,39 € TTC",
+   "attendu": "8,39 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Remise de -2,00 € TTC appliquée, total 10,00 € TTC",
+   "attendu": "10,00 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Total due: $24.00",
+   "attendu": "24,00 USD",
+   "src": "r6"
+  },
+  {
+   "texte": "Amount charged: €4.79",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Votre facture OVHcloud https://www.ovh.com/manager/?ref=fr#/billing Prix HT 3,99 € Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Bonjour, suivez votre commande (lien: https://hpanel.hostinger.com/billing?invoice=123) Montant HT 2,99 € Total TTC 3,59 €",
+   "attendu": "3,59 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Votre facture Microsoft 365 Business Basic Sous-total 5,60 € TVA 1,12 € Total TTC 6,72 €",
+   "attendu": "6,72 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Claude Pro 18,00 € TVA 3,60 € Total = 21,60 €",
+   "attendu": "21,60 EUR",
+   "src": "r6"
+  },
+  {
+   "texte": "Votre facture OVH Total HT : 3,99 € TVA (20%) : 0,80 € Total TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Montant TTC : 4,79 € (dont TVA 0,80 €)",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Abonnement 3,99 € HT + TVA 0,80 € = 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Sous-total = 3,99 € HT ; TVA = 0,80 € ; total = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Quantité 2 x 10,00 € = 20,00 € ; Total TTC 24,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "2 x 10,00 € = 20,00 € HT, TVA 4,00 €, Total 24,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Prix unitaire 10,00 € x 2 = 20,00 € Remise -5,00 € Montant payé : 15,00 €",
+   "attendu": "15,00 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Receipt: Claude Pro $20.00 Tax $4.00 Total $24.00 Amount paid $24.00",
+   "attendu": "24,00 USD",
+   "src": "r7"
+  },
+  {
+   "texte": "Total due $24.00 Amount paid $24.00",
+   "attendu": "24,00 USD",
+   "src": "r7"
+  },
+  {
+   "texte": "Total TTC: voir ci-dessous. Votre paiement de 4,79 € a été accepté",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Montant total des économies 2,00 € — Montant payé 9,99 €",
+   "attendu": "9,99 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Lien https://x.com/?a=1&amount=5.00 Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Votre facture : 3 articles = 12,50 € HT soit 15,00 € TTC",
+   "attendu": "15,00 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "1 mois = 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "TVA 20 % = 0,80 € ; Total = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "TVA (20%) = 0,80 € Total 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Taux TVA appliqué 20 % sur la base = 3,99 € HT Total 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Récapitulatif : HT = 3,99 €, TVA = 0,80 €, TTC = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Total HT = 3,99 € Total TTC = 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Économie = 1,00 € ; Total à payer 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Points fidélité = 10,00 € Montant payé 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Taxes = 0,80 €, Montant TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Montant TTC de votre commande 1 234,56 €",
+   "attendu": "1234,56 EUR",
+   "src": "r7"
+  },
+  {
+   "texte": "Tax = $4.00 Total = $24.00",
+   "attendu": "24,00 USD",
+   "src": "r7"
+  },
+  {
+   "texte": "Votre facture OVHcloud FR123 Montant HT : 3,99 € TVA : 0,80 € Montant TTC : 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Facture FR123 Total HT 3,99 € Total TTC 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Your receipt from Anthropic, PBC #2345-6789 Amount paid $20.00 Date paid Nov 1, 2026",
+   "attendu": "20,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "Your receipt from Anthropic Receipt #2345 €18.00 Paid November 1, 2026 Claude Pro Qty 1 €15.00 Subtotal €15.00 VAT - France (20% on €15.00) €3.00 Total €18.00 Amount paid €18.00",
+   "attendu": "18,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Your ChatGPT receipt Subtotal $20.00 Tax $4.00 Total $24.00 Amount paid $24.00",
+   "attendu": "24,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "ChatGPT Plus Subscription 1 × €20.00 = €20.00 Tax (20%) €4.00 Total €24.00",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Vous avez envoyé un paiement de 4,79 EUR à OVH SAS Montant 4,79 EUR Frais 0,00 EUR Total 4,79 EUR",
+   "attendu": "4,79 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Microsoft 365 Business Standard 12 licences x 10,50 € = 126,00 € HT TVA 25,20 € Total 151,20 €",
+   "attendu": "151,20 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Microsoft 365 Business Basic Montant total HT 5,60 € TVA 1,12 € Montant total TTC 6,72 €",
+   "attendu": "6,72 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Hostinger Invoice H_123 Premium Web Hosting 48 months €95.52 Discount -€47.76 Subtotal €47.76 VAT 20% €9.55 Total €57.31",
+   "attendu": "57,31 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Hostinger: Total amount €57.31 Amount paid €57.31",
+   "attendu": "57,31 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Navigo Mois novembre 86,40 € TTC",
+   "attendu": "86,40 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Votre achat Navigo : Forfait Navigo Mois 88,80 € TTC dont TVA 10 % : 8,07 €",
+   "attendu": "88,80 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Facture FR1 Montant total : 1 234,56 € TTC",
+   "attendu": "1234,56 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Facture FR1 Montant total HT : 1 000,00 € TVA (20 %) : 200,00 € Montant total TTC : 1 200,00 €",
+   "attendu": "1200,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Total due $20.00 Amount paid $20.00",
+   "attendu": "20,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "Invoice INV-2026 Total TTC = 24,00 € (20,00 € HT)",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Total payé : 120,00 € Prochaine échéance = 40,00 €",
+   "attendu": "120,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Montant TTC : 4,79 € (soit 3,99 € HT + TVA 20 % = 0,80 €)",
+   "attendu": "4,79 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Amount paid €24.00 — Claude Pro 1 × €20.00 = €20.00 VAT = €4.00",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Total TTC 24,00 € Ancien solde = 0,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Montant total : 24,00 € dont TVA = 4,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Amount paid $24.00 Subtotal = $20.00 Tax = $4.00",
+   "attendu": "24,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "Total charged: $24.00 (incl. tax = $4.00)",
+   "attendu": "24,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "Montant TTC 120,00 € Échéance 1/3 = 40,00 €",
+   "attendu": "120,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Total TTC : 24,00 € (dont IVA = 4,00 €)",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Montant payé 24,00 € GST = 4,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Amount paid $20.00 Credit balance = $5.00",
+   "attendu": "20,00 USD",
+   "src": "r8"
+  },
+  {
+   "texte": "Total payé : 24,00 € — TVA 20 % (4,00 €) ; HT = 20,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r8"
+  },
+  {
+   "texte": "Your receipt from Anthropic, PBC Amount paid €21.60 Date paid November 20, 2026",
+   "attendu": "21,60 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Receipt #2245-1290 Claude Pro Subtotal €18.00 Tax (20%) €3.60 Total €21.60 Amount paid €21.60",
+   "attendu": "21,60 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Facture FR78451236 Montant HT : 11,99 € TVA (20 %) : 2,40 € Montant TTC : 14,39 €",
+   "attendu": "14,39 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Vous avez envoyé un paiement de 14,39 € EUR à OVH SAS",
+   "attendu": "14,39 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Microsoft 365 Business Standard 1 licence x 12,60 € = 12,60 € HT TVA 2,52 € Total 15,12 €",
+   "attendu": "15,12 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total de la facture : 15,12 €",
+   "attendu": "15,12 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Hostinger Invoice H_98765432 Subtotal €35.88 VAT (20%) €7.18 Total €43.06 Paid",
+   "attendu": "43,06 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "ChatGPT Plus $20.00 Tax $0.00 Total $20.00 Amount paid $20.00",
+   "attendu": "20,00 USD",
+   "src": "r9"
+  },
+  {
+   "texte": "OpenAI API usage October 2026 Subtotal $42.17 Tax $8.43 Total $50.60",
+   "attendu": "50,60 USD",
+   "src": "r9"
+  },
+  {
+   "texte": "Forfait Navigo Mois décembre 2026 : 88,80 €",
+   "attendu": "88,80 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Montant prélevé : 88,80 € le 05/12/2026",
+   "attendu": "88,80 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Navigo Annuel échéance 3/11 = 88,80 € TTC",
+   "attendu": "88,80 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total TTC 1 078,80 € (899,00 € HT)",
+   "attendu": "1078,80 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Amount due €0.00 Amount paid €43.06",
+   "attendu": "43,06 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total HT : 899,00 € Total TVA : 179,80 € Total TTC : 1 078,80 €",
+   "attendu": "1078,80 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Vous avez envoyé 20,00 $ USD à OpenAI, LLC",
+   "attendu": "20,00 USD",
+   "src": "r9"
+  },
+  {
+   "texte": "Prix : 4,79 €/mois TTC",
+   "attendu": "4,79 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total : 24,00 € TTC — prochain prélèvement le 01/12 : 24,00 €",
+   "attendu": "24,00 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Remise -10 % : -3,59 € Total TTC 32,29 €",
+   "attendu": "32,29 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Montant : 12,00 USD",
+   "attendu": "12,00 USD",
+   "src": "r9"
+  },
+  {
+   "texte": "Payé le 20/11/2026 : 21,60 €",
+   "attendu": "21,60 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total TTC : 14,39 €",
+   "attendu": "14,39 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Montant total TTC 6 720,00 €",
+   "attendu": "6720,00 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Votre facture du 01/11/2026 d'un montant de 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Facture 2026.11 total 4,79 €",
+   "attendu": "4,79 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Hostinger Total €43.06 (VAT included €7.18)",
+   "attendu": "43,06 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Total HT 20,00 € Remise -2,00 € Total TTC 21,60 €",
+   "attendu": "21,60 EUR",
+   "src": "r9"
+  },
+  {
+   "texte": "Prix 15,40 € TTC, remise - 1,00 € TTC",
+   "attendu": "15,40 EUR",
+   "src": "r9-ctl"
+  },
+  {
+   "texte": "Total : 20,00 € HT - 24,00 € TTC",
+   "attendu": "24,00 EUR",
+   "src": "r9-ctl"
+  },
+  {
+   "texte": "Prix : 3,99 € HT - 4,79 € TTC",
+   "attendu": "4,79 EUR",
+   "src": "r9-ctl"
+  },
+  {
+   "texte": "Prix 5,99 € TTC (réduction de - 2,00 € TTC)",
+   "attendu": "5,99 EUR",
+   "src": "r9-ctl"
+  }
+ ]
+}
