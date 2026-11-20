@@ -26,6 +26,20 @@ test('copropriété Montévrain 2025 : 3 508,50 € partagés entre studio, F2 e
   assert.equal(Math.round(t.parking), 351);
 });
 
+test('registre LMNP 2026 comparé à la base : loyers du bureau OK, assurance du prêt (part studio) manquante', async () => {
+  const { calculerChiffres } = await import('../api/_lmnp.js');
+  const { controleCommun } = await import('../api/_commun.js');
+  const fs = await import('node:fs');
+  const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url)));
+  const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
+  const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports), an: 2026 });
+  const r = Object.fromEntries(controleCommun(ch, BASE, 2026).map((x) => [x.libelle, x]));
+  assert.ok(r['Loyer du bureau payé par FCI'].ok);
+  assert.ok(r['Loyer du bureau payé par Chelsy Invest'].ok);
+  assert.equal(r['Assurance du prêt LCL (part du studio)'].attendu, 29612);
+  assert.equal(r['Assurance du prêt LCL (part du studio)'].registre, 0);
+});
+
 test('une correction dans la base change l’impôt perso estimé', () => {
   const avant = etatPerso(BASE).a2026.connus[1].montant;
   const b = fusion(BASE, { 'flux.lcl_montevrain_interets.annees.2026': { valeur: 4000 } });
