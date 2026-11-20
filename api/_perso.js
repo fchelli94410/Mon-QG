@@ -43,7 +43,7 @@ export const ANNEE_2025 = {
   // Points trouvés en relisant la déclaration (20/11)
   points: [
     { id: 'pinel', titre: 'Réduction Pinel oubliée', detail: '4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).', gain: 1203, action: 'Corriger en ligne sur impots.gouv avant le 30/11/2026 (Espace particulier > Correction en ligne > case 7JW : 4 340 €).', echeance: '2026-11-30', qui: 'Toi' },
-    { id: 'per', titre: 'Plan retraite AG2R 2025', detail: '3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ?', gain: 330, action: 'Question posée à Fideliance (visio du 25/11).', qui: 'Fideliance' },
+    { id: 'per', titre: 'Plan retraite AG2R 2025', detail: '3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ? Une fois le Pinel corrigé, l’impôt 2025 tombe à 0 : le PER ne ferait plus rien gagner en 2025.', gain: 0, action: 'Question posée à Fideliance (visio du 25/11).', qui: 'Fideliance' },
     { id: 'deficits', titre: 'Anciennes pertes LMNP', detail: 'L’avis de 2025 comptait 21 937 € (2019 et 2020) ; la déclaration 2025 n’en reprend que 7 841 €. Elles servent à effacer de futurs bénéfices LMNP jusqu’en 2029-2030.', gain: null, action: 'Question posée à Fideliance (visio du 25/11).', qui: 'Fideliance' }
   ]
 };
@@ -63,7 +63,9 @@ export function annee2026(base = BASE_COMMUNE) {
       { libelle: 'Loyers Montévrain F2 et parking (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)', montant: loyersMontevrain(base, 2026), abattement: false }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
-    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire : en 2025, ${valeur(base, 'gerant_fci_salaire', 2025).toLocaleString('fr-FR')} € de salaire + ${valeur(base, 'gerant_fci_cotisations', 2025).toLocaleString('fr-FR')} € de cotisations = 27 655 € déclarés. Montant 2026 demandé à Fideliance.`,
+    noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : ${valeur(base, 'gerant_fci_salaire', 2025).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', 2025).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour 27 655 € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', 2025) + valeur(base, 'gerant_fci_cotisations', 2025) - 27655).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant (cotisations non déductibles).`,
+    revenuGerantSansSalaire: 1500, // audit FCI du 20/11 : CSG non déductible + prévoyance et mutuelle au-delà du plafond Madelin
+
     per: valeur(base, 'per_ag2r', 2026), // AG2R, payé par FCI, déduit du revenu de gérant
     pinel: 4340,
     comptesEtranger: [{ nom: 'bunq (Pays-Bas)', ouvert: 2026, aDeclarer: true }, { nom: 'Binance', ouvert: 2025, aDeclarer: true }, { nom: 'Trade Republic (IBAN français)', ouvert: 2026, aDeclarer: false }]
@@ -72,14 +74,20 @@ export function annee2026(base = BASE_COMMUNE) {
 export const ANNEE_2026 = annee2026();
 
 // Estimation de l'impôt 2026 pour un revenu de gérant donné (case 1GB, après cotisations sociales)
-export function estimer2026(revenuGerant, d = ANNEE_2026) {
+// Déduction forfaitaire de 10 % (salaires, allocations, gérant art. 62) : minimum 509 € (revenus 2025, indexé)
+export const DEDUCTION_10 = { taux: 0.1, minimum: 509 };
+export const PRELEVEMENTS_FONCIERS = 0.172; // revenus fonciers (location nue), inchangé par la LFSS 2026
+// perDeduit : le revenu de gérant donné est déjà net du PER (cas « sans salaire », estimé après Madelin)
+export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } = {}) {
   const gerant = Math.max(0, Number(revenuGerant) || 0);
-  const avecAbattement = Math.max(0, gerant - d.per) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
+  const avecAbattement = Math.max(0, gerant - (perDeduit ? 0 : d.per)) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
   const sans = d.connus.filter((x) => !x.abattement).reduce((s, x) => s + x.montant, 0);
-  const revenuImposable = Math.round(avecAbattement * 0.9 + sans);
+  const deduction = avecAbattement > 0 ? Math.min(avecAbattement, Math.max(DEDUCTION_10.minimum, Math.round(avecAbattement * DEDUCTION_10.taux))) : 0;
+  const revenuImposable = Math.round(avecAbattement - deduction + sans);
   const imp = impotBareme(revenuImposable);
   const r = avecReduction(imp.net, d.pinel);
-  return { revenuGerant: gerant, revenuImposable, ...imp, pinelUtilise: r.utilisee, pinelPerdu: r.perdue, impotFinal: r.reste };
+  const prelevementsSociaux = Math.round(Math.max(0, sans) * PRELEVEMENTS_FONCIERS);
+  return { revenuGerant: gerant, revenuImposable, ...imp, pinelUtilise: r.utilisee, pinelPerdu: r.perdue, impotFinal: r.reste, prelevementsSociaux, totalAPayer: r.reste + prelevementsSociaux };
 }
 // Plus petit revenu de gérant (à 100 € près) qui utilise toute la réduction Pinel
 export function revenuPourPinel(d = ANNEE_2026) {
@@ -95,6 +103,6 @@ export function etatPerso(base = BASE_COMMUNE) {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
-    a2026: { ...d, sansSalaire: estimer2026(0, d), cible: revenuPourPinel(d) }
+    a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire, d, { perDeduit: true }), cible: revenuPourPinel(d) }
   };
 }

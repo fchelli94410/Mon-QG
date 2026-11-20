@@ -99,8 +99,10 @@
       <tr><td>Impôt avant Pinel</td><td>${eur(e.net)}</td></tr>
       <tr><td>Réduction Pinel utilisée</td><td>${eur(e.pinelUtilise)}</td></tr>
       <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
-      <tr><td>Impôt à payer</td><td>${eur(e.impotFinal)}</td></tr></tbody></table>
-      <p class="phrase">Sans salaire de FCI, tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      <tr><td>Impôt sur le revenu</td><td>${eur(e.impotFinal)}</td></tr>
+      <tr><td>Prélèvements sociaux sur les loyers de Montévrain (17,2 %)</td><td>${eur(e.prelevementsSociaux)}</td></tr>
+      <tr class="tot"><td>Total à payer</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
+      <p class="phrase">Sans salaire de FCI (environ 1 500 € de revenu de gérant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai 2027</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? 'compte à l’étranger à déclarer (1 500 € d’amende sinon)' : 'rien à déclarer'}</li>`).join('')}

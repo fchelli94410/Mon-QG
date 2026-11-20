@@ -534,7 +534,7 @@ export function categorieImmo(texte) {
 // Dotation de la première année d'un achat à amortir (prorata au jour près, durée lue dans la remarque « N ans », sinon 10 ans)
 export function dotationAchat(montant, date, remarque, an) {
   const m = /(\d+)\s*ans?\b/i.exec(String(remarque || ''));
-  const duree = m ? Number(m[1]) : 10;
+  const duree = m && Number(m[1]) > 0 ? Number(m[1]) : 10; // « 0 an » illisible : durée par défaut
   if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
   const d = dateDuNom(String(date || ''));
   const debut = d && d.an === an ? Date.UTC(an, (d.mois || 1) - 1, d.jour || 1) : Date.UTC(an, 0, 1);
@@ -759,7 +759,7 @@ export const TRANCHES = [0, 11, 30, 41, 45];
 // Projection au 31/12 + impôt dû au titre du LMNP.
 // plus : { [bien]: { recettes, charges } } en centimes, saisis par Franck ; sinon, rythme moyen des mois déjà connus.
 export function projeter(ch, { tmi = 30, plus = {} } = {}) {
-  const tauxIR = TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
+  const tauxIR = tmi !== null && tmi !== '' && TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
   const biens = ch.biens.map((b) => {
     const restants = b.moisCouverts ? 12 - b.moisCouverts : 0;
     const auto = {

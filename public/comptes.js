@@ -40,9 +40,9 @@
   function resume(o) {
     const e = etat[o.id] || {};
     const d = e.chiffres;
-    if (o.id === 'perso' && d) return { nb: eur(d.a2026.sansSalaire.impotFinal), lib: 'd’impôt prévu en 2026', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') ? ['Pinel oublié : corriger avant le 30/11', '+1 203 €'] : ['Réduction Pinel par an', '4 340 €']] };
+    if (o.id === 'perso' && d) return { nb: eur(d.a2026.sansSalaire.totalAPayer), lib: 'à payer pour 2026 (impôt + prélèvements)', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') ? ['Pinel oublié : corriger avant le 30/11', '+1 203 €'] : ['Réduction Pinel par an', '4 340 €']] };
     if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
-    if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter', eur(d.a2026.deficitsReportes)]] };
+    if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter fin 2026', eur(d.a2026.deficitsFin)]] };
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
       return { nb: eur((d.fiscal ? d.fiscal.imposable : 0) / 100), lib: 'imposable en 2026 à ce jour', lignes: [['Recettes 2026 à ce jour', eur(d.total.recettes / 100)], ['Charges 2026 à ce jour', eur(d.total.charges / 100)]] };
     }

@@ -68,7 +68,7 @@
       <h3>Charges</h3>${tableau(e.charges, 'Total des charges', e.totalCharges)}
       <h3>Produits</h3>${tableau(e.produits, 'Total des produits', e.totalProduits)}
       <table class="calcul"><tbody><tr class="tot"><td>Résultat estimé</td><td>${eur(e.resultat)}</td></tr><tr><td>Impôt sur les sociétés</td><td>${eur(e.impot)}</td></tr></tbody></table>
-      <p class="phrase">FCI perdrait environ ${eur(-e.resultat)} en 2026 : pas d’impôt. Il lui reste ${eur(e.deficitsReportes)} de pertes passées, qui effaceront ses bénéfices futurs.</p></section>`;
+      <p class="phrase">FCI perdrait environ ${eur(-e.resultat)} en 2026 : pas d’impôt. Il lui restera ${eur(e.deficitsFin)} de pertes, qui effaceront ses bénéfices futurs.</p></section>`;
   }
 
   function vueManque() {
