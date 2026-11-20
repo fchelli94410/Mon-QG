@@ -6,6 +6,7 @@
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   const dateFr = (iso) => String(iso || '').split('-').reverse().join('/');
   let onglet = new URLSearchParams(location.search).get('o') || '2025';
+  const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
   let d = null, manque = null, estimation = null;
   let gerant = 0;
 
@@ -13,15 +14,18 @@
     const r = await fetch(url, { credentials: 'same-origin' });
     if (r.status === 401) { connexion(); throw new Error('connexion'); }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.message || 'Erreur ' + r.status);
+    if (!r.ok) throw new Error(j.message || j.erreur || 'Erreur ' + r.status);
     return j;
   }
   async function charger() {
-    try { d = await api('/api/perso'); gerant = d.a2026.cible || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); }
-    catch (e) { if (e.message !== 'connexion') app.innerHTML = `<div class="bloc"><p class="erreur">${esc(e.message)}</p></div>`; }
+    // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
+    try { d = await api('/api/perso'); gerant = d.a2026.sansSalaire.revenuGerant || 0; estimation = null; }
+    catch (e) { if (e.message === 'connexion') return; d = { erreur: e.message }; }
+    rendu();
   }
   async function chargerManque() {
-    try { manque = await api('/api/gestion?s=perso&an=2026'); } catch (e) { manque = { erreur: e.message }; }
+    // 20/11 (audit) : après un 401, le formulaire de connexion reste affiché (pas de re-rendu)
+    try { manque = await api('/api/gestion?s=perso&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: e.message }; }
     if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') rendu();
   }
   function connexion(msg) {
@@ -31,7 +35,12 @@
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
-      if (r.ok) { app.innerHTML = '<p class="charge">Chargement…</p>'; charger(); } else connexion('Mot de passe incorrect.');
+      // 20/11 (audit) : après connexion, recharger aussi ce que l'onglet courant affiche
+      if (r.ok) {
+        app.innerHTML = '<p class="charge">Chargement…</p>'; charger();
+        if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') chargerManque();
+        if (onglet === 'commun') chargerCommun();
+      } else connexion('Mot de passe incorrect.');
     };
   }
 
@@ -39,7 +48,7 @@
   // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
   let commun = null;
   async function chargerCommun() {
-    try { commun = await api('/api/commun'); } catch (e) { commun = { erreur: e.message }; }
+    try { commun = await api('/api/commun'); } catch (e) { if (e.message === 'connexion') return; commun = { erreur: e.message }; }
     if (onglet === 'commun') rendu();
   }
   const OUTIL = { lmnp: 'LMNP', perso: 'Perso', fci: 'FCI', chelsy: 'Chelsy Invest' };
@@ -117,7 +126,7 @@
       const c = doc.cases.filter((x) => x.etat === 'manque');
       if (c.length) lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(doc.ou)}</span></span><span class="quand">${esc(c.map((x) => x.libelle).join(', '))}</span></li>`);
     }
-    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants 2026</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
+    return `<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
   // Étape 3 (20/11) : les papiers de la déclaration de mai 2027, reçus ou attendus, et l'impôt 2026 estimé
@@ -141,23 +150,25 @@
   function brancherJeu() {
     const b = document.getElementById('jeu-go');
     if (!b || !window.LMNPJeu || !manque || manque.erreur) return;
-    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: 2026, nom: 'Compta perso',
+    b.onclick = () => window.LMNPJeu.ouvrir({ donnees: manque, an: AN, pref: 'perso|', nom: 'Compta perso',
       recharger: () => { manque = null; chargerManque(); },
       decider: async (cle, decision) => {
-        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'perso', an: 2026, cle, decision }) });
+        const r = await fetch('/api/gestion-decision', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ societe: 'perso', an: AN, cle, decision }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || j.erreur) throw new Error(j.erreur || j.message || 'Erreur ' + r.status);
       } });
   }
 
+  // 20/11 (audit) : les onglets chiffrés attendent les chiffres (ou disent qu'ils sont indisponibles) sans bloquer les autres
+  const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
     let corps = '';
-    if (onglet === '2025') corps = vue2025();
-    else if (onglet === '2026') corps = vue2026();
+    if (onglet === '2025') corps = chiffres(vue2025);
+    else if (onglet === '2026') corps = chiffres(vue2026);
     else if (onglet === 'manque') corps = vueManque();
     else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');
     else if (onglet === 'commun') corps = vueCommun();
-    else corps = vueCourant();
+    else corps = chiffres(vueCourant);
     app.innerHTML = entete() + corps;
     brancher();
     brancherJeu();

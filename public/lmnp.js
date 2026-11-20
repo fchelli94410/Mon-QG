@@ -7,6 +7,7 @@
   let an = new Date().getFullYear();
   let donnees = null;
   let onglet = new URLSearchParams(location.search).get('o') || 'manque'; // 20/11 : lien direct depuis « Mes comptes » (?o=collecte)
+  if (!['manque', 'chiffres', 'impot', 'tout', 'declaration', 'collecte', 'acces'].includes(onglet)) onglet = 'manque'; // 20/11 (audit) : onglet inconnu
   let chiffres = null;
   let impot = null;
   let tmi = 30;
@@ -37,7 +38,8 @@
     f.onsubmit = async (ev) => {
       ev.preventDefault();
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
-      if (r.ok) { app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>'; charger(); } else connexion('Mot de passe incorrect.');
+      // 20/11 (audit) : après connexion, recharger aussi l'onglet courant (chiffres, impôt, collecte)
+      if (r.ok) { app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>'; charger(); chargerOnglet(); } else connexion('Mot de passe incorrect.');
     };
     f.querySelector('input').focus();
   }
@@ -47,7 +49,7 @@
     const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
-      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>
+      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
@@ -633,8 +635,11 @@
   }
 
   app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>';
+  function chargerOnglet() {
+    if (onglet === 'collecte') chargerCollecte();
+    else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
+    else if (onglet === 'impot') chargerImpot();
+  }
   charger();
-  if (onglet === 'collecte') chargerCollecte();
-  else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
-  else if (onglet === 'impot') chargerImpot();
+  chargerOnglet();
 })();

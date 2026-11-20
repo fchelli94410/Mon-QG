@@ -10,11 +10,12 @@
     holding: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5"/></svg>',
     societe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>'
   };
+  const AN = new Date().getFullYear(); // 20/11 (audit) : l'année en cours, plus 2026 écrit en dur
   const OUTILS = [
-    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=2026', chiffres: '/api/lmnp?vue=chiffres&an=2026' },
-    { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=2026', chiffres: '/api/perso' },
-    { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=2026', chiffres: '/api/chelsy' },
-    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=2026', chiffres: '/api/fci' }
+    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=' + AN, chiffres: '/api/lmnp?vue=chiffres&an=' + AN },
+    { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=' + AN, chiffres: '/api/perso' },
+    { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=' + AN, chiffres: '/api/chelsy' },
+    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' }
   ];
   const etat = {};
 
@@ -22,7 +23,7 @@
     const r = await fetch(url, { credentials: 'same-origin' });
     if (r.status === 401) { const e = new Error('connexion'); e.connexion = true; throw e; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.message || 'Erreur ' + r.status);
+    if (!r.ok) throw new Error(j.message || j.erreur || 'Erreur ' + r.status);
     return j;
   }
   function connexion(msg) {
@@ -39,8 +40,16 @@
   // Ce que chaque carte montre : un grand chiffre, deux lignes, l'état des documents
   function resume(o) {
     const e = etat[o.id] || {};
-    const d = e.chiffres;
-    if (o.id === 'perso' && d) return { nb: eur(d.a2026.sansSalaire.totalAPayer), lib: 'à payer pour 2026 (impôt + prélèvements)', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') ? ['Pinel oublié : corriger avant le 30/11', '+1 203 €'] : ['Réduction Pinel par an', '4 340 €']] };
+    // 20/11 (audit) : chiffres en erreur ou registre absent → la carte le dit (plus de TypeError qui figeait la page)
+    const d = e.chiffres && !e.chiffres.erreur && !e.chiffres.absent ? e.chiffres : null;
+    if (e.chiffres && !d) return { indispo: e.chiffres.absent ? 'Chiffres indisponibles : registre de l’année absent' : 'Chiffres indisponibles' };
+    try { return resumeDe(o, d); } catch { return { indispo: 'Chiffres indisponibles' }; }
+  }
+  function resumeDe(o, d) {
+    if (o.id === 'perso' && d) {
+      const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
+      return { nb: eur(d.a2026.sansSalaire.totalAPayer), lib: 'à payer pour 2026 (impôt + prélèvements)', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? ['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)] : ['Réduction Pinel par an', eur(d.a2026.pinel)]] };
+    }
     if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
     if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter fin 2026', eur(d.a2026.deficitsFin)]] };
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
@@ -52,12 +61,15 @@
     const m = (etat[o.id] || {}).manque;
     if (!m) return '<span class="etat gris">Lecture de OneDrive…</span>';
     if (m.erreur) return '<span class="etat gris">Documents : indisponible</span>';
-    const n = (m.total && m.total.manque) || 0;
+    const n = compter(m);
     return n ? `<span class="etat rouge">${n} document${n > 1 ? 's' : ''} manquant${n > 1 ? 's' : ''}</span>` : '<span class="etat vert">Rien ne manque</span>';
   }
+  // 20/11 (audit) : compté comme le jeu « On en est où ? » (un par document, hors déposés) pour que les chiffres concordent
+  const compter = (m) => (window.LMNPJeu && window.LMNPJeu.compter ? window.LMNPJeu.compter(m) : (m.total && m.total.manque) || 0);
   function carte(o) {
     const r = resume(o);
-    const corps = r
+    const corps = r && r.indispo ? `<p class="etat gris">${esc(r.indispo)}</p>`
+      : r
       ? `<div class="chiffre"><span class="nb">${esc(r.nb)}</span><span class="lib">${esc(r.lib)}</span></div>
          <div class="lignes">${r.lignes.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`
       : '<div class="squelette" style="width:55%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:80%"></div>';
@@ -70,16 +82,17 @@
     </article>`;
   }
   function totalManque() {
-    let n = 0, pret = true;
-    for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (!m.erreur) n += (m.total && m.total.manque) || 0; }
-    return { n, pret };
+    // n'attend que les réponses (une erreur est une réponse) ; « incomplet » si un outil n'a pas pu être lu
+    let n = 0, pret = true; const erreurs = [];
+    for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (m.erreur) erreurs.push(o.nom); else n += compter(m); }
+    return { n, pret, erreurs };
   }
   function rendu() {
     const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Quatre outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
-        <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${tm.pret ? `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer` : 'Comptage en cours…'}</span></div></header>
+        <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas">
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers du bureau, prêts et copropriété de Montévrain, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
@@ -105,10 +118,12 @@
     b.onclick = () => {
       const sources = OUTILS.filter((o) => (etat[o.id] || {}).manque && !etat[o.id].manque.erreur).map((o) => ({
         ent: o.id, nom: o.id === 'lmnp' ? 'LMNP' : o.id === 'perso' ? 'Perso' : o.nom, donnees: etat[o.id].manque,
-        decider: o.id === 'lmnp' ? (cle, decision) => poster('/api/lmnp-decision', { an: 2026, cle, decision })
-          : (cle, decision) => poster('/api/gestion-decision', { societe: o.id, an: 2026, cle, decision })
+        decider: o.id === 'lmnp' ? (cle, decision) => poster('/api/lmnp-decision', { an: AN, cle, decision })
+          : (cle, decision) => poster('/api/gestion-decision', { societe: o.id, an: AN, cle, decision })
       }));
-      window.LMNPJeu.ouvrirTout({ sources, an: 2026, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } demarrer(); } });
+      // 20/11 (audit) : un outil illisible est signalé à la fin du jeu (jamais « Tu es à jour »)
+      const erreurs = OUTILS.filter((o) => (etat[o.id] || {}).manque && etat[o.id].manque.erreur).map((o) => o.nom);
+      window.LMNPJeu.ouvrirTout({ sources, an: AN, erreurs, recharger: () => { for (const o of OUTILS) { if (etat[o.id]) delete etat[o.id].manque; } demarrer(); } });
     };
   }
   function demarrer() {

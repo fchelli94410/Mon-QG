@@ -11,7 +11,7 @@ import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
-import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
@@ -346,12 +346,18 @@ export default async function handler(req, res) {
   // Arbitrage d'un paiement sans justificatif (outil LMNP, mot de passe Mon QG)
   if (op === 'lmnp-decision') {
     if (!guard(req, res)) return;
+    // 20/11 (audit) : l'année est obligatoire (entier 2015..2100), sinon le fichier de décisions visé n'a pas de sens
+    const b = (req.body && typeof req.body === 'object') ? req.body : {};
+    if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
     try {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
-      const b = (req.body && typeof req.body === 'object') ? req.body : {};
-      return send(res, 200, /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision));
-    } catch (e) { console.warn('decision', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
+      const r = /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision);
+      return send(res, r.erreur ? 400 : 200, r);
+    } catch (e) {
+      console.warn('decision', e.message);
+      return send(res, e.lecture ? 503 : 500, { error: 'serveur', message: e.lecture ? e.message : 'Enregistrement impossible, réessaie.' });
+    }
   }
   // Outil « Mes comptes perso » (page /perso) : impôt 2025 vérifié, estimation 2026 (calculs écrits dans _perso.js, sans réseau)
   if (op === 'perso') {
@@ -400,16 +406,18 @@ export default async function handler(req, res) {
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
       if (op === 'gestion-decision') {
         const b = (req.body && typeof req.body === 'object') ? req.body : {};
+        if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
         const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
         for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision); if (r.erreur) return send(res, 400, r); }
         return send(res, 200, { ok: true });
       }
       const q = new URL(req.url, 'http://x').searchParams;
+      if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
       const d = await etatGestion(at, { societe: q.get('s'), an: q.get('an'), frais: q.get('frais') === '1' });
       return send(res, d.erreur ? 400 : 200, d);
     } catch (e) {
       console.warn(op, e.message);
-      return send(res, e.reconnect ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : 'OneDrive ne répond pas, réessaie dans une minute.' });
+      return send(res, e.reconnect || e.lecture ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : e.lecture ? e.message : 'OneDrive ne répond pas, réessaie dans une minute.' }); // gestion
     }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.

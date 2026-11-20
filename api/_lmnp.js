@@ -940,7 +940,7 @@ export async function lancerAutomatisme(id, site) {
 // Bilan envoyé par un robot à la fin de son passage (jeton GitHub vérifié par la route)
 export async function enregistrerBilanRobot(at, an, site, b) {
   if (!/^[a-z]+$/.test(String(site || ''))) return { erreur: 'site illisible' };
-  const bilans = (await contenuJson(at, bilansChemin(an))) || {};
+  const bilans = await lireJsonStrict(at, bilansChemin(an));
   bilans[site] = { quand: new Date().toISOString(), ranges: Number(b.ranges) || 0, deja: Number(b.deja) || 0, erreur: String(b.erreur || '').slice(0, 200), sansAcces: !!b.sansAcces };
   await ecrireJson(at, bilansChemin(an), bilans);
   return { ok: true };
@@ -948,7 +948,7 @@ export async function enregistrerBilanRobot(at, an, site, b) {
 // Réglages de Franck : changer la méthode d'un document, ajouter ou retirer une source
 export async function modifierReglages(at, an, action, x) {
   an = Number(an);
-  const r = (await contenuJson(at, reglagesChemin(an))) || { methodes: {}, ajouts: [] };
+  const r = await lireJsonStrict(at, reglagesChemin(an));
   r.methodes = r.methodes || {}; r.ajouts = r.ajouts || [];
   if (action === 'methode') {
     if (!/^[a-z]+\|[a-z0-9]+$/.test(String(x.cle || '')) || !METHODES.test(String(x.collecte || ''))) return { erreur: 'réglage illisible' };

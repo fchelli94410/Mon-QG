@@ -16,7 +16,8 @@
   // Les cartes à passer, dans l'ordre : documents, paiements, questions
   function cartes(d, pref = '') {
     const out = [];
-    if (!d.biens && d.groupes) d = { ...d, biens: d.groupes };
+    const gestion = !d.biens && !!d.groupes;
+    if (gestion) d = { ...d, biens: d.groupes };
     for (const b of d.biens || []) for (const doc of b.docs || []) {
       if (doc.id === 'depenses') continue; // remplacé par les paiements un par un
       const cs = (doc.cases || []).filter((c) => c.etat === 'manque' && !c.depose);
@@ -30,7 +31,10 @@
     for (const b of d.biens || []) for (const f of b.aClasser || []) {
       const cle = pref + 'fic|' + f.id;
       if (remis(cle)) continue;
-      out.push({ type: 'fichier', cle, fic: 'fic|' + f.id, bien: b.nom, titre: f.nom, lien: f.lien, options: (b.docs || []).filter((x) => x.id !== 'depenses').map((x) => ({ v: `${b.id}|${x.id}`, t: x.nom })) });
+      // 20/11 (audit) : FCI, Chelsy, Perso : le fichier peut être n'importe quel document de la société (tous les groupes)
+      const groupes = gestion ? [b, ...d.biens.filter((x) => x !== b)] : [b];
+      const options = groupes.flatMap((g) => (g.docs || []).filter((x) => x.id !== 'depenses').map((x) => ({ v: `${g.id}|${x.id}`, t: g === b ? x.nom : `${g.nom} · ${x.nom}` })));
+      out.push({ type: 'fichier', cle, fic: 'fic|' + f.id, bien: b.nom, titre: f.nom, lien: f.lien, options });
     }
     for (const l of ((d.pointage && d.pointage.aJustifier) || [])) {
       const cle = pref + 'pay|' + l.cle;
@@ -55,9 +59,11 @@
   let etat = null;
   // 20/11 : aussi pour « Mes comptes perso » et Chelsy Invest : decider(cle, decision) enregistre la réponse
   // (par défaut l'outil LMNP) ; nom = ce qui est à jour dans l'écran de fin (« ton LMNP »).
-  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret }) {
-    const file = pret || cartes(donnees);
-    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom,
+  // 20/11 (audit) : pref = préfixe des clés « plus tard » propre à la page (ex. 'fci|') : « plus tard » sur FCI ne masque pas Chelsy ;
+  // erreurs = noms des outils qui n'ont pas pu être lus : jamais de « Tu es à jour » dans ce cas
+  function ouvrir({ donnees, an, recharger, decider, nom = 'LMNP', file: pret, pref = '', erreurs = [] }) {
+    const file = pret || cartes(donnees, pref);
+    etat = { file, i: 0, faits: 0, tard: 0, an, recharger, total: file.length, nom, erreurs: (erreurs || []).filter(Boolean),
       decider: decider || ((cle, decision) => envoyer('/api/lmnp-decision', { an, cle, decision })) };
     let ov = document.getElementById('jeu');
     if (!ov) { ov = document.createElement('div'); ov.id = 'jeu'; document.body.appendChild(ov); }
@@ -146,9 +152,12 @@
 
   function victoire(rienAFaire) {
     const ov = document.getElementById('jeu');
-    const complet = rienAFaire || etat.tard === 0;
-    const titre = complet ? 'Tu es à jour !' : 'Bravo !';
-    const phrase = rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
+    const manquants = etat.erreurs || [];
+    const complet = (rienAFaire || etat.tard === 0) && !manquants.length;
+    const pasLu = manquants.length ? `Je n'ai pas pu lire : ${manquants.join(', ')}. ${manquants.length > 1 ? 'Leurs' : 'Ses'} documents ne sont pas vérifiés, réessaie dans un moment.` : '';
+    const titre = complet ? 'Tu es à jour !' : manquants.length ? (rienAFaire || etat.tard === 0 ? 'Pas tout vérifié' : 'Bravo !') : 'Bravo !';
+    const phrase = manquants.length ? (rienAFaire ? pasLu : `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}${etat.tard ? `, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard` : ''}. ${pasLu}`)
+      : rienAFaire ? `Rien ne manque : tous tes documents ${etat.nom} sont là.`
       : complet ? `${etat.faits} carte${etat.faits > 1 ? 's' : ''} réglée${etat.faits > 1 ? 's' : ''}. ${etat.nom === 'de tes comptes' ? 'Tes comptes sont à jour.' : 'Ton ' + etat.nom + ' est à jour.'}`
         : `${etat.faits} réglée${etat.faits > 1 ? 's' : ''}, ${etat.tard} remise${etat.tard > 1 ? 's' : ''} à plus tard. Je te les redemande dans 2 jours.`;
     ov.innerHTML = `<div class="jeu-haut"><button class="jeu-x" data-j="fermer" aria-label="Fermer">✕</button><div class="jeu-barre"><i style="width:100%"></i></div></div>
@@ -174,7 +183,7 @@
   // 20/11 (Franck) : un seul « On en est où ? » pour LMNP, Perso, Chelsy et FCI, page « Mes comptes ».
   // sources = [{ ent, nom, donnees, decider }] ; les cartes sont regroupées par site (même site = à la suite).
   const site = (c) => String(c.ou || c.bien || '').split(/[(:,]/)[0].trim().toLowerCase() || 'zzz';
-  function ouvrirTout({ sources, an, recharger }) {
+  function ouvrirTout({ sources, an, recharger, erreurs = [] }) {
     const file = [];
     for (const src of sources) for (const c of cartes(src.donnees, src.ent + '|')) {
       file.push({ ...c, dec: src.decider, bien: `${src.nom} · ${c.bien}` });
@@ -183,8 +192,17 @@
     for (const c of file) { const k = site(c); ordre.set(k, (ordre.get(k) || 0) + 1); }
     const rang = (c) => (c.type === 'doc' ? 0 : 1);
     file.sort((x, y) => rang(x) - rang(y) || (ordre.get(site(y)) - ordre.get(site(x))) || site(x).localeCompare(site(y)));
-    return ouvrir({ file, an, recharger, nom: 'de tes comptes' });
+    return ouvrir({ file, an, recharger, nom: 'de tes comptes', erreurs });
   }
 
-  window.LMNPJeu = { ouvrir, ouvrirTout, cartes };
+  // Nombre de documents à récupérer, compté comme les cartes du jeu (un par document, hors déposés et hors « plus tard » ignoré)
+  function compter(d) {
+    if (!d || d.erreur) return 0;
+    const lst = d.biens || d.groupes || [];
+    let n = 0;
+    for (const b of lst) for (const doc of b.docs || []) if (doc.id !== 'depenses' && (doc.cases || []).some((c) => c.etat === 'manque' && !c.depose)) n++;
+    return n;
+  }
+
+  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter };
 })();

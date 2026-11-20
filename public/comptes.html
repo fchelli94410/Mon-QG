@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#14532D">
 <link rel="icon" href="/icons/gestion.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/gestion.svg">
-<link rel="stylesheet" href="/lmnp.css?v=6">
+<link rel="stylesheet" href="/lmnp.css?v=7">
 <style>
   /* Page d'accueil des 4 outils de gestion (20/11) : une maison, une pièce par société */
   #app { max-width: 1120px; }
@@ -18,7 +18,7 @@
   .bilan { display: flex; gap: 10px; flex-wrap: wrap; }
   .pastille-g { background: var(--carte); border: 1px solid var(--trait); border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; }
   .pastille-g b { font-variant-numeric: tabular-nums; }
-  .jouer { border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 800; font-size: 15px; background: var(--accent); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .jouer { border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 800; font-size: 15px; background: var(--accent); color: var(--sur-accent); box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
   .jouer:disabled { opacity: .55; box-shadow: none; }
   .point-c { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 
@@ -61,7 +61,7 @@
 </head>
 <body>
 <div id="app"><p class="charge">Chargement…</p></div>
-<script src="/lmnp-jeu.js?v=4"></script>
-<script src="/comptes.js?v=3"></script>
+<script src="/lmnp-jeu.js?v=5"></script>
+<script src="/comptes.js?v=4"></script>
 </body>
 </html>

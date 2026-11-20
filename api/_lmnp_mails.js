@@ -141,16 +141,31 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
       if (!r.ok) throw new Error('mail ' + r.status);
       const f = fraisConnu(m);
-      const nom = nomFrais(m, { nom: 'mail.eml' }, f);
-      await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
-      chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+      // 20/11 (audit) : abonnements de FCI (Anthropic, OpenAI, OVH, Microsoft, Hostinger) : la facture PDF jointe si elle existe,
+      // sinon le mail entier (.eml), comme Navigo
+      const pdfs = f.pj && m.hasAttachments ? (await listerPJ(at, m.id)).filter((pj) => !pj.inline && /\.pdf$/i.test(pj.nom || '')) : [];
+      if (pdfs.length) {
+        for (const pj of pdfs.slice(0, 3)) {
+          const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
+          if (!d.ok) throw new Error('téléchargement ' + d.status);
+          const nom = nomFrais(m, pj, f, pdfs.length > 1 ? pj : null);
+          await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await d.arrayBuffer()));
+          chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+          autres.push(nom);
+        }
+      } else {
+        const nom = nomFrais(m, { nom: 'mail.eml' }, f);
+        await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
+        chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+        autres.push(nom);
+      }
       fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m));
-      autres.push(nom);
     } catch (e) { if (e.reconnect) throw e; echecs.push(`frais ${String(m.subject || '').slice(0, 30)} : ${e.message}`); }
   }
   etat.fraisFaits = [...fraisFaits].slice(-200);
   const cands = mails.filter((m) => {
     if (!m.hasAttachments || faits.has(cleMail(m)) || vus.has(cleMail(m))) return false;
+    if (fraisConnu(m)) return false; // rangé par la boucle des frais (réessayé au passage suivant si elle a échoué)
     vus.add(cleMail(m));
     const t = new Date(m.receivedDateTime).getTime();
     return REGLES.some((r) => r.de.test(adresse(m))) ? t >= depuis : t >= depuisTout;
@@ -242,17 +257,49 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).
+// 20/11 (audit) : + abonnements de FCI dont la facture arrive par mail (Anthropic, OpenAI, OVH, Microsoft, Hostinger),
+// envoyés par le fournisseur ou par PayPal (reçu qui cite le fournisseur). Seuls les mails de facture ou de reçu sont pris.
+const FCI_214 = '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais';
+const SUJET_FACTURE = /re[çc]u|facture|invoice|receipt|paiement|payment|commande|order|renouvel|abonnement|subscription|billing|factura/i;
 export const FRAIS = [
-  { de: /iledefrance-mobilites\.fr|@ratp\.fr/i, societe: 'FCI', libelle: 'Navigo', dossier: '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais' }
+  { de: /iledefrance-mobilites\.fr|@ratp\.fr/i, societe: 'FCI', libelle: 'Navigo', dossier: FCI_214 },
+  { de: /anthropic/i, cite: /anthropic|claude\.ai|\bclaude (pro|max)\b/i, societe: 'FCI', libelle: 'Anthropic (abonnement Claude)', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
+  { de: /openai/i, cite: /openai|chatgpt/i, societe: 'FCI', libelle: 'OpenAI (ChatGPT)', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
+  { de: /@ovh\.|ovhcloud|\bovh\b/i, cite: /\bovh(cloud)?\b/i, societe: 'FCI', libelle: 'OVH', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE },
+  { de: /@microsoft\.com|microsoft/i, cite: /microsoft 365|office 365|microsoft office/i, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true, sujet: /^(?!.*(store|xbox|surface)).*(?:facture|invoice|receipt|re[çc]u|commande|order|abonnement|subscription|renouvel|billing)/i },
+  { de: /hostinger/i, cite: /hostinger/i, societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true, sujet: SUJET_FACTURE }
 ];
-export const fraisConnu = (m) => FRAIS.find((f) => f.de.test(adresse(m))) || null;
+const PAYPAL = /paypal/i;
+export const fraisConnu = (m) => {
+  const de = adresse(m);
+  const sujet = String(m.subject || '');
+  const direct = FRAIS.find((f) => f.de.test(de));
+  if (direct) return !direct.sujet || direct.sujet.test(sujet) ? direct : null;
+  if (!PAYPAL.test(de) || !SUJET_FACTURE.test(sujet)) return null;
+  const vu = `${sujet} ${m.bodyPreview || ''}`;
+  return FRAIS.find((f) => f.cite && f.cite.test(vu)) || null;
+};
 export function dossierFrais(m, f) {
   const j = jourParis(m.receivedDateTime);
   return `${f.dossier}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}`;
 }
-export function nomFrais(m, pj, f) {
+// Montant lu dans le sujet ou l'aperçu du mail : « 21,60 EUR », « 20,00 USD » ; null si rien de sûr
+export function montantMail(texte) {
+  const t = String(texte || '');
+  const e = /(\d{1,5}(?:[ \u00a0.]\d{3})*[,.]\d{2})\s*(€|eur\b)|(€|eur)\s*(\d{1,5}(?:[ \u00a0.]\d{3})*[,.]\d{2})/i.exec(t);
+  const u = /(?:US)?\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})|(\d{1,5}(?:,\d{3})*\.\d{2})\s*(usd|\$)/i.exec(t);
+  const net = (x, dec) => { const s = String(x).replace(/[ \u00a0]/g, ''); const i = s.lastIndexOf(dec); return s.slice(0, i).replace(/[.,]/g, '') + ',' + s.slice(i + 1); };
+  if (e) { const v = e[1] || e[4]; return `${net(v, /,\d{2}$/.test(v) ? ',' : '.')} EUR`; }
+  if (u) return `${net(u[1] || u[2], '.')} USD`;
+  return null;
+}
+// « AAAA-MM-JJ - Navigo - justificatif d'achat - FCI.eml » ; abonnements : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf »
+export function nomFrais(m, pj, f, detail = null) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
-  return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
+  if (!f.pj) return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
+  const montant = montantMail(`${m.subject || ''} ${m.bodyPreview || ''}`);
+  const d = detail ? ` (${String(detail.nom || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|#%]/g, '-').slice(0, 30)})` : '';
+  return `${jourParis(m.receivedDateTime)} - ${f.libelle}${montant ? ' - ' + montant : ''}${d} - ${f.societe}${ext}`;
 }
 
 // 14/11 : factures de fournisseurs connus rangées directement chez la bonne société (plus de passage par « Pièces jointes reçues »).
