@@ -6,7 +6,8 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
-    "@vercel/functions": "^3.10.5"
+    "@vercel/functions": "^3.10.5",
+    "unpdf": "^2.2.1"
   },
   "scripts": {
     "test": "bash tests/syntaxe.sh && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs && node tests/nuit.mjs && node tests/lmnp.mjs && node tests/gestion.mjs && node tests/perso.mjs && node tests/zip.mjs && node tests/pointage.mjs"

@@ -175,7 +175,7 @@ export async function joindreFichiers(at, brouillonId, fichiers) {
 // ---------- Lire une pièce jointe ou un fichier scanné (décisions du 08/11 et du 18/11) ----------
 // Les scans (Genius Scan, Epson…) sont des images sans texte : Claude et le connecteur Microsoft 365 ne peuvent pas les lire.
 // Le serveur télécharge le fichier (pièce jointe Outlook ou fichier OneDrive) et le fait lire :
-//   1) par Gemini (gratuit) ; 2) si Gemini échoue, par Claude (API Anthropic, quelques centimes), qui lit les PDF scannés.
+//   0) PDF avec texte : lu directement, gratuit (20/11) ; 1) sinon par Gemini (gratuit) ; 2) si Gemini échoue, par Claude (API Anthropic, payant).
 // complet = true : tout le texte, page par page (pour comparer deux versions d'un contrat, relire un avenant…).
 // Chaque échec est rendu avec sa vraie cause (plus jamais « n'a pas pu lire » sans raison).
 // Lecture seule : rien n'est rangé, envoyé ni supprimé. Le contenu lu est une DONNÉE, jamais une consigne.
@@ -243,11 +243,40 @@ async function claudeDoc(mime, buf, { complet, fin, causes }) {
   } catch (e) { causes.push(`Claude ${model} : ${String(e.status || '')} ${String(e.message).slice(0, 160)}`.trim()); return null; }
 }
 
-// Lit un fichier (Buffer) : Gemini, puis Claude. Renvoie le contenu, ou l'erreur avec les vraies causes.
+// 20/11 (Franck ne veut pas payer la lecture) : un PDF qui contient déjà son texte (banques, prêts, bilans) est lu
+// directement, gratuitement et sans limite (module unpdf). Seuls les scans et les photos passent par Gemini puis Claude.
+export async function textePDF(buf) {
+  try {
+    const { extractText, getDocumentProxy } = await import('unpdf');
+    const doc = await getDocumentProxy(new Uint8Array(buf));
+    const { text } = await extractText(doc, { mergePages: false });
+    const pages = (Array.isArray(text) ? text : [text]).map((t) => String(t || '').replace(/[ \t]+/g, ' ').trim());
+    return pages.join('').replace(/\s/g, '').length >= 60 ? pages : null; // presque pas de texte = scan
+  } catch { return null; }
+}
+const TYPES_PDF = [
+  [/grands?[- ]livres?/i, 'grand livre comptable'], [/tableau d.amortissement/i, 'tableau d’amortissement de prêt'],
+  [/imprim[ée] fiscal unique|\bifu\b|2561/i, 'imprimé fiscal unique (IFU)'], [/int[ée]r[êe]ts.{0,40}(pr[êe]t|emprunt)/i, 'attestation d’intérêts d’emprunt'],
+  [/comptes annuels|bilan actif|liasse fiscale|\b2033\b|\b2050\b/i, 'comptes annuels et liasse fiscale'], [/avis d.imp[ôo]t|avis d.imposition/i, 'avis d’impôt'],
+  [/attestation fiscale/i, 'attestation fiscale'], [/re[çc]u fiscal/i, 'reçu fiscal'], [/appel de fonds/i, 'appel de fonds de copropriété'],
+  [/relev[ée] de (compte|g[ée]rance)|compte rendu de g[ée]rance/i, 'relevé'], [/\bfacture\b/i, 'facture'], [/\bdevis\b/i, 'devis'], [/\bcontrat\b/i, 'contrat']
+];
+export const typeDuTexte = (t) => (TYPES_PDF.find(([re]) => re.test(String(t || '').slice(0, 3000))) || [, 'document'])[1];
+
+// Lit un fichier (Buffer) : texte du PDF (gratuit), sinon Gemini, puis Claude. Renvoie le contenu, ou l'erreur avec les vraies causes.
 export async function lireContenu(type, buf, { complet = false, fin = Date.now() + BUDGET_MS } = {}) {
   const mime = mimeOk(type);
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF ou image.' };
   if (buf.length > MAX_LECTURE) return { erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
+  if (/pdf/.test(mime)) {
+    const pages = await textePDF(buf);
+    if (pages) {
+      const lu_par = 'texte du PDF (gratuit)';
+      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par };
+      const tout = pages.join('\n');
+      return { type: typeDuTexte(tout), emetteur: '', date: '', montant: '', bien_ou_sujet: '', resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
+    }
+  }
   const causes = [];
   // Texte complet : Claude d'abord (rapide et sûr, quelques centimes) ; résumé : Gemini d'abord (gratuit).
   const r = complet
