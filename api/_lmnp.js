@@ -179,7 +179,7 @@ export function dateDuNom(nom) {
 }
 
 // ---------- OneDrive (lecture seule) ----------
-async function g(at, url) {
+export async function g(at, url) {
   for (let essai = 0; essai < 3; essai++) {
     const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
     if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
@@ -190,10 +190,10 @@ async function g(at, url) {
   }
   throw new Error('OneDrive ne répond pas');
 }
-const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
+export const cheminApi = (p) => '/me/drive/root:/' + p.split('/').map(encodeURIComponent).join('/');
 
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
-async function fichiersDe(at, dossier) {
+export async function fichiersDe(at, dossier) {
   const racine = await g(at, cheminApi(dossier) + '?$select=id,name,folder');
   if (!racine || !racine.folder) return { fichiers: [], absent: true };
   const fichiers = [];

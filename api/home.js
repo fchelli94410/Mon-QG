@@ -14,6 +14,7 @@ import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLien
 import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
+import { etatGestion, deciderGestion } from './_gestion.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -347,6 +348,26 @@ export default async function handler(req, res) {
       const b = (req.body && typeof req.body === 'object') ? req.body : {};
       return send(res, 200, /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision));
     } catch (e) { console.warn('decision', e.message); return send(res, 500, { error: 'serveur', message: 'Enregistrement impossible, réessaie.' }); }
+  }
+  // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
+  if (op === 'gestion' || op === 'gestion-decision') {
+    if (!guard(req, res)) return;
+    try {
+      const at = await jetonServeur(op === 'gestion' ? 'Files.Read.All offline_access' : 'Files.ReadWrite offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible : reconnecte Outlook dans Mon QG.' });
+      if (op === 'gestion-decision') {
+        const b = (req.body && typeof req.body === 'object') ? req.body : {};
+        const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
+        for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision); if (r.erreur) return send(res, 400, r); }
+        return send(res, 200, { ok: true });
+      }
+      const q = new URL(req.url, 'http://x').searchParams;
+      const d = await etatGestion(at, { societe: q.get('s'), an: q.get('an'), frais: q.get('frais') === '1' });
+      return send(res, d.erreur ? 400 : 200, d);
+    } catch (e) {
+      console.warn(op, e.message);
+      return send(res, e.reconnect ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : 'OneDrive ne répond pas, réessaie dans une minute.' });
+    }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.
   if (op === 'lmnp') {
