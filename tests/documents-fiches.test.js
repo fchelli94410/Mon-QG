@@ -53,3 +53,14 @@ test('coche manuelle seulement avec un fichier en preuve', () => {
   assert.equal(avec.documents[0].recu, true);
   assert.equal(avec.documents[0].fichier, 'FEC 2025.txt');
 });
+
+test('listes reçues en texte JSON : comprises, pas lettre par lettre ; document déjà en main ajouté coché', () => {
+  const d = { fiche: lireFiche('Où on en est : x'), contact: '', echeance: null, question: '', relances: 0 };
+  const p = propsMiseAJour(d, { documents_attendus: '[{"libelle":"Attestation BRED 2025","mots":"attestation bred 2025","fichier":"113/2026-11-19 - BRED - Attestation 2025.pdf","quand":"2026-11-19"},{"libelle":"FEC 2025"}]' }, '2026-11-23');
+  const f = lireFiche(p['Détail'].rich_text[0].text.content);
+  assert.equal(f.documents.length, 2);
+  assert.deepEqual(etatDocuments(f).manquants, ['FEC 2025']);
+  assert.equal(etatDocuments(f).recus[0].recu_le, '2026-11-19');
+  const v = lireFiche(propsMiseAJour({ ...d, fiche: f }, { vider_documents: true }, '2026-11-23')['Détail'].rich_text[0].text.content);
+  assert.equal(v.documents.length, 0);
+});
