@@ -374,8 +374,24 @@ export async function createDraft(accessToken, { repondreA = '', a = '', sujet =
   // police de Franck dans chaque brouillon : Century Gothic 12 (son réglage Outlook ne s'applique pas aux brouillons créés ici)
   const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const corps = `<div style="font-family:'Century Gothic',sans-serif;font-size:12pt">${esc(texte).replace(/\n/g, '<br>')}</div><br>`;
-  const adr = (x) => String(x || '').split(/[;,]/).map((y) => y.trim()).filter((y) => /@/.test(y)).map((address) => ({ emailAddress: { address } }));
-  const cc = adr(copie);
+  // chaque destinataire porte son nom (« Vanessa SOUBRIER »), pas seulement l'adresse :
+  // sans nom, la recherche par contact de Mail sur iPhone ne retrouve pas le mail envoyé
+  const nomDe = async (address) => {
+    try {
+      const p = await fetch(`https://graph.microsoft.com/v1.0/me/people?$search=${encodeURIComponent('"' + address + '"')}&$top=3&$select=displayName,scoredEmailAddresses`, { headers: h });
+      if (!p.ok) return '';
+      const v = ((await p.json()).value || []).find((x) => (x.scoredEmailAddresses || []).some((e) => String(e.address || '').toLowerCase() === address.toLowerCase()));
+      const n = String((v && v.displayName) || '').trim();
+      return n && n.toLowerCase() !== address.toLowerCase() ? n : '';
+    } catch { return ''; }
+  };
+  const adr = async (x) => Promise.all(String(x || '').split(/[;,]/).map((y) => y.trim()).filter((y) => /@/.test(y)).map(async (y) => {
+    const m = y.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+    const address = (m ? m[2] : y).trim();
+    const name = (m && m[1].trim()) || await nomDe(address);
+    return { emailAddress: name ? { name, address } : { address } };
+  }));
+  const cc = await adr(copie);
   let r;
   if (repondreA) {
     r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(repondreA)}/createReply`, { method: 'POST', headers: h, body: '{}' });
@@ -388,7 +404,7 @@ export async function createDraft(accessToken, { repondreA = '', a = '', sujet =
       r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${d.id}`, { method: 'PATCH', headers: h, body: JSON.stringify(maj) });
     }
   } else {
-    const to = String(a).split(/[;,]/).map((x) => x.trim()).filter((x) => /@/.test(x)).map((address) => ({ emailAddress: { address } }));
+    const to = await adr(a);
     r = await fetch('https://graph.microsoft.com/v1.0/me/messages', { method: 'POST', headers: h, body: JSON.stringify({ subject: sujet, body: { contentType: 'HTML', content: corps }, toRecipients: to, ccRecipients: cc }) });
   }
   if (r.status === 401 || r.status === 403) return { reconnect: true };
