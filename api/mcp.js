@@ -17,7 +17,7 @@ import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouver
 import { chercherDocument } from './_chercher.js';
 import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
-import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, dayParis as jourP } from './_dossiers.js';
+import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -843,7 +843,8 @@ export const TOOLS = [
             question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
             taches_ouvertes: r.taches_ouvertes, relances: r.relances, mails_relies: r.mails, journal: r.journal, discussions: r.discussions,
             ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_sujets_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
-            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails." };
+            documents: etatDocuments(d.fiche || {}),
+            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus)." };
         }
       }
       const tous = await dossiersOuverts();
@@ -857,18 +858,21 @@ export const TOOLS = [
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
       const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
-      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
     }
   },
   {
     name: 'maj_dossier',
     title: 'Mettre à jour un sujet',
-    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
+    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
       ou: { type: 'string' }, attend: { type: 'string' }, etape: { type: 'string' }, question: { type: 'string', maxLength: 120 },
       contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' },
+      documents_attendus: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, mots: { type: 'string', description: '2 à 4 mots du futur nom de fichier, séparés par des espaces' } }, required: ['libelle'] } },
+      cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
+      retirer_documents: { type: 'array', items: { type: 'string' } },
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
@@ -898,7 +902,7 @@ export const TOOLS = [
       const page = await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: props }));
       if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
       const n = versDossier(page);
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, prochain_point: n.prochain, question_du_coach: n.question || null, lien: n.url };
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {

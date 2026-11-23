@@ -28,7 +28,7 @@ test('rythme : jamais après la veille de l’échéance ; échéance passée = 
 });
 
 test('fiche : écrite puis relue à l’identique ; un ancien Détail libre devient « Où on en est »', () => {
-  const f = { ou: 'A', attend: 'B', etape: 'C', histo: ['11/11 x', '10/11 y'] };
+  const f = { ou: 'A', attend: 'B', etape: 'C', documents: [], histo: ['11/11 x', '10/11 y'] };
   assert.deepEqual(lireFiche(ecrireFiche(f)), f);
   assert.equal(lireFiche('Texte libre d’avant').ou, 'Texte libre d’avant');
   const longue = ecrireFiche({ ou: 'A', histo: Array.from({ length: 200 }, (_, i) => 'ligne ' + i + ' ' + 'x'.repeat(30)) });

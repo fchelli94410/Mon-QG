@@ -20,6 +20,7 @@ const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim()
 const txt = (p) => rich(p && (p.title || p.rich_text));
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const rt = (s) => ({ rich_text: s ? [{ type: 'text', text: { content: String(s).slice(0, 1990) } }] : [] });
+const MOTS_VIDES = new Set(['des', 'les', 'une', 'aux', 'par', 'sur', 'est', 'pdf', 'doc', 'docx', 'xlsx', 'pour', 'avec', 'dans', 'sans', 'apres', 'avant', 'recevoir', 'recu', 'recue', 'attend', 'attendu', 'attendus', 'document', 'documents', 'fichier', 'perso', 'compta', 'copie', 'scan', 'piece', 'pieces', 'jointe', 'jointes', 'mail', 'leur', 'elle', 'votre', 'notre', 'reponse', 'retour', 'page', 'pages']);
 export const MAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 
 // ---------- Rythme des relances du Coach (code fixe) ----------
@@ -46,14 +47,39 @@ export function prochainPoint({ aujourdhui = dayParis(), echeance = null, attent
 // ---------- La fiche (champ Détail) ----------
 const ETIQ = { ou: 'Où on en est', attend: 'On attend', etape: 'Prochaine étape' };
 const HISTO = '— Historique —';
+// 23/11 (objectif de Franck : savoir à 100 % quels documents on a) : liste cochable dans la fiche, une ligne par document.
+//   ☐ libellé | mots: a b c | depuis AAAA-MM-JJ
+//   ☑ libellé | mots: a b c | depuis AAAA-MM-JJ | reçu AAAA-MM-JJ | nom du fichier
+// Coché = le fichier existe (son nom est gardé comme preuve). Pas coché = pas reçu, ou pas encore reconnu.
+// Le robot coche seul quand un fichier porte TOUS les mots de la ligne et date d'après « depuis » (jamais un vieux document).
+export function motsForts(s) {
+  return new Set(sansAcc(s).replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !MOTS_VIDES.has(w)));
+}
+export function lireDoc(l) {
+  const recu = l.startsWith('☑');
+  const parts = l.slice(1).split(' | ').map((x) => x.trim());
+  const doc = { libelle: parts[0] || '', mots: [], depuis: '', recu, quand: '', fichier: '' };
+  for (const x of parts.slice(1)) {
+    if (x.startsWith('mots:')) doc.mots = x.slice(5).trim().split(/\s+/).filter(Boolean);
+    else if (x.startsWith('depuis ')) doc.depuis = x.slice(7).trim();
+    else if (x.startsWith('reçu ')) doc.quand = x.slice(5).trim();
+    else if (recu && !doc.fichier) doc.fichier = x;
+  }
+  if (!doc.mots.length) doc.mots = [...motsForts(doc.libelle)];
+  return doc;
+}
+export function ecrireDoc(d) {
+  return [(d.recu ? '☑ ' : '☐ ') + d.libelle, 'mots: ' + d.mots.join(' '), d.depuis && 'depuis ' + d.depuis, d.recu && d.quand && 'reçu ' + d.quand, d.recu && d.fichier && String(d.fichier).slice(0, 90)].filter(Boolean).join(' | ');
+}
 export function lireFiche(detail) {
-  const f = { ou: '', attend: '', etape: '', histo: [] };
+  const f = { ou: '', attend: '', etape: '', documents: [], histo: [] };
   let dansHisto = false;
   for (const ligne of String(detail || '').split('\n')) {
     const l = ligne.trim();
     if (!l) continue;
     if (l === HISTO) { dansHisto = true; continue; }
     if (dansHisto) { f.histo.push(l); continue; }
+    if (l.startsWith('☐') || l.startsWith('☑')) { f.documents.push(lireDoc(l)); continue; }
     const k = Object.keys(ETIQ).find((x) => l.startsWith(ETIQ[x] + ' :'));
     if (k) f[k] = l.slice(ETIQ[k].length + 2).trim();
     else if (!f.ou) f.ou = l; // ancien Détail libre : devient « Où on en est »
@@ -62,6 +88,7 @@ export function lireFiche(detail) {
 }
 export function ecrireFiche(f) {
   const tete = Object.keys(ETIQ).filter((k) => f[k]).map((k) => ETIQ[k] + ' : ' + f[k]);
+  for (const d of f.documents || []) tete.push(ecrireDoc(d));
   // l'historique garde les lignes les plus récentes (en haut) dans la limite de Notion (2 000 caractères)
   let out = tete.join('\n');
   const h = (f.histo || []).filter(Boolean);
@@ -70,6 +97,29 @@ export function ecrireFiche(f) {
     for (const l of h) { if ((out + '\n' + l).length > 1980) break; out += '\n' + l; }
   }
   return out.slice(0, 1990);
+}
+// Liste lisible pour Claude et Franck
+export function etatDocuments(f) {
+  const docs = (f && f.documents) || [];
+  return { recus: docs.filter((d) => d.recu).map((d) => ({ document: d.libelle, recu_le: d.quand, fichier: d.fichier })), manquants: docs.filter((d) => !d.recu).map((d) => d.libelle) };
+}
+// Un fichier coche une ligne s'il porte tous ses mots et n'est pas plus vieux que « depuis ».
+export function fichierCoche(doc, fichier) {
+  if (doc.recu || !doc.mots.length) return false;
+  const quand = String(fichier.quand || '').slice(0, 10);
+  if (doc.depuis && quand && quand < doc.depuis) return false;
+  const m = motsForts(fichier.nom);
+  return doc.mots.every((w) => m.has(sansAcc(w)));
+}
+export function cocherDocuments(f, fichiers, aujourdhui = dayParis()) {
+  const coches = [];
+  const documents = (f.documents || []).map((d) => {
+    const x = (fichiers || []).find((fi) => fichierCoche(d, fi));
+    if (!x) return d;
+    coches.push(d.libelle);
+    return { ...d, recu: true, quand: String(x.quand || aujourdhui).slice(0, 10), fichier: x.nom };
+  });
+  return { fiche: { ...f, documents }, coches };
 }
 export const noter = (f, jour, texte) => ({ ...f, histo: [jjmm(jour) + ' ' + texte, ...(f.histo || [])] });
 
@@ -109,6 +159,8 @@ export function ligneSommaire(d, aujourdhui = dayParis()) {
   const morceaux = [d.titre];
   if (f.ou) morceaux.push(f.ou);
   if (f.attend) morceaux.push('attend : ' + f.attend);
+  const docs = f.documents || [];
+  if (docs.length) morceaux.push(`documents ${docs.filter((x) => x.recu).length}/${docs.length} reçus`);
   if (d.echeance) morceaux.push('échéance ' + jjmm(d.echeance.slice(0, 10)));
   const aFaire = !f.ou && !f.etape ? 'fiche vide : à remplir (maj_dossier)'
     : !d.question ? 'pas de question du Coach : à définir (maj_dossier)'
@@ -131,12 +183,26 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
   let f = { ...d.fiche };
   for (const k of ['ou', 'attend', 'etape']) if (typeof champs[k] === 'string') f[k] = champs[k].trim();
   if (champs.note) f = noter(f, aujourdhui, String(champs.note).trim());
+  // 23/11 : liste de documents attendus (ajout, coche manuelle avec le nom du fichier en preuve, retrait)
+  f.documents = [...(f.documents || [])];
+  const meme = (a, b) => sansAcc(a).trim() === sansAcc(b).trim();
+  for (const x of champs.documents_attendus || []) {
+    const lib = String((x && x.libelle) || x || '').trim();
+    if (!lib || f.documents.some((d) => meme(d.libelle, lib))) continue;
+    const mots = x && x.mots ? String(x.mots).split(/[\s,]+/).map(sansAcc).filter(Boolean) : [...motsForts(lib)];
+    f.documents.push({ libelle: lib, mots, depuis: (x && x.depuis) || aujourdhui, recu: false, quand: '', fichier: '' });
+  }
+  for (const x of champs.cocher || []) {
+    const i = f.documents.findIndex((d) => meme(d.libelle, (x && x.libelle) || x));
+    if (i >= 0 && x && x.fichier) f.documents[i] = { ...f.documents[i], recu: true, quand: x.quand || aujourdhui, fichier: String(x.fichier).split('/').pop() };
+  }
+  for (const lib of champs.retirer_documents || []) f.documents = f.documents.filter((d) => !meme(d.libelle, lib));
   const contact = typeof champs.contact === 'string' ? champs.contact.trim() : d.contact;
   const echeance = champs.echeance === '' ? null : (champs.echeance || d.echeance);
   const question = typeof champs.question === 'string' ? champs.question.trim() : d.question;
   const attente = !!f.attend;
   // un fait nouveau (nouvel état, nouvelle attente, nouvelle question) remet le compteur à zéro
-  const neuf = ['ou', 'attend', 'etape', 'question'].some((k) => typeof champs[k] === 'string');
+  const neuf = ['ou', 'attend', 'etape', 'question'].some((k) => typeof champs[k] === 'string') || !!(champs.documents_attendus || champs.cocher || []).length;
   const relances = neuf ? 0 : d.relances;
   const props = {
     'Détail': rt(ecrireFiche(f)),
@@ -285,15 +351,11 @@ export async function suivreEnvoisDossiers(envoyes) {
 // 23/11 (raté BRED : attestation rangée le 19/11, fiche Fideliance toujours « à recevoir ») : chaque fichier rangé est
 // comparé au « On attend » des fiches ouvertes ; au moins 2 mots forts en commun -> ligne dans l'historique et le Coach
 // en reparle aujourd'hui. Le « On attend » n'est pas effacé seul (un mot commun ne prouve pas que tout est arrivé).
-const MOTS_VIDES = new Set(['pour', 'avec', 'dans', 'sans', 'apres', 'avant', 'recevoir', 'recu', 'recue', 'attend', 'attendu', 'attendus', 'document', 'documents', 'fichier', 'perso', 'compta', 'copie', 'scan', 'piece', 'pieces', 'jointe', 'jointes', 'mail', 'leur', 'elle', 'votre', 'notre', 'reponse', 'retour', 'page', 'pages']);
-export function motsForts(s) {
-  return new Set(sansAcc(s).replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !MOTS_VIDES.has(w)));
-}
 export function documentsPourDossiers(dossiers, chemins) {
   const out = [];
   for (const d of dossiers) {
     if (!d.fiche || !d.fiche.attend) continue;
-    const att = motsForts(d.fiche.attend);
+    const att = new Set([...motsForts(d.fiche.attend)].filter((w) => w.length >= 4 && !/^\d+$/.test(w)));
     for (const c of chemins || []) {
       const nom = String(c).split('/').pop();
       const communs = [...motsForts(nom)].filter((w) => att.has(w));
@@ -305,14 +367,43 @@ export function documentsPourDossiers(dossiers, chemins) {
 export async function suivreDocumentsDossiers(chemins) {
   if (!(chemins || []).length) return 0;
   const aujourdhui = dayParis();
-  const touches = documentsPourDossiers(await dossiersOuverts(), chemins);
-  for (const [d, nom] of touches.slice(0, 10)) {
-    const f = noter(d.fiche, aujourdhui, `document reçu : « ${nom.slice(0, 90)} » → vérifier « On attend »`);
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: {
-      'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } }
-    } }));
+  const fichiers = chemins.map((c) => ({ nom: String(c).split('/').pop(), quand: aujourdhui }));
+  const ouverts = await dossiersOuverts();
+  let n = 0;
+  const dejaTouches = new Set();
+  // 1. Liste cochable : coche sûre (tous les mots)
+  for (const d of ouverts) {
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
+    if (!coches.length) continue;
+    let f = noter(fiche, aujourdhui, '☑ reçu : ' + coches.join(', ').slice(0, 120));
+    if (f.documents.every((x) => x.recu)) f = noter(f, aujourdhui, 'tous les documents attendus sont reçus');
+    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } } }));
+    dejaTouches.add(d.id); n++;
   }
-  return touches.length;
+  // 2. Fiches sans liste : simple signalement si le nom ressemble au « On attend »
+  for (const [d, nom] of documentsPourDossiers(ouverts.filter((x) => !dejaTouches.has(x.id) && !(x.fiche.documents || []).length), chemins).slice(0, 10)) {
+    const f = noter(d.fiche, aujourdhui, `document reçu : « ${nom.slice(0, 90)} » → vérifier « On attend »`);
+    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } } }));
+    n++;
+  }
+  return n;
+}
+// Rattrapage : documents arrivés autrement (scan, copie à la main) -> cherchés dans la liste des fichiers OneDrive de la mémoire.
+export async function verifierDocumentsDossiers(chercherFichiers) {
+  const aujourdhui = dayParis();
+  let n = 0;
+  for (const d of await dossiersOuverts()) {
+    const manquants = (d.fiche.documents || []).filter((x) => !x.recu);
+    if (!manquants.length) continue;
+    const fichiers = [];
+    for (const m of manquants.slice(0, 6)) fichiers.push(...(await chercherFichiers(m.mots.join(' ')).catch(() => [])));
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
+    if (!coches.length) continue;
+    const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
+    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)) } }));
+    n++;
+  }
+  return n;
 }
 export async function suivreMailsDossiers(recus) {
   const aujourdhui = dayParis();
