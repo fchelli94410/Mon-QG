@@ -20,6 +20,36 @@ test('fiche sans « On attend » : rien', () => {
   assert.equal(documentsPourDossiers([fiche('')], ['a/BRED Attestation.pdf']).length, 0);
 });
 
-test('mots forts : sans accents, sans nombres, sans mots vides', () => {
-  assert.deepEqual([...motsForts('Attestation des intérêts 2025 à recevoir.pdf')].sort(), ['attestation', 'interets']);
+test('mots forts : sans accents ni mots vides, années gardées', () => {
+  assert.deepEqual([...motsForts('Attestation des intérêts 2025 à recevoir.pdf')].sort(), ['2025', 'attestation', 'interets']);
+});
+
+import { lireFiche, ecrireFiche, cocherDocuments, propsMiseAJour, etatDocuments } from '../api/_dossiers.js';
+
+test('liste cochable : ajout, relecture, coche par le robot avec le nom du fichier en preuve', () => {
+  const d = { fiche: lireFiche('Où on en est : visio 25/11'), contact: '', echeance: null, question: '', relances: 0 };
+  const props = propsMiseAJour(d, { documents_attendus: [{ libelle: 'Bilan LMNP 2025 corrigé', mots: 'bilan lmnp 2025' }, 'Attestation intérêts BRED 2025'] }, '2026-11-23');
+  const f = lireFiche(props['Détail'].rich_text[0].text.content);
+  assert.equal(f.documents.length, 2);
+  assert.deepEqual(etatDocuments(f).manquants, ['Bilan LMNP 2025 corrigé', 'Attestation intérêts BRED 2025']);
+  const r = cocherDocuments(f, [{ nom: '2026-11-30 - Bilan LMNP 2025 rectifié - Fideliance.pdf', quand: '2026-11-30' }]);
+  assert.deepEqual(r.coches, ['Bilan LMNP 2025 corrigé']);
+  const g = lireFiche(ecrireFiche(r.fiche));
+  assert.equal(etatDocuments(g).recus[0].fichier, '2026-11-30 - Bilan LMNP 2025 rectifié - Fideliance.pdf');
+  assert.deepEqual(etatDocuments(g).manquants, ['Attestation intérêts BRED 2025']);
+});
+
+test('jamais coché par un vieux document (avant la date d\'ajout) ni s\'il manque un mot', () => {
+  const f = lireFiche('☐ Bilan LMNP 2025 corrigé | mots: bilan lmnp 2025 | depuis 2026-11-23');
+  assert.equal(cocherDocuments(f, [{ nom: 'LMNP plaquette Bilan 2025.pdf', quand: '2026-07-06' }]).coches.length, 0);
+  assert.equal(cocherDocuments(f, [{ nom: 'Bilan 2025 - FCI.pdf', quand: '2026-12-01' }]).coches.length, 0);
+});
+
+test('coche manuelle seulement avec un fichier en preuve', () => {
+  const d = { fiche: lireFiche('☐ FEC 2025 | mots: fec 2025 | depuis 2026-11-23'), contact: '', echeance: null, question: '', relances: 0 };
+  const sans = lireFiche(propsMiseAJour(d, { cocher: [{ libelle: 'FEC 2025' }] }, '2026-11-24')['Détail'].rich_text[0].text.content);
+  assert.equal(sans.documents[0].recu, false);
+  const avec = lireFiche(propsMiseAJour(d, { cocher: [{ libelle: 'FEC 2025', fichier: 'LMNP25/FEC 2025.txt' }] }, '2026-11-24')['Détail'].rich_text[0].text.content);
+  assert.equal(avec.documents[0].recu, true);
+  assert.equal(avec.documents[0].fichier, 'FEC 2025.txt');
 });

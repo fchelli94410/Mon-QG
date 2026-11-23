@@ -1,5 +1,5 @@
 import { rangerMailsLMNP } from './_lmnp_mails.js';
-import { suivreMailsDossiers, suivreEnvoisDossiers, suivreDocumentsDossiers, questionsDuJour } from './_dossiers.js';
+import { suivreMailsDossiers, suivreEnvoisDossiers, suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -801,6 +801,13 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); }
   // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
   const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
+  // 23/11 : documents attendus arrivés autrement (scan, copie à la main) : cochés depuis la liste des fichiers OneDrive de la mémoire
+  await (async () => {
+    const { chercher } = await import('./_souvenirs.js');
+    let reste = 20;
+    const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, quand: x.quand })); };
+    await verifierDocumentsDossiers(chercherFichiers);
+  })().catch((e) => console.warn('documents attendus', e.message));
   if (!nuit && hParis >= 5 && hParis < 11) await questionsDuJour().catch((e) => console.warn('coach sujets', e.message));
   // 16/11 23 h 15 : rappels de l'iPhone sur les vrais rendez-vous (veille 20 h ou 3 h avant + alarme 1 h avant), à chaque passage de jour
   if (!nuit) await import('./_rappels.js').then((r) => r.syncRappels()).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
