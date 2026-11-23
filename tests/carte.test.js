@@ -66,10 +66,10 @@ test('mots de la demande ≠ mots du rangement : « bilans holdings » trouve le
   assert.deepEqual(dossiersDeLaCarte(CARTE, ['bilans holdings 2025']).dossiers, [], 'sans la ligne, rien : c’était le trou du 17/11');
 });
 
-test('le rappel montré avant chaque réponse porte la règle des 5 lignes et la relecture avant envoi (18/11 : « bla-bla-bla »)', () => {
-  assert.match(RAPPEL, /^Rappel : 5 lignes au plus \(Franck ne lit pas la suite\) ; relis avant d'envoyer et raccourcis tant que ça dépasse/);
+test('le rappel montré avant chaque réponse porte la règle des 3 lignes et la relecture avant envoi (18/11 : « bla-bla-bla », 23/11 : 3 lignes)', () => {
+  assert.match(RAPPEL, /^Rappel : 3 lignes au plus \(Franck ne lit pas la suite\) ; relis avant d'envoyer et raccourcis tant que ça dépasse/);
   assert.match(RAPPEL, /jamais « tu as raison »/);
-  assert.match(REGLES[0], /^5 lignes au plus/);
+  assert.match(REGLES[0], /^3 lignes au plus/);
   assert.match(REGLES[0], /AVANT D'ENVOYER, relis/);
   assert.ok(REGLES[0].length <= 700, 'règle 1 courte : elle ne doit pas elle-même faire du bla-bla');
   assert.match(REGLES[0], /« parfait », « compris », ni « d'accord » en ouverture/);

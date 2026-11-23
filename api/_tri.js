@@ -1,5 +1,5 @@
 import { rangerMailsLMNP } from './_lmnp_mails.js';
-import { suivreMailsDossiers, suivreEnvoisDossiers, questionsDuJour } from './_dossiers.js';
+import { suivreMailsDossiers, suivreEnvoisDossiers, suivreDocumentsDossiers, questionsDuJour } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
 // 1. Pubs et notifications sans intérêt → dossier « Sans intérêt » ; plus de 30 jours → « Éléments supprimés » (récupérable).
@@ -865,6 +865,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // 16/11 23 h : quel mail -> quel fichier (lu par le journal des mails de l'appli : « Pièce jointe rangée : … »)
     Question: { rich_text: [{ text: { content: liensVersTexte(lmnp.liens) } }] }
   } })).catch((e) => console.warn('journal pièces jointes', e.message));
+  // 23/11 : un document rangé que une fiche attendait -> noté sur la fiche, le Coach en reparle aujourd'hui
+  if ((lmnp.chemins || []).length) await suivreDocumentsDossiers(lmnp.chemins).catch((e) => console.warn('fiches documents', e.message));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',
     rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
