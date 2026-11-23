@@ -870,9 +870,10 @@ export const TOOLS = [
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
       ou: { type: 'string' }, attend: { type: 'string' }, etape: { type: 'string' }, question: { type: 'string', maxLength: 120 },
       contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' },
-      documents_attendus: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, mots: { type: 'string', description: '2 à 4 mots du futur nom de fichier, séparés par des espaces' } }, required: ['libelle'] } },
+      documents_attendus: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, mots: { type: 'string', description: '2 à 4 mots du futur nom de fichier, séparés par des espaces' }, fichier: { type: 'string', description: 'document DÉJÀ en main : chemin OneDrive vu (ajouté coché)' }, quand: { type: 'string', description: 'AAAA-MM-JJ de réception, si déjà en main' } }, required: ['libelle'] } },
       cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
       retirer_documents: { type: 'array', items: { type: 'string' } },
+      vider_documents: { type: 'boolean', description: 'true = vider toute la liste de documents (réparation)' },
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {

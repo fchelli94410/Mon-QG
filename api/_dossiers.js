@@ -186,23 +186,34 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
   // 23/11 : liste de documents attendus (ajout, coche manuelle avec le nom du fichier en preuve, retrait)
   f.documents = [...(f.documents || [])];
   const meme = (a, b) => sansAcc(a).trim() === sansAcc(b).trim();
-  for (const x of champs.documents_attendus || []) {
+  // 23/11 : certains clients envoient les listes en texte JSON (raté : chaque lettre devenait un document)
+  const liste = (v) => {
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === 'object') return [v];
+    if (typeof v !== 'string' || !v.trim()) return [];
+    try { const j = JSON.parse(v); return Array.isArray(j) ? j : [j]; } catch { return v.split('\n').map((x) => x.trim()).filter(Boolean); }
+  };
+  for (const x of liste(champs.documents_attendus)) {
     const lib = String((x && x.libelle) || x || '').trim();
     if (!lib || f.documents.some((d) => meme(d.libelle, lib))) continue;
     const mots = x && x.mots ? String(x.mots).split(/[\s,]+/).map(sansAcc).filter(Boolean) : [...motsForts(lib)];
-    f.documents.push({ libelle: lib, mots, depuis: (x && x.depuis) || aujourdhui, recu: false, quand: '', fichier: '' });
+    // document déjà en main (audit du passé) : ajouté coché, avec le fichier en preuve
+    const fichier = x && x.fichier ? String(x.fichier).split('/').pop() : '';
+    f.documents.push({ libelle: lib, mots, depuis: (x && x.depuis) || aujourdhui, recu: !!fichier, quand: fichier ? ((x && x.quand) || aujourdhui) : '', fichier });
   }
-  for (const x of champs.cocher || []) {
+  for (const x of liste(champs.cocher)) {
     const i = f.documents.findIndex((d) => meme(d.libelle, (x && x.libelle) || x));
     if (i >= 0 && x && x.fichier) f.documents[i] = { ...f.documents[i], recu: true, quand: x.quand || aujourdhui, fichier: String(x.fichier).split('/').pop() };
   }
-  for (const lib of champs.retirer_documents || []) f.documents = f.documents.filter((d) => !meme(d.libelle, lib));
+  for (const lib of liste(champs.retirer_documents)) f.documents = f.documents.filter((d) => !meme(d.libelle, lib));
+  // 23/11 : tout_retirer = vider la liste (réparation)
+  if (champs.vider_documents === true || champs.vider_documents === 'true') f.documents = [];
   const contact = typeof champs.contact === 'string' ? champs.contact.trim() : d.contact;
   const echeance = champs.echeance === '' ? null : (champs.echeance || d.echeance);
   const question = typeof champs.question === 'string' ? champs.question.trim() : d.question;
   const attente = !!f.attend;
   // un fait nouveau (nouvel état, nouvelle attente, nouvelle question) remet le compteur à zéro
-  const neuf = ['ou', 'attend', 'etape', 'question'].some((k) => typeof champs[k] === 'string') || !!(champs.documents_attendus || champs.cocher || []).length;
+  const neuf = ['ou', 'attend', 'etape', 'question'].some((k) => typeof champs[k] === 'string') || !!(liste(champs.documents_attendus).length || liste(champs.cocher).length);
   const relances = neuf ? 0 : d.relances;
   const props = {
     'Détail': rt(ecrireFiche(f)),
