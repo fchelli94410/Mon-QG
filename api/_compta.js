@@ -1,0 +1,173 @@
+// verifier_compta (23/11) : une question de compta se répond avec les LIGNES du grand livre / FEC / registre, jamais avec un résumé.
+// Raté à l'origine : Claude a dit « électricité et frais Booking pas déduits » (Saint-Maurice 2025) d'après un mail,
+// alors que le grand livre les montrait bien.
+// Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
+import { lireZip } from './_zip.js';
+
+const G = 'https://graph.microsoft.com/v1.0';
+export const MAX_LIGNES = 150;
+const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Mots cherchés : séparés par les espaces, sans accents ni casse ; une ligne doit les contenir TOUS.
+export const motsCompta = (mots) => [...new Set(sansAccent(mots).split(/[\s,;]+/).map((w) => w.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')).filter(Boolean))];
+
+const PAGE = /^=== (?:Page|Feuille) (.+?) ===$/;
+const TOTAL = /^\s*(sous[- ]?)?(totaux|total)\b/i;
+// En-tête de compte : « Compte 622620 HONORAIRES GESTION » ou « 622620 HONORAIRES GESTION » (libellé sans date ni montant)
+function enTete(l) {
+  const m = l.match(/^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i) || l.match(/^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/);
+  return m ? ('Compte ' + m[1] + (m[2].trim() ? ' ' + m[2].trim() : '')).replace(/\s+/g, ' ') : null;
+}
+
+// Pure : lignes d'un texte comptable qui contiennent tous les mots, avec page et compte, plus les lignes de total
+// de ces comptes. Un en-tête de compte qui contient tous les mots ramène toutes les lignes du compte.
+// Le texte peut contenir des repères « === Page N === » (PDF) ou « === Feuille X === » (tableur) ; un FEC
+// (colonnes CompteNum / CompteLib) donne le compte de chaque ligne.
+export function lignesCompta(texte, mots, { document = '' } = {}) {
+  const ws = Array.isArray(mots) ? mots.map(sansAccent).filter(Boolean) : motsCompta(mots);
+  const res = [];
+  if (!ws.length) return res;
+  const vaut = (l) => { const n = sansAccent(l); return ws.every((w) => n.includes(w)); };
+  let page = null, compte = null, compteEntier = false, fec = null;
+  const touches = new Set();
+  for (const brut of String(texte || '').split(/\r?\n/)) {
+    const l = brut.replace(/\s+$/, '');
+    if (!l.trim()) continue;
+    const p = l.trim().match(PAGE);
+    if (p) { page = p[1]; continue; }
+    // FEC : ligne d'en-tête des colonnes, puis chaque ligne porte son compte
+    if (!fec && /comptenum/i.test(l) && /comptelib/i.test(l)) {
+      const sep = l.includes('\t') ? '\t' : l.includes('|') ? '|' : ';';
+      const cols = l.split(sep).map((c) => c.trim().toLowerCase());
+      fec = { sep, num: cols.indexOf('comptenum'), lib: cols.indexOf('comptelib') };
+      continue;
+    }
+    if (fec) {
+      const c = l.split(fec.sep);
+      const cpt = c[fec.num] ? ('Compte ' + c[fec.num].trim() + ' ' + (c[fec.lib] || '').trim()).trim() : null;
+      if (vaut(l)) res.push({ document, page, compte: cpt, ligne: l.trim() });
+      continue;
+    }
+    const h = enTete(l);
+    if (h) { compte = h; compteEntier = vaut(l); if (compteEntier) touches.add(compte); continue; }
+    if (TOTAL.test(l)) {
+      if (compte && touches.has(compte)) res.push({ document, page, compte, ligne: l.trim(), total: true });
+      continue;
+    }
+    if (compteEntier || vaut(l)) { res.push({ document, page, compte, ligne: l.trim() }); if (compte) touches.add(compte); }
+  }
+  return res;
+}
+
+// Pure : texte d'un classeur xlsx (Buffer) → « === Feuille N === » puis une ligne par rangée, cellules séparées par des espaces
+export function texteXlsx(buf) {
+  const fichiers = lireZip(buf);
+  const xml = (n) => { const f = fichiers.find((x) => x.nom === n); return f ? f.donnees.toString('utf8') : ''; };
+  const ent = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const partages = [...xml('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => ent([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join('')));
+  const noms = [...xml('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => ent(m[1]));
+  const feuilles = fichiers.filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f.nom)).sort((a, b) => parseInt(a.nom.match(/\d+/)[0]) - parseInt(b.nom.match(/\d+/)[0]));
+  return feuilles.map((f, i) => {
+    const rangees = [...f.donnees.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((r) =>
+      [...r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((c) => {
+        const attrs = c[1] || '', corps = c[2] || '';
+        if (/t="s"/.test(attrs)) { const v = corps.match(/<v>([^<]*)<\/v>/); return v ? partages[+v[1]] || '' : ''; }
+        if (/t="inlineStr"/.test(attrs)) return ent([...corps.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''));
+        const v = corps.match(/<v>([^<]*)<\/v>/); return v ? ent(v[1]) : '';
+      }).filter((x) => x !== '').join(' ')).filter(Boolean);
+    return `=== Feuille ${noms[i] || i + 1} ===\n` + rangees.join('\n');
+  }).join('\n');
+}
+
+const ENTITES = { lmnp: /lmnp|immobili|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/ };
+const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|registre|plaquette|comptes annuels|bilan/;
+const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
+
+// Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
+export function documentsCompta(liste, { annee, entite } = {}) {
+  const ent = entite ? ENTITES[sansAccent(entite)] : null;
+  const vus = new Set();
+  const ordre = (n) => (/livre/.test(n) ? 0 : /\bfec\b/.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
+  return liste.filter((x) => {
+    const n = sansAccent(x.nom), tout = sansAccent((x.dossier || '') + '/' + x.nom);
+    const k = tout;
+    if (vus.has(k) || !LISIBLE.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
+    if (ent && !ent.test(tout)) return false;
+    vus.add(k); return true;
+  }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
+}
+
+async function graphJson(at, url) {
+  const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
+  if (!r.ok) throw new Error('Microsoft a répondu ' + r.status);
+  return r.json();
+}
+
+async function trouverFichiers(at, requetes) {
+  const { chercher } = await import('./_souvenirs.js');
+  const net = (s) => String(s).replace(/['"]/g, ' ').trim();
+  const lots = await Promise.allSettled([
+    ...requetes.map(async (q) => ((await graphJson(at, `/me/drive/root/search(q='${encodeURIComponent(net(q))}')?$top=25&$select=name,parentReference,file,webUrl,lastModifiedDateTime`)).value || [])
+      .filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: x.lastModifiedDateTime }))),
+    ...requetes.map(async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map((x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: x.quand })))
+  ]);
+  const err = lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect);
+  if (err) throw err.reason;
+  return lots.flatMap((l) => (l.status === 'fulfilled' ? l.value : []));
+}
+
+// Cache du texte extrait (même instance de fonction) : clé = chemin + date de modification
+const CACHE = new Map();
+async function texteDe(at, f) {
+  const chemin = (f.dossier ? f.dossier + '/' : '') + f.nom;
+  const cle = chemin + '|' + (f.modifie || '');
+  if (CACHE.has(cle)) return CACHE.get(cle);
+  const r = await fetch(G + '/me/drive/root:/' + chemin.split('/').map(encodeURIComponent).join('/') + ':/content', { headers: { Authorization: 'Bearer ' + at } });
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
+  if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+  const buf = Buffer.from(await r.arrayBuffer());
+  let t;
+  if (/\.pdf$/i.test(f.nom)) {
+    const { textePDF } = await import('./_pj.js');
+    const pages = await textePDF(buf);
+    if (!pages) throw new Error('PDF scanné sans texte : lis-le avec lire_piece_jointe (complet = true)');
+    t = pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n');
+  } else if (/\.xlsx$/i.test(f.nom)) t = texteXlsx(buf);
+  else { t = buf.toString('utf8'); if (t.includes('�')) t = buf.toString('latin1'); }
+  if (CACHE.size > 20) CACHE.delete(CACHE.keys().next().value);
+  CACHE.set(cle, t);
+  return t;
+}
+
+export async function verifierCompta({ mots, annee, entite } = {}) {
+  const ws = motsCompta(mots);
+  if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « maurice booking »).' };
+  const an = Number(annee) || new Date().getFullYear() - 1;
+  const { jetonServeur } = await import('./_tri.js');
+  const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
+  if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+  const e = entite ? ' ' + entite : '';
+  const requetes = [`grand livre ${an}${e}`, `gd livre ${an}${e}`, `FEC ${an}${e}`, `registre ${an}${e}`, `plaquette ${an}${e}`];
+  let docs;
+  try { docs = documentsCompta(await trouverFichiers(at, requetes), { annee: an, entite }).slice(0, 6); }
+  catch (err) { return { erreur: err.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : err.message }; }
+  if (!docs.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], consigne: `Aucun grand livre, FEC, registre ni plaquette ${an}${e} trouvé dans OneDrive : dis « document comptable ${an} introuvable », jamais « pas déduit ». Retrouve-le avec chercher_document puis rappelle.` };
+  const lus = await Promise.allSettled(docs.map((d) => texteDe(at, d)));
+  const documents_lus = [], lignes = [];
+  docs.forEach((d, i) => {
+    const chemin = (d.dossier ? d.dossier + '/' : '') + d.nom;
+    if (lus[i].status === 'rejected') { documents_lus.push({ nom: d.nom, chemin, erreur: lus[i].reason && lus[i].reason.message }); return; }
+    const l = lignesCompta(lus[i].value, ws, { document: d.nom });
+    documents_lus.push({ nom: d.nom, chemin, lien: d.lien, lignes_trouvees: l.length });
+    lignes.push(...l);
+  });
+  const noms = documents_lus.filter((d) => !d.erreur).map((d) => d.nom).join(', ') || 'les documents';
+  return {
+    cherche: ws, annee: an, entite: entite || null, documents_lus,
+    lignes: lignes.slice(0, MAX_LIGNES), ...(lignes.length > MAX_LIGNES ? { tronque: `${lignes.length} lignes, ${MAX_LIGNES} montrées : précise les mots` } : {}),
+    consigne: lignes.length
+      ? 'Réponds avec ces lignes (document, page, compte, montant), jamais avec un résumé, une fiche ou un mail.'
+      : `Aucune ligne : dis « pas trouvé dans ${noms} », jamais « pas déduit ». Essaie d'autres mots (ex. un seul mot, le nom du fournisseur).`
+  };
+}

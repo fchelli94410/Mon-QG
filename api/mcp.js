@@ -15,6 +15,7 @@ import { jetonServeur, drapeauTermine, lignesDesMails, MOI_MAIL } from './_tri.j
 import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
+import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
@@ -825,6 +826,18 @@ export const TOOLS = [
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
+  },
+  {
+    name: 'verifier_compta',
+    title: 'Vérifier dans la compta',
+    description: "Pour toute question de compta (déduit ou pas, montant, compte), appelle cet outil et réponds avec les lignes renvoyées, jamais avec un résumé, une fiche ou un mail. Aucune ligne trouvée = dis « pas trouvé dans <document> », jamais « pas déduit ». Trouve dans OneDrive le grand livre (« gd livre »), le FEC, le registre et la plaquette de l'année et de l'entité, et renvoie seulement les lignes qui contiennent tous les mots (accents et majuscules ignorés), avec document, page, compte (« Compte 6xxxx LIBELLÉ ») et les totaux de ces comptes (150 lignes au plus). Lecture seule.",
+    inputSchema: { type: 'object', required: ['mots'], properties: {
+      mots: { type: 'string', description: 'Mots qui doivent tous être sur la ligne (ex. « maurice booking », « électricité »).' },
+      annee: { type: 'integer', description: "Exercice comptable (par défaut : l'année dernière)." },
+      entite: { type: 'string', enum: ['LMNP', 'FCI', 'Chelsy', 'Perso'], description: 'Entité dont on lit la compta.' }
+    } },
+    annotations: { readOnlyHint: true },
+    async run(a) { return verifierCompta(a); }
   },
   {
     name: 'mon_dossier',
