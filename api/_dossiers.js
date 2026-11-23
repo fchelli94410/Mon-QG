@@ -281,6 +281,39 @@ export async function suivreEnvoisDossiers(envoyes) {
   }
   return touches.length;
 }
+// ---------- Documents rangés : ce qu'une fiche attendait est peut-être arrivé ----------
+// 23/11 (raté BRED : attestation rangée le 19/11, fiche Fideliance toujours « à recevoir ») : chaque fichier rangé est
+// comparé au « On attend » des fiches ouvertes ; au moins 2 mots forts en commun -> ligne dans l'historique et le Coach
+// en reparle aujourd'hui. Le « On attend » n'est pas effacé seul (un mot commun ne prouve pas que tout est arrivé).
+const MOTS_VIDES = new Set(['pour', 'avec', 'dans', 'sans', 'apres', 'avant', 'recevoir', 'recu', 'recue', 'attend', 'attendu', 'attendus', 'document', 'documents', 'fichier', 'perso', 'compta', 'copie', 'scan', 'piece', 'pieces', 'jointe', 'jointes', 'mail', 'leur', 'elle', 'votre', 'notre', 'reponse', 'retour', 'page', 'pages']);
+export function motsForts(s) {
+  return new Set(sansAcc(s).replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !MOTS_VIDES.has(w)));
+}
+export function documentsPourDossiers(dossiers, chemins) {
+  const out = [];
+  for (const d of dossiers) {
+    if (!d.fiche || !d.fiche.attend) continue;
+    const att = motsForts(d.fiche.attend);
+    for (const c of chemins || []) {
+      const nom = String(c).split('/').pop();
+      const communs = [...motsForts(nom)].filter((w) => att.has(w));
+      if (communs.length >= 2) { out.push([d, nom, communs]); break; }
+    }
+  }
+  return out;
+}
+export async function suivreDocumentsDossiers(chemins) {
+  if (!(chemins || []).length) return 0;
+  const aujourdhui = dayParis();
+  const touches = documentsPourDossiers(await dossiersOuverts(), chemins);
+  for (const [d, nom] of touches.slice(0, 10)) {
+    const f = noter(d.fiche, aujourdhui, `document reçu : « ${nom.slice(0, 90)} » → vérifier « On attend »`);
+    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: {
+      'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } }
+    } }));
+  }
+  return touches.length;
+}
 export async function suivreMailsDossiers(recus) {
   const aujourdhui = dayParis();
   const touches = mailsPourDossiers(await dossiersOuverts(), recus);
