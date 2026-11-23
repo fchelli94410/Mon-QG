@@ -916,7 +916,7 @@ export const TOOLS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: "Ajoute un dossier à suivre dans la base Relances (Franck attend une réponse de quelqu'un). Par défaut : envoyé aujourd'hui, prochaine relance dans 7 jours.",
+    description: "Ajoute un dossier à suivre dans la base Relances (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 7 jours. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais.",
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,
@@ -926,7 +926,8 @@ export const TOOLS = [
         prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 7 jours.' },
         canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
         projet: { type: 'string' },
-        notes: { type: 'string' }
+        notes: { type: 'string' },
+        tache: { type: 'string', description: "id de la tâche que cette relance remplace (vu dans ma_journee ou mon_dossier) : elle est rangée, pas comptée faite." }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -944,7 +945,15 @@ export const TOOLS = [
       if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet) } }] };
       if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
       const c = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
-      return avecMail(a, Object.assign({ cree: true }, relance(c)));
+      // 23/11 (Franck : relance « demain » créée depuis la carte du devis, la tâche restait dans sa journée) :
+      // la tâche remplacée est rangée (Archivé, sans « Fait le »), sans dominos pour ne pas fermer la relance qu'on vient de créer
+      let tacheRangee;
+      if (a.tache && !String(a.tache).startsWith('ms_')) {
+        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null }, { dominos: false })
+          .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
+          .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
+      }
+      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}));
     }
   },
   {
