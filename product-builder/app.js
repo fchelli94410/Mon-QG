@@ -69,8 +69,16 @@ async function ecranAccueil() {
   document.getElementById('annuler').onclick = () => form.classList.add('cache');
   form.onsubmit = async (ev) => {
     ev.preventDefault();
-    const m = await db.creerMission({ client: form.client.value, projet: form.projet.value });
-    aller(`#/m/${m.id}/e/${m.etapeCourante}`);
+    const btn = form.querySelector('button.principal');
+    if (btn.disabled) return; // évite une mission en double sur un double clic
+    btn.disabled = true; btn.textContent = 'Création…';
+    try {
+      const m = await db.creerMission({ client: form.client.value, projet: form.projet.value });
+      aller(`#/m/${m.id}/e/${m.etapeCourante}`);
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Créer';
+      form.insertAdjacentHTML('beforeend', '<p class="bandeau err">La mission n’a pas pu être créée. Vérifie ta connexion Internet puis réessaie.</p>');
+    }
   };
 }
 
