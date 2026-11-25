@@ -230,7 +230,8 @@ function introuvable() {
 // Messages de la base traduits en mots simples.
 function messageConnexion(err) {
   const m = String((err && err.message) || '');
-  if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Un mail vient déjà de partir. Attends une minute avant d’en demander un autre.';
+  if (/after \d+ seconds/i.test(m)) return 'Un mail vient déjà de partir. Attends une minute avant d’en demander un autre.';
+  if (/rate limit|too many/i.test(m)) return 'Trop de mails de connexion envoyés ces derniers temps. Utilise le dernier mail reçu, ou réessaie dans une heure.';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'Cette adresse mail n’est pas valable. Vérifie-la.';
   if (/fetch|network/i.test(m)) return 'Pas de connexion Internet. Vérifie ta connexion puis réessaie.';
   return 'Le mail n’a pas pu partir. Réessaie dans quelques minutes.';
