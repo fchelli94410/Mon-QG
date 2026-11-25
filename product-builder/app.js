@@ -246,7 +246,7 @@ function ecranConnexion(lienPerime = false) {
         ${lienPerime ? '<p class="bandeau err">Ce lien ne marche plus : il a déjà servi ou il est trop ancien. Demande un nouveau lien ci-dessous.</p>' : ''}
         <label>Ton adresse mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="toi@exemple.fr"></label>
         <button class="btn principal plein">Recevoir le lien de connexion</button>
-        <p class="aide">Pas de mot de passe : tu reçois un mail avec un bouton « Me connecter ». Clique dessus, l’appli s’ouvre et tu es connecté.</p>
+        <p class="aide">Pas de mot de passe : tu reçois un mail en anglais. Clique sur le lien « Log In » (la toute première fois : « Confirm email address »). L’appli s’ouvre et tu es connecté.</p>
       </form>
     </main>`;
   const f = document.getElementById('fc');
@@ -260,7 +260,7 @@ function ecranConnexion(lienPerime = false) {
       await db.envoyerLien(email);
       f.innerHTML = `
         <p class="bandeau ok">Mail envoyé à ${esc(email)}.</p>
-        <p class="aide">Ouvre-le et clique sur « Me connecter ». Il vient de « Supabase Auth » et arrive en général en moins d’une minute.</p>
+        <p class="aide">Ouvre-le et clique sur le lien « Log In » (la toute première fois : « Confirm email address »). Il vient de « Supabase Auth », en anglais.</p>
         <p class="aide">Pas reçu ? Regarde dans les courriers indésirables.</p>
         <button type="button" class="btn plein" id="autre">Renvoyer ou changer d’adresse</button>`;
       document.getElementById('autre').onclick = () => ecranConnexion();
