@@ -177,7 +177,7 @@ export const ETAPES = [
 ];
 
 // Point commun à toutes les étapes (règle 6 de la page Notion).
-export const COCHE_COMMUNE = 'Rien d’inventé : chaque info manquante est en [À COMPLÉTER]';
+export const COCHE_COMMUNE = 'Rien n’est inventé : ce que le client n’a pas dit est marqué « à compléter »';
 
 export const etape = (code) => ETAPES.find((e) => e.code === code);
 export const etapeSuivante = (code) => {

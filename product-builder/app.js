@@ -188,7 +188,8 @@ function blocLivrable(m, e, validee) {
            <button class="btn principal plein" id="produire">Préparer le brouillon</button>`}
     </section>
     <section class="carte">
-      <h2>Points à cocher</h2>
+      <h2>Vérifie le document avant de valider</h2>
+      <p class="sous">Relis le document ci-dessus. Coche une ligne quand le document la contient bien.</p>
       <ul class="coches">
         ${liste.map((t, i) => `<li><label><input type="checkbox" data-i="${i}" ${se.coches[i] ? 'checked' : ''} ${validee ? 'disabled' : ''}><span>${esc(t)}</span></label></li>`).join('')}
       </ul>
@@ -201,9 +202,9 @@ function blocLivrable(m, e, validee) {
 
 // Ce qui empêche encore de valider l'étape (texte vide = rien, on peut valider).
 function motifBlocage(e, se) {
-  if (!se.livrable) return 'Pour valider : prépare le document, puis coche tous les points.';
+  if (!se.livrable) return 'Pour valider : prépare le document, relis-le, puis coche chaque ligne.';
   if (documentVide(e.code, se.livrable)) return 'Le document est encore vide : clique sur « Modifier le texte » et remplis au moins une partie avant de valider.';
-  if (!coches(e).every((_, i) => se.coches[i])) return 'Pour valider : coche tous les points.';
+  if (!coches(e).every((_, i) => se.coches[i])) return 'Pour valider : relis le document et coche chaque ligne qu’il contient.';
   return '';
 }
 
