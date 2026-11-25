@@ -114,7 +114,7 @@ export async function cocher(id, code, index, valeur) {
   const em = verifier(await sb.from('etapes_mission').select('coches').eq('mission_id', id).eq('code', code).single());
   const coches = { ...(em.coches || {}), [index]: valeur };
   verifier(await sb.from('etapes_mission').update({ coches }).eq('mission_id', id).eq('code', code));
-  await journaliser(id, `Étape ${code} : point ${index + 1} ${valeur ? 'coché' : 'décoché'}`);
+  await journaliser(id, `Étape ${code} : ${typeof index === 'number' ? `point ${index + 1}` : `vérification ${index}`} ${valeur ? 'coché' : 'décoché'}`);
   return lireMission(id);
 }
 
@@ -127,5 +127,16 @@ export async function validerEtape(id, code, suivante) {
 export async function rouvrirEtape(id, code, courante = code) {
   verifier(await sb.from('etapes_mission').update({ validee_le: null }).eq('mission_id', id).eq('code', code));
   await journaliser(id, `Étape ${code} rouverte`, { etape_courante: courante });
+  return lireMission(id);
+}
+
+// Enregistre plusieurs cases d'un coup (fiche d'un niveau) : une seule écriture et une ligne de journal.
+export async function enregistrerReponses(id, code, valeurs) {
+  const lignes = Object.entries(valeurs).map(([question_id, texte]) => ({
+    mission_id: id, question_id, texte: String(texte || '').trim(), inconnue: false, modifie_le: maintenant(),
+  }));
+  if (!lignes.length) return lireMission(id);
+  verifier(await sb.from('reponses').upsert(lignes));
+  await journaliser(id, `Fiche du niveau ${code} enregistrée`);
   return lireMission(id);
 }

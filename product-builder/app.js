@@ -1,67 +1,102 @@
-import { ETAPES, COCHE_COMMUNE, AIDE_COMMUNE, etape } from './etapes.js';
 import * as db from './stockage.js';
-import { brouillon, reponseDe, aCompleter, documentVide } from './livrables.js';
+import { NIVEAUX, OBLIGATOIRES, niveau, cleFiche } from './parcours.js';
 import { rendu } from './rendu.js';
 
 const $app = document.getElementById('app');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const date = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const coches = (e) => [...e.coches, COCHE_COMMUNE];
-const aidesDe = (e) => [...(e.aides || []), AIDE_COMMUNE];
+const jour = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const aller = (h) => { location.hash = h; };
+const AC = '[À COMPLÉTER]';
 
-function nbRepondues(m, e) {
-  return e.questions.filter((q) => m.etapes[e.code].reponses[q.id]).length;
+// ---------- État d'une mission ----------
+const fait = (m, code) => !!m.etapes[code]?.valideeLe;
+const niveauEnCours = (m) => OBLIGATOIRES.find((n) => !fait(m, n.code)) || null;
+const terminee = (m) => !niveauEnCours(m);
+function etatNiveau(m, n) {
+  if (fait(m, n.code)) return 'fait';
+  if (n.bonus) return 'libre';
+  return niveauEnCours(m) === n ? 'actuel' : 'ferme';
 }
 
-// La mission est terminée quand les étapes obligatoires (A à F) sont validées.
-const terminee = (m) => ETAPES.filter((e) => !e.facultative).every((e) => m.etapes[e.code].valideeLe);
+// Valeur d'une case de la fiche : ce qui a été enregistré, sinon la réponse du client à la question liée.
+function valeurCase(m, n, c) {
+  const r = m.etapes[n.code].reponses[cleFiche(n.code, c.id)];
+  if (r) return r.texte;
+  if (c.depuis) {
+    const q = m.etapes[n.code].reponses[c.depuis];
+    if (q && !q.inconnue) return q.texte;
+  }
+  return '';
+}
+const casesRemplies = (m, n) => n.fiche.filter((c) => valeurCase(m, n, c).trim()).length;
 
-function resumeEtape(m) {
-  if (terminee(m)) return 'Mission terminée';
-  const e = etape(m.etapeCourante) || ETAPES.find((x) => !x.facultative && !m.etapes[x.code].valideeLe);
-  const n = e.questions.length;
-  const suite = n ? ` · ${nbRepondues(m, e)}/${n} questions` : '';
-  return `${e.code}. ${e.titre}${suite}`;
+function etoiles(m, n) {
+  if (!n.fiche.length) return 3;
+  const t = casesRemplies(m, n) / n.fiche.length;
+  return t === 1 ? 3 : t >= 0.5 ? 2 : 1;
+}
+const dessinEtoiles = (k) => '<span class="etoiles" aria-label="' + k + ' étoiles sur 3">' + '★'.repeat(k) + '<span class="eteinte">' + '★'.repeat(3 - k) + '</span></span>';
+
+// La fiche finale (gardée comme document de l'étape) : uniquement ce que le client a dit et ce que tu as écrit.
+function ficheTexte(m, n) {
+  const out = [`# ${n.emoji} ${n.nom} — ${m.client} / ${m.projet}`, ''];
+  if (n.code === 'A') {
+    out.push('| Niveau | Où on en est |', '|---|---|');
+    for (const x of NIVEAUX) out.push(`| ${x.emoji} ${x.nom}${x.bonus ? ' (bonus)' : ''} | ${fait(m, x.code) || x.code === 'A' ? 'Terminé' : 'À faire'} |`);
+    return out.join('\n');
+  }
+  out.push('## Ma fiche', '');
+  for (const c of n.fiche) out.push(`### ${c.titre}`, '', valeurCase(m, n, c).trim() || AC, '');
+  if (n.verifs.length) {
+    out.push('## Vérifications', '');
+    n.verifs.forEach((v, i) => out.push(`- ${m.etapes[n.code].coches['v' + i] ? 'Oui' : 'Pas encore'} : ${v}`));
+    out.push('');
+  }
+  out.push('## Ce que le client a dit', '');
+  for (const q of n.questions) {
+    const r = m.etapes[n.code].reponses[q.id];
+    out.push(`- **${q.texte}**`, `  ${!r || r.inconnue || !r.texte ? AC : r.texte}`);
+  }
+  return out.join('\n');
 }
 
-function etatEtape(m, code) {
-  if (m.etapes[code].valideeLe) return 'valide';
-  if (etape(code).facultative) return 'option';
-  if (m.etapeCourante === code) return 'cours';
-  return 'avenir';
+const coach = (texte) => `<div class="coach"><span class="avatar" aria-hidden="true">🧑‍🏫</span><p>${texte}</p></div>`;
+
+function etapesNiveau(n, actif) {
+  const morceaux = n.code === 'A' ? ['Le plan'] : ['Questions', 'Ma fiche', 'Bravo'];
+  return `<ol class="marches">${morceaux.map((t, i) => `<li class="${i === actif ? 'actif' : i < actif ? 'passe' : ''}"><span>${i + 1}</span>${t}</li>`).join('')}</ol>`;
 }
 
-const LIBELLES = { valide: 'Validée', cours: 'En cours', avenir: 'À venir', option: 'Facultative' };
-
-function ligneEtape(m, e) {
-  const etat = etatEtape(m, e.code);
-  const corps = `<span class="code">${e.code}</span><span class="nom">${esc(e.titre)}</span><span class="etat ${etat}">${LIBELLES[etat]}</span>`;
-  return `<li>${etat === 'avenir' ? `<span class="carte ligne grise">${corps}</span>` : `<a class="carte ligne lien" href="#/m/${m.id}/e/${e.code}">${corps}</a>`}</li>`;
+function entete(retour, titre, droite = '') {
+  return `<header class="barre">${retour ? `<a href="${retour}" class="retour" aria-label="Retour">‹</a>` : ''}<h1>${titre}</h1>${droite}</header>`;
 }
 
 // ---------- Accueil ----------
 async function ecranAccueil() {
   const missions = await db.listerMissions();
   $app.innerHTML = `
-    <header class="barre"><h1>Missions clients</h1><button class="btn petit" id="sortir">Se déconnecter</button></header>
+    ${entete('', '🚀 Mes missions', '<button class="btn petit" id="sortir">Se déconnecter</button>')}
     <main class="contenu">
-      <button class="btn principal plein" id="nouvelle">+ Nouvelle mission</button>
+      ${coach(missions.length
+        ? 'Choisis une mission pour continuer, ou crée-en une nouvelle.'
+        : 'Bienvenue ! Une mission, c’est un client et son projet. Je te guide pas à pas, niveau par niveau. Commence par créer ta première mission.')}
+      <button class="btn principal plein gros" id="nouvelle">＋ Nouvelle mission</button>
       <form id="form" class="carte cache" autocomplete="off">
-        <label>Client<input name="client" required maxlength="80" placeholder="Nom du client"></label>
-        <label>Projet<input name="projet" required maxlength="120" placeholder="Nom du projet"></label>
+        <label>Nom du client<input name="client" required maxlength="80" placeholder="Par exemple : Boulangerie Martin"></label>
+        <label>Nom du projet<input name="projet" required maxlength="120" placeholder="Par exemple : Suivi des commandes"></label>
         <div class="rang"><button type="button" class="btn" id="annuler">Annuler</button><button class="btn principal">Créer</button></div>
       </form>
-      ${missions.length ? '' : '<p class="vide">Aucune mission pour l’instant.</p>'}
       <ul class="liste">
-        ${missions.map((m) => `
-          <li><a class="carte lien" href="#/m/${m.id}">
+        ${missions.map((m) => {
+          const n = niveauEnCours(m);
+          return `<li><a class="carte lien mission" href="#/m/${m.id}">
             <span class="titre">${esc(m.client)}</span>
             <span class="sous">${esc(m.projet)}</span>
-            <span class="pastille ${terminee(m) ? 'ok' : ''}">${esc(resumeEtape(m))}</span>
-            <span class="points">${ETAPES.filter((e) => !e.facultative).map((e) =>`<i class="${etatEtape(m, e.code)}" title="${e.code}"></i>`).join('')}</span>
-          </a></li>`).join('')}
+            <span class="mini-chemin">${OBLIGATOIRES.map((x) => `<span class="${fait(m, x.code) ? 'ok' : x === n ? 'ici' : ''}" title="${esc(x.nom)}">${fait(m, x.code) ? '✓' : x.emoji}</span>`).join('')}</span>
+            <span class="pastille ${n ? '' : 'ok'}">${n ? `Prochain niveau : ${esc(n.nom)}` : '🏆 Mission terminée'}</span>
+          </a></li>`;
+        }).join('')}
       </ul>
     </main>`;
   document.getElementById('sortir').onclick = async () => { await db.deconnecter(); aller('#/'); route(); };
@@ -75,7 +110,7 @@ async function ecranAccueil() {
     btn.disabled = true; btn.textContent = 'Création…';
     try {
       const m = await db.creerMission({ client: form.client.value, projet: form.projet.value });
-      aller(`#/m/${m.id}/e/${m.etapeCourante}`);
+      aller(`#/m/${m.id}/n/A`);
     } catch (err) {
       btn.disabled = false; btn.textContent = 'Créer';
       form.insertAdjacentHTML('beforeend', '<p class="bandeau err">La mission n’a pas pu être créée. Vérifie ta connexion Internet puis réessaie.</p>');
@@ -83,192 +118,208 @@ async function ecranAccueil() {
   };
 }
 
-// ---------- Mission ----------
-async function ecranMission(id) {
+// ---------- Carte de la mission ----------
+async function ecranCarte(id) {
   const m = await db.lireMission(id);
   if (!m) return introuvable();
+  const n = niveauEnCours(m);
+  const bouton = (x) => {
+    const e = etatNiveau(m, x);
+    const sous = e === 'fait' ? `Terminé ${dessinEtoiles(etoiles(m, x))}` : e === 'actuel' ? 'À toi de jouer !' : e === 'libre' ? 'Facultatif' : '🔒 Termine d’abord le niveau d’avant';
+    const corps = `<span class="rond">${e === 'fait' ? '✓' : x.emoji}</span><span class="nom"><b>${esc(x.nom)}</b><small>${sous}</small></span>`;
+    return `<li class="${e}">${e === 'ferme' ? `<span class="case-niveau">${corps}</span>` : `<a class="case-niveau" href="#/m/${m.id}/n/${x.code}">${corps}</a>`}</li>`;
+  };
   $app.innerHTML = `
-    <header class="barre"><a href="#/" class="retour" aria-label="Retour">‹</a><h1>${esc(m.client)}</h1></header>
+    ${entete('#/', esc(m.client))}
     <main class="contenu">
       <p class="sous">${esc(m.projet)}</p>
-      ${!terminee(m)
-        ? `<a class="btn principal plein" href="#/m/${m.id}/e/${m.etapeCourante}">Continuer : ${esc(resumeEtape(m))}</a>`
-        : '<p class="bandeau ok">Mission terminée : les étapes A à F sont validées.</p>'}
-      <p class="aide gauche">Chaque étape suit le même chemin : poser les questions au client, préparer le document, cocher les points à vérifier, puis valider.</p>
-      <ol class="etapes">${ETAPES.filter((e) => !e.facultative).map((e) => ligneEtape(m, e)).join('')}</ol>
-      <h2 class="intertitre">En plus, si besoin</h2>
-      <ol class="etapes">${ETAPES.filter((e) => e.facultative).map((e) => ligneEtape(m, e)).join('')}</ol>
-      <details class="journal">
-        <summary>Journal (${m.journal.length})</summary>
-        <ul>${m.journal.map((j) => `<li><time>${date(j.quand)}</time> ${esc(j.quoi)}</li>`).join('')}</ul>
-      </details>
+      ${n ? coach(`Tu en es au niveau <b>${esc(n.emoji)} ${esc(n.nom)}</b>. Clique dessus pour continuer.`) : '<div class="trophee">🏆<b>Mission terminée !</b><span>Tous les niveaux sont faits. Bravo !</span></div>'}
+      <ol class="chemin">${OBLIGATOIRES.map(bouton).join('')}</ol>
+      <h2 class="intertitre">En plus, si tu veux</h2>
+      <ol class="chemin">${NIVEAUX.filter((x) => x.bonus).map(bouton).join('')}</ol>
     </main>`;
 }
 
-// ---------- Étape ----------
-async function ecranEtape(id, code, questionDemandee) {
+// ---------- Un niveau ----------
+async function ecranNiveau(id, code, qp) {
   const m = await db.lireMission(id);
   if (!m) return introuvable();
-  const e = etape(code);
-  if (!e || etatEtape(m, code) === 'avenir') return aller(`#/m/${id}`);
-  const se = m.etapes[code];
-  const validee = !!se.valideeLe;
+  const n = niveau(code);
+  if (!n) return aller(`#/m/${id}`);
+  const e = etatNiveau(m, n);
+  if (e === 'ferme') return aller(`#/m/${id}`);
+  const page = qp.get('p');
+  if (page === 'bravo') return pageBravo(m, n);
+  if (e === 'fait' && page !== 'modifier') return pageFicheTerminee(m, n);
+  if (n.code === 'A') return pagePlan(m, n);
+  const premiereSansReponse = n.questions.findIndex((q) => !m.etapes[code].reponses[q.id]);
+  if (page === 'fiche' || page === 'modifier' || (page !== 'q' && premiereSansReponse === -1)) return pageFiche(m, n);
+  const i = page === 'q' ? Math.min(Number(qp.get('i')) || 0, n.questions.length - 1) : premiereSansReponse;
+  return pageQuestion(m, n, i);
+}
 
-  const aRepondre = e.questions.filter((q) => !se.reponses[q.id]);
-  const q = questionDemandee ? e.questions.find((x) => x.id === questionDemandee) : (!validee && aRepondre[0]);
-
-  let corps;
-  if (q) corps = blocQuestion(m, e, q);
-  else corps = blocLivrable(m, e, validee);
-
+function pagePlan(m, n) {
   $app.innerHTML = `
-    <header class="barre"><a href="#/m/${id}" class="retour" aria-label="Retour">‹</a><h1>${e.code}. ${esc(e.titre)}</h1></header>
+    ${entete(`#/m/${m.id}`, `${n.emoji} ${n.nom}`)}
     <main class="contenu">
-      <p class="sous">${esc(m.client)} · ${esc(m.projet)}</p>
-      <p class="but">${esc(e.but)}</p>
-      ${validee ? `<p class="bandeau ok">Validée le ${date(se.valideeLe)}</p>` : ''}
-      ${corps}
+      ${coach(esc(n.pourquoi))}
+      <ol class="plan">${OBLIGATOIRES.filter((x) => x.code !== 'A').map((x, i) => `<li><span class="rond">${x.emoji}</span><span><b>Niveau ${i + 1} : ${esc(x.nom)}</b><small>${esc(x.pourquoi)}</small></span></li>`).join('')}</ol>
+      <button class="btn principal plein gros" id="go">C’est parti ! 🚀</button>
     </main>`;
-  brancherEtape(m, e, q, validee);
-}
-
-function blocQuestion(m, e, q) {
-  const se = m.etapes[e.code];
-  const deja = se.reponses[q.id];
-  const reprise = !deja && (q.reprend || []).map((rid) => [rid, reponseDe(m, rid)]).find(([, r]) => r && r.texte);
-  const valeur = deja ? deja.texte : reprise ? reprise[1].texte : '';
-  const rang = e.questions.indexOf(q) + 1;
-  return `
-    <p class="compteur">Question ${rang} / ${e.questions.length}</p>
-    <form id="fq" class="carte">
-      <p class="question">${esc(q.texte)}</p>
-      ${reprise ? `<p class="bandeau info">Déjà répondu en ${reprise[0]} : réponse reprise. Complétez si besoin.</p>` : ''}
-      ${deja && deja.inconnue ? '<p class="bandeau info">Marquée [À COMPLÉTER]</p>' : ''}
-      <textarea name="r" rows="5" placeholder="Réponse du client">${esc(valeur)}</textarea>
-      <div class="rang">
-        <button type="button" class="btn" id="inconnu">Je ne sais pas</button>
-        <button class="btn principal">Valider la réponse</button>
-      </div>
-    </form>
-    ${listeReponses(m, e, q.id)}`;
-}
-
-function listeReponses(m, e, active) {
-  const se = m.etapes[e.code];
-  const faites = e.questions.filter((x) => se.reponses[x.id]);
-  if (!faites.length) return '';
-  return `
-    <details class="journal">
-      <summary>Réponses (${faites.length}/${e.questions.length})</summary>
-      <ul>${faites.map((x) => {
-        const r = se.reponses[x.id];
-        return `<li><a href="#/m/${m.id}/e/${e.code}?q=${x.id}"><b>${esc(x.texte)}</b><br>${r.inconnue || !r.texte ? '[À COMPLÉTER]' : esc(r.texte)}</a></li>`;
-      }).join('')}</ul>
-    </details>`;
-}
-
-function blocLivrable(m, e, validee) {
-  const se = m.etapes[e.code];
-  const liste = coches(e);
-  const motif = motifBlocage(e, se);
-  const manques = aCompleter(se.livrable);
-  return `
-    ${listeReponses(m, e, null)}
-    <section class="carte">
-      <h2>Document à rendre</h2>
-      <p class="sous">${e.livrables.map(esc).join(' · ')}</p>
-      ${se.livrable
-        ? `${manques ? `<p class="bandeau info">${manques === 1 ? 'Il reste 1 partie' : `Il reste ${manques} parties`} à compléter (en jaune).</p>` : ''}
-           <div class="doc" id="vue">${rendu(se.livrable)}</div>
-           ${validee ? '' : `
-           <textarea id="liv" rows="16" class="cache" aria-label="Texte du document">${esc(se.livrable)}</textarea>
-           <p class="aide cache" id="aide-liv">Remplace « [À COMPLÉTER] » par l’information. Un # marque un titre, un - une ligne de liste.</p>
-           <div class="rang" id="actions-vue"><button class="btn" id="regen">Refaire le brouillon</button><button class="btn principal" id="modifier">Modifier le texte</button></div>
-           <div class="rang cache" id="actions-edition"><button class="btn" id="annuler-liv">Annuler</button><button class="btn principal" id="save">Enregistrer</button></div>`}`
-        : `<p class="aide">Le brouillon reprend les réponses du client. Ce qui manque est marqué « à compléter ».</p>
-           <button class="btn principal plein" id="produire">Préparer le brouillon</button>`}
-    </section>
-    <section class="carte">
-      <h2>Vérifie le document avant de valider</h2>
-      <p class="sous">Relis le document ci-dessus. Sous chaque ligne, en gris : ce qu’il faut trouver dans le document. Si c’est là, coche.</p>
-      <ul class="coches">
-        ${liste.map((t, i) => `<li><label><input type="checkbox" data-i="${i}" ${se.coches[i] ? 'checked' : ''} ${validee ? 'disabled' : ''}><span>${esc(t)}<small class="comment">${esc(aidesDe(e)[i] || "")}</small></span></label></li>`).join('')}
-      </ul>
-      ${validee
-        ? '<button class="btn plein" id="rouvrir">Rouvrir l’étape</button>'
-        : `<button class="btn principal plein" id="valider" ${motif ? 'disabled' : ''}>Valider l’étape</button>
-           <p class="aide" id="aide-valider" ${motif ? '' : 'hidden'}>${esc(motif)}</p>`}
-    </section>`;
-}
-
-// Ce qui empêche encore de valider l'étape (texte vide = rien, on peut valider).
-function motifBlocage(e, se) {
-  if (!se.livrable) return 'Pour valider : prépare le document, relis-le, puis coche chaque ligne.';
-  if (documentVide(e.code, se.livrable)) return 'Le document est encore vide : clique sur « Modifier le texte » et remplis au moins une partie avant de valider.';
-  if (!coches(e).every((_, i) => se.coches[i])) return 'Pour valider : relis le document et coche chaque ligne qu’il contient.';
-  return '';
-}
-
-function brancherEtape(m, e, q, validee) {
-  const id = m.id, code = e.code;
-  const recharger = () => route();
-  const fq = document.getElementById('fq');
-  if (fq) {
-    const suivant = () => aller(`#/m/${id}/e/${code}`);
-    fq.onsubmit = async (ev) => {
-      ev.preventDefault();
-      const t = fq.r.value.trim();
-      if (!t) { fq.r.focus(); return; }
-      await db.enregistrerReponse(id, code, q.id, t);
-      location.hash.includes('?q=') ? suivant() : recharger();
-    };
-    document.getElementById('inconnu').onclick = async () => {
-      await db.enregistrerReponse(id, code, q.id, '', { inconnue: true });
-      location.hash.includes('?q=') ? suivant() : recharger();
-    };
-    return;
-  }
-  const produire = async () => { await db.enregistrerLivrable(id, code, brouillon(m, code)); recharger(); };
-  const on = (sel, fn) => { const el = document.getElementById(sel); if (el) el.onclick = fn; };
-  on('produire', produire);
-  on('regen', () => { if (confirm('Refaire le brouillon ? Ce que tu as écrit dans le document sera remplacé.')) produire(); });
-  const edition = (oui) => {
-    for (const [sel, montrer] of [['vue', !oui], ['actions-vue', !oui], ['liv', oui], ['aide-liv', oui], ['actions-edition', oui]]) {
-      document.getElementById(sel)?.classList.toggle('cache', !montrer);
-    }
-    if (oui) document.getElementById('liv').focus();
+  document.getElementById('go').onclick = async (ev) => {
+    ev.target.disabled = true;
+    await db.enregistrerLivrable(m.id, 'A', ficheTexte(m, n));
+    await db.validerEtape(m.id, 'A', 'B');
+    aller(`#/m/${m.id}/n/B`);
   };
-  on('modifier', () => edition(true));
-  on('annuler-liv', () => { document.getElementById('liv').value = m.etapes[code].livrable; edition(false); });
-  on('save', async () => { await db.enregistrerLivrable(id, code, document.getElementById('liv').value); recharger(); });
-  on('valider', async () => {
-    const reste = aCompleter(m.etapes[code].livrable);
-    const avertir = reste ? `Il reste ${reste === 1 ? '1 partie' : `${reste} parties`} « à compléter » dans le document. ` : '';
-    if (!confirm(`${avertir}Valider l’étape ${code} ? Elle sera close (tu pourras la rouvrir).`)) return;
-    if (e.facultative) {
-      await db.validerEtape(id, code, m.etapeCourante);
-      return aller(`#/m/${id}`);
-    }
-    // Étape suivante : la prochaine étape obligatoire pas encore validée.
-    const s = ETAPES.find((x) => !x.facultative && x.code !== code && !m.etapes[x.code].valideeLe);
-    await db.validerEtape(id, code, s && s.code);
-    aller(s ? `#/m/${id}/e/${s.code}` : `#/m/${id}`);
-  });
-  on('rouvrir', async () => {
-    const texte = e.facultative ? `Rouvrir l’étape ${code} pour la modifier ?` : `Rouvrir l’étape ${code} ? Elle redevient l’étape en cours.`;
-    if (!confirm(texte)) return;
-    await db.rouvrirEtape(id, code, e.facultative ? m.etapeCourante : code); recharger();
-  });
-  document.querySelectorAll('.coches input').forEach((cb) => {
-    cb.onchange = async () => {
-      const maj = await db.cocher(id, code, Number(cb.dataset.i), cb.checked);
-      const motif = motifBlocage(e, maj.etapes[code]);
-      const btn = document.getElementById('valider');
-      if (btn) btn.disabled = !!motif;
-      const aide = document.getElementById('aide-valider');
-      if (aide) { aide.textContent = motif; aide.hidden = !motif; }
+}
+
+function pageQuestion(m, n, i) {
+  const q = n.questions[i];
+  const r = m.etapes[n.code].reponses[q.id];
+  const total = n.questions.length;
+  $app.innerHTML = `
+    ${entete(`#/m/${m.id}`, `${n.emoji} ${n.nom}`)}
+    <main class="contenu">
+      ${etapesNiveau(n, 0)}
+      ${i === 0 ? coach(`${esc(n.pourquoi)} Pose ces ${total} questions au client et note ses réponses.`) : ''}
+      <div class="progression" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${i + 1}"><span style="width:${((i + 1) / total) * 100}%"></span></div>
+      <p class="compteur">Question ${i + 1} sur ${total}</p>
+      <form id="fq" class="carte">
+        <p class="question">${esc(q.texte)}</p>
+        <p class="exemple">💬 Exemple de réponse : ${esc(q.exemple)}</p>
+        ${r && r.inconnue ? '<p class="bandeau info">Le client ne savait pas. Tu peux écrire sa réponse s’il l’a maintenant.</p>' : ''}
+        <label class="discret">Réponse du client<textarea name="r" rows="4" placeholder="Écris ici ce que le client répond">${esc(r && !r.inconnue ? r.texte : '')}</textarea></label>
+        <button class="btn principal plein gros">Suivant →</button>
+        <div class="rang">
+          <button type="button" class="btn" id="avant">← Précédente</button>
+          <button type="button" class="btn" id="inconnu">Le client ne sait pas</button>
+        </div>
+      </form>
+    </main>`;
+  const f = document.getElementById('fq');
+  const suite = () => aller(i + 1 < total ? `#/m/${m.id}/n/${n.code}?p=q&i=${i + 1}` : `#/m/${m.id}/n/${n.code}?p=fiche`);
+  const occupe = (oui) => f.querySelectorAll('button').forEach((b) => { b.disabled = oui; });
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const t = f.r.value.trim();
+    if (!t) { f.r.focus(); f.r.placeholder = 'Écris la réponse, ou clique sur « Le client ne sait pas »'; return; }
+    occupe(true);
+    await db.enregistrerReponse(m.id, n.code, q.id, t);
+    suite();
+  };
+  document.getElementById('inconnu').onclick = async () => {
+    occupe(true);
+    await db.enregistrerReponse(m.id, n.code, q.id, '', { inconnue: true });
+    suite();
+  };
+  document.getElementById('avant').onclick = () => aller(i ? `#/m/${m.id}/n/${n.code}?p=q&i=${i - 1}` : `#/m/${m.id}`);
+}
+
+function pageFiche(m, n) {
+  const se = m.etapes[n.code];
+  $app.innerHTML = `
+    ${entete(`#/m/${m.id}`, `${n.emoji} ${n.nom}`)}
+    <main class="contenu">
+      ${etapesNiveau(n, 1)}
+      ${coach('Bravo pour les questions ! Maintenant, résume ce que tu as appris dans ta fiche. J’ai déjà mis les réponses du client dans les cases quand c’était possible : relis et complète. Ce que tu ne sais pas, laisse vide.')}
+      <p class="compteur" id="compte"></p>
+      <form id="ff" class="cases">
+        ${n.fiche.map((c) => `
+          <label class="carte case">
+            <b>${esc(c.titre)}</b>
+            <small>${esc(c.aide)}</small>
+            <textarea name="${c.id}" rows="3" placeholder="Écris ici… (ou laisse vide si tu ne sais pas)">${esc(valeurCase(m, n, c))}</textarea>
+          </label>`).join('')}
+      </form>
+      ${n.verifs.length ? `
+        <section class="carte">
+          <h2>Avant de finir, as-tu fait ces choses ?</h2>
+          <ul class="verifs">${n.verifs.map((v, i) => `
+            <li><p>${esc(v)}</p>
+              <div class="choix" role="group">
+                <button type="button" class="btn ${se.coches['v' + i] === true ? 'choisi' : ''}" data-v="${i}" data-oui="1">👍 Oui</button>
+                <button type="button" class="btn ${se.coches['v' + i] === false ? 'choisi' : ''}" data-v="${i}" data-oui="0">Pas encore</button>
+              </div></li>`).join('')}</ul>
+        </section>` : ''}
+      <button class="btn principal plein gros" id="finir">Terminer le niveau 🎉</button>
+      <p class="aide" id="aide-finir" hidden>Remplis au moins une case pour terminer le niveau.</p>
+      <button class="btn plein" id="revoir">← Revoir les questions</button>
+    </main>`;
+  const ff = document.getElementById('ff');
+  const valeurs = () => Object.fromEntries(n.fiche.map((c) => [cleFiche(n.code, c.id), ff[c.id].value]));
+  const maj = () => {
+    const k = n.fiche.filter((c) => ff[c.id].value.trim()).length;
+    document.getElementById('compte').textContent = `✅ ${k} case${k > 1 ? 's' : ''} remplie${k > 1 ? 's' : ''} sur ${n.fiche.length}`;
+    document.getElementById('finir').disabled = k === 0;
+    document.getElementById('aide-finir').hidden = k !== 0;
+  };
+  ff.addEventListener('input', maj);
+  maj();
+  // Sauvegarde quand on quitte une case, pour ne rien perdre.
+  ff.addEventListener('focusout', () => { db.enregistrerReponses(m.id, n.code, valeurs()).catch(() => {}); });
+  document.querySelectorAll('[data-v]').forEach((b) => {
+    b.onclick = async () => {
+      const i = b.dataset.v, oui = b.dataset.oui === '1';
+      document.querySelectorAll(`[data-v="${i}"]`).forEach((x) => x.classList.toggle('choisi', x === b));
+      await db.cocher(m.id, n.code, 'v' + i, oui);
     };
   });
+  document.getElementById('revoir').onclick = () => aller(`#/m/${m.id}/n/${n.code}?p=q&i=0`);
+  document.getElementById('finir').onclick = async (ev) => {
+    ev.target.disabled = true; ev.target.textContent = 'Enregistrement…';
+    const m2 = await db.enregistrerReponses(m.id, n.code, valeurs());
+    await db.enregistrerLivrable(m.id, n.code, ficheTexte(m2, n));
+    const suivant = OBLIGATOIRES.find((x) => x.code !== n.code && !fait(m2, x.code));
+    await db.validerEtape(m.id, n.code, n.bonus ? m.etapeCourante : (suivant ? suivant.code : null));
+    aller(`#/m/${m.id}/n/${n.code}?p=bravo`);
+  };
+}
+
+function pageBravo(m, n) {
+  const k = etoiles(m, n);
+  const suivant = n.bonus ? null : niveauEnCours(m);
+  const vides = n.fiche.length - casesRemplies(m, n);
+  $app.innerHTML = `
+    ${entete(`#/m/${m.id}`, `${n.emoji} ${n.nom}`)}
+    <main class="contenu">
+      ${etapesNiveau(n, 2)}
+      <div class="bravo" aria-live="polite">
+        <div class="confettis" aria-hidden="true">${'🎉✨⭐🎊'.repeat(4).split('').filter((c) => c.trim()).map((c, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.15}s">${c}</i>`).join('')}</div>
+        <p class="gros-emoji">🎉</p>
+        <h2>Bravo !</h2>
+        <p>Niveau <b>${esc(n.nom)}</b> terminé.</p>
+        ${dessinEtoiles(k)}
+        ${vides > 0 ? `<p class="sous">${vides === 1 ? 'Une case est restée vide' : `${vides} cases sont restées vides`} : elles sont notées « à compléter ». Tu pourras les remplir plus tard.</p>` : ''}
+      </div>
+      ${suivant
+        ? `<a class="btn principal plein gros" href="#/m/${m.id}/n/${suivant.code}">Niveau suivant : ${esc(suivant.emoji)} ${esc(suivant.nom)} →</a>`
+        : n.bonus ? '' : '<div class="trophee">🏆<b>Mission terminée !</b><span>Tu as fini tous les niveaux.</span></div>'}
+      <a class="btn plein" href="#/m/${m.id}/n/${n.code}">Voir ma fiche</a>
+      <a class="btn plein" href="#/m/${m.id}">Retour à la carte</a>
+    </main>`;
+}
+
+function pageFicheTerminee(m, n) {
+  const texte = m.etapes[n.code].livrable || ficheTexte(m, n);
+  $app.innerHTML = `
+    ${entete(`#/m/${m.id}`, `${n.emoji} ${n.nom}`)}
+    <main class="contenu">
+      <p class="bandeau ok">✓ Niveau terminé le ${jour(m.etapes[n.code].valideeLe)} ${dessinEtoiles(etoiles(m, n))}</p>
+      <section class="carte"><div class="doc">${rendu(texte)}</div></section>
+      <button class="btn principal plein" id="copier">📋 Copier la fiche</button>
+      ${n.code !== 'A' ? '<button class="btn plein" id="modifier">✏️ Modifier ce niveau</button>' : ''}
+      <a class="btn plein" href="#/m/${m.id}">Retour à la carte</a>
+    </main>`;
+  document.getElementById('copier').onclick = async (ev) => {
+    const propre = texte.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/\[À COMPLÉTER\]/g, 'à compléter');
+    try { await navigator.clipboard.writeText(propre); ev.target.textContent = '✓ Fiche copiée'; } catch { ev.target.textContent = 'Copie impossible sur cet appareil'; }
+  };
+  const mod = document.getElementById('modifier');
+  if (mod) mod.onclick = async () => {
+    await db.rouvrirEtape(m.id, n.code, n.bonus ? m.etapeCourante : n.code);
+    aller(`#/m/${m.id}/n/${n.code}?p=modifier`);
+  };
 }
 
 function introuvable() {
@@ -320,6 +371,7 @@ function ecranConnexion(lienPerime = false) {
   };
 }
 
+
 async function route() {
   if (/error_description=|error_code=/.test(location.hash)) {
     history.replaceState(null, '', location.pathname + '#/');
@@ -334,11 +386,12 @@ async function route() {
   const p = chemin.split('/').filter(Boolean);
   const qp = new URLSearchParams(requete || '');
   try {
-    if (p[0] === 'm' && p[2] === 'e') await ecranEtape(p[1], p[3], qp.get('q'));
-    else if (p[0] === 'm') await ecranMission(p[1]);
+    if (p[0] === 'm' && (p[2] === 'n' || p[2] === 'e')) await ecranNiveau(p[1], p[3], qp);
+    else if (p[0] === 'm') await ecranCarte(p[1]);
     else await ecranAccueil();
   } catch (err) {
-    $app.innerHTML = `<main class="contenu"><p class="bandeau err">Erreur : ${esc(err.message)}</p><a class="btn" href="#/">Accueil</a></main>`;
+    $app.innerHTML = `<main class="contenu"><p class="bandeau err">Quelque chose n’a pas marché. Vérifie ta connexion Internet, puis réessaie.</p><a class="btn" href="#/">Retour à l’accueil</a></main>`;
+    console.error(err);
   }
   window.scrollTo(0, 0);
 }
