@@ -74,13 +74,14 @@ function entete(retour, titre, droite = '') {
 
 // ---------- Accueil ----------
 async function ecranAccueil() {
-  const missions = await db.listerMissions();
+  const [missions, moi] = await Promise.all([db.listerMissions(), db.utilisateur()]);
   $app.innerHTML = `
     ${entete('', '🚀 Mes missions', '<button class="btn petit" id="sortir">Se déconnecter</button>')}
     <main class="contenu">
       ${coach(missions.length
         ? 'Choisis une mission pour continuer, ou crée-en une nouvelle.'
         : 'Bienvenue ! Une mission, c’est un client et son projet. Je te guide pas à pas, niveau par niveau. Commence par créer ta première mission.')}
+      ${db.aUnMotDePasse(moi) ? "" : carteMotDePasse()}
       <button class="btn principal plein gros" id="nouvelle">＋ Nouvelle mission</button>
       <form id="form" class="carte cache" autocomplete="off">
         <label>Nom du client<input name="client" required maxlength="80" placeholder="Par exemple : Boulangerie Martin"></label>
@@ -100,6 +101,7 @@ async function ecranAccueil() {
       </ul>
     </main>`;
   document.getElementById('sortir').onclick = async () => { await db.deconnecter(); aller('#/'); route(); };
+  brancherMotDePasse(moi);
   const form = document.getElementById('form');
   document.getElementById('nouvelle').onclick = () => { form.classList.remove('cache'); form.client.focus(); };
   document.getElementById('annuler').onclick = () => form.classList.add('cache');
@@ -330,43 +332,97 @@ function introuvable() {
 // Messages de la base traduits en mots simples.
 function messageConnexion(err) {
   const m = String((err && err.message) || '');
+  if (/invalid login credentials/i.test(m)) return 'Adresse ou mot de passe incorrect. Si tu n’as pas encore de mot de passe, utilise « Recevoir un lien par mail ».';
+  if (/email not confirmed/i.test(m)) return 'Cette adresse n’est pas encore confirmée : utilise d’abord « Recevoir un lien par mail ».';
   if (/after \d+ seconds/i.test(m)) return 'Un mail vient déjà de partir. Attends une minute avant d’en demander un autre.';
-  if (/rate limit|too many/i.test(m)) return 'Trop de mails de connexion envoyés ces derniers temps. Utilise le dernier mail reçu, ou réessaie dans une heure.';
+  if (/rate limit|too many/i.test(m)) return 'Trop de mails envoyés : le service gratuit n’en envoie que quelques-uns par heure. Utilise le dernier mail reçu, ou connecte-toi avec ton mot de passe si tu en as un. Sinon, réessaie dans une heure.';
+  if (/password.*(at least|short|6)/i.test(m)) return 'Le mot de passe est trop court : au moins 8 caractères.';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'Cette adresse mail n’est pas valable. Vérifie-la.';
   if (/fetch|network/i.test(m)) return 'Pas de connexion Internet. Vérifie ta connexion puis réessaie.';
-  return 'Le mail n’a pas pu partir. Réessaie dans quelques minutes.';
+  return 'Ça n’a pas marché. Réessaie dans quelques minutes.';
 }
 
 function ecranConnexion(lienPerime = false) {
   $app.innerHTML = `
-    <header class="barre"><h1>Product Builder</h1></header>
+    ${entete('', '🚀 Product Builder')}
     <main class="contenu">
-      <form id="fc" class="carte" autocomplete="on">
-        <p class="question">Se connecter</p>
-        ${lienPerime ? '<p class="bandeau err">Ce lien ne marche plus : il a déjà servi ou il est trop ancien. Demande un nouveau lien ci-dessous.</p>' : ''}
+      ${coach('Bonjour ! Connecte-toi pour retrouver tes missions.')}
+      ${lienPerime ? '<p class="bandeau err">Ce lien ne marche plus : il a déjà servi ou il est trop ancien.</p>' : ''}
+      <form id="fp" class="carte" autocomplete="on">
+        <p class="question">Avec mon mot de passe</p>
         <label>Ton adresse mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="toi@exemple.fr"></label>
-        <button class="btn principal plein">Recevoir le lien de connexion</button>
-        <p class="aide">Pas de mot de passe : tu reçois un mail en anglais. Clique sur le lien « Log In » (la toute première fois : « Confirm email address »). L’appli s’ouvre et tu es connecté.</p>
+        <label>Ton mot de passe<input name="mdp" type="password" required autocomplete="current-password" minlength="6"></label>
+        <button class="btn principal plein gros">Se connecter</button>
+      </form>
+      <form id="fl" class="carte" autocomplete="on">
+        <p class="question">Pas encore de mot de passe, ou oublié ?</p>
+        <p class="sous">Tu reçois un mail (en anglais) avec un lien « Log In ». Clique dessus : tu es connecté. Ensuite, l’appli te propose de choisir un mot de passe.</p>
+        <label>Ton adresse mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="toi@exemple.fr"></label>
+        <button class="btn plein">Recevoir un lien par mail</button>
       </form>
     </main>`;
-  const f = document.getElementById('fc');
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const btn = f.querySelector('button');
-    const email = f.email.value.trim();
-    btn.disabled = true; btn.textContent = 'Envoi…';
+  const erreur = (f, err) => {
     f.querySelectorAll('.bandeau.err').forEach((el) => el.remove());
+    f.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(messageConnexion(err))}</p>`);
+  };
+  const fp = document.getElementById('fp');
+  fp.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = fp.querySelector('button');
+    btn.disabled = true; btn.textContent = 'Connexion…';
+    try {
+      await db.connexionMotDePasse(fp.email.value, fp.mdp.value);
+      // la base prévient l'appli, qui affiche les missions
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Se connecter';
+      erreur(fp, err);
+    }
+  };
+  const fl = document.getElementById('fl');
+  fl.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = fl.querySelector('button');
+    const email = fl.email.value.trim();
+    btn.disabled = true; btn.textContent = 'Envoi…';
     try {
       await db.envoyerLien(email);
-      f.innerHTML = `
+      fl.innerHTML = `
         <p class="bandeau ok">Mail envoyé à ${esc(email)}.</p>
-        <p class="aide">Ouvre-le et clique sur le lien « Log In » (la toute première fois : « Confirm email address »). Il vient de « Supabase Auth », en anglais.</p>
-        <p class="aide">Pas reçu ? Regarde dans les courriers indésirables.</p>
-        <button type="button" class="btn plein" id="autre">Renvoyer ou changer d’adresse</button>`;
-      document.getElementById('autre').onclick = () => ecranConnexion();
+        <p class="sous">Ouvre-le et clique sur le lien « Log In » (la toute première fois : « Confirm email address »). Il vient de « Supabase Auth ». Pas reçu ? Regarde dans les courriers indésirables.</p>
+        <p class="sous">Attention : ne redemande pas de mail tout de suite, le service gratuit n’en envoie que quelques-uns par heure.</p>`;
     } catch (err) {
-      btn.disabled = false; btn.textContent = 'Recevoir le lien de connexion';
-      f.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(messageConnexion(err))}</p>`);
+      btn.disabled = false; btn.textContent = 'Recevoir un lien par mail';
+      erreur(fl, err);
+    }
+  };
+}
+
+// Carte « Choisis un mot de passe » sur l'accueil, tant qu'il n'y en a pas.
+function carteMotDePasse() {
+  return `
+    <form id="fm" class="carte" autocomplete="on">
+      <p class="question">🔑 Choisis un mot de passe</p>
+      <p class="sous">La prochaine fois, tu te connecteras tout de suite, sans attendre de mail.</p>
+      <input type="email" name="username" autocomplete="username" hidden>
+      <label>Nouveau mot de passe (8 caractères ou plus)<input name="mdp" type="password" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn principal plein">Enregistrer mon mot de passe</button>
+    </form>`;
+}
+function brancherMotDePasse(u) {
+  const fm = document.getElementById('fm');
+  if (!fm) return;
+  fm.username.value = u.email || '';
+  fm.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = fm.querySelector('button');
+    btn.disabled = true; btn.textContent = 'Enregistrement…';
+    try {
+      await db.choisirMotDePasse(fm.mdp.value);
+      fm.innerHTML = '<p class="bandeau ok">🔑 Mot de passe enregistré. La prochaine fois, connecte-toi avec ton adresse et ce mot de passe.</p>';
+    } catch (err) {
+      btn.disabled = false; btn.textContent = 'Enregistrer mon mot de passe';
+      fm.querySelectorAll('.bandeau.err').forEach((el) => el.remove());
+      fm.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(messageConnexion(err))}</p>`);
     }
   };
 }

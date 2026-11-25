@@ -176,3 +176,4 @@ label.discret { font-weight: 500; color: var(--doux); }
 .plan .rond { font-size: 1.6rem; flex: none; }
 .plan small { display: block; color: var(--doux); font-size: .9rem; margin-top: .15rem; }
 .mission .titre { font-size: 1.15rem; }
+input[type=password] { width: 100%; font: inherit; color: var(--texte); background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: .7rem .8rem; }

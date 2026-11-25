@@ -34,6 +34,14 @@ export async function envoyerLien(email) {
   }));
 }
 export async function deconnecter() { await sb.auth.signOut(); }
+// Connexion sans mail : le service de mails gratuit n'envoie que quelques liens par heure.
+export async function connexionMotDePasse(email, motDePasse) {
+  verifier(await sb.auth.signInWithPassword({ email: email.trim(), password: motDePasse }));
+}
+export async function choisirMotDePasse(motDePasse) {
+  verifier(await sb.auth.updateUser({ password: motDePasse, data: { mot_de_passe_choisi: true } }));
+}
+export const aUnMotDePasse = (u) => !!(u && u.user_metadata && u.user_metadata.mot_de_passe_choisi);
 export const surChangementConnexion = (fn) => sb.auth.onAuthStateChange((_e, session) => fn(session ? session.user : null));
 
 // ---------- Mise en forme ----------
