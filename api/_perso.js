@@ -44,7 +44,7 @@ export const ANNEE_2025 = {
   points: [
     { id: 'pinel', titre: 'Réduction Pinel oubliée', detail: '4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).', gain: 1203, action: 'Corriger en ligne sur impots.gouv avant le 30/11/2026 (Espace particulier > Correction en ligne > case 7JW : 4 340 €).', echeance: '2026-11-30', qui: 'Toi' },
     { id: 'per', titre: 'Plan retraite AG2R 2025', detail: '3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ? Une fois le Pinel corrigé, l’impôt 2025 tombe à 0 : le PER ne ferait plus rien gagner en 2025.', gain: 0, action: 'Question posée à Fideliance (visio du 25/11).', qui: 'Fideliance' },
-    { id: 'deficits', titre: 'Anciennes pertes LMNP', detail: 'L’avis de 2025 comptait 21 937 € (2019 et 2020) ; la déclaration 2025 n’en reprend que 7 841 €. Elles servent à effacer de futurs bénéfices LMNP jusqu’en 2029-2030.', gain: null, action: 'Question posée à Fideliance (visio du 25/11).', qui: 'Fideliance' }
+    { id: 'deficits', titre: 'Anciennes pertes LMNP', detail: 'L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration 2025 n’en reprenait que 7 841 €.', gain: null, action: 'Faire confirmer par Fideliance les cases à remplir dans la correction en ligne (visio du 25/11).', qui: 'Fideliance' }
   ]
 };
 

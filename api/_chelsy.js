@@ -17,7 +17,7 @@ export const ANNEE_2025 = {
     { libelle: 'Honoraires (Fideliance)', montant: 1585 },
     { libelle: 'Don (association Saint-Amour)', montant: 1000 },
     { libelle: 'Banque et assurance', montant: 385 },
-    { libelle: 'Droits d’enregistrement', montant: 240 },
+    { libelle: 'Droits d’enregistrement (notaire, achat Levetti annulé)', montant: 240 },
     { libelle: 'Part de perte de la SCI Les Freeriders 2024', montant: 2552 }
   ],
   produits: [
@@ -30,7 +30,8 @@ export const ANNEE_2025 = {
   quotesParts2025: { les3m: 146, freeriders: 1872, trident: 1943 },
   points: [
     { titre: 'Bilan 2025 cohérent', detail: 'Bénéfice 4 349 €, mais petite perte pour l’impôt (−226 €) une fois les parts des SCI 2025 prises à la place de celles de 2024 : pas d’impôt sur les sociétés.', ok: true },
-    { titre: 'Réduction mécénat de 600 €', detail: 'Pour le don de 1 000 €. Pas d’impôt en 2025 : elle n’est pas remboursée, elle se reporte sur l’impôt des 5 années suivantes (2026 à 2030).', action: 'Question posée à Fideliance (visio du 25/11).' },
+    { titre: 'Réduction mécénat de 600 €', detail: 'Pour le don de 1 000 € (reçu fiscal n° 265348). Formulaire 2069-M rempli par Fideliance (reçu le 25/11). Pas d’impôt en 2025 : elle n’est pas remboursée, elle se reporte sur l’impôt des 5 années suivantes (2026 à 2030).', ok: true },
+    { titre: 'Grand livre 2025 vérifié', detail: 'Reçu le 25/11. Droits 240 € = notaire d’un achat Levetti annulé (13/03/2025). Intérêts 1 010,67 € = compte excédent 284,20 € + dépôt à terme + intérêts courus. Compte Le Trident : 1 150 € de remboursements reçus (350 + 400 + 400). Compte Crédit Agricole au 31/12 : 4 312,11 €, tous les mouvements vus.', ok: true },
     { titre: 'Loyer du bureau', detail: '2 988 € : identique au chiffre de la base commune (recette du LMNP Saint-Maurice).', ok: true }
   ],
   bilan: { dat: 20000, caCourant: 4312, caExcedent: 25561, ccTrident: 5035, ccFreeriders: 8958, detteLes3M: 25716, capitauxPropres: 36980 }
