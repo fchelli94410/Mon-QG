@@ -22,7 +22,8 @@ const COPRO = /syndic|appel de fonds|appels? (de )?provisions?|\bAF T\d|copro|ch
 const PRET = /int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t/i;
 const BOOKING = /booking.*commission|commission.*booking/i;
 // Fichiers à ne jamais compter comme justificatif
-export const EXCLU = /pas une facture|doublon|\bbon de livraison\b/i;
+// 26/11 : un avis de passage (entretien, intervention) n'est qu'une information, jamais un justificatif à classer
+export const EXCLU = /pas une facture|doublon|\bbon de livraison\b|avis de passage/i;
 
 // freq : 'mois' (mois = liste des mois attendus, jour = jour habituel d'arrivée), 'trimestre', 'an' (limite = mois),
 //        'an+1' (document de l'année reçu l'année suivante, avant le mois « limite »).
@@ -53,7 +54,7 @@ export const BIENS = [
     id: 'lehavre', nom: 'Le Havre', gestion: 'Agence Poulet (longue durée)',
     dossiers: [`${LMNP}/111-Le Havre - Raspail`, (an) => `${COMPTA(an)}/Le Havre`],
     docs: [
-      { id: 'crg', nom: 'Relevé de gérance Poulet', freq: 'mois', mois: TOUS, jour: 10, mots: /poulet|g[ée]rance/i, collecte: 'mail', ou: 'Cabinet Poulet' },
+      { id: 'crg', nom: 'Relevé de gérance Poulet', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /poulet|g[ée]rance/i, collecte: 'mail', ou: 'Cabinet Poulet' },
       { id: 'copro', nom: 'Appel de fonds copropriété (YS)', freq: 'trimestre', mots: COPRO, collecte: 'mail', ou: 'YS Immobilier' },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'YS Immobilier' },
       { id: 'eau', nom: "Facture d'eau", freq: 'an', limite: 6, mots: /\beau\b/i, collecte: 'mail', ou: 'Le Havre Métropole' },
@@ -123,9 +124,9 @@ export const BIENS = [
     id: 'courbevoie', nom: 'Courbevoie', gestion: 'Cleerz (courte durée)',
     dossiers: [`${LMNP}/112-Courbevoie`, (an) => `${COMPTA(an)}/Courbevoie`],
     docs: [
-      { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /rapport.*cleerz|cleerz.*rapport/i, collecte: 'robot:cleerz', ou: 'Cleerz', parAn: { 2025: { freq: 'an', limite: 12, nom: 'Rapport annuel Cleerz' } } },
-      { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
-      { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 15, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie', parAn: { 2025: { mois: [1, 2, 5, 7, 9, 11], nom: 'Facture électricité EDF', ou: 'EDF (tous les 2 mois environ)' } } },
+      { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /rapport.*cleerz|cleerz.*rapport/i, collecte: 'robot:cleerz', ou: 'Cleerz', parAn: { 2025: { freq: 'an', limite: 12, nom: 'Rapport annuel Cleerz' } } },
+      { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
+      { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 28, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie', parAn: { 2025: { mois: [1, 2, 5, 7, 9, 11], nom: 'Facture électricité EDF', ou: 'EDF (tous les 2 mois environ)' } } },
       { id: 'box', nom: 'Box internet Orange', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b/i, collecte: 'robot:orange', ou: 'Orange' },
       { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
@@ -244,7 +245,9 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
       const t = bons.filter((f) => f.d.an === an && f.d.mois === m);
-      const habituel = `${an}-${p2(m)}-${p2(Math.min(doc.jour || 5, 28))}`;
+      // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
+      const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
+      const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
       return { periode: `${an}-${p2(m)}`, libelle: MOIS_NOMS[m - 1], ...etat(t, ajoute(habituel, MARGE_JOURS)) };
     });
   }

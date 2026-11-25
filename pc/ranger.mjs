@@ -31,11 +31,18 @@ const remplace = (s) => s.replace(/^~/, os.homedir()).replace('{ONEDRIVE}', ONED
 const CACHE_F = path.join(os.homedir(), 'IndexDocs', 'ranger-textes.json');
 let cache = null;
 export function texteDe(f, h) {
-  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined) return cache[h]; }
+  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && cache[h].replace(/\s/g, '').length >= 50) return cache[h]; }
   let t = '';
   try { t = execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { t = ''; }
+  // scan sans texte : OCR intégré à Windows (pc/ocr.ps1, gratuit, local)
+  if (t.replace(/\s/g, '').length < 50) t = ocr(f) || t;
   if (h) cache[h] = t.slice(0, 4000);
   return t;
+}
+const OCR_PS1 = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'ocr.ps1');
+export function ocr(f) {
+  if (process.platform !== 'win32') return '';
+  try { return execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', decodeURIComponent(OCR_PS1), f, '2'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 90000 }); } catch { return ''; }
 }
 const garderCache = () => { if (cache) { fs.mkdirSync(path.dirname(CACHE_F), { recursive: true }); fs.writeFileSync(CACHE_F, JSON.stringify(cache)); } };
 
@@ -49,6 +56,7 @@ export function dateDe(texte, nom) {
   if ((m = /\d{2}\.\d{2}\.20\d\d jusqu.au (\d{2})\.(\d{2})\.(20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]); // N26
   if ((m = /p.riode du \d{2}\/\d{2}\/20\d\d au (\d{2})\/(\d{2})\/(20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
   if ((m = /nouveau solde (?:crediteur|debiteur)? ?au (\d{2})[./](\d{2})[./](20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
+  if ((m = /date d.arrete ?: ?(\d{1,2}) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (20\d\d)/i.exec(t))) return d(m[1], MOIS.indexOf(m[2].toLowerCase()) + 1, m[3]); // relevés CA
   const n = sansAcc(nom);
   if ((m = /du (\d{2})[ -](\d{2})[ -](20\d\d)/.exec(n))) return d(m[1], m[2], m[3]);
   if ((m = /[_ ](20\d\d)(\d{2})(\d{2})(?:\D|$)/.exec(n))) return d(m[3], m[2], m[1]);
@@ -136,7 +144,7 @@ function main() {
   for (const src of REGLES.sources.map(remplace)) {
     for (const { f, source } of lister(src)) {
       let h; try { h = hash(f); } catch { continue; }
-      if (journal[h]) continue; // déjà traité une autre nuit
+      if (journal[h] && !journal[h].inconnu) continue; // déjà rangé une autre nuit (les inconnus sont relus : une nouvelle règle peut les reconnaître)
       const texte = texteDe(f, h);
       const r = regleDe(texte);
       if (!r) { stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }

@@ -113,7 +113,8 @@ export const SOCIETES = {
         id: 'banque', nom: 'Banque', gestion: 'Crédit Agricole (compte courant, compte excédent, dépôt à terme)', dossiers: [`${CI}/222 - Banque`],
         docs: [
           { id: 'releve', nom: 'Relevé du compte courant', freq: 'mois', mois: TOUS, jour: 28, mots: /compte courant/i, collecte: 'toi', ou: 'Crédit Agricole Pro (code SMS)' },
-          { id: 'frais', nom: 'E-relevé des frais bancaires', freq: 'mois', mois: TOUS, jour: 28, mots: /e.relev[ée]|frais bancaires/i, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)' },
+          // 26/11 : depuis 2026 le Crédit Agricole n'émet l'e-relevé de frais que les mois où des frais sont prélevés (janvier, avril, juillet, octobre)
+          { id: 'frais', nom: 'E-relevé des frais bancaires', freq: 'mois', mois: [1, 4, 7, 10], jour: 28, moisSuivant: true, mots: /e.relev[ée]|frais bancaires/i, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)', parAn: { 2025: { mois: TOUS } } },
           { id: 'excedent', nom: 'Relevé du compte excédent', freq: 'trimestre', mots: /exc[ée]dent/i, collecte: 'toi', ou: 'Crédit Agricole Pro' },
           { id: 'dat', nom: 'Relevé du dépôt à terme', freq: 'an', limite: 12, mots: /\bDAT\b|d[ée]p[ôo]t [àa] terme|compte [àa] terme/i, collecte: 'toi', ou: 'Crédit Agricole Pro' },
           { id: 'ifu', nom: 'IFU (revenus de placement de l’année)', freq: 'an', apres: 3, mots: /\bifu\b|imprim[ée] fiscal unique|revenus mobiliers/i, collecte: 'toi', ou: 'Crédit Agricole Pro (février-mars)' },

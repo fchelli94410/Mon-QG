@@ -15,7 +15,10 @@ assert.deepEqual(etats(casesGestion(doc('chelsy', 'banque', 'releve'), ccCI, 202
 assert.equal(casesGestion(doc('chelsy', 'banque', 'releve'), f('2026-02-28 - Relevé 001 compte excédent 65104199288 - Chelsy Invest.pdf'), 2026, AUJ)[1].etat, 'manque');
 assert.deepEqual(etats(casesGestion(doc('chelsy', 'banque', 'excedent'), f('2026-02-28 - Relevé 001 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-05-31 - Relevé 002 compte excédent 65104199288 - Chelsy Invest.pdf', '2026-08-31 - Relevé 003 compte excédent 65104199288 - Chelsy Invest.pdf'), 2026, AUJ)), ['ok', 'ok', 'ok', 'a_venir']);
 // E-relevé des frais bancaires
-assert.equal(casesGestion(doc('chelsy', 'banque', 'frais'), f('2026-04 - E-relevé de factures (frais bancaires) - Chelsy Invest.pdf'), 2026, AUJ)[3].etat, 'ok');
+// 26/11 : en 2026, un e-relevé par trimestre (janv., avril, juil., oct.) ; 2025 : chaque mois
+const fraisCI = (fs, an) => casesGestion(doc('chelsy', 'banque', 'frais'), f(...fs), an, AUJ);
+assert.deepEqual(etats(fraisCI(['2026-01 - E-relevé de factures (frais bancaires) - Chelsy Invest.pdf', '2026-04 - E-relevé de factures (frais bancaires) - Chelsy Invest.pdf', '2026-07 - E-relevé de factures (frais bancaires) - Chelsy Invest.pdf', '2026-10 - E-relevé de factures (frais bancaires) - Chelsy Invest.pdf'], 2026)), ['ok', 'ok', 'ok', 'ok']);
+assert.equal(fraisCI([], 2025).length, 12);
 // IFU : nommé avec l'année des revenus, reçu l'année suivante → revenus 2026 à venir jusqu'au 31/03/2027 ; 2025 reçu
 const ifu = doc('chelsy', 'banque', 'ifu');
 assert.equal(casesGestion(ifu, [], 2026, AUJ)[0].etat, 'a_venir');
