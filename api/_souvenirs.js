@@ -182,12 +182,16 @@ export function ligneMail(m, dossiers = {}) {
   const pub = /sans int[ée]r[êe]t|courrier ind[ée]sirable|junk/i.test(dossiers['nom:' + m.parentFolderId] || '') || dossier === 'junkemail';
   const pjs = (m.attachments || []).map((p) => p.name).filter(Boolean);
   const corps = (m.body && m.body.content) || m.bodyPreview || '';
+  // 25/11 (base Supabase gratuite pleine, accord de Franck) : mail de plus de 3 ans = début du texte seulement (500 car.).
+  // Sujet, personnes, date, pièces jointes et lien vers le mail entier dans Outlook restent.
+  const date = (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || '';
+  const vieux = date && Date.now() - new Date(date) > 3 * 365.25 * 86400000;
   return {
     id: 'mail:' + m.id,
     source: envoye ? 'mail_envoye' : pub ? 'mail_pub' : 'mail_recu',
     titre: coupe(m.subject || '(sans objet)', 300),
     personnes: coupe([adr(m.from), ...(m.toRecipients || []).map(adr), ...(m.ccRecipients || []).map(adr)].filter(Boolean).join(', '), 1000),
-    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : 3500),
+    texte: coupe((pjs.length ? 'Pièces jointes : ' + pjs.join(', ') + '\n' : '') + (pub ? String(m.bodyPreview || '') : corps), pub ? 300 : vieux ? 500 : 3500),
     quand: (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || null,
     lien: m.webLink || null,
     meta: { mail_id: m.id, dossier: dossiers['nom:' + m.parentFolderId] || dossier || null, ...(pjs.length ? { pieces_jointes: pjs.slice(0, 10) } : {}), ...(m.conversationId ? { conv: m.conversationId } : {}), ...(dossier === 'deleteditems' ? { supprime: true } : {}) }
@@ -446,7 +450,8 @@ async function syncNotion(fin, stats) {
 // ---------- OneDrive (noms et dossiers des fichiers) ----------
 // 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
 // ~34 000 lignes qui encombraient les recherches. Les fichiers restent dans OneDrive.
-const DOSSIER_TECH = /(^|\/)(node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*)(\/|$)|_(fichiers|files)(\/|$)/i;
+// 25/11 : + caches de navigateur (25 000 fichiers « browser_profile/…/Code Cache » de My Trading IA, ~45 Mo de base).
+const DOSSIER_TECH = /(^|\/)(browser_profile|User Data|Code Cache|Cache|Cache_Data|GPUCache|ShaderCache|GrShaderCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|Service Worker|IndexedDB|Local Storage|Session Storage|blob_storage|Crashpad|node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*)(\/|$)|_(fichiers|files)(\/|$)/i;
 const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
 export function fichierTechnique(f) {
   const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');

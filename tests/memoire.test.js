@@ -35,6 +35,15 @@ test('pub (« Sans intérêt ») : gardée à part et courte ; mail supprimé ma
 test('texte d’un long mail coupé', () => {
   const l = ligneMail(mail({ body: { content: 'mot '.repeat(3000) }, attachments: [] }), dossiers);
   assert.ok(l.texte.length <= 3500);
+  assert.ok(l.texte.length > 500);
+});
+
+test('mail de plus de 3 ans : début du texte seulement, sujet et lien gardés (25/11, base pleine)', () => {
+  const l = ligneMail(mail({ receivedDateTime: '2019-03-01T08:00:00Z', body: { content: 'mot '.repeat(3000) } }), dossiers);
+  assert.ok(l.texte.length <= 500);
+  assert.match(l.texte, /^Pièces jointes : facture-123\.pdf/);
+  assert.equal(l.titre, 'Facture eau');
+  assert.equal(l.lien, 'https://outlook/x');
 });
 
 const page = (props, x = {}) => ({ id: 'p1', url: 'https://notion/p1', last_edited_time: '2026-11-16T10:00:00.000Z', properties: props, ...x });
@@ -146,6 +155,7 @@ test('fichiers techniques (code, caches, pages web enregistrées) jamais mis en 
   assert.equal(fichierTechnique(f('05 - Projets/56.Mon QG appli/code/node_modules/zod', 'index.js')), true);
   assert.equal(fichierTechnique(f('05 - Projets/x/.venv/Lib/site-packages/a', 'b.py')), true);
   assert.equal(fichierTechnique(f('05 - Projets/x/bin/Release', 'System.dll')), true);
+  assert.equal(fichierTechnique(f('05 - Projets/51.My Trading IA/ancien/MyTradingIAPro_2026-08-18_3/browser_profile/Default/Code Cache/js', '2552db2ef7ce4cf1_0')), true);
   assert.equal(fichierTechnique(f('02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts', '2025 - Bilan - FCI.pdf')), false);
   assert.equal(fichierTechnique(f('01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif', '2025 - Bilan - BoostInvest.pdf')), false);
 });
