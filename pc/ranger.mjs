@@ -27,9 +27,17 @@ const sansAcc = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
 const hash = (f) => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
 const remplace = (s) => s.replace(/^~/, os.homedir()).replace('{ONEDRIVE}', ONEDRIVE);
 
-export function texteDe(f) {
-  try { return execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { return ''; }
+// Texte des 2 premières pages, gardé en cache sur le PC (par contenu) pour que les passages suivants soient rapides
+const CACHE_F = path.join(os.homedir(), 'IndexDocs', 'ranger-textes.json');
+let cache = null;
+export function texteDe(f, h) {
+  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined) return cache[h]; }
+  let t = '';
+  try { t = execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { t = ''; }
+  if (h) cache[h] = t.slice(0, 4000);
+  return t;
 }
+const garderCache = () => { if (cache) { fs.mkdirSync(path.dirname(CACHE_F), { recursive: true }); fs.writeFileSync(CACHE_F, JSON.stringify(cache)); } };
 
 // Date du document : d'abord le texte (période « du … au … », « nouveau solde au … »), puis le nom du fichier
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -38,6 +46,7 @@ export function dateDe(texte, nom) {
   const d = (j, m, a) => ({ an: +a, mois: +m, jour: +j });
   let m;
   if ((m = /\bdu \d{1,2}[./-]\d{2}[./-]20\d\d au (\d{1,2})[./-](\d{2})[./-](20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
+  if ((m = /\d{2}\.\d{2}\.20\d\d jusqu.au (\d{2})\.(\d{2})\.(20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]); // N26
   if ((m = /p.riode du \d{2}\/\d{2}\/20\d\d au (\d{2})\/(\d{2})\/(20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
   if ((m = /nouveau solde (?:crediteur|debiteur)? ?au (\d{2})[./](\d{2})[./](20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
   const n = sansAcc(nom);
@@ -50,7 +59,7 @@ export function dateDe(texte, nom) {
 
 export function regleDe(texte) {
   const t = sansAcc(texte).replace(/\s+/g, ' ');
-  return REGLES.regles.find((r) => r.si.every((x) => new RegExp(x, 'i').test(t)));
+  return REGLES.regles.find((r) => r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
 }
 
 export function cible(regle, date) {
@@ -128,7 +137,7 @@ function main() {
     for (const { f, source } of lister(src)) {
       let h; try { h = hash(f); } catch { continue; }
       if (journal[h]) continue; // déjà traité une autre nuit
-      const texte = texteDe(f);
+      const texte = texteDe(f, h);
       const r = regleDe(texte);
       if (!r) { stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }
       if (source === f) reconnus.set(f, r.id);
@@ -136,8 +145,13 @@ function main() {
       if (!date) { stats.sansDate++; lignes.push(['sans date', r.id, source, '']); continue; }
       const c = cible(r, date);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
-      let nom = c.nom; let k = 2;
-      while (fs.existsSync(path.join(c.dossier, nom))) nom = c.nom.replace(/\.pdf$/, ` (${k++}).pdf`);
+      // même nom déjà rangé (un relevé par compte et par période) = déjà là, autre copie du même document
+      const nom = c.nom;
+      if (fs.existsSync(path.join(c.dossier, nom)) || lignes.some((l) => l[0] === 'copie' && l[3] === path.join(c.dossier, nom))) {
+        stats.deja++; lignes.push(['deja range (meme nom)', r.id, source, path.join(c.dossier, nom)]);
+        if (GO) journal[h] = { source, deja: path.join(c.dossier, nom), le: new Date().toISOString().slice(0, 10) };
+        continue;
+      }
       lignes.push(['copie', r.id, source, path.join(c.dossier, nom)]);
       stats.copies++;
       if (GO) {
@@ -153,6 +167,7 @@ function main() {
   fs.writeFileSync(rapport, csv);
   if (GO) fs.writeFileSync(JOURNAL_F, JSON.stringify(journal, null, 1));
   fs.rmSync(TMP, { recursive: true, force: true });
+  garderCache();
   Object.assign(stats, inventaire(reconnus));
   console.log(JSON.stringify(stats), '\nRapport :', rapport);
   for (const l of lignes.filter((x) => x[0] === 'copie')) console.log(l[1].padEnd(16), path.basename(l[3]), '  <=', l[2].slice(-70));
