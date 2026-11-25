@@ -64,3 +64,14 @@ export function brouillon(mission, code) {
 export function aCompleter(texte) {
   return (texte.match(/\[À COMPLÉTER\]/g) || []).length;
 }
+
+// Un document est « vide » tant qu'aucune de ses parties n'a été remplie à la main :
+// toutes les parties (avant « Ce que le client a dit ») sont encore « [À COMPLÉTER] ».
+export function documentVide(code, texte) {
+  if (!texte || !texte.trim()) return true;
+  const e = etape(code);
+  const parties = Object.values(e.sections || {}).reduce((n, sous) => n + Math.max(1, sous.length), 0);
+  if (!parties) return false;
+  const corps = texte.split('## Ce que le client a dit')[0];
+  return aCompleter(corps) >= parties;
+}

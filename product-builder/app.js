@@ -1,6 +1,6 @@
 import { ETAPES, COCHE_COMMUNE, etape } from './etapes.js';
 import * as db from './stockage.js';
-import { brouillon, reponseDe, aCompleter } from './livrables.js';
+import { brouillon, reponseDe, aCompleter, documentVide } from './livrables.js';
 import { rendu } from './rendu.js';
 
 const $app = document.getElementById('app');
@@ -161,7 +161,7 @@ function listeReponses(m, e, active) {
 function blocLivrable(m, e, validee) {
   const se = m.etapes[e.code];
   const liste = coches(e);
-  const toutCoche = liste.every((_, i) => se.coches[i]);
+  const motif = motifBlocage(e, se);
   const manques = aCompleter(se.livrable);
   return `
     ${listeReponses(m, e, null)}
@@ -186,9 +186,17 @@ function blocLivrable(m, e, validee) {
       </ul>
       ${validee
         ? '<button class="btn plein" id="rouvrir">Rouvrir l’étape</button>'
-        : `<button class="btn principal plein" id="valider" ${toutCoche && se.livrable ? '' : 'disabled'}>Valider l’étape</button>
-           <p class="aide" ${toutCoche && se.livrable ? 'hidden' : ''}>Pour valider : prépare le document, puis coche tous les points.</p>`}
+        : `<button class="btn principal plein" id="valider" ${motif ? 'disabled' : ''}>Valider l’étape</button>
+           <p class="aide" id="aide-valider" ${motif ? '' : 'hidden'}>${esc(motif)}</p>`}
     </section>`;
+}
+
+// Ce qui empêche encore de valider l'étape (texte vide = rien, on peut valider).
+function motifBlocage(e, se) {
+  if (!se.livrable) return 'Pour valider : prépare le document, puis coche tous les points.';
+  if (documentVide(e.code, se.livrable)) return 'Le document est encore vide : clique sur « Modifier le texte » et remplis au moins une partie avant de valider.';
+  if (!coches(e).every((_, i) => se.coches[i])) return 'Pour valider : coche tous les points.';
+  return '';
 }
 
 function brancherEtape(m, e, q, validee) {
@@ -224,7 +232,9 @@ function brancherEtape(m, e, q, validee) {
   on('annuler-liv', () => { document.getElementById('liv').value = m.etapes[code].livrable; edition(false); });
   on('save', async () => { await db.enregistrerLivrable(id, code, document.getElementById('liv').value); recharger(); });
   on('valider', async () => {
-    if (!confirm(`Valider l’étape ${code} ? Elle sera close (tu pourras la rouvrir).`)) return;
+    const reste = aCompleter(m.etapes[code].livrable);
+    const avertir = reste ? `Il reste ${reste === 1 ? '1 partie' : `${reste} parties`} « à compléter » dans le document. ` : '';
+    if (!confirm(`${avertir}Valider l’étape ${code} ? Elle sera close (tu pourras la rouvrir).`)) return;
     if (e.facultative) {
       await db.validerEtape(id, code, m.etapeCourante);
       return aller(`#/m/${id}`);
@@ -242,11 +252,11 @@ function brancherEtape(m, e, q, validee) {
   document.querySelectorAll('.coches input').forEach((cb) => {
     cb.onchange = async () => {
       const maj = await db.cocher(id, code, Number(cb.dataset.i), cb.checked);
+      const motif = motifBlocage(e, maj.etapes[code]);
       const btn = document.getElementById('valider');
-      const pret = !!maj.etapes[code].livrable && coches(e).every((_, i) => maj.etapes[code].coches[i]);
-      if (btn) btn.disabled = !pret;
-      const aide = document.querySelector('.aide');
-      if (aide) aide.hidden = pret;
+      if (btn) btn.disabled = !!motif;
+      const aide = document.getElementById('aide-valider');
+      if (aide) { aide.textContent = motif; aide.hidden = !motif; }
     };
   });
 }
