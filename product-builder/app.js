@@ -226,36 +226,56 @@ function introuvable() {
   $app.innerHTML = '<main class="contenu"><p class="vide">Mission introuvable.</p><a class="btn" href="#/">Retour</a></main>';
 }
 
-// ---------- Routeur ----------
 // ---------- Connexion ----------
-function ecranConnexion() {
+// Messages de la base traduits en mots simples.
+function messageConnexion(err) {
+  const m = String((err && err.message) || '');
+  if (/after \d+ seconds|rate limit|too many/i.test(m)) return 'Un mail vient déjà de partir. Attends une minute avant d’en demander un autre.';
+  if (/invalid.*email|email.*invalid/i.test(m)) return 'Cette adresse mail n’est pas valable. Vérifie-la.';
+  if (/fetch|network/i.test(m)) return 'Pas de connexion Internet. Vérifie ta connexion puis réessaie.';
+  return 'Le mail n’a pas pu partir. Réessaie dans quelques minutes.';
+}
+
+function ecranConnexion(lienPerime = false) {
   $app.innerHTML = `
     <header class="barre"><h1>Product Builder</h1></header>
     <main class="contenu">
       <form id="fc" class="carte" autocomplete="on">
-        <p class="question">Connexion</p>
+        <p class="question">Se connecter</p>
+        ${lienPerime ? '<p class="bandeau err">Ce lien ne marche plus : il a déjà servi ou il est trop ancien. Demande un nouveau lien ci-dessous.</p>' : ''}
         <label>Ton adresse mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="toi@exemple.fr"></label>
         <button class="btn principal plein">Recevoir le lien de connexion</button>
-        <p class="aide">Tu reçois un mail : clique le lien qu\u2019il contient, l\u2019appli s\u2019ouvre connectée.</p>
+        <p class="aide">Pas de mot de passe : tu reçois un mail avec un bouton « Me connecter ». Clique dessus, l’appli s’ouvre et tu es connecté.</p>
       </form>
     </main>`;
   const f = document.getElementById('fc');
   f.onsubmit = async (ev) => {
     ev.preventDefault();
     const btn = f.querySelector('button');
+    const email = f.email.value.trim();
     btn.disabled = true; btn.textContent = 'Envoi…';
+    f.querySelectorAll('.bandeau.err').forEach((el) => el.remove());
     try {
-      await db.envoyerLien(f.email.value);
-      f.innerHTML = '<p class="bandeau ok">Mail envoyé. Ouvre-le et clique le lien « Log In ».</p><p class="aide">Pas reçu ? Regarde dans les indésirables, puis réessaie dans quelques minutes.</p>';
+      await db.envoyerLien(email);
+      f.innerHTML = `
+        <p class="bandeau ok">Mail envoyé à ${esc(email)}.</p>
+        <p class="aide">Ouvre-le et clique sur « Me connecter ». Il vient de « Supabase Auth » et arrive en général en moins d’une minute.</p>
+        <p class="aide">Pas reçu ? Regarde dans les courriers indésirables.</p>
+        <button type="button" class="btn plein" id="autre">Renvoyer ou changer d’adresse</button>`;
+      document.getElementById('autre').onclick = () => ecranConnexion();
     } catch (err) {
       btn.disabled = false; btn.textContent = 'Recevoir le lien de connexion';
-      f.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(err.message)}</p>`);
+      f.insertAdjacentHTML('beforeend', `<p class="bandeau err">${esc(messageConnexion(err))}</p>`);
     }
   };
 }
 
 async function route() {
-  if (/access_token=|error_description=/.test(location.hash)) {
+  if (/error_description=|error_code=/.test(location.hash)) {
+    history.replaceState(null, '', location.pathname + '#/');
+    if (!(await db.utilisateur())) return ecranConnexion(true);
+  }
+  if (/access_token=/.test(location.hash)) {
     $app.innerHTML = '<main class="contenu"><p class="vide">Connexion…</p></main>';
     return; // la base finit la connexion puis relance route()
   }
