@@ -106,3 +106,4 @@ input[type=email] { width: 100%; font: inherit; color: var(--texte); background:
 .aide.gauche { text-align: left; margin: 0; }
 .intertitre { font-size: .95rem; color: var(--doux); margin: .4rem 0 0; }
 .etat.option { color: var(--doux); font-style: italic; }
+.coches .comment { display: block; color: var(--doux); font-size: .85rem; margin-top: .15rem; }

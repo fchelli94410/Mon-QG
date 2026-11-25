@@ -8,6 +8,10 @@ export const ETAPES = [
     but: 'Avoir sous les yeux tous les documents de la mission et l’ordre des étapes. Pas de question au client ici : prépare le brouillon, relis-le, coche les points, valide.',
     livrables: ['Tableau des documents à produire (étape, document, avancement)', 'Schéma des étapes'],
     questions: [],
+    aides: [
+      'Dans le document, il y a un tableau : une ligne par document à produire, avec son étape et où il en est (À faire, En cours, Validé).',
+      'Le document montre la suite des étapes : A → B → C → D → E → F.',
+    ],
     coches: [
       'Tableau des documents à produire : étape, document, avancement',
       'Schéma des étapes de la mission',
@@ -32,6 +36,16 @@ export const ETAPES = [
       'Analyse du besoin': ['Problème', 'Besoin', 'Pourquoi c’est important'],
       'Note de cadrage': ['Objectif', 'Utilisateurs', 'Ce que l’outil fera', 'Ce qu’il ne fera pas', 'Contraintes', 'Critères de réussite datés', 'Risques'],
     },
+    aides: [
+      'Les parties « Problème », « Besoin » et « Pourquoi c’est important » sont remplies avec les mots du client.',
+      'Les parties « Objectif », « Utilisateurs », « Ce que l’outil fera » et « Ce qu’il ne fera pas » sont remplies.',
+      'Les parties « Contraintes », « Critères de réussite datés » (avec une date) et « Risques » sont remplies.',
+      'Tu as vu, ou fait raconter, une vraie journée du client : où il lit ses mails, sur quel appareil, à quel moment.',
+      'Tu sais combien le client peut payer, quels outils il paie déjà et ce qu’il refuse.',
+      'Tu as dessiné ce que devient un mail et une tâche du début à la fin, y compris quand ça se passe mal (reporté, oublié, en double).',
+      'Tu as vérifié que la solution marche sur le téléphone ou l’ordinateur que le client utilise vraiment.',
+      'Tu as écrit ce que l’outil n’a jamais le droit de faire seul : envoyer, supprimer, payer.',
+    ],
     coches: [
       'Analyse du besoin : problème, besoin, pourquoi c’est important',
       'Note de cadrage : objectif, utilisateurs, ce que l’outil fera, ce qu’il ne fera pas',
@@ -62,6 +76,14 @@ export const ETAPES = [
       'Comparaison des outils possibles (sans programmation)': ['Choix', 'Solution de secours'],
       'Vision et calendrier daté des versions': [],
     },
+    aides: [
+      'Le document décrit chaque type d’utilisateur : qui il est et comment il travaille.',
+      'Le document raconte une journée type avec l’outil, étape par étape.',
+      'Le document a une liste des fonctions avec, pour chacune, sa priorité et où elle en est.',
+      'Le document liste les informations que l’outil garde (clients, tâches…) et dit comment elles sont reliées.',
+      'Le document compare les outils possibles, dit lequel est choisi et quoi faire s’il ne convient pas.',
+      'Le document dit à quoi ressemblera l’outil plus tard, avec une date pour chaque version.',
+    ],
     coches: [
       'Profils des utilisateurs',
       'Parcours (journée type, étape par étape)',
@@ -88,6 +110,13 @@ export const ETAPES = [
       'Mise en ligne et retour en arrière en cas de problème': [],
       'Sécurité et règles à respecter (RGPD)': [],
     },
+    aides: [
+      'Le document décrit les écrans, les données, les règles de fonctionnement, ce que fait l’IA et les fichiers utilisés.',
+      'Le document dit à quels outils il est relié (mail, agenda, stockage…) et ce qui passe de l’un à l’autre.',
+      'Le document liste ce qu’on va tester et comment on saura que ça marche.',
+      'Le document dit comment l’outil est mis en ligne et comment revenir à l’ancienne version si ça casse.',
+      'Le document dit qui a accès à quoi, comment les données personnelles sont protégées et quelles règles respecter (RGPD).',
+    ],
     coches: [
       'Composition de l’outil (écrans, données, règles de fonctionnement, IA, fichiers)',
       'Liens avec les autres outils (mail, agenda, stockage…)',
@@ -109,6 +138,10 @@ export const ETAPES = [
       'Déroulé de la démonstration': ['Objectif', 'Phrase d’ouverture', 'Parcours minuté', 'Passages à couper si le temps manque', 'Solution de secours'],
       'Mode d’emploi': ['Une page par tâche : résultat, contexte, étapes'],
     },
+    aides: [
+      'Le document donne le but de la démonstration, la phrase pour commencer, le déroulé minute par minute, ce qu’on coupe si le temps manque, et quoi faire si ça ne marche pas.',
+      'Le mode d’emploi a une page par tâche courante : ce qu’on obtient, quand s’en servir, et les étapes à suivre.',
+    ],
     coches: [
       'Déroulé de la démonstration (objectif, phrase d’ouverture, parcours minuté, passages à couper si le temps manque, solution de secours)',
       'Mode d’emploi (une page par tâche : résultat, contexte, étapes)',
@@ -130,6 +163,12 @@ export const ETAPES = [
       '4 chiffres à suivre, avec l’action à mener si un seuil est dépassé': [],
       'Veille : questions à se reposer régulièrement': [],
     },
+    aides: [
+      'Le document dit qui fait quoi, les dates clés, quand on fait le point, comment on suit, et donne 3 risques avec une action et une date.',
+      'Le document dit ce que l’utilisateur gagne et perd, ce qui pourrait le freiner et comment y répondre, et le chiffre qui montre qu’il utilise l’outil.',
+      'Le document donne 4 chiffres à surveiller et, pour chacun, quoi faire s’il dépasse une limite.',
+      'Le document a une liste de questions à se reposer régulièrement pour faire évoluer l’outil.',
+    ],
     coches: [
       'Plan de suivi (qui fait quoi, dates clés, point régulier, suivi, 3 risques avec action datée)',
       'Accompagnement du changement (ce que l’utilisateur gagne et perd, ses réticences et les preuves pour y répondre, chiffre d’utilisation)',
@@ -162,6 +201,17 @@ export const ETAPES = [
       'Plan de test': [],
       'Écarts avec l’outil de construction': [],
     },
+    aides: [
+      'Le document liste tous les écrans et comment on passe de l’un à l’autre.',
+      'Le document donne les couleurs et les polices, et le texte se lit bien sur le fond (contraste mesuré : au moins 4,5 pour le texte, 3 pour les gros textes et les boutons).',
+      'Le document décrit chaque bouton et élément d’écran, et son aspect selon la situation (normal, désactivé, erreur…).',
+      'Il y a une maquette des écrans, faite d’abord pour le téléphone, écran par écran.',
+      'Le document dit comment l’outil reste utilisable par tout le monde, y compris les personnes handicapées.',
+      'Le document explique les choix faits pour rester simple et léger.',
+      'Le document dit quelles règles s’appliquent (accessibilité, RGPD, cookies).',
+      'Le document liste ce qu’on teste sur les écrans.',
+      'Le document dit ce que l’outil de construction ne permet pas de faire comme prévu.',
+    ],
     coches: [
       'Inventaire des écrans et navigation',
       'Charte avec contrastes mesurés (texte 4,5:1, grand texte et composants 3:1)',
@@ -178,6 +228,7 @@ export const ETAPES = [
 
 // Point commun à toutes les étapes (règle 6 de la page Notion).
 export const COCHE_COMMUNE = 'Rien n’est inventé : ce que le client n’a pas dit est marqué « à compléter »';
+export const AIDE_COMMUNE = 'Partout où le client n’a pas répondu, le document dit « à compléter » : tu n’as rien ajouté de toi-même.';
 
 export const etape = (code) => ETAPES.find((e) => e.code === code);
 export const etapeSuivante = (code) => {

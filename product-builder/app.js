@@ -1,4 +1,4 @@
-import { ETAPES, COCHE_COMMUNE, etape } from './etapes.js';
+import { ETAPES, COCHE_COMMUNE, AIDE_COMMUNE, etape } from './etapes.js';
 import * as db from './stockage.js';
 import { brouillon, reponseDe, aCompleter, documentVide } from './livrables.js';
 import { rendu } from './rendu.js';
@@ -8,6 +8,7 @@ const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const date = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const coches = (e) => [...e.coches, COCHE_COMMUNE];
+const aidesDe = (e) => [...(e.aides || []), AIDE_COMMUNE];
 const aller = (h) => { location.hash = h; };
 
 function nbRepondues(m, e) {
@@ -189,9 +190,9 @@ function blocLivrable(m, e, validee) {
     </section>
     <section class="carte">
       <h2>Vérifie le document avant de valider</h2>
-      <p class="sous">Relis le document ci-dessus. Coche une ligne quand le document la contient bien.</p>
+      <p class="sous">Relis le document ci-dessus. Sous chaque ligne, en gris : ce qu’il faut trouver dans le document. Si c’est là, coche.</p>
       <ul class="coches">
-        ${liste.map((t, i) => `<li><label><input type="checkbox" data-i="${i}" ${se.coches[i] ? 'checked' : ''} ${validee ? 'disabled' : ''}><span>${esc(t)}</span></label></li>`).join('')}
+        ${liste.map((t, i) => `<li><label><input type="checkbox" data-i="${i}" ${se.coches[i] ? 'checked' : ''} ${validee ? 'disabled' : ''}><span>${esc(t)}<small class="comment">${esc(aidesDe(e)[i] || "")}</small></span></label></li>`).join('')}
       </ul>
       ${validee
         ? '<button class="btn plein" id="rouvrir">Rouvrir l’étape</button>'
