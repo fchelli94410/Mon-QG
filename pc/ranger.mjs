@@ -1,0 +1,160 @@
+// Robot de rangement du PC (26/11/2026, demande de Franck : « ne plus jamais oublier un document déjà en ma possession »).
+// Lit chaque PDF des dossiers « sources » (Téléchargements, Bureau, pièces jointes reçues, archives, zips compris),
+// reconnaît le document d'après son CONTENU (n° de compte, nom de la société, période), puis le COPIE au bon endroit
+// sous le nom de la règle de Franck « AAAA-MM - Type - Entité ». Ne déplace et ne supprime jamais rien.
+// Règles et sources : OneDrive « 00 - Claude/Ranger/regles.json » (hors GitHub : contient des n° de compte).
+// Journal : « 00 - Claude/Ranger/journal.json » (un fichier n'est traité qu'une fois) ; rapport : « Rapport - AAAA-MM-JJ.csv ».
+// Usage : node pc/ranger.mjs            (essai à blanc : affiche ce qu'il ferait)
+//         node pc/ranger.mjs --go       (copie pour de vrai)
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+
+const GO = process.argv.includes('--go');
+const ONEDRIVE = process.env.ONEDRIVE_ALTEDIS || path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS');
+const DOSSIER = path.join(ONEDRIVE, '00 - Claude', 'Ranger');
+const REGLES_F = path.join(DOSSIER, 'regles.json');
+export const REGLES = fs.existsSync(REGLES_F) ? JSON.parse(fs.readFileSync(REGLES_F, 'utf8')) : { sources: [], ignorer: [], regles: [] };
+const JOURNAL_F = path.join(DOSSIER, 'journal.json');
+const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};
+const PDFTOTEXT = REGLES.pdftotext || path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Git', 'ucrt64', 'bin', 'pdftotext.exe');
+let TMP = null;
+
+const p2 = (n) => String(n).padStart(2, '0');
+const sansAcc = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
+const hash = (f) => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
+const remplace = (s) => s.replace(/^~/, os.homedir()).replace('{ONEDRIVE}', ONEDRIVE);
+
+export function texteDe(f) {
+  try { return execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { return ''; }
+}
+
+// Date du document : d'abord le texte (période « du … au … », « nouveau solde au … »), puis le nom du fichier
+const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+export function dateDe(texte, nom) {
+  const t = sansAcc(texte).replace(/\s+/g, ' ');
+  const d = (j, m, a) => ({ an: +a, mois: +m, jour: +j });
+  let m;
+  if ((m = /\bdu \d{1,2}[./-]\d{2}[./-]20\d\d au (\d{1,2})[./-](\d{2})[./-](20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
+  if ((m = /p.riode du \d{2}\/\d{2}\/20\d\d au (\d{2})\/(\d{2})\/(20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
+  if ((m = /nouveau solde (?:crediteur|debiteur)? ?au (\d{2})[./](\d{2})[./](20\d\d)/i.exec(t))) return d(m[1], m[2], m[3]);
+  const n = sansAcc(nom);
+  if ((m = /du (\d{2})[ -](\d{2})[ -](20\d\d)/.exec(n))) return d(m[1], m[2], m[3]);
+  if ((m = /[_ ](20\d\d)(\d{2})(\d{2})(?:\D|$)/.exec(n))) return d(m[3], m[2], m[1]);
+  if ((m = /du (\d{1,2}) (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (20\d\d)/i.exec(n))) return d(m[1], MOIS.indexOf(m[2].toLowerCase()) + 1, m[3]);
+  if ((m = /^(20\d\d)-(\d{2})(?:-(\d{2}))?/.exec(n))) return d(m[3] || 1, m[2], m[1]);
+  return null;
+}
+
+export function regleDe(texte) {
+  const t = sansAcc(texte).replace(/\s+/g, ' ');
+  return REGLES.regles.find((r) => r.si.every((x) => new RegExp(x, 'i').test(t)));
+}
+
+export function cible(regle, date) {
+  const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour) };
+  const rempl = (s) => Object.entries(v).reduce((a, [k, x]) => a.split(k).join(x), s);
+  return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: rempl(regle.nom) + '.pdf' };
+}
+
+// Tous les PDF d'une source (zips ouverts dans un dossier temporaire)
+function lister(dir, profondeur = 0, out = []) {
+  let ents = [];
+  try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of ents) {
+    const f = path.join(dir, e.name);
+    if (e.isDirectory()) { if (profondeur < 8 && !REGLES.ignorer.some((x) => f.includes(x))) lister(f, profondeur + 1, out); }
+    else if (/\.pdf$/i.test(e.name)) out.push({ f, source: f });
+    else if (/\.zip$/i.test(e.name)) {
+      const z = path.join(TMP, crypto.createHash('md5').update(f).digest('hex').slice(0, 10));
+      try { fs.mkdirSync(z, { recursive: true }); execFileSync('tar', ['-xf', f, '-C', z], { stdio: 'ignore', timeout: 60000 }); for (const x of lister(z, 99, [])) out.push({ f: x.f, source: f + ' ! ' + path.relative(z, x.f) }); } catch { /* zip illisible */ }
+    }
+  }
+  return out;
+}
+
+const hashesDossier = new Map(); // dossier cible → hashes déjà présents (doublon = même contenu)
+function dejaDans(dossier, h) {
+  if (!hashesDossier.has(dossier)) {
+    const s = new Set();
+    try { for (const n of fs.readdirSync(dossier)) { const f = path.join(dossier, n); if (fs.statSync(f).isFile() && /\.pdf$/i.test(n)) s.add(hash(f)); } } catch { /* dossier absent */ }
+    hashesDossier.set(dossier, s);
+  }
+  return hashesDossier.get(dossier).has(h);
+}
+
+// ---------- Inventaire : TOUS les fichiers (tous formats), PC + OneDrive, sans les ouvrir (pas de téléchargement) ----------
+// Une ligne par fichier : où il est, date, type et entité lus dans le nom (règle « AAAA-MM - Type - Entité »), rangé ou non.
+const ENTITES = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie', 'FCI', 'Chelsy Invest', 'Perso', 'Compta LMNP', 'Othenys', 'Les 3 M', 'Freeriders', 'Trident', 'Boost Invest'];
+export function lireNom(nom) {
+  const base = nom.replace(/\.[^.]+$/, '');
+  const m = /^(20\d\d|19\d\d)(?:-(\d{2}))?(?:-(\d{2}))? - (.+)$/.exec(base);
+  if (!m) return { range: false };
+  const parts = m[4].split(' - ');
+  const ent = ENTITES.find((e) => parts[parts.length - 1].toLowerCase() === e.toLowerCase()) || '';
+  return { range: true, periode: m[1] + (m[2] ? '-' + m[2] : ''), type: (ent ? parts.slice(0, -1) : parts).join(' - '), entite: ent };
+}
+function inventaire(extra) {
+  const lignes = [['zone', 'dossier', 'fichier', 'format', 'taille_ko', 'modifie', 'range_selon_la_regle', 'periode', 'type', 'entite', 'reconnu_par_le_robot']];
+  const zones = [['OneDrive', ONEDRIVE], ...REGLES.sources.map(remplace).filter((s) => !s.startsWith(ONEDRIVE)).map((s) => ['PC', s])];
+  const vus = new Set();
+  const marcher = (zone, racine, dir, prof) => {
+    let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (prof < 12 && !REGLES.ignorer.some((x) => f.includes(x.replace(/\\/g, path.sep)))) marcher(zone, racine, f, prof + 1); continue; }
+      if (vus.has(f) || /^(desktop\.ini|thumbs\.db|~\$.*)$/i.test(e.name)) continue;
+      vus.add(f);
+      let st; try { st = fs.statSync(f); } catch { continue; }
+      const n = lireNom(e.name);
+      lignes.push([zone, path.relative(racine, dir), e.name, path.extname(e.name).slice(1).toLowerCase(), Math.round(st.size / 1024), st.mtime.toISOString().slice(0, 10), n.range ? 'oui' : 'non', n.periode || '', n.type || '', n.entite || '', extra.get(f) || '']);
+    }
+  };
+  for (const [zone, racine] of zones) marcher(zone, racine, racine, 0);
+  const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
+  fs.writeFileSync(path.join(DOSSIER, 'Inventaire des documents.csv'), csv);
+  const nonRanges = lignes.slice(1).filter((l) => l[6] === 'non' && l[0] === 'PC').length;
+  return { fichiers: lignes.length - 1, pcNonRanges: nonRanges };
+}
+
+function main() {
+  TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ranger-'));
+  const lignes = [['action', 'regle', 'source', 'cible']];
+  const stats = { copies: 0, deja: 0, inconnus: 0, sansDate: 0 };
+  const reconnus = new Map(); // fichier source → règle (pour l'inventaire)
+  for (const src of REGLES.sources.map(remplace)) {
+    for (const { f, source } of lister(src)) {
+      let h; try { h = hash(f); } catch { continue; }
+      if (journal[h]) continue; // déjà traité une autre nuit
+      const texte = texteDe(f);
+      const r = regleDe(texte);
+      if (!r) { stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }
+      if (source === f) reconnus.set(f, r.id);
+      const date = dateDe(texte, path.basename(f));
+      if (!date) { stats.sansDate++; lignes.push(['sans date', r.id, source, '']); continue; }
+      const c = cible(r, date);
+      if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
+      let nom = c.nom; let k = 2;
+      while (fs.existsSync(path.join(c.dossier, nom))) nom = c.nom.replace(/\.pdf$/, ` (${k++}).pdf`);
+      lignes.push(['copie', r.id, source, path.join(c.dossier, nom)]);
+      stats.copies++;
+      if (GO) {
+        fs.mkdirSync(c.dossier, { recursive: true });
+        fs.copyFileSync(f, path.join(c.dossier, nom));
+        hashesDossier.get(c.dossier).add(h);
+        journal[h] = { source, cible: path.join(c.dossier, nom), le: new Date().toISOString().slice(0, 10) };
+      }
+    }
+  }
+  const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const rapport = path.join(DOSSIER, `Rapport${GO ? '' : ' (essai)'} - ${new Date().toISOString().slice(0, 10)}.csv`);
+  fs.writeFileSync(rapport, csv);
+  if (GO) fs.writeFileSync(JOURNAL_F, JSON.stringify(journal, null, 1));
+  fs.rmSync(TMP, { recursive: true, force: true });
+  Object.assign(stats, inventaire(reconnus));
+  console.log(JSON.stringify(stats), '\nRapport :', rapport);
+  for (const l of lignes.filter((x) => x[0] === 'copie')) console.log(l[1].padEnd(16), path.basename(l[3]), '  <=', l[2].slice(-70));
+}
+if (/ranger\.mjs$/.test(process.argv[1] || '')) main();

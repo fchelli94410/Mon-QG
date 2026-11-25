@@ -288,7 +288,9 @@ export function cases(doc, fichiers, an, auj) {
     return [{ periode: String(an), libelle: t.length ? `à jour au ${iso(t[0].d).slice(8, 10)}/${iso(t[0].d).slice(5, 7)}` : 'à jour', ...(recent ? { etat: 'ok', fichiers: [{ nom: t[0].nom, lien: t[0].lien }] } : { etat: 'manque', limite: auj }) }];
   }
   if (doc.freq === 'an+1') {
-    const t = bons.filter((f) => f.d.an === an + 1 && (f.d.mois || 1) <= 6);
+    // reçu au 1er semestre de l'année suivante, ou plus tard si le nom cite l'année (« 2026-11 - BRED - Attestation intérêts prêt 2025 »)
+    const citeAn = (f) => new RegExp(`(?<!\\d)${an}(?!\\d)`).test(f.nom.replace(/^\s*20\d\d[-_. ]\d\d(?:[-_. ]\d\d)?/, ''));
+    const t = bons.filter((f) => f.d.an === an + 1 && ((f.d.mois || 1) <= 6 || citeAn(f)));
     return [{ periode: String(an), libelle: `reçu en ${an + 1}`, ...etat(t, finMois(an + 1, doc.limite || 3)) }];
   }
   return [];
