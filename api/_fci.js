@@ -21,7 +21,7 @@ export const ANNEE_2025 = {
     { libelle: 'Créance douteuse (client qui n’a pas payé, montant hors TVA)', montant: 19575 },
     { libelle: 'Titres Altedis (société liquidée)', montant: 8100 },
     { libelle: 'Intérêts, frais sur participations, amortissements, pénalités', montant: 886 },
-    { libelle: 'Charges exceptionnelles (détail dans le grand livre)', montant: 1800 }
+    { libelle: 'Abandons de comptes courants (Dormez Bien 1 100, 5 Fantastiques 700)', montant: 1800 }
   ],
   produits: [
     { libelle: 'Missions facturées (Altedis 19 500, Sylolab 10 000, Panda 7 000, Up My Factory 3 245, Datalab 2 310)', montant: 42055 },
@@ -34,9 +34,9 @@ export const ANNEE_2025 = {
   fiscal: { reintegre: 9782, deduit: 185, resultat: -31825, impot: 0, deficitsAvant: 231038 },
   points: [
     { titre: 'Bilan 2025 cohérent', detail: 'Perte de 41 422 € : pas d’impôt sur les sociétés. Les pertes à reporter montent à 262 863 € : FCI ne paiera pas d’impôt avant longtemps.', ok: true },
-    { titre: 'Créance douteuse de 23 490 €', detail: 'Un client (Altedis ou Stimlog) n’a pas payé. La TVA de 3 915 € est toujours en attente dans les comptes : elle n’a jamais été versée à l’État. Rien n’est perdu.', ok: true },
+    { titre: 'Créance douteuse de 23 490 €', detail: 'Altedis n’a pas payé. FCI n’est pas sur la liste des créanciers (délai passé le 05/09/2025). La TVA de 3 915 € n’a jamais été versée à l’État : rien à récupérer, rien de perdu.', ok: true },
     { titre: 'Titres Altedis (8 100 €)', detail: 'Déjà comptés à zéro. À retirer du bilan à la fin de la liquidation, sans effet sur l’impôt.', ok: true },
-    { titre: 'Charges exceptionnelles de 1 800 €', detail: 'Le détail n’est que dans le grand livre 2025.', action: 'Grand livre demandé à Fideliance (appel du 25/11).' },
+    { titre: 'Charges exceptionnelles de 1 800 €', detail: 'Grand livre 2025 reçu le 25/11 (compte 678800) : abandons des comptes courants Dormez Bien (1 100 €) et 5 Fantastiques (700 €). Un abandon de prêt à une autre société n’est en principe pas déductible : à remettre dans le résultat fiscal. Aucun impôt en jeu (262 863 € de pertes à reporter).', action: 'Demander à Fideliance s’ils ont été remis dans le résultat fiscal (visio du 25/11).' },
     { titre: 'Loyer, salaire et cotisations du gérant', detail: 'Identiques aux chiffres de la base commune (LMNP et impôts perso).', ok: true }
   ],
   bilan: { dat: 100000, caCourant: 1105, caExcedent: 21197, titres: 12744, ccOthenys: 88843, ccFreeriders: 45657, ccBoost: 27416, ccDbcn: 21330, cc5F: 12570,
