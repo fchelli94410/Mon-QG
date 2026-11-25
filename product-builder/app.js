@@ -1,6 +1,7 @@
 import { ETAPES, COCHE_COMMUNE, etape, etapeSuivante } from './etapes.js';
 import * as db from './stockage.js';
 import { brouillon, reponseDe, aCompleter } from './livrables.js';
+import { rendu } from './rendu.js';
 
 const $app = document.getElementById('app');
 
@@ -156,13 +157,18 @@ function blocLivrable(m, e, validee) {
   return `
     ${listeReponses(m, e, null)}
     <section class="carte">
-      <h2>Livrable</h2>
+      <h2>Document à rendre</h2>
       <p class="sous">${e.livrables.map(esc).join(' · ')}</p>
       ${se.livrable
-        ? `<textarea id="liv" rows="14" ${validee ? 'readonly' : ''}>${esc(se.livrable)}</textarea>
-           ${manques ? `<p class="bandeau info">${manques} × [À COMPLÉTER]</p>` : ''}
-           ${validee ? '' : '<div class="rang"><button class="btn" id="regen">Refaire le brouillon</button><button class="btn principal" id="save">Enregistrer</button></div>'}`
-        : '<button class="btn principal plein" id="produire">Produire le livrable</button>'}
+        ? `${manques ? `<p class="bandeau info">${manques === 1 ? 'Il reste 1 partie' : `Il reste ${manques} parties`} à compléter (en jaune).</p>` : ''}
+           <div class="doc" id="vue">${rendu(se.livrable)}</div>
+           ${validee ? '' : `
+           <textarea id="liv" rows="16" class="cache" aria-label="Texte du document">${esc(se.livrable)}</textarea>
+           <p class="aide cache" id="aide-liv">Remplace « [À COMPLÉTER] » par l’information. Un # marque un titre, un - une ligne de liste.</p>
+           <div class="rang" id="actions-vue"><button class="btn" id="regen">Refaire le brouillon</button><button class="btn principal" id="modifier">Modifier le texte</button></div>
+           <div class="rang cache" id="actions-edition"><button class="btn" id="annuler-liv">Annuler</button><button class="btn principal" id="save">Enregistrer</button></div>`}`
+        : `<p class="aide">Le brouillon reprend les réponses du client. Ce qui manque est marqué « à compléter ».</p>
+           <button class="btn principal plein" id="produire">Préparer le brouillon</button>`}
     </section>
     <section class="carte">
       <h2>Points à cocher</h2>
@@ -172,7 +178,7 @@ function blocLivrable(m, e, validee) {
       ${validee
         ? '<button class="btn plein" id="rouvrir">Rouvrir l’étape</button>'
         : `<button class="btn principal plein" id="valider" ${toutCoche && se.livrable ? '' : 'disabled'}>Valider l’étape</button>
-           <p class="aide" ${toutCoche && se.livrable ? 'hidden' : ''}>Produis le livrable et coche tous les points pour valider.</p>`}
+           <p class="aide" ${toutCoche && se.livrable ? 'hidden' : ''}>Pour valider : prépare le document, puis coche tous les points.</p>`}
     </section>`;
 }
 
@@ -198,7 +204,15 @@ function brancherEtape(m, e, q, validee) {
   const produire = async () => { await db.enregistrerLivrable(id, code, brouillon(m, code)); recharger(); };
   const on = (sel, fn) => { const el = document.getElementById(sel); if (el) el.onclick = fn; };
   on('produire', produire);
-  on('regen', () => { if (confirm('Remplacer le livrable par un nouveau brouillon ?')) produire(); });
+  on('regen', () => { if (confirm('Refaire le brouillon ? Ce que tu as écrit dans le document sera remplacé.')) produire(); });
+  const edition = (oui) => {
+    for (const [sel, montrer] of [['vue', !oui], ['actions-vue', !oui], ['liv', oui], ['aide-liv', oui], ['actions-edition', oui]]) {
+      document.getElementById(sel)?.classList.toggle('cache', !montrer);
+    }
+    if (oui) document.getElementById('liv').focus();
+  };
+  on('modifier', () => edition(true));
+  on('annuler-liv', () => { document.getElementById('liv').value = m.etapes[code].livrable; edition(false); });
   on('save', async () => { await db.enregistrerLivrable(id, code, document.getElementById('liv').value); recharger(); });
   on('valider', async () => {
     if (!confirm(`Valider l’étape ${code} ? Elle sera close.`)) return;

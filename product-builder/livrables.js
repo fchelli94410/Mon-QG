@@ -15,26 +15,20 @@ function statut(mission, code) {
 }
 
 function brouillonA(mission) {
-  const lignes = ['| Étape | Livrable | Statut |', '|---|---|---|'];
+  const lignes = ['| Étape | Document | Avancement |', '|---|---|---|'];
   for (const e of ETAPES) {
     for (const l of e.livrables) lignes.push(`| ${e.code}. ${e.titre} | ${l} | ${statut(mission, e.code)} |`);
   }
-  const noeuds = ETAPES.map((e) => `  ${e.code}["${e.code}. ${e.titre}"]`).join('\n');
-  const liens = ETAPES.slice(0, -1).map((e, i) => `  ${e.code} --> ${ETAPES[i + 1].code}`).join('\n');
   return [
     `# A. S'orienter — ${mission.client} / ${mission.projet}`,
     '',
-    '## Carte des livrables',
+    '## Tableau des documents à produire',
     '',
     ...lignes,
     '',
-    '## Schéma global',
+    '## Schéma des étapes',
     '',
-    '```mermaid',
-    'flowchart LR',
-    noeuds,
-    liens,
-    '```',
+    ETAPES.map((e) => `${e.code}. ${e.titre}`).join(' → '),
   ].join('\n');
 }
 
@@ -49,7 +43,7 @@ export function reponseDe(mission, questionId) {
 export function brouillon(mission, code) {
   if (code === 'A') return brouillonA(mission);
   const e = etape(code);
-  const out = [`# ${e.code}. ${e.titre} — ${mission.client} / ${mission.projet}`, '', '_Brouillon : rédaction par Claude à brancher. Rien n’est inventé._', ''];
+  const out = [`# ${e.code}. ${e.titre} — ${mission.client} / ${mission.projet}`, '', '_Brouillon automatique : il reprend seulement les réponses du client. Rien n’est inventé ; les parties « à compléter » sont à remplir._', ''];
   for (const [titre, sous] of Object.entries(e.sections)) {
     out.push(`## ${titre}`, '');
     if (sous.length) for (const s of sous) out.push(`- **${s}** : ${AC}`);

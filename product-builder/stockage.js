@@ -106,7 +106,7 @@ export async function enregistrerReponse(id, code, questionId, texte, { inconnue
 
 export async function enregistrerLivrable(id, code, texte) {
   verifier(await sb.from('etapes_mission').update({ livrable: texte }).eq('mission_id', id).eq('code', code));
-  await journaliser(id, `Livrable de l'étape ${code} produit ou modifié`);
+  await journaliser(id, `Document de l'étape ${code} préparé ou modifié`);
   return lireMission(id);
 }
 
