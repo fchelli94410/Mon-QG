@@ -65,12 +65,13 @@ export const SOCIETES = {
         dossiers: [(an) => `${FCI}/214 - Factures fournisseurs et frais/FRAIS ${an}`],
         docs: [
           { id: 'note', nom: 'Factures et justificatifs du mois', freq: 'mois', mois: TOUS, jour: 28, mots: /./, collecte: 'toi', ou: 'factures, tickets et notes de frais du mois' },
-          { id: 'free', nom: 'Box internet Free (payée par FCI depuis août 2025)', freq: 'mois', mois: TOUS, jour: 5, mots: /\bfree\b(?![ -]?mobile)/i, collecte: 'toi', ou: 'Free (espace abonné)' },
-          { id: 'navigo', nom: 'Navigo', freq: 'mois', mois: TOUS, jour: 10, mots: /navigo|iledefrance|ratp/i, collecte: 'mail', ou: 'Île-de-France Mobilités' },
+          // 25/11 : en 2025, ces factures sont dans les justificatifs du mois (notes de frais scannées), exercice clos et vérifié avec Fideliance
+          { id: 'free', nom: 'Box internet Free (payée par FCI depuis août 2025)', freq: 'mois', mois: TOUS, jour: 5, mots: /\bfree\b(?![ -]?mobile)/i, collecte: 'toi', ou: 'Free (espace abonné)', parAn: { 2025: { absent: true } } },
+          { id: 'navigo', nom: 'Navigo', freq: 'mois', mois: TOUS, jour: 10, mots: /navigo|iledefrance|ratp/i, collecte: 'mail', ou: 'Île-de-France Mobilités', parAn: { 2025: { absent: true } } },
           // 20/11 (Franck) : abonnements dont la facture arrive par mail ; liste complétée au fil des mails reçus
-          { id: 'claude', nom: 'Abonnement Claude (Anthropic)', freq: 'mois', mois: TOUS, jour: 14, mots: /anthropic|claude\.ai|abonnement claude|(?<![\w-])claude (?:pro|max|team)\b|re[çc]u claude\b|(?:^|\s)-\s*claude\s*-/i, collecte: 'mail', ou: 'reçu Anthropic par mail' },
-          { id: 'openai', nom: 'Abonnement ChatGPT (OpenAI)', freq: 'mois', mois: TOUS, jour: 28, mots: /openai|chatgpt/i, collecte: 'mail', ou: 'reçu OpenAI ou PayPal par mail' },
-          { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'mois', mois: TOUS, jour: 5, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail' },
+          { id: 'claude', nom: 'Abonnement Claude (Anthropic)', freq: 'mois', mois: TOUS, jour: 14, mots: /anthropic|claude\.ai|abonnement claude|(?<![\w-])claude (?:pro|max|team)\b|re[çc]u claude\b|(?:^|\s)-\s*claude\s*-/i, collecte: 'mail', ou: 'reçu Anthropic par mail', parAn: { 2025: { absent: true } } },
+          { id: 'openai', nom: 'Abonnement ChatGPT (OpenAI)', freq: 'mois', mois: TOUS, jour: 28, mots: /openai|chatgpt/i, collecte: 'mail', ou: 'reçu OpenAI ou PayPal par mail', parAn: { 2025: { absent: true } } },
+          { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'mois', mois: TOUS, jour: 5, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail', parAn: { 2025: { absent: true } } },
           { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 3, mots: /^(?!.*(?:\bstore\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\bm365\b|microsoft\b.*\bfci\b)/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
           { id: 'hostinger', nom: 'Hébergement Hostinger (site et mail FCI)', freq: 'an', limite: 5, mots: /hostinger/i, collecte: 'mail', ou: 'facture Hostinger ou PayPal par mail' },
           { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
@@ -273,7 +274,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}) {
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj);
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', cases: cs };
-    });
+    }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     // « À classer » : seulement là où chaque fichier doit être un document précis (pas le dossier des factures du mois)
