@@ -28,7 +28,9 @@ function brouillonA(mission) {
     '',
     '## Schéma des étapes',
     '',
-    ETAPES.map((e) => `${e.code}. ${e.titre}`).join(' → '),
+    ETAPES.filter((e) => !e.facultative).map((e) => `${e.code}. ${e.titre}`).join(' → '),
+    '',
+    ...ETAPES.filter((e) => e.facultative).map((e) => `En plus, si besoin : ${e.code}. ${e.titre}`),
   ].join('\n');
 }
 

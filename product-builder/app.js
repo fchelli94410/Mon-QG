@@ -1,4 +1,4 @@
-import { ETAPES, COCHE_COMMUNE, etape, etapeSuivante } from './etapes.js';
+import { ETAPES, COCHE_COMMUNE, etape } from './etapes.js';
 import * as db from './stockage.js';
 import { brouillon, reponseDe, aCompleter } from './livrables.js';
 import { rendu } from './rendu.js';
@@ -14,9 +14,12 @@ function nbRepondues(m, e) {
   return e.questions.filter((q) => m.etapes[e.code].reponses[q.id]).length;
 }
 
+// La mission est terminée quand les étapes obligatoires (A à F) sont validées.
+const terminee = (m) => ETAPES.filter((e) => !e.facultative).every((e) => m.etapes[e.code].valideeLe);
+
 function resumeEtape(m) {
-  if (m.etapeCourante === 'FIN') return 'Mission terminée';
-  const e = etape(m.etapeCourante);
+  if (terminee(m)) return 'Mission terminée';
+  const e = etape(m.etapeCourante) || ETAPES.find((x) => !x.facultative && !m.etapes[x.code].valideeLe);
   const n = e.questions.length;
   const suite = n ? ` · ${nbRepondues(m, e)}/${n} questions` : '';
   return `${e.code}. ${e.titre}${suite}`;
@@ -24,8 +27,17 @@ function resumeEtape(m) {
 
 function etatEtape(m, code) {
   if (m.etapes[code].valideeLe) return 'valide';
+  if (etape(code).facultative) return 'option';
   if (m.etapeCourante === code) return 'cours';
   return 'avenir';
+}
+
+const LIBELLES = { valide: 'Validée', cours: 'En cours', avenir: 'À venir', option: 'Facultative' };
+
+function ligneEtape(m, e) {
+  const etat = etatEtape(m, e.code);
+  const corps = `<span class="code">${e.code}</span><span class="nom">${esc(e.titre)}</span><span class="etat ${etat}">${LIBELLES[etat]}</span>`;
+  return `<li>${etat === 'avenir' ? `<span class="carte ligne grise">${corps}</span>` : `<a class="carte ligne lien" href="#/m/${m.id}/e/${e.code}">${corps}</a>`}</li>`;
 }
 
 // ---------- Accueil ----------
@@ -46,8 +58,8 @@ async function ecranAccueil() {
           <li><a class="carte lien" href="#/m/${m.id}">
             <span class="titre">${esc(m.client)}</span>
             <span class="sous">${esc(m.projet)}</span>
-            <span class="pastille ${m.etapeCourante === 'FIN' ? 'ok' : ''}">${esc(resumeEtape(m))}</span>
-            <span class="points">${ETAPES.map((e) => `<i class="${etatEtape(m, e.code)}" title="${e.code}"></i>`).join('')}</span>
+            <span class="pastille ${terminee(m) ? 'ok' : ''}">${esc(resumeEtape(m))}</span>
+            <span class="points">${ETAPES.filter((e) => !e.facultative).map((e) =>`<i class="${etatEtape(m, e.code)}" title="${e.code}"></i>`).join('')}</span>
           </a></li>`).join('')}
       </ul>
     </main>`;
@@ -69,18 +81,14 @@ async function ecranMission(id) {
   $app.innerHTML = `
     <header class="barre"><a href="#/" class="retour" aria-label="Retour">‹</a><h1>${esc(m.client)}</h1></header>
     <main class="contenu">
-      <p class="sous">${esc(m.projet)} · ${esc(m.espace)}</p>
-      ${m.etapeCourante !== 'FIN'
+      <p class="sous">${esc(m.projet)}</p>
+      ${!terminee(m)
         ? `<a class="btn principal plein" href="#/m/${m.id}/e/${m.etapeCourante}">Continuer : ${esc(resumeEtape(m))}</a>`
-        : '<p class="pastille ok">Toutes les étapes sont validées</p>'}
-      <ol class="etapes">
-        ${ETAPES.map((e) => {
-          const etat = etatEtape(m, e.code);
-          const libelle = etat === 'valide' ? 'Validée' : etat === 'cours' ? 'En cours' : 'À venir';
-          const corps = `<span class="code">${e.code}</span><span class="nom">${esc(e.titre)}</span><span class="etat ${etat}">${libelle}</span>`;
-          return `<li>${etat === 'avenir' ? `<span class="carte ligne grise">${corps}</span>` : `<a class="carte ligne lien" href="#/m/${m.id}/e/${e.code}">${corps}</a>`}</li>`;
-        }).join('')}
-      </ol>
+        : '<p class="bandeau ok">Mission terminée : les étapes A à F sont validées.</p>'}
+      <p class="aide gauche">Chaque étape suit le même chemin : poser les questions au client, préparer le document, cocher les points à vérifier, puis valider.</p>
+      <ol class="etapes">${ETAPES.filter((e) => !e.facultative).map((e) => ligneEtape(m, e)).join('')}</ol>
+      <h2 class="intertitre">En plus, si besoin</h2>
+      <ol class="etapes">${ETAPES.filter((e) => e.facultative).map((e) => ligneEtape(m, e)).join('')}</ol>
       <details class="journal">
         <summary>Journal (${m.journal.length})</summary>
         <ul>${m.journal.map((j) => `<li><time>${date(j.quand)}</time> ${esc(j.quoi)}</li>`).join('')}</ul>
@@ -108,6 +116,7 @@ async function ecranEtape(id, code, questionDemandee) {
     <header class="barre"><a href="#/m/${id}" class="retour" aria-label="Retour">‹</a><h1>${e.code}. ${esc(e.titre)}</h1></header>
     <main class="contenu">
       <p class="sous">${esc(m.client)} · ${esc(m.projet)}</p>
+      <p class="but">${esc(e.but)}</p>
       ${validee ? `<p class="bandeau ok">Validée le ${date(se.valideeLe)}</p>` : ''}
       ${corps}
     </main>`;
@@ -215,14 +224,20 @@ function brancherEtape(m, e, q, validee) {
   on('annuler-liv', () => { document.getElementById('liv').value = m.etapes[code].livrable; edition(false); });
   on('save', async () => { await db.enregistrerLivrable(id, code, document.getElementById('liv').value); recharger(); });
   on('valider', async () => {
-    if (!confirm(`Valider l’étape ${code} ? Elle sera close.`)) return;
-    const s = etapeSuivante(code);
+    if (!confirm(`Valider l’étape ${code} ? Elle sera close (tu pourras la rouvrir).`)) return;
+    if (e.facultative) {
+      await db.validerEtape(id, code, m.etapeCourante);
+      return aller(`#/m/${id}`);
+    }
+    // Étape suivante : la prochaine étape obligatoire pas encore validée.
+    const s = ETAPES.find((x) => !x.facultative && x.code !== code && !m.etapes[x.code].valideeLe);
     await db.validerEtape(id, code, s && s.code);
     aller(s ? `#/m/${id}/e/${s.code}` : `#/m/${id}`);
   });
   on('rouvrir', async () => {
-    if (!confirm(`Rouvrir l’étape ${code} ? Elle redevient l’étape en cours.`)) return;
-    await db.rouvrirEtape(id, code); recharger();
+    const texte = e.facultative ? `Rouvrir l’étape ${code} pour la modifier ?` : `Rouvrir l’étape ${code} ? Elle redevient l’étape en cours.`;
+    if (!confirm(texte)) return;
+    await db.rouvrirEtape(id, code, e.facultative ? m.etapeCourante : code); recharger();
   });
   document.querySelectorAll('.coches input').forEach((cb) => {
     cb.onchange = async () => {

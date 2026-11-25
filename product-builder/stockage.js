@@ -124,8 +124,8 @@ export async function validerEtape(id, code, suivante) {
   return lireMission(id);
 }
 
-export async function rouvrirEtape(id, code) {
+export async function rouvrirEtape(id, code, courante = code) {
   verifier(await sb.from('etapes_mission').update({ validee_le: null }).eq('mission_id', id).eq('code', code));
-  await journaliser(id, `Étape ${code} rouverte`, { etape_courante: code });
+  await journaliser(id, `Étape ${code} rouverte`, { etape_courante: courante });
   return lireMission(id);
 }

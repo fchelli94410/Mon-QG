@@ -5,6 +5,7 @@ export const ETAPES = [
   {
     code: 'A',
     titre: 'S’orienter',
+    but: 'Avoir sous les yeux tous les documents de la mission et l’ordre des étapes. Pas de question au client ici : prépare le brouillon, relis-le, coche les points, valide.',
     livrables: ['Tableau des documents à produire (étape, document, avancement)', 'Schéma des étapes'],
     questions: [],
     coches: [
@@ -15,6 +16,7 @@ export const ETAPES = [
   {
     code: 'B',
     titre: 'Cadrer le besoin',
+    but: 'Comprendre le problème du client et fixer ce que l’outil fera, et ce qu’il ne fera pas. Pose les questions au client et note ses réponses avec ses mots.',
     livrables: ['Analyse du besoin', 'Note de cadrage'],
     questions: [
       { id: 'B1', texte: 'Qu’est-ce qui vous fait perdre le plus de temps ou d’énergie aujourd’hui ?' },
@@ -44,6 +46,7 @@ export const ETAPES = [
   {
     code: 'C',
     titre: 'Concevoir la solution',
+    but: 'Imaginer la solution : qui l’utilise, sa journée avec l’outil, les informations gérées, l’outil choisi et le calendrier.',
     livrables: ['Profils des utilisateurs', 'Parcours', 'Liste des fonctions par priorité', 'Plan des données', 'Comparaison des outils', 'Vision et calendrier'],
     questions: [
       { id: 'C1', texte: 'Qui utilisera l’outil, et comment travaille chacun ?', reprend: ['B5'] },
@@ -71,6 +74,7 @@ export const ETAPES = [
   {
     code: 'D',
     titre: 'Dossier technique',
+    but: 'Décrire comment l’outil est fait, à quoi il se relie, comment le tester, le mettre en ligne et le protéger.',
     livrables: ['Composition de l’outil', 'Liens avec les autres outils', 'Plan de tests', 'Mise en ligne', 'Sécurité'],
     questions: [
       { id: 'D1', texte: 'Quels outils doivent être connectés (mail, agenda, stockage, compta) ?' },
@@ -95,6 +99,7 @@ export const ETAPES = [
   {
     code: 'E',
     titre: 'Préparer la livraison',
+    but: 'Préparer la démonstration au client et le mode d’emploi des tâches les plus courantes.',
     livrables: ['Déroulé de la démonstration', 'Mode d’emploi'],
     questions: [
       { id: 'E1', texte: 'À qui présente-t-on la démo, et qu’attend-on à la fin ?' },
@@ -112,6 +117,7 @@ export const ETAPES = [
   {
     code: 'F',
     titre: 'Suivre la prise en main',
+    but: 'Organiser le suivi après la livraison : qui décide des changements, quand on fait le point, quels chiffres montrent que l’outil est utilisé.',
     livrables: ['Plan de suivi', 'Accompagnement du changement', 'Chiffres à suivre'],
     questions: [
       { id: 'F1', texte: 'Qui décide des évolutions, et à quel rythme fait-on le point ?' },
@@ -134,6 +140,8 @@ export const ETAPES = [
   {
     code: 'I',
     titre: 'Interfaces',
+    facultative: true,
+    but: 'Étape en plus, à faire seulement si la mission comprend les écrans : liste des écrans, couleurs, maquette et lisibilité pour tous.',
     livrables: ['Inventaire des écrans', 'Charte', 'Composants', 'Maquette', 'Accessibilité'],
     questions: [
       { id: 'I1', texte: 'Avez-vous une charte (couleurs, polices) à garder ?' },
@@ -173,6 +181,7 @@ export const COCHE_COMMUNE = 'Rien d’inventé : chaque info manquante est en [
 
 export const etape = (code) => ETAPES.find((e) => e.code === code);
 export const etapeSuivante = (code) => {
+  // L'étape facultative (Interfaces) n'est jamais « la suivante » : la mission se termine après F.
   const i = ETAPES.findIndex((e) => e.code === code);
-  return ETAPES[i + 1] || null;
+  return ETAPES.slice(i + 1).find((e) => !e.facultative) || null;
 };
