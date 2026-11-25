@@ -148,3 +148,9 @@ export async function enregistrerReponses(id, code, valeurs) {
   await journaliser(id, `Fiche du niveau ${code} enregistrée`);
   return lireMission(id);
 }
+export async function creerCompte(email, motDePasse) {
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password: motDePasse });
+  if (error) throw new Error(error.message);
+  // Adresse déjà utilisée : la base répond sans erreur mais sans session.
+  if (!data.session) throw new Error('already registered');
+}
