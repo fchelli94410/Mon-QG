@@ -82,7 +82,7 @@ export const SOCIETES = {
         dossiers: [`${FCI}/217 - Bilans et impôts`], // 20/11 (audit) : 211 Juridique appartient au groupe Juridique
         docs: [
           { id: 'bilan', nom: 'Bilan et liasse de l’exercice précédent', freq: 'an-1', limite: 5, mots: BILAN, collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
-          { id: 'fec', nom: 'Fichier des écritures comptables (FEC)', freq: 'an-1', limite: 6, mots: /\bfec\b|[ée]critures comptables/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
+          { id: 'fec', nom: 'Fichier des écritures comptables (FEC) ou grand livre', freq: 'an-1', limite: 6, mots: /\bfec\b|[ée]critures comptables|grand livre|gd livre/i, collecte: 'comptable', ou: 'Fideliance (le grand livre vaut le FEC)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
           // 20/11 (contre-audit) : décisions d'approbation et dépôt au greffe souvent rangés dans 211 Juridique : lus là aussi,
           // par le document seulement (doc.dossiers), pour ne pas mettre les Kbis et statuts « à classer » dans ce groupe
           { id: 'appro', nom: 'Décisions de l’associé unique (approbation des comptes)', freq: 'an', limite: 6, mots: new RegExp(APPRO.source + '|affectation (du )?r[ée]sultat', 'i'), dossiers: [`${FCI}/211 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
