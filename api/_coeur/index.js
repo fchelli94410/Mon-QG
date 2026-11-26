@@ -166,6 +166,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   // Effacer : sort de toutes les listes et de tous les compteurs, sans être comptée faite.
   const supprimerTache = (id) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee');
   const rouvrirTache = (id) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte');
+  // Réordonner à la main (T11) : la carte prend la place entre ses deux voisines.
+  const ordonnerTache = (id, ordre) => changerTache(id, () => ({ ordre: Number(ordre) }), 'ordonnee');
   // Déplacer : une date, ou null pour « Un jour ».
   const deplacerTache = (id, date) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee');
 
@@ -316,7 +318,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   return {
     base, poserQuestion, repondre,
-    creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache,
+    creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
     creerDossier, cloreDossier
   };

@@ -46,7 +46,7 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
 
   Critère : jamais deux tâches ouvertes du même groupe.
 - **T10. Titre.** Un verbe et l'objet, 60 caractères au plus, en mots simples. La carte affiche aussi une phrase de détail : qui, quoi, pourquoi.
-- **T11. Ordre dans la journée.** D'abord les choses en retard (les plus anciennes en premier), puis celles du jour. **[À VALIDER : Franck veut-il pouvoir réordonner à la main ?]**
+- **T11. Ordre dans la journée.** Par défaut, les tâches en retard d'abord (les plus anciennes en premier), puis celles du jour. Franck peut réordonner les cartes à la main, en restant appuyé puis en glissant la carte. Cet ordre est gardé. Une nouvelle tâche arrive en bas. *(Validé le 26/11.)*
 
 ### 1.2 Rendez-vous (agenda)
 - **A1. Un seul agenda : Outlook**, synchronisé avec l'iPhone. Mon QG n'a pas d'agenda à lui.

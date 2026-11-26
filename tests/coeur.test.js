@@ -270,3 +270,14 @@ test('Cette semaine : 7 jours, le 1er jour inclut le retard', () => {
   assert.equal(s[0].taches.length, 1);
   assert.equal(s[3].taches.length, 1);
 });
+
+test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11)', async () => {
+  const c = neuf();
+  const a = await c.creerTache({ titre: 'Appeler la banque BRED' });
+  const b = await c.creerTache({ titre: 'Envoyer les photos Airbnb' });
+  await c.creerTache({ titre: 'Lire le contrat Pennylane' });
+  await c.ordonnerTache(b.tache.id, 1);
+  await c.ordonnerTache(a.tache.id, 2);
+  const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
+  assert.deepEqual(j.lignes.map((l) => l.titre), ['Envoyer les photos Airbnb', 'Appeler la banque BRED', 'Lire le contrat Pennylane']);
+});

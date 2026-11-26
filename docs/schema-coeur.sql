@@ -15,6 +15,7 @@ create table if not exists qg_taches (
   mail_lien text,
   groupe text,                       -- ex. 'retours-amazon' : une seule tâche ouverte par groupe
   nb_groupe int,
+  ordre double precision,            -- ordre choisi à la main par Franck (null = ordre automatique)
   dossier_id uuid,
   notion_id text,
   version int not null default 1,

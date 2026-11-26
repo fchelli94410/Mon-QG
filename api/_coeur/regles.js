@@ -22,13 +22,20 @@ export function maJournee({ taches = [], relances = [], evenements = [] }, aujou
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', id: t.id, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
+    lignes.push({ genre: 'tache', id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
   }
   for (const r of relances) {
     if (r.statut !== 'ouverte' || !r.prochaine || r.prochaine > aujourdhui) continue;
     lignes.push({ genre: r.genre === 'echeance' ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail: r.objet || '', retard: ecartJours(r.prochaine, aujourdhui), mail: r.mail_lien || null });
   }
-  lignes.sort((a, b) => b.retard - a.retard || a.titre.localeCompare(b.titre, 'fr'));
+  // ordre choisi à la main d'abord (T11), sinon : en retard d'abord, puis par titre ; une carte sans ordre manuel
+  // se place après celles que Franck a rangées
+  lignes.sort((a, b) => {
+    const ma = a.ordre != null, mb = b.ordre != null;
+    if (ma && mb) return a.ordre - b.ordre;
+    if (ma !== mb) return ma ? -1 : 1;
+    return b.retard - a.retard || a.titre.localeCompare(b.titre, 'fr');
+  });
   const rdv = evenements
     .filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === aujourdhui)
     .sort((a, b) => a.debut.localeCompare(b.debut));
