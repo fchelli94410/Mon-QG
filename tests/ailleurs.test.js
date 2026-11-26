@@ -18,6 +18,10 @@ test('autre mois, autre bien ou case déjà verte → rien', () => {
   assert.equal(trouverAilleurs(doc('lehavre', 'crg'), c, [f('2025-03 - Relevé de gérance - Arles.pdf', 'x')], /havre/), null);
   assert.equal(trouverAilleurs(doc('lehavre', 'crg'), { ...c, etat: 'ok' }, [f('2025-03 - Poulet - Relevé de gérance - Le Havre.pdf', 'x')], /havre/), null);
 });
+test('« était dans Arles » au milieu du nom d’un document de Saint-Maurice → pas pris pour Arles', () => {
+  const c = { periode: 'unique', libelle: 'une fois', etat: 'manque' };
+  assert.equal(trouverAilleurs(doc('arles', 'diag'), c, [f('2025-02-26 - BS Diag Immo - Dossier de diagnostics (était dans Arles) - Saint-Maurice.pdf', '01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale/1 - Achat')], /arles|borie/), null);
+});
 test('document de l’exercice reçu l’année suivante qui cite l’exercice → trouvé', () => {
   const c = { periode: '2025', libelle: 'exercice 2025', etat: 'manque' };
   const liasse = BIENS.find((b) => b.id === 'fiscal').docs.find((d) => d.id === 'liasse');

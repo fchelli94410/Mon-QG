@@ -315,7 +315,9 @@ export function trouverAilleurs(doc, c, fichiers, entite) {
   const y = Number(String(c.periode || '').slice(0, 4));
   return fichiers.find((f) => {
     if (EXCLU.test(f.nom) || !doc.mots.test(f.nom)) return false;
-    if (entite && !entite.test(sansAccents(`${f.dossier}/${f.nom}`))) return false;
+    // le bien ou la société : celui du dossier ou de la fin du nom (« … - Arles.pdf »), pas un mot au milieu (« était dans Arles »)
+    const fin = String(f.nom).replace(/\.[a-z0-9]+$/i, '').split(' - ').pop();
+    if (entite && !entite.test(sansAccents(`${f.dossier}/${fin}`))) return false;
     if (c.periode === 'unique') return true;
     const d = dateDuNom(f.nom);
     if (!d) return false;
