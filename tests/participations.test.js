@@ -1,0 +1,34 @@
+// 26/11 (Franck) : sociétés où il a des intérêts, suivies en contrôle seulement (bilan, PV d'AG, compte courant)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SOCIETES, etatDepuisFichiers } from '../api/_gestion.js';
+
+const S = SOCIETES.participations;
+const AUJ = '2026-11-26';
+const DOS = '01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)/Administratif';
+const f = (nom, dossier = DOS) => ({ id: nom, nom, dossier, lien: 'x' });
+
+test('les 7 sociétés, 3 documents chacune, sans liste « à classer »', () => {
+  assert.equal(S.groupes.length, 7);
+  for (const g of S.groupes) { assert.deepEqual(g.docs.map((d) => d.id), ['bilan', 'appro', 'cc']); assert.ok(g.sansClasser); }
+});
+
+test('bilan Othenys 2025 rangé → vert ; PV et compte courant absents → rouges (exercice 2025, après juillet 2026)', () => {
+  const e = etatDepuisFichiers(S, new Map([[DOS, { fichiers: [f('2026-06 - Othenys - Bilan 2025.pdf')] }]]), 2025, AUJ, {});
+  const oth = e.groupes.find((g) => g.id === 'othenys');
+  const etat = (id) => oth.docs.find((d) => d.id === id).cases[0].etat;
+  assert.equal(etat('bilan'), 'ok');
+  assert.equal(etat('appro'), 'manque');
+  assert.equal(etat('cc'), 'manque');
+});
+
+test('le bilan d’une autre société ne compte pas pour Othenys', () => {
+  const e = etatDepuisFichiers(S, new Map([[DOS, { fichiers: [f('2026-06 - Freeriders - Bilan 2025.pdf')] }]]), 2025, AUJ, {});
+  assert.equal(e.groupes.find((g) => g.id === 'othenys').docs.find((d) => d.id === 'bilan').cases[0].etat, 'manque');
+});
+
+test('bilan des 3M rangé chez Chelsy Invest : trouvé ailleurs dans OneDrive', () => {
+  const partout = [f('2026-07 - Bilan 2025 - Les 3M.pdf', '02 - Activités Professionnelles/22.Chelsy Invest/223 - Participations')];
+  const e = etatDepuisFichiers(S, new Map(), 2025, AUJ, {}, partout);
+  assert.equal(e.groupes.find((g) => g.id === 'les3m').docs.find((d) => d.id === 'bilan').cases[0].etat, 'ok');
+});

@@ -41,12 +41,41 @@ const AVIS_IR = /^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)/i;
 const PER_AG2R = /^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\bper\b|madelin|[ée]pargne retraite)/i;
 const sansSCI = (re) => new RegExp(`^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:${re.source})`, re.flags);
 
+// 26/11 (Franck) : sociétés où il a des intérêts, suivies en CONTRÔLE seulement (comptes faits par l'expert-comptable,
+// Franck ne s'en occupe pas) : chaque année le bilan, le PV d'AG et le solde du compte courant (le sien ou celui de Chelsy).
+const PARTICIPATIONS = [
+  ['othenys', 'Othenys', 'SAS', '131.Othenys (SAS)', 'othenys'],
+  ['sleepingparis', 'SleepingParis', 'SAS', '132.SleepingParis (SAS)', 'sleeping ?paris'],
+  ['les3m', 'Les 3M', 'SAS', '133.Les3M (SAS)', 'les ?3 ?m\\b|les trois m\\b'],
+  ['freeriders', 'Freeriders', 'SCI', '134.Freeriders (SCI)', 'free ?riders'],
+  ['boostinvest', 'Boost Invest', 'SCI', '135.BoostInvest (SCI)', 'boost ?invest'],
+  ['les5fantastiques', 'Les 5 Fantastiques', 'SAS', '136.Les5Fantastiques (SAS)', '5 ?fantastiques|cinq fantastiques'],
+  ['letrident', 'Le Trident', 'SCI', '137.LeTrident (SCI)', 'trident']
+];
+const avecNom = (nom, re) => new RegExp(`^(?=.*(?:${nom}))(?=.*(?:${re.source}))`, 'i');
+const groupeControle = ([id, nom, forme, dossier, motif]) => ({
+  id, nom: `${nom} (${forme})`, gestion: 'Contrôle : comptes faits par l’expert-comptable', sansClasser: true,
+  dossiers: [`${SCI}/${dossier}`, `${SCI}/${dossier}/Administratif`],
+  docs: [
+    { id: 'bilan', nom: 'Bilan et liasse de l’exercice', freq: 'an-1', limite: 7, mots: avecNom(motif, BILAN), collecte: 'comptable', ou: 'expert-comptable de la société' },
+    { id: 'appro', nom: 'PV d’AG (approbation des comptes)', freq: 'an', cloture: true, limite: 7, mots: avecNom(motif, APPRO), collecte: 'comptable', ou: 'expert-comptable de la société' },
+    { id: 'cc', nom: 'Solde du compte courant (le tien ou celui de Chelsy)', freq: 'an-1', limite: 7, mots: avecNom(motif, /compte courant|\bcca?\b/i), collecte: 'comptable', ou: 'expert-comptable (grand livre ou attestation de solde)' }
+  ]
+});
+
 // Champs d'un document (mêmes que l'outil LMNP) :
 //   freq : 'mois' | 'trimestre' | 'an' (limite = mois) | 'an-1' (exercice précédent) | 'unique'
 //          + apres : n° du mois de l'année suivante où arrive un document nommé avec l'année des revenus (IFU, attestations)
 //   dossiers : où chercher (par défaut tous les dossiers de la société) ; fonction (an) => chemin acceptée
 //   collecte : 'mail' (rangé seul par le robot du tri), 'toi' (à télécharger par Franck), 'comptable' (envoyé par Fideliance)
 export const SOCIETES = {
+  participations: {
+    id: 'participations', nom: 'Sociétés (contrôle)', titre: 'Contrôle des sociétés', couleur: '#475569', domaine: 'Immobilier',
+    resume: 'Sociétés où Franck a des intérêts : comptes faits par l’expert-comptable, ici seulement le contrôle (bilan, PV d’AG, compte courant)',
+    attendu: new RegExp(PARTICIPATIONS.map((p) => p[4]).join('|'), 'i'),
+    decisions: (an) => `${SCI}/999.Comptabilité et Fiscalité/Contrôle des sociétés ${an} - décisions.json`,
+    groupes: PARTICIPATIONS.map(groupeControle)
+  },
   fci: {
     id: 'fci', nom: 'FCI', titre: 'Gestion FCI', couleur: '#1E3A8A', domaine: 'Professionnel',
     resume: 'Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)',

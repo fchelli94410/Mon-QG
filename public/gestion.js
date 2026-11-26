@@ -4,7 +4,7 @@
   const app = document.getElementById('app');
   const MOIS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const ETATS = { ok: 'Reçu', manque: 'Manquant', a_verifier: 'À vérifier', a_venir: 'À venir', introuvable: 'Introuvable' };
-  const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso']];
+  const SOCIETES = [['fci', 'FCI'], ['chelsy', 'Chelsy Invest'], ['perso', 'Compta perso'], ['participations', 'Sociétés (contrôle)']];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const params = new URLSearchParams(location.search);
   if (params.get('s') === 'perso') location.replace('/perso');

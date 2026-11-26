@@ -15,7 +15,9 @@
     { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=' + AN, chiffres: '/api/lmnp?vue=chiffres&an=' + AN },
     { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=' + AN, chiffres: '/api/perso' },
     { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=' + AN, chiffres: '/api/chelsy' },
-    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' }
+    { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' },
+    // 26/11 (Franck) : sociétés où il a des intérêts, en contrôle seulement (bilan, PV d'AG, compte courant)
+    { id: 'participations', nom: 'Sociétés (contrôle)', role: 'Othenys, SleepingParis, Les 3M, Freeriders, Boost Invest, Les 5 Fantastiques, Le Trident', ico: 'holding', c: '#475569', url: '/gestion?s=participations', manque: '/api/gestion?s=participations&an=' + AN, chiffres: null, controle: true }
   ];
   const etat = {};
   const avant = {}; // 26/11 : ce qui manque encore pour l'année précédente (même lecture, AN - 1)
@@ -48,7 +50,7 @@
   function blocSites() {
     const pret = OUTILS.every((o) => avant[o.id] && (etat[o.id] || {}).manque);
     const liste = aPrendre();
-    if (!pret) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Lecture des 4 outils…</p></div>';
+    if (!pret) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Lecture des outils…</p></div>';
     if (!liste.length) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Rien à récupérer.</p></div>';
     return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>
       <p>Avant d’aller sur un site, ouvre sa liste : on prend tout en une fois. Dépose les fichiers dans Téléchargements, le robot les range la nuit.</p>
@@ -108,17 +110,19 @@
   const compter = (m) => (window.LMNPJeu && window.LMNPJeu.compter ? window.LMNPJeu.compter(m) : (m.total && m.total.manque) || 0);
   function carte(o) {
     const r = resume(o);
-    const corps = r && r.indispo ? `<p class="etat gris">${esc(r.indispo)}</p>`
+    const corps = o.controle ? '<p class="role">Contrôle seulement : bilan, PV d’AG et compte courant chaque année, demandés à l’expert-comptable.</p>'
+      : r && r.indispo ? `<p class="etat gris">${esc(r.indispo)}</p>`
       : r
       ? `<div class="chiffre"><span class="nb">${esc(r.nb)}</span><span class="lib">${esc(r.lib)}</span></div>
          <div class="lignes">${r.lignes.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`
       : '<div class="squelette" style="width:55%;height:30px"></div><div class="squelette"></div><div class="squelette" style="width:80%"></div>';
-    const manque = `${o.url}?o=manque`;
+    const sep = o.url.includes('?') ? '&' : '?';
+    const manque = `${o.url}${sep}o=manque`;
     return `<article class="outil" style="--c:${o.c}">
       <div class="tete"><div class="ico">${ICO[o.ico]}</div><div><h2>${esc(o.nom)}</h2><p class="role">${esc(o.role)}</p></div></div>
       ${corps}
       <div>${pastilleManque(o)}</div>
-      <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a><a href="${o.url}?o=collecte">Collecte</a></div>
+      <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a>${o.controle ? '' : `<a href="${o.url}${sep}o=collecte">Collecte</a>`}</div>
     </article>`;
   }
   function totalManque() {
@@ -131,7 +135,7 @@
     const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
-        <p>Quatre outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
+        <p>Cinq outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
         <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
