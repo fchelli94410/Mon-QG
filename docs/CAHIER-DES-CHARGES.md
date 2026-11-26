@@ -63,7 +63,7 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
 ### 1.3 Relance (« En attente » : j'attends quelqu'un)
 - **R1. Une relance = qui, quoi, depuis quand, prochaine date**, liée si possible au mail envoyé.
 - **R2. Avec date** : le jour venu, elle apparaît dans « Ma journée » sous la forme « Relancer X : objet ».
-- **R3. Sans date** : 5 jours après le mail envoyé. **[À VALIDER : 5 jours de calendrier ou 5 jours ouvrés (jamais un week-end) ? Choix actuel : ouvrés.]**
+- **R3. Sans date** : 5 jours ouvrés après le mail envoyé, jamais un week-end. Si Franck donne un autre délai, c'est le sien qui compte. *(Validé le 26/11.)*
 - **R4. Fermeture automatique, uniquement sur preuve.** La réponse cite le mail envoyé, ou elle est dans la même conversation et vient d'une personne à qui Franck avait écrit.
 
   Critère : une newsletter ou un mail ancien ne ferme rien.
