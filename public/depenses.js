@@ -8,7 +8,7 @@
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   const NOMS = { FCI: 'FCI', Chelsy: 'Chelsy Invest' };
-  const COULEUR = { 'définitive': 'var(--ok)', 'en attente': 'var(--manque)', 'faite à la main (tableur)': 'var(--verif)' };
+  const COULEUR = { 'remboursée': 'var(--ok)', 'remboursée avec un écart': 'var(--manque)', 'définitive': 'var(--verif)', 'en attente': 'var(--manque)', 'faite à la main (tableur)': 'var(--verif)' };
 
   function tableNote(n) {
     return `<table class="calcul"><thead><tr><th>Date</th><th>Fournisseur</th><th>Objet</th><th>Payé avec</th><th>Montant</th><th>Justificatif</th></tr></thead><tbody>
@@ -29,9 +29,9 @@
         : `<span class="ou">Dépose la facture dans le dossier des frais du mois : elle sera trouvée au prochain passage.</span>`}</span></span><span class="quand">${eur(e.montant)}</span></li>`).join('')}</ul>` : '<p class="vide">Rien à régler.</p>'}</section>`;
     const notes = (dep.ndf || []).slice().sort((a, b) => b.mois.localeCompare(a.mois));
     const blocNotes = `<section class="bloc"><h2>Notes de frais</h2><p class="sous">Ce que tu as payé de ta poche pour ${esc(nom)}. Une note devient définitive quand chaque ligne a sa facture et qu’aucune question ne reste. Tu l’imprimes ou tu la gardes en PDF, tu la signes, puis ${esc(nom)} te rembourse par virement avec son numéro en libellé.</p>
-      ${notes.length ? notes.map((n) => `<details class="site"${n.etat === 'en attente' || n.etat === 'définitive' ? ' open' : ''}><summary><b>${esc(nomMois(n.mois))}</b> — ${eur(n.total)} <span class="etat" style="color:${COULEUR[n.etat] || 'inherit'}">${esc(n.etat)}${n.manquants ? ` · ${n.manquants} facture${n.manquants > 1 ? 's' : ''} manquante${n.manquants > 1 ? 's' : ''}` : ''}${n.questions ? ` · ${n.questions} question${n.questions > 1 ? 's' : ''}` : ''}</span></summary>
+      ${notes.length ? notes.map((n) => `<details class="site"${n.etat === 'en attente' || n.etat === 'définitive' ? ' open' : ''}><summary><b>${esc(nomMois(n.mois))}</b> — ${eur(n.total)} <span class="etat" style="color:${COULEUR[n.etat] || 'inherit'}">${esc(n.etat)}${n.manquants ? ` · ${n.manquants} facture${n.manquants > 1 ? 's' : ''} manquante${n.manquants > 1 ? 's' : ''}` : ''}${n.questions ? ` · ${n.questions} question${n.questions > 1 ? 's' : ''}` : ''}${n.rembourse ? ` · virement de ${eur(n.rembourse.montant)} le ${date(n.rembourse.date)}${n.rembourse.ecart ? ` (écart ${eur(n.rembourse.ecart)})` : ''}` : n.etat === 'définitive' ? ' · à te rembourser' : ''}</span></summary>
         ${n.items.length ? tableNote(n) : '<p class="vide">Aucune dépense payée en perso ce mois-ci.</p>'}
-        ${n.etat === 'définitive' ? `<p><button class="btn" data-imprimer="${esc(n.mois)}">Imprimer la note ${esc(n.numero)}</button></p>` : ''}</details>`).join('') : '<p class="vide">Aucune note de frais pour l’instant.</p>'}</section>`;
+        ${/définitive|remboursée/.test(n.etat) ? `<p><button class="btn" data-imprimer="${esc(n.mois)}">Imprimer la note ${esc(n.numero)}</button></p>` : ''}</details>`).join('') : '<p class="vide">Aucune note de frais pour l’instant.</p>'}</section>`;
     const surCompte = (dep.lignes || []).filter((l) => l.paye === 'société');
     const ok = surCompte.filter((l) => l.statut !== 'à justifier').length;
     const blocCompte = `<section class="bloc"><h2>Compte de ${esc(nom)}</h2><p>${ok} dépense${ok > 1 ? 's' : ''} sur ${surCompte.length} ont leur facture ou n’en ont pas besoin.</p></section>`;

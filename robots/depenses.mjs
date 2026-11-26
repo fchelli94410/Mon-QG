@@ -135,10 +135,16 @@ export function noteDeFrais(lignes, societe, mois) {
   const manquants = items.filter((x) => x.justificatif !== 'OK').length;
   const total = Math.round(items.reduce((s, x) => s + x.montant, 0) * 100) / 100;
   const dejaFaite = NDF_MANUELLES[societe] && mois <= NDF_MANUELLES[societe];
-  return {
-    numero: `NDF ${societe} ${mois}`, societe, mois, items, total, manquants, questions,
-    etat: dejaFaite ? 'faite à la main (tableur)' : !items.length && !questions ? 'rien' : manquants || questions ? 'en attente' : 'définitive'
-  };
+  const numero = `NDF ${societe} ${mois}`;
+  // 26/11 : remboursement reconnu sur le compte de la société : virement à Franck après la fin du mois,
+  // du montant exact de la note, ou dont le libellé cite la note (« NDF FCI 2026-11 »)
+  const cite = new RegExp(`ndf.{0,12}${mois.slice(0, 4)}.?${mois.slice(5, 7)}|ndf.{0,12}${mois.slice(5, 7)}.?${mois.slice(0, 4)}`, 'i');
+  const vir = total > 0 && lignes.find((l) => l.societe === societe && l.paye === 'société' && /virement à Franck/.test(l.raison || '') && l.date > `${mois}-31`
+    && (Math.abs(l.montant - total) < 0.005 || cite.test(norm(l.libelle))));
+  const rembourse = vir ? { date: vir.date, montant: vir.montant, ecart: Math.round((vir.montant - total) * 100) / 100 } : null;
+  const etat = dejaFaite ? 'faite à la main (tableur)' : !items.length && !questions ? 'rien'
+    : rembourse && !rembourse.ecart ? 'remboursée' : rembourse ? 'remboursée avec un écart' : manquants || questions ? 'en attente' : 'définitive';
+  return { numero, societe, mois, items, total, manquants, questions, rembourse, etat };
 }
 
 // Écarts à montrer à Franck, une carte à la fois : dépense sans facture, question de classement

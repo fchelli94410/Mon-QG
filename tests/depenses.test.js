@@ -68,6 +68,18 @@ test('carte perso : un mois déjà fait dans le tableur ne pose plus de question
   assert.equal(ventiler([d('Société Générale', '2026-09-14', 21.6, 'CARTE X6649 CLAUDE.AI SUBSCRIPTION')], [], societes()).length, 0);
 });
 
+test('note de novembre remboursée par FCI en décembre (montant exact ou libellé « NDF … ») ; montant différent = écart', () => {
+  const resto = d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS');
+  const j = ['FCI/1126/2026-11-17 - Repas Mirault - 31,40 € - FCI.pdf'];
+  const a = ventiler([resto, d('FCI', '2026-12-05', 31.4, 'Virement Vir Inst vers chelli Sg')], [], societes(j));
+  assert.equal(noteDeFrais(a, 'FCI', '2026-11').etat, 'remboursée');
+  const b = ventiler([resto, d('FCI', '2026-12-05', 30, 'Virement NDF FCI 2026-11 vers chelli Sg')], [], societes(j));
+  const n = noteDeFrais(b, 'FCI', '2026-11');
+  assert.equal(n.etat, 'remboursée avec un écart');
+  assert.equal(n.rembourse.ecart, -1.4);
+  assert.equal(noteDeFrais(ventiler([resto], [], societes(j)), 'FCI', '2026-11').etat, 'définitive');
+});
+
 test('mois déjà fait à la main dans le tableur (jusqu’à octobre 2026) : pas refait', () => {
   assert.equal(noteDeFrais([], 'FCI', '2026-10').etat, 'faite à la main (tableur)');
   assert.equal(noteDeFrais([], 'FCI', '2026-11').etat, 'rien');
