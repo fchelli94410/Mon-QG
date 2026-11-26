@@ -47,7 +47,10 @@ export async function entryIdHex(at, id, f = fetch) {
   try {
     const r = await f(G + '/me/messages/' + encodeURIComponent(id) + '?$select=id', { headers: { Authorization: 'Bearer ' + at } });
     if (!r.ok) { console.warn('outlook pc : mail illisible', r.status, (await r.text()).slice(0, 200)); return null; }
-    return entryIdLocal((await r.json()).id);
+    const id2 = (await r.json()).id;
+    const hex = entryIdLocal(id2);
+    if (!hex) console.warn('outlook pc : id relu illisible', String(id2 || '').slice(0, 12), String(id2 || '').length, octets(id2 || '').subarray(0, 6).toString('hex'));
+    return hex;
   } catch (e) { console.warn('outlook pc :', e.message); return null; }
 }
 
