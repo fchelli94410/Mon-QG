@@ -1,7 +1,7 @@
 # Mon QG — Cahier des charges de la refonte
 
 Version 1 du 26/11/2026, à valider par Franck. Source : la demande de Franck du 26/11, recopiée sans rien retirer. Chaque exigence a un numéro et un **critère de réussite** vérifiable : chaque critère deviendra un test automatique, à faire passer avant chaque mise en ligne.
-Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te seront posés un par un, en Oui ou Non.
+Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26/11 »).
 
 ---
 
@@ -215,5 +215,5 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
 
 ## 8. Ce qui est déjà fait (26/11)
 
-- Le cœur, étape 1 : `api/_coeur/` et 26 tests. Les choix par défaut marqués [À VALIDER] y sont réglables en une ligne.
+- Le cœur, étape 1 : `api/_coeur/` et 27 tests, réglés sur les choix validés.
 - Rien n'est encore branché sur l'appli.
