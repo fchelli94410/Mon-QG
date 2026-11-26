@@ -57,7 +57,8 @@ const banque = e.groupes.find((g) => g.id === 'banque');
 assert.equal(banque.docs.find((d) => d.id === 'releve').cases[9].etat, 'introuvable');
 assert.equal(e.groupes.find((g) => g.id === 'sci').docs.find((d) => d.id === 'trident').cases[0].etat, 'ok');
 assert.deepEqual(e.groupes.find((g) => g.id === 'sci').dossiersAbsents, ['01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif']);
-assert.deepEqual(banque.aClasser.map((x) => x.nom), ['2026-07-15 - Information facturation électronique - Chelsy Invest.pdf']);
+// 26/11 : un courrier d'information de la banque n'est pas un justificatif à classer
+assert.deepEqual(banque.aClasser.map((x) => x.nom), []);
 assert.equal(e.groupes.find((g) => g.id === 'sci').aClasser.length, 0);
 assert.ok(e.total.manque > 0 && e.total.introuvable === 1);
 

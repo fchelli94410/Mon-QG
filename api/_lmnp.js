@@ -431,14 +431,17 @@ export function decisionsCorrigees(decisions) {
 }
 // « À classer » : fichiers de l'année rangés dans les dossiers d'un bien qui ne correspondent à aucun document attendu
 // (ni à une facture de dépense : nom avec un montant en €, contrôlée par le pointage). Franck dit ce que c'est. Pur, testable.
-const TYPE_DOC = /\.(pdf|jpe?g|png|heic|docx?|msg|eml|xlsx?)$/i;
+// 26/11 (Franck : « 117 cartes ») : seuls les PDF et photos peuvent être un justificatif à classer ;
+// les documents de travail (guides, livrets, contrats de voyageurs, devis, notes, listes, captures) ne sont jamais demandés
+const TYPE_DOC = /\.(pdf|jpe?g|png|heic)$/i;
+const PAS_JUSTIFICATIF = /guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\bcl[ée]\b|keybox|entry|suivi|capture|devis|contrat|\bbail\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\bjustif\b|preuve d.achat|lit\b/i;
 const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
 export function nonReconnus(docs, fichiers, an, decisions = {}) {
   const vus = new Set();
   return fichiers.filter((f) => {
     if (!f.id || vus.has(f.id)) return false;
     vus.add(f.id);
-    if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(f.nom) || EXCLU.test(f.nom) || MONTANT.test(f.nom)) return false;
+    if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(f.nom) || EXCLU.test(f.nom) || MONTANT.test(f.nom) || PAS_JUSTIFICATIF.test(f.nom)) return false;
     const d = dateDuNom(f.nom);
     if (!d || d.an !== an) return false;
     return !docs.some((doc) => doc.mots && (doc.mots.test(f.nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${f.nom}`))));
