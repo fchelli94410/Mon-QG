@@ -120,3 +120,11 @@ create table if not exists qg_historique (
   maj timestamptz
 );
 create index if not exists qg_historique_element on qg_historique (element_id, quand);
+
+-- Sécurité : personne d'autre que le serveur de Mon QG (clé de service) ne peut lire ou écrire ces tables.
+alter table qg_taches enable row level security;
+alter table qg_relances enable row level security;
+alter table qg_questions enable row level security;
+alter table qg_dossiers enable row level security;
+alter table qg_mails_suivis enable row level security;
+alter table qg_historique enable row level security;
