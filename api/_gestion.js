@@ -27,7 +27,7 @@ const CFE = /\bcfe\b|cotisation fonci[èe]re des entreprises/i;
 const FIDELIANCE = /fideliance/i;
 // 20/11 (contre-audit) : relevé du mois et relevé annuel des frais : le premier mot du nom décide
 // (« Relevé compte courant - frais bancaires inclus » = relevé du mois ; « Frais bancaires 2025 » ou « Relevé annuel des frais » = frais)
-const RELEVE_FCI = /^(?!.*relev[ée] annuel)(?:(?!frais bancaires).)*(?:compte courant|relev[ée])/i;
+const RELEVE_FCI = /^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])/i;
 const FRAIS_FCI = /relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)/i;
 const RBE = /\brbe\b|b[ée]n[ée]ficiaires? effectifs?/i;
 // 20/11 (audit) : le dossier 223 de Chelsy Invest contient aussi les bilans et comptes courants des SCI :
@@ -86,7 +86,11 @@ export const SOCIETES = {
         id: 'banque', nom: 'Banque', gestion: 'Crédit Agricole (compte courant FCI)', dossiers: [`${FCI}/215 - Banque`],
         docs: [
           { id: 'releve', nom: 'Relevé du compte courant', freq: 'mois', mois: TOUS, jour: 28, mots: RELEVE_FCI, collecte: 'toi', ou: 'Crédit Agricole Pro (code SMS)' },
-          { id: 'frais', nom: 'Relevé annuel des frais bancaires', freq: 'an', apres: 2, mots: FRAIS_FCI, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)' }
+          { id: 'frais', nom: 'Relevé annuel des frais bancaires', freq: 'an', apres: 2, mots: FRAIS_FCI, collecte: 'toi', ou: 'Crédit Agricole Pro (documents)' },
+          // 26/11 : compte-titres de FCI (achats et ventes passés en comptabilité, plus-values à l'IS) : déjà récupérés, désormais suivis
+          { id: 'titres', nom: 'Historique des opérations du compte-titres (avis d’opéré)', freq: 'an', apres: 2, mots: /historique des op[ée]rations|avis (d.)?op[ée]r/i, collecte: 'toi', ou: 'Crédit Agricole Pro (compte-titres, documents)' },
+          { id: 'portefeuille', nom: 'Relevé du portefeuille titres au 31 décembre', freq: 'an', apres: 2, mots: /portefeuille/i, collecte: 'toi', ou: 'Crédit Agricole Pro (compte-titres)' },
+          { id: 'ifu', nom: 'IFU (dividendes et cessions de l’année)', freq: 'an', apres: 3, mots: /\bifu\b|imprim[ée] fiscal unique/i, collecte: 'toi', ou: 'Crédit Agricole Pro (février-mars)' }
         ]
       },
       {
