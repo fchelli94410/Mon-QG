@@ -97,6 +97,10 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
 - **Q2. Jamais deux fois la même question.** Une question porte une clé unique pour toujours. Elle ne revient que si un fait nouveau la justifie (un nouveau mail, une date passée), et ce fait fait partie de la clé.
 - **Q3. Une question non posée dans une discussion** s'affiche en haut de l'accueil, avec ses boutons. L'élément concerné est marqué « à confirmer ».
 - **Q4. Une question utile seulement.** Elle débouche sur une action précise, écrite à l'avance (créer, fermer, fusionner, clore).
+- **Q6. Revue du dimanche soir** *(validé le 26/11)* :
+  - Les questions qui permettent à Mon QG de s'améliorer y sont posées : expéditeurs douteux (M7), tâches « Un jour » de plus de 30 jours (T6), dossiers sans prochaine étape (D6), objectifs de fin à valider (D2), et règles apprises dans la semaine à confirmer (« quand X t'écrit, c'est toujours une tâche ? »).
+  - Elles sont toujours fermées et jamais en double.
+  - Chaque réponse devient une règle permanente.
 - **Q5. Pas plus de 3 questions visibles à la fois** sur l'accueil. Les suivantes attendent, sans être perdues.
 
 ---
@@ -145,7 +149,7 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
   - Seuls les expéditeurs classés « sans intérêt » par une règle permanente partent sans être lus.
   - Tout autre mail doit avoir été **lu** avant d'être rangé.
   - Critère : un mail SNCF ou de voyage non lu reste dans la boîte.
-- **M7. Une fois par semaine, une question par expéditeur douteux** : « Je range directement les mails de X ou je les garde ? ». La réponse devient une règle permanente, et la question ne revient jamais pour cet expéditeur. **[À VALIDER : jour et heure, proposition le dimanche soir]**
+- **M7. Une fois par semaine, une question par expéditeur douteux** : « Je range directement les mails de X ou je les garde ? ». La réponse devient une règle permanente, et la question ne revient jamais pour cet expéditeur. Ces questions sont posées le **dimanche soir** (*validé le 26/11*), pendant la revue de la semaine (Q6).
 - **M8. Mails de Franck** : toujours des brouillons Outlook, jamais envoyés par Mon QG.
 
 ---
