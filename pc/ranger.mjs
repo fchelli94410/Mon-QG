@@ -13,6 +13,8 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const GO = process.argv.includes('--go');
+// --seul=id : essai d'UNE règle (même coupée), pour la vérifier avant de la remettre en marche
+const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 const ONEDRIVE = process.env.ONEDRIVE_ALTEDIS || path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS');
 const DOSSIER = path.join(ONEDRIVE, '00 - Claude', 'Ranger');
 const REGLES_F = path.join(DOSSIER, 'regles.json');
@@ -32,11 +34,12 @@ const remplace = (s) => s.replace(/^~/, os.homedir()).replace('{ONEDRIVE}', ONED
 const CACHE_F = path.join(os.homedir(), 'IndexDocs', 'ranger-textes.json');
 let cache = null;
 export function texteDe(f, h) {
-  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && cache[h].replace(/\s/g, '').length >= 50) return cache[h]; }
+  // un scan déjà passé à l'OCR sans résultat n'est pas relu à chaque passage (repère « h:ocr », 90 s de gagnées par scan)
+  if (h) { if (!cache) { try { cache = JSON.parse(fs.readFileSync(CACHE_F, 'utf8')); } catch { cache = {}; } } if (cache[h] !== undefined && (cache[h].replace(/\s/g, '').length >= 50 || cache[h + ':ocr'])) return cache[h]; }
   let t = '';
   try { t = execFileSync(PDFTOTEXT, ['-l', '2', '-enc', 'UTF-8', f, '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 }); } catch { t = ''; }
   // scan sans texte : OCR intégré à Windows (pc/ocr.ps1, gratuit, local)
-  if (t.replace(/\s/g, '').length < 50) t = ocr(f) || t;
+  if (t.replace(/\s/g, '').length < 50) { t = ocr(f) || t; if (h) cache[h + ':ocr'] = 1; }
   if (h) cache[h] = t.slice(0, 4000);
   return t;
 }
@@ -66,15 +69,34 @@ export function dateDe(texte, nom) {
   return null;
 }
 
-export function regleDe(texte) {
+// 26/11 : une règle fournisseur peut dire OÙ lire la date (« date » : motifs à groupes nommés j, m ou mois, a).
+// Dans ce cas, rien d'autre n'est essayé (ni la date de réception, ni la période de consommation) :
+// pas de date lue = « sans date », le document n'est pas rangé. (Erreur du 26/11 : 37 copies mal datées.)
+export function dateRegle(regle, texte) {
   const t = sansAcc(texte).replace(/\s+/g, ' ');
-  return REGLES.regles.find((r) => r.actif !== false && r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
+  for (const motif of regle.date || []) {
+    const m = new RegExp(motif, 'i').exec(t);
+    if (!m || !m.groups || !m.groups.a) continue;
+    let a = +m.groups.a; if (a < 100) a += 2000;
+    const mois = m.groups.m ? +m.groups.m : m.groups.mois ? MOIS.indexOf(m.groups.mois.toLowerCase().replace(/^fevr?$/, 'fevrier')) + 1 : 1;
+    if (mois < 1 || mois > 12) continue;
+    return { an: a, mois, jour: m.groups.j ? +m.groups.j : 1 };
+  }
+  return null;
 }
 
-// Bien d'après l'adresse lue dans le document (Saint-Maurice en dernier : c'est aussi l'adresse postale de Franck)
-export function bienDe(texte) {
+export function regleDe(texte, seul) {
   const t = sansAcc(texte).replace(/\s+/g, ' ');
-  const a = (REGLES.adresses || []).find((x) => new RegExp(x.motif, 'i').test(t));
+  return REGLES.regles.find((r) => (seul ? r.id === seul : r.actif !== false) && r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
+}
+
+// Bien d'après l'adresse lue dans le document (Saint-Maurice en dernier : c'est aussi l'adresse postale de Franck).
+// « apres » : ne chercher l'adresse que juste après ce mot (ex. « lieu de consommation »), pas dans l'adresse d'envoi.
+// « liste » : adresses propres à la règle (ex. commune d'imposition de la taxe foncière), à la place des adresses communes.
+export function bienDe(texte, apres, liste) {
+  let t = sansAcc(texte).replace(/\s+/g, ' ');
+  if (apres) { const m = new RegExp(apres, 'i').exec(t); if (!m) return null; t = t.slice(m.index, m.index + 160); }
+  const a = (liste || REGLES.adresses || []).find((x) => new RegExp(x.motif, 'i').test(t));
   return a ? a.bien : null;
 }
 
@@ -154,13 +176,13 @@ function main() {
       let h; try { h = hash(f); } catch { continue; }
       if (journal[h] && !journal[h].inconnu) continue; // déjà rangé une autre nuit (les inconnus sont relus : une nouvelle règle peut les reconnaître)
       const texte = texteDe(f, h);
-      const r = regleDe(texte);
-      if (!r) { stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }
+      const r = regleDe(texte, SEUL);
+      if (!r) { if (SEUL) continue; stats.inconnus++; lignes.push(['inconnu', '', source, '']); if (GO) journal[h] = { source, inconnu: true, le: new Date().toISOString().slice(0, 10) }; continue; }
       if (source === f) reconnus.set(f, r.id);
-      const date = dateDe(texte, path.basename(f));
+      const date = r.date ? dateRegle(r, texte) : dateDe(texte, path.basename(f));
       if (!date) { stats.sansDate++; lignes.push(['sans date', r.id, source, '']); continue; }
       if (r.depuis && date.an < r.depuis) { lignes.push(['trop ancien', r.id, source, '']); continue; } // pas de dossiers créés pour les vieilles années
-      const bien = r.bien ? (typeof r.bien === 'string' ? r.bien : bienDe(texte)) : '';
+      const bien = r.bien ? (typeof r.bien === 'string' ? r.bien : bienDe(texte, r.bienApres, r.adresses)) : '';
       if (r.bien && !bien) { stats.inconnus++; lignes.push(['bien inconnu', r.id, source, '']); continue; }
       const c = cible(r, date, bien);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
@@ -187,8 +209,8 @@ function main() {
   if (GO) fs.writeFileSync(JOURNAL_F, JSON.stringify(journal, null, 1));
   fs.rmSync(TMP, { recursive: true, force: true });
   garderCache();
-  Object.assign(stats, inventaire(reconnus));
+  if (!SEUL) Object.assign(stats, inventaire(reconnus));
   console.log(JSON.stringify(stats), '\nRapport :', rapport);
-  for (const l of lignes.filter((x) => x[0] === 'copie')) console.log(l[1].padEnd(16), path.basename(l[3]), '  <=', l[2].slice(-70));
+  for (const l of lignes.filter((x) => x[0] === 'copie' || (SEUL && x[0] !== 'inconnu'))) console.log(l[0].padEnd(12), l[1].padEnd(16), path.basename(l[3] || ''), '  <=', l[2].slice(-90));
 }
 if (/ranger\.mjs$/.test(process.argv[1] || '')) main();

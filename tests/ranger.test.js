@@ -2,7 +2,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.ONEDRIVE_ALTEDIS = '/nexistepas';
-const { dateDe, lireNom } = await import('../pc/ranger.mjs');
+const { dateDe, lireNom, dateRegle, bienDe } = await import('../pc/ranger.mjs');
+
+// 26/11 : règles fournisseurs — la date est lue là où la règle le dit, jamais ailleurs
+test('dateRegle : date de facture EDF, pas la période de consommation', () => {
+  const r = { date: [String.raw`facture du (?<j>\d{2})/(?<m>\d{2})/(?<a>20\d\d)`] };
+  const t = 'Abonnement du 19/01/25 au 18/03/25 ... Facture du 19/01/2025 N° 10 613';
+  assert.deepEqual(dateRegle(r, t), { an: 2025, mois: 1, jour: 19 });
+});
+test('dateRegle : mois en lettres, année sur 2 chiffres, rien trouvé = null', () => {
+  const r = { date: [String.raw`p[ée]riode : (?<mois>janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?<a>20\d\d)`] };
+  assert.deepEqual(dateRegle(r, 'Rapport de gestion mensuel Période : Octobre 2026'), { an: 2026, mois: 10, jour: 1 });
+  assert.deepEqual(dateRegle({ date: [String.raw`date de facture : (?<j>\d{2})/(?<m>\d{2})/(?<a>\d{2})\b`] }, 'date de facture : 20/05/25'), { an: 2025, mois: 5, jour: 20 });
+  assert.equal(dateRegle(r, 'reçu le 05/02/2026'), null);
+});
+test('bienDe : adresse cherchée seulement après le mot donné, liste propre à la règle', () => {
+  const liste = [{ bien: 'Le Havre', motif: 'le havre' }, { bien: 'Arles', motif: 'arles' }];
+  const t = 'SIP LE HAVRE ... CHELLI FRANCK ST MAURICE ... Commune d\'imposition : 351 ARLES';
+  assert.equal(bienDe(t, 'commune d.imposition', liste), 'Arles');
+  assert.equal(bienDe('rien ici', 'commune d.imposition', liste), null);
+});
 
 test('date : période « du … au … » (LCL, e-relevé CA)', () => {
   assert.deepEqual(dateDe('du 05.07.2025 au 05.08.2025 - N° 77', 'x.pdf'), { an: 2025, mois: 8, jour: 5 });
