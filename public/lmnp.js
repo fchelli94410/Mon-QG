@@ -61,7 +61,8 @@
   function brancher() {
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-classer]').forEach((b) => { b.onclick = () => classer(b.dataset.classer, b); });
-    app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }; });
+    app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; chiffres = null; impot = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); // 26/11 : changer d'année recharge aussi les chiffres et l'impôt (avant : ceux de l'autre année restaient affichés)
+      if (avecChiffres(onglet)) chargerChiffres(); if (onglet === 'impot') chargerImpot(); }; });
     const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); }; });
     const a = document.getElementById('actu');
