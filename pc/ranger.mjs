@@ -68,7 +68,7 @@ export function dateDe(texte, nom) {
 
 export function regleDe(texte) {
   const t = sansAcc(texte).replace(/\s+/g, ' ');
-  return REGLES.regles.find((r) => r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
+  return REGLES.regles.find((r) => r.actif !== false && r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
 }
 
 // Bien d'après l'adresse lue dans le document (Saint-Maurice en dernier : c'est aussi l'adresse postale de Franck)
