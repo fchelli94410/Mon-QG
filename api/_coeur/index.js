@@ -127,7 +127,10 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       mail_lien: d.mail_lien || null,
       groupe: d.groupe || null,
       nb_groupe: d.groupe ? 1 : null,
-      dossier_id: d.dossier_id || null
+      dossier_id: d.dossier_id || null,
+      notion_id: d.notion_id || null,
+      ordre: d.ordre ?? null,
+      ...(d.un_jour_depuis && !date ? { un_jour_depuis: d.un_jour_depuis } : {})
     };
     const { ligne: t, cree } = await insererOuRetrouver('qg_taches', ligne);
     if (cree) await trace('qg_taches', t.id, 'creee', null, { titre: t.titre, date: t.date });
@@ -220,8 +223,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       envoye_le: envoye,
       envoye_a_instant: d.envoye_a_instant || null,
       prochaine,
-      nb_relances: 0,
+      nb_relances: d.nb_relances || 0,
       statut: 'ouverte',
+      notion_id: d.notion_id || null,
       mail_internet_id: d.mail_internet_id || null,
       conversation_id: d.conversation_id || null,
       mail_lien: d.mail_lien || null,

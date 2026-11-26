@@ -1,0 +1,92 @@
+// Cœur de Mon QG — transfert unique des fiches Notion vers le cœur (exigence G1 du cahier des charges).
+// Rien n'est supprimé ni modifié dans Notion. Chaque fiche passe par le point d'écriture unique : les doublons actuels
+// sont fusionnés (même chose) ou donnent une question Oui/Non (doute). Le transfert peut être relancé sans risque :
+// une fiche déjà transférée est reconnue par son identifiant Notion et n'est jamais recréée.
+
+import { jourParis } from './dates.js';
+
+const estJour = (s) => /^\d{4}-\d{2}-\d{2}/.test(String(s || ''));
+
+// Notion « Planning par date » → tâches du cœur. Seules les tâches ouvertes passent.
+// Les habitudes, idées, objectifs et projets restent dans Notion (cahier des charges § 2.3 et D8).
+// Un « Agenda » ou une tâche avec heure précise n'est pas une tâche : il est listé à part (rendez-vous à vérifier dans Outlook).
+export function planifierTaches(items, aujourdhui = jourParis()) {
+  const taches = [];
+  const rendezVous = [];
+  const ignores = [];
+  for (const x of items || []) {
+    if (x.archived) continue;
+    if (x.type !== 'Tâche' && x.type !== 'Agenda' && x.type !== 'À trier') { ignores.push({ id: x.id, type: x.type, titre: x.title }); continue; }
+    if (x.frequence || (x.jours && x.jours.length)) { ignores.push({ id: x.id, type: 'Habitude', titre: x.title }); continue; }
+    const debut = x.date && x.date.start;
+    if (x.type === 'Agenda' || (debut && /T\d{2}:\d{2}/.test(debut))) { rendezVous.push({ id: x.id, titre: x.title, debut }); continue; }
+    // « Plus tard » (Reporté au) : la fiche revenait à cette date ; c'est désormais sa date.
+    const date = estJour(x.reporte) ? x.reporte.slice(0, 10) : estJour(debut) ? debut.slice(0, 10) : null;
+    taches.push({
+      notion_id: x.id,
+      titre: x.title,
+      detail: x.detail || null,
+      date,
+      un_jour_depuis: date ? null : String(x.created || aujourdhui).slice(0, 10),
+      source_id: x.mailId ? 'outlook:' + x.mailId : null,
+      ordre: typeof x.order === 'number' ? x.order : null,
+      source: 'transfert-notion',
+      cree: x.created || ''
+    });
+  }
+  // la plus ancienne d'abord : c'est elle qui est gardée quand deux fiches disent la même chose
+  taches.sort((a, b) => a.cree.localeCompare(b.cree));
+  return { taches, rendezVous, ignores };
+}
+
+// Notion « Relances » → relances du cœur. Seules « En attente » et « Relancé » passent.
+export function planifierRelances(relances) {
+  const out = [];
+  for (const r of relances || []) {
+    if (r.statut !== 'En attente' && r.statut !== 'Relancé') continue;
+    const notes = String(r.notes || '');
+    const cid = (notes.match(/cid:(\S+)/) || [])[1] || null;
+    const envoi = (notes.match(/envoi:(\S+)/) || [])[1] || null;
+    out.push({
+      notion_id: r.id,
+      objet: r.dossier,
+      contact: r.contact,
+      genre: 'attente',
+      envoye_le: r.envoye_le || null,
+      envoye_a_instant: envoi,
+      prochaine: r.prochaine_relance || null,
+      nb_relances: r.nombre_relances || 0,
+      conversation_id: cid,
+      destinataires: [...new Set((`${r.contact || ''} ${notes}`.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).map((a) => a.toLowerCase()))],
+      source: 'transfert-notion',
+      cree: r.envoye_le || ''
+    });
+  }
+  out.sort((a, b) => a.cree.localeCompare(b.cree));
+  return out;
+}
+
+// Exécute le transfert avec le point d'écriture unique. Renvoie un bilan lisible.
+export async function transferer(c, { items, relances }, aujourdhui = jourParis()) {
+  const bilan = { taches: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, relances: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, rendezVous: [], ignores: 0 };
+  const { taches, rendezVous, ignores } = planifierTaches(items, aujourdhui);
+  bilan.rendezVous = rendezVous;
+  bilan.ignores = ignores.length;
+  for (const t of taches) {
+    if (await c.base.un('qg_taches', 'notion_id', t.notion_id)) { bilan.taches.deja++; continue; }
+    const { cree, ...donnees } = t;
+    const r = await c.creerTache(donnees);
+    if (r.action === 'cree') bilan.taches.creees++;
+    else if (r.action === 'question') bilan.taches.questions++;
+    else bilan.taches.fusionnees++;
+  }
+  for (const x of planifierRelances(relances)) {
+    if (await c.base.un('qg_relances', 'notion_id', x.notion_id)) { bilan.relances.deja++; continue; }
+    const { cree, ...donnees } = x;
+    const r = await c.creerRelance(donnees);
+    if (r.action === 'cree') bilan.relances.creees++;
+    else if (r.action === 'question') bilan.relances.questions++;
+    else bilan.relances.fusionnees++;
+  }
+  return bilan;
+}

@@ -537,6 +537,21 @@ export default async function handler(req, res) {
     }
   }
   // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée toutes les 10 min par GitHub Actions
+  // 26/11 refonte : transfert unique Notion → cœur (Supabase). « essai=1 » montre seulement ce qui serait fait.
+  if (op === 'coeur-transfert') {
+    if (!guard(req, res)) return;
+    try {
+      const { lireNotionPourTransfert } = await import('./_coeur/notion.js');
+      const { planifierTaches, planifierRelances, transferer } = await import('./_coeur/transfert.js');
+      const { coeur } = await import('./_coeur/index.js');
+      const donnees = await lireNotionPourTransfert();
+      if (/[?&]essai=1/.test(req.url || '')) {
+        const p = planifierTaches(donnees.items);
+        return send(res, 200, { essai: true, taches: p.taches.length, rendezVous: p.rendezVous, ignores: p.ignores.length, relances: planifierRelances(donnees.relances).length });
+      }
+      return send(res, 200, await transferer(coeur({ qui: 'transfert' }), donnees));
+    } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+  }
   if (op === 'memoire') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try { return send(res, 200, await synchroniser({ budgetMs: 38000 }) /* 26/11 : 50 s + dernier paquet de mails dépassait les 60 s de Vercel */); }

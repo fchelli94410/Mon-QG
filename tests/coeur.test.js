@@ -281,3 +281,50 @@ test('Ordre : Franck réordonne les cartes à la main, l’ordre est gardé (T11
   const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
   assert.deepEqual(j.lignes.map((l) => l.titre), ['Envoyer les photos Airbnb', 'Appeler la banque BRED', 'Lire le contrat Pennylane']);
 });
+
+// ---------- Transfert depuis Notion (G1) ----------
+import { planifierTaches, planifierRelances, transferer } from '../api/_coeur/transfert.js';
+
+test('Transfert : seules les tâches ouvertes passent ; rendez-vous et habitudes à part ; « Plus tard » devient la date', () => {
+  const p = planifierTaches([
+    { id: 'n1', type: 'Tâche', title: 'Appeler la BRED', date: { start: '2026-11-20' }, created: '2026-11-01T10:00:00Z' },
+    { id: 'n2', type: 'Tâche', title: 'Faite', archived: true },
+    { id: 'n3', type: 'Agenda', title: 'Dentiste', date: { start: '2026-11-27T15:00:00+01:00' } },
+    { id: 'n4', type: 'Habitude', title: 'Sport' },
+    { id: 'n5', type: 'Tâche', title: 'Ranger la cave', created: '2026-09-01T10:00:00Z' },
+    { id: 'n6', type: 'Tâche', title: 'Méditer', frequence: 'Chaque jour' },
+    { id: 'n7', type: 'Tâche', title: 'Lire le bail', date: { start: '2026-11-10' }, reporte: '2026-12-02', created: '2026-11-02T10:00:00Z' }
+  ], JOUR);
+  assert.deepEqual(p.taches.map((t) => [t.notion_id, t.date]), [['n5', null], ['n1', '2026-11-20'], ['n7', '2026-12-02']]);
+  assert.equal(p.taches[0].un_jour_depuis, '2026-09-01');
+  assert.deepEqual(p.rendezVous.map((r) => r.id), ['n3']);
+  assert.equal(p.ignores.length, 2);
+});
+
+test('Transfert : doublons actuels fusionnés, relancer deux fois ne recrée rien (cas TH Arles)', async () => {
+  const c = neuf();
+  const items = [
+    { id: 'a', type: 'Tâche', title: 'Appeler Fabien pour le volet roulant', date: { start: '2026-11-25' }, created: '2026-11-20T10:00:00Z' },
+    { id: 'b', type: 'Tâche', title: 'Téléphoner à Fabien : volet roulant', date: { start: '2026-11-26' }, created: '2026-11-21T10:00:00Z' }
+  ];
+  const relances = [
+    { id: 'r1', statut: 'En attente', dossier: "Taxe d'habitation 2026 Arles (1 489 €) : si pas de solution, bloquer le paiement avant le 15/12", contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine_relance: '2026-12-10' },
+    { id: 'r2', statut: 'En attente', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verlhac, 04 90 99 48 00', envoye_le: '2026-11-26', prochaine_relance: '2026-12-08' },
+    { id: 'r3', statut: 'Répondu', dossier: 'Ancienne', contact: 'X' },
+    { id: 'r4', statut: 'En attente', dossier: 'Explication de prélèvement', contact: 'GitHub', envoye_le: '2026-11-20', prochaine_relance: '2026-11-27', notes: 'envoi:2026-11-20T08:18:34Z cid:AAQkADFh=' }
+  ];
+  const b1 = await transferer(c, { items, relances }, JOUR);
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  assert.equal(b1.taches.fusionnees, 1);
+  assert.equal(c.base.tables.qg_relances.length, 2, 'TH Arles : une seule relance + GitHub');
+  assert.equal(c.base.tables.qg_relances.find((r) => r.contact === 'GitHub').conversation_id, 'AAQkADFh=');
+  const avant = { t: c.base.tables.qg_taches.length, r: c.base.tables.qg_relances.length, q: c.base.tables.qg_questions.length };
+  await transferer(c, { items, relances }, JOUR);
+  assert.deepEqual({ t: c.base.tables.qg_taches.length, r: c.base.tables.qg_relances.length, q: c.base.tables.qg_questions.length }, avant, 'relancé = rien de nouveau');
+});
+
+test('Transfert : relances fermées dans Notion ignorées, adresses retrouvées dans les notes', () => {
+  const r = planifierRelances([{ id: 'x', statut: 'Relancé', dossier: 'Devis', contact: 'Inès <ines@exemple.fr>', notes: 'copie à paul@exemple.fr' }, { id: 'y', statut: 'Clos', dossier: 'z' }]);
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].destinataires, ['ines@exemple.fr', 'paul@exemple.fr']);
+});

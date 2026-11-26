@@ -217,3 +217,7 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
 
 - Le cœur, étape 1 : `api/_coeur/` et 27 tests, réglés sur les choix validés.
 - Rien n'est encore branché sur l'appli.
+
+## 9. Pour l'audit (relevé en route)
+
+- `tests/rdvfait.test.js` « ma_journee donne l'id du rendez-vous Outlook » échoue entre minuit et 1 h (heure de Paris) : le test mélange jour UTC et jour de Paris. Déjà vrai avant la refonte.
