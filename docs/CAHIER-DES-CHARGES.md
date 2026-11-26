@@ -204,7 +204,7 @@ Les habitudes, idées et objectifs de l'écran actuel, ainsi que le compteur « 
 
 ## 7. Points techniques à confirmer avant de coder
 
-- **T-LIEN, iPhone.** L'appli Mail d'Apple ouvre un mail par `message://<identifiant>` **seulement si la boîte altedis est configurée dans l'appli Mail de l'iPhone** et que le mail y est téléchargé. Sur PC, le lien Outlook actuel fonctionne déjà. **[À VALIDER : ta boîte altedis est-elle dans l'appli Mail d'Apple sur l'iPhone ?]**
+- **T-LIEN, iPhone.** Réponse du 26/11 : la boîte altedis est dans l'appli Mail d'Apple ET dans Outlook sur l'iPhone. L'appli Mail ouvre un mail précis par `message://<identifiant>`. Outlook iPhone n'a aucun lien documenté vers un mail précis. On essaiera donc d'abord `message://`, avec un essai réel sur ton iPhone pendant le développement (une carte de test). S'il échoue, on se repliera sur l'ouverture dans Outlook iPhone, au mieux sur la recherche du mail. Sur PC, le lien Outlook actuel fonctionne déjà.
 - **Accès Supabase** : créer les tables une fois (SQL Editor), ou donner l'accès à Claude Code.
 
 ---
