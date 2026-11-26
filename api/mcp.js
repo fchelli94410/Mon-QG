@@ -536,6 +536,8 @@ export const TOOLS = [
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
       const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
+      // 26/11 : tâche fermée par Claude -> son mail lié perd son drapeau, comme dans l'appli (sinon la tâche revenait)
+      if (it.archived) waitUntil(jetonServeur().then((at) => at && import('./_mailtache.js').then((m) => m.fermerMailDeTache(at, id))).catch((e) => console.warn('mail de la tâche', e.message)));
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived && !body.abandon, ...(body.abandon ? { abandonnee: true } : {}), date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
     }
   },

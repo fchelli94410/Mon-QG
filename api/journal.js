@@ -140,7 +140,7 @@ export default async function handler(req, res) {
   }
   if (!STATUTS.includes(b.statut)) return send(res, 400, { error: 'input', message: 'Statut inconnu.' });
   // réponse de Franck à une question du coach (Oui / Non), gardée dans l'Étiquette de la ligne
-  if (b.reponse !== undefined && !['Oui', 'Non', 'Autre'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });
+  if (b.reponse !== undefined && !['Oui', 'Non', 'Autre', 'Clos'].includes(b.reponse)) return send(res, 400, { error: 'input', message: 'Réponse inconnue.' });
   const ds = (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
   try {
     const page = await notion('pages/' + id);

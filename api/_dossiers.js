@@ -295,6 +295,12 @@ export function effetReponse(d, reponse, aujourdhui = dayParis()) {
     f = noter(f, aujourdhui, '✗ pas encore (' + n + (n === 1 ? 're' : 'e') + ' fois)' + (n >= 3 && d.contact ? ' : proposer d’appeler' : ''));
     props['Nombre de relances'] = { number: n };
     props['Reporté au'] = { date: { start: prochainPoint({ aujourdhui, echeance: d.echeance, attente: true, relances: n }) } };
+  } else if (reponse === 'Clos') {
+    // 26/11 (Franck : « ni oui ni non, la fuite n'est plus d'actualité ») : la question est retirée, le Coach n'en reparle plus
+    f = noter(f, aujourdhui, '✗ question retirée : plus d’actualité (' + (d.question || '') + ')');
+    props['Question de Claude'] = rt('');
+    props['Nombre de relances'] = { number: 0 };
+    props['Reporté au'] = { date: { start: plusJours(aujourdhui, 30) } };
   } else {
     f = noter(f, aujourdhui, '… à voir avec Claude');
     props['Reporté au'] = { date: { start: plusJours(aujourdhui, 1) } };

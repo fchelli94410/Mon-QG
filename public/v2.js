@@ -121,6 +121,13 @@ const nomProjet = (id) => { const p = S.items.find((x) => x.id === id); return p
 let tourItems = 0, tourHome = 0;
 const etatEcran = () => ({ items: S.items, home: S.home, aujourdhui: auj() });
 const mondeEcran = () => ({ items: S.items.filter((x) => !x.archived), relances: (S.home && S.home.relances && S.home.relances.toutes) || [], aujourdhui: auj() });
+function coachReponses() {
+  let r = {}; try { r = JSON.parse(localStorage.getItem('qg2_coach_rep') || '{}') || {}; } catch { r = {}; }
+  const limite = Date.now() - 2 * 86400000;
+  for (const k of Object.keys(r)) if (r[k] < limite) delete r[k];
+  return r;
+}
+function coachRepondu(id) { const r = coachReponses(); r[id] = Date.now(); try { localStorage.setItem('qg2_coach_rep', JSON.stringify(r)); } catch { /* plein */ } }
 async function charger(quoi = { items: true, home: true }) {
   const ni = quoi.items ? ++tourItems : 0, nh = quoi.home ? ++tourHome : 0;
   try {
@@ -128,6 +135,9 @@ async function charger(quoi = { items: true, home: true }) {
     if (d && ni === tourItems) { S.items = d.items || []; S.outlook = d.outlook || 'off'; }
     if (h && nh === tourHome) S.home = h.home || null;
     JV.appliquer(S, auj()); // ce qui vient d'être fait reste fait, même si Notion n'a pas encore suivi
+    // 26/11 (Franck : « quand je valide, la question revient quand même ») : Notion renvoie encore la question quelques
+    // secondes après la réponse ; une question répondue sur ce téléphone ne revient plus (gardé 2 jours)
+    if (S.home && Array.isArray(S.home.coach)) { const rep = coachReponses(); S.home.coach = S.home.coach.filter((q) => !rep[q.rowId]); }
     S.erreur = null;
     try { localStorage.setItem('qg2_cache', JSON.stringify({ items: S.items, home: S.home })); } catch { /* plein */ }
     pastille();
@@ -388,7 +398,7 @@ function accueil() {
   if (q) {
     h += `<section class="coach" aria-label="Le coach"><div class="tete"><span class="rond">${ICO.coach}</span><span class="titre">Le coach</span><span class="compte">1 sur ${coach.length}</span></div>
       <p>${esc(q.texte)}</p>${q.detail ? `<div class="detail">${esc(q.detail)}</div>` : ''}
-      <div class="boutons"><button class="btn plein" data-act="coach:Oui">Oui</button><button class="btn" data-act="coach:Non">Non</button>${q.dossier ? '<button class="btn" data-act="coach:Autre">Autre chose</button>' : ''}</div></section>`;
+      <div class="boutons"><button class="btn plein" data-act="coach:Oui">Oui</button><button class="btn" data-act="coach:Non">Non</button>${q.dossier ? '<button class="btn" data-act="coach:Clos">Plus d’actualité</button>' : ''}</div></section>`;
   } else if (n('today') === 0 && nMails === 0 && !rel.nb_dues && !S.charge) {
     h += `<div class="zero"><span class="ok">${ICO.fait}</span>Tout est à zéro. Belle journée.</div>`;
   }
@@ -1261,7 +1271,7 @@ function bulleInfos() {
   const x = neuves[0];
   const txt = x.href ? `<a class="phr lien" href="${esc(x.href)}"${/^https?:/.test(x.href) ? ' target="_blank" rel="noopener"' : ''} data-info="${esc(x.k)}">${esc(x.t)}</a>` : `<div class="phr">${esc(x.t)}</div>`;
   return `<section class="bulle" aria-label="Le coach"><span class="av" aria-hidden="true">${ICO.coach}</span><div class="txt"><div class="lab"><span class="neuf">Nouveau</span>${neuves.length > 1 ? `<span class="fil">1/${neuves.length}</span>` : ''}</div>${txt}
-    ${x.q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button>${x.q.dossier ? '<button data-act="coach:Autre">Autre chose</button>' : ''}</div>` : `<button class="vu" data-act="pl:info:${esc(x.k)}">${neuves.length > 1 ? 'Suivante ›' : 'Vu'}</button>`}</div>
+    ${x.q ? `<div class="on"><button data-act="coach:Oui">Oui</button><button data-act="coach:Non">Non</button>${x.q.dossier ? '<button data-act="coach:Clos">Plus d’actualité</button>' : ''}</div>` : `<button class="vu" data-act="pl:info:${esc(x.k)}">${neuves.length > 1 ? 'Suivante ›' : 'Vu'}</button>`}</div>
     <button class="hp" data-act="pl:lire" aria-label="Lire à voix haute">${IC.hp}</button></section>`;
 }
 function infoVue(k) { const v = infosVues().filter((x) => x !== k); v.push(k); ecrireLoc('qg2_infos', v.slice(-300)); }
@@ -2867,12 +2877,10 @@ app.addEventListener('click', (e) => {
     const q = S.home && S.home.coach && S.home.coach[0];
     if (!q) return;
     S.home.coach.shift();
-    // 11/11 : question sur un sujet -> Oui = étape suivante ; Non = reprogrammé (appel proposé à la 3e fois) ; Autre chose = Claude sur ce sujet
-    if (q.dossier && arg === 'Autre') {
-      journal(q.rowId, { statut: 'Traité', reponse: 'Autre' });
-      location.href = lienClaudeQ('Sujet « ' + q.texte + ' » : ouvre la fiche (mon_dossier) et parlons-en.');
-      return;
-    }
+    coachRepondu(q.rowId);
+    // 11/11 : question sur un sujet -> Oui = étape suivante ; Non = reprogrammé (appel proposé à la 3e fois)
+    // 26/11 : « Autre chose » (qui ouvrait Claude, une heure pour rien) remplacé par « Plus d'actualité » : la question est retirée
+    if (q.dossier && arg === 'Clos') { journal(q.rowId, { statut: 'Traité', reponse: 'Clos' }, 'Noté : le Coach n’en reparlera plus.'); return; }
     const msg = q.dossier ? (arg === 'Oui' ? 'Noté : le sujet passe à l’étape suivante.' : 'Noté : je te repose la question au bon moment.')
       : arg === 'Oui' ? 'Noté, le coach s’en occupe.' : 'Noté, je n’y touche pas.';
     journal(q.rowId, { statut: 'Traité', reponse: arg }, msg);

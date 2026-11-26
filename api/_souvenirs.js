@@ -397,7 +397,9 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id)).catch(() => {});
+  // 26/11 (Franck : « quand je valide, la question revient ») : plus de question « … concerne-t-il le sujet … ? » :
+  // sa réponse ne faisait rien (aucun lien posé) ; le lien reste automatique au-dessus de 80 %, sinon rien.
+  void coach; void doutes;
   return n;
 }
 // Question du Coach (posée au bilan du soir), une seule fois par élément
@@ -608,7 +610,6 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   await ecrire([l]);
   const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [] };
   if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
-  else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id)).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
   // tâches réglées par ce mail
   const envoi = { ...m, texte: (m.body && m.body.content) || m.bodyPreview || '' };
   const notes = (await tachesOuvertes()).map((t) => ({ t, ...tacheRegleeParEnvoi(t, envoi) })).filter((x) => x.score >= SEUIL_COACH).sort((a, b) => b.score - a.score);
@@ -620,9 +621,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
       out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
     }
   }
-  for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 2)) {
-    if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
-  }
+  // 26/11 : plus de question « ton mail règle-t-il … ? » (le Oui ne cochait rien) ; seules les tâches sûres sont cochées
   if (out.taches_cochees.length) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: coupe(`Tâche cochée seule : mail envoyé à ${((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact'}`, 190) } }] },
     'Résumé': { rich_text: [{ text: { content: coupe(out.taches_cochees.map((t) => `• ${t.titre} (${Math.round(t.score * 100)} %, ${t.pourquoi})`).join('\n') + `\nMail « ${m.subject || ''} »` + (out.fiche ? ` rattaché à « ${out.fiche.titre} ».` : '.'), 1900) } }] },

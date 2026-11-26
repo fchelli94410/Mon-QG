@@ -29,3 +29,11 @@ test('Retours Amazon : une seule tâche pour les mails d’une adresse automatiq
   assert.equal(titreGroupe(2, { address: 'no-reply@sncf-connect.com' }, ['« Billet »']), 'Traiter les 2 mails de Sncf-connect');
   assert.deepEqual(idsOutlook('AAkALgAAAAAAHYQDEapmEc2by1\nAAkALgAAAAAAHYQDEapmEc2by2'), ['AAkALgAAAAAAHYQDEapmEc2by1', 'AAkALgAAAAAAHYQDEapmEc2by2']);
 });
+
+test('Coach : « Plus d’actualité » retire la question de la fiche (elle ne revient plus)', async () => {
+  const { effetReponse, aPoser } = await import('../api/_dossiers.js');
+  const d = { id: 'f1', titre: 'Climatisation Saint-Maurice', question: 'La fuite est-elle réapparue ?', relances: 2, fiche: { histo: [] }, prochain: '2026-11-20' };
+  const { props } = effetReponse(d, 'Clos', '2026-11-26');
+  assert.equal(props['Question de Claude'].rich_text.length, 0);
+  assert.equal(aPoser([{ ...d, question: '' }], new Set(), '2026-12-31').length, 0);
+});

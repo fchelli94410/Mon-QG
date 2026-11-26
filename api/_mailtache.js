@@ -71,12 +71,14 @@ export function titreGroupe(n, de, sujets) {
 }
 export async function tacheDuMail(m, action) {
   const ds = liste();
-  const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
+  // 26/11 : une tâche déjà FAITE ou abandonnée pour ce mail compte aussi (avant : tâche fermée par Claude, mail resté
+  // à drapeau -> le robot recréait la tâche au passage suivant, elle « revenait »)
+  const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } } })).catch(() => ({ results: [] }));
   if ((deja.results || []).length) return { deja: true, id: deja.results[0].id };
   const de = ((m.from || {}).emailAddress || {});
   const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
   if (adresseAuto(de.address)) {
-    const meme = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Détail', rich_text: { contains: '<' + String(de.address).toLowerCase() + '>' } }, { property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
+    const meme = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Détail', rich_text: { contains: '(' + String(de.address).toLowerCase() + ')' } }, { property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
     const t = (meme.results || [])[0];
     if (t) {
       const ids = idsOutlook(txtProp(t.properties['Id Outlook']));
@@ -97,7 +99,7 @@ export async function tacheDuMail(m, action) {
     Type: { select: { name: 'Tâche' } },
     Date: { date: { start: dayParis(new Date()) } },
     'Id Outlook': { rich_text: [{ text: { content: String(m.id).slice(0, 1900) } }] },
-    'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
+    'Détail': { rich_text: [{ text: { content: (adresseAuto(de.address) ? marque(de) + ' (' + String(de.address).toLowerCase() + ') : ' + ligne : 'Mail de ' + (de.name || de.address || '') + ' : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
   return { id: page.id };
