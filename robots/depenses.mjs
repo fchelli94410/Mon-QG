@@ -36,16 +36,22 @@ export const FOURNISSEURS_FCI = [
   [/ratp|ile.?de.?france mobilit|iledefrance|navigo|idfm/, /ratp|navigo|mobilit/i, 'Transports Île-de-France', 'Transport'],
   [/\bbolt\b|\buber\b(?!.*eats)|\bg7\b|taxi|heetch|marcel/, /bolt|uber|taxi|vtc|g7/i, 'VTC / taxi', 'Déplacement VTC'],
   [/restaurant|resto\b|brasserie|bistro|traiteur|pizzeria|sushi|grill|burger|cafe |le set gourmand/, /repas|restaurant|resto/i, 'Restaurant', 'Repas d’affaires (invités et objet à noter)'],
-  [/fideliance|kolecto/, /fideliance|kolecto/i, 'Comptabilité', 'Honoraires']
+  [/fideliance|kolecto|capex/, /fideliance|kolecto|capex/i, 'Comptabilité', 'Honoraires'],
+  [/\bsfr\b|free mobile|bouygues|orange/, /sfr|free|bouygues|orange|t[ée]l[ée]phone/i, 'Téléphone', 'Téléphone (part pro)']
 ];
 // Débits d'un compte de société qui n'ont pas besoin de facture (le relevé, l'avis ou la décision suffit)
+// 26/11 (relevés FCI 2026) : chaque justificatif « annuel » (tableau du prêt, contrat, convention) couvre tous les prélèvements
 const SANS_FACTURE_SOC = [
-  [/vir(ement)?.*(franck chelli|chelli franck|m\.? franck|f\.?s\.? chelli)|\bndf\b|note de frais/i, 'virement à Franck (note de frais ou rémunération)'],
-  [/urssaf|dgfip|impots|tresor public|sie |cfe|\bis\b acompte/i, 'cotisation ou impôt (l’avis suffit)'],
-  [/frais|cotisation carte|tenue de compte|commission|interets debiteurs|e.?releve/i, 'frais bancaires (le relevé suffit)'],
-  [/compte (a terme|excedent)|\bdat\b|placement|epargne|vir(ement)? interne|vers (compte )?excedent/i, 'virement entre les comptes de la société']
+  [/(vir|virement).*chelli.*(lyr|loyer)|(lyr|loyer).*chelli/i, 'loyer du bureau versé à Franck (convention + quittance)'],
+  [/(vir|virement).*(franck chelli|chelli franck|m\.? franck|f\.?s\.? chelli|chelli sg|vers chelli)|\bndf\b|note de frais/i, 'virement à Franck (note de frais ou remboursement)'],
+  [/ech(eance)? pr[eê]t|pret \d{6,}/i, 'échéance du prêt PGE (tableau d’amortissement)'],
+  [/la mondiale|axa france (vie|coll)|axa sante|ag2r|madelin|prevoyance|mutuelle/i, 'cotisation du gérant : retraite, prévoyance ou santé (contrat + attestation annuelle)'],
+  [/urssaf|dgfip|impots|tresor public|\bsie\b|\bcfe\b|\bis\b acompte/i, 'cotisation ou impôt (l’avis suffit)'],
+  [/(vir|virement|apport).*(sleeping ?paris|othenys|boost ?invest|free ?riders|les ?3 ?m\b|trident|5 ?fantastiques|dormez bien)/i, 'avance en compte courant à une société (convention + suivi du compte courant)'],
+  [/frais|cotis(ation)? (offre|carte)|offre pro|compte a composer|tenue de compte|commission|interets debiteurs|e.?releve/i, 'frais bancaires (le relevé suffit)'],
+  [/compte (a terme|excedent)|\bdat\b|placement|epargne|vir(ement)? interne|vers (compte )?excedent|virement web s\.?a\.?r\.?l\.? fci/i, 'virement entre les comptes de la société']
 ];
-const PERSO_SUR = /amazon prime|canal|netflix|spotify|basic fit|uber eats|deliveroo|carrefour|monoprix|franprix|auchan|leclerc|lidl|pharmacie|boulangerie|ret dab|retrait/i;
+const PERSO_SUR = /amazon prime|canal|netflix|spotify|basic fit|uber eats|uber \*?one|membership|deliveroo|carrefour|monoprix|franprix|auchan|leclerc|lidl|pharmacie|boulangerie|ret dab|retrait/i;
 
 const proche = (j, o, jours) => { const d = dateNom(j); return d ? Math.abs(jour(d) - jour(o.date)) <= jours : false; };
 
@@ -109,7 +115,9 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
     }
     if (trouve) { pris.add(trouve.j); lignes.push({ ...base, societe: trouve.nom, paye: 'perso', statut: 'justifié', justif: trouve.j, raison: 'facture rangée chez ' + trouve.nom }); continue; }
     // ressemble à une dépense de FCI : question (jamais rangée d'office), avec la facture si elle existe déjà
-    if (f && !PERSO_SUR.test(lib)) {
+    // mois déjà faits à la main dans le tableur : pas de question (ce qui y manque a déjà été trié par Franck)
+    const manuel = NDF_MANUELLES.FCI && o.date.slice(0, 7) <= NDF_MANUELLES.FCI;
+    if (f && !PERSO_SUR.test(lib) && !manuel) {
       const t = chercherJustif(o, societes.FCI.justifs, pris, f);
       if (t) pris.add(t.justif);
       lignes.push({ ...base, societe: 'FCI ?', paye: 'perso', statut: 'à classer', justif: t ? t.justif : undefined, question: `${f[2]} ${euros(o.montant)} € le ${o.date.split('-').reverse().join('/')} : c'est pour FCI ?` });

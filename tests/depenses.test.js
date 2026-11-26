@@ -55,6 +55,19 @@ test('dépense déjà justifiée pour un bien LMNP : jamais reprise pour une soc
   assert.equal(l.length, 0);
 });
 
+test('compte FCI (relevés 2026) : prêt PGE, frais CA, La Mondiale/AXA du gérant, loyer à Franck, avances aux sociétés → sans facture', () => {
+  const libs = ['Ech Prêt 00002241765 04/01/26 Capital', 'Cotis Offre Compte à composer Pro / Facture N', 'Prlv Offre Pro by CA - Essentiel / Facture N°',
+    'Prlv La Mondiale Retraite Supplementa / La Mo', 'Prlv AXA France Vie SA / I0000922594553-CONTR', 'Virement Web chelli Sg / Lyr MselS.a.r.l. Fci',
+    'Virement Vir Inst vers sleeping paris', 'Virement Web Freeriders apport en compte / ap', 'Virement Vir Inst vers chelli Sg'];
+  const l = ventiler(libs.map((x, i) => d('FCI', `2026-03-${String(i + 1).padStart(2, '0')}`, 100 + i, x)), [], societes());
+  assert.deepEqual(l.filter((x) => x.statut !== 'sans facture').map((x) => x.libelle), []);
+  assert.match(l[5].raison, /loyer du bureau/);
+});
+
+test('carte perso : un mois déjà fait dans le tableur ne pose plus de question', () => {
+  assert.equal(ventiler([d('Société Générale', '2026-09-14', 21.6, 'CARTE X6649 CLAUDE.AI SUBSCRIPTION')], [], societes()).length, 0);
+});
+
 test('mois déjà fait à la main dans le tableur (jusqu’à octobre 2026) : pas refait', () => {
   assert.equal(noteDeFrais([], 'FCI', '2026-10').etat, 'faite à la main (tableur)');
   assert.equal(noteDeFrais([], 'FCI', '2026-11').etat, 'rien');
