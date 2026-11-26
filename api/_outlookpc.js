@@ -45,12 +45,18 @@ export async function entryIdHex(at, id, f = fetch) {
   const local = entryIdLocal(id);
   if (local || !at) return local;
   try {
-    const r = await f(G + '/me/messages/' + encodeURIComponent(id) + '?$select=id', { headers: { Authorization: 'Bearer ' + at } });
+    const H = { headers: { Authorization: 'Bearer ' + at } };
+    const r = await f(G + '/me/messages/' + encodeURIComponent(id) + '?$select=id,internetMessageId', H);
     if (!r.ok) { console.warn('outlook pc : mail illisible', r.status, (await r.text()).slice(0, 200)); return null; }
-    const id2 = (await r.json()).id;
-    const hex = entryIdLocal(id2);
-    if (!hex) console.warn('outlook pc : id relu illisible', String(id2 || '').slice(0, 12), String(id2 || '').length, octets(id2 || '').subarray(0, 6).toString('hex'));
-    return hex;
+    const m = await r.json();
+    const hex = entryIdLocal(m.id);
+    if (hex || !m.internetMessageId) return hex;
+    // 26/11 : Graph renvoie l'id immuable tel quel ; une RECHERCHE par n° du message renvoie l'id classique
+    const q = await f(G + "/me/messages?$select=id&$top=5&$filter=internetMessageId eq '" + encodeURIComponent(m.internetMessageId.replace(/'/g, "''")) + "'", H);
+    if (!q.ok) { console.warn('outlook pc : recherche refusée', q.status); return null; }
+    for (const x of (await q.json()).value || []) { const h = entryIdLocal(x.id); if (h) return h; }
+    console.warn('outlook pc : aucun id classique trouvé');
+    return null;
   } catch (e) { console.warn('outlook pc :', e.message); return null; }
 }
 

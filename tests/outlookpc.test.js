@@ -31,10 +31,15 @@ test('EntryID lu dans l’id, sans appel à Microsoft', async () => {
 
 test('id immuable (cartes) : le mail est relu sans l’en-tête ImmutableId, qui renvoie l’id classique', async () => {
   const appels = [];
-  const f = async (url, o) => { appels.push([url, o.headers]); return { ok: true, json: async () => ({ id: REST }) }; };
+  // Graph renvoie l'id immuable tel quel (vu le 26/11) ; la recherche par n° du message donne l'id classique
+  const f = async (url, o) => { appels.push([url, o.headers]); return { ok: true, json: async () => (/\$filter=/.test(url) ? { value: [{ id: IMMUABLE }, { id: REST }] } : { id: IMMUABLE, internetMessageId: "<a'b@x>" }) }; };
   assert.equal(await entryIdHex('AT', IMMUABLE, f), ENTRY);
-  assert.match(appels[0][0], /\/me\/messages\/.+\?\$select=id$/);
+  assert.match(appels[0][0], /\/me\/messages\/.+\?\$select=id,internetMessageId$/);
+  assert.match(appels[1][0], /internetMessageId eq '%3Ca''b%40x%3E'/);
   assert.equal(appels[0][1].Prefer, undefined);
+  // si Graph renvoie directement l'id classique : pas de recherche
+  const g = async () => ({ ok: true, json: async () => ({ id: REST }) });
+  assert.equal(await entryIdHex('AT', IMMUABLE, g), ENTRY);
   assert.equal(await entryIdHex('AT', IMMUABLE, async () => ({ ok: false, status: 403, text: async () => 'non' })), null);
   assert.equal(await entryIdHex(null, IMMUABLE), null);
 });
