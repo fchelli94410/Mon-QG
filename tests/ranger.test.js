@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 process.env.ONEDRIVE_ALTEDIS = '/nexistepas';
 const { dateDe, lireNom, dateRegle, bienDe } = await import('../pc/ranger.mjs');
 
+// 26/11 : chercher partout (inventaire complet) avant de dire « tu ne l'as pas »
+const { chercher, lireInventaire } = await import('../pc/chercher.mjs');
+test('chercher : tous les mots, sans accents, dossier ou nom, doublons retirés', () => {
+  const inv = lireInventaire('﻿"zone";"dossier";"fichier";"format";"taille_ko"\n"OneDrive";"01 - Immobilier\\115-Arles\\3 - Factures";"2026-04 - ARL Assurance AXA avis échéance.pdf";"pdf";"120"\n"PC";"PJ";"2026-04 - ARL Assurance AXA avis échéance.pdf";"pdf";"120"\n"OneDrive";"x";"2025 - Taxe foncière - Arles.pdf";"pdf";"9"');
+  assert.equal(chercher(['axa', 'echeance', '2026'], inv).length, 1);
+  assert.equal(chercher(['arles', 'fonciere'], inv).length, 1);
+  assert.equal(chercher(['axa', '2025'], inv).length, 0);
+});
+
 // 26/11 : règles fournisseurs — la date est lue là où la règle le dit, jamais ailleurs
 test('dateRegle : date de facture EDF, pas la période de consommation', () => {
   const r = { date: [String.raw`facture du (?<j>\d{2})/(?<m>\d{2})/(?<a>20\d\d)`] };
