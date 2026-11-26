@@ -19,13 +19,17 @@ export function planifierTaches(items, aujourdhui = jourParis()) {
     if (x.type !== 'Tâche' && x.type !== 'Agenda' && x.type !== 'À trier') { ignores.push({ id: x.id, type: x.type, titre: x.title }); continue; }
     if (x.frequence || (x.jours && x.jours.length)) { ignores.push({ id: x.id, type: 'Habitude', titre: x.title }); continue; }
     const debut = x.date && x.date.start;
-    if (x.type === 'Agenda' || (debut && /T\d{2}:\d{2}/.test(debut))) { rendezVous.push({ id: x.id, titre: x.title, debut }); continue; }
+    const avecHeure = !!(debut && /T\d{2}:\d{2}/.test(debut));
+    // Un « Agenda » est un rendez-vous : il reste dans l'agenda, il n'est pas une tâche.
+    // Une tâche avec une heure déjà passée (ex. « Tennis à midi » du 17/11) est un moment passé : elle ne devient pas
+    // une tâche en retard. Une tâche avec une heure à venir reste une tâche à cette date (l'heure est gardée dans le détail).
+    if (x.type === 'Agenda' || (avecHeure && debut.slice(0, 10) < aujourdhui)) { rendezVous.push({ id: x.id, titre: x.title, debut, type: x.type }); continue; }
     // « Plus tard » (Reporté au) : la fiche revenait à cette date ; c'est désormais sa date.
     const date = estJour(x.reporte) ? x.reporte.slice(0, 10) : estJour(debut) ? debut.slice(0, 10) : null;
     taches.push({
       notion_id: x.id,
       titre: x.title,
-      detail: x.detail || null,
+      detail: [x.detail, avecHeure ? `Prévu à ${debut.slice(11, 16).replace(':', ' h ')}` : ''].filter(Boolean).join(' · ') || null,
       date,
       un_jour_depuis: date ? null : String(x.created || aujourdhui).slice(0, 10),
       source_id: x.mailId ? 'outlook:' + x.mailId : null,

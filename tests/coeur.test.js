@@ -290,14 +290,17 @@ test('Transfert : seules les tâches ouvertes passent ; rendez-vous et habitudes
     { id: 'n1', type: 'Tâche', title: 'Appeler la BRED', date: { start: '2026-11-20' }, created: '2026-11-01T10:00:00Z' },
     { id: 'n2', type: 'Tâche', title: 'Faite', archived: true },
     { id: 'n3', type: 'Agenda', title: 'Dentiste', date: { start: '2026-11-27T15:00:00+01:00' } },
+    { id: 'n8', type: 'Tâche', title: 'Tennis à midi', date: { start: '2026-11-17T12:00:00+01:00' } },
+    { id: 'n9', type: 'Tâche', title: 'Déposer les retours Amazon', date: { start: '2026-11-27T09:00:00+01:00' }, created: '2026-11-25T10:00:00Z' },
     { id: 'n4', type: 'Habitude', title: 'Sport' },
     { id: 'n5', type: 'Tâche', title: 'Ranger la cave', created: '2026-09-01T10:00:00Z' },
     { id: 'n6', type: 'Tâche', title: 'Méditer', frequence: 'Chaque jour' },
     { id: 'n7', type: 'Tâche', title: 'Lire le bail', date: { start: '2026-11-10' }, reporte: '2026-12-02', created: '2026-11-02T10:00:00Z' }
   ], JOUR);
-  assert.deepEqual(p.taches.map((t) => [t.notion_id, t.date]), [['n5', null], ['n1', '2026-11-20'], ['n7', '2026-12-02']]);
+  assert.deepEqual(p.taches.map((t) => [t.notion_id, t.date]), [['n5', null], ['n1', '2026-11-20'], ['n7', '2026-12-02'], ['n9', '2026-11-27']]);
   assert.equal(p.taches[0].un_jour_depuis, '2026-09-01');
-  assert.deepEqual(p.rendezVous.map((r) => r.id), ['n3']);
+  assert.equal(p.taches[3].detail, 'Prévu à 09 h 00');
+  assert.deepEqual(p.rendezVous.map((r) => r.id), ['n3', 'n8']);
   assert.equal(p.ignores.length, 2);
 });
 

@@ -547,7 +547,7 @@ export default async function handler(req, res) {
       const donnees = await lireNotionPourTransfert();
       if (/[?&]essai=1/.test(req.url || '')) {
         const p = planifierTaches(donnees.items);
-        return send(res, 200, { essai: true, taches: p.taches.length, rendezVous: p.rendezVous, ignores: p.ignores.length, relances: planifierRelances(donnees.relances).length });
+        return send(res, 200, { essai: true, taches: p.taches.map((t) => `${t.date || 'Un jour'} · ${t.titre}`), rendezVous: p.rendezVous.map((r) => `${r.debut.slice(0, 16)} · ${r.titre} (${r.type})`), ignores: p.ignores.length, relances: planifierRelances(donnees.relances).map((r) => `${r.prochaine || '-'} · ${r.objet}`) });
       }
       return send(res, 200, await transferer(coeur({ qui: 'transfert' }), donnees));
     } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
