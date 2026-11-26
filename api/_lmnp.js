@@ -128,7 +128,8 @@ export const BIENS = [
       { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /rapport.*cleerz|cleerz.*rapport/i, collecte: 'robot:cleerz', ou: 'Cleerz', parAn: { 2025: { freq: 'an', limite: 12, nom: 'Rapport annuel Cleerz' } } },
       { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
       { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 28, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie', parAn: { 2025: { mois: [1, 2, 5, 7, 9, 11], nom: 'Facture électricité EDF', ou: 'EDF (tous les 2 mois environ)' } } },
-      { id: 'box', nom: 'Box internet Orange', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b/i, collecte: 'robot:orange', ou: 'Orange' },
+      // 26/11 (Franck) : la box de Courbevoie est passée chez Sosh (marque d'Orange, même compte) depuis un peu moins d'un an
+      { id: 'box', nom: 'Box internet Orange, puis Sosh', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b|\bsosh\b/i, collecte: 'robot:orange', ou: 'Orange, puis Sosh (même compte Orange)' },
       { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
