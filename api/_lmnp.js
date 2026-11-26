@@ -517,7 +517,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   }
 
   // 26/11 : index de tout OneDrive (mémoire Mon QG), pour vérifier chaque case rouge avant de la montrer
-  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch(() => []);
+  let partoutErreur = null;
+  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
   const ENTITE = { lehavre: /havre|raspail/, montevrain: /montevrain/, saintmaurice: /saint-maurice|st ?maurice|stmaurice/, arles: /arles|borie/, courbevoie: /courbevoie|cbv/, fiscal: /lmnp/ };
   const decisions = decisionsCorrigees(decisionsLues);
   const biens = CATALOGUE.map((b) => {
@@ -556,7 +557,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   }
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions };
+  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur } };
   cache = { cle, t: Date.now(), data };
   return data;
 }
