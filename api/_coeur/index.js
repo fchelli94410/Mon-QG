@@ -107,7 +107,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       if (v.verdict === 'doute') {
         const { question } = await poserQuestion({
           cle: `meme_tache:${v.element.id}:${empreinte(titre)}`,
-          texte: `« ${titre} » : c'est la même chose que « ${v.element.titre} » ?`,
+          texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
         return { action: 'question', question, proche: v.element };
@@ -192,11 +192,10 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     }
     if (!d.forcer) {
       const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === genre);
-      const cc = contactCle(d.contact);
       // Même personne (ou même fil de mail) : on compare l'objet ; la même personne rend le doute plus fort.
       const memeFil = d.conversation_id && ouvertes.find((r) => r.conversation_id === d.conversation_id);
       if (memeFil) return fusionnerRelance(memeFil.id, { ...d, prochaine });
-      const memePersonne = cc ? ouvertes.filter((r) => memeContact(contactCle(r.contact), cc)) : [];
+      const memePersonne = d.contact ? ouvertes.filter((r) => memeContact(r.contact, d.contact)) : [];
       const texte = (x) => `${x.objet}`;
       const v1 = comparer(objet, memePersonne, texte);
       const v2 = v1.verdict === 'nouveau' ? comparer(objet, ouvertes, texte) : v1;
@@ -207,7 +206,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         const proche = v.element || memePersonne.sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
         const { question } = await poserQuestion({
           cle: `meme_relance:${proche.id}:${empreinte(objet)}`,
-          texte: `« ${objet} » : c'est la même attente que « ${proche.objet} »${proche.contact ? ` (${proche.contact})` : ''} ?`,
+          texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
           action: { type: 'meme_relance', existant: proche.id, donnees: { ...d, prochaine } }
         });
         return { action: 'question', question, proche };
@@ -291,7 +290,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       } else if (v === 'probable') {
         const { question, nouvelle } = await poserQuestion({
           cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
-          texte: `${mail.de_nom || mail.de} a écrit « ${String(mail.objet || '').slice(0, 60)} » : c'est la réponse pour « ${r.objet} » ?`,
+          texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : c'est la réponse pour « ${court(r.objet)} » ?`,
           action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
           contexte: { mail_lien: mail.lien || null }
         });
@@ -328,14 +327,20 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   };
 }
 
-function memeContact(a, b) {
+// Même personne : une adresse mail en commun, ou au moins 2 mots du nom en commun (1 si le nom n'a qu'un mot).
+// « SIP Arles (impots.gouv) » = « SIP Arles (impots.gouv) – Mme Verlhac » = « SIP Arles ; conciliateur@dgfip… ».
+export function memeContact(a, b) {
   if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.includes('@') || b.includes('@')) return a === b;
-  const A = a.split(' ');
-  const B = b.split(' ');
-  return A.filter((m) => m.length > 2 && B.includes(m)).length >= Math.min(2, A.length, B.length);
+  const adr = (s) => new Set((String(s).toLowerCase().match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []));
+  const A1 = adr(a), B1 = adr(b);
+  if ([...A1].some((x) => B1.has(x))) return true;
+  const noms = (s) => mots(String(s).replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' ')).filter((m) => m.length > 2 && !/^\d+$/.test(m));
+  const A = noms(a), B = noms(b);
+  if (!A.length || !B.length) return false;
+  return A.filter((m) => B.includes(m)).length >= Math.min(2, A.length, B.length);
 }
+
+const court = (s, n = 60) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 // ---------- Agenda ----------
 // Prépare un rendez-vous Outlook. Refuse un rendez-vous sans heure (c'est une tâche).

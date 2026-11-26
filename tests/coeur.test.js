@@ -331,3 +331,12 @@ test('Transfert : relances fermées dans Notion ignorées, adresses retrouvées 
   assert.equal(r.length, 1);
   assert.deepEqual(r[0].destinataires, ['ines@exemple.fr', 'paul@exemple.fr']);
 });
+
+test('Même personne : même adresse, ou noms en commun malgré les précisions (cas SIP Arles)', async () => {
+  const { memeContact } = await import('../api/_coeur/index.js');
+  assert.ok(memeContact('SIP Arles (impots.gouv)', 'SIP Arles (impots.gouv) ; conciliateurfiscal13@dgfip.finances.gouv.fr'));
+  assert.ok(memeContact('SIP Arles (impots.gouv)', 'SIP Arles (impots.gouv) – Mme Verlhac, 04 90 99 48 00'));
+  assert.ok(memeContact('Inès <ines@x.fr>', 'I. Fontanella <ines@x.fr>'));
+  assert.ok(!memeContact('Vanessa Soubrier (Fideliance)', 'Marie Soubise (Fideliance)'));
+  assert.ok(!memeContact('GitHub', 'GPE'));
+});
