@@ -73,7 +73,7 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
   - Une relance dont le dossier est clos se ferme avec lui.
   - Une relance dont la date est passée depuis plus de 7 jours sans action donne une question « On relance, on abandonne ou on attend ? ».
 - **R7. Franck relance** (nouveau mail dans le même fil ou à la même personne) : le compteur passe à +1 et la date est reportée de 5 jours.
-- **R8. Après 2 relances sans réponse** : la question « On abandonne, on appelle ou on attend encore ? ». **[À VALIDER : 2 ou 3 relances ?]**
+- **R8. Après 2 relances sans réponse** : la question « On abandonne, on appelle ou on attend encore ? ». *(Validé le 26/11 : 2.)*
 - **R9. Une seule attente ouverte par personne et par sujet.** Une nouvelle demande à la même personne déclenche la question « même attente que … ? » avant d'en ouvrir une seconde.
 
 ### 1.4 Échéance (je dois agir avant une date butoir)
