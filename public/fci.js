@@ -4,7 +4,7 @@
   const app = document.getElementById('app');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
-  let onglet = new URLSearchParams(location.search).get('o') || '2025';
+  let onglet = new URLSearchParams(location.search).get('o') || 'manque';
   const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
   let d = null, manque = null, loyer12 = false;
 
@@ -37,7 +37,8 @@
     };
   }
 
-  const ONGLETS = [['2025', 'Bilan 2025'], ['2026', 'Estimation 2026'], ['manque', 'Ce qui manque'], ['collecte', 'Collecte']];
+  // 26/11 (Franck) : mêmes onglets, même ordre dans les 4 outils : Ce qui manque, année en cours, année clôturée, …, Collecte
+  const ONGLETS = [['manque', 'Ce qui manque'], ['2026', '2026 en cours'], ['2025', '2025 clôturé'], ['collecte', 'Collecte']];
   function entete() {
     return `<header class="entete"><h1>FCI</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;

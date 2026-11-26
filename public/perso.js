@@ -5,7 +5,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   const dateFr = (iso) => String(iso || '').split('-').reverse().join('/');
-  let onglet = new URLSearchParams(location.search).get('o') || '2025';
+  let onglet = new URLSearchParams(location.search).get('o') || 'manque';
   const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
   let d = null, manque = null, estimation = null;
   let gerant = 0;
@@ -44,7 +44,8 @@
     };
   }
 
-  const ONGLETS = [['2025', 'Déclaration 2025'], ['2026', 'Impôt 2026'], ['manque', 'Ce qui manque'], ['collecte', 'Collecte'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs']];
+  // 26/11 (Franck) : mêmes onglets, même ordre dans les 4 outils : Ce qui manque, année en cours, année clôturée, …, Collecte
+  const ONGLETS = [['manque', 'Ce qui manque'], ['2026', '2026 en cours'], ['2025', '2025 clôturé'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs'], ['collecte', 'Collecte']];
   // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
   let commun = null;
   async function chargerCommun() {

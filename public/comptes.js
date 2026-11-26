@@ -85,17 +85,28 @@
     if (e.chiffres && !d) return { indispo: e.chiffres.absent ? 'Chiffres indisponibles : registre de l’année absent' : 'Chiffres indisponibles' };
     try { return resumeDe(o, d); } catch { return { indispo: 'Chiffres indisponibles' }; }
   }
+  // 26/11 (Franck) : les mêmes lignes, dans le même ordre, sur chaque carte, pour comparer d'un coup d'œil :
+  //   grand chiffre = Résultat de l'année ; puis Revenus de l'année, Impôt de l'année, Résultat de l'année d'avant.
+  //   Résultat : bénéfice ou perte (LMNP : recettes − charges, avant amortissements ; perso : revenu imposable − impôts).
+  const memes = (resultat, libResultat, revenus, impot, avant, plus) => ({
+    nb: eur(resultat), lib: `résultat ${AN} ${libResultat}`,
+    lignes: [[`Revenus ${AN}`, eur(revenus)], [`Impôt ${AN}`, impot], [`Résultat ${AN - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
+  });
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
+      const s = d.a2026.sansSalaire;
       const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
-      return { nb: eur(d.a2026.sansSalaire.totalAPayer), lib: 'à payer pour 2026 (impôt + prélèvements)', lignes: [['Impôt 2025 (avis)', eur(d.a2025.avis && d.a2025.avis.impot)], new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? ['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)] : ['Réduction Pinel par an', eur(d.a2026.pinel)]] };
+      const alerte = new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? [['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)]] : [];
+      return memes(s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' (avec prélèvements)',
+        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), alerte);
     }
-    if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
-    if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter fin 2026', eur(d.a2026.deficitsFin)]] };
+    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat);
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
-      // 26/11 (Franck) : le résultat d'abord (recettes - charges), puis ce que les amortissements en laissent d'imposable
-      const deduit = d.fiscal && d.fiscal.etapes && d.fiscal.etapes[0] ? -d.fiscal.etapes[0].montant : d.total.amort;
-      return { nb: eur(d.total.avantAmort / 100), lib: `résultat ${AN} à ce jour (avant amortissements)`, lignes: [['Recettes − charges', `${eur(d.total.recettes / 100)} − ${eur(d.total.charges / 100)}`], ['Amortissements déduits', '−' + eur(deduit / 100)], [`Imposable ${AN} à ce jour`, eur((d.fiscal ? d.fiscal.imposable : 0) / 100)]] };
+      const e = etat[o.id] || {};
+      const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;
+      const imposable = (d.fiscal ? d.fiscal.imposable : 0) / 100;
+      return memes(d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
+        imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25);
     }
     return null;
   }
@@ -177,6 +188,7 @@
     const prendre = (o, cle, url) => api(url).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
       .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: e.message } }; rendu(); });
     for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }
+    prendre(OUTILS[0], 'chiffres25', '/api/lmnp?vue=chiffres&an=' + (AN - 1)); // résultat de l'année d'avant (LMNP)
     for (const o of OUTILS) api(o.manque.replace('an=' + AN, 'an=' + (AN - 1))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: e.message }; rendu(); });
   }
   demarrer();
