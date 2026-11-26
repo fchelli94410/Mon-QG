@@ -56,12 +56,22 @@
   .feuille { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .feuille li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; font-weight: 600; }
   .carte2 a.lien { color: var(--accent); font-weight: 700; text-decoration: none; font-size: 14px; }
+  /* 26/11 : « À prendre sur chaque site » */
+  .bas-sites { margin-top: 16px; }
+  .sites h3 { font-size: 20px; }
+  details.site { border-top: 1px solid var(--trait); padding: 12px 0; }
+  details.site summary { cursor: pointer; font-size: 17px; display: flex; align-items: center; gap: 10px; list-style: none; }
+  details.site summary::before { content: '▸'; color: var(--doux); }
+  details.site[open] summary::before { content: '▾'; }
+  details.site .feuille { margin-top: 10px; }
+  details.site .feuille li { flex-wrap: wrap; align-items: flex-start; }
+  details.site .feuille li .etat { white-space: normal; }
   @media (prefers-reduced-motion: reduce) { .outil, .squelette { transition: none; animation: none; } }
 </style>
 </head>
 <body>
 <div id="app"><p class="charge">Chargement…</p></div>
 <script src="/lmnp-jeu.js?v=5"></script>
-<script src="/comptes.js?v=4"></script>
+<script src="/comptes.js?v=5"></script>
 </body>
 </html>

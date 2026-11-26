@@ -18,6 +18,44 @@
     { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' }
   ];
   const etat = {};
+  const avant = {}; // 26/11 : ce qui manque encore pour l'année précédente (même lecture, AN - 1)
+
+  // 26/11 (Franck) : « À prendre sur chaque site » : toutes les cases rouges des 4 outils (année en cours et précédente),
+  // regroupées par site ou personne à qui demander, pour tout prendre en une seule visite.
+  const site = (ou) => {
+    const t = String(ou || 'Autre').replace(/\s*\(.*$/, '').replace(/,.*$/, '').trim();
+    if (/cr[ée]dit agricole pro/i.test(t)) return 'Crédit Agricole Pro (sociétés)';
+    if (/cr[ée]dit agricole/i.test(t)) return 'Crédit Agricole (perso)';
+    if (/impots\.gouv/i.test(t)) return 'impots.gouv';
+    if (/fideliance/i.test(t)) return 'Fideliance (à demander)';
+    return t || 'Autre';
+  };
+  function aPrendre() {
+    const sites = new Map();
+    const ajouter = (src, outil, an) => {
+      if (!src || src.erreur) return;
+      for (const g of src.biens || src.groupes || []) for (const d of g.docs || []) {
+        const cs = (d.cases || []).filter((c) => c.etat === 'manque' || c.etat === 'introuvable');
+        if (!cs.length) continue;
+        const k = site(d.ou);
+        if (!sites.has(k)) sites.set(k, []);
+        sites.get(k).push({ outil, qui: g.nom, doc: d.nom, an, quand: cs.map((c) => c.libelle).join(', ') });
+      }
+    };
+    for (const o of OUTILS) { ajouter(avant[o.id], o.nom, AN - 1); ajouter((etat[o.id] || {}).manque, o.nom, AN); }
+    return [...sites.entries()].sort((a, b) => b[1].length - a[1].length);
+  }
+  function blocSites() {
+    const pret = OUTILS.every((o) => avant[o.id] && (etat[o.id] || {}).manque);
+    const liste = aPrendre();
+    if (!pret) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Lecture des 4 outils…</p></div>';
+    if (!liste.length) return '<div class="carte2 sites"><h3>À prendre sur chaque site</h3><p>Rien à récupérer.</p></div>';
+    return `<div class="carte2 sites"><h3>À prendre sur chaque site</h3>
+      <p>Avant d’aller sur un site, ouvre sa liste : on prend tout en une fois. Dépose les fichiers dans Téléchargements, le robot les range la nuit.</p>
+      ${liste.map(([k, l]) => `<details class="site"><summary><b>${esc(k)}</b> <span class="etat rouge">${l.length}</span></summary>
+        <ul class="feuille">${l.map((x) => `<li><span><b>${esc(x.doc)}</b> — ${esc(x.qui)} (${esc(x.outil)}, ${x.an})</span><span class="etat gris">${esc(x.quand)}</span></li>`).join('')}</ul></details>`).join('')}
+    </div>`;
+  }
 
   async function api(url) {
     const r = await fetch(url, { credentials: 'same-origin' });
@@ -53,7 +91,9 @@
     if (o.id === 'chelsy' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Bénéfice 2025', eur(d.a2025.resultat)], ['Impôt sur les sociétés 2026', eur(d.a2026.impot)]] };
     if (o.id === 'fci' && d) return { nb: eur(d.a2026.resultat), lib: 'résultat prévu en 2026', lignes: [['Perte 2025', eur(d.a2025.resultat)], ['Pertes à reporter fin 2026', eur(d.a2026.deficitsFin)]] };
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
-      return { nb: eur((d.fiscal ? d.fiscal.imposable : 0) / 100), lib: 'imposable en 2026 à ce jour', lignes: [['Recettes 2026 à ce jour', eur(d.total.recettes / 100)], ['Charges 2026 à ce jour', eur(d.total.charges / 100)]] };
+      // 26/11 (Franck) : le résultat d'abord (recettes - charges), puis ce que les amortissements en laissent d'imposable
+      const deduit = d.fiscal && d.fiscal.etapes && d.fiscal.etapes[0] ? -d.fiscal.etapes[0].montant : d.total.amort;
+      return { nb: eur(d.total.avantAmort / 100), lib: `résultat ${AN} à ce jour (avant amortissements)`, lignes: [['Recettes − charges', `${eur(d.total.recettes / 100)} − ${eur(d.total.charges / 100)}`], ['Amortissements déduits', '−' + eur(deduit / 100)], [`Imposable ${AN} à ce jour`, eur((d.fiscal ? d.fiscal.imposable : 0) / 100)]] };
     }
     return null;
   }
@@ -94,6 +134,7 @@
         <p>Quatre outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
         <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
       <section class="grille">${OUTILS.map(carte).join('')}</section>
+      <section class="bas-sites">${blocSites()}</section>
       <section class="bas">
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers du bureau, prêts et copropriété de Montévrain, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
           <a class="lien" href="/perso?o=commun">Voir et corriger les chiffres communs →</a></div>
@@ -132,6 +173,7 @@
     const prendre = (o, cle, url) => api(url).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
       .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: e.message } }; rendu(); });
     for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }
+    for (const o of OUTILS) api(o.manque.replace('an=' + AN, 'an=' + (AN - 1))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: e.message }; rendu(); });
   }
   demarrer();
 })();
