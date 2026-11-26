@@ -12,7 +12,10 @@ import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
 import { versDossier, noter, ecrireFiche, dayParis } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
-import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
+import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
+// 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
+// CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
+export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -344,7 +347,7 @@ export function ligneNotion(page, genre) {
     const parent = relId(props['Projet parent']);
     if (parent) meta.parent = parent;
     if (valeur(props.Date)) meta.date = valeur(props.Date).slice(0, 16);
-    const io = valeur(props['Id Outlook']);
+    const io = valeur(props['Id Outlook']).trim().split(/\s+/)[0];
     if (io) meta.id_outlook = io;
     if (page.created_time) meta.cree = page.created_time;
   }
@@ -394,7 +397,7 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, 'lien:' + d.ligne.id).catch(() => {});
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id)).catch(() => {});
   return n;
 }
 // Question du Coach (posée au bilan du soir), une seule fois par élément
@@ -524,7 +527,8 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
     const finEtape = p === 'mails' && parties.includes('notion') ? fin - 8000 : fin;
     try { if (await etapes[p](finEtape, stats)) suite = true; } catch (e) { stats[p + '_erreur'] = String(e.message || e).slice(0, 200); console.warn('mémoire', p, e.message); }
   }
-  if (Date.now() < fin && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
+  // 26/11 : 130 coupures « 60 s dépassées » en 7 jours : la liaison partait même à 1 s de la fin du budget
+  if (Date.now() < fin - 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
   await etatEcrire('verrou', {});
   if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
@@ -579,10 +583,20 @@ export async function tachesOuvertes() {
   }
   return t;
 }
+// 26/11 : Outlook prévient avec l'id « ordinaire » du mail (AAMk…), la synchro l'enregistre avec l'id « fixe » (AAkALg…) :
+// chaque mail reçu ou envoyé était gardé DEUX fois dans la mémoire (et le Coach posait deux fois la même question).
+// On convertit toujours vers l'id fixe avant de lire le mail.
+async function idFixe(at, id) {
+  if (!/^AAMk/.test(String(id || ''))) return id;
+  const r = await fetch(G + '/me/translateExchangeIds', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ inputIds: [id], sourceIdType: 'restId', targetIdType: 'restImmutableEntryId' }) }).catch(() => null);
+  const d = r && r.ok ? await r.json().catch(() => ({})) : {};
+  return ((d.value || [])[0] || {}).targetId || id;
+}
 export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   if (!memoireActive()) return { ok: false, erreur: 'mémoire pas branchée' };
   const at = atDonne || await jetonServeur();
   if (!at) return { ok: false, erreur: 'Outlook' };
+  messageId = await idFixe(at, messageId);
   const m = await graph(at, `/me/messages/${encodeURIComponent(messageId)}?$select=${CHAMPS_MAIL}`, { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' });
   if (m.isDraft) return { ok: true, brouillon: true };
   const dossiers = (await etatLire('mails').catch(() => ({}))).dossiers || {};
@@ -594,7 +608,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   await ecrire([l]);
   const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [] };
   if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
-  else if (lien.mode === 'coach') { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, 'lien:' + l.id).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
+  else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id)).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
   // tâches réglées par ce mail
   const envoi = { ...m, texte: (m.body && m.body.content) || m.bodyPreview || '' };
   const notes = (await tachesOuvertes()).map((t) => ({ t, ...tacheRegleeParEnvoi(t, envoi) })).filter((x) => x.score >= SEUIL_COACH).sort((a, b) => b.score - a.score);
@@ -620,6 +634,7 @@ export async function apresReception(messageId, { at: atDonne } = {}) {
   if (!memoireActive()) return { ok: false };
   const at = atDonne || await jetonServeur();
   if (!at) return { ok: false };
+  messageId = await idFixe(at, messageId);
   const m = await graph(at, `/me/messages/${encodeURIComponent(messageId)}?$select=${CHAMPS_MAIL}`, { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' });
   const dossiers = (await etatLire('mails').catch(() => ({}))).dossiers || {};
   const l = ligneMail(m, dossiers);

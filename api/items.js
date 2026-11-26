@@ -37,9 +37,15 @@ export default async function handler(req, res) {
       const items = [];
       let cursor;
       let guardLoops = 0;
+      // 26/11 (Franck : « la mise à jour met beaucoup de temps à disparaître ») : chaque rechargement relisait TOUTE la base,
+      // y compris des années de tâches terminées (une lecture Notion par paquet de 100). L'écran n'utilise que les fiches
+      // ouvertes et celles terminées récemment (Terminés : 7 jours ; calendrier) : on ne lit plus que celles-là.
+      const recent = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+      const filtre = { or: [{ property: 'Archivé', checkbox: { equals: false } }, { timestamp: 'last_edited_time', last_edited_time: { on_or_after: recent } }] };
       do {
         const page = await notion(`data_sources/${dataSource}/query`, 'POST', {
           page_size: 100,
+          filter: filtre,
           ...(cursor ? { start_cursor: cursor } : {})
         });
         for (const r of page.results || []) {

@@ -14,8 +14,12 @@ const STOP = new Set(('avec pour dans sans sous chez votre notre vous nous leur 
 export function mots(s) {
   return new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)));
 }
+// 26/11 : les adresses de Franck lui-même (fchelli@altedis.com, ses alias +ranger/+justif, chellifranck@gmail.com,
+// @fci-consulting.fr) ne relient jamais rien : elles sont dans TOUS ses mails. Une fiche qui les citait dans ses
+// références (Product Builder) attrapait toutes les pubs et posait des dizaines de questions au Coach.
+export const A_MOI = /^(fchelli(\+[^@]*)?@altedis\.com|chellifranck@gmail\.com|.*@fci-consulting\.fr|ancien-compte\.fchelli@altedis\.com)$/i;
 export function adresses(s) {
-  return new Set((String(s || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((a) => a.toLowerCase()));
+  return new Set((String(s || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((a) => a.toLowerCase()).filter((a) => !A_MOI.test(a)));
 }
 // Références : nombres d'au moins 5 chiffres (espaces internes retirés : « 037 005 2920 » -> 0370052920)
 // et codes lettres+chiffres (« F-1084892 », « C-2327525-V0P9 »). Les dates et montants ne comptent pas.

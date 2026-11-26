@@ -57,17 +57,47 @@ export function titreTacheMail(action, de, sujet) {
   const quoi = String(action || '').trim() || ('Traiter le mail « ' + String(sujet || '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').trim() + ' »');
   return (quoi.replace(/[.\s]+$/, '') + (qui && !quoi.toLowerCase().includes(qui.toLowerCase().split(' ')[0]) ? ' (' + qui + ')' : '')).slice(0, 68);
 }
+// 26/11 (Franck : « 5 ou 6 retours Amazon, c'est très lourd ») : les mails d'une même adresse AUTOMATIQUE
+// (retour@amazon.fr, no-reply…) ne font qu'UNE tâche : le 2e mail s'ajoute à la tâche ouverte (titre « Déposer les 3 retours
+// Amazon »), son id va à la ligne suivante de la colonne « Id Outlook » (la 1re ligne reste le mail principal).
+const ADR_AUTO = /^(no-?reply|noreply|ne-?pas-?repondre|donotreply|do-not-reply|retours?|returns?|notifications?|notify|alertes?|info|infos|service|commande|commandes|orders?|shipment|expedition|livraison|auto|automated|mailer|support)([._+-]|@)/i;
+export const adresseAuto = (a) => ADR_AUTO.test(String(a || '').trim());
+export const idsOutlook = (t) => String(t || '').split(/\s+/).filter((x) => MARQUE_ID.test(x));
+const marque = (de) => { const d = String(de.address || '').split('@')[1] || ''; const n = (d.split('.').slice(-2, -1)[0] || de.name || '').replace(/^./, (c) => c.toUpperCase()); return n || 'ce site'; };
+export function titreGroupe(n, de, sujets) {
+  const m = marque(de);
+  if (/retour|return/i.test((de.address || '') + ' ' + sujets.join(' '))) return `Déposer les ${n} retours ${m}`.slice(0, 68);
+  return `Traiter les ${n} mails de ${m}`.slice(0, 68);
+}
 export async function tacheDuMail(m, action) {
   const ds = liste();
-  const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { equals: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
+  const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
   if ((deja.results || []).length) return { deja: true, id: deja.results[0].id };
   const de = ((m.from || {}).emailAddress || {});
+  const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
+  if (adresseAuto(de.address)) {
+    const meme = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Détail', rich_text: { contains: '<' + String(de.address).toLowerCase() + '>' } }, { property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
+    const t = (meme.results || [])[0];
+    if (t) {
+      const ids = idsOutlook(txtProp(t.properties['Id Outlook']));
+      const detail = txtProp(t.properties['Détail']);
+      const sujets = [...detail.matchAll(/«[^»]*»/g)].map((x) => x[0]).concat(ligne);
+      const tous = [...ids, String(m.id)];
+      const props = {
+        'Élément': { title: [{ text: { content: titreGroupe(tous.length, de, sujets) } }] },
+        'Id Outlook': { rich_text: [{ text: { content: tous.join('\n').slice(0, 1990) } }] },
+        'Détail': { rich_text: [{ text: { content: (detail + '\n' + ligne).slice(0, 1990) } }] }
+      };
+      await withRetry(() => notion('pages/' + t.id, 'PATCH', { properties: props }));
+      return { id: t.id, groupe: tous.length };
+    }
+  }
   const props = {
     'Élément': { title: [{ text: { content: titreTacheMail(action, de.name || de.address, m.subject) } }] },
     Type: { select: { name: 'Tâche' } },
     Date: { date: { start: dayParis(new Date()) } },
     'Id Outlook': { rich_text: [{ text: { content: String(m.id).slice(0, 1900) } }] },
-    'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || de.address || '') + ' : « ' + String(m.subject || '') + ' »').slice(0, 200) } }] }
+    'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
   return { id: page.id };
@@ -80,8 +110,9 @@ export async function cocherTachesRepondues(at, { max = 15 } = {}) {
   const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
   const faites = [];
   for (const t of d.results || []) {
-    const id = txtProp((t.properties || {})['Id Outlook']);
-    if (!MARQUE_ID.test(id)) continue;
+    const tousIds = idsOutlook(txtProp((t.properties || {})['Id Outlook']));
+    if (tousIds.length !== 1) continue; // tâche groupée (retours Amazon…) : Franck la coche lui-même quand tout est déposé
+    const id = tousIds[0];
     const r = await fetch(G2 + '/me/messages/' + encodeURIComponent(id) + '?$select=conversationId,receivedDateTime,flag', { headers: h });
     if (!r.ok) continue; // mail introuvable (supprimé) : la tâche reste, Franck décide
     const m = await r.json();
@@ -121,9 +152,11 @@ export async function garderMail(at, id, tacheId) {
 export async function fermerMailDeTache(at, tacheId) {
   const page = await withRetry(() => notion('pages/' + tacheId));
   const p = (page.properties || {})['Id Outlook'];
-  const id = ((p && p.rich_text) || []).map((x) => x.plain_text || (x.text && x.text.content) || '').join('').trim();
-  if (!id || !MARQUE_ID.test(id)) return false;
-  const cats = (await categories(at, id)).filter((c) => c !== CAT_TACHE);
-  await patch(at, id, { flag: { flagStatus: 'complete' }, isRead: true, categories: cats });
+  const ids = idsOutlook(((p && p.rich_text) || []).map((x) => x.plain_text || (x.text && x.text.content) || '').join(''));
+  if (!ids.length) return false;
+  for (const id of ids) { // tâche groupée : tous ses mails passent « terminé »
+    const cats = (await categories(at, id).catch(() => null));
+    if (cats) await patch(at, id, { flag: { flagStatus: 'complete' }, isRead: true, categories: cats.filter((c) => c !== CAT_TACHE) }).catch(() => {});
+  }
   return true;
 }

@@ -539,7 +539,7 @@ export default async function handler(req, res) {
   // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée toutes les 10 min par GitHub Actions
   if (op === 'memoire') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    try { return send(res, 200, await synchroniser({ budgetMs: 50000 })); }
+    try { return send(res, 200, await synchroniser({ budgetMs: 38000 }) /* 26/11 : 50 s + dernier paquet de mails dépassait les 60 s de Vercel */); }
     catch (e) { console.warn('mémoire', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {

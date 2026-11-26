@@ -570,11 +570,11 @@ function carteTache(x, genre) {
   if (genre === 'retard') {
     const n = joursDepuis(j);
     c.etiquette = 'En retard'; c.coul = '#B42318';
-    c.pourquoi = det || 'Prévu ' + (n === 0 ? 'ce matin' : libJour(j).toLowerCase()) + ', pas encore fait.';
+    c.pourquoi = det || (n >= 2 ? 'Prévu ' + libJour(j).toLowerCase() + '.' : ''); // 26/11 : « En retard » suffit pour hier
     c.coach = n >= 3 ? 'Ça traîne depuis ' + n + ' jours. Soit tu le fais maintenant, soit tu le remets à une vraie date.' : 'Petit retard. Règle-le en premier, ça libère la tête.';
   } else {
     c.etiquette = "Aujourd'hui"; c.coul = '#0B3D91';
-    c.pourquoi = det || (dossier ? 'Dossier ' + dossier + '.' : (x.case ? NOM_CASE[x.case] + '.' : 'Prévu pour aujourd’hui.'));
+    c.pourquoi = det || (dossier ? 'Dossier ' + dossier + '.' : ''); // 26/11 : plus de phrase qui redit l'étiquette
     c.coach = x.case === 3 ? 'Vite fait : deux minutes et c’est sorti du placard.' : x.case === 1 ? 'À faire tout de suite. C’est la priorité.' : 'Une carte à la fois. Celle-ci, puis la suivante.';
   }
   if (dossier && genre === 'retard') c.pret = 'Dossier : ' + dossier;
@@ -1497,8 +1497,7 @@ function paquetCarte(l, k = paquetCompte()) {
       <h1>${esc(c.titre)}</h1>
       ${c.pourquoi ? `<p class="pq">${esc(c.pourquoi)}</p>` : ''}${ligneFil(c)}
       ${x.noublie ? `<p class="pr-noublie">N’oublie pas : ${esc(court(x.noublie, 100))}</p>` : ''}
-    </article></div>
-    <p class="pq-aide">→ fait · ← pas encore · touche = Claude</p>`;
+    </article></div>`;
 }
 
 // Rendez-vous et tâches à heure fixe encore à venir aujourd'hui, sous le chiffre (décision du 04/11) ; détail dans « Journée »

@@ -154,7 +154,9 @@ body.mode-placard #app, body.mode-brief #app { padding: 0; max-width: 620px; min
 .pl-tampon { position: absolute; top: 14px; right: 14px; font-size: 19px; font-weight: 600; border: 2px solid; border-radius: 10px; padding: 4px 10px; opacity: 0; background: #FFFFFF; pointer-events: none; }
 .pl-tampon.fait { color: #2F7A4F; }
 .pl-tampon.tard { color: #5A5E66; }
-.pl-aide { margin: 14px 0 0; text-align: center; font-size: 18px; color: #5A5E66; }
+/* 26/11 (Franck : « trop d'informations sur l'écran, ça n'apporte pas grand-chose ») : les lignes d'aide qui répètent
+   les gestes et les boutons, vues cent fois, sont cachées */
+.pl-aide, .pq-aide { display: none !important; }
 
 /* placard vide */
 .pl-vide { justify-content: center; align-items: center; text-align: center; gap: 14px; }
