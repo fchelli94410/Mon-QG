@@ -90,7 +90,8 @@ export const BIENS = [
       { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
       { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
       { id: 'elec', nom: 'Électricité (échéancier OHM + régularisation annuelle)', freq: 'an', limite: 12, mots: /ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier/i, collecte: 'robot:ohm', ou: 'OHM Énergie (mensualisé : pas de facture mensuelle)' },
-      { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août)' },
+      // 26/11 (Franck) : la box Free est payée par FCI depuis août 2025 → plus attendue côté LMNP après 2025
+      { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août 2025)', absent: true, parAn: { 2025: { absent: false } } },
       { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, collecte: 'robot:etcgestion', ou: 'ETC Gestion (Orchestra)' },
       { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'robot:etcgestion', ou: 'ETC Gestion (exercice au 30/09)' },
       { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
@@ -495,7 +496,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersBien;
       const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj);
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
-    });
+    }).filter((d) => d.cases.length); // document absent cette année-là (parAn) : pas de ligne
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     const aClasser = b.id === 'banques' || b.id === 'fiscal' ? [] : nonReconnus(b.docs, fichiersBien, an, decisions);
