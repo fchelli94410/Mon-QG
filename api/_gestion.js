@@ -5,7 +5,7 @@
 
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU } from './_lmnp.js';
+import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PRO = '02 - Activités Professionnelles';
@@ -254,7 +254,9 @@ export function decisionGestionValide(cle, decision, soc = null) {
   return false;
 }
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
-export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}) {
+export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = []) {
+  // 26/11 : une case rouge est d'abord cherchée dans tout OneDrive (nom qui cite la société, mêmes mots, même période)
+  const entite = soc.id === 'perso' ? /finances personnelles|perso/ : soc.attendu;
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
   const tous = de([...lus.keys()]);
   // « À classer » : un fichier reconnu par un document de N'IMPORTE QUEL groupe de la société n'est pas à classer
@@ -274,7 +276,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}) {
       if (doc.dossiers) fs = unique([...fs, ...de(doc.dossiers.map((d) => (typeof d === 'function' ? d(an) : d))).filter((f) => !doc.dossiersMots || f.pour || doc.dossiersMots.test(f.nom)).map(classe)]);
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
-      const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj);
+      const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
+        .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entite) : null; return t ? marquerAilleurs(c, t) : c; });
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
@@ -333,7 +336,8 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     lot.forEach((ch, k) => lus.set(ch, r[k]));
   }
   const [decisions, attendus] = await Promise.all([contenuJson(at, soc.decisions(an)).then((d) => d || {}), attendusMonQG(soc)]);
-  const data = { ...etatDepuisFichiers(soc, lus, an, auj, decisions), maj: new Date().toISOString(), attendus };
+  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch(() => []);
+  const data = { ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus };
   caches.set(cle, { t: Date.now(), data });
   return data;
 }

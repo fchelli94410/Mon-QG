@@ -16,6 +16,7 @@ const GO = process.argv.includes('--go');
 const ONEDRIVE = process.env.ONEDRIVE_ALTEDIS || path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS');
 const DOSSIER = path.join(ONEDRIVE, '00 - Claude', 'Ranger');
 const REGLES_F = path.join(DOSSIER, 'regles.json');
+// sansAcc est utilisé plus bas par bienDe/regleDe (déclaré ici pour être prêt dès l'import)
 export const REGLES = fs.existsSync(REGLES_F) ? JSON.parse(fs.readFileSync(REGLES_F, 'utf8')) : { sources: [], ignorer: [], regles: [] };
 const JOURNAL_F = path.join(DOSSIER, 'journal.json');
 const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};
@@ -70,8 +71,15 @@ export function regleDe(texte) {
   return REGLES.regles.find((r) => r.si.every((x) => new RegExp(x, 'i').test(t)) && !(r.sauf || []).some((x) => new RegExp(x, 'i').test(t)));
 }
 
-export function cible(regle, date) {
-  const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour) };
+// Bien d'après l'adresse lue dans le document (Saint-Maurice en dernier : c'est aussi l'adresse postale de Franck)
+export function bienDe(texte) {
+  const t = sansAcc(texte).replace(/\s+/g, ' ');
+  const a = (REGLES.adresses || []).find((x) => new RegExp(x.motif, 'i').test(t));
+  return a ? a.bien : null;
+}
+
+export function cible(regle, date, bien = '') {
+  const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour), '{BIEN}': bien };
   const rempl = (s) => Object.entries(v).reduce((a, [k, x]) => a.split(k).join(x), s);
   return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: rempl(regle.nom) + '.pdf' };
 }
@@ -151,7 +159,10 @@ function main() {
       if (source === f) reconnus.set(f, r.id);
       const date = dateDe(texte, path.basename(f));
       if (!date) { stats.sansDate++; lignes.push(['sans date', r.id, source, '']); continue; }
-      const c = cible(r, date);
+      if (r.depuis && date.an < r.depuis) { lignes.push(['trop ancien', r.id, source, '']); continue; } // pas de dossiers créés pour les vieilles années
+      const bien = r.bien ? (typeof r.bien === 'string' ? r.bien : bienDe(texte)) : '';
+      if (r.bien && !bien) { stats.inconnus++; lignes.push(['bien inconnu', r.id, source, '']); continue; }
+      const c = cible(r, date, bien);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
       // même nom déjà rangé (un relevé par compte et par période) = déjà là, autre copie du même document
       const nom = c.nom;

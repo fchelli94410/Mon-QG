@@ -306,6 +306,28 @@ export function cases(doc, fichiers, an, auj) {
   return [];
 }
 
+// ---------- Vérifier partout avant de dire « manque » (26/11, demande de Franck) ----------
+// Une case rouge n'est montrée que si le document est introuvable dans TOUT OneDrive (index de la mémoire Mon QG) :
+// même mots que le document attendu, même période, et le nom ou le dossier cite le bien / la société.
+const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export function trouverAilleurs(doc, c, fichiers, entite) {
+  if (!doc || !doc.mots || String(doc.mots) === '/./' || !(c.etat === 'manque' || c.etat === 'introuvable')) return null;
+  const y = Number(String(c.periode || '').slice(0, 4));
+  return fichiers.find((f) => {
+    if (EXCLU.test(f.nom) || !doc.mots.test(f.nom)) return false;
+    if (entite && !entite.test(sansAccents(`${f.dossier}/${f.nom}`))) return false;
+    if (c.periode === 'unique') return true;
+    const d = dateDuNom(f.nom);
+    if (!d) return false;
+    if (/^exercice/.test(c.libelle || '')) return d.an === y || (d.an === y + 1 && new RegExp(`(?<!\\d)${y}(?!\\d)`).test(f.nom.slice(4)));
+    if (/^reçu en/.test(c.libelle || '')) return d.an === y + 1;
+    if (/^\d{4}-\d{2}$/.test(c.periode)) return d.an === y && d.mois === Number(c.periode.slice(5, 7));
+    if (/^\d{4}-T\d$/.test(c.periode)) return d.an === y && (c.mois || []).includes(d.mois);
+    return d.an === y;
+  }) || null;
+}
+export const marquerAilleurs = (c, f) => ({ ...c, etat: 'ok', fichiers: [{ nom: f.nom, lien: f.lien }], ailleurs: f.dossier });
+
 // ---------- Documents attendus (09/11, décision de Franck) ----------
 // Tout document qu'on attend (tâche ou relance Mon QG ouverte qui parle d'un document) apparaît dans « Ce qui manque »
 // tant que la tâche n'est pas faite : l'outil ne dépend plus de la mémoire de Claude.
@@ -494,6 +516,9 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     lot.forEach((c, k) => lus.set(c, r[k]));
   }
 
+  // 26/11 : index de tout OneDrive (mémoire Mon QG), pour vérifier chaque case rouge avant de la montrer
+  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch(() => []);
+  const ENTITE = { lehavre: /havre|raspail/, montevrain: /montevrain/, saintmaurice: /saint-maurice|st ?maurice|stmaurice/, arles: /arles|borie/, courbevoie: /courbevoie|cbv/, fiscal: /lmnp/ };
   const decisions = decisionsCorrigees(decisionsLues);
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
@@ -503,7 +528,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
     const docs = b.docs.map((doc) => {
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersBien;
-      const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj);
+      const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj)
+        .map((c) => { const t = ENTITE[b.id] ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, ENTITE[b.id]) : null; return t ? marquerAilleurs(c, t) : c; });
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
     }).filter((d) => d.cases.length); // document absent cette année-là (parAn) : pas de ligne
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };

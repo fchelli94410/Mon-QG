@@ -39,6 +39,19 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
+// 26/11 (Franck : « une case rouge ne doit vouloir dire qu'introuvable partout ») : tous les fichiers OneDrive dont le nom
+// cite une des années données, où qu'ils soient rangés. Sert à vérifier une case rouge avant de la montrer.
+export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
+  if (!memoireActive()) return [];
+  const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');
+  const out = [];
+  for (let debut = 0; debut < max; debut += 1000) {
+    const page = await sb(`qg_memoire?select=titre,lien,meta&source=eq.document&or=(${ou})&order=id&offset=${debut}&limit=1000`);
+    out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: (x.meta && x.meta.dossier) || '' })));
+    if (!page || page.length < 1000) break;
+  }
+  return out;
+}
 export async function ecrire(lignes) {
   const l = (lignes || []).filter((x) => x && x.id).map((x) => ({ ...x, maj: new Date().toISOString() }));
   // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
