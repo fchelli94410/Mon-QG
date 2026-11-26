@@ -80,7 +80,8 @@ export function dateRegle(regle, texte) {
     let a = +m.groups.a; if (a < 100) a += 2000;
     const mois = m.groups.m ? +m.groups.m : m.groups.mois ? MOIS.indexOf(m.groups.mois.toLowerCase().replace(/^fevr?$/, 'fevrier')) + 1 : 1;
     if (mois < 1 || mois > 12) continue;
-    return { an: a, mois, jour: m.groups.j ? +m.groups.j : 1 };
+    // groupe « n » (n° de facture) : deux factures du même jour ne s'écrasent pas ({N} dans le nom)
+    return { an: a, mois, jour: m.groups.j ? +m.groups.j : 1, ...(m.groups.n ? { n: m.groups.n.toUpperCase() } : {}) };
   }
   return null;
 }
@@ -101,7 +102,7 @@ export function bienDe(texte, apres, liste) {
 }
 
 export function cible(regle, date, bien = '') {
-  const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour), '{BIEN}': bien };
+  const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour), '{BIEN}': bien, '{N}': date.n || '' };
   const rempl = (s) => Object.entries(v).reduce((a, [k, x]) => a.split(k).join(x), s);
   return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: rempl(regle.nom) + '.pdf' };
 }
