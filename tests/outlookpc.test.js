@@ -29,12 +29,12 @@ test('EntryID lu dans l’id, sans appel à Microsoft', async () => {
   assert.equal(await entryIdHex(null, REST), ENTRY);
 });
 
-test('id immuable : Microsoft le convertit en id classique', async () => {
+test('id immuable (cartes) : le mail est relu sans l’en-tête ImmutableId, qui renvoie l’id classique', async () => {
   const appels = [];
-  const f = async (url, o) => { appels.push([url, JSON.parse(o.body)]); return { ok: true, json: async () => ({ value: [{ sourceId: IMMUABLE, targetId: REST }] }) }; };
+  const f = async (url, o) => { appels.push([url, o.headers]); return { ok: true, json: async () => ({ id: REST }) }; };
   assert.equal(await entryIdHex('AT', IMMUABLE, f), ENTRY);
-  assert.match(appels[0][0], /translateExchangeIds$/);
-  assert.deepEqual([appels[0][1].sourceIdType, appels[0][1].targetIdType], ['restImmutableEntryId', 'restId']);
+  assert.match(appels[0][0], /\/me\/messages\/.+\?\$select=id$/);
+  assert.equal(appels[0][1].Prefer, undefined);
   assert.equal(await entryIdHex('AT', IMMUABLE, async () => ({ ok: false, status: 403, text: async () => 'non' })), null);
   assert.equal(await entryIdHex(null, IMMUABLE), null);
 });

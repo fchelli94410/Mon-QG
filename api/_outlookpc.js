@@ -38,16 +38,16 @@ export function entryIdLocal(id) {
   return n >= 46 && e.length === n ? e.toString('hex').toUpperCase() : null;
 }
 
-// EntryID (hexadécimal) du mail, ou null : lu dans l'id ; sinon Microsoft convertit l'id immuable en id classique.
+// EntryID (hexadécimal) du mail, ou null : lu dans l'id ; sinon (id immuable des cartes) on relit le mail chez Microsoft
+// SANS l'en-tête « ImmutableId » : Graph renvoie alors l'id classique, qui contient l'EntryID.
+// (26/11 : translateExchangeIds est refusé, 403 ErrorAccessDenied, avec le jeton de Mon QG.)
 export async function entryIdHex(at, id, f = fetch) {
   const local = entryIdLocal(id);
   if (local || !at) return local;
   try {
-    const r = await f(G + '/me/translateExchangeIds', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ inputIds: [id], sourceIdType: 'restImmutableEntryId', targetIdType: 'restId' }) });
-    if (!r.ok) { console.warn('outlook pc : conversion refusée', r.status, (await r.text()).slice(0, 200)); return null; }
-    const v = ((await r.json()).value || [])[0];
-    return v && v.targetId ? entryIdLocal(v.targetId) : null;
+    const r = await f(G + '/me/messages/' + encodeURIComponent(id) + '?$select=id', { headers: { Authorization: 'Bearer ' + at } });
+    if (!r.ok) { console.warn('outlook pc : mail illisible', r.status, (await r.text()).slice(0, 200)); return null; }
+    return entryIdLocal((await r.json()).id);
   } catch (e) { console.warn('outlook pc :', e.message); return null; }
 }
 
