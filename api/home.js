@@ -632,10 +632,10 @@ export default async function handler(req, res) {
       const ios = /iPhone|iPad/i.test(ua);
       // 26/11 : sur le PC Windows, le mail s'ouvre dans Outlook classique (EntryID), le web reste en secours
       const pc = /Windows/i.test(ua) && !new URL(req.url, 'http://x').searchParams.get('web');
-      const [r, hex] = at ? await Promise.all([
-        graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })),
+      const [r, hex] = await Promise.all([
+        at ? graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })) : null,
         pc ? entryIdHex(at, id).catch(() => null) : null
-      ]) : [null, null];
+      ]);
       const m = r && r.ok ? await r.json() : null;
       if (hex) {
         res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');

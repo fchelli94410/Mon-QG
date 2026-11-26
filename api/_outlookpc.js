@@ -23,27 +23,32 @@ export function lienPC(lienOuId) {
   return id ? BASE_QG() + '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id) : null;
 }
 
-const b64VersHex = (b) => Buffer.from(String(b).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('hex').toUpperCase();
+// Les id d'Exchange (REST) remplacent « / » par « - » et « + » par « _ » (vérifié le 26/11 sur le PC de Franck).
+const octets = (id) => Buffer.from(String(id).replace(/-/g, '/').replace(/_/g, '+'), 'base64');
 
-// EntryID (hexadécimal) du mail, ou null. Essaie l'id REST, puis l'id immuable, puis la propriété MAPI PR_ENTRYID.
+// Un id REST « classique » (AAMk…, type 3) contient l'EntryID d'Outlook : 00 03 <long. 2 o.> <boîte> 00 <long. 2 o.> <EntryID>.
+// Aucun appel à Microsoft. Les id « immuables » (AAkA…, type 9) n'en contiennent pas : null.
+export function entryIdLocal(id) {
+  const b = octets(id);
+  if (b.length < 50 || b[0] !== 0 || b[1] !== 3) return null;
+  const i = 4 + b.readUInt16LE(2) + 1;
+  if (i + 2 > b.length) return null;
+  const n = b.readUInt16LE(i);
+  const e = b.subarray(i + 2, i + 2 + n);
+  return n >= 46 && e.length === n ? e.toString('hex').toUpperCase() : null;
+}
+
+// EntryID (hexadécimal) du mail, ou null : lu dans l'id ; sinon Microsoft convertit l'id immuable en id classique.
 export async function entryIdHex(at, id, f = fetch) {
-  const H = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' };
-  for (const sourceIdType of ['restId', 'restImmutableEntryId']) {
-    try {
-      const r = await f(G + '/me/translateExchangeIds', { method: 'POST', headers: H, body: JSON.stringify({ inputIds: [id], sourceIdType, targetIdType: 'entryId' }) });
-      if (!r.ok) continue;
-      const v = ((await r.json()).value || [])[0];
-      if (v && v.targetId) { const hex = b64VersHex(v.targetId); if (hex.length >= 40) return hex; }
-    } catch { /* on essaie la suite */ }
-  }
+  const local = entryIdLocal(id);
+  if (local || !at) return local;
   try {
-    const r = await f(G + '/me/messages/' + encodeURIComponent(id) + "?$select=id&$expand=singleValueExtendedProperties($filter=id eq 'Binary 0x0FFF')", { headers: H });
-    if (r.ok) {
-      const p = (((await r.json()).singleValueExtendedProperties) || [])[0];
-      if (p && p.value) { const hex = b64VersHex(p.value); if (hex.length >= 40) return hex; }
-    }
-  } catch { /* rien */ }
-  return null;
+    const r = await f(G + '/me/translateExchangeIds', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inputIds: [id], sourceIdType: 'restImmutableEntryId', targetIdType: 'restId' }) });
+    if (!r.ok) { console.warn('outlook pc : conversion refusée', r.status, (await r.text()).slice(0, 200)); return null; }
+    const v = ((await r.json()).value || [])[0];
+    return v && v.targetId ? entryIdLocal(v.targetId) : null;
+  } catch (e) { console.warn('outlook pc :', e.message); return null; }
 }
 
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
