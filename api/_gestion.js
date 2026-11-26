@@ -49,7 +49,7 @@ const sansSCI = (re) => new RegExp(`^(?!.*(?:les ?3 ?m\\b|free ?riders|trident))
 export const SOCIETES = {
   fci: {
     id: 'fci', nom: 'FCI', titre: 'Gestion FCI', couleur: '#1E3A8A', domaine: 'Professionnel',
-    resume: 'Holding de Franck (SASU à l’impôt sur les sociétés, associé unique, comptable Fideliance)',
+    resume: 'Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)',
     attendu: /\bfci\b|chrisland/i,
     decisions: (an) => `${FCI}/217 - Bilans et impôts/Gestion FCI ${an} - décisions.json`,
     groupes: [
@@ -90,6 +90,16 @@ export const SOCIETES = {
           { id: 'greffe', nom: 'Dépôt des comptes au greffe', freq: 'an', cloture: true, limite: 7, mots: GREFFE, dossiers: [`${FCI}/211 - Juridique`], dossiersMots: DEPOT_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (dans le mois après l’approbation)' },
           { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', cloture: true, limite: 5, mots: IS, collecte: 'toi', ou: 'impots.gouv (espace professionnel)', parAn: { 2025: { absent: true } } /* 26/11 : pas d'IS sur l'exercice 2025 (perte FCI, résultat fiscal Chelsy -226 €) */ },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: CFE, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' }
+        ]
+      },
+      {
+        // 26/11 (Franck) : FCI est une SARLU ; gérant majoritaire = indépendant (pas de fiche de paie).
+        // Ses cotisations Urssaf sont PAYÉES par FCI, calculées sur le revenu déclaré chaque année (volet social de la déclaration perso).
+        id: 'social', nom: 'Urssaf du gérant', gestion: 'Cotisations du gérant payées par FCI (compte indépendant urssaf.fr)',
+        dossiers: [`${FCI}/216 - Rémunération et social`],
+        docs: [
+          { id: 'echeancier', nom: 'Échéancier des cotisations Urssaf du gérant', freq: 'an', limite: 3, mots: /^(?=.*urssaf)(?=.*(?:[ée]ch[ée]ancier|appel|cotisations?))(?!.*attestation)/i, collecte: 'toi', ou: 'urssaf.fr (compte indépendant, documents)' },
+          { id: 'attestation', nom: 'Attestation annuelle des cotisations Urssaf versées', freq: 'an', apres: 4, mots: /^(?=.*urssaf)(?=.*attestation)/i, collecte: 'toi', ou: 'urssaf.fr (compte indépendant, attestations)' }
         ]
       },
       {
