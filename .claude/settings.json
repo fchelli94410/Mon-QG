@@ -1,6 +1,8 @@
 {
+  "outputStyle": "Concise",
   "hooks": {
     "Stop": [
+      { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/longueur.mjs\"" } ] },
       { "hooks": [ { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/verif-sources.sh\"" } ] },
       { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/memoire-discussion.mjs\"", "timeout": 30 } ] }
     ]
