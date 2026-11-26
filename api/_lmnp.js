@@ -86,7 +86,7 @@ export const BIENS = [
     id: 'saintmaurice', nom: 'Saint-Maurice', gestion: 'Toi (courte durée)',
     dossiers: [`${LMNP}/113-Saint-Maurice - Résidence principale`, (an) => `${COMPTA(an)}/Saint-Maurice`, (an) => `${COMPTA(an)}/Recettes`],
     docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
+      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true, parAn: { 2025: { mois: [7, 8, 9, 10, 11, 12] } } }, // 26/11 : Booking Saint-Maurice ouvert en juillet 2025
       { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
       { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
       { id: 'elec', nom: 'Électricité (échéancier OHM + régularisation annuelle)', freq: 'an', limite: 12, mots: /ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier/i, collecte: 'robot:ohm', ou: 'OHM Énergie (mensualisé : pas de facture mensuelle)' },
@@ -107,9 +107,9 @@ export const BIENS = [
     id: 'arles', nom: 'Arles', gestion: 'Conciergerie arlésienne (courte durée)',
     dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`, (an) => `${COMPTA(an)}/Recettes`],
     docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true },
-      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
-      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
+      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
+      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
+      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
       // EDF facturait tous les 2 mois jusqu'en juillet, puis OHM chaque mois
       { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: [1, 3, 5, 7, 8, 9, 10, 11, 12], jour: 20, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie', parAn: { 2025: { mois: [1, 3, 5, 7, 9, 11], ou: 'EDF (tous les 2 mois)' } } },
       { id: 'box', nom: 'Box internet RED by SFR', freq: 'mois', mois: TOUS, jour: 20, mots: /red by sfr|\bsfr\b/i, collecte: 'robot:redsfr', ou: 'RED by SFR' },
@@ -509,7 +509,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP()]);
   // Dépenses ponctuelles (achats, travaux, réparations, notes de frais) : contrôlées par le pointage des relevés, mois par mois
   const banques = biens.find((b) => b.id === 'banques');
-  if (banques) {
+  // 26/11 : année passée sans pointage (2025, comptes faits et vérifiés avec Fideliance) : pas de ligne « à venir » pour rien
+  if (banques && (pointage || an >= Number(auj.slice(0, 4)))) {
     const dernier = pointage && pointage.maj ? pointage.maj.slice(0, 7) : null; // relevés pointés jusqu'au mois précédent le pointage
     const cs = TOUS.map((m) => {
       const periode = `${an}-${p2(m)}`;
