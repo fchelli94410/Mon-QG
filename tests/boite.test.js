@@ -1,7 +1,7 @@
 // 26/11 : adresse de rangement (api/_boite.js) : où va chaque document que Franck s'envoie
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { destination, nomDoc, objetDe, dateDoc, ADRESSE_RE } from '../api/_boite.js';
+import { destination, nomDoc, objetDe, dateDoc, commentaireDe, ADRESSE_RE } from '../api/_boite.js';
 
 const J = '2026-11-23';
 test('adresses reconnues', () => {
@@ -37,10 +37,14 @@ test('société en contrôle → son dossier Administratif', () => {
 });
 test('nom selon la règle : date - émetteur - objet - montant - entité', () => {
   const objet = objetDe('LMNP Saint-Maurice - four et micro-ondes', {});
-  assert.equal(objet, 'four et micro-ondes');
-  assert.equal(nomDoc({ jour: J, emetteur: 'IKEA', objet, montant: '349.90', entite: 'Saint-Maurice', ext: '.jpg' }), '2026-11-23 - IKEA - four et micro-ondes - 349,90 € - Saint-Maurice.jpg');
+  assert.equal(objet, 'Four et micro-ondes');
+  assert.equal(nomDoc({ jour: J, emetteur: 'IKEA', objet, montant: '349.90', entite: 'Saint-Maurice', ext: '.jpg' }), '2026-11-23 - IKEA - Four et micro-ondes - 349,90 € - Saint-Maurice.jpg');
 });
 test('date lue dans le document, sinon jour d’envoi', () => {
   assert.equal(dateDoc({ date: '21/11/2026' }, '2026-11-26T10:00:00Z'), '2026-11-21');
   assert.equal(dateDoc({}, '2026-11-26T10:00:00Z'), '2026-11-26');
+});
+test('mot de Franck sans signature ni transfert (essai du 26/11)', () => {
+  assert.equal(commentaireDe('TR: ikea saint maurice', 'Sincères Salutations. Franck CHELLI De : Franck Chelli Envoyé : jeudi'), 'ikea saint maurice');
+  assert.equal(commentaireDe('[Scan] 2026-11-26 14:30', 'LMNP Arles facture plombier -- Envoyé avec Genius Scan'), 'LMNP Arles facture plombier');
 });

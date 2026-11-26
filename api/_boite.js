@@ -92,7 +92,16 @@ export function objetDe(commentaire, lu) {
   const o = String(commentaire || '').replace(/\b(lmnp|fci|chelsy( invest)?|perso|pour)\b/gi, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
   const sansBien = BIENS.reduce((s, [, re]) => s.replace(re, ''), o).replace(/\s+/g, ' ').trim().replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
-  return sansBien || (lu && (lu.type || lu.resume) ? String(lu.type || lu.resume).slice(0, 60) : 'document');
+  const r = sansBien || (lu && (lu.type || lu.resume) ? String(lu.type || lu.resume).slice(0, 60) : 'document');
+  return r.charAt(0).toUpperCase() + r.slice(1);
+}
+
+// Le mot de Franck : l'objet du mail (sans « TR : », « Fwd : ») et le début du texte, sans signature ni mail transféré
+// (essai du 26/11 : « Sincères Salutations. Franck CHELLI De … Envoyé … » était entré dans le nom du fichier)
+export function commentaireDe(sujet, texte) {
+  const s = String(sujet || '').replace(/^\s*((tr|fwd?|re|transf[ée]r[ée])\s*:\s*)+/i, '').replace(/^\[scan\][\d\s:-]*/i, '').trim();
+  const t = String(texte || '').split(/sinc[èe]res salutations|cordialement|(?:^|\s)--(?:\s|$)|envoy[ée] (de|avec)|de\s*:|from\s*:|franck chelli/i)[0].replace(/\s+/g, ' ').trim();
+  return `${s} ${t}`.replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 async function g(at, url, opts = {}) {
@@ -112,7 +121,7 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
   let reste = max;
   for (const m of mails) {
     if (reste <= 0) break;
-    const commentaire = `${m.subject || ''} ${m.bodyPreview || ''}`.replace(/envoy[ée] de mon iphone/ig, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const commentaire = commentaireDe(m.subject, m.bodyPreview);
     const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30)) : [];
     let faits = 0;
     for (const x of pjs) {
@@ -127,6 +136,9 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const d = destination(commentaire, texte, jour);
       const ext = (/\.[a-z0-9]{2,5}$/i.exec(x.nom || '') || [''])[0].toLowerCase();
       const nom = nomDoc({ jour, emetteur: lu.emetteur || '', objet: objetDe(commentaire, lu), montant: lu.montant, entite: d.entite, ext });
+      // même document déjà rangé (envoyé puis transféré) : même taille dans le dossier = doublon, pas de 2e copie
+      const deja = await g(at, '/me/drive/root:/' + d.dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,size&$top=999').then((x) => (x.ok ? x.json() : { value: [] })).catch(() => ({ value: [] }));
+      if ((deja.value || []).some((f) => f.size === buf.length)) continue;
       const envoye = await envoyerOneDrive(at, d.dossier, nom, buf);
       ranges.push({ nom: envoye.nom, dossier: d.dossier, lien: envoye.webUrl, entite: d.entite });
       if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (FCI, Chelsy, un bien LMNP, perso) ?`);
