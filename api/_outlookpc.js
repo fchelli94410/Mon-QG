@@ -69,8 +69,11 @@ a.w{color:#5a5a57;font-size:20px}
 ${web ? `<a class="w" href="${esc(web)}">Ouvrir sur le web</a>` : ''}
 </main><script>
 var o=${JSON.stringify(o)};
-// Outlook a pris la main : on referme cet onglet (ou on revient à Mon QG s'il s'est ouvert dans le même onglet)
-window.addEventListener('blur',function(){setTimeout(function(){if(history.length>1)history.back();else try{window.close()}catch(e){}},1500)},{once:true});
-location.href=o;
+// 26/11 : on attend que Franck REVIENNE dans le navigateur (après Outlook ou après la question « Ouvrir Outlook ? »)
+// pour refermer cet onglet ou revenir à Mon QG. Avant, la page partait dès la perte du focus et annulait la question de Chrome.
+var parti=false;
+window.addEventListener('blur',function(){parti=true});
+window.addEventListener('focus',function(){if(!parti)return;setTimeout(function(){if(history.length>1)history.back();else try{window.close()}catch(e){}},300)});
+setTimeout(function(){location.href=o},300);
 </script></body></html>`;
 }
