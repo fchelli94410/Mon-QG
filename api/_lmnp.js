@@ -153,7 +153,7 @@ export const BIENS = [
     dossiers: [],
     docs: [
       { id: 'bred', nom: 'BRED (Saint-Maurice)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/BRED`, collecte: 'toi', ou: 'BRED (code SMS)' },
-      { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/LCL`, collecte: 'toi', ou: 'LCL (code SMS)' },
+      { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, moisSuivant: true, couvrePrecedent: true /* 26/11 : relevé daté du 5 du mois suivant (5 février = janvier) */, mots: /./, dossier: `${BANQUES}/LCL`, collecte: 'toi', ou: 'LCL (code SMS)' },
       { id: 'ca', nom: 'Crédit Agricole (Arles, Courbevoie)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Crédit Agricole`, collecte: 'toi', ou: 'Crédit Agricole (code SMS)' },
       { id: 'sg', nom: 'Société Générale (recettes)', freq: 'mois', mois: TOUS, jour: 22, mots: /./, dossier: `${BANQUES}/Société Générale`, collecte: 'toi', ou: 'Société Générale (code SMS)' },
       // 16/11 : toutes les banques et moyens de paiement servant aux biens, pas seulement 5 (oubli de N26, Trade Republic, PayPal)
@@ -251,7 +251,9 @@ export function cases(doc, fichiers, an, auj) {
   };
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
-      const t = bons.filter((f) => f.d.an === an && f.d.mois === m);
+      // couvrePrecedent (26/11, LCL) : relevé daté des premiers jours du mois (5 février) = relevé du mois précédent (janvier)
+      const moisCouvert = (d) => (doc.couvrePrecedent && d.jour && d.jour <= 12 ? (d.mois === 1 ? { an: d.an - 1, mois: 12 } : { an: d.an, mois: d.mois - 1 }) : d);
+      const t = bons.filter((f) => moisCouvert(f.d).an === an && moisCouvert(f.d).mois === m);
       // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
       const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
       const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
