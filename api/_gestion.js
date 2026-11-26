@@ -74,7 +74,8 @@ export const SOCIETES = {
           { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'an', limite: 12, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail', parAn: { 2025: { absent: true } } },
           { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 11, mots: /^(?!.*(?:\bstore\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\bm365\b|microsoft\b.*\bfci\b)/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
           { id: 'hostinger', nom: 'Hébergement Hostinger (site et mail FCI)', freq: 'an', limite: 5, mots: /hostinger/i, collecte: 'mail', ou: 'facture Hostinger ou PayPal par mail', parAn: { 2025: { absent: true }, 2026: { absent: true } } },
-          { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', cloture: true, limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
+          // facture du bilan de l'exercice : arrive l'année suivante, donc rangée dans FRAIS de l'année d'après
+          { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', cloture: true, limite: 6, mots: FIDELIANCE, dossiers: [(an) => `${FCI}/214 - Factures fournisseurs et frais/FRAIS ${an + 1}`], collecte: 'mail', ou: 'Fideliance' }
         ]
       },
       {
