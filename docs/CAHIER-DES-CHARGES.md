@@ -125,8 +125,8 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
   - taux d'erreur de Mon QG (§ 0) ;
   - mails rangés.
 
-### 2.3 Ce qui sort de l'écran principal [À VALIDER]
-Les habitudes, idées et objectifs de l'écran actuel, ainsi que le compteur « Mails à traiter ». Proposition : idées dans le menu, habitudes supprimées de l'accueil.
+### 2.3 Ce qui sort de l'écran principal *(validé le 26/11)*
+Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » quittent l'accueil. Les idées vont dans le menu discret ; les habitudes et objectifs y restent consultables. Aucune donnée n'est supprimée.
 
 ---
 
