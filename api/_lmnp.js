@@ -366,6 +366,7 @@ const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
+export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
   an = Number(an);
   const releves = [];
@@ -377,7 +378,9 @@ export async function sourcesPointage(at, an) {
       // pas de sous-dossier par année (Chelsy) : les relevés de l'année sont à la racine, nommés « AAAA… »
       const r = (await g(at, cheminApi(`${dossier}/${a}`) + ':/children?$top=999')) || await g(at, cheminApi(dossier) + ':/children?$top=999').then((x) => x && { value: (x.value || []).filter((it) => it.name.startsWith(String(a))) });
       for (const it of (r && r.value) || []) {
-        if (!it.file || !/\.pdf$/i.test(it.name) || (filtre && !filtre.test(it.name))) continue;
+        // 26/11 : relevés d'épargne et de bourse rangés dans les mêmes dossiers (PEA, livrets, CSL, dépôt à terme…) : pas des comptes de dépenses
+        // (erreur du 26/11 : 195 achats d'actions du PEA affichés « justificatif manquant » dans le LMNP 2026)
+        if (!it.file || !/\.pdf$/i.test(it.name) || (filtre && !filtre.test(it.name)) || PAS_COMPTE_DEPENSES.test(it.name)) continue;
         if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
         const sous = compte === 'bunq' ? (/bunq (\w+)/i.exec(it.name) || [])[1] : null;
         releves.push({ nom: it.name, compte: sous ? `bunq ${sous}` : compte, bunq: compte === 'bunq', url: it['@microsoft.graph.downloadUrl'] });
