@@ -1,0 +1,121 @@
+-- Cœur de Mon QG : tables Supabase (Postgres). À exécuter une fois dans Supabase › SQL Editor.
+-- Les index uniques sont la garantie anti-doublon : la base refuse un second élément identique.
+
+create table if not exists qg_taches (
+  id uuid primary key default gen_random_uuid(),
+  cle text not null,                 -- empreinte du titre (mots utiles triés)
+  source_id text,                    -- ex. 'mail:<internetMessageId>' : un mail ne crée jamais deux tâches
+  titre text not null,
+  detail text,
+  date date,                         -- null = « Un jour »
+  un_jour_depuis date,
+  statut text not null default 'ouverte' check (statut in ('ouverte', 'faite', 'supprimee')),
+  fait_le timestamptz,
+  source text,
+  mail_lien text,
+  groupe text,                       -- ex. 'retours-amazon' : une seule tâche ouverte par groupe
+  nb_groupe int,
+  dossier_id uuid,
+  notion_id text,
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+create unique index if not exists qg_taches_source on qg_taches (source_id) where source_id is not null;
+create unique index if not exists qg_taches_cle_ouverte on qg_taches (cle) where statut = 'ouverte';
+create unique index if not exists qg_taches_groupe_ouvert on qg_taches (groupe) where statut = 'ouverte' and groupe is not null;
+create index if not exists qg_taches_statut on qg_taches (statut, date);
+
+create table if not exists qg_relances (
+  id uuid primary key default gen_random_uuid(),
+  cle text not null,
+  source_id text,                    -- 'envoi:<internetMessageId>' du mail envoyé
+  genre text not null default 'attente' check (genre in ('attente', 'echeance')),
+  objet text not null,
+  contact text,
+  destinataires text[] not null default '{}',
+  envoye_le date,
+  envoye_a_instant timestamptz,
+  prochaine date,
+  nb_relances int not null default 0,
+  statut text not null default 'ouverte' check (statut in ('ouverte', 'fermee')),
+  ferme_raison text,
+  ferme_par text,
+  ferme_le date,
+  mail_internet_id text,
+  conversation_id text,
+  mail_lien text,
+  dossier_id uuid,
+  source text,
+  notion_id text,
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+create unique index if not exists qg_relances_source on qg_relances (source_id) where source_id is not null;
+create unique index if not exists qg_relances_cle_ouverte on qg_relances (cle) where statut = 'ouverte';
+create index if not exists qg_relances_statut on qg_relances (statut, prochaine);
+create index if not exists qg_relances_conv on qg_relances (conversation_id) where statut = 'ouverte';
+
+create table if not exists qg_questions (
+  id uuid primary key default gen_random_uuid(),
+  cle text not null unique,          -- une question n'est JAMAIS posée deux fois
+  texte text not null,
+  choix text[] not null default '{Oui,Non}',
+  action jsonb not null,
+  contexte jsonb,
+  statut text not null default 'ouverte' check (statut in ('ouverte', 'repondue', 'expiree')),
+  reponse text,
+  posee_le date,
+  repondu_le date,
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+create index if not exists qg_questions_ouvertes on qg_questions (statut) where statut = 'ouverte';
+
+create table if not exists qg_dossiers (
+  id uuid primary key default gen_random_uuid(),
+  cle text not null,
+  titre text not null,
+  objectif_fin text not null check (length(trim(objectif_fin)) > 0), -- pas d'objectif de fin, pas de dossier
+  statut text not null default 'ouverte' check (statut in ('ouverte', 'close')),
+  avancement int not null default 0 check (avancement between 0 and 100),
+  ou_on_en_est text,
+  attend_quoi text,
+  attend_qui text,
+  clos_le date,
+  notion_id text,
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+create unique index if not exists qg_dossiers_cle_ouverte on qg_dossiers (cle) where statut = 'ouverte';
+
+-- Chaque mail envoyé ou reçu déjà analysé : jamais analysé deux fois.
+create table if not exists qg_mails_suivis (
+  id uuid primary key default gen_random_uuid(),
+  internet_id text not null unique,
+  sens text not null check (sens in ('envoye', 'recu')),
+  conversation_id text,
+  decision text,                     -- 'relance', 'question', 'rien', 'tache'
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+
+-- Historique : qui a changé quoi, quand (rien n'est effacé ici).
+create table if not exists qg_historique (
+  id bigserial primary key,
+  table_nom text not null,
+  element_id text,
+  action text not null,
+  avant jsonb,
+  apres jsonb,
+  par text,
+  quand timestamptz not null default now(),
+  version int not null default 1,
+  cree_le timestamptz not null default now(),
+  maj timestamptz
+);
+create index if not exists qg_historique_element on qg_historique (element_id, quand);

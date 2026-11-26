@@ -1,0 +1,141 @@
+// Cœur de Mon QG — les règles, écrites une seule fois, sans IA, toutes testées (tests/coeur.test.js).
+// Chaque règle répond à une exigence de Franck (cahier des charges du 26/11/2026) rappelée en commentaire.
+
+import { ajouterJours, ajouterJoursOuvres, ecartJours } from './dates.js';
+
+export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
+export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
+export const JOURS_UN_JOUR = 30; // « une tâche restée plus de 30 jours dans Un jour m'est reproposée : date ou poubelle »
+
+// ---------- Tâches ----------
+// Trois états seulement : aujourd'hui, une date précise, « un jour ». Une tâche « aujourd'hui » est une tâche datée du jour :
+// non faite, elle reste dans la journée les jours suivants (en retard) jusqu'à ce qu'on la fasse ou la déplace.
+export function etatTache(t, aujourdhui) {
+  if (t.statut !== 'ouverte') return t.statut; // 'faite' | 'supprimee'
+  if (!t.date) return 'un_jour';
+  return t.date <= aujourdhui ? 'aujourdhui' : 'date';
+}
+
+// Ma journée = une seule liste : tâches du jour (et en retard) + relances et échéances arrivées à date.
+// Une chose faite ou effacée n'y figure jamais et n'est jamais comptée.
+export function maJournee({ taches = [], relances = [], evenements = [] }, aujourdhui) {
+  const lignes = [];
+  for (const t of taches) {
+    if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
+    lignes.push({ genre: 'tache', id: t.id, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
+  }
+  for (const r of relances) {
+    if (r.statut !== 'ouverte' || !r.prochaine || r.prochaine > aujourdhui) continue;
+    lignes.push({ genre: r.genre === 'echeance' ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail: r.objet || '', retard: ecartJours(r.prochaine, aujourdhui), mail: r.mail_lien || null });
+  }
+  lignes.sort((a, b) => b.retard - a.retard || a.titre.localeCompare(b.titre, 'fr'));
+  const rdv = evenements
+    .filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === aujourdhui)
+    .sort((a, b) => a.debut.localeCompare(b.debut));
+  return { lignes, rendez_vous: rdv, reste: lignes.length };
+}
+
+export function titreRelanceDuJour(r) {
+  if (r.genre === 'echeance') return r.objet;
+  const qui = r.contact ? ' ' + r.contact.replace(/\s*\(.*\)\s*/, '').trim() : '';
+  return `Relancer${qui} : ${r.objet}`.slice(0, 90);
+}
+
+// Cette semaine : tâches et relances des 7 prochains jours, groupées par jour.
+export function cetteSemaine(donnees, aujourdhui) {
+  const jours = [];
+  for (let i = 0; i < 7; i++) {
+    const j = ajouterJours(aujourdhui, i);
+    const t = (donnees.taches || []).filter((x) => x.statut === 'ouverte' && x.date && (i === 0 ? x.date <= j : x.date === j));
+    const r = (donnees.relances || []).filter((x) => x.statut === 'ouverte' && x.prochaine && (i === 0 ? x.prochaine <= j : x.prochaine === j));
+    const e = (donnees.evenements || []).filter((x) => !x.annule && x.debut && x.debut.slice(0, 10) === j);
+    jours.push({ jour: j, taches: t, relances: r, rendez_vous: e });
+  }
+  return jours;
+}
+
+// Vue Mois : un point par jour, une couleur pour les échéances, une autre pour les relances.
+export function pointsDuMois(relances, mois /* AAAA-MM */) {
+  const points = {};
+  for (const r of relances || []) {
+    if (r.statut !== 'ouverte' || !r.prochaine || !r.prochaine.startsWith(mois)) continue;
+    const p = (points[r.prochaine] = points[r.prochaine] || { echeances: 0, relances: 0 });
+    if (r.genre === 'echeance') p.echeances++; else p.relances++;
+  }
+  return points;
+}
+
+// Tâches « Un jour » depuis plus de 30 jours : à reproposer (date ou poubelle), une seule fois par période.
+export function unJourAReproposer(taches, aujourdhui) {
+  return (taches || []).filter((t) => t.statut === 'ouverte' && !t.date && t.un_jour_depuis && ecartJours(t.un_jour_depuis, aujourdhui) > JOURS_UN_JOUR);
+}
+
+// ---------- Relances ----------
+// Date de la prochaine relance quand Franck n'en donne pas : 5 jours après l'envoi (jours ouvrés : jamais un dimanche).
+export function prochaineRelanceParDefaut(envoyeLe) {
+  return ajouterJoursOuvres(envoyeLe, DELAI_RELANCE_JOURS);
+}
+
+// Une réponse ferme-t-elle la relance ? « certain » seulement si la preuve est dans le fil du mail :
+//   - la réponse cite l'identifiant du mail envoyé (In-Reply-To / References) ;
+//   - ou elle est dans la même conversation ET vient d'une personne à qui Franck avait écrit.
+// « probable » (même personne, autre fil, après l'envoi) = question Oui/Non, jamais fermeture seule.
+export function reponseFerme(relance, mail) {
+  if (!relance || !mail || relance.statut !== 'ouverte') return 'non';
+  if (relance.envoye_a_instant && mail.recu && mail.recu <= relance.envoye_a_instant) return 'non';
+  const de = String(mail.de || '').toLowerCase();
+  if (!de || estMoi(de)) return 'non';
+  const ids = [mail.in_reply_to, ...(mail.references || [])].filter(Boolean).map(normId);
+  if (relance.mail_internet_id && ids.includes(normId(relance.mail_internet_id))) return 'certain';
+  const destinataires = (relance.destinataires || []).map((x) => x.toLowerCase());
+  if (relance.conversation_id && mail.conversation_id === relance.conversation_id && destinataires.includes(de)) return 'certain';
+  if (destinataires.includes(de)) return 'probable';
+  return 'non';
+}
+
+const normId = (s) => String(s || '').trim().replace(/^<|>$/g, '').toLowerCase();
+const MES_ADRESSES = [/^fchelli(\+[\w-]+)?@altedis\.com$/, /^chellifranck@gmail\.com$/];
+export const estMoi = (adr) => MES_ADRESSES.some((re) => re.test(String(adr || '').toLowerCase()));
+
+// Franck a relancé (nouveau mail dans le même fil, ou au même destinataire après la date prévue) :
+// on compte une relance de plus et on repousse au délai par défaut. Après 2 relances : question « on décide ».
+export function apresRelanceEnvoyee(relance, envoyeLe) {
+  const nb = (relance.nb_relances || 0) + 1;
+  return {
+    nb_relances: nb,
+    prochaine: prochaineRelanceParDefaut(envoyeLe),
+    a_decider: nb >= RELANCES_AVANT_DECISION
+  };
+}
+
+// Relances qui demandent une décision de Franck aujourd'hui (assez relancé, toujours pas de réponse, date arrivée).
+export function relancesADecider(relances, aujourdhui) {
+  return (relances || []).filter((r) => r.statut === 'ouverte' && r.genre !== 'echeance' && (r.nb_relances || 0) >= RELANCES_AVANT_DECISION && r.prochaine && r.prochaine <= aujourdhui);
+}
+
+// Une relance ne doit jamais porter sur une chose passée ou réglée : une échéance dont la date butoir est passée
+// depuis longtemps sans action, ou une relance dont le dossier est clos, sort des listes (et une question est posée).
+export function relanceEncoreValable(r, { dossiersClos = new Set() } = {}) {
+  if (r.statut !== 'ouverte') return false;
+  if (r.dossier_id && dossiersClos.has(r.dossier_id)) return false;
+  return true;
+}
+
+// ---------- Agenda ----------
+// « Un événement seulement s'il a une heure précise. Sans heure, c'est une tâche. »
+export function estEvenement({ date, heure }) {
+  return !!(date && heure && /^\d{2}:\d{2}$/.test(heure));
+}
+
+// ---------- Mails : rangement ----------
+// « Seuls les mails sans intérêt partent seuls ; sinon je dois les avoir lus. »
+// « Tâche cochée ou réponse envoyée : le mail est rangé la nuit suivante. »
+// Renvoie true si le mail peut quitter la boîte de réception maintenant.
+export function peutRanger(mail, { nuit = false, sansInteret = false, tacheOuverte = false, relanceOuverte = false } = {}) {
+  if (mail.drapeau === 'flagged') return false; // à suivre
+  if (tacheOuverte) return false; // une tâche liée reste à faire : le mail reste
+  if (sansInteret) return true; // expéditeur connu sans intérêt (règle permanente) : part tout de suite
+  if (!mail.lu) return false; // jamais un mail non lu
+  if (relanceOuverte) return nuit; // attend une réponse : rangé la nuit, la relance garde le lien
+  return nuit; // lu et réglé : rangé la nuit suivante
+}

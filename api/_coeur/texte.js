@@ -1,0 +1,111 @@
+// Cœur de Mon QG — reconnaître qu'il s'agit de la même chose, même formulée autrement.
+// Règle : deux formulations de la même chose donnent la même « empreinte » (mots utiles, sans accents, verbes ramenés
+// à un seul mot). La similarité de deux empreintes décide : même chose (on met à jour), doute (question Oui/Non),
+// autre chose (on crée). Aucune IA ici : le résultat est toujours le même pour les mêmes mots.
+
+import crypto from 'node:crypto';
+
+export const SEUIL_MEME = 0.8; // à partir d'ici : c'est la même chose, on met à jour
+export const SEUIL_DOUTE = 0.5; // entre les deux : question Oui/Non
+
+const VIDES = new Set(`le la les l un une des du de d au aux et ou a à en est sont pour par sur sous dans avec sans pas plus
+que qui quoi ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs je j tu il elle on nous vous ils
+elles me m te t se s y lui moi toi faut faire fais fait il-faut bien très tres chez vers entre apres après avant aujourd
+aujourdhui hui demain soir matin midi aprem semaine prochain prochaine encore deja déjà stp merci svp mr m mme monsieur madame`.split(/\s+/));
+
+// Verbes qui veulent dire la même action → un seul mot. Le premier de chaque liste est le mot retenu.
+const SYNONYMES = [
+  ['appeler', 'appel', 'appelle', 'telephoner', 'tel', 'phoner', 'joindre', 'rappeler', 'rappel'],
+  ['ecrire', 'mail', 'mailer', 'email', 'envoyer', 'envoi', 'repondre', 'reponse', 'message', 'sms', 'texto'],
+  ['relancer', 'relance', 'relances', 'redemander', 'recontacter'],
+  ['demander', 'demande', 'solliciter', 'questionner'],
+  ['payer', 'paiement', 'regler', 'reglement', 'virer', 'virement'],
+  ['rdv', 'rendezvous', 'rendez-vous', 'reunion', 'meeting', 'visio', 'call', 'point'],
+  ['deposer', 'depot', 'retour', 'retours', 'renvoyer', 'retourner'],
+  ['verifier', 'controler', 'checker', 'regarder', 'consulter', 'lire', 'relire'],
+  ['signer', 'signature'],
+  ['acheter', 'achat', 'commander', 'commande'],
+  ['preparer', 'prepa', 'preparation'],
+  ['facture', 'factures', 'facturation']
+];
+// Abréviations courantes de Franck → mots complets (« TH Arles » = « taxe d'habitation Arles »).
+const ABREV = { th: 'taxe habitation', tf: 'taxe fonciere', ag: 'assemblee generale', rib: 'rib', ndf: 'note frais' };
+const SYN = new Map();
+for (const liste of SYNONYMES) for (const m of liste) SYN.set(m, liste[0]);
+
+export function sansAccents(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+// Mots utiles d'une phrase, ramenés à une forme unique (pluriel simple retiré, synonymes regroupés).
+export function mots(s) {
+  const brut = sansAccents(s).toLowerCase()
+    .replace(/(^|\s)(re|tr|fw|fwd)\s*:/g, ' ')
+    .replace(/[’'`]/g, ' ')
+    .replace(/[^a-z0-9@.\-\s]/g, ' ')
+    .replace(/\b(th|tf|ag|rib|ndf)\b/g, (a) => ABREV[a])
+    .split(/\s+/);
+  const out = [];
+  for (let m of brut) {
+    m = m.replace(/^[.\-]+|[.\-]+$/g, '');
+    if (!m || VIDES.has(m)) continue;
+    if (/^\d+$/.test(m) && m.length < 2) continue;
+    if (SYN.has(m)) m = SYN.get(m);
+    else if (m.length > 4 && m.endsWith('s') && !m.endsWith('ss')) m = m.slice(0, -1);
+    if (SYN.has(m)) m = SYN.get(m);
+    if (m.length < 2) continue;
+    if (!out.includes(m)) out.push(m);
+  }
+  return out;
+}
+
+// Empreinte : les mots utiles triés. Même empreinte = même chose, quel que soit l'ordre des mots.
+export function empreinte(s) {
+  return mots(s).sort().join(' ');
+}
+
+export function hash(s, n = 16) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, n);
+}
+
+// Similarité de deux phrases (0 à 1). Les mots rares (noms propres, numéros) pèsent plus que les verbes.
+export function similarite(a, b) {
+  const A = new Set(mots(a));
+  const B = new Set(mots(b));
+  if (!A.size || !B.size) return 0;
+  const poids = (m) => (/\d/.test(m) ? 3 : SYNONYMES.some((l) => l[0] === m) ? 0.6 : m.length >= 5 ? 1.5 : 1);
+  let commun = 0;
+  let total = 0;
+  for (const m of new Set([...A, ...B])) {
+    const p = poids(m);
+    total += p;
+    if (A.has(m) && B.has(m)) commun += p;
+  }
+  // un titre entièrement contenu dans l'autre (« Appeler Fabien » / « Appeler Fabien pour le volet ») compte fort
+  const petit = A.size <= B.size ? A : B;
+  const grand = petit === A ? B : A;
+  const inclus = [...petit].every((m) => grand.has(m)) && petit.size >= 2;
+  const j = total ? commun / total : 0;
+  return inclus ? Math.max(j, 0.85) : j;
+}
+
+// Verdict pour une nouvelle chose face aux choses ouvertes du même genre.
+// Renvoie { verdict: 'meme' | 'doute' | 'nouveau', element, score }.
+export function comparer(texte, existants, lireTexte = (x) => x.titre) {
+  let meilleur = null;
+  let score = 0;
+  for (const e of existants || []) {
+    const s = similarite(texte, lireTexte(e));
+    if (s > score) { score = s; meilleur = e; }
+  }
+  if (meilleur && score >= SEUIL_MEME) return { verdict: 'meme', element: meilleur, score };
+  if (meilleur && score >= SEUIL_DOUTE) return { verdict: 'doute', element: meilleur, score };
+  return { verdict: 'nouveau', element: null, score };
+}
+
+// Nom court d'un contact pour les clés (« Vanessa Soubrier (Fideliance) » → « vanessa soubrier fideliance »).
+export function contactCle(c) {
+  const adr = String(c || '').match(/[\w.+-]+@[\w.-]+/);
+  if (adr) return adr[0].toLowerCase();
+  return mots(c).join(' ');
+}

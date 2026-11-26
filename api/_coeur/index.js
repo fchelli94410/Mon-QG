@@ -1,0 +1,382 @@
+// Cœur de Mon QG — le SEUL point d'écriture des tâches, relances, questions et dossiers.
+// Écran, oral, Claude (MCP) et robots de nuit appellent ces fonctions, jamais la base directement.
+// Principe : vérifier ce qui existe → mettre à jour au lieu de recréer → dans le doute, une question Oui/Non.
+// Chaque changement est inscrit dans l'historique (qui, quand, avant, après) : tout s'explique et s'annule.
+
+import { baseSupabase } from './base.js';
+import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
+import { jourParis } from './dates.js';
+import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
+
+export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg' } = {}) {
+  const trace = async (table, element, action, avant, apres, par = qui) => {
+    await base.inserer('qg_historique', { table_nom: table, element_id: element, action, avant: avant || null, apres: apres || null, par, quand: new Date().toISOString() });
+  };
+
+  // Insère ; si la base répond « déjà présent », renvoie l'élément existant (jamais de doublon, jamais d'erreur muette).
+  async function insererOuRetrouver(table, ligne) {
+    try {
+      return { ligne: await base.inserer(table, ligne), cree: true };
+    } catch (e) {
+      if (!e.conflit) throw e;
+      const champ = e.champ && ligne[e.champ] != null ? e.champ : ligne.source_id != null ? 'source_id' : 'cle';
+      const candidats = await base.lire(table, { [champ]: ligne[champ] });
+      const existant = candidats.find((r) => r.statut === 'ouverte') || candidats[0];
+      if (!existant) throw e;
+      return { ligne: existant, cree: false };
+    }
+  }
+
+  // ---------- Questions Oui/Non ----------
+  // Une question n'est jamais posée deux fois : sa clé est unique pour toujours dans la base.
+  async function poserQuestion({ cle, texte, action, choix = ['Oui', 'Non'], contexte = null }) {
+    const { ligne, cree } = await insererOuRetrouver('qg_questions', {
+      cle, texte, choix, action, contexte, statut: 'ouverte', posee_le: aujourdhui()
+    });
+    if (cree) await trace('qg_questions', ligne.id, 'posee', null, { texte });
+    return { question: ligne, nouvelle: cree };
+  }
+
+  async function repondre(idQuestion, choix) {
+    const q = await base.un('qg_questions', 'id', idQuestion);
+    if (!q) throw new Error('question introuvable');
+    if (q.statut !== 'ouverte') return { deja: true, question: q };
+    const resultat = await executer(q.action, choix);
+    const apres = await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: choix, repondu_le: aujourdhui() }, q.version);
+    await trace('qg_questions', q.id, 'repondue', null, { choix });
+    return { question: apres, resultat };
+  }
+
+  // Ce que fait une réponse. Une seule liste d'actions possibles, connue à l'avance.
+  async function executer(action, choix) {
+    const oui = choix === 'Oui' || choix === (action && action.choix_oui);
+    switch (action && action.type) {
+      case 'meme_tache':
+        return oui ? fusionnerTache(action.existant, action.donnees) : creerTache({ ...action.donnees, forcer: true });
+      case 'meme_relance':
+        return oui ? fusionnerRelance(action.existant, action.donnees) : creerRelance({ ...action.donnees, forcer: true });
+      case 'fermer_relance':
+        return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
+      case 'creer_relance':
+        return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
+      case 'un_jour':
+        if (choix === 'Poubelle') return supprimerTache(action.tache);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(choix)) return deplacerTache(action.tache, choix);
+        return { rien: true };
+      case 'decider_relance':
+        if (choix === 'Abandonner') return fermerRelance(action.relance, 'abandon');
+        if (choix === 'Relancer') return reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
+        return { rien: true };
+      case 'clore_dossier':
+        return oui ? cloreDossier(action.dossier) : { rien: true };
+      default:
+        return { rien: true };
+    }
+  }
+
+  // ---------- Tâches ----------
+  // donnees : { titre, detail, date (AAAA-MM-JJ ou null = « un jour »), source, source_id (ex. 'mail:<id>'), mail_lien,
+  //             groupe (ex. 'retours-amazon'), dossier_id, forcer }
+  // Renvoie { action: 'cree' | 'maj' | 'question', tache?, question? }.
+  async function creerTache(d) {
+    const titre = String(d.titre || '').trim();
+    if (!titre) throw new Error('titre vide');
+    const date = d.date === undefined ? aujourdhui() : d.date;
+
+    // 1. Même source (même mail) : jamais deux tâches, même si la première est faite.
+    if (d.source_id) {
+      const deja = await base.un('qg_taches', 'source_id', d.source_id);
+      if (deja) return { action: 'maj', tache: deja, raison: 'meme_source' };
+    }
+    // 2. Même genre (ex. retours Amazon) : une seule tâche ouverte, on compte.
+    if (d.groupe) {
+      const ouvertes = await base.lire('qg_taches', { groupe: d.groupe, statut: 'ouverte' });
+      if (ouvertes.length) {
+        const g = ouvertes[0];
+        const nb = (g.nb_groupe || 1) + 1;
+        const apres = await base.modifier('qg_taches', g.id, { nb_groupe: nb, titre: d.titre_groupe ? d.titre_groupe(nb) : g.titre, detail: [g.detail, d.detail].filter(Boolean).join(' · ').slice(0, 600) }, g.version);
+        await trace('qg_taches', g.id, 'groupe+1', { nb_groupe: nb - 1 }, { nb_groupe: nb });
+        return { action: 'maj', tache: apres, raison: 'groupe' };
+      }
+    }
+    // 3. Même chose formulée autrement, parmi les tâches ouvertes.
+    if (!d.forcer) {
+      const ouvertes = await base.lire('qg_taches', { statut: 'ouverte' });
+      const v = comparer(titre, ouvertes);
+      if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
+      if (v.verdict === 'doute') {
+        const { question } = await poserQuestion({
+          cle: `meme_tache:${v.element.id}:${empreinte(titre)}`,
+          texte: `« ${titre} » : c'est la même chose que « ${v.element.titre} » ?`,
+          action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
+        });
+        return { action: 'question', question, proche: v.element };
+      }
+    }
+    // 4. Nouvelle tâche. La clé (empreinte) est unique parmi les tâches ouvertes : un second appel identique
+    //    au même instant (deux appareils, deux robots) retombe sur la première au lieu d'en créer une autre.
+    const ligne = {
+      cle: empreinte(titre) || hash(titre),
+      source_id: d.source_id || null,
+      titre: titre.slice(0, 120),
+      detail: d.detail || null,
+      date,
+      un_jour_depuis: date ? null : aujourdhui(),
+      statut: 'ouverte',
+      source: d.source || qui,
+      mail_lien: d.mail_lien || null,
+      groupe: d.groupe || null,
+      nb_groupe: d.groupe ? 1 : null,
+      dossier_id: d.dossier_id || null
+    };
+    const { ligne: t, cree } = await insererOuRetrouver('qg_taches', ligne);
+    if (cree) await trace('qg_taches', t.id, 'creee', null, { titre: t.titre, date: t.date });
+    return { action: cree ? 'cree' : 'maj', tache: t };
+  }
+
+  async function fusionnerTache(id, d) {
+    const t = await base.un('qg_taches', 'id', id);
+    if (!t) throw new Error('tâche introuvable');
+    const patch = {};
+    if (d.detail && !String(t.detail || '').includes(d.detail)) patch.detail = [t.detail, d.detail].filter(Boolean).join(' · ').slice(0, 600);
+    // la date la plus proche l'emporte (on ne repousse jamais en silence une chose déjà prévue)
+    if (d.date && (!t.date || d.date < t.date)) { patch.date = d.date; patch.un_jour_depuis = null; }
+    if (d.mail_lien && !t.mail_lien) patch.mail_lien = d.mail_lien;
+    if (!Object.keys(patch).length) return { action: 'maj', tache: t, raison: 'meme' };
+    const apres = await base.modifier('qg_taches', id, patch, t.version);
+    await trace('qg_taches', id, 'fusionnee', t, patch);
+    return { action: 'maj', tache: apres, raison: 'meme' };
+  }
+
+  async function changerTache(id, patch, action) {
+    for (let essai = 0; essai < 3; essai++) {
+      const t = await base.un('qg_taches', 'id', id);
+      if (!t) throw new Error('tâche introuvable');
+      try {
+        const apres = await base.modifier('qg_taches', id, patch(t), t.version);
+        await trace('qg_taches', id, action, { statut: t.statut, date: t.date }, { statut: apres.statut, date: apres.date });
+        return { action, tache: apres };
+      } catch (e) { if (!e.concurrence) throw e; }
+    }
+    throw new Error('tâche modifiée trop souvent en même temps');
+  }
+
+  // Cocher (« faite ») : idempotent, une tâche cochée deux fois reste cochée une fois.
+  const terminerTache = (id) => changerTache(id, (t) => (t.statut === 'faite' ? {} : { statut: 'faite', fait_le: new Date().toISOString() }), 'faite');
+  // Effacer : sort de toutes les listes et de tous les compteurs, sans être comptée faite.
+  const supprimerTache = (id) => changerTache(id, () => ({ statut: 'supprimee' }), 'supprimee');
+  const rouvrirTache = (id) => changerTache(id, () => ({ statut: 'ouverte', fait_le: null }), 'rouverte');
+  // Déplacer : une date, ou null pour « Un jour ».
+  const deplacerTache = (id, date) => changerTache(id, (t) => ({ date: date || null, un_jour_depuis: date ? null : (t.un_jour_depuis || aujourdhui()) }), 'deplacee');
+
+  // ---------- Relances (j'attends quelqu'un) et échéances (je dois agir avant une date) ----------
+  // donnees : { objet, contact, destinataires [adresses], genre 'attente'|'echeance', envoye_le, prochaine,
+  //             mail_internet_id, conversation_id, envoye_a_instant, mail_lien, dossier_id, source, forcer }
+  async function creerRelance(d) {
+    const objet = String(d.objet || '').trim();
+    if (!objet) throw new Error('objet vide');
+    const genre = d.genre === 'echeance' ? 'echeance' : 'attente';
+    const envoye = d.envoye_le || aujourdhui();
+    const prochaine = d.prochaine || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
+    if (genre === 'echeance' && !prochaine) throw new Error('une échéance a une date butoir');
+    const sourceId = d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
+
+    if (sourceId) {
+      const deja = await base.un('qg_relances', 'source_id', sourceId);
+      if (deja) return { action: 'maj', relance: deja, raison: 'meme_mail' };
+    }
+    if (!d.forcer) {
+      const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === genre);
+      const cc = contactCle(d.contact);
+      // Même personne (ou même fil de mail) : on compare l'objet ; la même personne rend le doute plus fort.
+      const memeFil = d.conversation_id && ouvertes.find((r) => r.conversation_id === d.conversation_id);
+      if (memeFil) return fusionnerRelance(memeFil.id, { ...d, prochaine });
+      const memePersonne = cc ? ouvertes.filter((r) => memeContact(contactCle(r.contact), cc)) : [];
+      const texte = (x) => `${x.objet}`;
+      const v1 = comparer(objet, memePersonne, texte);
+      const v2 = v1.verdict === 'nouveau' ? comparer(objet, ouvertes, texte) : v1;
+      const v = v1.verdict !== 'nouveau' ? v1 : (v2.verdict === 'meme' ? { ...v2, verdict: 'doute' } : { verdict: 'nouveau' });
+      if (v.verdict === 'meme') return fusionnerRelance(v.element.id, { ...d, prochaine });
+      if (v.verdict === 'doute' || memePersonne.length) {
+        // même personne déjà attendue : on demande toujours avant d'ouvrir une seconde attente
+        const proche = v.element || memePersonne.sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
+        const { question } = await poserQuestion({
+          cle: `meme_relance:${proche.id}:${empreinte(objet)}`,
+          texte: `« ${objet} » : c'est la même attente que « ${proche.objet} »${proche.contact ? ` (${proche.contact})` : ''} ?`,
+          action: { type: 'meme_relance', existant: proche.id, donnees: { ...d, prochaine } }
+        });
+        return { action: 'question', question, proche };
+      }
+    }
+    const ligne = {
+      cle: `${genre}:${contactCle(d.contact) || '-'}:${empreinte(objet)}`.slice(0, 300),
+      source_id: sourceId,
+      genre,
+      objet: objet.slice(0, 200),
+      contact: d.contact || null,
+      destinataires: (d.destinataires || []).map((x) => String(x).toLowerCase()),
+      envoye_le: envoye,
+      envoye_a_instant: d.envoye_a_instant || null,
+      prochaine,
+      nb_relances: 0,
+      statut: 'ouverte',
+      mail_internet_id: d.mail_internet_id || null,
+      conversation_id: d.conversation_id || null,
+      mail_lien: d.mail_lien || null,
+      dossier_id: d.dossier_id || null,
+      source: d.source || qui
+    };
+    const { ligne: r, cree } = await insererOuRetrouver('qg_relances', ligne);
+    if (cree) await trace('qg_relances', r.id, 'creee', null, { objet: r.objet, prochaine: r.prochaine });
+    return { action: cree ? 'cree' : 'maj', relance: r };
+  }
+
+  async function fusionnerRelance(id, d) {
+    const r = await base.un('qg_relances', 'id', id);
+    if (!r) throw new Error('relance introuvable');
+    const patch = {};
+    if (d.prochaine && (!r.prochaine || d.prochaine < r.prochaine)) patch.prochaine = d.prochaine;
+    if (d.mail_internet_id && !r.mail_internet_id) { patch.mail_internet_id = d.mail_internet_id; patch.conversation_id = d.conversation_id || r.conversation_id; }
+    const dest = [...new Set([...(r.destinataires || []), ...((d.destinataires || []).map((x) => x.toLowerCase()))])];
+    if (dest.length !== (r.destinataires || []).length) patch.destinataires = dest;
+    if (!Object.keys(patch).length) return { action: 'maj', relance: r, raison: 'meme' };
+    const apres = await base.modifier('qg_relances', id, patch, r.version);
+    await trace('qg_relances', id, 'fusionnee', null, patch);
+    return { action: 'maj', relance: apres, raison: 'meme' };
+  }
+
+  async function changerRelance(id, patch, action) {
+    for (let essai = 0; essai < 3; essai++) {
+      const r = await base.un('qg_relances', 'id', id);
+      if (!r) throw new Error('relance introuvable');
+      try {
+        const apres = await base.modifier('qg_relances', id, patch(r), r.version);
+        await trace('qg_relances', id, action, { statut: r.statut, prochaine: r.prochaine }, { statut: apres.statut, prochaine: apres.prochaine });
+        return { action, relance: apres };
+      } catch (e) { if (!e.concurrence) throw e; }
+    }
+    throw new Error('relance modifiée trop souvent en même temps');
+  }
+
+  const fermerRelance = (id, raison = 'reponse', mail = null) =>
+    changerRelance(id, (r) => (r.statut !== 'ouverte' ? {} : { statut: 'fermee', ferme_raison: raison, ferme_par: mail, ferme_le: aujourdhui() }), 'fermee');
+  const reporterRelance = (id, date) => changerRelance(id, () => ({ prochaine: date }), 'reportee');
+
+  // Franck vient d'envoyer une relance (même fil ou même personne) : +1, nouvelle date ; après 2, question « on décide ».
+  async function relanceEnvoyee(id, envoyeLe = aujourdhui()) {
+    const res = await changerRelance(id, (r) => {
+      const a = apresRelanceEnvoyee(r, envoyeLe);
+      return { nb_relances: a.nb_relances, prochaine: a.prochaine };
+    }, 'relancee');
+    return res;
+  }
+
+  // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
+  // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
+  async function mailRecu(mail) {
+    const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente');
+    const fermees = [];
+    const questions = [];
+    for (const r of ouvertes) {
+      const v = reponseFerme(r, mail);
+      if (v === 'certain') {
+        await fermerRelance(r.id, 'reponse', mail.internet_id || null);
+        fermees.push(r.id);
+      } else if (v === 'probable') {
+        const { question, nouvelle } = await poserQuestion({
+          cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
+          texte: `${mail.de_nom || mail.de} a écrit « ${String(mail.objet || '').slice(0, 60)} » : c'est la réponse pour « ${r.objet} » ?`,
+          action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
+          contexte: { mail_lien: mail.lien || null }
+        });
+        if (nouvelle) questions.push(question.id);
+      }
+    }
+    return { fermees, questions };
+  }
+
+  // ---------- Dossiers ----------
+  // « Pas d'objectif de fin, pas de dossier. »
+  async function creerDossier({ titre, objectif_fin, notion_id = null }) {
+    if (!String(objectif_fin || '').trim()) return { action: 'refus', raison: 'objectif_fin' };
+    const { ligne, cree } = await insererOuRetrouver('qg_dossiers', {
+      cle: empreinte(titre), titre, objectif_fin, statut: 'ouverte', notion_id, avancement: 0
+    });
+    if (cree) await trace('qg_dossiers', ligne.id, 'cree', null, { titre, objectif_fin });
+    return { action: cree ? 'cree' : 'maj', dossier: ligne };
+  }
+
+  async function cloreDossier(id) {
+    const d = await base.un('qg_dossiers', 'id', id);
+    if (!d || d.statut !== 'ouverte') return { deja: true };
+    const apres = await base.modifier('qg_dossiers', id, { statut: 'close', clos_le: aujourdhui(), avancement: 100 }, d.version);
+    await trace('qg_dossiers', id, 'clos', null, null);
+    return { action: 'clos', dossier: apres };
+  }
+
+  return {
+    base, poserQuestion, repondre,
+    creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache,
+    creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
+    creerDossier, cloreDossier
+  };
+}
+
+function memeContact(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.includes('@') || b.includes('@')) return a === b;
+  const A = a.split(' ');
+  const B = b.split(' ');
+  return A.filter((m) => m.length > 2 && B.includes(m)).length >= Math.min(2, A.length, B.length);
+}
+
+// ---------- Agenda ----------
+// Prépare un rendez-vous Outlook. Refuse un rendez-vous sans heure (c'est une tâche).
+// L'étiquette cachée (propriété étendue) porte la clé : Mon QG vérifie qu'elle n'existe pas avant de créer, et
+// `transactionId` empêche Outlook de créer deux fois le même rendez-vous si l'envoi est répété.
+export const PROP_CLE_RDV = 'String {7c3e2a51-6f0d-4b8e-9a2c-5d1e8f3b6a10} Name QgCle';
+
+export function cleRendezVous({ date, heure, titre }) {
+  return `rdv:${date}T${heure}:${mots(titre).filter((m) => m !== 'rdv').sort().join('-')}`.slice(0, 200);
+}
+
+export function preparerRendezVous({ titre, date, heure, duree_min = 60, lieu = null, detail = null }) {
+  if (!estEvenement({ date, heure })) return { erreur: 'sans_heure' };
+  const cle = cleRendezVous({ date, heure, titre });
+  const [a, mo, j] = date.split('-').map(Number);
+  const [h, m] = heure.split(':').map(Number);
+  const fin = new Date(Date.UTC(a, mo - 1, j, h, m + duree_min)).toISOString().slice(0, 16);
+  return {
+    cle,
+    graph: {
+      subject: titre,
+      start: { dateTime: `${date}T${heure}:00`, timeZone: 'Europe/Paris' },
+      end: { dateTime: `${fin}:00`, timeZone: 'Europe/Paris' },
+      ...(lieu ? { location: { displayName: lieu } } : {}),
+      ...(detail ? { body: { contentType: 'text', content: detail } } : {}),
+      transactionId: uuidDepuis(cle),
+      categories: ['Mon QG'],
+      singleValueExtendedProperties: [{ id: PROP_CLE_RDV, value: cle }]
+    }
+  };
+}
+
+// Avant de créer : un rendez-vous déjà prévu au même moment avec un titre proche = on ne recrée pas.
+// Renvoie { action: 'creer' | 'existe' | 'question', evenement? }.
+export function verifierRendezVous(existants, { titre, date, heure }) {
+  const cle = cleRendezVous({ date, heure, titre });
+  const memeCle = (existants || []).find((e) => e.cle === cle);
+  if (memeCle) return { action: 'existe', evenement: memeCle };
+  const memeHeure = (existants || []).filter((e) => !e.annule && e.debut && e.debut.slice(0, 16) === `${date}T${heure}`);
+  const sansRdv = (x) => String(x || '').replace(/\b(rdv|rendez-vous|reunion)\b/gi, ' ');
+  const v = comparer(sansRdv(titre), memeHeure, (e) => sansRdv(e.titre));
+  if (v.verdict === 'meme') return { action: 'existe', evenement: v.element };
+  if (memeHeure.length) return { action: 'question', evenement: memeHeure[0] }; // deux rendez-vous à la même heure : on demande
+  return { action: 'creer' };
+}
+
+function uuidDepuis(s) {
+  const h = hash(s, 32);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}

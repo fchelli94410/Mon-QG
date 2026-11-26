@@ -1,0 +1,272 @@
+// Cœur de Mon QG : chaque exigence « inacceptable » du cahier des charges du 26/11/2026 est un test ici.
+// Aucun réseau : la base est remplacée par la version en mémoire, avec les mêmes règles d'unicité que Supabase.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { coeur, preparerRendezVous, verifierRendezVous, cleRendezVous } from '../api/_coeur/index.js';
+import { baseMemoire } from '../api/_coeur/base.js';
+import { similarite, comparer, empreinte } from '../api/_coeur/texte.js';
+import { lireQuand, lirePhraseRapide, ajouterJoursOuvres } from '../api/_coeur/dates.js';
+import { maJournee, reponseFerme, peutRanger, unJourAReproposer, relancesADecider, pointsDuMois, prochaineRelanceParDefaut, cetteSemaine } from '../api/_coeur/regles.js';
+
+const JOUR = '2026-11-26'; // un jeudi
+const neuf = () => coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+
+// ---------- 1. Pas de doublons ----------
+test('Doublon : la même tâche dite deux fois = une seule ligne', async () => {
+  const c = neuf();
+  const a = await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant' });
+  const b = await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant' });
+  assert.equal(a.action, 'cree');
+  assert.equal(b.action, 'maj');
+  assert.equal(c.base.tables.qg_taches.length, 1);
+});
+
+test('Doublon : formulée autrement (ordre, synonymes, accents) = mise à jour, pas de nouvelle ligne', async () => {
+  const c = neuf();
+  await c.creerTache({ titre: 'Appeler Fabien pour le volet roulant', date: '2026-11-28' });
+  const b = await c.creerTache({ titre: 'téléphoner à fabien, volet roulant', date: '2026-11-27' });
+  assert.equal(b.action, 'maj');
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  assert.equal(c.base.tables.qg_taches[0].date, '2026-11-27', 'la date la plus proche l’emporte');
+});
+
+test('Doublon : deux appareils au même instant = une seule tâche (la base refuse le second)', async () => {
+  const c = neuf();
+  const [a, b] = await Promise.all([c.creerTache({ titre: 'Payer la taxe foncière Arles' }), c.creerTache({ titre: 'Payer la taxe foncière Arles' })]);
+  assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 1);
+  assert.equal(a.tache.id, b.tache.id);
+});
+
+test('Doublon : un mail ne crée jamais deux tâches, même après l’avoir cochée', async () => {
+  const c = neuf();
+  const a = await c.creerTache({ titre: 'Répondre à Cesare (clés Suffren)', source_id: 'mail:<abc@x>' });
+  await c.terminerTache(a.tache.id);
+  const b = await c.creerTache({ titre: 'Traiter le mail de Cesare', source_id: 'mail:<abc@x>' });
+  assert.equal(b.raison, 'meme_source');
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  assert.equal(c.base.tables.qg_taches[0].statut, 'faite');
+});
+
+test('Doute : tâche proche mais pas sûre = une question Oui/Non, rien créé ; Oui = fusion, Non = création', async () => {
+  const c = neuf();
+  await c.creerTache({ titre: 'Appeler Inès pour le bail' });
+  const r = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
+  assert.equal(r.action, 'question');
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  const rep = await c.repondre(r.question.id, 'Non');
+  assert.equal(rep.resultat.action, 'cree');
+  assert.equal(c.base.tables.qg_taches.length, 2);
+});
+
+test('Doute : la même question n’est jamais posée deux fois', async () => {
+  const c = neuf();
+  await c.creerTache({ titre: 'Appeler Inès pour le bail' });
+  const a = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
+  const b = await c.creerTache({ titre: 'Envoyer le bail à Inès' });
+  assert.equal(a.question.id, b.question.id);
+  assert.equal(c.base.tables.qg_questions.length, 1);
+  await c.repondre(a.question.id, 'Oui');
+  const encore = await c.repondre(a.question.id, 'Oui');
+  assert.ok(encore.deja, 'répondre deux fois ne refait pas l’action');
+});
+
+test('Doublon : 5 retours Amazon = une seule tâche « Déposer les 5 retours Amazon »', async () => {
+  const c = neuf();
+  const titre_groupe = (n) => `Déposer les ${n} retours Amazon`;
+  for (let i = 1; i <= 5; i++) await c.creerTache({ titre: `Retour Amazon colis ${i}`, groupe: 'retours-amazon', titre_groupe, source_id: `mail:<amz${i}@amazon.fr>` });
+  const ouvertes = c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte');
+  assert.equal(ouvertes.length, 1);
+  assert.equal(ouvertes[0].nb_groupe, 5);
+  assert.equal(ouvertes[0].titre, 'Déposer les 5 retours Amazon');
+});
+
+test('Doublon : relances TH Arles formulées 3 fois différemment = pas 3 relances (cas réel du 26/11)', async () => {
+  const c = neuf();
+  await c.creerRelance({ objet: "Taxe d'habitation 2026 Arles (1 489 €) : si pas de solution, bloquer le paiement avant le 15/12", contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine: '2026-12-10' });
+  const b = await c.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation (avant de payer le 15/12)', contact: 'SIP Arles (impots.gouv) – Mme Verlhac', prochaine: '2026-12-08' });
+  const d = await c.creerRelance({ objet: 'TH Arles 2026 : toujours pas de réponse → décider conciliateur ou tribunal', contact: 'SIP Arles (impots.gouv)', prochaine: '2027-01-05' });
+  assert.notEqual(b.action, 'cree');
+  assert.notEqual(d.action, 'cree');
+  assert.equal(c.base.tables.qg_relances.length, 1);
+});
+
+test('Doublon : un mail envoyé ne crée qu’une relance, même analysé deux fois', async () => {
+  const c = neuf();
+  const d = { objet: 'Documents pour le dossier GPE', contact: 'GPE <gpe@massy.fr>', destinataires: ['gpe@massy.fr'], mail_internet_id: '<m1@altedis.com>', envoye_le: JOUR };
+  await c.creerRelance(d);
+  const b = await c.creerRelance(d);
+  assert.equal(b.raison, 'meme_mail');
+  assert.equal(c.base.tables.qg_relances.length, 1);
+});
+
+test('Doublon : rendez-vous déjà prévu à la même heure avec un titre proche = pas recréé', () => {
+  const e = [{ titre: 'RDV dentiste', debut: '2026-11-27T15:00', cle: 'x' }];
+  assert.equal(verifierRendezVous(e, { titre: 'Dentiste', date: '2026-11-27', heure: '15:00' }).action, 'existe');
+  assert.equal(verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '15:00' }).action, 'question');
+  assert.equal(verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '16:00' }).action, 'creer');
+  const p1 = preparerRendezVous({ titre: 'RDV dentiste', date: '2026-11-27', heure: '15:00' });
+  const p2 = preparerRendezVous({ titre: 'RDV dentiste', date: '2026-11-27', heure: '15:00' });
+  assert.equal(p1.graph.transactionId, p2.graph.transactionId, 'même demande répétée = même identifiant : Outlook ne crée qu’une fois');
+  assert.equal(p1.cle, cleRendezVous({ titre: 'dentiste', date: '2026-11-27', heure: '15:00' }));
+});
+
+// ---------- 2. Une chose faite ou effacée n'est jamais comptée ----------
+test('Compteur : tâche faite ou effacée sort de la journée et du compteur', async () => {
+  const c = neuf();
+  const a = await c.creerTache({ titre: 'Signer le PER AG2R' });
+  const b = await c.creerTache({ titre: 'Commander les piles Ikea' });
+  await c.creerTache({ titre: 'Réviser l’anglais chapitre 3' });
+  await c.terminerTache(a.tache.id);
+  await c.supprimerTache(b.tache.id);
+  const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
+  assert.equal(j.reste, 1);
+  await c.terminerTache(a.tache.id); // cochée deux fois
+  assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'faite').length, 1);
+});
+
+test('Trois états : aujourd’hui, date précise, Un jour (hors journée) ; en retard reste dans la journée', async () => {
+  const c = neuf();
+  await c.creerTache({ titre: 'Tâche en retard depuis lundi', date: '2026-11-23' });
+  await c.creerTache({ titre: 'Tâche de demain matin', date: '2026-11-27' });
+  const u = await c.creerTache({ titre: 'Ranger la cave un jour', date: null });
+  const j = maJournee({ taches: c.base.tables.qg_taches }, JOUR);
+  assert.deepEqual(j.lignes.map((l) => l.titre), ['Tâche en retard depuis lundi']);
+  assert.equal(u.tache.un_jour_depuis, JOUR);
+});
+
+test('Un jour depuis plus de 30 jours = reproposé (date ou poubelle)', () => {
+  const t = [{ statut: 'ouverte', date: null, un_jour_depuis: '2026-10-20' }, { statut: 'ouverte', date: null, un_jour_depuis: '2026-11-20' }, { statut: 'faite', date: null, un_jour_depuis: '2026-01-01' }];
+  assert.equal(unJourAReproposer(t, JOUR).length, 1);
+});
+
+// ---------- 3. Jamais de relance sur une chose passée ou réglée ----------
+test('Relance : la réponse dans le fil du mail ferme la relance toute seule', async () => {
+  const c = neuf();
+  const r = await c.creerRelance({ objet: 'Factures 2019 Le Havre', contact: 'ImmocitiZ', destinataires: ['vanessa@immocitiz.fr'], mail_internet_id: '<envoi1@altedis.com>', conversation_id: 'CONV1', envoye_le: '2026-10-26', envoye_a_instant: '2026-10-26T10:00:00Z' });
+  const res = await c.mailRecu({ de: 'autre@immocitiz.fr', in_reply_to: '<envoi1@altedis.com>', internet_id: '<rep1@immocitiz.fr>', recu: '2026-11-02T09:00:00Z' });
+  assert.deepEqual(res.fermees, [r.relance.id]);
+  const j = maJournee({ relances: c.base.tables.qg_relances }, '2026-12-31');
+  assert.equal(j.reste, 0, 'une relance fermée ne revient jamais');
+});
+
+test('Relance : un mail de la même personne hors du fil = question Oui/Non, pas de fermeture', async () => {
+  const c = neuf();
+  await c.creerRelance({ objet: 'Avenant prévoyance', contact: 'Mme Gaspard (AG2R)', destinataires: ['gaspard@ag2r.fr'], mail_internet_id: '<e2@altedis.com>', conversation_id: 'C2', envoye_a_instant: '2026-11-16T10:00:00Z' });
+  const res = await c.mailRecu({ de: 'gaspard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
+  assert.equal(res.fermees.length, 0);
+  assert.equal(res.questions.length, 1);
+  const again = await c.mailRecu({ de: 'gaspard@ag2r.fr', objet: 'Votre contrat', conversation_id: 'C9', internet_id: '<n@ag2r.fr>', recu: '2026-11-20T09:00:00Z' });
+  assert.equal(again.questions.length, 0, 'le même mail ne repose pas la question');
+});
+
+test('Relance : une newsletter de la même société ne ferme rien ; un ancien mail non plus', () => {
+  const r = { statut: 'ouverte', destinataires: ['fabien@cleerz.fr'], mail_internet_id: '<a@b>', conversation_id: 'C', envoye_a_instant: '2026-11-09T10:00:00Z' };
+  assert.equal(reponseFerme(r, { de: 'news@cleerz.fr', conversation_id: 'X', recu: '2026-11-10T00:00:00Z' }), 'non');
+  assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', in_reply_to: '<a@b>', recu: '2026-11-01T00:00:00Z' }), 'non');
+  assert.equal(reponseFerme(r, { de: 'fchelli@altedis.com', in_reply_to: '<a@b>', recu: '2026-11-12T00:00:00Z' }), 'non', 'mon propre mail n’est pas une réponse');
+  assert.equal(reponseFerme(r, { de: 'fabien@cleerz.fr', conversation_id: 'C', recu: '2026-11-12T00:00:00Z' }), 'certain');
+});
+
+test('Relance sans date : 5 jours ouvrés après l’envoi ; le jour venu elle est dans ma journée', async () => {
+  assert.equal(prochaineRelanceParDefaut('2026-11-26'), '2026-12-03');
+  assert.equal(ajouterJoursOuvres('2026-11-27', 1), '2026-11-30');
+  const c = neuf();
+  await c.creerRelance({ objet: 'Devis climatisation', contact: 'Solutions Clim', envoye_le: JOUR });
+  assert.equal(maJournee({ relances: c.base.tables.qg_relances }, '2026-12-02').reste, 0);
+  const j = maJournee({ relances: c.base.tables.qg_relances }, '2026-12-03');
+  assert.equal(j.reste, 1);
+  assert.match(j.lignes[0].titre, /^Relancer Solutions Clim : Devis climatisation/);
+});
+
+test('Relance : après 2 relances sans réponse, Mon QG demande de décider', async () => {
+  const c = neuf();
+  const r = await c.creerRelance({ objet: 'Factures 2019', contact: 'ImmocitiZ', envoye_le: '2026-10-26' });
+  await c.relanceEnvoyee(r.relance.id, '2026-11-02');
+  assert.equal(relancesADecider(c.base.tables.qg_relances, '2026-12-31').length, 0);
+  await c.relanceEnvoyee(r.relance.id, '2026-11-12');
+  assert.equal(relancesADecider(c.base.tables.qg_relances, '2026-11-19').length, 1);
+});
+
+test('Vue Mois : un point par jour, échéances et relances comptées à part ; fermées exclues', () => {
+  const p = pointsDuMois([
+    { statut: 'ouverte', genre: 'echeance', prochaine: '2026-12-15' },
+    { statut: 'ouverte', genre: 'attente', prochaine: '2026-12-15' },
+    { statut: 'fermee', genre: 'attente', prochaine: '2026-12-15' },
+    { statut: 'ouverte', genre: 'attente', prochaine: '2027-01-05' }
+  ], '2026-12');
+  assert.deepEqual(p, { '2026-12-15': { echeances: 1, relances: 1 } });
+});
+
+// ---------- 4. Agenda : pas de rendez-vous sans heure, pas de rendez-vous en silence ----------
+test('Agenda : sans heure précise ce n’est pas un rendez-vous', () => {
+  assert.equal(preparerRendezVous({ titre: 'Réviser l’anglais', date: '2026-11-27', heure: null }).erreur, 'sans_heure');
+  const p = preparerRendezVous({ titre: 'Réviser l’anglais', date: '2026-11-27', heure: '15:00', duree_min: 60 });
+  assert.equal(p.graph.end.dateTime, '2026-11-27T16:00:00');
+  assert.equal(p.graph.singleValueExtendedProperties[0].value, p.cle);
+  const tard = preparerRendezVous({ titre: 'Train de nuit', date: '2026-11-27', heure: '23:30', duree_min: 90 });
+  assert.equal(tard.graph.end.dateTime, '2026-11-28T01:00:00');
+});
+
+// ---------- 5. Mails : rangement prudent ----------
+test('Rangement : jamais un mail non lu sauf expéditeur sans intérêt ; réglé = rangé la nuit seulement', () => {
+  assert.equal(peutRanger({ lu: false }, { nuit: true }), false, 'cas SNCF : non lu, jamais rangé');
+  assert.equal(peutRanger({ lu: false }, { sansInteret: true }), true);
+  assert.equal(peutRanger({ lu: true }, { nuit: false }), false);
+  assert.equal(peutRanger({ lu: true }, { nuit: true }), true);
+  assert.equal(peutRanger({ lu: true }, { nuit: true, tacheOuverte: true }), false);
+  assert.equal(peutRanger({ lu: true, drapeau: 'flagged' }, { nuit: true, sansInteret: true }), false);
+});
+
+// ---------- 6. Dossiers ----------
+test('Dossier : pas d’objectif de fin, pas de dossier ; clore le sort de la vue', async () => {
+  const c = neuf();
+  assert.equal((await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: '' })).action, 'refus');
+  const d = await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: 'Appartement Suffren vendu et acte signé' });
+  assert.equal((await c.creerDossier({ titre: 'vente suffren', objectif_fin: 'x' })).action, 'maj');
+  await c.cloreDossier(d.dossier.id);
+  assert.equal(c.base.tables.qg_dossiers[0].statut, 'close');
+});
+
+// ---------- 7. Oral : lecture immédiate des phrases courtes ----------
+test('Oral : « mets un rendez-vous demain à 15 h » compris sans IA', () => {
+  assert.deepEqual(lirePhraseRapide('mets un rendez-vous demain à 15 h avec le dentiste', JOUR), { type: 'rdv', titre: 'RDV le dentiste', date: '2026-11-27', heure: '15:00' });
+  assert.deepEqual(lirePhraseRapide('rdv lundi 9h30 notaire', JOUR), { type: 'rdv', titre: 'RDV notaire', date: '2026-11-30', heure: '09:30' });
+  assert.equal(lirePhraseRapide('rdv avec le notaire demain', JOUR), null, 'sans heure : on demande, on ne devine pas');
+  assert.deepEqual(lirePhraseRapide('rappelle-moi d’appeler Fabien vendredi', JOUR), { type: 'tache', titre: 'Appeler Fabien', date: '2026-11-27', heure: null });
+  assert.deepEqual(lirePhraseRapide('relance Vanessa dans 5 jours', JOUR), { type: 'relance', titre: 'Vanessa', date: '2026-12-01', heure: null });
+  assert.equal(lirePhraseRapide('déplace le dentiste à jeudi', JOUR), null, 'déplacer = vérifier l’existant : passe à l’IA');
+  assert.equal(lirePhraseRapide('quel temps fait-il', JOUR), null);
+});
+
+test('Oral : dates en français', () => {
+  const q = (s) => lireQuand(s, JOUR);
+  assert.equal(q('le 3 décembre').date, '2026-12-03');
+  assert.equal(q('le 1er janvier').date, '2027-01-01');
+  assert.equal(q('le 3/12').date, '2026-12-03');
+  assert.equal(q('le 15/11').date, '2027-11-15', 'date passée = l’an prochain');
+  assert.equal(q('après-demain').date, '2026-11-28');
+  assert.equal(q('jeudi').date, '2026-12-03', '« jeudi » dit un jeudi = la semaine prochaine');
+  assert.equal(q('ce jeudi').date, JOUR);
+  assert.equal(q('dans 2 semaines').date, '2026-12-10');
+  assert.equal(q('à 15 heures').heure, '15:00');
+  assert.equal(q('à 8h et demie').heure, '08:30');
+  assert.equal(q('à midi').heure, '12:00');
+  assert.equal(q('le 31/02').date, null);
+});
+
+// ---------- Similarité ----------
+test('Similarité : même chose formulée autrement, et choses différentes bien séparées', () => {
+  assert.ok(similarite('Appeler Fabien pour le volet', 'Téléphoner à Fabien (volet)') >= 0.8);
+  assert.ok(similarite('Payer la TH Arles', "Payer la taxe d'habitation d'Arles") >= 0.8);
+  assert.ok(similarite('Appeler Fabien', 'Appeler Vanessa') < 0.5);
+  assert.ok(similarite('Facture Orange octobre', 'Facture Orange novembre') < 0.8, 'deux mois différents ne sont pas la même chose');
+  assert.equal(empreinte('RE: Volet roulant Fabien'), empreinte('fabien volet roulant'));
+  assert.equal(comparer('x', []).verdict, 'nouveau');
+});
+
+test('Cette semaine : 7 jours, le 1er jour inclut le retard', () => {
+  const s = cetteSemaine({ taches: [{ statut: 'ouverte', date: '2026-11-20', titre: 'a' }, { statut: 'ouverte', date: '2026-11-29', titre: 'b' }] }, JOUR);
+  assert.equal(s.length, 7);
+  assert.equal(s[0].taches.length, 1);
+  assert.equal(s[3].taches.length, 1);
+});
