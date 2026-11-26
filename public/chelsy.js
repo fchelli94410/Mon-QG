@@ -6,6 +6,7 @@
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   let onglet = new URLSearchParams(location.search).get('o') || 'manque';
   const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
+  let dep = null; // 26/11 : dépenses du mois et note de frais (public/depenses.js)
   let d = null, manque = null, loyer12 = true;
 
   async function api(url) {
@@ -25,6 +26,10 @@
     try { manque = await api('/api/gestion?s=chelsy&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: e.message }; }
     if (onglet === 'manque' || onglet === 'collecte') rendu();
   }
+  async function chargerDep() {
+    try { dep = await api('/api/chelsy?vue=depenses&an=' + AN); } catch (e) { if (e.message === 'connexion') return; dep = { erreur: e.message }; }
+    if (onglet === 'depenses') rendu();
+  }
   function connexion(msg) {
     app.innerHTML = `<form class="connexion"><h1>Chelsy Invest</h1><input type="password" autocomplete="current-password" placeholder="Mot de passe Mon QG" required>
       <button class="btn" type="submit">Entrer</button>${msg ? `<p class="erreur">${esc(msg)}</p>` : ''}</form>`;
@@ -38,7 +43,7 @@
   }
 
   // 26/11 (Franck) : mêmes onglets, même ordre dans les 4 outils : Ce qui manque, année en cours, année clôturée, …, Collecte
-  const ONGLETS = [['manque', 'Ce qui manque'], ['2026', '2026 en cours'], ['2025', '2025 clôturé'], ['collecte', 'Collecte']];
+  const ONGLETS = [['manque', 'Ce qui manque'], ['2026', '2026 en cours'], ['2025', '2025 clôturé'], ['depenses', 'Dépenses du mois'], ['collecte', 'Collecte']];
   function entete() {
     return `<header class="entete"><h1>Chelsy Invest</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
       <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
@@ -103,10 +108,11 @@
   // 20/11 (audit) : les onglets chiffrés attendent les chiffres (ou disent qu'ils sont indisponibles) sans bloquer « Ce qui manque » et « Collecte »
   const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
-    const corps = onglet === '2026' ? chiffres(vue2026) : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vue2025);
+    const corps = onglet === 'depenses' ? window.Depenses.html(dep, 'Chelsy') : onglet === '2026' ? chiffres(vue2026) : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vue2025);
     app.innerHTML = entete() + corps;
     brancherJeu();
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if ((onglet === 'manque' || onglet === 'collecte') && !manque) chargerManque(); rendu(); }; });
+    if (onglet === 'depenses' && dep) window.Depenses.brancher(app, { dep, an: AN, recharger: () => { dep = null; rendu(); chargerDep(); } });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if ((onglet === 'manque' || onglet === 'collecte') && !manque) chargerManque(); if (onglet === 'depenses' && !dep) chargerDep(); rendu(); }; });
     const c = document.getElementById('c-loyer');
     if (c) c.onchange = () => { loyer12 = c.checked; rendu(); };
   }
@@ -114,4 +120,5 @@
   app.innerHTML = '<p class="charge">Chargement…</p>';
   charger();
   if (onglet === 'manque' || onglet === 'collecte') chargerManque();
+  if (onglet === 'depenses') chargerDep();
 })();

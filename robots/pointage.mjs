@@ -158,7 +158,7 @@ export function pointer(ops, justifs, decisions = {}) {
   const pris = new Set();
   const debits = ops.filter((x) => x.sens === 'debit');
   const cleDe = (o) => `${o.compte}|${o.date}|${euros(o.montant)}`;
-  const regleDe = (o, lib) => (/^FCI/.test(o.compte || '') ? [null, 'compte de FCI (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
+  const regleDe = (o, lib) => (/^(FCI|Chelsy)/.test(o.compte || '') ? [null, 'compte d’une société (hors LMNP)'] : null) || SANS_FACTURE.find(([re]) => re.test(lib)) || (MIXTES.test(o.compte || '') && !PISTE_LMNP.test(lib) ? [null, 'perso probable (compte mixte)'] : null);
   const bienDe = (o) => (BIENS_COMPTE.find(([re]) => re.test(o.compte)) || [null, /./])[1];
   // Montant exact : on attribue d'abord les couples les plus sûrs (même fournisseur dans le nom, date la plus proche), un justificatif par paiement
   const couples = [];

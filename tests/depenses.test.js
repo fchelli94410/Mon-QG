@@ -1,0 +1,61 @@
+// 26/11 : dépenses des sociétés et note de frais mensuelle (robots/depenses.mjs)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ventiler, noteDeFrais, ecarts } from '../robots/depenses.mjs';
+
+const societes = (fci = [], chelsy = []) => ({ FCI: { comptes: /^FCI/, justifs: fci }, Chelsy: { comptes: /^Chelsy/, justifs: chelsy } });
+const d = (compte, date, montant, libelle) => ({ compte, date, montant, sens: 'debit', libelle });
+
+test('compte FCI : facture du même montant rangée dans FRAIS → justifiée ; sans facture → à justifier', () => {
+  const l = ventiler([d('FCI', '2026-11-03', 65.97, 'PRLV FREE TELECOM'), d('FCI', '2026-11-20', 120, 'CB AMAZON BUSINESS')], [],
+    societes(['FCI/1126/2026-11-02 - Free - Box internet - 65,97 € - FCI.pdf']));
+  assert.equal(l[0].statut, 'justifié');
+  assert.equal(l[1].statut, 'à justifier');
+});
+
+test('compte FCI : virement de la note de frais, Urssaf et frais bancaires n’ont pas besoin de facture', () => {
+  const l = ventiler([d('FCI', '2026-11-05', 925.66, 'VIR NDF JANVIER FRANCK CHELLI'), d('FCI', '2026-11-06', 800, 'PRLV URSSAF IDF'), d('FCI', '2026-11-07', 9, 'COTISATION CARTE')], [], societes());
+  assert.deepEqual(l.map((x) => x.statut), ['sans facture', 'sans facture', 'sans facture']);
+});
+
+test('carte perso : restaurant avec facture rangée chez FCI (même montant) → note de frais de FCI, justifiée', () => {
+  const l = ventiler([d('Société Générale', '2026-11-17', 31.4, 'CARTE X6649 LE SET GOURMAND PARIS')], [],
+    societes(['FCI/1126/2026-11-17 - Repas Mirault Panda Services Le Set Gourmand - 31,40 € - FCI.pdf']));
+  assert.equal(l[0].societe, 'FCI');
+  assert.equal(l[0].paye, 'perso');
+  const n = noteDeFrais(l, 'FCI', '2026-11');
+  assert.equal(n.items.length, 1);
+  assert.equal(n.total, 31.4);
+  assert.equal(n.etat, 'définitive');
+});
+
+test('carte perso : abonnement Claude sans facture → question « c’est pour FCI ? », la note reste en attente', () => {
+  const l = ventiler([d('Société Générale', '2026-11-14', 21.6, 'CARTE X6649 CLAUDE.AI SUBSCRIPTION')], [], societes());
+  assert.equal(l[0].statut, 'à classer');
+  assert.match(ecarts(l)[0].question, /FCI \?/);
+  assert.equal(noteDeFrais(l, 'FCI', '2026-11').etat, 'en attente');
+});
+
+test('carte perso : courses et Uber Eats ne sont jamais proposés à FCI', () => {
+  const l = ventiler([d('Société Générale', '2026-11-10', 54.2, 'CARTE MONOPRIX'), d('Société Générale', '2026-11-11', 16.9, 'CARTE UBER EATS')], [], societes());
+  assert.equal(l.length, 0);
+});
+
+test('décision de Franck « fci: Repas Dupont - projet X » → ligne de la note avec cet objet ; « perso » → rien', () => {
+  const ops = [d('Société Générale', '2026-11-12', 48, 'CARTE BRASSERIE DU MARCHE'), d('Société Générale', '2026-11-13', 30, 'CARTE BRASSERIE DU PORT')];
+  const l = ventiler(ops, [], societes(), { 'Société Générale|2026-11-12|48,00': 'fci: Repas Dupont - projet X', 'Société Générale|2026-11-13|30,00': 'perso' });
+  assert.equal(l.length, 1);
+  assert.equal(l[0].objet, 'Repas Dupont - projet X');
+  assert.equal(l[0].statut, 'à justifier');
+});
+
+test('dépense déjà justifiée pour un bien LMNP : jamais reprise pour une société', () => {
+  const o = d('Société Générale', '2026-11-09', 31.4, 'CARTE BRICORAMA RESTAURANT');
+  const l = ventiler([o], [{ cle: 'Société Générale|2026-11-09|31,40', statut: 'justifié' }], societes(['FCI/1126/2026-11-09 - x - 31,40 € - FCI.pdf']));
+  assert.equal(l.length, 0);
+});
+
+test('mois déjà fait à la main dans le tableur (jusqu’à octobre 2026) : pas refait', () => {
+  assert.equal(noteDeFrais([], 'FCI', '2026-10').etat, 'faite à la main (tableur)');
+  assert.equal(noteDeFrais([], 'FCI', '2026-11').etat, 'rien');
+});

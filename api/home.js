@@ -11,7 +11,7 @@ import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
-import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
@@ -376,6 +376,16 @@ export default async function handler(req, res) {
     return send(res, 200, g != null ? estimer2026(g, annee2026(base)) : etatPerso(base));
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
+  // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)
+  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'depenses') {
+    if (!guard(req, res)) return;
+    try {
+      const at = await jetonServeur('Files.Read.All offline_access');
+      if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
+      const an = anValide(new URL(req.url, 'http://x').searchParams.get('an')) || new Date().getFullYear();
+      return send(res, 200, await lireDepenses(at, an, op === 'fci' ? 'FCI' : 'Chelsy'));
+    } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
+  }
   if (op === 'chelsy') {
     if (!guard(req, res)) return;
     let base = BASE_COMMUNE;

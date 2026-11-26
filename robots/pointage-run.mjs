@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
+import { ventiler, noteDeFrais, ecarts } from './depenses.mjs';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -12,7 +13,7 @@ const H = { Authorization: 'Bearer ' + jwt };
 
 const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H });
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
-const { releves, justifs, decisions } = await rs.json();
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] } } = await rs.json();
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 
 fs.mkdirSync('rel', { recursive: true });
@@ -39,8 +40,15 @@ for (const l of lignes) compte[l.statut] = (compte[l.statut] || 0) + 1;
 console.log(JSON.stringify(compte));
 for (const l of lignes.filter((x) => x.statut === 'à justifier')) console.log(`À JUSTIFIER | ${l.compte} | ${l.date} | ${l.montant.toFixed(2)} | ${l.libelle.slice(0, 70)}`);
 
+// 26/11 : dépenses de FCI et de Chelsy (comptes des sociétés + dépenses pro payées en perso) et note de frais du mois
+const depLignes = ventiler(ops, lignes, { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Chelsy: { comptes: /^Chelsy/, justifs: justifsSocietes.Chelsy || [] } }, decisions);
+const mois = [...new Set(ops.map((o) => o.date.slice(0, 7)))].sort();
+const ndf = ['FCI', 'Chelsy'].flatMap((s) => mois.map((m) => noteDeFrais(depLignes, s, m))).filter((n) => n.etat !== 'rien');
+const depenses = { lignes: depLignes, ndf, ecarts: ecarts(depLignes) };
+console.log(`Sociétés : ${depLignes.length} dépenses, ${depenses.ecarts.length} écarts, ${ndf.length} notes de frais`);
+for (const n of ndf) console.log(`${n.numero} | ${n.etat} | ${n.items.length} lignes | ${n.total} €`);
 if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes }) });
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses }) });
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');

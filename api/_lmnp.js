@@ -369,10 +369,13 @@ async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chem
 export async function sourcesPointage(at, an) {
   an = Number(an);
   const releves = [];
-  const sources = [...COMPTES_POINTES.map(([d, c]) => [`${BANQUES}/${d}`, c, null]), ['02 - Activités Professionnelles/21.FCI/215 - Banque', 'FCI', /compte courant/i]];
+  // 26/11 : aussi le compte de Chelsy Invest (dépenses des sociétés et note de frais, robots/depenses.mjs)
+  const sources = [...COMPTES_POINTES.map(([d, c]) => [`${BANQUES}/${d}`, c, null]), ['02 - Activités Professionnelles/21.FCI/215 - Banque', 'FCI', /compte courant/i],
+    ['02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque', 'Chelsy', /compte courant|relev[ée] \d+ compte/i]];
   for (const [dossier, compte, filtre] of sources) {
     for (const a of [an, an + 1]) {
-      const r = await g(at, cheminApi(`${dossier}/${a}`) + ':/children?$top=999');
+      // pas de sous-dossier par année (Chelsy) : les relevés de l'année sont à la racine, nommés « AAAA… »
+      const r = (await g(at, cheminApi(`${dossier}/${a}`) + ':/children?$top=999')) || await g(at, cheminApi(dossier) + ':/children?$top=999').then((x) => x && { value: (x.value || []).filter((it) => it.name.startsWith(String(a))) });
       for (const it of (r && r.value) || []) {
         if (!it.file || !/\.pdf$/i.test(it.name) || (filtre && !filtre.test(it.name))) continue;
         if (a > an && !it.name.startsWith(`${a}-01`)) continue; // relevé de janvier suivant : contient la fin décembre
@@ -384,22 +387,37 @@ export async function sourcesPointage(at, an) {
   const { fichiers } = await fichiersDe(at, LMNP);
   const justifs = fichiers.map((f) => `${f.dossier.slice(LMNP.length + 1)}/${f.nom}`.replace(/^\//, ''));
   const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
-  return { an, releves, justifs, decisions };
+  // justificatifs des sociétés (factures et notes de frais), chemin « FCI/… » ou « Chelsy/… »
+  const justifsSocietes = {};
+  for (const [nom, dossiers] of [['FCI', [`02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS ${an}`, `02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS ${an + 1}`]], ['Chelsy', ['02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais']]]) {
+    justifsSocietes[nom] = [];
+    for (const d of dossiers) { const { fichiers: fs } = await fichiersDe(at, d).catch(() => ({ fichiers: [] })); justifsSocietes[nom].push(...fs.map((f) => `${nom}/${f.dossier.split('/').slice(-2).join('/')}/${f.nom}`)); }
+  }
+  return { an, releves, justifs, decisions, justifsSocietes };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
-  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000) });
+  const dep = data.depenses && typeof data.depenses === 'object' ? { lignes: (data.depenses.lignes || []).slice(0, 3000), ndf: (data.depenses.ndf || []).slice(0, 60), ecarts: (data.depenses.ecarts || []).slice(0, 500) } : undefined;
+  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep });
   const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: corps });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   cache = null;
   return { ok: true };
 }
 // Arbitrage de Franck depuis l'outil (ex. « perso ») : gardé dans les décisions, appliqué tout de suite au dernier pointage
+// 26/11 : dépenses d'une société (écran FCI ou Chelsy, onglet « Dépenses du mois ») : lignes, notes de frais, écarts
+export async function lireDepenses(at, an, societe) {
+  const p = await contenuJson(at, pointageChemin(Number(an)));
+  if (!p) return { an: Number(an), societe, absent: true, lignes: [], ndf: [], ecarts: [] };
+  const d = p.depenses || { lignes: [], ndf: [], ecarts: [] };
+  const de = (l) => String(l.societe || '').startsWith(societe);
+  return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de), ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
+}
 export async function deciderPointage(at, an, cle, decision) {
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
-  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40})$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
   const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
     .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
   const decisions = await lireJsonStrict(at, decisionsChemin(an));
@@ -408,6 +426,8 @@ export async function deciderPointage(at, an, cle, decision) {
   const p = await contenuJson(at, pointageChemin(an));
   if (p && Array.isArray(p.lignes)) {
     for (const l of p.lignes) if (l.cle === cle && l.statut === 'à justifier') { l.statut = 'décidé'; l.raison = decision; }
+    // dépenses des sociétés : la question disparaît tout de suite ; la ligne est refaite au prochain passage du robot
+    if (p.depenses) { p.depenses.ecarts = (p.depenses.ecarts || []).filter((x) => x.cle !== cle); for (const l of p.depenses.lignes || []) if (l.cle === cle) { l.statut = 'décidé'; l.raison = decision; l.societe = /^fci/i.test(decision) ? 'FCI' : /^chelsy/i.test(decision) ? 'Chelsy' : 'hors sociétés'; } }
     p.compte = {}; for (const l of p.lignes) p.compte[l.statut] = (p.compte[l.statut] || 0) + 1;
     await ecrire(pointageChemin(an), p);
   }
