@@ -21,21 +21,43 @@ export const FICHES = {
   axa: { login: 'https://connect.axa.fr/', pages: ['https://espaceclient.axa.fr/'], liens: /documents?|contrats?/i, garder: /[ée]ch[ée]ance|attestation|cotisation/i, type: 'Assurance AXA', bien: (t) => { for (const [r, b] of AXA_CONTRATS) if (r.test(t)) return b; return null; } }
 };
 const DOUBLE_AUTH = /code (de v[ée]rification|de s[ée]curit[ée]|à usage unique|re[çc]u)|double authentification|v[ée]rifi(ez|er) votre identit[ée]|saisissez le code|envoy[ée] par sms|captcha|je ne suis pas un robot/i;
-const CHAMP_ID = 'input[type=email], input[name*=mail i], input[name*=login i], input[name*=user i], input[name*=ident i], input[id*=mail i], input[id*=login i], input[id*=user i], input[autocomplete=username], input[type=text]';
+const CHAMP_ID = 'input[autocomplete=username], input[type=email], input[name*=login i], input[name*=user i], input[name*=ident i], input[name*=mail i], input[id*=login i], input[id*=user i], input[id*=ident i], input[id*=mail i], input[type=tel], input[type=text]';
 const CHAMP_MDP = 'input[type=password]';
 const bilan = {};
 
+// 26/11 : bannières Didomi (Orange, SFR) et OneTrust reconnues par leur identifiant, aussi dans les cadres (iframes)
+const REFUS_COOKIES = '#didomi-notice-disagree-button, #onetrust-reject-all-handler, button[id*="reject" i], button[id*="refus" i], [data-testid*="reject" i]';
 async function fermerCookies(page) {
+  for (const f of [page, ...page.frames()]) {
+    const r = f.locator(REFUS_COOKIES).first();
+    if (await r.count().catch(() => 0) && await r.isVisible().catch(() => false)) { await r.click({ force: true }).catch(() => {}); await page.waitForTimeout(700); return; }
+  }
   for (const t of [/continuer sans accepter/i, /tout refuser/i, /refuser/i, /tout accepter/i, /accepter/i, /j.accepte/i, /ok/i]) {
     const b = page.getByRole('button', { name: t }).first();
     if (await b.count() && await b.isVisible().catch(() => false)) { await b.click({ force: true }).catch(() => {}); await page.waitForTimeout(500); return; }
   }
 }
+// 26/11 (RED : « locator.fill: Timeout ») : on essaie chaque champ visible et modifiable, le plus précis d'abord,
+// dans la page puis dans ses cadres ; un champ qui refuse la saisie est sauté (pas d'attente de 30 s)
 async function remplir(page, selecteur, valeur) {
-  const champ = page.locator(selecteur).filter({ visible: true }).first();
-  if (!(await champ.count())) return false;
-  await champ.click({ force: true }).catch(() => {}); await champ.fill(''); await page.keyboard.type(valeur, { delay: 20 });
-  return true;
+  await page.waitForSelector(selecteur.split(', ').slice(0, 6).join(', '), { timeout: 8000 }).catch(() => {});
+  for (const f of [page, ...page.frames()]) {
+    const champs = f.locator(selecteur).filter({ visible: true });
+    const n = Math.min(await champs.count().catch(() => 0), 6);
+    for (let i = 0; i < n; i++) {
+      const champ = champs.nth(i);
+      if (!(await champ.isEditable().catch(() => false))) continue;
+      try { await champ.click({ force: true, timeout: 3000 }); await champ.fill('', { timeout: 3000 }); await champ.type(valeur, { delay: 20, timeout: 15000 }); return true; } catch { /* champ suivant */ }
+    }
+  }
+  return false;
+}
+// bouton de validation (« Continuer », « Se connecter », « Valider ») plutôt que la touche Entrée, souvent ignorée
+async function valider(page) {
+  await fermerCookies(page);
+  const b = page.getByRole('button', { name: /^(continuer|suivant|se connecter|connexion|valider|je me connecte|m.identifier|s.identifier)$/i }).filter({ visible: true }).first();
+  if (await b.count().catch(() => 0)) await b.click({ force: true }).catch(() => page.keyboard.press('Enter'));
+  else await page.keyboard.press('Enter');
 }
 async function reperer(page, site) {
   const el = await page.locator('a, button').evaluateAll((els) => els.map((e) => `${(e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 40)}${e.getAttribute('href') ? ' → ' + e.getAttribute('href').slice(0, 80) : ''}`).filter((x) => x.length > 1).slice(0, 70)).catch(() => []);
@@ -47,13 +69,14 @@ async function connexion(page, site, fiche, c) {
   await page.waitForTimeout(2500); await fermerCookies(page);
   if (!(await remplir(page, CHAMP_ID, c.identifiant))) throw new Error("champ identifiant introuvable");
   if (fiche.deuxEtapes || !(await page.locator(CHAMP_MDP).filter({ visible: true }).count())) {
-    await page.keyboard.press('Enter'); await page.waitForTimeout(3000);
+    await valider(page); await page.waitForTimeout(3500);
   }
+  await fermerCookies(page);
   if (!(await remplir(page, CHAMP_MDP, c.motdepasse))) {
     if (DOUBLE_AUTH.test(await page.locator('body').innerText().catch(() => ''))) throw new Error('double authentification demandée : robot impossible pour ce site');
     throw new Error('champ mot de passe introuvable');
   }
-  await page.keyboard.press('Enter');
+  await valider(page);
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(3000);
   const texte = await page.locator('body').innerText().catch(() => '');
