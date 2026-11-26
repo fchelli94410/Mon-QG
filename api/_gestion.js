@@ -74,20 +74,20 @@ export const SOCIETES = {
           { id: 'ovh', nom: 'Nom de domaine OVH', freq: 'an', limite: 12, mots: /\bovh\b/i, collecte: 'mail', ou: 'facture OVH par mail', parAn: { 2025: { absent: true } } },
           { id: 'microsoft', nom: 'Microsoft 365', freq: 'an', limite: 11, mots: /^(?!.*(?:\bstore\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\bm365\b|microsoft\b.*\bfci\b)/i, collecte: 'mail', ou: 'facture Microsoft par mail' },
           { id: 'hostinger', nom: 'Hébergement Hostinger (site et mail FCI)', freq: 'an', limite: 5, mots: /hostinger/i, collecte: 'mail', ou: 'facture Hostinger ou PayPal par mail', parAn: { 2025: { absent: true }, 2026: { absent: true } } },
-          { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ }
+          { id: 'fideliance', nom: 'Facture d’honoraires Fideliance', freq: 'an', cloture: true, limite: 6, mots: FIDELIANCE, collecte: 'mail', ou: 'Fideliance' }
         ]
       },
       {
         id: 'comptes', nom: 'Comptes annuels et impôts', gestion: 'Exercice du 1er janvier au 31 décembre',
         dossiers: [`${FCI}/217 - Bilans et impôts`], // 20/11 (audit) : 211 Juridique appartient au groupe Juridique
         docs: [
-          { id: 'bilan', nom: 'Bilan et liasse de l’exercice précédent', freq: 'an-1', limite: 5, mots: BILAN, collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
-          { id: 'fec', nom: 'Fichier des écritures comptables (FEC) ou grand livre', freq: 'an-1', limite: 6, mots: /\bfec\b|[ée]critures comptables|grand livre|gd livre/i, collecte: 'comptable', ou: 'Fideliance (le grand livre vaut le FEC)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
+          { id: 'bilan', nom: 'Bilan et liasse', freq: 'an-1', limite: 5, mots: BILAN, collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
+          { id: 'fec', nom: 'Fichier des écritures comptables (FEC) ou grand livre', freq: 'an-1', limite: 6, mots: /\bfec\b|[ée]critures comptables|grand livre|gd livre/i, collecte: 'comptable', ou: 'Fideliance (le grand livre vaut le FEC)' },
           // 20/11 (contre-audit) : décisions d'approbation et dépôt au greffe souvent rangés dans 211 Juridique : lus là aussi,
           // par le document seulement (doc.dossiers), pour ne pas mettre les Kbis et statuts « à classer » dans ce groupe
-          { id: 'appro', nom: 'Décisions de l’associé unique (approbation des comptes)', freq: 'an', limite: 6, mots: new RegExp(APPRO.source + '|affectation (du )?r[ée]sultat', 'i'), dossiers: [`${FCI}/211 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'greffe', nom: 'Dépôt des comptes au greffe', freq: 'an', limite: 7, mots: GREFFE, dossiers: [`${FCI}/211 - Juridique`], dossiersMots: DEPOT_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (dans le mois après l’approbation)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', limite: 5, mots: IS, collecte: 'toi', ou: 'impots.gouv (espace professionnel)', parAn: { 2026: { absent: true } } /* 26/11 : pas d'IS en 2026 (perte FCI 2025, résultat fiscal Chelsy 2025 -226 €) */ },
+          { id: 'appro', nom: 'Décisions de l’associé unique (approbation des comptes)', freq: 'an', cloture: true, limite: 6, mots: new RegExp(APPRO.source + '|affectation (du )?r[ée]sultat', 'i'), dossiers: [`${FCI}/211 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
+          { id: 'greffe', nom: 'Dépôt des comptes au greffe', freq: 'an', cloture: true, limite: 7, mots: GREFFE, dossiers: [`${FCI}/211 - Juridique`], dossiersMots: DEPOT_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (dans le mois après l’approbation)' },
+          { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', cloture: true, limite: 5, mots: IS, collecte: 'toi', ou: 'impots.gouv (espace professionnel)', parAn: { 2025: { absent: true } } /* 26/11 : pas d'IS sur l'exercice 2025 (perte FCI, résultat fiscal Chelsy -226 €) */ },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: CFE, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' }
         ]
       },
@@ -125,13 +125,13 @@ export const SOCIETES = {
         id: 'sci', sansClasser: true, nom: 'Les SCI détenues', gestion: 'Comptes de l’exercice précédent, envoyés par Fideliance',
         dossiers: [`${CI}/223 - Bilans et impôts`, `${SCI}/133.Les3M (SAS)/Administratif`, `${SCI}/134.Freeriders (SCI)/Administratif`, `${SCI}/137.LeTrident (SCI)/Administratif`],
         docs: [
-          { id: 'les3m', nom: 'Les 3M : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /les ?3 ?m.{0,40}(plaquette|bilan|comptes|\bag\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'cc3m', nom: 'Les 3M : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /^(?=.*les ?3 ?m\b)(?=.*(?:compte courant.{0,30}chelsy|\bcc\b.{0,10}chelsy))/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'freeriders', nom: 'Les Freeriders : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\bcomptes\b))/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'trident', nom: 'Le Trident : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\bcomptes\b))/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
+          { id: 'les3m', nom: 'Les 3M : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /les ?3 ?m.{0,40}(plaquette|bilan|comptes|\bag\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m/i, collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'cc3m', nom: 'Les 3M : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /^(?=.*les ?3 ?m\b)(?=.*(?:compte courant.{0,30}chelsy|\bcc\b.{0,10}chelsy))/i, collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'freeriders', nom: 'Les Freeriders : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\bcomptes\b))/i, collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'trident', nom: 'Le Trident : bilan (plaquette)', freq: 'an-1', limite: 7, mots: /^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\bcomptes\b))/i, collecte: 'comptable', ou: 'Fideliance' },
           // 20/11 (relecture du bilan 2025) : le bilan compte aussi les avances aux SCI Le Trident (5 035 €) et Les Freeriders (8 958 €)
-          { id: 'ccfreeriders', nom: 'Les Freeriders : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'cctrident', nom: 'Le Trident : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident/i, collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ }
+          { id: 'ccfreeriders', nom: 'Les Freeriders : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders/i, collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'cctrident', nom: 'Le Trident : compte courant de Chelsy Invest', freq: 'an-1', limite: 7, mots: /trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident/i, collecte: 'comptable', ou: 'Fideliance' }
         ]
       },
       {
@@ -139,12 +139,12 @@ export const SOCIETES = {
         // 20/11 (audit) : 221 Juridique appartient au groupe Juridique ; 224 (factures) n'est lu que pour les documents qui y sont rangés
         dossiers: [`${CI}/223 - Bilans et impôts`],
         docs: [
-          { id: 'bilan', nom: 'Bilan et liasse de l’exercice précédent', freq: 'an-1', limite: 5, mots: sansSCI(/bilan|liasse|plaquette|\b20(65|33)\b|comptes annuels/i), collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
-          { id: 'appro', nom: 'PV d’assemblée générale (approbation des comptes)', freq: 'an', limite: 6, mots: sansSCI(APPRO), dossiers: [`${CI}/221 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'affectation', nom: 'Décision d’affectation du résultat', freq: 'an', limite: 6, mots: sansSCI(/affectation (du )?r[ée]sultat|approbation (des )?comptes/i), dossiers: [`${CI}/221 - Juridique`], collecte: 'comptable', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
-          { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', limite: 5, mots: sansSCI(IS), collecte: 'toi', ou: 'impots.gouv (espace professionnel)', parAn: { 2026: { absent: true } } /* 26/11 : pas d'IS en 2026 (perte FCI 2025, résultat fiscal Chelsy 2025 -226 €) */ },
+          { id: 'bilan', nom: 'Bilan et liasse', freq: 'an-1', limite: 5, mots: sansSCI(/bilan|liasse|plaquette|\b20(65|33)\b|comptes annuels/i), collecte: 'comptable', ou: 'Fideliance (liasse due mi-mai)' },
+          { id: 'appro', nom: 'PV d’assemblée générale (approbation des comptes)', freq: 'an', cloture: true, limite: 6, mots: sansSCI(APPRO), dossiers: [`${CI}/221 - Juridique`], dossiersMots: COMPTES_JURIDIQUE, collecte: 'comptable', ou: 'Fideliance (avant le 30 juin)' },
+          { id: 'affectation', nom: 'Décision d’affectation du résultat', freq: 'an', cloture: true, limite: 6, mots: sansSCI(/affectation (du )?r[ée]sultat|approbation (des )?comptes/i), dossiers: [`${CI}/221 - Juridique`], collecte: 'comptable', ou: 'Fideliance' },
+          { id: 'is', nom: 'Impôt sur les sociétés (solde et acomptes)', freq: 'an', cloture: true, limite: 5, mots: sansSCI(IS), collecte: 'toi', ou: 'impots.gouv (espace professionnel)', parAn: { 2025: { absent: true } } /* 26/11 : pas d'IS sur l'exercice 2025 (perte FCI, résultat fiscal Chelsy -226 €) */ },
           { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: sansSCI(CFE), collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-          { id: 'fideliance', nom: 'Factures d’honoraires Fideliance (bilan et AG)', freq: 'an', limite: 6, mots: sansSCI(FIDELIANCE), dossiers: [`${CI}/224 - Factures et frais`], collecte: 'mail', ou: 'Fideliance', parAn: { 2025: { absent: true } } /* 26/11 : papiers de l'exercice 2024, avant l'outil */ },
+          { id: 'fideliance', nom: 'Factures d’honoraires Fideliance (bilan et AG)', freq: 'an', cloture: true, limite: 6, mots: sansSCI(FIDELIANCE), dossiers: [`${CI}/224 - Factures et frais`], collecte: 'mail', ou: 'Fideliance' },
           // 20/11 (relecture du bilan 2025) : le don de 1 000 € donne 600 € de réduction mécénat → le reçu fiscal est obligatoire
           { id: 'recudon', nom: 'Reçu fiscal du don (réduction mécénat)', freq: 'an', limite: 12, mots: sansSCI(/re[çc]u fiscal|re[çc]u.{0,20}don|cerfa.{0,10}11580|saint.?amour/i), dossiers: [`${CI}/224 - Factures et frais`], collecte: 'toi', ou: 'association bénéficiaire (Saint-Amour)' },
           { id: 'droits', nom: 'Justificatif des droits d’enregistrement (240 € en 2025)', freq: 'an', limite: 12, mots: sansSCI(/^(?!.*\binpi\b)(?!.*\bmarque\b).*(?:droits? d.enregistrement|(?<!certificat d.)enregistrement)/i), dossiers: [`${CI}/224 - Factures et frais`], collecte: 'toi', ou: 'impots.gouv (espace professionnel) ou Fideliance' }

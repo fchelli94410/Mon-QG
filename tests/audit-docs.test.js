@@ -20,7 +20,7 @@ test('attestation d’intérêts rangée par le robot reconnue', () => {
   assert.ok(doc('perso', 'justificatifs', 'interetslcl').mots.test('2026-02-10 - Attestation intérêts d’emprunt revenus 2025 - LCL (att).pdf'));
 });
 test('an-1 : la liasse 2024 reçue en mai 2025 ne vaut pas pour l’exercice 2025', () => {
-  assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2025-05-15 - Liasse fiscale - FCI - Fideliance (liasse 2024).pdf'), 2026, AUJ)[0].etat, 'manque');
+  assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2025-05-15 - Liasse fiscale - FCI - Fideliance (liasse 2024).pdf'), 2025, AUJ)[0].etat, 'manque');
 });
 test('relevé FCI au nom réel « 2025 - Relevé n°12 du 31_12_2025 » compte pour décembre', () => {
   assert.equal(casesGestion(doc('fci', 'banque', 'releve'), f('2025 - Relevé n°12 du 31_12_2025 - CCOU 123 - FCI.pdf'), 2025, AUJ)[11].etat, 'ok');
@@ -31,7 +31,7 @@ test('le relevé annuel des frais ne remplit pas le relevé de janvier', () => {
 test('Chelsy : les plaquettes et comptes courants des SCI (dans 223) ne valent pas bilan Chelsy ni le compte courant 3M', () => {
   const C = '02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts';
   const fic = ['2025 - Bilan - Les3M.pdf', '2025 - Compte courant Chelsy Invest - Freeriders.pdf'].map((nom, i) => ({ id: 'c' + i + 'abcd', nom, lien: 'x', dossier: C }));
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[C, { fichiers: fic }]]), 2026, AUJ, {});
+  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[C, { fichiers: fic }]]), 2025, AUJ, {});
   const etat = (g, d) => e.groupes.find((x) => x.id === g).docs.find((x) => x.id === d).cases[0].etat;
   assert.equal(etat('comptes', 'bilan'), 'manque');
   assert.equal(etat('sci', 'cc3m'), 'manque');
@@ -108,12 +108,12 @@ test('apres : date de réception, « revenus N », année seule', () => {
 
 test('an-1 : liasse reçue en retard dans l’année ; « 2026 - Bilan » = exercice 2026 ; « 2025 - Bilan arrêté du 31_12_2025 » = exercice 2025', () => {
   const bilan = doc('fci', 'comptes', 'bilan');
-  assert.equal(casesGestion(bilan, f('2026-09-10 - Liasse fiscale - FCI - Fideliance (liasse 2025).pdf'), 2026, AUJ)[0].etat, 'ok');
-  assert.equal(casesGestion(bilan, f('2026 - Bilan - FCI.pdf'), 2026, '2027-01-15')[0].etat, 'manque');
-  assert.equal(casesGestion(bilan, f('2025 - Bilan arrêté du 31_12_2025 - FCI.pdf'), 2026, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(bilan, f('2026-09-10 - Liasse fiscale - FCI - Fideliance (liasse 2025).pdf'), 2025, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(bilan, f('2026 - Bilan - FCI.pdf'), 2025, '2027-01-15')[0].etat, 'manque');
+  assert.equal(casesGestion(bilan, f('2025 - Bilan arrêté du 31_12_2025 - FCI.pdf'), 2025, AUJ)[0].etat, 'ok');
   // même règle pour la liasse LMNP
   const liasse = BIENS.flatMap((b) => b.docs).find((d) => d.id === 'liasse');
-  assert.equal(cases(liasse, f('2025-05-15 - Liasse 2024.pdf'), 2026, AUJ)[0].etat, 'manque');
+  assert.equal(cases(liasse, f('2025-05-15 - Liasse 2024.pdf'), 2025, AUJ)[0].etat, 'manque');
 });
 
 test('dates « du JJ_MM_AAAA », « du JJ/MM/AAAA », « daté du JJ mois »', () => {
@@ -160,7 +160,7 @@ test('factures du mois : un Navigo seul ne suffit pas', () => {
 test('Chelsy : factures Fideliance lues dans 224 sans y chercher de fichiers « à classer »', () => {
   const F = '02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais';
   const fic = [{ id: 'fa1abcd', nom: '2026-03-09 - Facture Fideliance 00401221 - Chelsy Invest.pdf', lien: 'x', dossier: F }, { id: 'fa2abcd', nom: '2026-04-01 - Facture plombier - Chelsy Invest.pdf', lien: 'x', dossier: F }];
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[F, { fichiers: fic }]]), 2026, AUJ, {});
+  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[F, { fichiers: fic }]]), 2025, AUJ, {});
   const c = e.groupes.find((g) => g.id === 'comptes');
   assert.equal(c.docs.find((d) => d.id === 'fideliance').cases[0].etat, 'ok');
   assert.deepEqual(c.aClasser, []);
@@ -173,7 +173,9 @@ test('classement « C’est quel document ? » vers un document d’un autre gro
   const sans = etatDepuisFichiers(SOCIETES.fci, lus, 2026, AUJ, {});
   assert.equal(sans.groupes.find((g) => g.id === 'banque').aClasser.length, 1);
   const avec = etatDepuisFichiers(SOCIETES.fci, lus, 2026, AUJ, { 'fic|X1abcd': 'comptes|bilan' });
-  assert.equal(avec.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'bilan').cases[0].etat, 'ok');
+  // 26/11 : un bilan reçu en 2026 compte pour l'exercice 2025 (vue 2025)
+  const avec25 = etatDepuisFichiers(SOCIETES.fci, lus, 2025, AUJ, { 'fic|X1abcd': 'comptes|bilan' });
+  assert.equal(avec25.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'bilan').cases[0].etat, 'ok');
   assert.equal(avec.groupes.find((g) => g.id === 'banque').aClasser.length, 0);
   // validation : groupe et document existants, dans la bonne société
   assert.ok(decisionGestionValide('fic|X1abcd', 'comptes|bilan', SOCIETES.fci));

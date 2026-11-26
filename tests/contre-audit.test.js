@@ -91,7 +91,7 @@ test('m1 : approbation FCI rangée dans 211 Juridique → appro ok, sans polluer
   const fj = [{ id: 'j1abcd', nom: "2026-06-20 - Décisions de l'associé unique - approbation des comptes 2025 - FCI.pdf", lien: 'x', dossier: J },
     { id: 'j2abcd', nom: '2026-07-10 - Greffe - certificat de dépôt des comptes - FCI.pdf', lien: 'x', dossier: J },
     { id: 'j3abcd', nom: '2026-01-15 - Extrait Kbis - FCI.pdf', lien: 'x', dossier: J }];
-  const e = etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: fj }]]), 2026, AUJ, {});
+  const e = etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: fj }]]), 2025, AUJ, {});
   const comptes = e.groupes.find((g) => g.id === 'comptes');
   assert.equal(comptes.docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
   assert.equal(comptes.docs.find((d) => d.id === 'greffe').cases[0].etat, 'ok');
@@ -101,29 +101,29 @@ test('m1 : approbation FCI rangée dans 211 Juridique → appro ok, sans polluer
 test('m1 : PV d’AG de Chelsy Invest rangé dans 221 Juridique → appro ok', () => {
   const CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
   const cj = [{ id: 'j4abcd', nom: '2026-06-25 - PV AGO approbation des comptes 2025 - Chelsy Invest.pdf', lien: 'x', dossier: CJ }];
-  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[CJ, { fichiers: cj }]]), 2026, AUJ, {});
+  const e = etatDepuisFichiers(SOCIETES.chelsy, new Map([[CJ, { fichiers: cj }]]), 2025, AUJ, {});
   assert.equal(e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === 'appro').cases[0].etat, 'ok');
 });
 
 // ---------- m2 : an-1, réception de janvier à juillet ; nom daté au 31/12 = exercice clos ----------
 test('m2 : tableau d’amortissement de prêt reçu en septembre 2026 → exercice 2025 manquant', () => {
   const amort = BIENS.find((b) => b.id === 'fiscal').docs.find((x) => x.id === 'amort');
-  assert.equal(cases(amort, f("2026-09-12 - Tableau d'amortissement du prêt BRED - Saint-Maurice.pdf"), 2026, AUJ)[0].etat, 'manque');
-  assert.equal(cases(amort, f('2026-05-12 - Tableau des amortissements LMNP 2025.pdf'), 2026, AUJ)[0].etat, 'ok');
+  assert.equal(cases(amort, f("2026-09-12 - Tableau d'amortissement du prêt BRED - Saint-Maurice.pdf"), 2025, AUJ)[0].etat, 'manque');
+  assert.equal(cases(amort, f('2026-05-12 - Tableau des amortissements LMNP 2025.pdf'), 2025, AUJ)[0].etat, 'ok');
   // reçu après juillet : seulement si le nom cite l'exercice (liasse en retard, test existant d'audit-docs)
-  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI - Fideliance (liasse 2025).pdf'), 2026, AUJ)[0].etat, 'ok');
-  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI.pdf'), 2026, AUJ)[0].etat, 'manque');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI - Fideliance (liasse 2025).pdf'), 2025, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-09-10 - Liasse fiscale - FCI.pdf'), 2025, AUJ)[0].etat, 'manque');
 });
 test('m2 : « 2025-12-31 - Bilan FCI 2025 » compte pour l’exercice 2025', () => {
-  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2025-12-31 - Bilan FCI 2025.pdf'), 2026, AUJ)[0].etat, 'ok');
-  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-11-02 - Situation intermédiaire bilan 2026.pdf'), 2026, AUJ)[0].etat, 'manque');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2025-12-31 - Bilan FCI 2025.pdf'), 2025, AUJ)[0].etat, 'ok');
+  assert.equal(casesGestion(docG('fci', 'comptes', 'bilan'), f('2026-11-02 - Situation intermédiaire bilan 2026.pdf'), 2025, AUJ)[0].etat, 'manque');
 });
 
 // ---------- m3 : mots ----------
 test('m3 : « Reçu Claude Pro » et « Facture Microsoft - FCI » reconnus ; Jean-Claude et Store toujours exclus', () => {
   const m = (s, g, d) => docG(s, g, d).mots;
   assert.ok(m('fci', 'frais', 'claude').test('2026-10-14 - Reçu Claude Pro - FCI.pdf'));
-  assert.equal(casesGestion(docG('fci', 'frais', 'claude'), f('2026-10-14 - Reçu Claude Pro - FCI.pdf'), 2026, AUJ)[9].etat, 'ok');
+  assert.equal(casesGestion(docG('fci', 'frais', 'claude'), f('2026-10-14 - Reçu Claude Pro - FCI.pdf'), 2026, AUJ).find((c) => c.periode === '2026-10').etat, 'ok');
   assert.ok(m('fci', 'frais', 'microsoft').test('2026-02-10 - Facture Microsoft - FCI.pdf'));
   assert.ok(!m('fci', 'frais', 'claude').test('2026-05-12 - Facture plomberie Jean-Claude Dupont - FCI.pdf'));
   assert.ok(!m('fci', 'frais', 'microsoft').test('2026-03-02 - Microsoft Store - Surface Pro - FCI.pdf'));
@@ -189,7 +189,7 @@ test('m9 : public/lmnp.js ouvre le jeu avec pref « lmnp| »', async () => {
 const mailR = (address, name, subject, bodyPreview = '') => ({ id: 'x', subject, from: { emailAddress: { address, name } }, receivedDateTime: '2026-11-14T09:00:00Z', hasAttachments: false, bodyPreview });
 test('R1 : un acte du greffe rangé dans 211 Juridique n’est pas le dépôt des comptes', () => {
   const J = '02 - Activités Professionnelles/21.FCI/211 - Juridique';
-  const etat = (nom, id = 'greffe') => etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: [{ id: 'g1abcd', nom, lien: 'x', dossier: J }] }]]), 2026, AUJ, {}).groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === id).cases[0].etat;
+  const etat = (nom, id = 'greffe') => etatDepuisFichiers(SOCIETES.fci, new Map([[J, { fichiers: [{ id: 'g1abcd', nom, lien: 'x', dossier: J }] }]]), 2025, AUJ, {}).groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === id).cases[0].etat;
   assert.equal(etat('2026-03-10 - Greffe - modification des statuts (transfert de siège) - FCI.pdf'), 'manque');
   assert.equal(etat('2026-02-01 - Récépissé greffe - nomination du président - FCI.pdf'), 'manque');
   assert.equal(etat('2026-07-10 - Greffe - certificat de dépôt des comptes - FCI.pdf'), 'ok');
@@ -243,7 +243,7 @@ test('R4-2 : « 4,79 € TTC (3,99 € HT) » → le TTC écrit après le montan
 test('R4-3 : 211/221 Juridique — « comptes clos », « AGOA », « dépôt comptes 2025 » restent reconnus', () => {
   const J = '02 - Activités Professionnelles/21.FCI/211 - Juridique', CJ = '02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique';
   const ok = (soc, dos, nom, doc) => {
-    const e = etatDepuisFichiers(SOCIETES[soc], new Map([[dos, { fichiers: [{ id: 'jabcdef1', nom, lien: 'x', dossier: dos }] }]]), 2026, '2026-11-20', {});
+    const e = etatDepuisFichiers(SOCIETES[soc], new Map([[dos, { fichiers: [{ id: 'jabcdef1', nom, lien: 'x', dossier: dos }] }]]), 2025, '2026-11-20', {});
     return e.groupes.find((g) => g.id === 'comptes').docs.find((d) => d.id === doc).cases.some((c) => c.etat === 'ok');
   };
   assert.ok(ok('fci', J, "2026-06-20 - Décisions de l'associé unique - comptes clos le 31_12_2025 - FCI.pdf", 'appro'));

@@ -143,7 +143,7 @@ export const BIENS = [
     dossiers: [`${LMNP}/116-Comptabilité & Fiscalité LMNP`],
     docs: [
       { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-      { id: 'liasse', nom: "Liasse et bilan de l'année précédente", freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
+      { id: 'liasse', nom: 'Liasse et bilan', freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
       { id: 'amort', nom: 'Tableau des amortissements et des déficits reportés', freq: 'an-1', limite: 6, mots: /amortissements?|d[ée]ficits?|plaquette|liasse/i, collecte: 'mail', ou: 'Fideliance, puis calculé par l’outil' },
       { id: 'siret', nom: 'Avis de situation SIRENE (n° SIRET de l’activité)', freq: 'unique', mots: /siret|siren|sirene|avis de situation|\bp0i\b|insee/i, collecte: 'toi', ou: 'avis-situation-sirene.insee.fr (gratuit)' }
     ]
@@ -235,6 +235,12 @@ export function cases(doc, fichiers, an, auj) {
   // parAn : le rythme d'un document peut changer d'une année à l'autre (ex. EDF tous les 2 mois en 2025, OHM chaque mois en 2026)
   if (doc.parAn && doc.parAn[an]) doc = { ...doc, ...doc.parAn[an] };
   if (doc.absent) return []; // document qui n'existait pas cette année-là (aucune case)
+  // 26/11 (Franck) : une année = un EXERCICE. Les papiers de clôture (bilan, liasse, approbation, greffe, IS, honoraires du bilan)
+  // arrivent l'année suivante mais sont rangés sous l'exercice qu'ils concernent ; pour l'année en cours ils sont « à venir ».
+  if ((doc.freq === 'an-1' || doc.cloture) && !doc.exerciceVu) {
+    const suivant = { ...doc, cloture: false, exerciceVu: true, parAn: undefined };
+    return cases(suivant, fichiers, an + 1, auj).map((c) => ({ ...c, periode: String(an), libelle: `exercice ${an}` }));
+  }
   // f.pour : fichier classé à la main par Franck (« À classer ») : il compte même si son nom n'a pas les bons mots
   const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(f.nom) && !EXCLU.test(f.nom)))
     .map((f) => ({ ...f, d: dateDuNom(f.nom) || (f.pour === doc.id ? dateModif(f.modifie) : null) })).filter((f) => f.d);
@@ -434,7 +440,7 @@ export function decisionsCorrigees(decisions) {
 // 26/11 (Franck : « 117 cartes ») : seuls les PDF et photos peuvent être un justificatif à classer ;
 // les documents de travail (guides, livrets, contrats de voyageurs, devis, notes, listes, captures) ne sont jamais demandés
 const TYPE_DOC = /\.(pdf|jpe?g|png|heic)$/i;
-const PAS_JUSTIFICATIF = /guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\bcl[ée]\b|keybox|entry|suivi|capture|devis|contrat|\bbail\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\bjustif\b|preuve d.achat|lit\b/i;
+const PAS_JUSTIFICATIF = /guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\bcl[ée]\b|keybox|entry|suivi|capture|devis|contrat|\bbail\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\bjustif\b|preuve d.achat|lit\b|d[ée]pense|facturette|\bticket|\bachat\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))/i; // 26/11 : une dépense (facture d'achat, ticket) se suit par les dépenses, pas ici
 const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
 export function nonReconnus(docs, fichiers, an, decisions = {}) {
   const vus = new Set();

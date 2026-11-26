@@ -99,7 +99,7 @@
       // 20/11 (audit) : n'importe quel document de la société, groupe du fichier d'abord
       const options = [gr, ...d.groupes.filter((x) => x !== gr)].flatMap((g) => g.docs.map((x) => `<option value="${esc(g.id + '|' + x.id)}">${esc(g === gr ? x.nom : g.nom + ' · ' + x.nom)}</option>`)).join('');
       lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span><a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a><br>
-        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Pas un document à suivre</option></select>
+        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Facture d’achat / dépense (fournitures, travaux, ticket)</option><option value="ignore">Pas un document à suivre</option></select>
         <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
     }
     return lignes.length ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers de ${d.an} que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';

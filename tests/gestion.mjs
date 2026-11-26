@@ -26,18 +26,18 @@ assert.equal(casesGestion(ifu, [], 2026, AUJ)[0].limite, '2027-03-31');
 assert.equal(casesGestion(ifu, f('2025 - IFU revenus mobiliers Crédit Agricole - Chelsy Invest.pdf'), 2025, AUJ)[0].etat, 'ok');
 assert.equal(casesGestion(ifu, [], 2025, AUJ)[0].etat, 'manque');
 // SCI détenues : compte courant de Chelsy chez Les 3M (exercice 2025, attendu en 2026) ; pas confondu avec le bilan des 3M
-assert.equal(casesGestion(doc('chelsy', 'sci', 'cc3m'), f('2025 - Compte courant Chelsy Invest - Les3M.pdf'), 2026, AUJ)[0].etat, 'ok');
-assert.equal(casesGestion(doc('chelsy', 'sci', 'les3m'), f('2025 - Compte courant Chelsy Invest - Les3M.pdf'), 2026, AUJ)[0].etat, 'manque');
-assert.equal(casesGestion(doc('chelsy', 'sci', 'les3m'), f('2025 - Bilan - Les3M.pdf'), 2026, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('chelsy', 'sci', 'cc3m'), f('2025 - Compte courant Chelsy Invest - Les3M.pdf'), 2025, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('chelsy', 'sci', 'les3m'), f('2025 - Compte courant Chelsy Invest - Les3M.pdf'), 2025, AUJ)[0].etat, 'manque');
+assert.equal(casesGestion(doc('chelsy', 'sci', 'les3m'), f('2025 - Bilan - Les3M.pdf'), 2025, AUJ)[0].etat, 'ok');
 // Comptes annuels Chelsy : PV d'AG 2025 et affectation du résultat reçus en 2026
-assert.equal(casesGestion(doc('chelsy', 'comptes', 'appro'), f("2026-06-28 - Procès-verbal de l'Assemblée 2025 - Chelsy Invest.pdf"), 2026, AUJ)[0].etat, 'ok');
-assert.equal(casesGestion(doc('chelsy', 'comptes', 'fideliance'), f('2026-03-09 - Facture Fideliance 00401221 (bilan 2025) - 966,00 EUR - Chelsy Invest.pdf'), 2026, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('chelsy', 'comptes', 'appro'), f("2026-06-28 - Procès-verbal de l'Assemblée 2025 - Chelsy Invest.pdf"), 2025, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('chelsy', 'comptes', 'fideliance'), f('2026-03-09 - Facture Fideliance 00401221 (bilan 2025) - 966,00 EUR - Chelsy Invest.pdf'), 2025, AUJ)[0].etat, 'ok');
 
 // FCI : bilan 2025 attendu en 2026 (exercice précédent) ; statuts d'origine trouvés « une fois »
-assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2025 - Bilan - FCI.pdf'), 2026, AUJ)[0].etat, 'ok');
-assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2021 - Bilan - FCI.pdf'), 2026, AUJ)[0].etat, 'manque');
+assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2025 - Bilan - FCI.pdf'), 2025, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('fci', 'comptes', 'bilan'), f('2021 - Bilan - FCI.pdf'), 2025, AUJ)[0].etat, 'manque');
 assert.equal(casesGestion(doc('fci', 'juridique', 'statuts'), f("2011 - Statuts d'origine - FCI.pdf"), 2026, AUJ)[0].etat, 'ok');
-assert.equal(casesGestion(doc('fci', 'comptes', 'appro'), f('2021-05-10 - Décisions associé unique approbation comptes 2020 - FCI.pdf'), 2021, AUJ)[0].etat, 'ok');
+assert.equal(casesGestion(doc('fci', 'comptes', 'appro'), f('2021-05-10 - Décisions associé unique approbation comptes 2020 - FCI.pdf'), 2020, AUJ)[0].etat, 'ok');
 // FCI : factures du mois (dossier FRAIS 2026), tout fichier daté compte
 assert.equal(casesGestion(doc('fci', 'frais', 'note'), f('2026-03-05 - 19-21 - FCI.pdf'), 2026, AUJ)[2].etat, 'ok');
 assert.equal(cheminsGroupe(SOCIETES.fci.groupes.find((g) => g.id === 'frais'), 2026)[0], '02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026');
@@ -55,7 +55,7 @@ const lus = new Map([[`02 - Activités Professionnelles/22.Chelsy Invest/222 - B
 const e = etatDepuisFichiers(soc, lus, 2026, AUJ, { 'doc|banque|releve|2026-10': 'introuvable', 'doc|sci|trident|2026': 'sansobjet' });
 const banque = e.groupes.find((g) => g.id === 'banque');
 assert.equal(banque.docs.find((d) => d.id === 'releve').cases[9].etat, 'introuvable');
-assert.equal(e.groupes.find((g) => g.id === 'sci').docs.find((d) => d.id === 'trident').cases[0].etat, 'ok');
+assert.equal(e.groupes.find((g) => g.id === 'sci').docs.find((d) => d.id === 'trident').cases[0].etat, 'a_venir'); // 26/11 : exercice 2026 pas clos → à venir
 assert.deepEqual(e.groupes.find((g) => g.id === 'sci').dossiersAbsents, ['01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif']);
 // 26/11 : un courrier d'information de la banque n'est pas un justificatif à classer
 assert.deepEqual(banque.aClasser.map((x) => x.nom), []);

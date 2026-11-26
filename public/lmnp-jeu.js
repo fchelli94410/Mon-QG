@@ -89,7 +89,7 @@
   function boutons(c) {
     if (c.type === 'question') return `<button class="jeu-b oui" data-j="oui">Oui</button><button class="jeu-b non" data-j="non">Non</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
     if (c.type === 'paiement') return `<button class="jeu-b oui" data-j="depose">📥 Je mets la facture dans A TRAITER</button><button class="jeu-b non" data-j="perso">🏠 C'était perso</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
-    if (c.type === 'fichier') return `<select class="jeu-choix" aria-label="Quel document ?"><option value="">Choisis le document…</option>${c.options.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}<option value="ignore">Pas un document à suivre</option></select>
+    if (c.type === 'fichier') return `<select class="jeu-choix" aria-label="Quel document ?"><option value="">Choisis le document…</option>${c.options.map((o) => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('')}<option value="ignore">Facture d’achat / dépense (fournitures, travaux, ticket)</option><option value="ignore">Pas un document à suivre</option></select>
       <button class="jeu-b oui" data-j="classer">✓ C'est ça</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
     return `<button class="jeu-b oui" data-j="depose">📥 C'est fait, il est dans A TRAITER</button><button class="jeu-b non" data-j="sansobjet">🚫 Pas besoin cette fois</button><button class="jeu-b non" data-j="introuvable">🔍 Je ne l'ai pas (introuvable)</button><button class="jeu-b doux" data-j="tard">Plus tard</button>`;
   }
