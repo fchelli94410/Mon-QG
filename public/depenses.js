@@ -8,6 +8,8 @@
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   const NOMS = { FCI: 'FCI', Chelsy: 'Chelsy Invest' };
+  // 26/11 (Franck) : raccourci vers SON tableau de frais km (il le tient lui-même et le fournit chaque mois si besoin)
+  const KM_FCI = 'https://altedisio-my.sharepoint.com/personal/fchelli_altedis_com/_layouts/15/Doc.aspx?sourcedoc=%7B7185398B-2882-44A7-AA73-5D40F0CD5F63%7D&file=Outil%20calcul%20frais%20km%20-%20FCI.xlsx&action=default&mobileredirect=true';
   const COULEUR = { 'remboursée': 'var(--ok)', 'remboursée avec un écart': 'var(--manque)', 'définitive': 'var(--verif)', 'en attente': 'var(--manque)', 'faite à la main (tableur)': 'var(--verif)' };
 
   function tableNote(n) {
@@ -20,7 +22,7 @@
     const nom = NOMS[societe] || societe;
     if (!dep) return '<p class="charge">Lecture du rapprochement…</p>';
     if (dep.erreur) return `<div class="bloc"><p class="erreur">${esc(dep.erreur)}</p></div>`;
-    const intro = `<section class="bloc"><h2>Dépenses de ${esc(nom)}</h2><p class="sous">Chaque mois, après tes relevés, le robot lit tous tes comptes. Il rapproche chaque dépense de sa facture, range ce qui est à ${esc(nom)} et prépare la note de frais de ce que tu as payé de ta poche.${dep.maj ? ` Dernier passage : ${date(dep.maj.slice(0, 10))}.` : ''}</p></section>`;
+    const intro = `<section class="bloc"><h2>Dépenses de ${esc(nom)}</h2><p class="sous">Chaque mois, après tes relevés, le robot lit tous tes comptes. Il rapproche chaque dépense de sa facture, range ce qui est à ${esc(nom)} et prépare la note de frais de ce que tu as payé de ta poche.${dep.maj ? ` Dernier passage : ${date(dep.maj.slice(0, 10))}.` : ''}</p>${societe === 'FCI' ? `<p><a class="btn" href="${KM_FCI}" target="_blank" rel="noopener">🚗 Mon outil frais km (Excel)</a></p>` : ''}</section>`;
     if (dep.absent || dep.robotAncien) return intro + '<section class="bloc"><p class="vide">Le premier rapprochement arrive au prochain passage du robot (le 10 du mois, ou à la demande).</p></section>';
     const ecarts = dep.ecarts || [];
     const blocEcarts = `<section class="bloc"><h2>À régler (${ecarts.length})</h2>${ecarts.length ? `<ul class="afaire">${ecarts.map((e) => `<li><span class="bien">${date(e.date)}</span><span>${esc(e.question)}<br><span class="ou">${esc(e.libelle)} · ${esc(e.compte)}</span>
