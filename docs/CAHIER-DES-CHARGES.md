@@ -79,7 +79,7 @@ Les points marqués **[À VALIDER]** sont des choix faits par défaut. Ils te se
 ### 1.4 Échéance (je dois agir avant une date butoir)
 - **E1. Une échéance = quoi et date butoir.** Exemples : payer la taxe d'habitation avant le 15/12, déclarer avant le…
 - **E2. Le jour J, elle est dans « Ma journée »**, mélangée aux tâches.
-- **E3. Rappel avant la date butoir.** **[À VALIDER : rappel 7 jours avant et la veille ?]**
+- **E3. Rappel la veille de la date butoir** : l'échéance entre dans « Ma journée » la veille, marquée « demain dernier délai ». *(Validé le 26/11.)*
 - **E4. Une échéance réglée** (tâche liée cochée) se ferme.
 
 ### 1.5 Dossier
