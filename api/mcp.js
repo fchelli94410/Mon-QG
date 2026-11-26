@@ -800,7 +800,7 @@ export const TOOLS = [
       return {
         question: a.question || '(tout, du plus récent au plus ancien)', trouve: resultats.length, resultats, memoire: etat,
         consigne: resultats.length
-          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne."
+          ? "Réponds avec ces résultats (lis un élément en entier avec id si l'extrait ne suffit pas). Cite la date et la personne. Pour ouvrir un mail sur le PC, donne lien_pc (Outlook du PC) ; lien = Outlook web (iPhone)."
           : "Rien avec ces mots : réessaie avec d'autres mots (nom seul, société, numéro), puis continue selon la règle 4."
       };
     }

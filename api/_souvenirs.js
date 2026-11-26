@@ -11,6 +11,7 @@ import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_li
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
 import { versDossier, noter, ecrireFiche, dayParis } from './_dossiers.js';
+import { lienPC } from './_outlookpc.js';
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
 import { waitUntil } from '@vercel/functions';
 
@@ -102,6 +103,8 @@ export function motsForts(q) {
   for (const k of [3, 2, 1]) { const l = mots.slice(0, k).join(' '); if (l && l !== String(q).trim().toLowerCase() && !out.includes(l)) out.push(l); }
   return out;
 }
+// 26/11 : lien qui ouvre le mail dans Outlook du PC (Outlook web reste dans « lien »)
+const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.meta.mail_id) || r.lien) : null);
 export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
   const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
@@ -127,13 +130,14 @@ export async function chercher(question, { sources, depuis, jusqua, limite = 15 
   }
   return (rows || []).map((r) => ({
     source: r.source, titre: r.titre, quand: r.quand ? String(r.quand).slice(0, 16).replace('T', ' ') : null,
-    ...(r.personnes ? { personnes: coupe(r.personnes, 200) } : {}), extrait: coupe(r.extrait, 400), ...(r.lien ? { lien: r.lien } : {}),
+    ...(r.personnes ? { personnes: coupe(r.personnes, 200) } : {}), extrait: coupe(r.extrait, 400), ...(r.lien ? { lien: r.lien } : {}), ...(lienMailPC(r) ? { lien_pc: lienMailPC(r) } : {}),
     ...(r.meta && Object.keys(r.meta).length ? { infos: r.meta } : {}), id: r.id
   }));
 }
 export async function elementComplet(id) {
   const r = await sb('qg_memoire?select=id,source,titre,personnes,texte,quand,lien,meta&id=eq.' + encodeURIComponent(id));
-  return (r && r[0]) || null;
+  const e = (r && r[0]) || null;
+  return e && lienMailPC(e) ? { ...e, lien_pc: lienMailPC(e) } : e;
 }
 export async function etatMemoire() {
   const [e, n] = await Promise.all([

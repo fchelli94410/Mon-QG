@@ -5,6 +5,7 @@
 import { notion, withRetry } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { chercher } from './_souvenirs.js';
+import { lienPC } from './_outlookpc.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const net = (s) => String(s || '').replace(/['"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -23,7 +24,7 @@ async function oneDrive(at, q) {
 
 async function outlook(at, q) {
   const d = await graph(at, `/me/messages?$search=${encodeURIComponent('"' + net(q) + '"')}&$top=15&$select=subject,from,receivedDateTime,hasAttachments,webLink`);
-  return (d.value || []).map((m) => ({ sujet: m.subject, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), date: (m.receivedDateTime || '').slice(0, 10), pj: !!m.hasAttachments, lien: m.webLink }));
+  return (d.value || []).map((m) => ({ sujet: m.subject, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), date: (m.receivedDateTime || '').slice(0, 10), pj: !!m.hasAttachments, lien: m.webLink, lien_pc: lienPC(m.webLink) }));
 }
 
 async function notionCherche(q) {

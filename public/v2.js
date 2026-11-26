@@ -497,6 +497,15 @@ function attentes() {
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 // 11/11 : sur le PC Windows, Claude s'ouvre dans l'APPLI Claude (pas le site) : seule l'appli peut cliquer dans Chrome.
 const APP_CLAUDE = IOS || /Windows/.test(navigator.userAgent);
+// 26/11 (demande de Franck) : sur le PC Windows, un lien Outlook web (…?ItemID=…) passe par Mon QG, qui ouvre le mail
+// dans Outlook classique du PC (plus de demande de connexion). Ailleurs (iPhone), le lien ne change pas.
+const PC_WIN = /Windows/.test(navigator.userAgent);
+const pcMail = (lien) => {
+  const m = PC_WIN && String(lien || '').match(/^https:\/\/outlook\.(?:office365|office)\.com\/[^#]*[?&]ItemID=([^&#]+)/i);
+  if (!m) return lien;
+  let id = m[1]; try { id = decodeURIComponent(id); } catch { /* tel quel */ }
+  return location.origin + '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id.replace(/\//g, '-').replace(/\+/g, '_'));
+};
 const CLAUDE_NEW = APP_CLAUDE ? 'claude://claude.ai/new' : 'https://claude.ai/new';
 const lireLoc = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || def; } catch { return def; } };
 const ecrireLoc = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* plein */ } };
@@ -575,7 +584,7 @@ function carteTache(x, genre) {
 // [] = vraiment rien ; null = Outlook n'a pas répondu ; undefined = pas encore chargé (ancien cache) : jamais un faux 0
 const enCours = () => (S.home && Array.isArray(S.home.enCours) ? S.home.enCours : S.home && S.home.enCours === null ? null : undefined);
 const quiMail = (d) => { const t = String(d || 'Mail'); const m = t.match(/@([a-z0-9-]+)\./i); return court(String(m && !/\s/.test(t) ? m[1] : t), 26); };
-const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (m.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
+const lienMail = (m) => m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (pcMail(m.lien) || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
 // Toutes les cartes du placard, la plus urgente d'abord
 function placard(tard = false) {
   const a = auj(), r = reportes(), now = new Date(), maint = hm(now);
@@ -970,7 +979,7 @@ function filCoach() {
   const imp = (S.home && S.home.importants) || [];
   imp.forEach((m) => fil.push({
     t: '📎 ' + court(m.de, 28) + ' · ' + court(m.doc || m.sujet, 60) + (m.recu && jourIso(new Date(m.recu)) === auj() ? ', ' + new Date(m.recu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : '') + '. Pas encore traité.',
-    href: m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (m.lien || '')
+    href: m.msgid && IOS ? 'message://' + encodeURIComponent(m.msgid) : (pcMail(m.lien) || '')
   }));
   return fil.filter((x) => x.t);
 }
@@ -1347,7 +1356,7 @@ function ecranLire() {
     ${m.fait ? `<p class="ec-note" style="color:#1E6B3A">✓ ${esc(m.fait)}</p>` : ''}
     <div class="v2-mail">${l.etat === 'charge' ? 'Je charge le mail…' : l.etat === 'non' ? 'Je n’ai pas pu lire ce mail ici. Ouvre-le dans Outlook.' : esc(l.texte || '(mail vide)')}</div>
     <div class="pl-pousse"></div>
-    ${l.lien ? `<a class="pl-btn blanc" href="${esc(l.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    ${l.lien ? `<a class="pl-btn blanc" href="${esc(pcMail(l.lien))}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
     <a class="pl-btn bleu" href="${esc(lienClaudeQ(msgClaude(`Mail de ${l.de || m.de || ''} · « ${l.sujet || m.sujet || ''} »`) + 'Lis ce mail. Avec ce que je te dis, mets à jour la fiche du sujet (maj_dossier), les tâches et le journal. Voici ce que j’en dis : '))}"${EXT()}>✦ Dire à Claude</a>
     ${m.id ? `<button class="pl-btn vert" data-act="pl:effacer:${esc(m.id)}">Lu, effacer</button>` : ''}</div>`;
 }
@@ -1714,7 +1723,7 @@ function ecranMailEntier() {
     <div class="v2-sujet" style="margin-top:14px">Sujet : ${esc(c.pourquoi)}</div>
     <div class="v2-mail">${mr.texte ? esc(mr.texte) : mr.etat === 'charge' ? 'Je charge le mail…' : 'Mail introuvable ici. Ouvre-le dans Outlook.'}</div>
     <div class="pl-pousse"></div>
-    ${mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : mr.lien ? `<a class="pl-btn blanc" href="${esc(mr.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
+    ${mr.msgid && IOS ? `<a class="pl-btn blanc" href="${esc('message://' + encodeURIComponent(mr.msgid))}">Ouvrir dans Mail</a>` : mr.lien ? `<a class="pl-btn blanc" href="${esc(pcMail(mr.lien))}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}
     <button class="pl-lien" data-act="pl:carte">Revenir à la carte</button></div>`;
 }
 
@@ -1740,7 +1749,7 @@ function ecranEcrire() {
     <button class="pl-btn vert" data-act="pl:envoyer"${S.envoiEnCours ? ' disabled' : ''}>${S.envoiEnCours ? 'Un instant…' : 'Envoyer à ' + esc(court((c.titre || '').replace(/<.*$/, '').trim(), 22))}</button>
     <button class="pl-btn blanc" data-act="pl:valider"${S.envoiEnCours ? ' disabled' : ''}>Garder en brouillon</button>
     <p class="ec-note">« Envoyer » part seulement quand tu appuies. « Garder en brouillon » le met dans Outlook sans l’envoyer.</p>
-    ${br.lien ? `<a class="pl-lien" href="${esc(br.lien)}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
+    ${br.lien ? `<a class="pl-lien" href="${esc(pcMail(br.lien))}" target="_blank" rel="noopener">Ouvrir dans Outlook</a>` : ''}</div>`;
 }
 
 function ecranRepondre() {
@@ -1864,7 +1873,7 @@ function mailsAccueil() {
   return ms.map((m) => {
     const mr = chargerMailRecu(m);
     const id = m.msgid || mr.msgid;
-    const href = id && IOS ? 'message://' + encodeURIComponent(id) : (mr.lien || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
+    const href = id && IOS ? 'message://' + encodeURIComponent(id) : (pcMail(mr.lien) || (IOS ? 'message://' : 'https://outlook.office.com/mail/'));
     const ext = /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '';
     // 2 choix (04/11 22 h 33) : la ligne ouvre le mail, le bouton ✦ ouvre Claude avec la demande prête (il lit le mail et prépare la suite)
     const qc = lienClaudeQ(msgClaude(`Mail de ${m.de || 'quelqu’un'} · « ${m.sujet || ''} »${m.heure ? ' (' + m.heure + ')' : ''}`));

@@ -1,6 +1,7 @@
 // Base Notion « Relances » (dossiers où Franck attend une réponse). Partagé par /api/mcp, /api/home et /api/relance.
 // Jamais de suppression : une relance finie passe à « Répondu » ou « Clos ».
 import { notion, withRetry } from './_lib.js';
+import { lienPC } from './_outlookpc.js';
 
 export const DEFAULT_RELANCES = '6ec5c175-87f2-42dd-bfdb-7a022f097dec'; // base « Relances » (Notion > Mon QG 2026)
 export const relancesDs = () => (process.env.NOTION_RELANCES_ID || DEFAULT_RELANCES).trim();
@@ -125,7 +126,7 @@ export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail
     mail ? 'Mail : « ' + (mail.subject || '') + ' » de ' + (e.address || qui) + (quand ? ', reçu le ' + quand : '') : 'Pas de mail relié (bouton « Reçu »).'
   ];
   const children = lignes.map((t) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: clip(t, 1900) } }] } }));
-  if (mail && mail.webLink) children.push({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Ouvrir le mail', link: { url: mail.webLink } } }] } });
+  if (mail && mail.webLink) children.push({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Ouvrir le mail', link: { url: lienPC(mail.webLink) || mail.webLink } } }] } });
   const creer = (pr) => withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: pr, children }));
   // 10/11 : carte déjà créée par un essai précédent (statut pas encore écrit) -> on ne la recrée pas
   const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Élément', title: { equals: clip(titre, 68) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));

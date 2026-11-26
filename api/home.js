@@ -19,6 +19,7 @@ import { etatPerso, estimer2026, annee2026 } from './_perso.js';
 import { BASE as BASE_COMMUNE, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
 import { etatFci } from './_fci.js';
+import { entryIdHex, pageOuvrir } from './_outlookpc.js';
 
 // Jeton Outlook du tri (gardé chiffré côté serveur), pour les routes appelées par GitHub
 // 05/11 : le jeton Outlook est gardé 40 min (il vaut environ 1 h) : plus de renouvellement à chaque ouverture,
@@ -627,9 +628,19 @@ export default async function handler(req, res) {
     if (!/^[A-Za-z0-9_=+\/-]{20,300}$/.test(id)) return send(res, 400, { error: 'input' });
     try {
       const at = await jetonTri();
-      const r = at ? await graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })) : null;
+      const ua = String(req.headers['user-agent'] || '');
+      const ios = /iPhone|iPad/i.test(ua);
+      // 26/11 : sur le PC Windows, le mail s'ouvre dans Outlook classique (EntryID), le web reste en secours
+      const pc = /Windows/i.test(ua) && !new URL(req.url, 'http://x').searchParams.get('web');
+      const [r, hex] = at ? await Promise.all([
+        graphUneFoisDePlus(() => fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(id) + '?$select=webLink,internetMessageId', { headers: { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' } })),
+        pc ? entryIdHex(at, id).catch(() => null) : null
+      ]) : [null, null];
       const m = r && r.ok ? await r.json() : null;
-      const ios = /iPhone|iPad/i.test(String(req.headers['user-agent'] || ''));
+      if (hex) {
+        res.statusCode = 200; res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+        return res.end(pageOuvrir(hex, (m && m.webLink) || 'https://outlook.office.com/mail/'));
+      }
       const vers = m ? (ios && m.internetMessageId ? 'message://' + encodeURIComponent(m.internetMessageId) : m.webLink) : 'https://outlook.office.com/mail/';
       res.statusCode = 302; res.setHeader('Location', vers || 'https://outlook.office.com/mail/'); res.setHeader('Cache-Control', 'no-store');
       return res.end();
