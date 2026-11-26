@@ -793,6 +793,17 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const immoId = await dossierNom(j.at, IMMO).catch(() => null);
       const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
       lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat, { debutTri: debut });
+      // 26/11 : documents que Franck s'envoie à l'adresse de rangement (fchelli+ranger@altedis.com) : lus, renommés, rangés
+      try {
+        const b = await import('./_boite.js').then((x) => x.rangerEnvoisAMoi(jf.at));
+        lmnp.chemins = [...(lmnp.chemins || []), ...b.ranges.map((x) => `${x.dossier}/${x.nom}`)];
+        lmnp.autres = [...(lmnp.autres || []), ...b.ranges];
+        if (b.questions.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+          Titre: { title: [{ text: { content: `À classer : ${b.questions.length} document${b.questions.length > 1 ? 's' : ''} envoyé${b.questions.length > 1 ? 's' : ''} sans dire pour qui` } }] },
+          Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
+          'Résumé': { rich_text: [{ text: { content: b.questions.map((q) => '• ' + q).join('\n').slice(0, 1900) } }] }
+        } })).catch((e) => console.warn('journal à classer', e.message));
+      } catch (e) { console.warn('adresse de rangement', e.message); lmnp.echecs.push('adresse de rangement : ' + e.message); }
     }
   } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); }
 

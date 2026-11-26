@@ -1,0 +1,139 @@
+// Adresse de rangement (26/11/2026, demande de Franck) : fchelli+ranger@altedis.com (ou +justif, +docs).
+// Franck s'envoie une photo, un scan ou un PDF (facture, ticket, lettre de la banque, avis d'impôt…), avec un mot dans le mail
+// (« LMNP Saint-Maurice », « Repas S. Mirault - Panda Services », « lettre BRED perso »). À chaque passage du tri :
+// chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
+// et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
+// Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
+
+const G = 'https://graph.microsoft.com/v1.0';
+export const ADRESSE = 'fchelli+ranger@altedis.com';
+export const ADRESSE_RE = /fchelli\+(ranger|justif|docs?)@altedis\.com/i;
+export const CATEGORIE = 'Rangé Mon QG';
+
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const p2 = (n) => String(n).padStart(2, '0');
+
+// Entités : mots du commentaire (ou du document) → dossier racine
+const BIENS = [['Saint-Maurice', /saint.?maurice|st.?maurice|\bstm\b/i], ['Le Havre', /havre|raspail/i], ['Montévrain', /montevrain|\bmtv\b/i], ['Arles', /arles|andre benoit/i], ['Courbevoie', /courbevoie|\bcbv\b|boulevard de la paix/i]];
+const SOCIETES_CONTROLE = [['Othenys', /othenys/i, '131.Othenys (SAS)'], ['SleepingParis', /sleeping ?paris/i, '132.SleepingParis (SAS)'], ['Les 3M', /les ?3 ?m\b|les trois m\b/i, '133.Les3M (SAS)'],
+  ['Freeriders', /free ?riders/i, '134.Freeriders (SCI)'], ['Boost Invest', /boost ?invest/i, '135.BoostInvest (SCI)'], ['Les 5 Fantastiques', /5 ?fantastiques|cinq fantastiques/i, '136.Les5Fantastiques (SAS)'], ['Le Trident', /trident/i, '137.LeTrident (SCI)']];
+
+// Nature du document : décide le sous-dossier (une facture de FCI va dans les frais du mois, une lettre de la banque dans Banque…)
+export function nature(t) {
+  const x = sansAcc(t).toLowerCase();
+  if (/banque|bancaire|releve de compte|\brib\b|bred|lcl|credit agricole|societe generale|\bsg\b|n26|bunq|pret|emprunt|carte bancaire/.test(x)) return 'banque';
+  if (/impot|dgfip|avis d.imposition|taxe|urssaf|cfe|tva|declaration/.test(x)) return 'impots';
+  if (/assurance|axa|ag2r|mondiale|mutuelle|prevoyance|sinistre/.test(x)) return 'assurance';
+  if (/facture|ticket|note|repas|resto|restaurant|achat|courses|recu|abonnement|frais|peage|taxi|uber|bolt|train|sncf|essence|parking|ikea|amazon|leroy|brico/.test(x)) return 'frais';
+  return 'courrier';
+}
+
+// Entité et dossier OneDrive d'après le commentaire de Franck d'abord, puis le texte du document
+export function destination(commentaire, texteDoc, jour) {
+  const an = jour.slice(0, 4), aa = jour.slice(2, 4), mm = jour.slice(5, 7);
+  const tout = `${commentaire} ${texteDoc}`;
+  const c = sansAcc(commentaire);
+  const nat = nature(`${commentaire} ${String(texteDoc).slice(0, 600)}`);
+  const dans = (re) => re.test(c) || (!/\b(fci|chelsy|perso|lmnp)\b/i.test(c) && re.test(sansAcc(texteDoc).slice(0, 1500)));
+  const bien = BIENS.find(([, re]) => re.test(c)) || null;
+  // 1. FCI / Chelsy (mot du commentaire)
+  if (/\bfci\b/i.test(c)) {
+    const F = '02 - Activités Professionnelles/21.FCI';
+    const d = { frais: `${F}/214 - Factures fournisseurs et frais/FRAIS ${an}/${mm}${aa}`, banque: `${F}/215 - Banque`, impots: `${F}/217 - Bilans et impôts`, assurance: `${F}/216 - Rémunération et social` }[nat] || `${F}/218 - Correspondances`;
+    return { entite: 'FCI', dossier: d, nature: nat };
+  }
+  if (/chelsy/i.test(c)) {
+    const C = '02 - Activités Professionnelles/22.Chelsy Invest';
+    const d = { frais: `${C}/224 - Factures et frais`, banque: `${C}/222 - Banque`, impots: `${C}/223 - Bilans et impôts` }[nat] || `${C}/225 - Correspondances`;
+    return { entite: 'Chelsy Invest', dossier: d, nature: nat };
+  }
+  // 2. sociétés suivies en contrôle
+  const sc = SOCIETES_CONTROLE.find(([, re]) => re.test(c));
+  if (sc) return { entite: sc[0], dossier: `01 - Immobilier/13.SCI & SAS/${sc[2]}/Administratif`, nature: nat };
+  // 3. LMNP : un bien nommé, ou « lmnp » seul (dossier Commun)
+  if (bien || /\blmnp\b|location|locataire|airbnb|booking/i.test(c)) {
+    const b = bien ? bien[0] : (BIENS.find(([, re]) => re.test(sansAcc(texteDoc).slice(0, 1500))) || [null])[0];
+    return { entite: b || 'LMNP', dossier: `01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP${aa}/${b || 'Commun'}`, nature: nat };
+  }
+  // 4. perso
+  if (/\bperso\b|personnel|moi\b|maison/i.test(c)) {
+    const P = '03 - Finances personnelles';
+    const d = { impots: `${P}/31 - Impôts/Revenus ${an}`, banque: `${P}/32 - Banque et crédits`, assurance: `${P}/33 - Assurances`, frais: `${P}/34 - Factures et abonnements` }[nat] || `${P}/35 - Administratif`;
+    return { entite: 'Perso', dossier: d, nature: nat };
+  }
+  // 5. rien dans le commentaire : un bien ou une société reconnu dans le document lui-même
+  const scDoc = SOCIETES_CONTROLE.find(([, re]) => dans(re));
+  if (/\bfci\b/i.test(sansAcc(texteDoc).slice(0, 1500))) return destination('fci ' + commentaire, texteDoc, jour);
+  if (/chelsy/i.test(sansAcc(texteDoc).slice(0, 1500))) return destination('chelsy ' + commentaire, texteDoc, jour);
+  if (scDoc) return destination(scDoc[0] + ' ' + commentaire, texteDoc, jour);
+  void tout;
+  return { entite: null, dossier: '00 - Claude/À classer', nature: nat };
+}
+
+// Date du document : celle lue dans le document (JJ/MM/AAAA ou AAAA-MM-JJ), sinon le jour d'envoi
+export function dateDoc(lu, recu) {
+  const t = String((lu && lu.date) || '');
+  let m = /(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)/.exec(t);
+  if (m) return `${m[3]}-${p2(m[2])}-${p2(m[1])}`;
+  m = /(20\d\d)-(\d\d)-(\d\d)/.exec(t);
+  if (m) return m[0];
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(recu || Date.now()));
+}
+
+// Nom selon la règle de Franck : « AAAA-MM-JJ - Émetteur - Objet - montant - Entité.ext »
+export function nomDoc({ jour, emetteur, objet, montant, entite, ext }) {
+  const net = (x) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim();
+  const mt = montant && /\d/.test(String(montant)) ? String(montant).replace(/\s*(€|eur(os?)?)\s*$/i, '').trim().replace('.', ',') + ' €' : '';
+  return [jour, net(emetteur).slice(0, 40), net(objet).slice(0, 70), mt, net(entite || 'à classer')].filter(Boolean).join(' - ') + (ext || '');
+}
+
+// Objet = le commentaire de Franck sans les mots qui ne servent qu'à dire l'entité
+export function objetDe(commentaire, lu) {
+  const o = String(commentaire || '').replace(/\b(lmnp|fci|chelsy( invest)?|perso|pour)\b/gi, ' ').replace(/[,;:]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
+  const sansBien = BIENS.reduce((s, [, re]) => s.replace(re, ''), o).replace(/\s+/g, ' ').trim().replace(/^(-\s*)+|(\s*-)+$/g, '').trim();
+  return sansBien || (lu && (lu.type || lu.resume) ? String(lu.type || lu.resume).slice(0, 60) : 'document');
+}
+
+async function g(at, url, opts = {}) {
+  const r = await fetch(url.startsWith('http') ? url : G + url, { ...opts, headers: { Authorization: 'Bearer ' + at, ...(opts.headers || {}) } });
+  if (r.status === 401 || r.status === 403) { const e = new Error('droit refusé'); e.reconnect = true; throw e; }
+  return r;
+}
+
+// Un passage : les mails envoyés à l'adresse de rangement, pas encore rangés (au plus 4 pièces jointes par passage)
+export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
+  const { listerPJ, lireContenu, envoyerOneDrive } = await import('./_pj.js');
+  const r = await g(at, '/me/mailFolders/inbox/messages?$select=id,subject,toRecipients,ccRecipients,receivedDateTime,hasAttachments,categories,bodyPreview&$orderby=receivedDateTime desc&$top=60');
+  if (!r.ok) throw new Error('Outlook ' + r.status);
+  const mails = ((await r.json()).value || []).filter((m) => !(m.categories || []).includes(CATEGORIE)
+    && [...(m.toRecipients || []), ...(m.ccRecipients || [])].some((x) => ADRESSE_RE.test(((x || {}).emailAddress || {}).address || '')));
+  const ranges = [], questions = [];
+  let reste = max;
+  for (const m of mails) {
+    if (reste <= 0) break;
+    const commentaire = `${m.subject || ''} ${m.bodyPreview || ''}`.replace(/envoy[ée] de mon iphone/ig, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const pjs = m.hasAttachments ? (await listerPJ(at, m.id)).filter((x) => !(x.image && x.taille_ko < 30)) : [];
+    let faits = 0;
+    for (const x of pjs) {
+      if (reste <= 0) break;
+      reste--; faits++;
+      const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(x.id)}/$value`);
+      if (!rb.ok) continue;
+      const buf = Buffer.from(await rb.arrayBuffer());
+      const lu = await lireContenu(x.type, buf, { fin: Date.now() + 25000 }).catch(() => ({}));
+      const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
+      const jour = dateDoc(lu, m.receivedDateTime);
+      const d = destination(commentaire, texte, jour);
+      const ext = (/\.[a-z0-9]{2,5}$/i.exec(x.nom || '') || [''])[0].toLowerCase();
+      const nom = nomDoc({ jour, emetteur: lu.emetteur || '', objet: objetDe(commentaire, lu), montant: lu.montant, entite: d.entite, ext });
+      const envoye = await envoyerOneDrive(at, d.dossier, nom, buf);
+      ranges.push({ nom: envoye.nom, dossier: d.dossier, lien: envoye.webUrl, entite: d.entite });
+      if (!d.entite) questions.push(`${envoye.nom} : c'est pour quoi (FCI, Chelsy, un bien LMNP, perso) ?`);
+    }
+    // rangé (ou sans pièce jointe) : catégorie + lu, le mail reste retrouvable ; pas fini (trop de pièces jointes) : suite au prochain passage
+    if (faits < pjs.length) break;
+    await g(at, `/me/messages/${m.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: [...(m.categories || []), CATEGORIE], isRead: true }) }).catch(() => {});
+  }
+  return { ranges, questions, mails: mails.length };
+}
