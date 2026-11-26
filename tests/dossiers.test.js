@@ -36,10 +36,12 @@ test('fiche : écrite puis relue à l’identique ; un ancien Détail libre devi
   assert.equal(lireFiche(longue).histo[0].startsWith('ligne 0'), true, 'les plus récentes gardées');
 });
 
-test('questions du jour : seulement les sujets dus avec une question, pas en double, 5 au plus, échéance proche d’abord', () => {
+test('questions du jour (26/11) : seulement les sujets dus qui ATTENDENT quelqu’un, rien de neuf depuis 2 jours, échéance non passée, pas en double, 5 au plus', () => {
   const liste = [
     D({ id: '1', prochain: '2026-11-12' }),
-    D({ id: '2', question: '' }),
+    D({ id: '2', fiche: { ou: 'x', attend: '', histo: [] } }),
+    D({ id: '5', dernierFait: '2026-11-10' }),
+    D({ id: '6', echeance: '2026-11-10' }),
     D({ id: '3' }),
     D({ id: '4', echeance: '2026-11-15' }),
     ...Array.from({ length: 6 }, (_, i) => D({ id: 'x' + i }))
@@ -47,20 +49,23 @@ test('questions du jour : seulement les sujets dus avec une question, pas en dou
   const r = aPoser(liste, new Set(['3']), A);
   assert.equal(r.length, 5);
   assert.equal(r[0].id, '4');
-  assert.ok(!r.some((d) => ['1', '2', '3'].includes(d.id)));
+  assert.ok(!r.some((d) => ['1', '2', '3', '5', '6'].includes(d.id)));
 });
 
-test('après 3 « non », le Coach propose d’appeler', () => {
-  assert.match(texteQuestion(D({ relances: 3 })), /toujours rien après 3 fois\. Tu appelles Elisabeth Gaspard/);
-  assert.equal(texteQuestion(D()), 'AG2R : Documents reçus ?');
+test('question fermée et utile (26/11) : la réponse attendue est-elle arrivée ?', () => {
+  assert.equal(texteQuestion(D()), 'AG2R : as-tu reçu la réponse attendue ? (documents à signer (Mme Gaspard))');
 });
 
-test('réponse Oui : étape notée, la prochaine étape devient la question suivante', () => {
-  const { props, brouillon } = effetReponse(D(), 'Oui', A);
-  assert.equal(brouillon, null);
-  assert.equal(props['Question de Claude'].rich_text[0].text.content, 'Signer et renvoyer : c’est fait ?');
-  assert.match(props['Détail'].rich_text[0].text.content, /11\/11 ✓ Documents reçus \?/);
+test('réponse Oui (26/11) : on n’attend plus, noté sur la fiche, plus de question', () => {
+  const { props, brouillon, tache } = effetReponse(D(), 'Oui', A);
+  assert.equal(brouillon, null); assert.equal(tache, null);
+  assert.match(props['Détail'].rich_text[0].text.content, /11\/11 ✓ réponse reçue : documents à signer/);
+  assert.doesNotMatch(props['Détail'].rich_text[0].text.content, /On attend/);
   assert.equal(props['Nombre de relances'].number, 0);
+});
+test('réponse Non la 3e fois (26/11) : une tâche « Relancer … » est créée', () => {
+  assert.equal(effetReponse(D(), 'Non', A).tache, null);
+  assert.equal(effetReponse(D({ relances: 2 }), 'Non', A).tache.titre, 'Relancer Elisabeth Gaspard (AG2R)');
 });
 
 test('réponse Non : reprogrammée, AUCUN brouillon créé tout seul (17/11) ; 3e fois = proposer d’appeler', () => {
@@ -97,10 +102,10 @@ test('mise à jour : un fait nouveau remet le compteur à zéro et recalcule le 
   assert.equal(c['Archivé'].checkbox, true);
 });
 
-test('sommaire : une ligne courte ; fiche vide ou sans question signalée', () => {
+test('sommaire : une ligne courte ; fiche vide signalée (plus de « question à définir » depuis le 26/11)', () => {
   assert.match(ligneSommaire(D(), A), /^AG2R · Versements PER validés · attend : documents/);
   assert.match(ligneSommaire(D({ fiche: { ou: '', attend: '', etape: '', histo: [] } }), A), /fiche vide/);
-  assert.match(ligneSommaire(D({ question: '' }), A), /à définir/);
+  assert.doesNotMatch(ligneSommaire(D({ question: '' }), A), /à définir/);
   assert.ok(ligneSommaire(D(), A).length <= 260);
 });
 

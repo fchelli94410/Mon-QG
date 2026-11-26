@@ -163,8 +163,7 @@ export function ligneSommaire(d, aujourdhui = dayParis()) {
   if (docs.length) morceaux.push(`documents ${docs.filter((x) => x.recu).length}/${docs.length} reçus`);
   if (d.echeance) morceaux.push('échéance ' + jjmm(d.echeance.slice(0, 10)));
   const aFaire = !f.ou && !f.etape ? 'fiche vide : à remplir (maj_dossier)'
-    : !d.question ? 'pas de question du Coach : à définir (maj_dossier)'
-      : d.prochain && d.prochain <= aujourdhui ? 'point dû' : null;
+    : d.prochain && d.prochain <= aujourdhui ? 'point dû' : null;
   if (aFaire) morceaux.push('⚠ ' + aFaire);
   return morceaux.join(' · ').slice(0, 260);
 }
@@ -240,13 +239,20 @@ async function coachEnCours() {
   }));
   return r.results || [];
 }
+// 26/11 (Franck : « que des questions qui ont un intérêt, par exemple un doute sur le fait de devoir relancer ; pas de
+// questions ouvertes qui servent à rien ») : le Coach ne pose plus qu'UNE sorte de question, fermée et utile :
+// « la réponse que tu attends est-elle arrivée ? ». Seulement si la fiche attend quelqu'un, que rien de neuf n'a été noté
+// depuis 2 jours (un mail reçu de la personne est noté tout seul sur la fiche par le tri) et que l'échéance n'est pas passée.
+// Oui = on n'attend plus (noté sur la fiche) ; Non = reposée plus tard, et dès la 3e fois une tâche « Relancer … » est créée.
+const qui = (d) => (String(d.contact || '').replace(MAIL_RE, '').replace(/[()<>,;]/g, ' ').replace(/\s+/g, ' ').trim() || String(d.fiche.attend || '').split(/\s*[:(]/)[0].trim() || 'la personne').slice(0, 40);
 export function texteQuestion(d) {
-  if (d.relances >= 3 && d.contact) return `${d.titre} : toujours rien après ${d.relances} fois. Tu appelles ${d.contact.replace(MAIL_RE, '').replace(/[()<>,;]/g, ' ').trim() || 'la personne'} ?`;
-  return `${d.titre} : ${d.question}`;
+  const attend = String(d.fiche.attend || '').replace(/\s+/g, ' ').trim();
+  return `${d.titre} : as-tu reçu la réponse attendue ? (${attend.length > 110 ? attend.slice(0, 109) + '…' : attend})`;
 }
 export function aPoser(dossiers, dejaPosees, aujourdhui = dayParis(), max = MAX_COACH) {
   return dossiers
-    .filter((d) => d.question && d.prochain && d.prochain <= aujourdhui && !dejaPosees.has(d.id.replace(/-/g, '')))
+    .filter((d) => d.fiche && String(d.fiche.attend || '').trim() && d.prochain && d.prochain <= aujourdhui && !dejaPosees.has(d.id.replace(/-/g, ''))
+      && !(d.dernierFait && d.dernierFait > plusJours(aujourdhui, -2)) && !(d.echeance && d.echeance < aujourdhui))
     .sort((a, b) => String(a.echeance || '9').localeCompare(String(b.echeance || '9')) || String(a.prochain).localeCompare(String(b.prochain)))
     .slice(0, max);
 }
@@ -281,23 +287,23 @@ export function texteRelance(d) {
 export function effetReponse(d, reponse, aujourdhui = dayParis()) {
   let f = { ...d.fiche };
   const props = {};
-  let brouillon = null;
+  let brouillon = null, tache = null;
   if (reponse === 'Oui') {
-    f = noter(f, aujourdhui, '✓ ' + (d.question || 'étape faite'));
-    // la prochaine étape écrite dans la fiche devient la question suivante ; sinon Claude la définit (sommaire : « à définir »)
-    const suite = f.etape && !sansAcc(d.question).includes(sansAcc(f.etape)) ? f.etape + ' : c’est fait ?' : '';
-    props['Question de Claude'] = rt(suite);
+    f = noter(f, aujourdhui, '✓ réponse reçue : ' + (f.attend || 'attente réglée'));
+    f.attend = '';
     props['Nombre de relances'] = { number: 0 };
     props['Envoyé le'] = { date: { start: aujourdhui } };
-    props['Reporté au'] = { date: { start: suite ? prochainPoint({ aujourdhui, echeance: d.echeance, attente: !!f.attend }) : plusJours(aujourdhui, 1) } };
+    props['Reporté au'] = { date: { start: prochainPoint({ aujourdhui, echeance: d.echeance, attente: false }) } };
   } else if (reponse === 'Non') {
     const n = (d.relances || 0) + 1;
     f = noter(f, aujourdhui, '✗ pas encore (' + n + (n === 1 ? 're' : 'e') + ' fois)' + (n >= 3 && d.contact ? ' : proposer d’appeler' : ''));
     props['Nombre de relances'] = { number: n };
     props['Reporté au'] = { date: { start: prochainPoint({ aujourdhui, echeance: d.echeance, attente: true, relances: n }) } };
+    if (n >= 3) tache = { titre: ('Relancer ' + qui(d) + ' (' + d.titre + ')').slice(0, 60), detail: ('Toujours rien après ' + n + ' fois : ' + (f.attend || d.titre)).slice(0, 300) };
   } else if (reponse === 'Clos') {
     // 26/11 (Franck : « ni oui ni non, la fuite n'est plus d'actualité ») : la question est retirée, le Coach n'en reparle plus
-    f = noter(f, aujourdhui, '✗ question retirée : plus d’actualité (' + (d.question || '') + ')');
+    f = noter(f, aujourdhui, '✗ plus d’actualité : on n’attend plus ' + (f.attend || ''));
+    f.attend = '';
     props['Question de Claude'] = rt('');
     props['Nombre de relances'] = { number: 0 };
     props['Reporté au'] = { date: { start: plusJours(aujourdhui, 30) } };
@@ -306,19 +312,22 @@ export function effetReponse(d, reponse, aujourdhui = dayParis()) {
     props['Reporté au'] = { date: { start: plusJours(aujourdhui, 1) } };
   }
   props['Détail'] = rt(ecrireFiche(f));
-  return { props, brouillon };
+  return { props, brouillon, tache };
 }
 export async function repondreDossier(dossierId, reponse, { creerBrouillon } = {}) {
   const page = await withRetry(() => notion('pages/' + dossierId));
   const d = versDossier(page);
-  const { props, brouillon } = effetReponse(d, reponse);
+  const { props, brouillon, tache } = effetReponse(d, reponse);
   let lien = null;
   if (brouillon && creerBrouillon) {
     const r = await creerBrouillon(brouillon).catch((e) => { console.warn('brouillon relance dossier', e.message); return null; });
     lien = (r && r.lien) || null;
   }
   await withRetry(() => notion('pages/' + dossierId, 'PATCH', { properties: props }));
-  return { ok: true, brouillon: lien };
+  if (tache) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: config().dataSource }, properties: {
+    'Élément': { title: [{ text: { content: tache.titre } }] }, Type: { select: { name: 'Tâche' } }, Date: { date: { start: dayParis() } },
+    'Détail': rt(tache.detail), 'Projet parent': { relation: [{ id: dossierId }] } } })).catch((e) => console.warn('tâche relancer', e.message));
+  return { ok: true, brouillon: lien, tache: tache ? tache.titre : null };
 }
 
 // ---------- Mails reçus : un fait nouveau sur un sujet ----------
