@@ -66,6 +66,8 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 .prog { margin: 0 2px; font-size: 15px; }
 
 /* Choix de la période (Programme) */
+.astuce { margin: 10px 2px 0; font-size: 14px; opacity: .9; }
+.astuce .tout { color: #fff; font-weight: 800; text-decoration: underline; font-size: 14px; }
 .periodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; background: rgba(255, 255, 255, .15); border-radius: 12px; padding: 4px; }
 .periodes button { padding: 9px 2px; border-radius: 9px; color: #fff; font-size: 14px; font-weight: 700; opacity: .85; }
 .periodes button[aria-current="true"] { background: #fff; color: var(--accent); opacity: 1; }

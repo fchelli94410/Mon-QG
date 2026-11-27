@@ -141,6 +141,7 @@ const VUES = {
     const c = d.compteurs;
     const tuile = (cle, n, mot) => `<button class="tuile${etat.filtre === cle ? ' forte' : ''}" data-filtre="${cle}"><b>${n}</b><span>${mot}${n > 1 ? 's' : ''}</span></button>`;
     const resume = `<section class="resume"><div class="tuiles">${tuile('actions', c.actions, 'action')}${tuile('echeances', c.echeances, 'échéance')}${tuile('relances', c.relances, 'relance')}</div>
+      <p class="astuce">${etat.filtre ? `Seulement les ${({ actions: 'actions', echeances: 'échéances', relances: 'relances' })[etat.filtre]} · <button class="tout" data-filtre="${etat.filtre}">tout afficher</button>` : 'Touche un chiffre pour ne voir que ce genre'}</p>
       <div class="periodes">${[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['sansdate', 'Sans date']].map(([k, t]) => `<button data-periode="${k}"${etat.periode === k ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></section>`;
     const garde = (x) => !etat.filtre || (etat.filtre === 'actions' ? x.genre === 'tache' : etat.filtre === 'echeances' ? x.genre === 'echeance' : x.genre === 'relance');
     const titreGroupe = (g) => (/^\d{4}-\d{2}-\d{2}$/.test(g.titre) ? dateLongue(g.titre) : majuscule(g.titre));
@@ -295,7 +296,7 @@ function brancher() {
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
   document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
-  document.querySelectorAll('.tuile[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });
+  document.querySelectorAll('[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });
   document.querySelectorAll('[data-periode]').forEach((b) => { b.onclick = () => { etat.periode = b.dataset.periode; charger('programme'); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
