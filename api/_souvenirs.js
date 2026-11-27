@@ -242,7 +242,7 @@ async function dossiersMail(at) {
   }
   return out;
 }
-const CHAMPS_MAIL = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,parentFolderId,conversationId,webLink,isDraft,bodyPreview,body,hasAttachments';
+const CHAMPS_MAIL = 'id,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,lastModifiedDateTime,parentFolderId,conversationId,webLink,isDraft,bodyPreview,body,hasAttachments,internetMessageId';
 async function syncMails(fin, stats) {
   const at = await jetonServeur();
   if (!at) { stats.mails_erreur = 'connexion Outlook à refaire dans Mon QG'; return false; }
@@ -586,7 +586,7 @@ export async function tachesOuvertes() {
 // 26/11 : Outlook prévient avec l'id « ordinaire » du mail (AAMk…), la synchro l'enregistre avec l'id « fixe » (AAkALg…) :
 // chaque mail reçu ou envoyé était gardé DEUX fois dans la mémoire (et le Coach posait deux fois la même question).
 // On convertit toujours vers l'id fixe avant de lire le mail.
-async function idFixe(at, id) {
+export async function idFixe(at, id) {
   if (!/^AAMk/.test(String(id || ''))) return id;
   const r = await fetch(G + '/me/translateExchangeIds', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ inputIds: [id], sourceIdType: 'restId', targetIdType: 'restImmutableEntryId' }) }).catch(() => null);
   const d = r && r.ok ? await r.json().catch(() => ({})) : {};
@@ -599,6 +599,12 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   messageId = await idFixe(at, messageId);
   const m = await graph(at, `/me/messages/${encodeURIComponent(messageId)}?$select=${CHAMPS_MAIL}`, { Prefer: 'outlook.body-content-type="text", IdType="ImmutableId"' });
   if (m.isDraft) return { ok: true, brouillon: true };
+  // 27/11 refonte : brouillon de Claude lié à une tâche → tâche cochée + une question « tu attends une réponse ? »
+  let brouillonLie = null;
+  try {
+    const { coeur } = await import('./_coeur/index.js');
+    brouillonLie = await (await import('./_coeur/brouillons.js')).envoiTraite(coeur({ qui: 'envoi' }), messageId, m);
+  } catch (e) { console.warn('brouillon lié :', e.message); }
   const dossiers = (await etatLire('mails').catch(() => ({}))).dossiers || {};
   const l = ligneMail(m, dossiers);
   l.source = 'mail_envoye';
@@ -606,7 +612,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   const lien = meilleureFiche({ titre: l.titre, texte: l.texte, personnes: l.personnes }, profils);
   if (lien.mode === 'auto') { l.fiche_id = lien.fiche_id; l.lien_score = lien.score; }
   await ecrire([l]);
-  const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [] };
+  const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [], ...(brouillonLie ? { brouillon_lie: brouillonLie } : {}) };
   if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
   else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id)).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
   // tâches réglées par ce mail

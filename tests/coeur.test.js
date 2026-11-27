@@ -504,3 +504,28 @@ test('Dossiers : rangés une fois en Projet ou Suivi', async () => {
     assert.deepEqual(v.projets.map((p) => [p.id, p.genre]), [['p1', 'projet'], ['p2', 'suivi']]);
   } finally { lecteurs.projets = avant; }
 });
+
+test('Brouillon de Claude lié à sa tâche : son envoi coche la tâche et pose une seule question « tu attends une réponse ? »', async () => {
+  const { lierBrouillon, envoiTraite, verifierBrouillons } = await import('../api/_coeur/brouillons.js');
+  const c = neuf();
+  const t = await c.creerTache({ titre: 'Répondre au SIP d’Arles', source_id: 'outlook:MAIL1' });
+  const lien = await lierBrouillon(c, 'jeton', { brouillonId: 'BROUILLON1', repondreA: 'MAIL1' });
+  assert.deepEqual(lien, { lie: true, tache: 'Répondre au SIP d’Arles' });
+  // envoyé vers une autre adresse, avec un autre objet : le lien tient par l'identifiant
+  const m = { toRecipients: [{ emailAddress: { name: 'Mme Verlhac', address: 'verlhac@dgfip.fr' } }], sentDateTime: '2026-11-27T10:00:00Z', internetMessageId: '<env1@altedis.com>', conversationId: 'CONV9' };
+  const r = await envoiTraite(c, 'BROUILLON1', m);
+  assert.equal(r.tache_cochee, 'Répondre au SIP d’Arles');
+  assert.equal(c.base.tables.qg_taches.find((x) => x.id === t.tache.id).statut, 'faite');
+  assert.equal(c.base.tables.qg_questions.length, 1);
+  assert.equal(await envoiTraite(c, 'BROUILLON1', m), null, 'jamais traité deux fois');
+  await c.repondre(c.base.tables.qg_questions[0].id, 'Oui');
+  const rel = c.base.tables.qg_relances[0];
+  assert.equal(rel.mail_internet_id, '<env1@altedis.com>', 'la relance se fermera seule quand la réponse arrivera dans ce fil');
+  // filet de sécurité : un brouillon lié envoyé sans alerte Outlook est rattrapé par la synchro
+  const t2 = await c.creerTache({ titre: 'Envoyer le bail à Inès', date: JOUR });
+  await lierBrouillon(c, 'jeton', { brouillonId: 'BROUILLON2', tache: t2.tache.id });
+  const avant = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ isDraft: false, toRecipients: [{ emailAddress: { address: 'ines@x.fr' } }], sentDateTime: '2026-11-27T11:00:00Z' }) });
+  try { assert.deepEqual(await verifierBrouillons(c, 'jeton'), { envoyes: 1, supprimes: 0 }); } finally { globalThis.fetch = avant; }
+  assert.equal(c.base.tables.qg_taches.find((x) => x.id === t2.tache.id).statut, 'faite');
+});

@@ -11,7 +11,14 @@ let derniereSynchro = 0;
 async function synchroNotion(c) {
   const { lireNotionPourTransfert } = await import('./notion.js');
   const { synchroniser } = await import('./transfert.js');
-  return synchroniser(c, await lireNotionPourTransfert());
+  const bilan = await synchroniser(c, await lireNotionPourTransfert());
+  // filet de sécurité : brouillons de Claude liés à une tâche et envoyés sans que l'alerte d'Outlook soit arrivée
+  try {
+    const { jetonServeur } = await import('../_tri.js');
+    const at = await jetonServeur().catch(() => null);
+    if (at) bilan.brouillons = await (await import('./brouillons.js')).verifierBrouillons(c, at);
+  } catch (e) { console.warn('brouillons', e.message); }
+  return bilan;
 }
 export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
   if (process.env.COEUR_SANS_SYNCHRO || Date.now() - derniereSynchro < 10 * 60000) return null;
@@ -95,6 +102,7 @@ export function presenter(q, { taches = [], relances = [] } = {}) {
     const r = parId(relances, a.relance);
     return { titre: court(q.texte.split(' a écrit ')[0] ? `Mail de ${q.texte.split(' a écrit ')[0]}` : 'Nouveau mail'), sous: r ? `Est-ce la réponse pour « ${court(r.objet, 40)} » ?` : 'Est-ce la réponse attendue ?' };
   }
+  if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre), sous: q.contexte.sous || '' };
   return { titre: court(q.texte, 60), sous: '' };
 }
 
@@ -175,7 +183,14 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       for (let i = 0; i < ids.length; i++) await c.ordonnerTache(ids[i], i + 1);
       return { ok: true, message: '' };
     }
-    case 'repondre': await c.repondre(a.id, a.choix); return { ok: true, message: 'Noté' };
+    case 'repondre': {
+      const r = await c.repondre(a.id, a.choix);
+      // une relance née de la réponse est recopiée dans Notion (l'ancienne appli la voit aussi)
+      const res = r && r.resultat;
+      if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
+      if (res && res.relance && res.action === 'fermee') await copierRelance(res.relance, 'reponse');
+      return { ok: true, message: 'Noté' };
+    }
     // lignes « relance » de la journée
     case 'relance_reponse': await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse'); return { ok: true, message: 'Relance fermée' };
     case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };

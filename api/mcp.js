@@ -644,7 +644,7 @@ export const TOOLS = [
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
     description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
-    inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' } }, required: ['texte'] },
+    inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' }, tache: { type: 'string', description: "id de la tâche que ce mail règle (carte ouverte depuis Mon QG, ou vue dans ma_journee). Quand Franck enverra ce brouillon, la tâche sera cochée toute seule. Sans id, le lien se fait seul si le brouillon répond au mail de la tâche." } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur();
@@ -665,7 +665,16 @@ export const TOOLS = [
       if (!id && !a.a) return { erreur: 'Donne recherche ou repondreA (réponse), ou a + sujet (nouveau mail).' };
       const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte, copie: a.copie });
       if (r.reconnect) return { erreur: "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
-      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false });
+      // 27/11 refonte : brouillon lié à sa tâche par identifiant ; son envoi cochera la tâche (api/_coeur/brouillons.js)
+      let lien = null;
+      try {
+        const { baseActive } = await import('./_coeur/base.js');
+        if (baseActive()) {
+          const { coeur } = await import('./_coeur/index.js');
+          lien = await (await import('./_coeur/brouillons.js')).lierBrouillon(coeur({ qui: 'claude' }), at, { brouillonId: r.brouillonId, tache: a.tache, repondreA: id });
+        }
+      } catch (e) { console.warn('lien brouillon :', e.message); }
+      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false, ...(lien && lien.lie ? { tache_liee: lien.tache, quand_envoye: 'la tâche sera cochée toute seule' } : {}) });
     }
   },
   {

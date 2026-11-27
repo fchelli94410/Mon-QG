@@ -116,8 +116,9 @@ export function baseSupabase() {
       await rest('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
     },
     async etats(prefixe) {
-      const r = await rest(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe.replace(/[%_]/g, ''))}*`);
-      return Object.fromEntries((r || []).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
+      // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
+      const r = await rest(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe.replace(/[%*]/g, ''))}*`);
+      return Object.fromEntries((r || []).filter((x) => x.cle.startsWith(prefixe)).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
     },
     async lire(table, filtre = {}) {
       const q = Object.entries(filtre).map(([k, v]) => (Array.isArray(v) ? `${k}=in.(${v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',')})` : `${k}=eq.${enc(v)}`));
