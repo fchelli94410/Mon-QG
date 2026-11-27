@@ -238,3 +238,47 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
 - `tests/rdvfait.test.js` « ma_journee donne l'id du rendez-vous Outlook » échoue entre minuit et 1 h (heure de Paris) : le test mélange jour UTC et jour de Paris. Déjà vrai avant la refonte.
 - 27/11 : la clé Supabase du serveur (`SUPABASE_SERVICE_KEY`) est aussi donnée à la version de test (preview) de Vercel, pour tester la refonte sans toucher à l'appli en service.
 - 27/11 (accord de Franck : « branche l'agenda Outlook maintenant ») : les 3 clés Microsoft sont aussi données à la version de test. La version de test ne réécrit jamais la ligne d'état du tri (`api/_tri.js`).
+
+## 10. Proposition du 27/11 : suivre un mail jusqu'au bout (à valider)
+
+Exemple de départ : le mail « Consulte le message sur impots.gouv ». Franck l'a lu, il est allé sur impots.gouv, Claude a préparé une réponse avec des documents, et Franck l'a envoyée à une autre adresse que celle du mail reçu.
+
+### 10.1 Ce que Mon QG sait tout seul, avec certitude (lu dans Outlook)
+- **État du mail :** lu ou non lu, toujours dans la boîte, rangé ou effacé.
+- **Réponse depuis la boîte altedis :** une réponse envoyée dans le même fil est reconnue.
+- **Brouillon de Claude envoyé :** un brouillon préparé par Claude pour une tâche est reconnu quand il part, même vers une autre adresse ou avec un autre objet. Claude note le lien tâche ↔ brouillon au moment où il l'écrit, et Mon QG le retrouve dans les mails envoyés.
+
+### 10.2 Ce que Mon QG ne peut pas voir
+- Une démarche sur un site (impots.gouv, banque…).
+- Un appel téléphonique.
+- Un mail envoyé depuis une boîte non connectée.
+
+C'est Franck qui le dit, en un appui (10.3). Mon QG ne devine jamais.
+
+### 10.3 Menu d'une tâche « Mail »
+- **Ouvrir le mail** : Outlook sur le PC, Mail sur l'iPhone.
+- **C'est fait →** une question : « Et maintenant ? » avec 4 réponses fermées :
+  1. **Rien d'autre, c'est fini** : la tâche est faite, le mail est rangé la nuit.
+  2. **J'attends une réponse** : une relance est créée, de qui et à quelle date (5 jours ouvrés par défaut, modifiable).
+  3. **Il y a une date limite** : une échéance, avec la date.
+  4. **Il reste quelque chose à faire** : une nouvelle tâche, dictée ou écrite, avec sa date.
+
+  Une ligne facultative, dictée, dit « Ce que j'ai fait ». Elle est notée datée dans la fiche du dossier.
+- **Dossier :** Mon QG propose le dossier (par la personne ou le sujet), à confirmer d'un appui. « Nouveau dossier » demande d'abord l'objectif de fin.
+- **Demain, Choisir une date, Effacer** (aucune action, le mail sera rangé).
+
+### 10.4 Quand Mon QG voit seul que c'est réglé (cas 10.1)
+Exemple : le brouillon de Claude pour cette tâche est parti.
+- La tâche passe « faite ».
+- La fiche du dossier reçoit la ligne datée : « Réponse envoyée à X avec 3 pièces ».
+- Une seule question Oui/Non en haut de l'accueil : « Réponse envoyée à X. Tu attends une réponse ? ». Oui crée la relance, Non clôt.
+
+### 10.5 Dossier
+- Chaque tâche, relance et échéance est rattachée à un dossier.
+- Le dossier montre où on en est, ce qu'on attend et de qui, la prochaine étape, et l'historique daté. Il est tenu à jour à chaque étape ci-dessus.
+- Il reste ouvert tant que son objectif de fin n'est pas atteint.
+
+### 10.6 Règles de fiabilité
+- Rien n'est conclu sans preuve (10.1) ou sans réponse de Franck (10.3).
+- Une même étape n'est jamais notée deux fois.
+- Le lien tâche ↔ mail ↔ brouillon ↔ réponse est gardé par identifiant (identifiant du mail, du brouillon et du fil), jamais par ressemblance de mots.
