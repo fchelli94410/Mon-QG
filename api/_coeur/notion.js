@@ -31,8 +31,10 @@ export async function lireProjets() {
   });
 }
 export async function lireIdees() {
-  const pages = await toutLire(config().dataSource, { and: [{ or: [{ property: 'Type', select: { equals: 'Idée' } }, { property: 'Type', select: { equals: 'Idée business' } }] }, { property: 'Archivé', checkbox: { equals: false } }] });
-  return pages.map((r) => {
+  // 27/11 : le filtre Notion sur « Idée business » échouait (option absente de la liste Notion) et l'onglet Idées
+  // restait vide : on lit les fiches non archivées et on garde les idées ici.
+  const pages = await toutLire(config().dataSource, { property: 'Archivé', checkbox: { equals: false } });
+  return pages.filter((r) => /^Idée/.test((r.properties && r.properties.Type && r.properties.Type.select && r.properties.Type.select.name) || '')).map((r) => {
     const p = r.properties || {};
     return { id: r.id, titre: txt(p['Élément']) || 'Sans titre', genre: (p.Type && p.Type.select && p.Type.select.name) || 'Idée', detail: txt(p['Détail']), lien: r.url, cree: r.created_time };
   }).sort((a, b) => String(b.cree).localeCompare(String(a.cree)));

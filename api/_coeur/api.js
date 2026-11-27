@@ -95,12 +95,14 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine') };
   }
   if (vue === 'projets') {
-    const projets = await (lecteurs.projets)().catch(() => null);
-    return { aujourdhui: auj, projets, erreur: projets ? null : 'Notion injoignable' };
+    let erreur = null;
+    const projets = await (lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
+    return { aujourdhui: auj, projets, erreur };
   }
   if (vue === 'idees') {
-    const idees = await (lecteurs.idees)().catch(() => null);
-    return { aujourdhui: auj, idees, erreur: idees ? null : 'Notion injoignable' };
+    let erreur = null;
+    const idees = await (lecteurs.idees)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
+    return { aujourdhui: auj, idees, erreur };
   }
   // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
   const [rv, faites, projets] = await Promise.all([rendezVous(auj, auj), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
