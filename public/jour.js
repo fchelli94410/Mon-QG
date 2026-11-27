@@ -1,6 +1,6 @@
 // Mon QG — accueil de la refonte (cahier des charges § 2.1, revu avec Franck le 27/11).
-// Accueil : 3 blocs mis en avant, chacun avec son compteur en grand (Rendez-vous, À faire, Dossiers en cours),
-// puis les questions Oui/Non. Les listes complètes sont dans les onglets en bas (Tâches, En attente,
+// Accueil = le coup d'œil : la carte des 3 compteurs (rendez-vous, à faire, dossiers en cours) et les questions.
+// Un appui sur un compteur ouvre sa page. Les listes complètes sont dans les onglets en bas (Tâches, En attente,
 // Dossiers, Idées), rangées en groupes repliables qu'on ouvre seulement si besoin.
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur).
 
@@ -16,7 +16,7 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const TITRES = { jour: 'Aujourd’hui', taches: 'Tâches', attente: 'En attente', projets: 'Dossiers', idees: 'Idées' };
+const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', taches: 'Tâches', attente: 'En attente', projets: 'Dossiers', idees: 'Idées' };
 
 // ---------- Échanges avec le serveur ----------
 async function api(params = '', corps) {
@@ -103,22 +103,37 @@ const VUES = {
     const projets = d.projets || [];
     const qs = d.questions || [];
     const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    // En haut : la carte bleue des 3 compteurs (style choisi par Franck le 27/11), puis les 3 blocs
+    // Page d'accueil = le coup d'œil (Franck, 27/11) : la carte des 3 compteurs, puis les questions.
+    // Un appui sur un compteur ouvre sa page : rendez-vous, tâches du jour, dossiers en cours.
     const total = lignes.length + (d.fait || 0);
     const pct = total ? Math.round(((d.fait || 0) / total) * 100) : 100;
+    const retard = lignes.filter((l) => l.retard > 0).length;
+    const prochain = rdvs.find((e) => e.debut && e.debut.length > 10 && e.debut.slice(11, 16) >= new Date().toTimeString().slice(0, 5));
     const resume = `<section class="resume">
       <div class="tuiles">
-        <a class="tuile" href="#b-rdv"><b>${rdvs.length}</b><span>rendez-vous</span></a>
-        <a class="tuile" href="#b-faire"><b>${lignes.length}</b><span>à faire</span></a>
-        <a class="tuile" href="#b-dossiers"><b>${projets.length}</b><span>dossiers en cours</span></a>
+        <button class="tuile" data-vue="rdv"><b>${rdvs.length}</b><span>rendez-vous</span></button>
+        <button class="tuile" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
+        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers en cours</span></button>
       </div>
       <div class="barre"><i style="width:${pct}%"></i></div>
       <p class="prog"><b>${d.fait || 0}</b> fait sur ${total}${lignes.length ? '' : ' · journée terminée'}</p>
     </section>`;
-    return resume + bloc('Rendez-vous', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, 'b-rdv', 'c-rdv')
-      + bloc('À faire', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire', 'c-faire')
-      + bloc('Dossiers en cours', projets.length, projets.length ? `<ul class="liste">${projets.slice(0, 6).map(projet).join('')}</ul>` : '<p class="vide-l">Aucun dossier en cours.</p>', 'projets', 'b-dossiers', 'c-dossiers')
+    const reperes = [
+      prochain ? `<button class="repere" data-vue="rdv"><span class="rp-c c1">Prochain rendez-vous</span><span class="rp-t">${esc(heure(prochain.debut))} · ${esc(prochain.titre)}</span></button>` : '',
+      retard ? `<button class="repere" data-vue="faire"><span class="rp-c c2">En retard</span><span class="rp-t">${retard} tâche${retard > 1 ? 's' : ''} à rattraper</span></button>` : ''
+    ].join('');
+    return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
       + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
+  },
+  // Pages ouvertes depuis les compteurs
+  rdv(d) {
+    const rdvs = d.rendez_vous || [];
+    const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
+    return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv');
+  },
+  faire(d) {
+    const lignes = d.lignes || [];
+    return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', null, 'c-faire');
   },
   taches(d) {
     return d.groupes.filter((g) => g.cartes.length).map((g, i) => groupe(g.titre, g.cartes.length, `<ul class="liste">${g.cartes.map((c) => ligne(c, { date: g.cle === 'semaine' || g.cle === 'plus_tard' })).join('')}</ul>`, i === 0)).join('')
@@ -147,10 +162,14 @@ const VUES = {
 
 async function charger(vue = etat.vue) {
   etat.vue = vue;
-  document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === vue)));
+  const onglet = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
+  document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vue === onglet)));
   $('#titre').textContent = TITRES[vue];
+  // les pages Rendez-vous et À faire lisent les mêmes données que l'accueil
+  const source = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
+  $('#retour').hidden = !(vue === 'rdv' || vue === 'faire');
   try {
-    etat.donnees = await api('&vue=' + vue);
+    etat.donnees = await api('&vue=' + source);
   } catch (e) {
     if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l">Pas de réseau : ${esc(e.message)}</p>`;
     return;
@@ -273,13 +292,14 @@ function brancher() {
     };
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
-  document.querySelectorAll('.tuile').forEach((a) => { a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }; });
+  document.querySelectorAll('.tuile, .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
 
 $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
 $('#fond').onclick = fermerFeuille;
+$('#retour').onclick = () => charger('jour');
 $('#ajouter').onclick = ajouter;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) charger(); });
 charger('jour');

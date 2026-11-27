@@ -55,12 +55,22 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 /* Carte bleue des 3 compteurs (style choisi par Franck le 27/11) */
 .resume { margin-top: 18px; background: var(--accent); color: #fff; border-radius: 22px; padding: 16px; box-shadow: 0 10px 30px rgba(75, 71, 230, .28); }
 .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tuile { background: rgba(255, 255, 255, .15); border-radius: 16px; padding: 14px 6px 12px; text-align: center; color: #fff; }
+.tuile { background: rgba(255, 255, 255, .15); border-radius: 16px; padding: 16px 6px 14px; text-align: center; color: #fff; }
+.tuile:active { background: rgba(255, 255, 255, .28); }
 .tuile b { display: block; font-size: 36px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tuile span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; opacity: .92; line-height: 1.2; }
 .resume .barre { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); margin: 14px 2px 8px; overflow: hidden; }
 .resume .barre i { display: block; height: 100%; background: #fff; border-radius: 4px; }
 .prog { margin: 0 2px; font-size: 15px; }
+
+/* Repères sous la carte : prochain rendez-vous, retard */
+.reperes { display: grid; gap: 8px; margin-top: 12px; }
+.repere { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: var(--carte); border-radius: 16px; padding: 12px 16px; box-shadow: var(--ombre); }
+.rp-c { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.rp-c.c1 { color: var(--bleu); }
+.rp-c.c2 { color: var(--rouge); }
+.rp-t { font-size: 17px; font-weight: 700; }
+.retour { color: var(--accent); font-size: 17px; font-weight: 600; margin-bottom: 4px; }
 
 /* Les blocs : une carte par bloc */
 .bloc { margin-top: 16px; scroll-margin-top: 16px; background: var(--carte); border-radius: 20px; padding: 16px 16px 6px; box-shadow: var(--ombre); --c: var(--accent); --c-doux: var(--accent-doux); }
