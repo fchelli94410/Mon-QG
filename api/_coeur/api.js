@@ -4,7 +4,7 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { tableau, programme, maJournee, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 // Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
 let derniereSynchro = 0;
@@ -127,7 +127,14 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
-    return { aujourdhui: auj, mois, points: pointsDuMois(d.relances, mois) };
+    const [a, m] = mois.split('-').map(Number);
+    const dernier = new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10);
+    const rv = await rendezVous(`${mois}-01`, dernier);
+    return { aujourdhui: auj, mois, jours: moisDetail({ ...d, evenements: rv.evenements }, mois, auj), agenda: rv.agenda };
+  }
+  if (vue === 'metriques') {
+    const [taches, relances, historique, questions] = await Promise.all([c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.lire('qg_historique'), c.base.lire('qg_questions')]);
+    return { aujourdhui: auj, ...metriques({ taches, relances, historique, questions }, auj) };
   }
   if (vue === 'programme') {
     return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine') };

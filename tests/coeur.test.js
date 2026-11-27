@@ -677,3 +677,22 @@ test('Rappel la veille à 19 h, juste aussi au changement d’heure ; année : r
   const p = programme({ taches: [{ id: 'a', statut: 'ouverte', titre: 'Aujourd’hui', date: JOUR }, { id: 'b', statut: 'ouverte', titre: 'Fin du mois', date: '2026-11-30' }, { id: 'c', statut: 'ouverte', titre: 'Retard', date: '2026-11-01' }] }, JOUR, 'annee');
   assert.deepEqual(p.groupes.map((g) => g.titre), ['En retard', 'Aujourd’hui', 'novembre 2026']);
 });
+
+test('PC : vue Mois (un point par genre et par jour) et métriques (faites par semaine, fiabilité)', async () => {
+  const { moisDetail, metriques } = await import('../api/_coeur/regles.js');
+  const d = { taches: [{ id: 't', statut: 'ouverte', titre: 'A', date: '2026-11-28' }], relances: [{ id: 'r', statut: 'ouverte', genre: 'echeance', objet: 'Payer', prochaine: '2026-12-15' }], evenements: [{ titre: 'Dentiste', debut: '2026-11-30T15:00' }] };
+  const m = moisDetail(d, '2026-11', JOUR);
+  assert.equal(m['2026-11-28'].taches.length, 1);
+  assert.equal(m['2026-11-30'].rdv.length, 1);
+  assert.ok(!m['2026-12-15'], 'autre mois : absent');
+  const x = metriques({
+    taches: [{ statut: 'faite', fait_le: '2026-11-25T10:00:00Z' }, { statut: 'faite', fait_le: '2026-11-26T22:30:00Z' }, { statut: 'ouverte' }],
+    relances: [{ statut: 'fermee', ferme_raison: 'reponse', envoye_le: '2026-11-20', ferme_le: '2026-11-24', genre: 'attente' }],
+    historique: [{ action: 'creee' }, { action: 'creee' }, { action: 'fusionnee' }, { action: 'reunie' }],
+    questions: [{ statut: 'ouverte' }, { statut: 'repondue' }]
+  }, JOUR);
+  assert.equal(x.semaines[7].faites, 2);
+  assert.equal(x.delai_moyen_jours, 4);
+  assert.equal(x.doublons_evites, 1);
+  assert.equal(x.erreurs_pour_100, 50);
+});

@@ -6,7 +6,7 @@
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null };
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null, mois: null, jourChoisi: null };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -16,7 +16,7 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', programme: 'Programme', projets: 'Dossiers', idees: 'Idées' };
+const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', programme: 'Programme', mois: 'Mois', metriques: 'Métriques', projets: 'Dossiers', idees: 'Idées' };
 
 // ---------- Échanges avec le serveur ----------
 async function api(params = '', corps) {
@@ -153,6 +153,49 @@ const VUES = {
     const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0a-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
     return resume + (blocs || '<p class="fini-l">Rien de prévu sur cette période.</p>');
   },
+  // Vue Mois (PC) : un point par jour et par genre ; un appui sur un jour montre le détail à côté
+  mois(d) {
+    etat.mois = d.mois;
+    const [a, m] = d.mois.split('-').map(Number);
+    const premier = new Date(Date.UTC(a, m - 1, 1));
+    const nb = new Date(Date.UTC(a, m, 0)).getUTCDate();
+    const decal = (premier.getUTCDay() + 6) % 7; // lundi en premier
+    const GENRES = [['rdv', 'Rendez-vous'], ['echeances', 'Échéance'], ['relances', 'Relance'], ['taches', 'Tâche']];
+    const cases = [];
+    for (let i = 0; i < decal; i++) cases.push('<div class="cj vide"></div>');
+    for (let j = 1; j <= nb; j++) {
+      const date = `${d.mois}-${String(j).padStart(2, '0')}`;
+      const x = d.jours[date] || {};
+      const points = GENRES.filter(([k]) => (x[k] || []).length).map(([k, t]) => `<span class="pt p-${k}" title="${(x[k] || []).length} ${t.toLowerCase()}${(x[k] || []).length > 1 ? 's' : ''}">${(x[k] || []).length}</span>`).join('');
+      cases.push(`<button class="cj${date === d.aujourdhui ? ' auj' : ''}${date === etat.jourChoisi ? ' choisi' : ''}" data-jour="${date}"><span class="nj">${j}</span><span class="pts">${points}</span></button>`);
+    }
+    const nom = `${MOIS[m - 1]} ${a}`;
+    const choisi = etat.jourChoisi && etat.jourChoisi.startsWith(d.mois) ? etat.jourChoisi : d.aujourdhui.startsWith(d.mois) ? d.aujourdhui : null;
+    const x = (choisi && d.jours[choisi]) || {};
+    const detail = choisi ? bloc(dateLongue(choisi), null,
+      ((x.rdv || []).length ? `<ul class="liste">${x.rdv.map(rdv).join('')}</ul>` : '')
+      + ([...(x.echeances || []), ...(x.relances || []), ...(x.taches || [])].length ? `<ul class="liste">${[...(x.echeances || []), ...(x.relances || []), ...(x.taches || [])].map((c) => ligne(c)).join('')}</ul>` : '')
+      || '<p class="vide-l">Rien ce jour-là.</p>', null, null, 'c-faire') : '';
+    return `<div class="mois-tete"><button data-mois="-1" aria-label="Mois précédent">‹</button><h2>${majuscule(nom)}</h2><button data-mois="1" aria-label="Mois suivant">›</button></div>
+      <p class="legende">${GENRES.map(([k, t]) => `<span><i class="pt p-${k}"></i>${t}</span>`).join('')}</p>
+      <div class="mois-grille"><div class="grille">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map((j) => `<span class="jsem">${j}</span>`).join('')}${cases.join('')}</div><div class="mois-detail">${detail}</div></div>`
+      + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p>' : '');
+  },
+  // Métriques (PC)
+  metriques(d) {
+    const max = Math.max(1, ...d.semaines.map((s) => s.faites));
+    const L = 560, H = 160, pas = L / d.semaines.length, larg = Math.min(36, pas - 14);
+    const barres = d.semaines.map((s, i) => {
+      const h = Math.round((s.faites / max) * (H - 24));
+      const x = Math.round(i * pas + (pas - larg) / 2);
+      return `<g class="barre-g"><rect class="zone" x="${Math.round(i * pas)}" y="0" width="${Math.round(pas)}" height="${H}"></rect>${s.faites ? `<path class="b" d="M${x},${H} v-${Math.max(0, h - 4)} q0,-4 4,-4 h${larg - 8} q4,0 4,4 v${Math.max(0, h - 4)} z"></path>` : ''}<text x="${x + larg / 2}" y="${H + 16}" class="ax">${s.debut.slice(8, 10)}/${s.debut.slice(5, 7)}</text>${s.faites ? `<text x="${x + larg / 2}" y="${H - h - 6}" class="val">${s.faites}</text>` : ''}<title>Semaine du ${s.debut.slice(8, 10)}/${s.debut.slice(5, 7)} : ${s.faites} tâche${s.faites > 1 ? 's' : ''} faite${s.faites > 1 ? 's' : ''}</title></g>`;
+    }).join('');
+    const tuile = (n, t) => `<div class="stat"><b>${n ?? '—'}</b><span>${t}</span></div>`;
+    return bloc('Tâches faites par semaine', null, `<svg class="graphe" viewBox="0 0 ${L} ${H + 24}" role="img" aria-label="Tâches faites par semaine, 8 dernières semaines"><line x1="0" y1="${H}" x2="${L}" y2="${H}" class="base"></line>${barres}</svg>
+        <table class="tableau-cache"><caption>Tâches faites par semaine</caption>${d.semaines.map((s) => `<tr><th>${s.debut}</th><td>${s.faites}</td></tr>`).join('')}</table>`, null, null, 'c-faire')
+      + bloc('En ce moment', null, `<div class="stats">${tuile(d.ouvertes, 'tâches ouvertes')}${tuile(d.attentes, 'attentes en cours')}${tuile(d.reponses_30j, 'réponses reçues (30 j)')}${tuile(d.delai_moyen_jours == null ? '—' : d.delai_moyen_jours + ' j', 'délai moyen de réponse')}</div>`, null, null, 'c-rdv')
+      + bloc('Fiabilité de Mon QG', null, `<div class="stats">${tuile(d.doublons_evites, 'doublons évités seuls')}${tuile(d.doublons_rates, 'doublons ratés (réunis à la main)')}${tuile(d.erreurs_pour_100 + ' %', 'erreurs pour 100 créations')}${tuile(d.questions_ouvertes, 'questions en attente')}</div>`, null, null, 'c-dossiers');
+  },
   // Dossiers en deux sortes (Franck, 27/11) : Projets (vrais projets, objectif de fin) et Suivis (un problème à régler).
   // Un dossier pas encore rangé apparaît dans « À trier » avec deux boutons : un appui, une seule fois.
   projets(d) {
@@ -184,7 +227,7 @@ async function charger(vue = etat.vue) {
   const source = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
   $('#retour').hidden = !(vue === 'rdv' || vue === 'faire');
   try {
-    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : ''));
+    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : '') + (vue === 'mois' && etat.mois ? '&mois=' + etat.mois : ''));
   } catch (e) {
     if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l">Pas de réseau : ${esc(e.message)}</p>`;
     return;
@@ -364,6 +407,8 @@ function brancher() {
   document.querySelectorAll('.a-trier [data-genre]').forEach((b) => {
     b.onclick = async () => { const li = b.closest('.a-trier'); li.classList.add('partie'); await action({ action: 'genre_dossier', id: li.dataset.dossier, genre: b.dataset.genre }); charger('projets'); };
   });
+  document.querySelectorAll('[data-jour]').forEach((b) => { b.onclick = () => { etat.jourChoisi = b.dataset.jour; $('#contenu').innerHTML = VUES.mois(etat.donnees); brancher(); }; });
+  document.querySelectorAll('[data-mois]').forEach((b) => { b.onclick = () => { const [a, m] = etat.mois.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + Number(b.dataset.mois), 1)); etat.mois = d.toISOString().slice(0, 7); etat.jourChoisi = null; charger('mois'); }; });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
   document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
   document.querySelectorAll('[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });

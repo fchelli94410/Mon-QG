@@ -255,3 +255,54 @@ export function programme(donnees, aujourdhui, periode = 'semaine') {
   const ordre = [...groupes.values()].sort((a, b) => a.cle.localeCompare(b.cle));
   return { periode, fin, compteurs, groupes: ordre };
 }
+
+// ---------- Vue Mois (PC, cahier des charges § 2.2) ----------
+// Pour chaque jour du mois : rendez-vous, échéances, relances à faire, tâches. Un appui sur un jour montre le détail.
+export function moisDetail(donnees, mois, aujourdhui) {
+  const cartes = tableau(donnees, aujourdhui).flatMap((c) => c.cartes);
+  const jours = {};
+  const jour = (d) => (jours[d] = jours[d] || { rdv: [], echeances: [], relances: [], taches: [] });
+  for (const c of cartes) {
+    if (!c.date || !c.date.startsWith(mois)) continue;
+    const g = c.genre === 'tache' ? 'taches' : c.genre === 'echeance' ? 'echeances' : 'relances';
+    jour(c.date)[g].push(c);
+  }
+  for (const e of donnees.evenements || []) if (!e.annule && e.debut && e.debut.startsWith(mois)) jour(e.debut.slice(0, 10)).rdv.push(e);
+  return jours;
+}
+
+// ---------- Métriques (PC, cahier des charges § 0 et § 2.2) ----------
+const lundiDe = (j) => ajouterJours(j, -jourSemaine(j));
+export function metriques({ taches = [], relances = [], historique = [], questions = [] }, aujourdhui) {
+  const jourDe = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
+  // tâches faites par semaine (8 dernières semaines, de la plus ancienne à la plus récente)
+  const lundi = lundiDe(aujourdhui);
+  const semaines = [];
+  for (let i = 7; i >= 0; i--) semaines.push({ debut: ajouterJours(lundi, -7 * i), faites: 0 });
+  for (const t of taches) {
+    if (t.statut !== 'faite' || !t.fait_le) continue;
+    const l = lundiDe(jourDe(t.fait_le));
+    const s = semaines.find((x) => x.debut === l);
+    if (s) s.faites++;
+  }
+  // relances : réponses reçues ces 30 derniers jours et délai moyen d'attente
+  const depuis = ajouterJours(aujourdhui, -30);
+  const repondues = relances.filter((r) => r.statut === 'fermee' && r.ferme_raison === 'reponse' && r.ferme_le && r.ferme_le >= depuis && r.envoye_le);
+  const delai = repondues.length ? Math.round(repondues.reduce((n, r) => n + Math.max(0, ecartJours(r.envoye_le, r.ferme_le)), 0) / repondues.length) : null;
+  // fiabilité de Mon QG : doublons évités seuls, doublons ratés (réunis à la main par Franck), questions posées
+  const compte = (a) => historique.filter((h) => h.action === a).length;
+  const creees = compte('creee');
+  const rates = compte('reunie');
+  return {
+    semaines,
+    ouvertes: taches.filter((t) => t.statut === 'ouverte').length,
+    attentes: relances.filter((r) => r.statut === 'ouverte' && r.genre === 'attente').length,
+    reponses_30j: repondues.length,
+    delai_moyen_jours: delai,
+    doublons_evites: compte('fusionnee') + compte('groupe+1'),
+    doublons_rates: rates,
+    questions_posees: questions.length,
+    questions_ouvertes: questions.filter((q) => q.statut === 'ouverte').length,
+    erreurs_pour_100: creees ? Math.round((rates / creees) * 1000) / 10 : 0
+  };
+}
