@@ -22,7 +22,8 @@ const item = (await import('../api/item.js')).default;
 C.brancherRappels(() => {});
 const outil = (nom) => TOOLS.find((t) => t.name === nom).run;
 const ajd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-const hier = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+// 27/11 (audit) : la veille du jour DE PARIS (avant : la veille en heure UTC, faux entre minuit et 1 h à Paris)
+const hier = new Date(Date.parse(ajd + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
 
 beforeEach(async () => {
   M = creerMonde(); installer(M); T.oublierJetons();
