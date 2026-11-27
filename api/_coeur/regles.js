@@ -16,13 +16,18 @@ export function etatTache(t, aujourdhui) {
   return t.date <= aujourdhui ? 'aujourdhui' : 'date';
 }
 
+// Une tâche est soit une action, soit une action liée à un mail (répondre, ou agir suite à un mail) : Franck, 27/11.
+export function sorteTache(t) {
+  return t.mail_lien || /^(mail|outlook):/.test(String(t.source_id || '')) ? 'mail' : 'action';
+}
+
 // Ma journée = une seule liste : tâches du jour (et en retard) + relances et échéances arrivées à date.
 // Une chose faite ou effacée n'y figure jamais et n'est jamais comptée.
 export function maJournee({ taches = [], relances = [], evenements = [] }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
+    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
   }
   const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
@@ -185,7 +190,7 @@ export function tableau({ taches = [], relances = [], evenements = [] }, aujourd
   const cartes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte') continue;
-    cartes.push({ genre: 'tache', id: t.id, titre: t.titre, detail: t.detail || '', date: t.date || null, ordre: t.ordre ?? null, nb: t.nb_groupe || 1, mail: t.mail_lien || null,
+    cartes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, titre: t.titre, detail: t.detail || '', date: t.date || null, ordre: t.ordre ?? null, nb: t.nb_groupe || 1, mail: t.mail_lien || null,
       retard: t.date && t.date < aujourdhui ? ecartJours(t.date, aujourdhui) : 0 });
   }
   for (const r of relances) {

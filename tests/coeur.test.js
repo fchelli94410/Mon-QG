@@ -373,3 +373,10 @@ test('Tableau : chaque chose dans une seule colonne, dans l’ordre du temps', a
   assert.equal(dateDeColonne('un_jour', JOUR), null);
   assert.equal(dateDeColonne('semaine', JOUR), undefined);
 });
+
+test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', async () => {
+  const { sorteTache } = await import('../api/_coeur/regles.js');
+  assert.equal(sorteTache({ titre: 'Appeler Fabien' }), 'action');
+  assert.equal(sorteTache({ titre: 'Répondre à Cesare', source_id: 'outlook:AAkAL' }), 'mail');
+  assert.equal(sorteTache({ titre: 'Lire la note', mail_lien: 'https://outlook' }), 'mail');
+});

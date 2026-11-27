@@ -1,8 +1,8 @@
 /* Mon QG — accueil épuré, téléphone d'abord (cahier des charges § 2.1, revu avec Franck le 27/11).
    Blanc, une couleur d'accent, des titres nets, une ligne par chose. */
 :root {
-  --fond: #FFFFFF;
-  --doux-fond: #F4F4F6;
+  --fond: #F4F4F7;
+  --doux-fond: #EEEEF2;
   --texte: #111114;
   --doux: #75757F;
   --trait: #EDEDF0;
@@ -13,18 +13,23 @@
   --orange: #D97706;
   --orange-doux: #FEF3E2;
   --vert: #15803D;
+  --vert-doux: #E6F6EC;
+  --bleu: #0E7CC2;
+  --bleu-doux: #E3F2FC;
+  --carte: #FFFFFF;
+  --ombre: 0 1px 2px rgba(20, 20, 30, .05), 0 6px 20px rgba(20, 20, 30, .06);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --fond: #111113; --doux-fond: #1C1C20; --texte: #F2F2F3; --doux: #9A9AA3; --trait: #26262B; --rond: #55555E;
-    --accent: #8B88FF; --accent-doux: #25244A; --rouge: #FB923C; --orange: #F59E0B; --orange-doux: #3A2A12; --vert: #4ADE80;
+    --accent: #8B88FF; --accent-doux: #25244A; --rouge: #FB923C; --orange: #F59E0B; --orange-doux: #3A2A12; --vert: #4ADE80; --vert-doux: #15301F; --bleu: #38BDF8; --bleu-doux: #10283A; --carte: #1A1A1E; --ombre: none;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --fond: #111113; --doux-fond: #1C1C20; --texte: #F2F2F3; --doux: #9A9AA3; --trait: #26262B; --rond: #55555E;
-  --accent: #8B88FF; --accent-doux: #25244A; --rouge: #FB923C; --orange: #F59E0B; --orange-doux: #3A2A12; --vert: #4ADE80;
+  --accent: #8B88FF; --accent-doux: #25244A; --rouge: #FB923C; --orange: #F59E0B; --orange-doux: #3A2A12; --vert: #4ADE80; --vert-doux: #15301F; --bleu: #38BDF8; --bleu-doux: #10283A; --carte: #1A1A1E; --ombre: none;
   color-scheme: dark;
 }
 
@@ -47,46 +52,46 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 .avance:empty { display: none; }
 .avance b { color: var(--texte); }
 
-/* Les 3 compteurs de l'accueil */
-.compteurs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 6px; }
-.cpt { background: var(--doux-fond); border-radius: 16px; padding: 14px 12px 12px; }
-.cpt b { display: block; font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.cpt span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--doux); line-height: 1.2; }
-.cpt.fort { background: var(--accent); color: #fff; }
-.cpt.fort span { color: rgba(255, 255, 255, .85); }
-
-/* Blocs */
-.bloc { margin-top: 28px; scroll-margin-top: 16px; }
-.bloc-t { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--trait); }
+/* Les blocs : une carte par bloc, le compteur en grand dans l'en-tête */
+.bloc { margin-top: 16px; scroll-margin-top: 16px; background: var(--carte); border-radius: 20px; padding: 16px 16px 6px; box-shadow: var(--ombre); --c: var(--accent); --c-doux: var(--accent-doux); }
+.c-faire { --c: var(--accent); --c-doux: var(--accent-doux); }
+.c-rdv { --c: var(--bleu); --c-doux: var(--bleu-doux); }
+.c-dossiers { --c: var(--vert); --c-doux: var(--vert-doux); }
+.c-q { --c: var(--doux); --c-doux: var(--doux-fond); }
+.bloc-t { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--trait); }
+.compte { flex: none; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 14px; display: grid; place-items: center; background: var(--c); color: #fff; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .nb { font-size: 13px; font-weight: 800; color: var(--doux); background: var(--doux-fond); border-radius: 999px; padding: 2px 9px; }
-.voir { margin-left: auto; color: var(--accent); font-size: 15px; font-weight: 600; }
+.voir { margin-left: auto; color: var(--c); font-size: 15px; font-weight: 700; }
 
-/* Lignes : une chose = une ligne */
+/* Lignes : le titre en gros, une petite ligne dessous qui dit ce que c'est */
 .liste { list-style: none; margin: 0; padding: 0; }
-.ligne, .rdv, .projet { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--trait); }
+.ligne, .rdv, .projet { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--trait); }
 .liste > :last-child { border-bottom: 0; }
-.ligne { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.ligne { align-items: flex-start; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .corps { flex: 1; min-width: 0; display: block; }
-.t { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.t { display: block; font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .s { display: block; margin-top: 3px; font-size: 14px; color: var(--doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.genre { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.g-action { color: var(--vert); }
+.g-mail { color: var(--bleu); }
+.g-relance { color: var(--accent); }
+.g-echeance { color: var(--orange); }
 .rouge { color: var(--rouge); font-weight: 700; }
 
-.rond { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--rond); display: grid; place-items: center; }
-.ligne.cochee .rond { background: var(--vert); border-color: var(--vert); }
+/* Rond à cocher, de la couleur du genre */
+.rond { flex: none; margin-top: 1px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--rond); display: grid; place-items: center; }
+.r-mail { border-color: var(--bleu); }
+.r-relance { border-color: var(--accent); border-style: dashed; }
+.r-echeance { border-color: var(--orange); }
+.ligne.cochee .rond { background: var(--vert); border-color: var(--vert); border-style: solid; }
 .ligne.cochee .rond::after { content: ""; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -1px); }
 .ligne.cochee .t { text-decoration: line-through; color: var(--doux); }
 .ligne.partie, .question.partie { opacity: .35; }
 .ligne.levee { background: var(--doux-fond); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
 
-/* Petit signe de provenance : relance (bleu), date limite (orange) */
-.signe { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
-.signe svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.signe.relance { background: var(--accent-doux); color: var(--accent); }
-.signe.echeance { background: var(--orange-doux); color: var(--orange); }
-
 /* Rendez-vous : l'heure à gauche */
-.rdv .h { flex: none; width: 62px; color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
+.rdv .h { flex: none; width: 62px; color: var(--bleu); font-weight: 800; font-variant-numeric: tabular-nums; }
 .rdv .t { font-weight: 600; }
 
 /* Dossiers et idées : lien vers la fiche */
@@ -125,7 +130,7 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 
 /* Feuille d'actions */
 .feuille-fond { position: fixed; inset: 0; background: rgba(0, 0, 0, .32); z-index: 10; }
-.feuille { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--fond); border-radius: 20px 20px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
+.feuille { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--carte); border-radius: 20px 20px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
 .feuille::before { content: ""; display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--trait); margin: 0 auto 12px; }
 .feuille .ft { margin: 0 4px 10px; font-weight: 700; }
 .feuille .act { display: block; width: 100%; text-align: left; padding: 14px 12px; border-radius: 12px; font-size: 17px; }

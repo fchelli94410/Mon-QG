@@ -1,6 +1,6 @@
 // Mon QG — accueil de la refonte (cahier des charges § 2.1, revu avec Franck le 27/11).
-// Accueil : 3 compteurs (rendez-vous, à faire, dossiers en cours), puis 3 blocs (Rendez-vous, À faire aujourd'hui,
-// Dossiers en cours) et les questions Oui/Non. Les listes complètes sont dans les onglets en bas (Tâches, En attente,
+// Accueil : 3 blocs mis en avant, chacun avec son compteur en grand (Rendez-vous, À faire, Dossiers en cours),
+// puis les questions Oui/Non. Les listes complètes sont dans les onglets en bas (Tâches, En attente,
 // Dossiers, Idées), rangées en groupes repliables qu'on ouvre seulement si besoin.
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur).
 
@@ -55,27 +55,35 @@ function connexion() {
 }
 
 // ---------- Morceaux d'écran ----------
-const bloc = (titre, n, corps, lien, ancre) => `<section class="bloc"${ancre ? ` id="${ancre}"` : ''}><div class="bloc-t"><h2>${esc(titre)}</h2>${n != null ? `<span class="nb">${n}</span>` : ''}${lien ? `<button class="voir" data-vue="${lien}">Tout voir</button>` : ''}</div>${corps}</section>`;
+const bloc = (titre, n, corps, lien, ancre, couleur = '') => `<section class="bloc ${couleur}"${ancre ? ` id="${ancre}"` : ''}><div class="bloc-t">${n != null ? `<span class="compte">${n}</span>` : ''}<h2>${esc(titre)}</h2>${lien ? `<button class="voir" data-vue="${lien}">Tout voir</button>` : ''}</div>${corps}</section>`;
 
-// D'où vient la ligne : un petit signe à gauche (rond = tâche à cocher, flèche = relance, drapeau = date limite)
-const SIGNE = {
-  relance: '<span class="signe relance" title="Relance"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg></span>',
-  echeance: '<span class="signe echeance" title="Date limite"><svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg></span>'
-};
+// Tout est une tâche (Franck, 27/11) : une action, une action liée à un mail, une relance ou une échéance.
+// Le titre en gros ; dessous, une petite ligne qui dit ce que c'est (le genre en couleur, puis le contexte).
+const GENRE = { action: 'Action', mail: 'Mail', relance: 'Relance', echeance: 'Échéance' };
+const sorte = (l) => (l.genre === 'tache' ? (l.sorte || 'action') : l.genre);
 
 function sousTitre(l, date) {
-  if (l.genre === 'relance') return esc(`Relance${l.contact ? ' · ' + l.contact : ''}${l.attente_jours ? ` · ${l.attente_jours} j sans réponse` : ''}${l.relance_le ? ` · relance ${dateCourte(l.relance_le)}` : ''}`);
-  if (l.genre === 'echeance') return esc(l.detail || (l.prochaine ? `Date limite ${dateCourte(l.prochaine)}` : 'Date limite'));
-  if (l.retard > 0) return `<span class="rouge">En retard de ${l.retard} j</span>`;
-  if (date && l.date) return esc(dateCourte(l.date));
-  return '';
+  const k = sorte(l);
+  const bouts = [];
+  if (l.genre === 'relance') {
+    if (l.contact) bouts.push(l.contact);
+    if (l.attente_jours) bouts.push(`${l.attente_jours} j sans réponse`);
+    if (l.relance_le) bouts.push(`relance ${dateCourte(l.relance_le)}`);
+  } else if (l.genre === 'echeance') {
+    bouts.push(l.detail || (l.prochaine ? `avant le ${dateCourte(l.prochaine)}` : ''));
+  } else {
+    if (date && l.date) bouts.push(dateCourte(l.date));
+    if (l.nb > 1) bouts.push(`${l.nb} éléments`);
+    if (l.detail) bouts.push(l.detail);
+  }
+  const retard = l.retard > 0 ? ` <span class="rouge">· en retard de ${l.retard} j</span>` : '';
+  const texte = bouts.filter(Boolean).join(' · ');
+  return `<span class="genre g-${k}">${GENRE[k]}</span>${retard}${texte ? ` <span class="ctx">· ${esc(texte)}</span>` : ''}`;
 }
 
 function ligne(l, { date = false } = {}) {
-  const signe = l.genre === 'tache' ? '<button class="rond" aria-label="Fait"></button>' : SIGNE[l.genre];
   const titre = l.genre === 'relance' ? (l.objet || l.titre) : l.titre;
-  const sous = sousTitre(l, date);
-  return `<li class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}">${signe}<span class="corps"><span class="t">${esc(titre)}</span>${sous ? `<span class="s">${sous}</span>` : ''}</span></li>`;
+  return `<li class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"><button class="rond r-${sorte(l)}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button><span class="corps"><span class="t">${esc(titre)}</span><span class="s">${sousTitre(l, date)}</span></span></li>`;
 }
 
 const rdv = (e) => `<li class="rdv"><span class="h">${e.journee ? 'Journée' : esc(heure(e.debut))}</span><span class="t">${esc(e.titre)}</span></li>`;
@@ -95,16 +103,11 @@ const VUES = {
     const projets = d.projets || [];
     const qs = d.questions || [];
     const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    // Les 3 compteurs qui comptent pour Franck (27/11)
-    const compteurs = `<div class="compteurs">
-      <a href="#b-rdv" class="cpt"><b>${rdvs.length}</b><span>rendez-vous</span></a>
-      <a href="#b-faire" class="cpt fort"><b>${lignes.length}</b><span>à faire</span></a>
-      <a href="#b-dossiers" class="cpt"><b>${projets.length}</b><span>dossiers en cours</span></a></div>`;
-    return compteurs
-      + bloc('Rendez-vous', null, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, 'b-rdv')
-      + bloc('À faire aujourd’hui', null, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire')
-      + bloc('Dossiers en cours', null, projets.length ? `<ul class="liste">${projets.slice(0, 6).map(projet).join('')}</ul>` : '<p class="vide-l">Aucun dossier en cours.</p>', 'projets', 'b-dossiers')
-      + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente)) : '');
+    // Les 3 blocs mis en avant, chacun avec son compteur en grand (Franck, 27/11)
+    return bloc('Rendez-vous', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, 'b-rdv', 'c-rdv')
+      + bloc('À faire', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire', 'c-faire')
+      + bloc('Dossiers en cours', projets.length, projets.length ? `<ul class="liste">${projets.slice(0, 6).map(projet).join('')}</ul>` : '<p class="vide-l">Aucun dossier en cours.</p>', 'projets', 'b-dossiers', 'c-dossiers')
+      + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
   },
   taches(d) {
     return d.groupes.filter((g) => g.cartes.length).map((g, i) => groupe(g.titre, g.cartes.length, `<ul class="liste">${g.cartes.map((c) => ligne(c, { date: g.cle === 'semaine' || g.cle === 'plus_tard' })).join('')}</ul>`, i === 0)).join('')
@@ -251,12 +254,14 @@ function brancher() {
       if (liste.dataset.vientDeGlisser) return;
       const li = e.target.closest('.ligne');
       if (!li) return;
-      if (e.target.closest('.rond')) return faite(li);
+      if (e.target.closest('.rond')) {
+        if (li.dataset.genre === 'tache') return faite(li);
+        if (li.dataset.genre === 'echeance') { li.classList.add('cochee'); return action({ action: 'relance_reponse', id: li.dataset.id }, 'Réglé').then(() => charger()); }
+      }
       actionsDe(li);
     };
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
-  document.querySelectorAll('.cpt').forEach((a) => { a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
