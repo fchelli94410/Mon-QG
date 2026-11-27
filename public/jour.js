@@ -10,7 +10,7 @@ const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 's
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); const t = `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`; return t[0].toUpperCase() + t.slice(1); };
 const dateCourte = (j) => (j ? `${j.slice(8, 10)}/${j.slice(5, 7)}` : '');
-const heure = (iso) => (iso && iso.length > 10 ? iso.slice(11, 16).replace(':', ' h ') : 'Journée');
+const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const TITRES = { jour: 'Aujourd’hui', semaine: 'Cette semaine', attente: 'En attente', echeances: 'Échéances', unjour: 'Un jour' };
 
 async function api(params = '', corps) {
@@ -58,36 +58,42 @@ async function charger(vue = etat.vue) {
   brancher();
 }
 
+const section = (titre, n, html) => `<section class="bloc"><h2>${esc(titre)}${n ? `<span class="nb">${n}</span>` : ''}</h2>${html}</section>`;
+const carteRdv = (e) => `<div class="rdv"><span class="h">${e.journee ? 'Journée' : esc(heure(e.debut))}</span><span class="rt">${esc(e.titre)}</span></div>`;
 const blocQuestions = (d) => (d.questions || []).map((q) => `
   <div class="question" data-q="${esc(q.id)}"><p>${esc(q.texte)}</p>
   <div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')
   + (d.questions_en_attente ? `<p class="plus-questions">${d.questions_en_attente} autre${d.questions_en_attente > 1 ? 's' : ''} question${d.questions_en_attente > 1 ? 's' : ''} ensuite</p>` : '');
 
-const marque = (l) => (l.genre === 'relance' ? '<span class="marque" aria-label="Relance">↻</span>' : l.genre === 'echeance' ? '<span class="marque" aria-label="Échéance">!</span>' : '<button class="rond" aria-label="Fait"></button>');
+const marque = (l) => (l.genre === 'relance' ? '<span class="marque" aria-hidden="true">↻</span>' : l.genre === 'echeance' ? '<span class="marque ech" aria-hidden="true">!</span>' : '<button class="rond" aria-label="Fait"></button>');
+const ETIQUETTE = { relance: 'Relance', echeance: 'Échéance' };
 
 const ligne = (l) => {
   const sous = [l.retard > 0 ? `<span class="retard">en retard (${l.retard} j)</span>` : '', l.nb > 1 ? `${l.nb} éléments` : '', esc(l.detail || '')].filter(Boolean).join(' · ');
-  return `<li class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}">${marque(l)}<span class="corps"><span class="t">${esc(l.titre)}</span>${sous ? `<span class="d">${sous}</span>` : ''}</span></li>`;
+  const tag = ETIQUETTE[l.genre] ? `<span class="tag ${l.genre}">${ETIQUETTE[l.genre]}</span>` : '';
+  return `<li class="ligne ${l.genre}" data-id="${esc(l.id)}" data-genre="${l.genre}">${marque(l)}<span class="corps">${tag}<span class="t">${esc(l.titre)}</span>${sous ? `<span class="d">${sous}</span>` : ''}</span></li>`;
 };
 
 const VUES = {
   jour(d) {
-    const rdv = (d.rendez_vous || []).map((e) => `<div class="rdv"><span class="h">${heure(e.debut)}</span><span>${esc(e.titre)}</span></div>`).join('');
-    const agenda = d.agenda === 'absent' ? '<p class="agenda-info">Agenda Outlook pas branché sur cette version de test.</p>' : d.agenda === 'erreur' ? '<p class="agenda-info">Agenda Outlook injoignable pour l’instant.</p>' : '';
+    const rdv = (d.rendez_vous || []).map(carteRdv).join('');
+    const agenda = d.agenda === 'absent' ? '<p class="info">Agenda Outlook pas branché sur cette version de test.</p>' : d.agenda === 'erreur' ? '<p class="info">Agenda Outlook injoignable pour l’instant.</p>' : '';
     const lignes = d.lignes || [];
-    return blocQuestions(d)
-      + (rdv || agenda ? `<h2>Rendez-vous</h2>${rdv}${agenda}` : '')
-      + (lignes.length ? `<h2>À faire</h2><ul class="liste" id="liste">${lignes.map(ligne).join('')}</ul>`
-        : `<div class="vide"><strong>Journée terminée</strong>Rien d’autre aujourd’hui.</div>`);
+    const nq = (d.questions || []).length;
+    // Ordre voulu par Franck (27/11) : rendez-vous, puis à faire, puis les questions
+    return section('Rendez-vous', (d.rendez_vous || []).length, rdv ? `<div class="rdvs">${rdv}</div>` : (agenda || '<p class="info">Aucun rendez-vous.</p>'))
+      + section('À faire', lignes.length, lignes.length ? `<ul class="liste" id="liste">${lignes.map(ligne).join('')}</ul>`
+        : `<div class="vide"><strong>Journée terminée</strong>Rien d’autre aujourd’hui.</div>`)
+      + (nq ? section('À confirmer', nq + (d.questions_en_attente || 0), blocQuestions(d)) : '');
   },
   semaine(d) {
-    return blocQuestions(d) + d.jours.map((j, i) => {
+    return d.jours.map((j, i) => {
       const items = [
-        ...j.rendez_vous.map((e) => `<div class="rdv"><span class="h">${heure(e.debut)}</span><span>${esc(e.titre)}</span></div>`),
+        ...(j.rendez_vous.length ? [`<div class="rdvs">${j.rendez_vous.map(carteRdv).join('')}</div>`] : []),
         ...(j.taches.length + j.relances.length ? [`<ul class="liste">${[...j.taches.map((t) => ligne({ genre: 'tache', id: t.id, titre: t.titre, detail: t.detail })), ...j.relances.map((r) => ligne({ genre: r.genre === 'echeance' ? 'echeance' : 'relance', id: r.id, titre: r.genre === 'echeance' ? r.objet : `Relancer ${r.contact || ''} : ${r.objet}`, detail: '' }))].join('')}</ul>`] : [])
       ].join('');
-      return `<section class="jour-sem"><h2>${i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : dateLongue(j.jour)}</h2>${items || '<p class="rien">Rien de prévu</p>'}</section>`;
-    }).join('');
+      return `<section class="jour-sem"><h3>${i === 0 ? 'Aujourd’hui' : i === 1 ? 'Demain' : dateLongue(j.jour)}</h3>${items || '<p class="rien">Rien de prévu</p>'}</section>`;
+    }).join('') + ((d.questions || []).length ? section('À confirmer', d.questions.length, blocQuestions(d)) : '');
   },
   attente(d) {
     if (!d.relances.length) return '<div class="vide"><strong>Tu n’attends personne</strong></div>';

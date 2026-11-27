@@ -117,7 +117,8 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
 - **Cette semaine** : 7 jours, chacun avec ses rendez-vous et ses tâches.
 - **Bouton Parler**, toujours visible, grand, en bas au centre.
 - **Menu discret** (☰) : Dossiers, Échéances, En attente, Un jour.
-- **Style** : beaucoup de blanc, une seule couleur d'accent, gros texte, pas plus de 2 tailles de police, pas d'icônes décoratives. Inspiration : Kolecto, Things 3.
+- **Style** : beaucoup de blanc, une seule couleur d'accent, du relief (cartes), des titres de blocs forts avec leur nombre, et des titres de cartes plus marqués que les détails. Pas d'icônes décoratives. Inspiration : Kolecto, Things 3. *(Revu par Franck le 27/11.)*
+  - **Ordre de l'accueil** *(Franck, 27/11)* : Rendez-vous, puis À faire, puis À confirmer (questions Oui/Non).
 
 ### 2.2 PC (en plus)
 - **Mois** : un calendrier, avec un point par jour (une couleur pour les échéances, une autre pour les relances). Un appui sur un jour montre le détail.
