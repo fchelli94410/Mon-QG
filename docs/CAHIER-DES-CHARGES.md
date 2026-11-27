@@ -230,3 +230,4 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
 
 - `tests/rdvfait.test.js` « ma_journee donne l'id du rendez-vous Outlook » échoue entre minuit et 1 h (heure de Paris) : le test mélange jour UTC et jour de Paris. Déjà vrai avant la refonte.
 - 27/11 : la clé Supabase du serveur (`SUPABASE_SERVICE_KEY`) est aussi donnée à la version de test (preview) de Vercel, pour tester la refonte sans toucher à l'appli en service.
+- 27/11 (accord de Franck : « branche l'agenda Outlook maintenant ») : les 3 clés Microsoft sont aussi données à la version de test. La version de test ne réécrit jamais la ligne d'état du tri (`api/_tri.js`).
