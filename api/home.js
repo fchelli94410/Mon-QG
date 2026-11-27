@@ -537,6 +537,19 @@ export default async function handler(req, res) {
     }
   }
   // 17/11 : mémoire totale (mails, Notion, OneDrive -> base cherchable), appelée toutes les 10 min par GitHub Actions
+  // 27/11 refonte : écran « Ma journée » branché sur le cœur (lecture et écriture par le point d'écriture unique)
+  if (op === 'coeur') {
+    if (!guard(req, res)) return;
+    try {
+      const { lireVue, agir } = await import('./_coeur/api.js');
+      if (req.method === 'POST') {
+        const corps = req.body && typeof req.body === 'object' ? req.body : JSON.parse(await new Promise((ok) => { let t = ''; req.on('data', (c) => { t += c; }); req.on('end', () => ok(t || '{}')); }));
+        return send(res, 200, await agir(corps));
+      }
+      const q = new URL(req.url, 'http://x').searchParams;
+      return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois') }));
+    } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+  }
   // 26/11 refonte : transfert unique Notion → cœur (Supabase). « essai=1 » montre seulement ce qui serait fait.
   if (op === 'coeur-transfert') {
     if (!guard(req, res)) return;

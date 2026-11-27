@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma journée</title>
+<meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mon QG">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/jour.css?v=1">
+</head>
+<body>
+<header class="haut">
+  <div>
+    <p class="sur" id="jour-sem"></p>
+    <h1 id="titre">Aujourd’hui</h1>
+  </div>
+  <button class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+</header>
+<nav class="menu" id="menu" hidden>
+  <button data-vue="jour">Aujourd’hui</button>
+  <button data-vue="semaine">Cette semaine</button>
+  <button data-vue="attente">En attente</button>
+  <button data-vue="echeances">Échéances</button>
+  <button data-vue="unjour">Un jour</button>
+  <a href="/">Ancien écran</a>
+</nav>
+<main id="contenu" aria-live="polite"></main>
+<footer class="bas">
+  <p class="compte" id="compte"></p>
+  <button class="parler" id="parler" aria-label="Ajouter : parler ou écrire">
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+  </button>
+</footer>
+<div class="feuille-fond" id="fond" hidden></div>
+<section class="feuille" id="feuille" hidden role="dialog" aria-modal="true"></section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/jour.js?v=1"></script>
+</body>
+</html>

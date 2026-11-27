@@ -24,9 +24,16 @@ export function maJournee({ taches = [], relances = [], evenements = [] }, aujou
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
     lignes.push({ genre: 'tache', id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
   }
+  const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
-    if (r.statut !== 'ouverte' || !r.prochaine || r.prochaine > aujourdhui) continue;
-    lignes.push({ genre: r.genre === 'echeance' ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail: r.objet || '', retard: ecartJours(r.prochaine, aujourdhui), mail: r.mail_lien || null });
+    if (r.statut !== 'ouverte' || !r.prochaine) continue;
+    const echeance = r.genre === 'echeance';
+    // E3 : une échéance entre dans la journée la veille de sa date butoir
+    if (r.prochaine > (echeance ? demain : aujourdhui)) continue;
+    const detail = echeance
+      ? (r.prochaine === demain ? 'demain dernier délai' : r.prochaine === aujourdhui ? 'dernier délai aujourd’hui' : `date butoir dépassée (${r.prochaine.slice(8, 10)}/${r.prochaine.slice(5, 7)})`)
+      : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
+    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null });
   }
   // ordre choisi à la main d'abord (T11), sinon : en retard d'abord, puis par titre ; une carte sans ordre manuel
   // se place après celles que Franck a rangées

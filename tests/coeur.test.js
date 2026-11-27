@@ -340,3 +340,11 @@ test('Même personne : même adresse, ou noms en commun malgré les précisions 
   assert.ok(!memeContact('Vanessa Soubrier (Fideliance)', 'Marie Soubise (Fideliance)'));
   assert.ok(!memeContact('GitHub', 'GPE'));
 });
+
+test('Échéance : elle entre dans ma journée la veille, marquée « demain dernier délai » (E3)', () => {
+  const r = [{ id: 'e', statut: 'ouverte', genre: 'echeance', objet: 'Payer la TH Arles', prochaine: '2026-12-15' }];
+  assert.equal(maJournee({ relances: r }, '2026-12-13').reste, 0);
+  const j = maJournee({ relances: r }, '2026-12-14');
+  assert.equal(j.reste, 1);
+  assert.equal(j.lignes[0].detail, 'demain dernier délai');
+});
