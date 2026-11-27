@@ -17,6 +17,7 @@ import { tacheDuMail, cocherTachesRepondues, liensVersTexte } from './_mailtache
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 import { peutRanger } from './_coeur/regles.js';
+import { coeurActif, questionRdv, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion } from './_coeur/robots.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
@@ -582,7 +583,7 @@ async function suivreEnvois(at, etat, inbox, debut) {
   // 1. réponses reçues (décision du 05/11) : tout mail reçu après l'envoi, dans N'IMPORTE QUEL dossier, qui vient
   // de la même conversation, de la même adresse, du même domaine (hors Gmail & co) ou dont l'expéditeur porte le nom du contact
   // (ex. « Youtrust pour Cabinet POULET Immobilier ») -> « Répondu » + carte « Réponse reçue ». Règles fixes, pas d'IA, gratuit.
-  const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId&$orderby=sentDateTime desc&$top=30')).value || [];
+  const env = (await gget(at, '/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$orderby=sentDateTime desc&$top=30')).value || [];
   const plusVieux = ouvertes.map((r) => (String(r.notes || '').match(ENVOI) || [])[1] || r.envoye_le).filter(Boolean).sort()[0];
   const limite = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString();
   const depuisTous = !plusVieux || plusVieux < limite ? limite : (isDay(plusVieux) ? plusVieux + 'T00:00:00Z' : plusVieux);
@@ -605,8 +606,19 @@ async function suivreEnvois(at, etat, inbox, debut) {
     etat.gardeFou = (etat.gardeFou || 0) + 1;
   }
   for (const [r, rep] of trouvees) {
-    // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
-    await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
+    // 27/11 refonte (R4/R5) : fermeture seule SEULEMENT si la réponse est certaine (même fil ET d'une personne à qui Franck
+    // a écrit). Même adresse ou même société dans un autre fil : une question Oui/Non, jamais de fermeture seule.
+    // Le cœur ne répond pas : on ne ferme rien (on réessaie au passage suivant).
+    if (!coeurActif()) continue;
+    const c = (String(r.notes || '').match(CID) || [])[1];
+    const adresses = c ? await adressesDe(at, env, c) : [];
+    const v = certitudeReponse(r, rep, adresses, c);
+    if (v === 'certain') {
+      // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
+      await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
+      const { relanceModifiee } = await import('./_coeur/pont.js');
+      await relanceModifiee(r.id, 'repondu');
+    } else await questionReponse(r, rep).catch((e) => console.warn('question réponse', e.message));
   }
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des sujets', e.message));
@@ -644,6 +656,20 @@ async function suivreEnvois(at, etat, inbox, debut) {
     if (!m || !x.attente || deja.has(m.conversationId)) continue;
     const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
     const qui = [x.contact, dest.name, (dest.address || '').split('@')[1]].filter(Boolean).join(' ');
+    // 27/11 refonte (M2) : l'attente passe par le cœur. Même attente = rien ; même personne déjà attendue = une question
+    // Oui/Non ; nouvelle = créée dans le cœur, puis recopiée dans Notion (ancienne appli). Cœur muet = rien (réessai).
+    if (coeurActif()) {
+      deja.add(m.conversationId);
+      const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); return null; });
+      if (!res || res.action !== 'cree') continue;
+      await creerRelance({
+        dossier: res.relance.objet, contact: res.relance.contact, canal: 'Mail',
+        projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
+        envoye_le: res.relance.envoye_le, prochaine_relance: res.relance.prochaine,
+        notes: 'Ajouté par Mon QG (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
+      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => console.warn('attente auto', e.message));
+      continue;
+    }
     if (ouvertes.some((r) => memePersonne(r.contact, qui))) { deja.add(m.conversationId); continue; }
     await creerRelance({
       dossier: x.quoi || m.subject, contact: x.contact || dest.name || dest.address, canal: 'Mail',
@@ -743,7 +769,14 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     if (jc && jc.rt) L.etat.rt = jc.rt;
     const atCal = jc && jc.at;
     const poser = async (m, r) => {
-      if (!atCal || !r || dansAgenda.has(m.id)) return;
+      if (!r || dansAgenda.has(m.id)) return;
+      // 27/11 refonte (A4) : jamais de rendez-vous posé sans prévenir Franck : une question Oui/Non en haut de l'accueil
+      // (Oui = posé dans l'agenda, déplacé ou marqué annulé). Le mail ne devient pas en plus une tâche.
+      if (coeurActif()) {
+        await questionRdv(m, r).then(() => dansAgenda.add(m.id)).catch((e) => console.warn('question rdv', e.message));
+        return;
+      }
+      if (!atCal) return;
       try { const p = await poserRdv(atCal, r, m); if (p && p.fait) { dansAgenda.add(m.id); if (p.fait !== 'deja' && p.fait !== 'rien') poses.push(p); } }
       catch (e) { console.warn('rdv du mail', e.message); }
     };

@@ -184,12 +184,24 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: '' };
     }
     case 'repondre': {
+      // A4 : un rendez-vous trouvé dans un mail n'est posé dans l'agenda qu'après le Oui de Franck
+      const q = await c.base.un('qg_questions', 'id', a.id);
+      let message = 'Noté';
+      if (q && q.statut === 'ouverte' && q.action && q.action.type === 'creer_rdv' && a.choix === 'Oui') {
+        const { jetonServeur } = await import('../_tri.js');
+        const { poserRdv } = await import('../_rdvmail.js');
+        const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+        if (!at) return { ok: false, message: 'Agenda Outlook injoignable, réessaie plus tard' };
+        const p = await poserRdv(at, q.action.rdv, q.action.mail);
+        if (p.erreur) return { ok: false, message: `Outlook a refusé (${p.erreur})` };
+        message = p.fait === 'deja' ? 'Déjà dans l’agenda' : p.fait === 'annule' ? 'Marqué annulé dans l’agenda' : p.fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
+      }
       const r = await c.repondre(a.id, a.choix);
       // une relance née de la réponse est recopiée dans Notion (l'ancienne appli la voit aussi)
       const res = r && r.resultat;
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
       if (res && res.relance && res.action === 'fermee') await copierRelance(res.relance, 'reponse');
-      return { ok: true, message: 'Noté' };
+      return { ok: true, message };
     }
     // lignes « relance » de la journée
     case 'relance_reponse': await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse'); return { ok: true, message: 'Relance fermée' };

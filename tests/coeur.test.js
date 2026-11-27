@@ -529,3 +529,37 @@ test('Brouillon de Claude lié à sa tâche : son envoi coche la tâche et pose 
   try { assert.deepEqual(await verifierBrouillons(c, 'jeton'), { envoyes: 1, supprimes: 0 }); } finally { globalThis.fetch = avant; }
   assert.equal(c.base.tables.qg_taches.find((x) => x.id === t2.tache.id).statut, 'faite');
 });
+
+test('Robots du tri : une réponse ne ferme une relance que si elle est certaine ; sinon question', async () => {
+  const { certitudeReponse } = await import('../api/_coeur/robots.js');
+  const rep = (de, conv) => ({ from: { emailAddress: { address: de } }, conversationId: conv, receivedDateTime: '2026-11-27T10:00:00Z' });
+  const adresses = ['dba@pouletimmobilier.fr'];
+  assert.equal(certitudeReponse({}, rep('dba@pouletimmobilier.fr', 'CONV1'), adresses, 'CONV1'), 'certain');
+  assert.equal(certitudeReponse({}, rep('sa@pouletimmobilier.fr', 'CONV1'), adresses, 'CONV1'), 'probable', 'un collègue dans le même fil : question');
+  assert.equal(certitudeReponse({}, rep('dba@pouletimmobilier.fr', 'AUTRE'), adresses, 'CONV1'), 'probable', 'même personne, autre fil : question');
+  assert.equal(certitudeReponse({}, rep('news@pouletimmobilier.fr', 'AUTRE'), adresses, 'CONV1'), 'probable', 'même société : question, jamais fermeture');
+  assert.equal(certitudeReponse({}, rep('promo@decathlon.fr', 'AUTRE'), adresses, 'CONV1'), 'non');
+  assert.equal(certitudeReponse({}, rep('jean@gmail.com', 'AUTRE'), ['paul@gmail.com'], 'CONV1'), 'non', 'Gmail : jamais par le domaine');
+});
+
+test('Robots du tri : rendez-vous d’un mail = question (jamais posé seul) ; attente d’un mail envoyé sans doublon', async () => {
+  const robots = await import('../api/_coeur/robots.js');
+  const base = baseMemoire();
+  robots.brancherBase(base);
+  try {
+    const m = { id: 'M1', internetMessageId: '<m1@doctolib.fr>', subject: 'Votre RDV', from: { emailAddress: { name: 'Doctolib' } } };
+    const r = { titre: 'Dentiste Dr Fontanella', jour: '2026-12-03', heure: '11:00', etat: 'nouveau' };
+    await robots.questionRdv(m, r);
+    await robots.questionRdv(m, r);
+    assert.equal(base.tables.qg_questions.length, 1, 'jamais deux fois la même question');
+    assert.equal(base.tables.qg_questions[0].action.type, 'creer_rdv');
+    assert.match(base.tables.qg_questions[0].contexte.sous, /^Ajouter à l'agenda le 03\/12 à 11 h/);
+    const env = { sentDateTime: '2026-11-27T09:00:00Z', subject: 'Documents', internetMessageId: '<e1@altedis.com>', conversationId: 'C1', toRecipients: [{ emailAddress: { name: 'GPE', address: 'gpe@massy.fr' } }] };
+    const a1 = await robots.attenteDepuisEnvoi(env, { quoi: 'Accusé de réception', contact: 'GPE' });
+    const a2 = await robots.attenteDepuisEnvoi(env, { quoi: 'Accusé de réception', contact: 'GPE' });
+    assert.equal(a1.action, 'cree');
+    assert.notEqual(a2.action, 'cree', 'le même mail envoyé ne crée jamais deux relances');
+    assert.equal(base.tables.qg_relances.length, 1);
+    assert.equal(base.tables.qg_relances[0].mail_internet_id, '<e1@altedis.com>');
+  } finally { robots.brancherBase(null); }
+});

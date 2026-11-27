@@ -1,0 +1,82 @@
+// Cœur de Mon QG — les robots du tri des mails (api/_tri.js) passent par le cœur (cahier des charges M2, R4, R5, A4).
+//   - Un rendez-vous trouvé dans un mail n'est plus posé seul dans l'agenda : il devient une question Oui/Non.
+//   - Une réponse ne ferme une relance que si elle est CERTAINE (même fil ET vient d'une personne à qui Franck a écrit) ;
+//     sinon (même adresse ou même société, autre fil) : question Oui/Non, jamais de fermeture seule.
+//   - Une attente détectée dans un mail envoyé passe par le cœur : jamais en double ; même personne déjà attendue = question.
+// Si le cœur ne répond pas, le robot ne fait RIEN de risqué : il réessaie au passage suivant.
+
+import { coeur } from './index.js';
+import { baseActive } from './base.js';
+import { reponseFerme } from './regles.js';
+
+let baseImposee = null; // tests : base en mémoire
+export const brancherBase = (b) => { baseImposee = b; };
+export const coeurActif = () => (baseImposee || baseActive()) && !process.env.COEUR_SANS_PONT;
+const c = () => coeur({ qui: 'tri', ...(baseImposee ? { base: baseImposee } : {}) });
+const jj = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const hh = (h) => (h ? ` à ${h.replace(':', ' h ').replace(' h 00', ' h')}` : '');
+const court = (s, n = 48) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+
+// A4 : « Ajouter RDV dentiste jeudi 15 h ? Oui/Non »
+export async function questionRdv(m, r) {
+  const quand = `le ${jj(r.jour)}${hh(r.heure)}`;
+  const sous = r.etat === 'annule' ? `Annulé ${quand} : le marquer annulé dans l'agenda ?`
+    : r.etat === 'deplace' ? `Déplacé ${quand} : mettre à jour l'agenda ?`
+    : `Ajouter à l'agenda ${quand} ?`;
+  const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '';
+  return c().poserQuestion({
+    cle: `rdv:${m.internetMessageId || m.id}:${r.etat || 'nouveau'}:${r.jour}:${r.heure || ''}`,
+    texte: `${r.titre} : ${sous}`,
+    action: { type: 'creer_rdv', rdv: r, mail: { subject: m.subject || '', from: m.from || null } },
+    contexte: { titre: court(r.titre), sous: `${sous}${de ? ` (mail de ${court(de, 30)})` : ''}` }
+  });
+}
+
+// R4/R5 : la réponse rep (mail reçu) ferme-t-elle la relance Notion r ? adresses = destinataires du mail d'origine.
+const GENERIQUES = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|wanadoo|free|sfr|laposte|bbox|neuf|gmx|proton|protonmail)\./i;
+const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';
+export function certitudeReponse(r, rep, adresses, cid) {
+  const de = String(((rep.from || {}).emailAddress || {}).address || '').toLowerCase();
+  const v = reponseFerme(
+    { statut: 'ouverte', destinataires: adresses, conversation_id: cid || null, mail_internet_id: null },
+    { de, conversation_id: rep.conversationId, recu: rep.receivedDateTime }
+  );
+  if (v !== 'non') return v;
+  // même fil mais une autre personne (un collègue répond), ou même société dans un autre fil : probable, jamais certain
+  if (cid && rep.conversationId === cid) return 'probable';
+  const d = domaine(de);
+  if (d && !GENERIQUES.test(d) && (adresses || []).some((a) => domaine(a) === d)) return 'probable';
+  return 'non';
+}
+
+// R5 : réponse probable → une question Oui/Non (Oui = la relance est fermée), posée une seule fois par mail.
+export async function questionReponse(r, rep) {
+  const k = c();
+  const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
+  if (!rc || rc.statut !== 'ouverte') return null;
+  const de = ((rep.from || {}).emailAddress || {}).name || ((rep.from || {}).emailAddress || {}).address || 'Ton contact';
+  return k.poserQuestion({
+    cle: `reponse:${rc.id}:${rep.id}`,
+    texte: `${de} a écrit « ${court(rep.subject)} » : c'est la réponse pour « ${court(rc.objet)} » ?`,
+    action: { type: 'fermer_relance', relance: rc.id, mail: rep.id },
+    contexte: { titre: court(`Mail de ${de}`), sous: `Est-ce la réponse pour « ${court(rc.objet, 40)} » ?` }
+  });
+}
+
+// M2 : attente détectée dans un mail envoyé m (x = avis de l'IA : quoi, contact). Renvoie l'action du cœur.
+export async function attenteDepuisEnvoi(m, x) {
+  const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
+  return c().creerRelance({
+    objet: x.quoi || m.subject,
+    contact: x.contact ? `${x.contact}${dest.address ? ` <${dest.address}>` : ''}` : (dest.name || dest.address),
+    destinataires: (m.toRecipients || []).map((t) => String(((t || {}).emailAddress || {}).address || '').toLowerCase()).filter(Boolean),
+    envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime)),
+    envoye_a_instant: m.sentDateTime,
+    mail_internet_id: m.internetMessageId || null,
+    conversation_id: m.conversationId || null,
+    mail_lien: m.webLink || null,
+    source: 'tri'
+  });
+}
+
+export const lierNotion = (relanceId, notionId) => c().base.modifier('qg_relances', relanceId, { notion_id: notionId });
