@@ -37,14 +37,24 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { question: ligne, nouvelle: cree };
   }
 
-  async function repondre(idQuestion, choix) {
+  async function repondre(idQuestion, choix, { avant = null } = {}) {
     const q = await base.un('qg_questions', 'id', idQuestion);
     if (!q) throw new Error('question introuvable');
     if (q.statut !== 'ouverte') return { deja: true, question: q };
-    const resultat = await executer(q.action, choix);
-    const apres = await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: choix, repondu_le: aujourdhui() }, q.version);
-    await trace('qg_questions', q.id, 'repondue', null, { choix });
-    return { question: apres, resultat };
+    // 27/11 (audit) : on prend la question AVANT d'agir (verrou de version) : deux appuis rapides n'agissent qu'une fois
+    let prise;
+    try { prise = await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: choix, repondu_le: aujourdhui() }, q.version); }
+    catch (e) { if (e.concurrence) return { deja: true, question: q }; throw e; }
+    try {
+      const avantRes = avant ? await avant(q, choix) : null;
+      const resultat = await executer(q.action, choix);
+      await trace('qg_questions', q.id, 'repondue', null, { choix });
+      return { question: prise, resultat, avant: avantRes };
+    } catch (e) {
+      // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau
+      await base.modifier('qg_questions', q.id, { statut: 'ouverte', reponse: null, repondu_le: null }, prise.version).catch(() => {});
+      throw e;
+    }
   }
 
   // Ce que fait une réponse. Une seule liste d'actions possibles, connue à l'avance.
@@ -110,6 +120,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
           action: { type: 'meme_tache', existant: v.element.id, donnees: { ...d, date } }
         });
+        // 27/11 (audit) : déjà répondue un autre jour : la réponse gardée s'applique (jamais une question invisible)
+        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerTache(v.element.id, { ...d, date }) : creerTache({ ...d, date, forcer: true });
         return { action: 'question', question, proche: v.element };
       }
     }
@@ -159,7 +171,10 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         const apres = await base.modifier('qg_taches', id, patch(t), t.version);
         await trace('qg_taches', id, action, { statut: t.statut, date: t.date }, { statut: apres.statut, date: apres.date });
         return { action, tache: apres };
-      } catch (e) { if (!e.concurrence) throw e; }
+      } catch (e) {
+        if (e.conflit) throw new Error('Une tâche identique est déjà ouverte : rien changé');
+        if (!e.concurrence) throw e;
+      }
     }
     throw new Error('tâche modifiée trop souvent en même temps');
   }
@@ -209,6 +224,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
           action: { type: 'meme_relance', existant: proche.id, donnees: { ...d, prochaine } }
         });
+        if (question.statut === 'repondue') return question.reponse === 'Oui' ? fusionnerRelance(proche.id, { ...d, prochaine }) : creerRelance({ ...d, prochaine, forcer: true });
         return { action: 'question', question, proche };
       }
     }
@@ -278,8 +294,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
   // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
-  async function mailRecu(mail) {
-    const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente');
+  async function mailRecu(mail, { seulementSansNotion = false } = {}) {
+    const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente' && (!seulementSansNotion || !r.notion_id));
     const fermees = [];
     const questions = [];
     for (const r of ouvertes) {
@@ -406,8 +422,15 @@ export function corpsRendezVous({ detail, contact, telephone, adresse, notion, m
 
 // Minutes entre la veille à 19 h et le début du rendez-vous : le rappel Outlook arrive la veille au soir sur l'iPhone.
 export function rappelVeille(date, heure) {
-  const [h, m] = heure.split(':').map(Number);
-  return (24 - 19) * 60 + h * 60 + m;
+  const instant = (j, h) => {
+    // heure de Paris → instant UTC (décalage du jour lui-même : +1 h l'hiver, +2 h l'été)
+    const t = Date.parse(`${j}T${h}:00Z`);
+    const off = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' }).format(new Date(t)).match(/GMT([+-]\d+)/);
+    return t - Number(off ? off[1] : 1) * 3600000;
+  };
+  const [a, m, d] = date.split('-').map(Number);
+  const veille = new Date(Date.UTC(a, m - 1, d - 1)).toISOString().slice(0, 10);
+  return Math.round((instant(date, heure) - instant(veille, '19:00')) / 60000);
 }
 
 export const CATEGORIE_RDV = 'Rdv Mon QG'; // jamais « Mon QG » : cette catégorie sert aux rappels techniques, cachés partout

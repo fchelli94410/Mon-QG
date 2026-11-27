@@ -446,7 +446,8 @@ test('Synchro de transition : nouveau dans Notion → ajouté ; coché dans Noti
   assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 2);
   // dans l'ancienne appli : n1 cochée (archivée), n2 déplacée au 30/11, une nouvelle tâche, relance close
   const items2 = [{ ...items[1], date: { start: '2026-11-30' }, edited: '2099-01-01T00:00:00Z' }, { id: 'n3', type: 'Tâche', title: 'Consulter le message impots.gouv', date: { start: JOUR }, created: '2026-11-26T08:00:00Z', edited: '2026-11-26T08:00:00Z' }];
-  const b = await synchroniser(c, { items: items2, relances: [] }, JOUR);
+  const confirmer = async (genre, id) => (genre === 'tache' ? (id === 'n1' ? { ferme: true, fait: true } : { ferme: false }) : { ferme: true, raison: 'reponse' });
+  const b = await synchroniser(c, { items: items2, relances: [] }, JOUR, { confirmer });
   const parNotion = (id) => c.base.tables.qg_taches.find((t) => t.notion_id === id);
   assert.equal(parNotion('n1').statut, 'faite');
   assert.equal(parNotion('n2').date, '2026-11-30');
@@ -454,7 +455,7 @@ test('Synchro de transition : nouveau dans Notion → ajouté ; coché dans Noti
   assert.equal(c.base.tables.qg_relances[0].statut, 'fermee');
   assert.equal(b.fermees, 2);
   const avant = JSON.stringify(c.base.tables.qg_taches.map((t) => [t.id, t.statut, t.date]));
-  await synchroniser(c, { items: items2, relances: [] }, JOUR);
+  await synchroniser(c, { items: items2, relances: [] }, JOUR, { confirmer });
   assert.equal(JSON.stringify(c.base.tables.qg_taches.map((t) => [t.id, t.statut, t.date])), avant, 'relancer ne change rien');
 });
 
@@ -631,4 +632,48 @@ test('Suivi clos tout seul quand la dernière chose rattachée se ferme ; jamais
   const r2 = suivisAFermer({ items: [], relances: [{ statut: 'En attente', projet: 'amende opel' }] }, projets, genres, avant);
   assert.deepEqual(r2.fermer, []);
   assert.equal(r2.ouverts.S1, 1);
+});
+
+test('Synchro (audit 27/11) : jamais fermé sans fiche fermée confirmée ; jamais ce qui vient d’être créé ; doublon fusionné jamais recréé', async () => {
+  const { synchroniser } = await import('../api/_coeur/transfert.js');
+  const c = neuf();
+  // tâche à heure passée : absente de la liste planifiée mais toujours ouverte dans Notion → reste ouverte
+  const items = [
+    { id: 'h1', type: 'Tâche', title: 'Appeler la banque', date: { start: '2026-11-26T14:00:00+01:00' }, created: '2026-11-25T10:00:00Z' },
+    { id: 'a', type: 'Tâche', title: 'Appeler Fabien volet', date: { start: JOUR }, created: '2026-11-20T10:00:00Z' },
+    { id: 'b', type: 'Tâche', title: 'Appeler Fabien pour le volet', date: { start: JOUR }, created: '2026-11-21T10:00:00Z' }
+  ];
+  const t = await c.creerTache({ titre: 'Appeler la banque', date: '2026-11-26', notion_id: 'h1' });
+  let lectures = 0;
+  const confirmer = async () => { lectures++; return { ferme: false }; };
+  await synchroniser(c, { items, relances: [], lu_a: '2099-01-01T00:00:00Z' }, JOUR, { confirmer });
+  assert.equal(c.base.tables.qg_taches.find((x) => x.id === t.tache.id).statut, 'ouverte');
+  // créée après le début de la lecture de Notion : jamais touchée, même absente de Notion
+  const c3 = neuf();
+  const neuve3 = await c3.creerTache({ titre: 'Tâche toute neuve', date: JOUR, notion_id: 'pas-encore-lue' });
+  await synchroniser(c3, { items: [], relances: [], lu_a: new Date(Date.now() - 60000).toISOString() }, JOUR, { confirmer: async () => ({ ferme: true, fait: true }) });
+  assert.equal(c3.base.tables.qg_taches.find((x) => x.id === neuve3.tache.id).statut, 'ouverte', 'créée après la lecture : jamais fermée');
+  // doublon b fusionné dans a : une fois a cochée, b n'est jamais recréée
+  const c4 = neuf();
+  await synchroniser(c4, { items: items.slice(1), relances: [] }, JOUR, { confirmer });
+  assert.equal(c4.base.tables.qg_taches.filter((x) => x.statut === 'ouverte').length, 1);
+  await c4.terminerTache(c4.base.tables.qg_taches[0].id);
+  await synchroniser(c4, { items: items.slice(1), relances: [] }, JOUR, { confirmer });
+  assert.equal(c4.base.tables.qg_taches.filter((x) => x.statut === 'ouverte').length, 0, 'le doublon ne revient pas');
+  // effacée dans Notion (rangée sans « Fait le ») = effacée dans le cœur, jamais comptée faite
+  const c5 = neuf();
+  await c5.creerTache({ titre: 'Lire la note Couleur Café', date: JOUR, notion_id: 'z' });
+  await synchroniser(c5, { items: [], relances: [], lu_a: '2099-01-01T00:00:00Z' }, JOUR, { confirmer: async () => ({ ferme: true, fait: false }) });
+  assert.equal(c5.base.tables.qg_taches[0].statut, 'supprimee');
+  assert.equal(lectures, 0, 'une fiche encore ouverte dans Notion n’est même pas relue');
+});
+
+test('Rappel la veille à 19 h, juste aussi au changement d’heure ; année : retard puis aujourd’hui en tête', async () => {
+  const { rappelVeille } = await import('../api/_coeur/index.js');
+  assert.equal(rappelVeille('2026-12-03', '11:00'), 16 * 60);
+  assert.equal(rappelVeille('2027-03-28', '11:00'), 15 * 60, 'nuit du passage à l’heure d’été : une heure de moins');
+  assert.equal(rappelVeille('2026-10-25', '11:00'), 17 * 60, 'nuit du passage à l’heure d’hiver : une heure de plus');
+  const { programme } = await import('../api/_coeur/regles.js');
+  const p = programme({ taches: [{ id: 'a', statut: 'ouverte', titre: 'Aujourd’hui', date: JOUR }, { id: 'b', statut: 'ouverte', titre: 'Fin du mois', date: '2026-11-30' }, { id: 'c', statut: 'ouverte', titre: 'Retard', date: '2026-11-01' }] }, JOUR, 'annee');
+  assert.deepEqual(p.groupes.map((g) => g.titre), ['En retard', 'Aujourd’hui', 'novembre 2026']);
 });

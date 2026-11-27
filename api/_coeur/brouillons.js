@@ -58,7 +58,7 @@ export async function envoiTraite(c, immId, m) {
     texte: `Réponse envoyée à ${qui}. Tu attends une réponse ?`,
     action: { type: 'creer_relance', donnees: {
       objet: lien.titre, contact: dest ? `${nomDe(dest)} <${dest.emailAddress.address}>` : null, destinataires: adresses,
-      envoye_le: String(m.sentDateTime || new Date().toISOString()).slice(0, 10), envoye_a_instant: m.sentDateTime || null,
+      envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime || Date.now())), envoye_a_instant: m.sentDateTime || null,
       mail_internet_id: m.internetMessageId || null, conversation_id: m.conversationId || null, source: 'brouillon'
     } },
     contexte: { titre: lien.titre, sous: `Réponse envoyée à ${qui}. Tu attends sa réponse ?` }

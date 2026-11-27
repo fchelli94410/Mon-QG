@@ -150,7 +150,7 @@ const VUES = {
       <div class="periodes">${[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['sansdate', 'Sans date']].map(([k, t]) => `<button data-periode="${k}"${etat.periode === k ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></section>`;
     const garde = (x) => !etat.filtre || (etat.filtre === 'actions' ? x.genre === 'tache' : etat.filtre === 'echeances' ? x.genre === 'echeance' : x.genre === 'relance');
     const titreGroupe = (g) => (/^\d{4}-\d{2}-\d{2}$/.test(g.titre) ? dateLongue(g.titre) : majuscule(g.titre));
-    const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
+    const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0a-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
     return resume + (blocs || '<p class="fini-l">Rien de prévu sur cette période.</p>');
   },
   // Dossiers en deux sortes (Franck, 27/11) : Projets (vrais projets, objectif de fin) et Suivis (un problème à régler).
@@ -342,7 +342,9 @@ function brancher() {
     q.onclick = async (e) => {
       const b = e.target.closest('[data-choix]');
       if (!b) return;
+      if (q.classList.contains('partie')) return; // un seul appui compte
       q.classList.add('partie');
+      q.querySelectorAll('button').forEach((x) => { x.disabled = true; });
       await action({ action: 'repondre', id: q.dataset.q, choix: b.dataset.choix });
       charger();
     };

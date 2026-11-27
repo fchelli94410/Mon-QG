@@ -4,6 +4,9 @@
 // rappels iPhone (_rappels.js) et sa place sur l'accueil. Jamais de suppression : un rendez-vous annulé est renommé.
 // Deux sources : 1) lecture directe des mails des sites de rendez-vous (Doctolib…), qui marche même si l'IA est en panne ;
 // 2) le champ « rdv » rendu par l'IA du tri pour tous les autres mails.
+// 27/11 refonte (A4) : plus rien n'est posé seul : le tri pose une question Oui/Non (api/_coeur/robots.js) et poserRdv
+// n'est appelé qu'après le Oui de Franck (api/_coeur/api.js, action « repondre »).
+import crypto from 'node:crypto';
 
 export const CAT_RDV = 'Rdv mail Mon QG';
 const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
@@ -87,6 +90,8 @@ const G = 'https://graph.microsoft.com/v1.0';
 const mots = (s) => sansAccent(s).toLowerCase().replace(/\b(rdv|rendez-vous|rendez|vous|avec|le|la|les|de|du|des|medical|dr|docteur)\b/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length > 2);
 const proche = (a, b) => { const A = mots(a), B = new Set(mots(b)); return A.some((w) => B.has(w)); };
 
+const transaction = (s) => { const h = crypto.createHash('sha256').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+
 // Pose le rendez-vous dans Outlook. Renvoie { fait: 'cree'|'deplace'|'annule'|'deja', titre, quand } ou { erreur }.
 export async function poserRdv(at, r, m) {
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
@@ -134,6 +139,8 @@ export async function poserRdv(at, r, m) {
     }
   }
   const x = await fetch(`${G}/me/events`, { method: 'POST', headers: h, body: JSON.stringify({
+    // 27/11 (audit) : identifiant fixe de la demande : envoyée deux fois, Outlook ne crée qu'un rendez-vous
+    transactionId: transaction(`${r.titre}|${r.jour}|${r.heure || ''}|${r.etat || ''}`),
     subject: r.titre + (r.etat === 'deplace' ? ' (déplacé)' : ''), ...creneau(debutNeuf), showAs: 'busy', categories: [CAT_RDV],
     isReminderOn: true, reminderMinutesBeforeStart: 60, body: { contentType: 'text', content: 'Ajouté par Mon QG depuis le mail. ' + source }
   }) });

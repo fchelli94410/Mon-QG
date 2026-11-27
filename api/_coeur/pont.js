@@ -23,9 +23,13 @@ export const verdictTache = (titre) => prudent(async () => {
   return { verdict: v.verdict, proche: v.element ? { id: v.element.notion_id || v.element.id, titre: v.element.titre, date: v.element.date } : null };
 });
 
-export const tacheCreee = (item, a = {}) => prudent(() => c().creerTache({
-  titre: item.title, detail: a.detail || item.detail || null, date: jour(item.date && item.date.start), notion_id: item.id, source: 'claude', forcer: true
-}));
+export const tacheCreee = (item, a = {}) => prudent(async () => {
+  const k = c();
+  const r = await k.creerTache({ titre: item.title, detail: a.detail || item.detail || null, date: jour(item.date && item.date.start), notion_id: item.id, source: 'claude', forcer: true });
+  // même clé qu'une tâche déjà ouverte : la fiche Notion est retenue comme doublon de celle-ci (jamais recréée ensuite)
+  if (r.tache && r.tache.notion_id !== item.id) await k.base.etatEcrire('alias:' + item.id, { table: 'qg_taches', id: r.tache.id });
+  return r;
+});
 
 async function tacheDuCoeur(notionId) {
   const l = await c().base.lire('qg_taches', { notion_id: notionId });

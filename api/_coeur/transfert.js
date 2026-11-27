@@ -71,51 +71,91 @@ export function planifierRelances(relances) {
 }
 
 // Exécute le transfert avec le point d'écriture unique. Renvoie un bilan lisible.
+// Une fiche Notion réunie avec une autre (doublon) est retenue comme « alias » : elle n'est jamais recréée ensuite,
+// même une fois la tâche gardée cochée (27/11, audit).
+const ALIAS = 'alias:';
+async function alias(c, notionId) { return (await c.base.etats(ALIAS + notionId))[''] || null; }
+
 export async function transferer(c, { items, relances }, aujourdhui = jourParis()) {
   const bilan = { taches: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, relances: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, rendezVous: [], ignores: 0 };
   const { taches, rendezVous, ignores } = planifierTaches(items, aujourdhui);
   bilan.rendezVous = rendezVous;
   bilan.ignores = ignores.length;
   for (const t of taches) {
-    if (await c.base.un('qg_taches', 'notion_id', t.notion_id)) { bilan.taches.deja++; continue; }
+    if (await c.base.un('qg_taches', 'notion_id', t.notion_id) || await alias(c, t.notion_id)) { bilan.taches.deja++; continue; }
     const { cree, ...donnees } = t;
     const r = await c.creerTache(donnees);
     if (r.action === 'cree') bilan.taches.creees++;
     else if (r.action === 'question') bilan.taches.questions++;
-    else bilan.taches.fusionnees++;
+    else { bilan.taches.fusionnees++; if (r.tache && r.tache.notion_id !== t.notion_id) await c.base.etatEcrire(ALIAS + t.notion_id, { table: 'qg_taches', id: r.tache.id }); }
   }
   for (const x of planifierRelances(relances)) {
-    if (await c.base.un('qg_relances', 'notion_id', x.notion_id)) { bilan.relances.deja++; continue; }
+    if (await c.base.un('qg_relances', 'notion_id', x.notion_id) || await alias(c, x.notion_id)) { bilan.relances.deja++; continue; }
     const { cree, ...donnees } = x;
     const r = await c.creerRelance(donnees);
     if (r.action === 'cree') bilan.relances.creees++;
     else if (r.action === 'question') bilan.relances.questions++;
-    else bilan.relances.fusionnees++;
+    else { bilan.relances.fusionnees++; if (r.relance && r.relance.notion_id !== x.notion_id) await c.base.etatEcrire(ALIAS + x.notion_id, { table: 'qg_relances', id: r.relance.id }); }
   }
   return bilan;
 }
 
+// Lit une fiche Notion pour CONFIRMER qu'elle est fermée avant de fermer quoi que ce soit dans le cœur.
+// Tâche : { ferme, fait } ; relance : { ferme, raison }. null = on ne sait pas (rien n'est fermé).
+export async function confirmerNotion(genre, id) {
+  try {
+    const { notion } = await import('../_lib.js');
+    const page = await notion('pages/' + id);
+    const p = page.properties || {};
+    if (genre === 'tache') {
+      if (page.in_trash || page.archived) return { ferme: true, fait: false };
+      const archive = !!(p['Archivé'] && p['Archivé'].checkbox);
+      const faitLe = !!(p['Fait le'] && p['Fait le'].date && p['Fait le'].date.start);
+      return { ferme: archive, fait: archive && faitLe };
+    }
+    const statut = (p.Statut && p.Statut.select && p.Statut.select.name) || '';
+    if (page.in_trash || page.archived) return { ferme: true, raison: 'abandon' };
+    return statut === 'Répondu' ? { ferme: true, raison: 'reponse' } : statut === 'Clos' ? { ferme: true, raison: 'abandon' } : { ferme: false };
+  } catch { return null; }
+}
+
 // Synchronisation de transition (tant que l'oral, Claude et les robots écrivent encore dans Notion) :
 //   1. ce qui est nouveau dans Notion arrive dans le cœur (transferer, sans doublon) ;
-//   2. une tâche ou une relance cochée, archivée ou close dans Notion est fermée dans le cœur ;
+//   2. une tâche ou une relance fermée dans Notion est fermée dans le cœur, SEULEMENT après avoir relu sa fiche et
+//      constaté qu'elle est bien fermée (cochée = faite ; rangée sans « Fait le » = effacée ; relance Répondu ou Clos) ;
+//      jamais pour une fiche simplement absente de la liste lue (ex. tâche à heure passée, type changé) ;
+//      jamais pour une chose créée ou modifiée dans le cœur après le début de la lecture de Notion ;
 //   3. une tâche déplacée dans Notion après sa dernière modification dans le cœur prend la date de Notion.
 // Rien n'est jamais supprimé. Relancer la synchronisation ne change rien de plus (idempotente).
-export async function synchroniser(c, donnees, aujourdhui = jourParis()) {
+export async function synchroniser(c, donnees, aujourdhui = jourParis(), { confirmer = confirmerNotion } = {}) {
   const bilan = await transferer(c, donnees, aujourdhui);
-  const ouvertsNotion = new Map(planifierTaches(donnees.items, aujourdhui).taches.map((t) => [t.notion_id, t]));
+  const luA = donnees.lu_a || '9999'; // sans heure de lecture connue : pas de garde (tests, transfert manuel)
+  const recent = (x) => String(x.maj || x.cree_le || '') >= luA;
+  const ouvertsNotion = new Set((donnees.items || []).filter((x) => !x.archived).map((x) => x.id));
+  const planifiees = new Map(planifierTaches(donnees.items, aujourdhui).taches.map((t) => [t.notion_id, t]));
   const infosNotion = new Map((donnees.items || []).map((x) => [x.id, x]));
   const relancesNotion = new Set(planifierRelances(donnees.relances).map((r) => r.notion_id));
   bilan.fermees = 0;
   bilan.deplacees = 0;
   for (const t of await c.base.lire('qg_taches', { statut: 'ouverte' })) {
-    if (!t.notion_id) continue;
-    const n = ouvertsNotion.get(t.notion_id);
-    if (!n) { await c.terminerTache(t.id); bilan.fermees++; continue; }
+    if (!t.notion_id || recent(t)) continue;
+    if (!ouvertsNotion.has(t.notion_id)) {
+      const v = await confirmer('tache', t.notion_id);
+      if (!v || !v.ferme) continue;
+      if (v.fait) await c.terminerTache(t.id); else await c.supprimerTache(t.id);
+      bilan.fermees++;
+      continue;
+    }
+    const n = planifiees.get(t.notion_id);
     const modifNotion = (infosNotion.get(t.notion_id) || {}).edited || '';
-    if ((n.date || null) !== (t.date || null) && modifNotion > String(t.maj || t.cree_le || '')) { await c.deplacerTache(t.id, n.date); bilan.deplacees++; }
+    if (n && (n.date || null) !== (t.date || null) && modifNotion > String(t.maj || t.cree_le || '')) { await c.deplacerTache(t.id, n.date); bilan.deplacees++; }
   }
   for (const r of await c.base.lire('qg_relances', { statut: 'ouverte' })) {
-    if (r.notion_id && !relancesNotion.has(r.notion_id)) { await c.fermerRelance(r.id, 'fermee_dans_notion'); bilan.fermees++; }
+    if (!r.notion_id || recent(r) || relancesNotion.has(r.notion_id)) continue;
+    const v = await confirmer('relance', r.notion_id);
+    if (!v || !v.ferme) continue;
+    await c.fermerRelance(r.id, v.raison);
+    bilan.fermees++;
   }
   return bilan;
 }

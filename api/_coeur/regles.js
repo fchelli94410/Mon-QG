@@ -246,8 +246,8 @@ export function programme(donnees, aujourdhui, periode = 'semaine') {
   const tries = [...dans].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr'));
   for (const c of tries) {
     if (sansDate) { ajouter('sansdate', 'Sans date', c); continue; }
-    if (c.date < aujourdhui) { ajouter('0-retard', 'En retard', c); continue; }
-    if (c.date === aujourdhui) { ajouter(c.date, 'Aujourd’hui', c); continue; }
+    if (c.date < aujourdhui) { ajouter('0a-retard', 'En retard', c); continue; }
+    if (c.date === aujourdhui) { ajouter('0b-aujourdhui', 'Aujourd’hui', c); continue; }
     if (periode === 'semaine') ajouter(c.date, c.date === ajouterJours(aujourdhui, 1) ? 'Demain' : c.date, c);
     else if (periode === 'mois') { const lundi = ajouterJours(c.date, -jourSemaine(c.date)); ajouter('s' + lundi, `Semaine du ${lundi.slice(8, 10)}/${lundi.slice(5, 7)}`, c); }
     else ajouter(c.date.slice(0, 7), `${MOIS_COURTS[Number(c.date.slice(5, 7)) - 1]} ${c.date.slice(0, 4)}`, c);

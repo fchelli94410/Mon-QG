@@ -230,12 +230,24 @@ Les habitudes, les idées, les objectifs et le compteur « Mails à traiter » q
 
 ## 8. Ce qui est déjà fait (26/11)
 
-- Le cœur, étape 1 : `api/_coeur/` et 27 tests, réglés sur les choix validés.
+- Le cœur (`api/_coeur/`), le nouvel écran (accueil), Claude, l'oral et les robots branchés dessus ; 374 tests.
 - Rien n'est encore branché sur l'appli.
 
 ## 9. Pour l'audit (relevé en route)
 
-- `tests/rdvfait.test.js` « ma_journee donne l'id du rendez-vous Outlook » échoue entre minuit et 1 h (heure de Paris) : le test mélange jour UTC et jour de Paris. Déjà vrai avant la refonte.
+- `tests/rdvfait.test.js` « ma_journee donne l'id du rendez-vous Outlook » échouait entre minuit et 1 h (heure de Paris) : corrigé le 27/11.
+- Audit indépendant du 27/11 (11 défauts trouvés, tous corrigés et couverts par un test) :
+  1. La synchro cochait une tâche encore ouverte absente de la liste lue (ex. tâche à heure passée) : désormais la fiche Notion est relue et doit être confirmée fermée ; rangée sans « Fait le » = effacée, jamais comptée faite.
+  2. La synchro pouvait fermer une chose créée pendant sa lecture : ce qui est créé ou modifié après le début de la lecture n'est jamais touché.
+  3. Un doublon Notion fusionné revenait une fois la tâche gardée cochée : il est retenu comme « alias », jamais recréé.
+  4. Deux appuis rapides sur Oui pouvaient poser deux rendez-vous : la question est prise avant d'agir, le rendez-vous a un identifiant fixe, les boutons se bloquent au premier appui.
+  5. Une question déjà répondue était annoncée « en haut » sans s'afficher : la réponse gardée s'applique.
+  6. La relance faite automatiquement par le tri n'était pas comptée dans le cœur : elle l'est.
+  7. « Ajouté à l'agenda » affiché à tort quand il n'y avait rien à annuler : message juste.
+  8. Une relance présente seulement dans le cœur n'était jamais fermée par la réponse : elle est cherchée aussi.
+  9. Sans le cœur, plus aucune relance ne se fermait : une réponse certaine la ferme toujours ; pas de question pour un mail sans rapport.
+  10. Dates : relance d'un brouillon datée au jour de Paris ; rappel de la veille juste au changement d'heure ; vue Année : retard puis aujourd'hui en tête.
+  11. Rouvrir une tâche alors qu'une identique est ouverte : message clair au lieu d'une erreur.
 - 27/11 : la clé Supabase du serveur (`SUPABASE_SERVICE_KEY`) est aussi donnée à la version de test (preview) de Vercel, pour tester la refonte sans toucher à l'appli en service.
 - 27/11 (accord de Franck : « branche l'agenda Outlook maintenant ») : les 3 clés Microsoft sont aussi données à la version de test. La version de test ne réécrit jamais la ligne d'état du tri (`api/_tri.js`).
 

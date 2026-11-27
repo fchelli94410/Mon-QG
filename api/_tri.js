@@ -609,16 +609,24 @@ async function suivreEnvois(at, etat, inbox, debut) {
     // 27/11 refonte (R4/R5) : fermeture seule SEULEMENT si la réponse est certaine (même fil ET d'une personne à qui Franck
     // a écrit). Même adresse ou même société dans un autre fil : une question Oui/Non, jamais de fermeture seule.
     // Le cœur ne répond pas : on ne ferme rien (on réessaie au passage suivant).
-    if (!coeurActif()) continue;
     const c = (String(r.notes || '').match(CID) || [])[1];
     const adresses = c ? await adressesDe(at, env, c) : [];
     const v = certitudeReponse(r, rep, adresses, c);
+    // cœur muet : seule une réponse certaine ferme la relance ; aucune question (elle ne pourrait pas être posée)
+    if (!coeurActif()) { if (v === 'certain') await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message)); continue; }
     if (v === 'certain') {
       // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
       await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
       const { relanceModifiee } = await import('./_coeur/pont.js');
       await relanceModifiee(r.id, 'repondu');
-    } else await questionReponse(r, rep).catch((e) => console.warn('question réponse', e.message));
+    } else if (v === 'probable') await questionReponse(r, rep).catch((e) => console.warn('question réponse', e.message));
+  }
+  // 27/11 (audit) : relances qui n'existent que dans le cœur (copie Notion ratée) : leur réponse est cherchée aussi
+  if (coeurActif()) {
+    const { coeur } = await import('./_coeur/index.js');
+    const k = coeur({ qui: 'tri' });
+    const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
+    if (seules.length) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink }, { seulementSansNotion: true }).catch(() => {});
   }
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des sujets', e.message));
@@ -636,7 +644,11 @@ async function suivreEnvois(at, etat, inbox, debut) {
     const adr = new Set(((orig && orig.toRecipients) || []).map((x) => String((x.emailAddress || {}).address || '').toLowerCase()).filter(Boolean));
     const fait = env.find((e) => jourP(e.sentDateTime) >= r.prochaine_relance && (e.conversationId === c[1] || (e.toRecipients || []).some((x) => adr.has(String((x.emailAddress || {}).address || '').toLowerCase()))));
     if (!fait) continue;
-    await withRetry(() => notion('pages/' + r.id, 'PATCH', { properties: relanceProps(r, aujP) })).then(() => { relancees++; }).catch((e) => console.warn('relance auto', e.message));
+    await withRetry(() => notion('pages/' + r.id, 'PATCH', { properties: relanceProps(r, aujP) })).then(async () => {
+      relancees++;
+      const { relanceModifiee } = await import('./_coeur/pont.js'); // 27/11 (audit) : le cœur compte aussi cette relance
+      await relanceModifiee(r.id, 'relance');
+    }).catch((e) => console.warn('relance auto', e.message));
   }
   // 2. nouveaux mails envoyés (au plus 20 par passage ; la 1re fois, seulement les dernières 24 h)
   const depuis = etat.envoisJusqua ? new Date(etat.envoisJusqua) : new Date(debut - 24 * 3600 * 1000);

@@ -14,11 +14,12 @@ async function toutLire(ds, filtre) {
 }
 
 export async function lireNotionPourTransfert() {
+  const lu_a = new Date().toISOString(); // moment de la lecture : ce qui change dans le cœur après n'est jamais fermé
   const [pages, rel] = await Promise.all([
     toutLire(config().dataSource, { property: 'Archivé', checkbox: { equals: false } }),
     toutLire(relancesDs(), { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] })
   ]);
-  return { items: pages.map(toItem), relances: rel.map(relance) };
+  return { items: pages.map(toItem), relances: rel.map(relance), lu_a };
 }
 
 // Projets et idées restent dans Notion (cahier des charges D8 : « les projets restent comme avant ») : lecture seule ici.
