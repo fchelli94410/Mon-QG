@@ -16,6 +16,7 @@ import { garderAbonnement, reveillerClaude } from './_direct.js';
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
+import { peutRanger } from './_coeur/regles.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
@@ -696,9 +697,14 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // 16/11 22 h 15 : plus de tri « rien à faire » par l'IA la nuit : tout se range à chaque passage (voir resteDansBoite)
   const rienAFaire = new Set(), rangesIA = [];
   for (const m of inbox) {
+    // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
+    // même s'il ressemble à un avis de connexion ou de message
+    if (m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
-    if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
+    // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
+    // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
+    if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || !peutRanger({ lu: !!m.isRead, drapeau: m.flag && m.flag.flagStatus }, { nuit })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
     const r = regleDe(m);
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
       aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`);
@@ -765,7 +771,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         }
         if (x.type !== 'pub' && x.rdv) await poser(m, rdvValide(x.rdv));
         if (dansAgenda.has(m.id)) continue;
-        if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); if (PUB) moves.push({ id: m.id, vers: PUB }); pubsIA++; continue; }
+        // 27/11 refonte : l'IA qui juge « pub » n'est pas une certitude (un mail SNCF a été rangé sans être lu) :
+        // un mail jugé pub par l'IA ne part dans « Sans intérêt » qu'une fois LU ; non lu, il reste dans la boîte.
+        if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); if (PUB && m.isRead) { moves.push({ id: m.id, vers: PUB }); pubsIA++; } continue; }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           await nouvelleLigneMail(m, x.question); actions++;
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
