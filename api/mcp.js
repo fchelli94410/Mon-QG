@@ -19,6 +19,7 @@ import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
+import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee } from './_coeur/pont.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -449,7 +450,12 @@ export const TOOLS = [
     async run(a) {
       if (String(a.detail || '').trim().length < 15) throw new Error('Détail manquant : écris en une phrase de quoi parle la tâche (qui, quoi, pourquoi), pour que Franck comprenne la carte sans rien ouvrir.');
       if (String(a.titre || '').trim().length > 60) throw new Error('Titre trop long (' + String(a.titre).trim().length + ' caractères) : 60 maximum. Réécris-le en un verbe + quoi, en mots simples, puis réessaie.');
-      if (!a.forcer) {
+      // 27/11 refonte : le cœur dit d'abord si la tâche existe déjà (mêmes règles que l'écran : même chose formulée
+      // autrement = on ne recrée pas ; doute = une question Oui/Non à Franck). Sans réponse du cœur : ancienne vérification.
+      const verdict = a.forcer || a.type === 'Agenda' ? null : await verdictTache(a.titre);
+      if (verdict && verdict.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette tâche existe déjà : ne la recrée pas. Pour la déplacer ou la cocher, modifier_tache avec son id. Dis à Franck : « Déjà dans ta liste. »', existante: verdict.proche };
+      if (verdict && verdict.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Tâche proche déjà ouverte. Pose UNE question Oui/Non à Franck : « C’est la même que « … » ? ». Oui = ne recrée pas. Non = renvoie avec forcer=true.', proches: [verdict.proche] };
+      if (!a.forcer && !verdict) {
         // anti-doublon : une tâche ouverte avec 2 mots-clés en commun, ou un titre inclus dans l’autre
         const mots = (t) => norm(t).split(/[^a-z0-9]+/).filter((m) => m.length > 3);
         const mien = mots(a.titre);
@@ -481,6 +487,7 @@ export const TOOLS = [
         ...(a.detail ? { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: String(a.detail).slice(0, 1900) } }] } }] } : {})
       }));
       const it = toItem(created);
+      if (input.type !== 'Agenda') await tacheCreee(it, a); // inscrite aussi dans le cœur (liée par son id Notion)
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { cree: true, id: it.id, titre: it.title, date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null,
         projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, lien: it.url }), { garder: !it.archived });
@@ -536,6 +543,7 @@ export const TOOLS = [
       if (typeof a.noublie === 'string') body.noublie = a.noublie;
       if (typeof a.detail === 'string') body.detail = a.detail;
       const { item: it, effets } = await modifierItem(id, body); // porte unique : mêmes dominos que dans l'appli
+      await tacheModifiee(it.id, { fait: a.fait, abandon: a.abandon, date: typeof a.date === 'string' ? (a.date || null) : undefined, titre: a.nouveau_titre });
       return avecMail(a, await avecEcheance(a, it.date ? String(it.date.start).slice(0, 10) : null, { modifie: true, id: it.id, titre: it.title, fait: it.archived && !body.abandon, ...(body.abandon ? { abandonnee: true } : {}), date: it.date ? it.date.start : null, case: it.case, domaine: it.domain || null, ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}) }), { garder: !it.archived });
     }
   },
@@ -945,11 +953,16 @@ export const TOOLS = [
         canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
         projet: { type: 'string' },
         notes: { type: 'string' },
-        tache: { type: 'string', description: "id de la tâche que cette relance remplace (vu dans ma_journee ou mon_dossier) : elle est rangée, pas comptée faite." }
+        tache: { type: 'string', description: "id de la tâche que cette relance remplace (vu dans ma_journee ou mon_dossier) : elle est rangée, pas comptée faite." },
+        forcer: { type: 'boolean', description: 'À mettre à true seulement si Franck confirme que c’est une AUTRE attente qu’une relance proche déjà suivie.' }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
+      const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
+      if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à Franck : « Déjà suivie. »', existante: v.proche };
+      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Une attente proche existe déjà (même personne ou même sujet). Pose UNE question Oui/Non à Franck : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.', proches: [v.proche] };
       const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
       const props = {
         Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
@@ -971,6 +984,8 @@ export const TOOLS = [
           .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }
+      await relanceCreee(relance(c)); // inscrite aussi dans le cœur
+      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
       return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}));
     }
   },
@@ -1005,6 +1020,7 @@ export const TOOLS = [
       const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
       if (!action) throw new Error('Rien à modifier.');
       const r = await changerRelance(row.id, action, { row, prochaine: a.prochaine_relance, notes: a.notes });
+      await relanceModifiee(row.id, action, isDay(a.prochaine_relance) ? a.prochaine_relance : null);
       return Object.assign({ modifie: true, effets: r.effets }, r.relance);
     }
   }

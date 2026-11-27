@@ -457,3 +457,23 @@ test('Synchro de transition : nouveau dans Notion → ajouté ; coché dans Noti
   await synchroniser(c, { items: items2, relances: [] }, JOUR);
   assert.equal(JSON.stringify(c.base.tables.qg_taches.map((t) => [t.id, t.statut, t.date])), avant, 'relancer ne change rien');
 });
+
+test('Claude et l’oral passent par le cœur : doublon reconnu avant de créer, création et cochage reportés', async () => {
+  const pont = await import('../api/_coeur/pont.js');
+  const base = baseMemoire();
+  pont.brancherBase(base);
+  try {
+    assert.equal((await pont.verdictTache('Appeler Fabien pour le volet')).verdict, 'nouveau');
+    await pont.tacheCreee({ id: 'notion-1', title: 'Appeler Fabien pour le volet', date: { start: '2026-11-27' } }, { detail: 'Volet roulant Courbevoie' });
+    const v = await pont.verdictTache('Téléphoner à Fabien (volet)');
+    assert.equal(v.verdict, 'meme');
+    assert.equal(v.proche.id, 'notion-1', 'Claude reçoit l’id Notion qu’il connaît');
+    await pont.tacheModifiee('notion-1', { fait: true });
+    assert.equal(base.tables.qg_taches[0].statut, 'faite');
+    await pont.relanceCreee({ id: 'notion-r', dossier: 'Taxe d’habitation Arles 2026', contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-03', prochaine_relance: '2026-12-10' });
+    const r = await pont.verdictRelance({ dossier: 'TH Arles : réponse du SIP', contact: 'SIP Arles – Mme Verlhac' });
+    assert.notEqual(r.verdict, 'nouveau', 'même personne déjà attendue : jamais une 2e relance sans question');
+    await pont.relanceModifiee('notion-r', 'repondu');
+    assert.equal(base.tables.qg_relances[0].statut, 'fermee');
+  } finally { pont.brancherBase(null); }
+});
