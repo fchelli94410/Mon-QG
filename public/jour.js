@@ -206,15 +206,23 @@ function actionsDe(li) {
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite', 'Fait', 'principal'], ['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
+    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
     : genre === 'relance'
-      ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
-      : [['relance_reponse', 'C’est réglé', 'principal'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
-  feuille(`<p class="ft">${esc(titre)}</p>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
+      ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
+      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
+  feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
+  // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
+  api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
   $('#feuille').onclick = async (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
+    if (a === 'note') {
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es, ce qui s’est passé : écris ou dicte.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
+      brancherDicte('texte');
+      $('#fn').onsubmit = async (ev) => { ev.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'commentaire', id, genre, texte }); };
+      return;
+    }
     if (a === 'date' || a === 'date-r') {
       const demain = plusJours(etat.donnees.aujourdhui, 1);
       feuille(`<p class="ft">${esc(titre)}</p><input type="date" id="d" min="${demain}" value="${demain}"><button class="valider" id="ok">Valider</button>`);
@@ -242,9 +250,9 @@ async function faite(li) {
 }
 
 function ajouter() {
-  feuille(`<p class="ft">Ajouter</p><p class="exemple">Dicte avec le micro du clavier ou écris : « rdv demain 15 h dentiste », « appeler Fabien vendredi »</p>
-  <form id="fa"><input type="text" id="texte" autocomplete="off" enterkeyhint="done" placeholder="Ce que tu as à faire"><button class="valider">Ajouter</button></form>`);
-  setTimeout(() => $('#texte').focus(), 50);
+  feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler Fabien vendredi », « relance Vanessa dans 5 jours »</p>
+  <form id="fa">${champDicte('texte', 'Tâche, rendez-vous ou relance')}<button class="valider">Ajouter</button></form>`);
+  brancherDicte('texte');
   $('#fa').onsubmit = async (e) => {
     e.preventDefault();
     const texte = $('#texte').value.trim();
@@ -252,6 +260,34 @@ function ajouter() {
     fermerFeuille();
     await action({ action: 'ajouter', texte });
     charger();
+  };
+}
+
+// ---------- Écrire ou dicter ----------
+// Champ de texte + bouton micro. Le micro utilise la dictée du navigateur quand elle existe ; sinon il reste le micro
+// du clavier de l'iPhone (dans le champ).
+function champDicte(id, aide) {
+  return `<div class="dicte"><textarea id="${id}" rows="2" autocomplete="off" placeholder="${esc(aide)}"></textarea><button type="button" class="micro" id="${id}-micro" aria-label="Dicter"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>`;
+}
+function brancherDicte(id) {
+  const champ = $('#' + id);
+  const micro = $('#' + id + '-micro');
+  setTimeout(() => champ.focus(), 50);
+  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); champ.form.requestSubmit(); } });
+  const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Reco) { micro.onclick = () => { champ.focus(); toast('Touche le micro du clavier pour dicter'); }; return; }
+  let reco = null;
+  micro.onclick = () => {
+    if (reco) { reco.stop(); return; }
+    reco = new Reco();
+    reco.lang = 'fr-FR';
+    reco.interimResults = true;
+    const avant = champ.value ? champ.value.trim() + ' ' : '';
+    reco.onresult = (e) => { champ.value = avant + [...e.results].map((r) => r[0].transcript).join(''); };
+    reco.onend = () => { reco = null; micro.classList.remove('ecoute'); };
+    reco.onerror = () => { reco = null; micro.classList.remove('ecoute'); toast('Dictée indisponible : utilise le micro du clavier'); };
+    micro.classList.add('ecoute');
+    reco.start();
   };
 }
 

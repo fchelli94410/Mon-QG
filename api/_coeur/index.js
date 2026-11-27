@@ -319,8 +319,21 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { action: 'clos', dossier: apres };
   }
 
+  // Commentaire libre (écrit ou dicté) sur une tâche ou une relance : noté daté dans l'historique, rien d'autre ne change.
+  async function commenter(table, id, texte) {
+    const t = String(texte || '').trim();
+    if (!t) throw new Error('commentaire vide');
+    const el = await base.un(table, 'id', id);
+    if (!el) throw new Error('introuvable');
+    await trace(table, id, 'commentaire', null, { texte: t.slice(0, 1500), jour: aujourdhui() });
+    return { element: el };
+  }
+  async function commentaires(id) {
+    return (await base.lire('qg_historique', { element_id: id })).filter((h) => h.action === 'commentaire').map((h) => ({ texte: h.apres.texte, jour: h.apres.jour, quand: h.quand }));
+  }
+
   return {
-    base, poserQuestion, repondre,
+    base, poserQuestion, repondre, commenter, commentaires,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
     creerDossier, cloreDossier

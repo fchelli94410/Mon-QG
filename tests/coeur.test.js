@@ -563,3 +563,15 @@ test('Robots du tri : rendez-vous d’un mail = question (jamais posé seul) ; a
     assert.equal(base.tables.qg_relances[0].mail_internet_id, '<e1@altedis.com>');
   } finally { robots.brancherBase(null); }
 });
+
+test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {
+  const { agir, lireVue } = await import('../api/_coeur/api.js');
+  const c = coeur({ base: baseMemoire() });
+  const t = await c.creerTache({ titre: 'Appeler l’hôpital Rothschild', date: JOUR });
+  const r = await agir({ action: 'commentaire', id: t.tache.id, genre: 'tache', texte: 'Injoignable, il faut se déplacer ou rappeler plus tard' }, c);
+  assert.equal(r.message, 'Commentaire noté');
+  const v = await lireVue('notes', { id: t.tache.id }, c);
+  assert.equal(v.notes.length, 1);
+  assert.match(v.notes[0].texte, /Injoignable/);
+  assert.equal(c.base.tables.qg_taches[0].statut, 'ouverte');
+});

@@ -112,6 +112,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
   const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
+  if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
     return { aujourdhui: auj, mois, points: pointsDuMois(d.relances, mois) };
@@ -213,6 +214,14 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: `Reportée au ${fmt(date)}` };
     }
     case 'relance_abandon': await rel(() => c.fermerRelance(a.id, 'abandon'), 'abandon'); return { ok: true, message: 'Relance abandonnée' };
+    // Commentaire écrit ou dicté (suivi, compréhension du dossier), recopié dans Notion (fiche de la tâche ou notes de la relance)
+    case 'commentaire': {
+      const table = a.genre === 'tache' ? 'qg_taches' : 'qg_relances';
+      const { element } = await c.commenter(table, a.id, a.texte);
+      const { copierCommentaire } = await import('./miroir.js');
+      await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj));
+      return { ok: true, message: 'Commentaire noté' };
+    }
     case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj);
     default: return { ok: false, message: 'Action inconnue' };

@@ -31,3 +31,15 @@ export async function copierRelance(r, quoi) {
   if (!action) return null;
   return prudent(() => changerRelance(r.notion_id, action, { prochaine: r.prochaine }));
 }
+
+// Commentaire : ajouté en paragraphe daté dans la fiche Notion de la tâche, ou dans les notes de la relance.
+export async function copierCommentaire(table, el, texte, jourCourt) {
+  const ligne = `${jourCourt} : ${texte}`;
+  if (!el || !el.notion_id) return null;
+  if (table === 'qg_taches') {
+    const { notion, withRetry } = await import('../_lib.js');
+    return prudent(() => withRetry(() => notion(`blocks/${el.notion_id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: ligne.slice(0, 1900) } }] } }] })));
+  }
+  const { changerRelance } = await import('../_cascade.js');
+  return prudent(() => changerRelance(el.notion_id, 'notes', { notes: texte })); // la date est ajoutée par changerRelance
+}
