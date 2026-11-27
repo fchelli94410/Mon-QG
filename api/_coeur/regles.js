@@ -33,7 +33,9 @@ export function maJournee({ taches = [], relances = [], evenements = [] }, aujou
     const detail = echeance
       ? (r.prochaine === demain ? 'demain dernier délai' : r.prochaine === aujourdhui ? 'dernier délai aujourd’hui' : `date butoir dépassée (${r.prochaine.slice(8, 10)}/${r.prochaine.slice(5, 7)})`)
       : [r.envoye_le ? `envoyé le ${r.envoye_le.slice(8, 10)}/${r.envoye_le.slice(5, 7)}` : '', r.nb_relances ? `déjà relancé ${r.nb_relances} fois` : ''].filter(Boolean).join(' · ');
-    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null });
+    lignes.push({ genre: echeance ? 'echeance' : 'relance', id: r.id, titre: titreRelanceDuJour(r), detail, retard: Math.max(0, ecartJours(r.prochaine, aujourdhui)), mail: r.mail_lien || null,
+      contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '', objet: r.objet || '', echeance_le: echeance ? r.prochaine : null,
+      attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0 });
   }
   // ordre choisi à la main d'abord (T11), sinon : en retard d'abord, puis par titre ; une carte sans ordre manuel
   // se place après celles que Franck a rangées
