@@ -547,7 +547,7 @@ export default async function handler(req, res) {
         return send(res, 200, await agir(corps));
       }
       const q = new URL(req.url, 'http://x').searchParams;
-      return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois'), periode: q.get('periode') }));
+      return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois'), periode: q.get('periode'), attendre: waitUntil }));
     } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   // 26/11 refonte : transfert unique Notion → cœur (Supabase). « essai=1 » montre seulement ce qui serait fait.
@@ -557,12 +557,13 @@ export default async function handler(req, res) {
       const { lireNotionPourTransfert } = await import('./_coeur/notion.js');
       const { planifierTaches, planifierRelances, transferer } = await import('./_coeur/transfert.js');
       const { coeur } = await import('./_coeur/index.js');
+      const { synchroniser } = await import('./_coeur/transfert.js');
       const donnees = await lireNotionPourTransfert();
       if (/[?&]essai=1/.test(req.url || '')) {
         const p = planifierTaches(donnees.items);
         return send(res, 200, { essai: true, taches: p.taches.map((t) => `${t.date || 'Un jour'} · ${t.titre}`), rendezVous: p.rendezVous.map((r) => `${r.debut.slice(0, 16)} · ${r.titre} (${r.type})`), ignores: p.ignores.length, relances: planifierRelances(donnees.relances).map((r) => `${r.prochaine || '-'} · ${r.objet}`) });
       }
-      return send(res, 200, await transferer(coeur({ qui: 'transfert' }), donnees));
+      return send(res, 200, await synchroniser(coeur({ qui: 'transfert' }), donnees));
     } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'memoire') {

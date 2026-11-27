@@ -186,6 +186,8 @@ async function charger(vue = etat.vue) {
   $('#avance').innerHTML = '';
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
+  // la synchronisation avec Notion tourne en arrière-plan : on réaffiche quand elle a eu le temps de finir
+  if (d.synchro === 'lancee') setTimeout(() => { if (etat.vue === vue) charger(vue); }, 8000);
 }
 
 // ---------- Feuille d'actions (appui sur une ligne) ----------

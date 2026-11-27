@@ -6,6 +6,21 @@ import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { tableau, programme, maJournee, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
+// Synchronisation de transition avec Notion, en arrière-plan, au plus une fois toutes les 10 minutes par serveur.
+let derniereSynchro = 0;
+async function synchroNotion(c) {
+  const { lireNotionPourTransfert } = await import('./notion.js');
+  const { synchroniser } = await import('./transfert.js');
+  return synchroniser(c, await lireNotionPourTransfert());
+}
+export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
+  if (process.env.COEUR_SANS_SYNCHRO || Date.now() - derniereSynchro < 10 * 60000) return null;
+  derniereSynchro = Date.now();
+  const p = synchroNotion(c).catch((e) => { derniereSynchro = 0; console.warn('synchro Notion', e.message); });
+  attendre(p);
+  return 'lancee';
+}
+
 const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
 
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
@@ -85,6 +100,7 @@ export function presenter(q, { taches = [], relances = [] } = {}) {
 
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
+  const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
   const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
@@ -116,6 +132,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     lignes: j.lignes,
     rendez_vous: j.rendez_vous,
     rendez_vous_demain: rdvDemain,
+    synchro,
     agenda: rv.agenda,
     reste: j.reste,
     fait: faitAujourdhui,

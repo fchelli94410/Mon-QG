@@ -433,3 +433,27 @@ test('Programme : actions, échéances et relances sur la semaine, le mois, l’
   const sd = programme(d, JOUR, 'sansdate');
   assert.deepEqual(sd.groupes.map((g) => g.cartes.map((c) => c.id)), [['d']]);
 });
+
+test('Synchro de transition : nouveau dans Notion → ajouté ; coché dans Notion → fermé ; déplacé dans Notion → nouvelle date', async () => {
+  const { synchroniser } = await import('../api/_coeur/transfert.js');
+  const c = neuf();
+  const items = [
+    { id: 'n1', type: 'Tâche', title: 'Appeler la BRED', date: { start: '2026-11-26' }, created: '2026-11-20T10:00:00Z', edited: '2026-11-20T10:00:00Z' },
+    { id: 'n2', type: 'Tâche', title: 'Lire le contrat Pennylane', date: { start: '2026-11-26' }, created: '2026-11-21T10:00:00Z', edited: '2026-11-21T10:00:00Z' }
+  ];
+  const relances = [{ id: 'r1', statut: 'En attente', dossier: 'Devis clim', contact: 'Solutions' }];
+  await synchroniser(c, { items, relances }, JOUR);
+  assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 2);
+  // dans l'ancienne appli : n1 cochée (archivée), n2 déplacée au 30/11, une nouvelle tâche, relance close
+  const items2 = [{ ...items[1], date: { start: '2026-11-30' }, edited: '2099-01-01T00:00:00Z' }, { id: 'n3', type: 'Tâche', title: 'Consulter le message impots.gouv', date: { start: JOUR }, created: '2026-11-26T08:00:00Z', edited: '2026-11-26T08:00:00Z' }];
+  const b = await synchroniser(c, { items: items2, relances: [] }, JOUR);
+  const parNotion = (id) => c.base.tables.qg_taches.find((t) => t.notion_id === id);
+  assert.equal(parNotion('n1').statut, 'faite');
+  assert.equal(parNotion('n2').date, '2026-11-30');
+  assert.equal(parNotion('n3').statut, 'ouverte');
+  assert.equal(c.base.tables.qg_relances[0].statut, 'fermee');
+  assert.equal(b.fermees, 2);
+  const avant = JSON.stringify(c.base.tables.qg_taches.map((t) => [t.id, t.statut, t.date]));
+  await synchroniser(c, { items: items2, relances: [] }, JOUR);
+  assert.equal(JSON.stringify(c.base.tables.qg_taches.map((t) => [t.id, t.statut, t.date])), avant, 'relancer ne change rien');
+});

@@ -94,3 +94,28 @@ export async function transferer(c, { items, relances }, aujourdhui = jourParis(
   }
   return bilan;
 }
+
+// Synchronisation de transition (tant que l'oral, Claude et les robots écrivent encore dans Notion) :
+//   1. ce qui est nouveau dans Notion arrive dans le cœur (transferer, sans doublon) ;
+//   2. une tâche ou une relance cochée, archivée ou close dans Notion est fermée dans le cœur ;
+//   3. une tâche déplacée dans Notion après sa dernière modification dans le cœur prend la date de Notion.
+// Rien n'est jamais supprimé. Relancer la synchronisation ne change rien de plus (idempotente).
+export async function synchroniser(c, donnees, aujourdhui = jourParis()) {
+  const bilan = await transferer(c, donnees, aujourdhui);
+  const ouvertsNotion = new Map(planifierTaches(donnees.items, aujourdhui).taches.map((t) => [t.notion_id, t]));
+  const infosNotion = new Map((donnees.items || []).map((x) => [x.id, x]));
+  const relancesNotion = new Set(planifierRelances(donnees.relances).map((r) => r.notion_id));
+  bilan.fermees = 0;
+  bilan.deplacees = 0;
+  for (const t of await c.base.lire('qg_taches', { statut: 'ouverte' })) {
+    if (!t.notion_id) continue;
+    const n = ouvertsNotion.get(t.notion_id);
+    if (!n) { await c.terminerTache(t.id); bilan.fermees++; continue; }
+    const modifNotion = (infosNotion.get(t.notion_id) || {}).edited || '';
+    if ((n.date || null) !== (t.date || null) && modifNotion > String(t.maj || t.cree_le || '')) { await c.deplacerTache(t.id, n.date); bilan.deplacees++; }
+  }
+  for (const r of await c.base.lire('qg_relances', { statut: 'ouverte' })) {
+    if (r.notion_id && !relancesNotion.has(r.notion_id)) { await c.fermerRelance(r.id, 'fermee_dans_notion'); bilan.fermees++; }
+  }
+  return bilan;
+}
