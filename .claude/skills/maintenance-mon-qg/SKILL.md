@@ -30,4 +30,6 @@ But : zéro bug, appli aussi rapide qu'avant, le moins de travail (et de consomm
 - Si une correction demande un vrai choix (changer un comportement voulu par Franck), ne la fais pas : écris-la dans `bilan.txt` avec « À décider : ».
 
 ## Changement de version
-Si tu modifies `public/v2.js` ou `public/v2.css`, augmente le numéro `?v=` correspondant dans `public/index.html` et `public/sw.js`, et le numéro `VERSION` de `public/sw.js`, pour que l'iPhone recharge.
+Depuis le 27/11, l'accueil est le nouvel écran (`public/index.html` + `public/jour.js` + `public/jour.css`) ; l'ancien écran est `public/ancien-ecran.html` (`v2.js`, `v2.css`).
+Si tu modifies `public/v2.js` ou `public/v2.css`, augmente le numéro `?v=` correspondant dans `public/ancien-ecran.html`.
+Si tu modifies `public/jour.js` ou `public/jour.css`, augmente le `?v=` dans `public/index.html` et `public/sw.js`, et le numéro `VERSION` de `public/sw.js`, pour que l'iPhone recharge.

@@ -11,7 +11,18 @@ let derniereSynchro = 0;
 async function synchroNotion(c) {
   const { lireNotionPourTransfert } = await import('./notion.js');
   const { synchroniser } = await import('./transfert.js');
-  const bilan = await synchroniser(c, await lireNotionPourTransfert());
+  const donnees = await lireNotionPourTransfert();
+  const bilan = await synchroniser(c, donnees);
+  // suivis terminés : clos seuls (la dernière chose rattachée vient de se fermer)
+  try {
+    const { suivisAFermer } = await import('./transfert.js');
+    const [projets, genres, avant] = await Promise.all([lecteurs.projets(), c.base.etats('dossier:'), c.base.etats('suivi:')]);
+    const { ouverts, fermer } = suivisAFermer(donnees, projets, genres, avant);
+    const { modifierItem } = await import('../_cascade.js');
+    for (const id of fermer) await modifierItem(id, { archived: true }, { dominos: false }).then(() => c.base.etatEcrire('suivi:' + id, { ouverts: 0, clos: new Date().toISOString() })).catch((e) => console.warn('suivi', e.message));
+    for (const [id, n] of Object.entries(ouverts)) if (!fermer.includes(id) && (!avant[id] || avant[id].ouverts !== n)) await c.base.etatEcrire('suivi:' + id, { ouverts: n });
+    bilan.suivis_clos = fermer.length;
+  } catch (e) { console.warn('suivis', e.message); }
   // filet de sécurité : brouillons de Claude liés à une tâche et envoyés sans que l'alerte d'Outlook soit arrivée
   try {
     const { jetonServeur } = await import('../_tri.js');

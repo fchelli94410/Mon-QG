@@ -45,7 +45,7 @@
   "rewrites": [
     {
       "source": "/jour",
-      "destination": "/jour.html"
+      "destination": "/index.html"
     },
     {
       "source": "/api/lmnp",

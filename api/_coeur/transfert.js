@@ -119,3 +119,19 @@ export async function synchroniser(c, donnees, aujourdhui = jourParis()) {
   }
   return bilan;
 }
+
+// Suivis qui se ferment seuls (accord de Franck du 27/11) : un dossier rangé « Suivi » est clos quand la DERNIÈRE chose
+// ouverte qui lui était rattachée (tâche dont il est le projet parent, ou relance qui porte son nom) vient de se fermer.
+// Un suivi qui n'a jamais eu de tâche ni de relance rattachée n'est jamais fermé tout seul (on ne sait pas s'il est fini).
+// Les vrais projets ne se ferment jamais seuls (ils ont un objectif de fin, cahier des charges D7).
+export function suivisAFermer({ items = [], relances = [] }, projets, genres, avant) {
+  const ouverts = {};
+  for (const p of projets) {
+    if (!genres[p.id] || genres[p.id].genre !== 'suivi') continue;
+    const n = items.filter((x) => !x.archived && x.parent === p.id && x.type !== 'Projet').length
+      + relances.filter((r) => (r.statut === 'En attente' || r.statut === 'Relancé') && r.projet && r.projet.trim().toLowerCase() === p.titre.trim().toLowerCase()).length;
+    ouverts[p.id] = n;
+  }
+  const fermer = Object.keys(ouverts).filter((id) => ouverts[id] === 0 && avant[id] && avant[id].ouverts > 0);
+  return { ouverts, fermer };
+}

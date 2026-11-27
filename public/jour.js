@@ -126,7 +126,8 @@ const VUES = {
     // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
       + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
-      + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
+      + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
+      + '<p class="ancien"><a href="/ancien-ecran.html">Ancien écran</a></p>';
   },
   // Pages ouvertes depuis les compteurs
   rdv(d) {

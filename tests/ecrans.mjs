@@ -9,7 +9,7 @@ const PUB = path.resolve('public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((req, res) => {
   let f = decodeURIComponent(req.url.split('?')[0]);
-  if (f === '/') f = '/index.html';
+  if (f === '/') f = '/ancien-ecran.html'; // 27/11 : l'ancien écran (testé ici) a quitté l'accueil
   const p = path.join(PUB, f);
   if (!p.startsWith(PUB) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.statusCode = 404; return res.end(); }
   res.setHeader('Content-Type', TYPES[path.extname(p)] || 'application/octet-stream');

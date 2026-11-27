@@ -620,3 +620,15 @@ test('« C’est la même que… » : deux tâches réunies en une, l’autre ra
   assert.equal(ouvertes[0].date, JOUR, 'la date la plus proche est gardée');
   assert.equal(c.base.tables.qg_taches.find((t) => t.id === b.tache.id).statut, 'supprimee');
 });
+
+test('Suivi clos tout seul quand la dernière chose rattachée se ferme ; jamais un projet, jamais un suivi sans rien', async () => {
+  const { suivisAFermer } = await import('../api/_coeur/transfert.js');
+  const projets = [{ id: 'S1', titre: 'Amende Opel' }, { id: 'S2', titre: 'TH Arles' }, { id: 'P1', titre: 'Vente Suffren' }];
+  const genres = { S1: { genre: 'suivi' }, S2: { genre: 'suivi' }, P1: { genre: 'projet' } };
+  const avant = { S1: { ouverts: 1 }, P1: { ouverts: 2 } };
+  const r = suivisAFermer({ items: [{ id: 't', parent: 'P1', archived: true, type: 'Tâche' }], relances: [{ statut: 'Répondu', projet: 'Amende Opel' }] }, projets, genres, avant);
+  assert.deepEqual(r.fermer, ['S1'], 'S1 avait une relance, elle vient de se fermer ; S2 n’a jamais rien eu ; P1 est un projet');
+  const r2 = suivisAFermer({ items: [], relances: [{ statut: 'En attente', projet: 'amende opel' }] }, projets, genres, avant);
+  assert.deepEqual(r2.fermer, []);
+  assert.equal(r2.ouverts.S1, 1);
+});
