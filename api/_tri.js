@@ -926,7 +926,8 @@ async function jetonNeuf(scope) {
   // en arrière-plan, au plus une fois toutes les 12 h. L'ancienne clé reste valable (Microsoft ne la révoque pas, 90 jours).
   if (j.rt && j.rt !== L.etat.rt) {
     L.etat.rt = j.rt;
-    if (!L.etat.rtLe || Date.now() - L.etat.rtLe > 12 * 3600 * 1000) {
+    // 27/11 : la version de test (preview) ne réécrit jamais la ligne d'état : elle écraserait l'état du tri de l'appli en service
+    if (process.env.VERCEL_ENV !== 'preview' && (!L.etat.rtLe || Date.now() - L.etat.rtLe > 12 * 3600 * 1000)) {
       L.etat.rtLe = Date.now();
       waitUntil(ecrireEtat(L, L.etat).catch((e) => console.warn('clé outlook', e.message)));
     }
