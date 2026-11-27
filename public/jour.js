@@ -152,10 +152,17 @@ const VUES = {
     const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
     return resume + (blocs || '<p class="fini-l">Rien de prévu sur cette période.</p>');
   },
+  // Dossiers en deux sortes (Franck, 27/11) : Projets (vrais projets, objectif de fin) et Suivis (un problème à régler).
+  // Un dossier pas encore rangé apparaît dans « À trier » avec deux boutons : un appui, une seule fois.
   projets(d) {
     if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
-    const ordre = ['En cours', 'En attente', 'À lancer', ''];
-    return ordre.map((e, i) => { const l = d.projets.filter((p) => (p.etat || '') === e); return l.length ? groupe(e || 'Sans état', l.length, `<ul class="liste">${l.map(projet).join('')}</ul>`, i === 0) : ''; }).join('');
+    const aTrier = d.projets.filter((p) => !p.genre);
+    const projets = d.projets.filter((p) => p.genre === 'projet');
+    const suivis = d.projets.filter((p) => p.genre === 'suivi');
+    const trier = (p) => `<li class="projet a-trier" data-dossier="${esc(p.id)}"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span></a><span class="deux"><button data-genre="projet">Projet</button><button data-genre="suivi">Suivi</button></span></li>`;
+    return (aTrier.length ? groupe('À trier', aTrier.length, `<p class="vide-l">Un vrai projet, ou juste un suivi à régler ?</p><ul class="liste">${aTrier.map(trier).join('')}</ul>`, true) : '')
+      + groupe('Projets', projets.length, projets.length ? `<ul class="liste">${projets.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', !aTrier.length)
+      + groupe('Suivis', suivis.length, suivis.length ? `<ul class="liste">${suivis.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', false);
   },
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
@@ -199,7 +206,7 @@ function actionsDe(li) {
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite', 'C’est fait', 'principal'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
+    ? [['faite', 'Fait', 'principal'], ['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
     : genre === 'relance'
       ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
       : [['relance_reponse', 'C’est réglé', 'principal'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
@@ -299,6 +306,9 @@ function brancher() {
       }
       actionsDe(li);
     };
+  });
+  document.querySelectorAll('.a-trier [data-genre]').forEach((b) => {
+    b.onclick = async () => { const li = b.closest('.a-trier'); li.classList.add('partie'); await action({ action: 'genre_dossier', id: li.dataset.dossier, genre: b.dataset.genre }); charger('projets'); };
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
   document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });

@@ -477,3 +477,30 @@ test('Claude et l’oral passent par le cœur : doublon reconnu avant de créer,
     assert.equal(base.tables.qg_relances[0].statut, 'fermee');
   } finally { pont.brancherBase(null); }
 });
+
+test('« Fait, j’attends une réponse » : la tâche est faite et une relance part à 5 jours ouvrés, avec la personne du mail', async () => {
+  const { agir, contactDe } = await import('../api/_coeur/api.js');
+  assert.deepEqual(contactDe('Amazon (retour@amazon.fr) : 3 colis à déposer'), { contact: 'Amazon <retour@amazon.fr>', adresses: ['retour@amazon.fr'] });
+  const c = coeur({ base: baseMemoire() });
+  const t = await c.creerTache({ titre: 'Répondre au SIP d’Arles', detail: 'SIP Arles (sip.arles@dgfip.finances.gouv.fr) : message sur la réclamation' });
+  const r = await agir({ action: 'faite_attente', id: t.tache.id }, c);
+  assert.ok(r.ok);
+  assert.equal(c.base.tables.qg_taches[0].statut, 'faite');
+  const rel = c.base.tables.qg_relances[0];
+  assert.equal(rel.statut, 'ouverte');
+  assert.deepEqual(rel.destinataires, ['sip.arles@dgfip.finances.gouv.fr']);
+  assert.match(r.message, /^Fait\. Relance le \d\d\/\d\d$/);
+});
+
+test('Dossiers : rangés une fois en Projet ou Suivi', async () => {
+  const { agir, lireVue, lecteurs } = await import('../api/_coeur/api.js');
+  const c = coeur({ base: baseMemoire() });
+  const avant = lecteurs.projets;
+  lecteurs.projets = async () => [{ id: 'p1', titre: 'Vente Suffren', etat: 'En cours' }, { id: 'p2', titre: 'Amende Opel', etat: 'En cours' }];
+  try {
+    await agir({ action: 'genre_dossier', id: 'p1', genre: 'projet' }, c);
+    await agir({ action: 'genre_dossier', id: 'p2', genre: 'suivi' }, c);
+    const v = await lireVue('projets', {}, c);
+    assert.deepEqual(v.projets.map((p) => [p.id, p.genre]), [['p1', 'projet'], ['p2', 'suivi']]);
+  } finally { lecteurs.projets = avant; }
+});

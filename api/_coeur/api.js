@@ -113,8 +113,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'projets') {
     let erreur = null;
-    const projets = await (lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; });
-    return { aujourdhui: auj, projets, erreur };
+    const [projets, genres] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('dossier:').catch(() => ({}))]);
+    // Projets (vrais projets, objectif de fin) ou Suivis (un problème à régler) : choisi une fois par Franck
+    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, genre: (genres[p.id] && genres[p.id].genre) || null })), erreur };
   }
   if (vue === 'idees') {
     let erreur = null;
@@ -147,13 +148,24 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
 export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   const a = corps || {};
   const auj = jourParis();
+  const { copierTache, copierRelance } = await import('./miroir.js');
+  const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi); return r; };
+  const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi); return r; };
   switch (a.action) {
-    case 'faite': await c.terminerTache(a.id); return { ok: true, message: 'Fait' };
-    case 'annuler': await c.rouvrirTache(a.id); return { ok: true, message: 'Remis' };
-    case 'effacer': await c.supprimerTache(a.id); return { ok: true, message: 'Effacé' };
+    case 'faite': await tache(() => c.terminerTache(a.id), 'faite'); return { ok: true, message: 'Fait' };
+    // « Fait, j'attends une réponse » : la tâche est faite et une relance prend le relais (5 jours ouvrés)
+    case 'faite_attente': {
+      const t = (await tache(() => c.terminerTache(a.id), 'faite')).tache;
+      const qui = contactDe(t.detail);
+      const r = await c.creerRelance({ objet: t.titre, contact: qui.contact, destinataires: qui.adresses, envoye_le: auj, mail_lien: t.mail_lien, source: 'ecran' });
+      if (r.action === 'cree') await copierRelance(r.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', r.relance.id, { notion_id: n.id }); });
+      return r.action === 'question' ? { ok: true, message: 'Fait. Une question t’attend en haut', question: true } : { ok: true, message: `Fait. Relance le ${fmt(r.relance.prochaine)}` };
+    }
+    case 'annuler': await tache(() => c.rouvrirTache(a.id), 'rouverte'); return { ok: true, message: 'Remis' };
+    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Effacé' };
     case 'deplacer': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date || null;
-      await c.deplacerTache(a.id, date);
+      await tache(() => c.deplacerTache(a.id, date), 'deplacee');
       return { ok: true, message: date ? `Déplacé au ${date.slice(8, 10)}/${date.slice(5, 7)}` : 'Rangé dans « Un jour »' };
     }
     case 'ordonner': await c.ordonnerTache(a.id, a.ordre); return { ok: true, message: '' };
@@ -165,18 +177,27 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
     }
     case 'repondre': await c.repondre(a.id, a.choix); return { ok: true, message: 'Noté' };
     // lignes « relance » de la journée
-    case 'relance_reponse': await c.fermerRelance(a.id, 'reponse'); return { ok: true, message: 'Relance fermée' };
-    case 'relance_faite': await c.relanceEnvoyee(a.id, auj); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };
+    case 'relance_reponse': await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse'); return { ok: true, message: 'Relance fermée' };
+    case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };
     case 'relance_reporter': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date;
       if (!date) return { ok: false, message: 'Date manquante' };
-      await c.reporterRelance(a.id, date);
+      await rel(() => c.reporterRelance(a.id, date), 'reportee');
       return { ok: true, message: `Reportée au ${fmt(date)}` };
     }
-    case 'relance_abandon': await c.fermerRelance(a.id, 'abandon'); return { ok: true, message: 'Relance abandonnée' };
+    case 'relance_abandon': await rel(() => c.fermerRelance(a.id, 'abandon'), 'abandon'); return { ok: true, message: 'Relance abandonnée' };
+    case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj);
     default: return { ok: false, message: 'Action inconnue' };
   }
+}
+
+// « Amazon (retour@amazon.fr) : 3 colis… » → contact « Amazon <retour@amazon.fr> », adresse retour@amazon.fr
+export function contactDe(detail) {
+  const t = String(detail || '');
+  const adresses = [...new Set((t.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).map((x) => x.toLowerCase()))];
+  const m = t.match(/^\s*([^:(]{2,60}?)\s*\(([^)]*@[^)]*)\)/);
+  return { contact: m ? `${m[1].trim()} <${m[2].trim()}>` : (adresses[0] || null), adresses };
 }
 
 const fmt = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;

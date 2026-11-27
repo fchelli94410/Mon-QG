@@ -44,8 +44,12 @@ export function baseMemoire(depart = {}) {
       if (t[table].some((r) => r !== sauf && estOuvert(r) && r[champ] === ligne[champ])) throw new Conflit(table, champ, ligne[champ]);
     }
   };
+  const kv = new Map();
   return {
     tables: t,
+    kv,
+    async etatEcrire(cle, valeur) { kv.set(cle, valeur); },
+    async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
     async lire(table, filtre = {}) {
       return t[table].filter((r) => Object.entries(filtre).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v))).map((r) => ({ ...r }));
     },
@@ -108,6 +112,13 @@ const enc = (v) => encodeURIComponent(String(v));
 
 export function baseSupabase() {
   return {
+    async etatEcrire(cle, valeur) {
+      await rest('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
+    },
+    async etats(prefixe) {
+      const r = await rest(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe.replace(/[%_]/g, ''))}*`);
+      return Object.fromEntries((r || []).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
+    },
     async lire(table, filtre = {}) {
       const q = Object.entries(filtre).map(([k, v]) => (Array.isArray(v) ? `${k}=in.(${v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',')})` : `${k}=eq.${enc(v)}`));
       const out = [];

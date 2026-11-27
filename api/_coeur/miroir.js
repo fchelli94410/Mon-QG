@@ -1,0 +1,33 @@
+// Cœur de Mon QG — copie vers Notion (cahier des charges S7) de ce qui est fait sur le nouvel écran.
+// Tant que l'ancienne appli, l'oral et les robots lisent Notion, chaque changement fait dans le cœur y est recopié,
+// avec les mêmes « dominos » que l'ancienne appli (ex. tâche d'un mail cochée = le mail est rangé).
+// Une copie qui échoue ne bloque jamais l'écran : elle est signalée dans les journaux et la synchro rattrape.
+
+const prudent = async (fn) => { try { return await fn(); } catch (e) { console.warn('copie Notion :', e.message); return null; } };
+const parisJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
+export async function copierTache(t, quoi) {
+  if (!t || !t.notion_id) return null;
+  const { modifierItem } = await import('../_cascade.js');
+  const corps = quoi === 'faite' ? { archived: true, faitLe: parisJour() }
+    : quoi === 'supprimee' ? { archived: true, faitLe: null, abandon: true }
+    : quoi === 'rouverte' ? { archived: false, faitLe: null }
+    : quoi === 'deplacee' ? { date: t.date ? { start: t.date } : null }
+    : null;
+  if (!corps) return null;
+  return prudent(() => modifierItem(t.notion_id, corps));
+}
+
+export async function copierRelance(r, quoi) {
+  if (!r) return null;
+  if (quoi === 'creee') {
+    if (r.notion_id) return null;
+    const { creerRelance } = await import('../_relances.js');
+    return prudent(() => creerRelance({ dossier: r.objet, contact: r.contact, envoye_le: r.envoye_le, prochaine_relance: r.prochaine, canal: 'Mail', notes: 'Ajoutée depuis le nouvel écran de Mon QG' }));
+  }
+  if (!r.notion_id) return null;
+  const { changerRelance } = await import('../_cascade.js');
+  const action = quoi === 'reponse' ? 'repondu' : quoi === 'abandon' ? 'clos' : quoi === 'relancee' ? 'relance' : quoi === 'reportee' ? 'date' : null;
+  if (!action) return null;
+  return prudent(() => changerRelance(r.notion_id, action, { prochaine: r.prochaine }));
+}
