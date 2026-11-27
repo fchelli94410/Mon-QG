@@ -155,3 +155,66 @@ export function peutRanger(mail, { nuit = false, sansInteret = false, tacheOuver
   if (relanceOuverte) return nuit; // attend une réponse : rangé la nuit, la relance garde le lien
   return nuit; // lu et réglé : rangé la nuit suivante
 }
+
+// ---------- Tableau (façon Trello, demande de Franck du 27/11) ----------
+// Des colonnes dans l'ordre du temps. Une chose est dans UNE seule colonne. Glisser une carte d'une colonne à l'autre
+// la déplace (Aujourd'hui, Demain, Cette semaine, Plus tard, Un jour). Les relances qui ne sont pas encore à faire
+// vivent dans « En attente » ; le jour venu, elles passent dans Aujourd'hui.
+export const COLONNES = [
+  { cle: 'aujourdhui', titre: 'Aujourd’hui' },
+  { cle: 'demain', titre: 'Demain' },
+  { cle: 'semaine', titre: 'Cette semaine' },
+  { cle: 'plus_tard', titre: 'Plus tard' },
+  { cle: 'un_jour', titre: 'Un jour' },
+  { cle: 'attente', titre: 'En attente' }
+];
+
+export function colonneDe(carte, aujourdhui) {
+  const demain = ajouterJours(aujourdhui, 1);
+  const finSemaine = ajouterJours(aujourdhui, 6);
+  if (carte.genre === 'relance') return carte.prochaine && carte.prochaine <= aujourdhui ? 'aujourdhui' : 'attente';
+  const d = carte.genre === 'echeance' ? (carte.prochaine <= demain ? aujourdhui : carte.prochaine) : carte.date; // E3 : la veille
+  if (!d) return 'un_jour';
+  if (d <= aujourdhui) return 'aujourdhui';
+  if (d === demain) return 'demain';
+  if (d <= finSemaine) return 'semaine';
+  return 'plus_tard';
+}
+
+export function tableau({ taches = [], relances = [], evenements = [] }, aujourdhui) {
+  const cartes = [];
+  for (const t of taches) {
+    if (t.statut !== 'ouverte') continue;
+    cartes.push({ genre: 'tache', id: t.id, titre: t.titre, detail: t.detail || '', date: t.date || null, ordre: t.ordre ?? null, nb: t.nb_groupe || 1, mail: t.mail_lien || null,
+      retard: t.date && t.date < aujourdhui ? ecartJours(t.date, aujourdhui) : 0 });
+  }
+  for (const r of relances) {
+    if (r.statut !== 'ouverte') continue;
+    const genre = r.genre === 'echeance' ? 'echeance' : 'relance';
+    cartes.push({ genre, id: r.id, titre: genre === 'echeance' ? r.objet : titreRelanceDuJour(r), objet: r.objet, contact: r.contact ? r.contact.replace(/\s*[(;–,].*$/, '').trim() : '',
+      prochaine: r.prochaine || null, date: r.prochaine || null, attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0,
+      retard: r.prochaine && r.prochaine < aujourdhui ? ecartJours(r.prochaine, aujourdhui) : 0 });
+  }
+  const cols = COLONNES.map((c) => ({ ...c, cartes: [] }));
+  const parCle = Object.fromEntries(cols.map((c) => [c.cle, c]));
+  for (const c of cartes) parCle[colonneDe(c, aujourdhui)].cartes.push(c);
+  const tri = (a, b) => {
+    const ma = a.ordre != null, mb = b.ordre != null;
+    if (ma && mb) return a.ordre - b.ordre;
+    if (ma !== mb) return ma ? -1 : 1;
+    return (b.retard - a.retard) || String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr');
+  };
+  for (const c of cols) c.cartes.sort(tri);
+  const rdv = (j) => evenements.filter((e) => !e.annule && e.debut && e.debut.slice(0, 10) === j).sort((a, b) => a.debut.localeCompare(b.debut));
+  parCle.aujourdhui.rendez_vous = rdv(aujourdhui);
+  parCle.demain.rendez_vous = rdv(ajouterJours(aujourdhui, 1));
+  return cols;
+}
+
+// Date donnée à une carte lâchée dans une colonne. null = « Un jour ». undefined = il faut choisir une date.
+export function dateDeColonne(cle, aujourdhui) {
+  if (cle === 'aujourdhui') return aujourdhui;
+  if (cle === 'demain') return ajouterJours(aujourdhui, 1);
+  if (cle === 'un_jour') return null;
+  return undefined;
+}

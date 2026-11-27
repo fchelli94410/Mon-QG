@@ -4,7 +4,7 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { maJournee, cetteSemaine, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, maJournee, cetteSemaine, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
 
@@ -59,6 +59,13 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
   const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
+  if (vue === 'tableau') {
+    const [rv, faites] = await Promise.all([rendezVous(auj, ajouterJours(auj, 1)), c.base.lire('qg_taches', { statut: 'faite' })]);
+    const colonnes = tableau({ ...d, evenements: rv.evenements }, auj);
+    const fait = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;
+    const reste = colonnes[0].cartes.length;
+    return { aujourdhui: auj, colonnes, agenda: rv.agenda, fait, reste, questions: questions.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix })) };
+  }
   if (vue === 'semaine') {
     const rv = await rendezVous(auj, ajouterJours(auj, 6));
     return { aujourdhui: auj, jours: cetteSemaine({ ...d, evenements: rv.evenements }, auj), agenda: rv.agenda, ...q };

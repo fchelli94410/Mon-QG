@@ -1,9 +1,11 @@
 // Ma journée — écran d'accueil de la refonte (cahier des charges § 2.1).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur). Aucune autre source.
 
+import { rendreTableau, glisser } from './tableau.js?v=2';
+
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null, annuler: null };
+const etat = { vue: 'tableau', donnees: null, annuler: null };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -11,7 +13,7 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); const t = `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`; return t[0].toUpperCase() + t.slice(1); };
 const dateCourte = (j) => (j ? `${j.slice(8, 10)}/${j.slice(5, 7)}` : '');
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
-const TITRES = { jour: 'Aujourd’hui', semaine: 'Cette semaine', attente: 'En attente', echeances: 'Échéances', unjour: 'Un jour' };
+const TITRES = { tableau: 'Ma journée', jour: 'Aujourd’hui', semaine: 'Cette semaine', attente: 'En attente', echeances: 'Échéances', unjour: 'Un jour' };
 
 async function api(params = '', corps) {
   const r = await fetch(API + params, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
@@ -53,6 +55,7 @@ async function charger(vue = etat.vue) {
   }
   const d = etat.donnees;
   $('#jour-sem').textContent = dateLongue(d.aujourdhui);
+  document.body.classList.toggle('mode-tableau', vue === 'tableau');
   $('#contenu').innerHTML = (VUES[vue] || VUES.jour)(d);
   $('#compte').textContent = '';
   brancher();
@@ -113,6 +116,7 @@ const carteEcheance = (l) => {
 };
 
 const VUES = {
+  tableau: (d) => rendreTableau(d),
   jour(d) {
     const rdvs = d.rendez_vous || [];
     const lignes = d.lignes || [];
@@ -190,7 +194,7 @@ function fermerFeuille() { $('#feuille').hidden = true; $('#fond').hidden = true
 function feuilleLigne(li) {
   const id = li.dataset.id;
   const genre = li.dataset.genre;
-  const titre = [...li.querySelectorAll('.t, .o')].map((x) => x.textContent).join(' : ');
+  const titre = [...li.querySelectorAll('.t, .o, .ct, .cs')].map((x) => x.textContent).join(' : ');
   const choix = genre === 'tache'
     ? [['deplacer:demain', 'Demain', 'principal'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour'], ['effacer', 'Effacer', 'danger']]
     : genre === 'relance'
@@ -243,6 +247,35 @@ function ajouter() {
     await action({ action: 'ajouter', texte });
     charger();
   };
+}
+
+// ---------- Tableau : carte lâchée dans une autre colonne ----------
+const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+async function deplacerCarte(li, col) {
+  const id = li.dataset.id;
+  const genre = li.dataset.genre;
+  const auj = etat.donnees.aujourdhui;
+  const fixe = col === 'aujourdhui' ? auj : col === 'demain' ? plusJours(auj, 1) : col === 'un_jour' ? null : undefined;
+  if (genre !== 'tache' && (col === 'un_jour')) { toast('Une relance garde une date'); return charger(); }
+  if (genre === 'tache' && col === 'attente') { toast('« En attente » sert aux relances'); return charger(); }
+  const envoyer = async (date) => {
+    if (genre === 'tache') await action({ action: 'deplacer', id, date }, null);
+    else await action({ action: 'relance_reporter', id, date }, null);
+    toast(date ? `Déplacé au ${date.slice(8, 10)}/${date.slice(5, 7)}` : 'Rangé dans « Un jour »');
+    charger();
+  };
+  if (fixe !== undefined) return envoyer(fixe);
+  // Cette semaine / Plus tard / En attente (relance) : on choisit le jour
+  const min = col === 'semaine' ? plusJours(auj, 2) : col === 'plus_tard' ? plusJours(auj, 7) : plusJours(auj, 1);
+  const max = col === 'semaine' ? plusJours(auj, 6) : '';
+  feuille(`<p class="ft">Quel jour ?</p><input type="date" id="d" min="${min}" ${max ? `max="${max}"` : ''} value="${min}"><button class="valider" id="ok">Valider</button>`);
+  $('#ok').onclick = () => { const date = $('#d').value; if (!date) return; fermerFeuille(); envoyer(date); };
+  $('#fond').onclick = () => { fermerFeuille(); $('#fond').onclick = fermerFeuille; charger(); };
+}
+async function ordonnerColonne(colEl) {
+  if (!colEl) return;
+  const ids = [...colEl.querySelectorAll('.carte[data-genre="tache"]')].map((x) => x.dataset.id);
+  if (ids.length > 1) await action({ action: 'ordonner_liste', ids }, null);
 }
 
 // ---------- Réordonner à la main : rester appuyé puis glisser (T11) ----------
@@ -309,6 +342,20 @@ function brancher() {
     };
   });
   document.querySelectorAll('.liste.taches').forEach(reordonnable);
+  const board = $('#board');
+  if (board) {
+    const enCours = glisser(board, { deplacer: deplacerCarte, ordonner: ordonnerColonne });
+    board.onclick = (e) => {
+      const li = e.target.closest('.carte');
+      if (!li || enCours()) return;
+      if (e.target.closest('.rond')) return faite(li);
+      const br = e.target.closest('[data-r]');
+      if (br) { li.classList.add('fini'); return action({ action: br.dataset.r, id: li.dataset.id }).then(() => charger()); }
+      feuilleLigne(li);
+    };
+    const lq = document.querySelector('.lien-q');
+    if (lq) lq.onclick = (e) => { e.preventDefault(); $('#col-questions').scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); };
+  }
 }
 
 $('#menu-btn').onclick = () => {
@@ -325,4 +372,4 @@ $('#menu').onclick = (e) => {
 $('#fond').onclick = fermerFeuille;
 $('#parler').onclick = ajouter;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) charger(); });
-charger('jour');
+charger('tableau');

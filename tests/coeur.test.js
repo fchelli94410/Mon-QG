@@ -348,3 +348,28 @@ test('Échéance : elle entre dans ma journée la veille, marquée « demain der
   assert.equal(j.reste, 1);
   assert.equal(j.lignes[0].detail, 'demain dernier délai');
 });
+
+test('Tableau : chaque chose dans une seule colonne, dans l’ordre du temps', async () => {
+  const { tableau, dateDeColonne } = await import('../api/_coeur/regles.js');
+  const cols = tableau({
+    taches: [
+      { id: 'a', statut: 'ouverte', titre: 'Retard', date: '2026-11-20' },
+      { id: 'b', statut: 'ouverte', titre: 'Demain', date: '2026-11-27' },
+      { id: 'c', statut: 'ouverte', titre: 'Semaine', date: '2026-11-30' },
+      { id: 'd', statut: 'ouverte', titre: 'Plus tard', date: '2026-12-20' },
+      { id: 'e', statut: 'ouverte', titre: 'Un jour', date: null },
+      { id: 'f', statut: 'faite', titre: 'Faite', date: JOUR }
+    ],
+    relances: [
+      { id: 'r1', statut: 'ouverte', genre: 'attente', objet: 'Due', prochaine: JOUR },
+      { id: 'r2', statut: 'ouverte', genre: 'attente', objet: 'Pas encore', prochaine: '2026-12-03' },
+      { id: 'e1', statut: 'ouverte', genre: 'echeance', objet: 'Payer', prochaine: '2026-11-27' },
+      { id: 'e2', statut: 'ouverte', genre: 'echeance', objet: 'Déclarer', prochaine: '2026-12-15' }
+    ]
+  }, JOUR);
+  const ids = Object.fromEntries(cols.map((c) => [c.cle, c.cartes.map((x) => x.id)]));
+  assert.deepEqual(ids, { aujourdhui: ['a', 'r1', 'e1'], demain: ['b'], semaine: ['c'], plus_tard: ['e2', 'd'], un_jour: ['e'], attente: ['r2'] });
+  assert.equal(dateDeColonne('demain', JOUR), '2026-11-27');
+  assert.equal(dateDeColonne('un_jour', JOUR), null);
+  assert.equal(dateDeColonne('semaine', JOUR), undefined);
+});
