@@ -389,3 +389,29 @@ test('Question en deux lignes : le sujet en gras, dessous la question courte', a
   assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
   assert.ok(r.sous.length <= 70);
 });
+
+test('Programme : actions, échéances et relances sur la semaine, le mois, l’année ; retard en tête', async () => {
+  const { programme } = await import('../api/_coeur/regles.js');
+  const d = {
+    taches: [
+      { id: 'a', statut: 'ouverte', titre: 'En retard', date: '2026-11-20' },
+      { id: 'b', statut: 'ouverte', titre: 'Mardi', date: '2026-12-01' },
+      { id: 'c', statut: 'ouverte', titre: 'Dans 3 semaines', date: '2026-12-17', source_id: 'outlook:x' },
+      { id: 'd', statut: 'ouverte', titre: 'Sans date', date: null },
+      { id: 'e', statut: 'faite', titre: 'Faite', date: JOUR }
+    ],
+    relances: [
+      { id: 'r', statut: 'ouverte', genre: 'attente', objet: 'GitHub', prochaine: '2026-11-30' },
+      { id: 'x', statut: 'ouverte', genre: 'echeance', objet: 'Payer TH', prochaine: '2026-12-15' },
+      { id: 'y', statut: 'fermee', genre: 'attente', objet: 'Réglée', prochaine: '2026-11-28' }
+    ]
+  };
+  const s = programme(d, JOUR, 'semaine');
+  assert.deepEqual(s.compteurs, { actions: 2, echeances: 0, relances: 1 });
+  assert.equal(s.groupes[0].titre, 'En retard');
+  const m = programme(d, JOUR, 'mois');
+  assert.deepEqual(m.compteurs, { actions: 3, echeances: 1, relances: 1 });
+  assert.ok(m.groupes.some((g) => g.titre === 'Semaine du 14/12'));
+  const sd = programme(d, JOUR, 'sansdate');
+  assert.deepEqual(sd.groupes.map((g) => g.cartes.map((c) => c.id)), [['d']]);
+});

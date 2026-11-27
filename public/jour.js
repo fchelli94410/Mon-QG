@@ -1,12 +1,12 @@
 // Mon QG — accueil de la refonte (cahier des charges § 2.1, revu avec Franck le 27/11).
 // Accueil = le coup d'œil : la carte des 3 compteurs (rendez-vous, à faire, dossiers en cours) et les questions.
-// Un appui sur un compteur ouvre sa page. Les listes complètes sont dans les onglets en bas (Tâches, En attente,
-// Dossiers, Idées), rangées en groupes repliables qu'on ouvre seulement si besoin.
+// Un appui sur un compteur ouvre sa page. Onglets en bas : Programme (actions, échéances, relances par semaine, mois,
+// année ou sans date), Dossiers et Idées (groupes repliables).
 // Lit et écrit uniquement par /api/home?op=coeur (le cœur).
 
 const $ = (s) => document.querySelector(s);
 const API = '/api/home?op=coeur';
-const etat = { vue: 'jour', donnees: null };
+const etat = { vue: 'jour', donnees: null, periode: 'semaine', filtre: null };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -16,7 +16,7 @@ const dateLongue = (j) => { const d = new Date(j + 'T12:00:00'); return majuscul
 const dateCourte = (j) => { if (!j) return ''; const d = new Date(j + 'T12:00:00'); return `${JOURS[d.getDay()].slice(0, 3)}. ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const heure = (iso) => { if (!iso || iso.length <= 10) return 'Journée'; const [h, m] = iso.slice(11, 16).split(':'); return `${Number(h)} h${m !== '00' ? ' ' + m : ''}`; };
 const plusJours = (j, n) => { const d = new Date(j + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', taches: 'Tâches', attente: 'En attente', projets: 'Dossiers', idees: 'Idées' };
+const TITRES = { rdv: 'Rendez-vous', faire: 'À faire', jour: 'Aujourd’hui', programme: 'Programme', projets: 'Dossiers', idees: 'Idées' };
 
 // ---------- Échanges avec le serveur ----------
 async function api(params = '', corps) {
@@ -123,7 +123,7 @@ const VUES = {
     ].join('');
     // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
-      + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire', 'c-faire')
+      + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
       + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
   },
   // Pages ouvertes depuis les compteurs
@@ -134,17 +134,18 @@ const VUES = {
   },
   faire(d) {
     const lignes = d.lignes || [];
-    return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', null, 'c-faire');
+    return bloc('Aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', null, 'c-faire');
   },
-  taches(d) {
-    return d.groupes.filter((g) => g.cartes.length).map((g, i) => groupe(g.titre, g.cartes.length, `<ul class="liste">${g.cartes.map((c) => ligne(c, { date: g.cle === 'semaine' || g.cle === 'plus_tard' })).join('')}</ul>`, i === 0)).join('')
-      || '<p class="fini-l">Aucune tâche.</p>';
-  },
-  attente(d) {
-    const rel = d.relances.map((r) => ligne({ genre: 'relance', id: r.id, objet: r.objet, contact: r.contact, relance_le: r.prochaine })).join('');
-    const ech = d.echeances.map((r) => ligne({ genre: 'echeance', id: r.id, titre: r.objet, prochaine: r.prochaine })).join('');
-    return groupe('Tu attends une réponse', d.relances.length, rel ? `<ul class="liste">${rel}</ul>` : '<p class="vide-l">Personne.</p>', true)
-      + groupe('Dates limites', d.echeances.length, ech ? `<ul class="liste">${ech}</ul>` : '<p class="vide-l">Aucune.</p>', false);
+  // Programme : même présentation que l'accueil ; compteurs Actions / Échéances / Relances, période au choix
+  programme(d) {
+    const c = d.compteurs;
+    const tuile = (cle, n, mot) => `<button class="tuile${etat.filtre === cle ? ' forte' : ''}" data-filtre="${cle}"><b>${n}</b><span>${mot}${n > 1 ? 's' : ''}</span></button>`;
+    const resume = `<section class="resume"><div class="tuiles">${tuile('actions', c.actions, 'action')}${tuile('echeances', c.echeances, 'échéance')}${tuile('relances', c.relances, 'relance')}</div>
+      <div class="periodes">${[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['sansdate', 'Sans date']].map(([k, t]) => `<button data-periode="${k}"${etat.periode === k ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></section>`;
+    const garde = (x) => !etat.filtre || (etat.filtre === 'actions' ? x.genre === 'tache' : etat.filtre === 'echeances' ? x.genre === 'echeance' : x.genre === 'relance');
+    const titreGroupe = (g) => (/^\d{4}-\d{2}-\d{2}$/.test(g.titre) ? dateLongue(g.titre) : majuscule(g.titre));
+    const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
+    return resume + (blocs || '<p class="fini-l">Rien de prévu sur cette période.</p>');
   },
   projets(d) {
     if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
@@ -170,7 +171,7 @@ async function charger(vue = etat.vue) {
   const source = vue === 'rdv' || vue === 'faire' ? 'jour' : vue;
   $('#retour').hidden = !(vue === 'rdv' || vue === 'faire');
   try {
-    etat.donnees = await api('&vue=' + source);
+    etat.donnees = await api('&vue=' + source + (vue === 'programme' ? '&periode=' + etat.periode : ''));
   } catch (e) {
     if (e.message !== 'connexion') $('#contenu').innerHTML = `<p class="vide-l">Pas de réseau : ${esc(e.message)}</p>`;
     return;
@@ -293,7 +294,9 @@ function brancher() {
     };
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
-  document.querySelectorAll('.tuile, .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
+  document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
+  document.querySelectorAll('.tuile[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });
+  document.querySelectorAll('[data-periode]').forEach((b) => { b.onclick = () => { etat.periode = b.dataset.periode; charger('programme'); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }

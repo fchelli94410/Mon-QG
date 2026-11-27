@@ -4,7 +4,7 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { tableau, maJournee, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, programme, maJournee, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
 
@@ -87,17 +87,12 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
   const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
-  if (vue === 'attente') {
-    const parDate = (a, b) => String(a.prochaine).localeCompare(String(b.prochaine));
-    return { aujourdhui: auj, relances: d.relances.filter((r) => r.genre === 'attente').sort(parDate), echeances: d.relances.filter((r) => r.genre === 'echeance').sort(parDate) };
-  }
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
     return { aujourdhui: auj, mois, points: pointsDuMois(d.relances, mois) };
   }
-  if (vue === 'taches') {
-    const colonnes = tableau(d, auj).filter((col) => col.cle !== 'attente').map((col) => ({ cle: col.cle, titre: col.titre, cartes: col.cartes }));
-    return { aujourdhui: auj, groupes: colonnes };
+  if (vue === 'programme') {
+    return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine') };
   }
   if (vue === 'projets') {
     const projets = await (lecteurs.projets)().catch(() => null);

@@ -1,7 +1,7 @@
 // Cœur de Mon QG — les règles, écrites une seule fois, sans IA, toutes testées (tests/coeur.test.js).
 // Chaque règle répond à une exigence de Franck (cahier des charges du 26/11/2026) rappelée en commentaire.
 
-import { ajouterJours, ajouterJoursOuvres, ecartJours } from './dates.js';
+import { ajouterJours, ajouterJoursOuvres, ecartJours, jourSemaine } from './dates.js';
 
 export const DELAI_RELANCE_JOURS = 5; // « relance sans date : 5 jours par défaut après un mail envoyé »
 export const RELANCES_AVANT_DECISION = 2; // « après plusieurs relances sans réponse, Mon QG me demande de décider »
@@ -222,4 +222,36 @@ export function dateDeColonne(cle, aujourdhui) {
   if (cle === 'demain') return ajouterJours(aujourdhui, 1);
   if (cle === 'un_jour') return null;
   return undefined;
+}
+
+// ---------- Programme (onglet « Programme », demande du 27/11) ----------
+// Toutes les choses à faire sur une période : actions (tâches, dont celles venues d'un mail), échéances et relances.
+// Périodes glissantes à partir d'aujourd'hui : semaine = 7 jours, mois = 30 jours, année = 365 jours ; « sans date » à part.
+// Ce qui est en retard est toujours en tête, quelle que soit la période.
+export const PERIODES = { semaine: 7, mois: 30, annee: 365 };
+const MOIS_COURTS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+export function programme(donnees, aujourdhui, periode = 'semaine') {
+  const toutes = tableau(donnees, aujourdhui).flatMap((c) => c.cartes);
+  const sansDate = periode === 'sansdate';
+  const fin = sansDate ? null : ajouterJours(aujourdhui, (PERIODES[periode] || 7) - 1);
+  const dans = toutes.filter((c) => (sansDate ? !c.date : c.date && c.date <= fin));
+  const genre = (c) => (c.genre === 'tache' ? 'actions' : c.genre === 'echeance' ? 'echeances' : 'relances');
+  const compteurs = { actions: 0, echeances: 0, relances: 0 };
+  for (const c of dans) compteurs[genre(c)]++;
+
+  // regroupement : par jour (semaine), par semaine (mois), par mois (année)
+  const groupes = new Map();
+  const ajouter = (cle, titre, c) => { if (!groupes.has(cle)) groupes.set(cle, { cle, titre, cartes: [] }); groupes.get(cle).cartes.push(c); };
+  const tries = [...dans].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr'));
+  for (const c of tries) {
+    if (sansDate) { ajouter('sansdate', 'Sans date', c); continue; }
+    if (c.date < aujourdhui) { ajouter('0-retard', 'En retard', c); continue; }
+    if (c.date === aujourdhui) { ajouter(c.date, 'Aujourd’hui', c); continue; }
+    if (periode === 'semaine') ajouter(c.date, c.date === ajouterJours(aujourdhui, 1) ? 'Demain' : c.date, c);
+    else if (periode === 'mois') { const lundi = ajouterJours(c.date, -jourSemaine(c.date)); ajouter('s' + lundi, `Semaine du ${lundi.slice(8, 10)}/${lundi.slice(5, 7)}`, c); }
+    else ajouter(c.date.slice(0, 7), `${MOIS_COURTS[Number(c.date.slice(5, 7)) - 1]} ${c.date.slice(0, 4)}`, c);
+  }
+  const ordre = [...groupes.values()].sort((a, b) => a.cle.localeCompare(b.cle));
+  return { periode, fin, compteurs, groupes: ordre };
 }

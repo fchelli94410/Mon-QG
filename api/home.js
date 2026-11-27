@@ -547,7 +547,7 @@ export default async function handler(req, res) {
         return send(res, 200, await agir(corps));
       }
       const q = new URL(req.url, 'http://x').searchParams;
-      return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois') }));
+      return send(res, 200, await lireVue(q.get('vue') || 'jour', { mois: q.get('mois'), periode: q.get('periode') }));
     } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   // 26/11 refonte : transfert unique Notion → cœur (Supabase). « essai=1 » montre seulement ce qui serait fait.

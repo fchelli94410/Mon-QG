@@ -120,6 +120,13 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
 - **Style** : beaucoup de blanc, une seule couleur d'accent, du relief (cartes), des titres de blocs forts avec leur nombre, et des titres de cartes plus marqués que les détails. Pas d'icônes décoratives. Inspiration : Kolecto, Things 3. *(Revu par Franck le 27/11.)*
   - **Ordre de l'accueil** *(Franck, 27/11)* : Rendez-vous, puis À faire, puis À confirmer (questions Oui/Non).
 
+### 2.1 bis Écrans revus avec Franck le 27/11 (remplacent ce qui précède en cas de différence)
+- **Accueil (coup d'œil)** : carte bleue de 3 compteurs (rendez-vous, à faire, dossiers en cours) ; prochain rendez-vous ; la liste « À faire aujourd'hui » directement (les tâches sont le plus important) ; puis les questions. Un appui sur un compteur ouvre sa page.
+- **Tout est une tâche** : chaque ligne a son titre en gros et, dessous, son genre en couleur (Action, Mail, Relance, Échéance) suivi du contexte.
+- **Questions** : le sujet en gras, dessous la question courte.
+- **Onglets en bas** : Aujourd'hui, Programme, Dossiers, Idées.
+- **Programme** : même carte bleue avec 3 compteurs (actions, échéances, relances ; un appui filtre) et le choix de la période (Semaine, Mois, Année, Sans date) ; le retard toujours en tête. Remplace les anciens onglets Tâches, En attente et Échéances.
+
 ### 2.2 PC (en plus)
 - **Mois** : un calendrier, avec un point par jour (une couleur pour les échéances, une autre pour les relances). Un appui sur un jour montre le détail.
 - **Échéances** et **En attente** : deux listes séparées.
