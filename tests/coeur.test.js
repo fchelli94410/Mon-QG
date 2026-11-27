@@ -99,15 +99,33 @@ test('Doublon : un mail envoyé ne crée qu’une relance, même analysé deux f
   assert.equal(c.base.tables.qg_relances.length, 1);
 });
 
-test('Doublon : rendez-vous déjà prévu à la même heure avec un titre proche = pas recréé', () => {
-  const e = [{ titre: 'RDV dentiste', debut: '2026-11-27T15:00', cle: 'x' }];
+test('Agenda : jamais deux fois le même rendez-vous, jamais de chevauchement (créneau libre proposé)', () => {
+  const e = [{ titre: 'RDV dentiste', debut: '2026-11-27T15:00', fin: '2026-11-27T16:00', cle: 'x' }];
   assert.equal(verifierRendezVous(e, { titre: 'Dentiste', date: '2026-11-27', heure: '15:00' }).action, 'existe');
-  assert.equal(verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '15:00' }).action, 'question');
+  const c = verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '15:30' });
+  assert.equal(c.action, 'chevauchement');
+  assert.equal(c.libre, '16:00');
   assert.equal(verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '16:00' }).action, 'creer');
+  assert.equal(verifierRendezVous(e, { titre: 'Notaire', date: '2026-11-27', heure: '14:00' }).action, 'creer', '14 h-15 h touche sans chevaucher');
   const p1 = preparerRendezVous({ titre: 'RDV dentiste', date: '2026-11-27', heure: '15:00' });
-  const p2 = preparerRendezVous({ titre: 'RDV dentiste', date: '2026-11-27', heure: '15:00' });
+  const p2 = preparerRendezVous({ titre: 'rendez-vous avec le dentiste', date: '2026-11-27', heure: '15:00' });
   assert.equal(p1.graph.transactionId, p2.graph.transactionId, 'même demande répétée = même identifiant : Outlook ne crée qu’une fois');
-  assert.equal(p1.cle, cleRendezVous({ titre: 'dentiste', date: '2026-11-27', heure: '15:00' }));
+  assert.equal(p1.cle, cleRendezVous({ titre: 'Dentiste', date: '2026-11-27', heure: '15:00' }));
+});
+
+test('Agenda : titre clair, infos utiles dans le corps, rappel la veille à 19 h, jamais caché', async () => {
+  const { titreRendezVous, CATEGORIE_RDV } = await import('../api/_coeur/index.js');
+  assert.equal(titreRendezVous('rdv avec le dentiste.'), 'Dentiste');
+  const p = preparerRendezVous({ titre: 'Dr Fontanella', date: '2026-12-03', heure: '11:00', contact: 'Inès Fontanella', telephone: '01 23 45 67 89', adresse: '12 rue de Rivoli, Paris', notion: 'https://notion.so/x', detail: 'Devis dentaire et courrier pour l’hôpital' });
+  const corps = p.graph.body.content;
+  assert.match(corps, /Devis dentaire/);
+  assert.match(corps, /href="tel:0123456789"/);
+  assert.match(corps, /maps\.apple\.com/);
+  assert.match(corps, /notion\.so/);
+  assert.equal(p.graph.location.displayName, '12 rue de Rivoli, Paris');
+  assert.equal(p.graph.reminderMinutesBeforeStart, 16 * 60, 'veille 19 h → 11 h = 16 h avant');
+  assert.ok(!p.graph.categories.includes('Mon QG'), 'la catégorie « Mon QG » est cachée de l’écran : jamais pour un vrai rendez-vous');
+  assert.equal(p.graph.categories[0], CATEGORIE_RDV);
 });
 
 // ---------- 2. Une chose faite ou effacée n'est jamais comptée ----------

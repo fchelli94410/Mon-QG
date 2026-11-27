@@ -119,6 +119,8 @@ const VUES = {
     </section>`;
     const reperes = [
       prochain ? `<button class="repere" data-vue="rdv"><span class="rp-c c1">Prochain rendez-vous</span><span class="rp-t">${esc(heure(prochain.debut))} · ${esc(prochain.titre)}</span></button>` : '',
+      // rappel de la veille : les rendez-vous de demain sont annoncés sur l'accueil
+      (d.rendez_vous_demain || []).length ? `<button class="repere" data-vue="rdv"><span class="rp-c c3">Demain</span>${d.rendez_vous_demain.map((e) => `<span class="rp-t">${esc(heure(e.debut))} · ${esc(e.titre)}</span>`).join('')}</button>` : '',
 ''
     ].join('');
     // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
@@ -130,7 +132,9 @@ const VUES = {
   rdv(d) {
     const rdvs = d.rendez_vous || [];
     const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv');
+    const dem = d.rendez_vous_demain || [];
+    return bloc('Aujourd’hui', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, null, 'c-rdv')
+      + bloc('Demain', dem.length, dem.length ? `<ul class="liste">${dem.map(rdv).join('')}</ul>` : '<p class="vide-l">Aucun rendez-vous demain.</p>', null, null, 'c-rdv');
   },
   faire(d) {
     const lignes = d.lignes || [];

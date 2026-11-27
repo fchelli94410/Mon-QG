@@ -79,6 +79,7 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 .rp-c { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
 .rp-c.c1 { color: var(--bleu); }
 .rp-c.c2 { color: var(--rouge); }
+.rp-c.c3 { color: var(--accent); }
 .rp-t { font-size: 17px; font-weight: 700; }
 .retour { color: var(--accent); font-size: 17px; font-weight: 600; margin-bottom: 4px; }
 

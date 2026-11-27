@@ -352,39 +352,98 @@ export function cleRendezVous({ date, heure, titre }) {
   return `rdv:${date}T${heure}:${mots(titre).filter((m) => m !== 'rdv').sort().join('-')}`.slice(0, 200);
 }
 
-export function preparerRendezVous({ titre, date, heure, duree_min = 60, lieu = null, detail = null }) {
+// Titre d'agenda clair : sans « RDV » en double, première lettre en majuscule, 60 caractères au plus.
+export function titreRendezVous(titre) {
+  let t = String(titre || '').replace(/\s+/g, ' ').replace(/^(rdv|rendez-vous)\s*(avec\s+)?(le\s+|la\s+|les\s+)?/i, '').replace(/[.;,\s]+$/, '').trim();
+  if (!t) t = 'Rendez-vous';
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return t.length > 60 ? t.slice(0, 59).trim() + '…' : t;
+}
+
+// Corps du rendez-vous : toutes les infos utiles, une par ligne, liens cliquables (Outlook et iPhone).
+export function corpsRendezVous({ detail, contact, telephone, adresse, notion, mail, visio, autres = [] } = {}) {
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const lien = (url, texte) => `<a href="${esc(url)}">${esc(texte)}</a>`;
+  const lignes = [];
+  if (detail) lignes.push(`<p>${esc(detail)}</p>`);
+  const infos = [];
+  if (contact) infos.push(`<b>Avec :</b> ${esc(contact)}`);
+  if (telephone) infos.push(`<b>Téléphone :</b> ${lien('tel:' + String(telephone).replace(/[^\d+]/g, ''), telephone)}`);
+  if (adresse) infos.push(`<b>Adresse :</b> ${lien('https://maps.apple.com/?q=' + encodeURIComponent(adresse), adresse)}`);
+  if (visio) infos.push(`<b>Visio :</b> ${lien(visio, visio)}`);
+  if (mail) infos.push(`<b>Mail lié :</b> ${lien(mail.lien, mail.titre || 'ouvrir le mail')}`);
+  if (notion) infos.push(`<b>Fiche :</b> ${lien(notion, 'ouvrir la fiche du dossier')}`);
+  for (const a of autres) infos.push(esc(a));
+  if (infos.length) lignes.push(`<p>${infos.join('<br>')}</p>`);
+  lignes.push('<p style="color:#888">Ajouté par Mon QG</p>');
+  return lignes.join('');
+}
+
+// Minutes entre la veille à 19 h et le début du rendez-vous : le rappel Outlook arrive la veille au soir sur l'iPhone.
+export function rappelVeille(date, heure) {
+  const [h, m] = heure.split(':').map(Number);
+  return (24 - 19) * 60 + h * 60 + m;
+}
+
+export const CATEGORIE_RDV = 'Rdv Mon QG'; // jamais « Mon QG » : cette catégorie sert aux rappels techniques, cachés partout
+
+// Prépare un rendez-vous Outlook. Refuse un rendez-vous sans heure (c'est une tâche).
+// L'étiquette cachée (propriété étendue) porte la clé : Mon QG vérifie qu'elle n'existe pas avant de créer, et
+// `transactionId` empêche Outlook de créer deux fois le même rendez-vous si l'envoi est répété.
+export function preparerRendezVous({ titre, date, heure, duree_min = 60, lieu = null, ...infos }) {
   if (!estEvenement({ date, heure })) return { erreur: 'sans_heure' };
-  const cle = cleRendezVous({ date, heure, titre });
+  const propre = titreRendezVous(titre);
+  const cle = cleRendezVous({ date, heure, titre: propre });
   const [a, mo, j] = date.split('-').map(Number);
   const [h, m] = heure.split(':').map(Number);
   const fin = new Date(Date.UTC(a, mo - 1, j, h, m + duree_min)).toISOString().slice(0, 16);
   return {
     cle,
+    titre: propre,
+    debut: `${date}T${heure}`,
+    fin,
     graph: {
-      subject: titre,
+      subject: propre,
       start: { dateTime: `${date}T${heure}:00`, timeZone: 'Europe/Paris' },
       end: { dateTime: `${fin}:00`, timeZone: 'Europe/Paris' },
-      ...(lieu ? { location: { displayName: lieu } } : {}),
-      ...(detail ? { body: { contentType: 'text', content: detail } } : {}),
+      ...(lieu || infos.adresse ? { location: { displayName: lieu || infos.adresse } } : {}),
+      body: { contentType: 'html', content: corpsRendezVous(infos) },
+      isReminderOn: true,
+      reminderMinutesBeforeStart: rappelVeille(date, heure),
       transactionId: uuidDepuis(cle),
-      categories: ['Mon QG'],
+      categories: [CATEGORIE_RDV],
       singleValueExtendedProperties: [{ id: PROP_CLE_RDV, value: cle }]
     }
   };
 }
 
-// Avant de créer : un rendez-vous déjà prévu au même moment avec un titre proche = on ne recrée pas.
-// Renvoie { action: 'creer' | 'existe' | 'question', evenement? }.
-export function verifierRendezVous(existants, { titre, date, heure }) {
-  const cle = cleRendezVous({ date, heure, titre });
-  const memeCle = (existants || []).find((e) => e.cle === cle);
+// Avant de créer :
+//   - même clé, ou même moment avec un titre proche → il existe déjà, on ne recrée pas ;
+//   - un autre rendez-vous qui chevauche le créneau → on ne crée pas, on propose le premier créneau libre.
+// existants : [{ titre, debut: 'AAAA-MM-JJTHH:MM', fin: 'AAAA-MM-JJTHH:MM', cle? }]
+// Renvoie { action: 'creer' | 'existe' | 'chevauchement', evenement?, libre? }.
+export function verifierRendezVous(existants, { titre, date, heure, duree_min = 60 }) {
+  const propre = titreRendezVous(titre);
+  const cle = cleRendezVous({ date, heure, titre: propre });
+  const liste = (existants || []).filter((e) => !e.annule && e.debut && e.debut.length > 10);
+  const memeCle = liste.find((e) => e.cle === cle);
   if (memeCle) return { action: 'existe', evenement: memeCle };
-  const memeHeure = (existants || []).filter((e) => !e.annule && e.debut && e.debut.slice(0, 16) === `${date}T${heure}`);
-  const sansRdv = (x) => String(x || '').replace(/\b(rdv|rendez-vous|reunion)\b/gi, ' ');
-  const v = comparer(sansRdv(titre), memeHeure, (e) => sansRdv(e.titre));
+  const debut = `${date}T${heure}`;
+  const memeHeure = liste.filter((e) => e.debut.slice(0, 16) === debut);
+  const v = comparer(titreRendezVous(titre), memeHeure, (e) => titreRendezVous(e.titre));
   if (v.verdict === 'meme') return { action: 'existe', evenement: v.element };
-  if (memeHeure.length) return { action: 'question', evenement: memeHeure[0] }; // deux rendez-vous à la même heure : on demande
-  return { action: 'creer' };
+  const finDe = (d, min) => { const [a, mo, j] = d.slice(0, 10).split('-').map(Number); const [h, m] = d.slice(11, 16).split(':').map(Number); return new Date(Date.UTC(a, mo - 1, j, h, m + min)).toISOString().slice(0, 16); };
+  const chevauche = (d, f) => liste.find((e) => e.debut.slice(0, 16) < f && (e.fin || finDe(e.debut, 60)).slice(0, 16) > d);
+  const conflit = chevauche(debut, finDe(debut, duree_min));
+  if (!conflit) return { action: 'creer' };
+  // premier créneau libre du même jour après le conflit, avant 21 h
+  let essai = (conflit.fin || finDe(conflit.debut, 60)).slice(0, 16);
+  for (let i = 0; i < 12 && essai.slice(0, 10) === date && essai.slice(11, 16) <= '21:00'; i++) {
+    const autre = chevauche(essai, finDe(essai, duree_min));
+    if (!autre) return { action: 'chevauchement', evenement: conflit, libre: essai.slice(11, 16) };
+    essai = (autre.fin || finDe(autre.debut, 60)).slice(0, 16);
+  }
+  return { action: 'chevauchement', evenement: conflit, libre: null };
 }
 
 function uuidDepuis(s) {

@@ -58,6 +58,13 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
   - Un rendez-vous trouvé dans un mail devient une question en haut de l'accueil : « Ajouter RDV dentiste jeudi 15 h ? Oui/Non ».
   - Seul ce que Franck dicte lui-même est créé directement, et il est confirmé par « C'est fait ».
 - **A5. Déplacer un rendez-vous dit à l'oral** (« décale le dentiste à vendredi ») modifie le rendez-vous existant et n'en crée jamais un nouveau. S'il y a plusieurs candidats, une question.
+- **A7. Rendez-vous clair** *(demande du 27/11)* :
+  - **Titre** court et clair, sans « RDV » en double.
+  - **Corps** : tout ce qui est utile (détail, avec qui, téléphone cliquable, adresse ouverte dans Plans, lien de la visio, mail lié, fiche Notion du dossier).
+- **A8. Jamais de chevauchement** : un rendez-vous qui chevauche un autre n'est pas créé ; Mon QG propose le premier créneau libre du jour.
+- **A9. Prévenu la veille** :
+  - Rappel Outlook la veille à 19 h, qui arrive en notification sur l'iPhone.
+  - Sur l'accueil de Mon QG, un repère « Demain » liste les rendez-vous du lendemain.
 - **A6. L'agenda reste lisible.** Les rappels techniques de Mon QG (les miroirs actuels des tâches avec heure) disparaissent de l'agenda Outlook.
 
 ### 1.3 Relance (« En attente » : j'attends quelqu'un)

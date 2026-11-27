@@ -29,6 +29,7 @@ async function rendezVous(debut, fin) {
       titre: e.title,
       // l'heure affichée est celle de Paris
       debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : (e.date && e.date.start) || '',
+      fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null,
       journee: !!(e.date && e.date.start && e.date.start.length <= 10)
     }));
     return { evenements, agenda: 'ok' };
@@ -105,13 +106,16 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     return { aujourdhui: auj, idees, erreur };
   }
   // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets] = await Promise.all([rendezVous(auj, auj), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
+  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 1)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
   const j = maJournee({ ...d, evenements: rv.evenements }, auj);
+  const demain = ajouterJours(auj, 1);
+  const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
   const faitAujourdhui = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;
   return {
     aujourdhui: auj,
     lignes: j.lignes,
     rendez_vous: j.rendez_vous,
+    rendez_vous_demain: rdvDemain,
     agenda: rv.agenda,
     reste: j.reste,
     fait: faitAujourdhui,
@@ -173,13 +177,16 @@ async function ajouter(c, texte, auj) {
       const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
       if (!at) return { ok: false, message: 'Agenda Outlook non branché ici' };
       const ex = await getMsEvents(at, `${p.date}T00:00:00${decalage(p.date)}`, `${p.date}T23:59:59${decalage(p.date)}`);
-      const existants = (ex.events || []).map((e) => ({ titre: e.title, debut: e.date && e.date.start ? heureParis(e.date.start) : '' }));
+      if (!ex.events) return { ok: false, message: 'Outlook ne répond pas, rien n’a été ajouté' };
+      const existants = ex.events.map((e) => ({ titre: e.title, debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : '', fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null }));
       const v = verifierRendezVous(existants, p);
+      const h = (x) => x.replace(':', ' h ').replace(' h 00', ' h');
       if (v.action === 'existe') return { ok: true, message: `Déjà dans l'agenda : ${v.evenement.titre}` };
-      if (v.action === 'question') return { ok: false, message: `Il y a déjà « ${v.evenement.titre} » à ${p.heure.replace(':', ' h ')}. Dis « ajoute quand même » pour le garder aussi.` };
+      // jamais deux rendez-vous qui se chevauchent : on propose le premier créneau libre
+      if (v.action === 'chevauchement') return { ok: false, message: `Pas ajouté : « ${v.evenement.titre} » occupe déjà ce créneau.${v.libre ? ` Libre à ${h(v.libre)}.` : ''}` };
       const r = await fetch('https://graph.microsoft.com/v1.0/me/events', { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify(prep.graph) });
       if (!r.ok) return { ok: false, message: `Outlook a refusé (${r.status})` };
-      return { ok: true, message: `C'est fait : ${p.titre}, ${fmt(p.date)} à ${p.heure.replace(':', ' h ')}` };
+      return { ok: true, message: `C'est fait : ${prep.titre}, ${fmt(p.date)} à ${h(p.heure)}. Rappel la veille à 19 h.` };
     } catch (e) {
       return { ok: false, message: 'Outlook injoignable' };
     }
