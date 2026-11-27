@@ -20,3 +20,20 @@ export async function lireNotionPourTransfert() {
   ]);
   return { items: pages.map(toItem), relances: rel.map(relance) };
 }
+
+// Projets et idées restent dans Notion (cahier des charges D8 : « les projets restent comme avant ») : lecture seule ici.
+const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_text || '').join('').trim();
+export async function lireProjets() {
+  const pages = await toutLire(config().dataSource, { and: [{ property: 'Type', select: { equals: 'Projet' } }, { property: 'Archivé', checkbox: { equals: false } }] });
+  return pages.map((r) => {
+    const p = r.properties || {};
+    return { id: r.id, titre: txt(p['Élément']) || 'Sans titre', etat: (p['État projet'] && p['État projet'].select && p['État projet'].select.name) || '', domaine: (p.Domaine && p.Domaine.select && p.Domaine.select.name) || '', detail: txt(p['Détail']), lien: r.url };
+  });
+}
+export async function lireIdees() {
+  const pages = await toutLire(config().dataSource, { and: [{ or: [{ property: 'Type', select: { equals: 'Idée' } }, { property: 'Type', select: { equals: 'Idée business' } }] }, { property: 'Archivé', checkbox: { equals: false } }] });
+  return pages.map((r) => {
+    const p = r.properties || {};
+    return { id: r.id, titre: txt(p['Élément']) || 'Sans titre', genre: (p.Type && p.Type.select && p.Type.select.name) || 'Idée', detail: txt(p['Détail']), lien: r.url, cree: r.created_time };
+  }).sort((a, b) => String(b.cree).localeCompare(String(a.cree)));
+}

@@ -4,9 +4,15 @@
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
-import { tableau, maJournee, cetteSemaine, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
+import { tableau, maJournee, pointsDuMois, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
 const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
+
+// Lecture des projets et idées (Notion). Remplaçables dans les tests.
+export const lecteurs = {
+  projets: async () => (await import('./notion.js')).lireProjets(),
+  idees: async () => (await import('./notion.js')).lireIdees()
+};
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
 // et l'écran le dit : jamais d'erreur qui bloque la journée.
@@ -59,26 +65,28 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
   const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
-  if (vue === 'tableau') {
-    const [rv, faites] = await Promise.all([rendezVous(auj, ajouterJours(auj, 1)), c.base.lire('qg_taches', { statut: 'faite' })]);
-    const colonnes = tableau({ ...d, evenements: rv.evenements }, auj);
-    const fait = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;
-    const reste = colonnes[0].cartes.length;
-    return { aujourdhui: auj, colonnes, agenda: rv.agenda, fait, reste, questions: questions.map((x) => ({ id: x.id, texte: x.texte, choix: x.choix })) };
+  if (vue === 'attente') {
+    const parDate = (a, b) => String(a.prochaine).localeCompare(String(b.prochaine));
+    return { aujourdhui: auj, relances: d.relances.filter((r) => r.genre === 'attente').sort(parDate), echeances: d.relances.filter((r) => r.genre === 'echeance').sort(parDate) };
   }
-  if (vue === 'semaine') {
-    const rv = await rendezVous(auj, ajouterJours(auj, 6));
-    return { aujourdhui: auj, jours: cetteSemaine({ ...d, evenements: rv.evenements }, auj), agenda: rv.agenda, ...q };
-  }
-  if (vue === 'attente') return { aujourdhui: auj, relances: d.relances.filter((r) => r.genre === 'attente').sort((a, b) => String(a.prochaine).localeCompare(String(b.prochaine))) };
-  if (vue === 'echeances') return { aujourdhui: auj, echeances: d.relances.filter((r) => r.genre === 'echeance').sort((a, b) => String(a.prochaine).localeCompare(String(b.prochaine))) };
-  if (vue === 'unjour') return { aujourdhui: auj, taches: d.taches.filter((t) => !t.date).sort((a, b) => String(a.un_jour_depuis).localeCompare(String(b.un_jour_depuis))) };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
     return { aujourdhui: auj, mois, points: pointsDuMois(d.relances, mois) };
   }
-  // vue « jour » (accueil)
-  const [rv, faites] = await Promise.all([rendezVous(auj, auj), c.base.lire('qg_taches', { statut: 'faite' })]);
+  if (vue === 'taches') {
+    const colonnes = tableau(d, auj).filter((col) => col.cle !== 'attente').map((col) => ({ cle: col.cle, titre: col.titre, cartes: col.cartes }));
+    return { aujourdhui: auj, groupes: colonnes };
+  }
+  if (vue === 'projets') {
+    const projets = await (lecteurs.projets)().catch(() => null);
+    return { aujourdhui: auj, projets, erreur: projets ? null : 'Notion injoignable' };
+  }
+  if (vue === 'idees') {
+    const idees = await (lecteurs.idees)().catch(() => null);
+    return { aujourdhui: auj, idees, erreur: idees ? null : 'Notion injoignable' };
+  }
+  // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
+  const [rv, faites, projets] = await Promise.all([rendezVous(auj, auj), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
   const j = maJournee({ ...d, evenements: rv.evenements }, auj);
   const faitAujourdhui = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;
   return {
@@ -90,6 +98,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
+    projets: projets.filter((p) => p.etat === 'En cours'),
     ...q
   };
 }
