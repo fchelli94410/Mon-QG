@@ -56,6 +56,8 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 .resume { margin-top: 18px; background: var(--accent); color: #fff; border-radius: 22px; padding: 16px; box-shadow: 0 10px 30px rgba(75, 71, 230, .28); }
 .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tuile { background: rgba(255, 255, 255, .15); border-radius: 16px; padding: 16px 6px 14px; text-align: center; color: #fff; }
+.tuile.forte { background: #fff; color: var(--accent); }
+.tuile.forte span { opacity: 1; }
 .tuile:active { background: rgba(255, 255, 255, .28); }
 .tuile b { display: block; font-size: 36px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tuile span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; opacity: .92; line-height: 1.2; }

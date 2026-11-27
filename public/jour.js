@@ -107,12 +107,11 @@ const VUES = {
     // Un appui sur un compteur ouvre sa page : rendez-vous, tâches du jour, dossiers en cours.
     const total = lignes.length + (d.fait || 0);
     const pct = total ? Math.round(((d.fait || 0) / total) * 100) : 100;
-    const retard = lignes.filter((l) => l.retard > 0).length;
     const prochain = rdvs.find((e) => e.debut && e.debut.length > 10 && e.debut.slice(11, 16) >= new Date().toTimeString().slice(0, 5));
     const resume = `<section class="resume">
       <div class="tuiles">
         <button class="tuile" data-vue="rdv"><b>${rdvs.length}</b><span>rendez-vous</span></button>
-        <button class="tuile" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
+        <button class="tuile forte" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
         <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers en cours</span></button>
       </div>
       <div class="barre"><i style="width:${pct}%"></i></div>
@@ -120,9 +119,11 @@ const VUES = {
     </section>`;
     const reperes = [
       prochain ? `<button class="repere" data-vue="rdv"><span class="rp-c c1">Prochain rendez-vous</span><span class="rp-t">${esc(heure(prochain.debut))} · ${esc(prochain.titre)}</span></button>` : '',
-      retard ? `<button class="repere" data-vue="faire"><span class="rp-c c2">En retard</span><span class="rp-t">${retard} tâche${retard > 1 ? 's' : ''} à rattraper</span></button>` : ''
+''
     ].join('');
+    // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
+      + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire', 'c-faire')
       + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
   },
   // Pages ouvertes depuis les compteurs
