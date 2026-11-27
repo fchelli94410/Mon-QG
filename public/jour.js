@@ -89,7 +89,7 @@ function ligne(l, { date = false } = {}) {
 const rdv = (e) => `<li class="rdv"><span class="h">${e.journee ? 'Journée' : esc(heure(e.debut))}</span><span class="t">${esc(e.titre)}</span></li>`;
 const projet = (p) => `<li class="projet"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span>${p.detail ? `<span class="s">${esc(p.detail)}</span>` : ''}</a></li>`;
 
-const questions = (qs, enPlus) => qs.map((q) => `<div class="question" data-q="${esc(q.id)}"><p>${esc(q.texte)}</p><div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')
+const questions = (qs, enPlus) => qs.map((q) => `<div class="question" data-q="${esc(q.id)}"><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')
   + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} ensuite</p>` : '');
 
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier

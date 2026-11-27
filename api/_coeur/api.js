@@ -60,11 +60,33 @@ async function donnees(c) {
   return { taches, relances, questions };
 }
 
+// Une question en deux lignes (Franck, 27/11) : le sujet en gras, et dessous ce que Mon QG demande, en court.
+const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
+export function presenter(q, { taches = [], relances = [] } = {}) {
+  const a = q.action || {};
+  const parId = (liste, id) => liste.find((x) => x.id === id);
+  if (a.type === 'meme_tache') {
+    const autre = parId(taches, a.existant);
+    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que « ${court(autre.titre, 40)} » ?` : 'Déjà dans ta liste ?' };
+  }
+  if (a.type === 'meme_relance') {
+    const autre = parId(relances, a.existant);
+    const qui = nom(a.donnees && a.donnees.contact);
+    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ?` : 'Déjà suivie ?' };
+  }
+  if (a.type === 'fermer_relance') {
+    const r = parId(relances, a.relance);
+    return { titre: court(q.texte.split(' a écrit ')[0] ? `Mail de ${q.texte.split(' a écrit ')[0]}` : 'Nouveau mail'), sous: r ? `Est-ce la réponse pour « ${court(r.objet, 40)} » ?` : 'Est-ce la réponse attendue ?' };
+  }
+  return { titre: court(q.texte, 60), sous: '' };
+}
+
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
-  const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
+  const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
   if (vue === 'attente') {
     const parDate = (a, b) => String(a.prochaine).localeCompare(String(b.prochaine));
     return { aujourdhui: auj, relances: d.relances.filter((r) => r.genre === 'attente').sort(parDate), echeances: d.relances.filter((r) => r.genre === 'echeance').sort(parDate) };

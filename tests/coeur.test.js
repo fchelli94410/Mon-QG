@@ -380,3 +380,12 @@ test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', asy
   assert.equal(sorteTache({ titre: 'Répondre à Cesare', source_id: 'outlook:AAkAL' }), 'mail');
   assert.equal(sorteTache({ titre: 'Lire la note', mail_lien: 'https://outlook' }), 'mail');
 });
+
+test('Question en deux lignes : le sujet en gras, dessous la question courte', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const p = presenter({ texte: 'x', action: { type: 'meme_tache', existant: 't1', donnees: { titre: 'Terminer le cycle intensif' } } }, { taches: [{ id: 't1', titre: 'Terminer le cycle préparatoire' }] });
+  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que « Terminer le cycle préparatoire » ?' });
+  const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
+  assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
+  assert.ok(r.sous.length <= 70);
+});
