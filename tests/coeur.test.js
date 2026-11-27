@@ -575,3 +575,48 @@ test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la fe
   assert.match(v.notes[0].texte, /Injoignable/);
   assert.equal(c.base.tables.qg_taches[0].statut, 'ouverte');
 });
+
+test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
+  const { comprendre, valider } = await import('../api/_coeur/oral.js');
+  let appels = 0;
+  const ia = async () => { appels++; return [
+    { genre: 'tache', titre: 'Rappeler l’hôpital Rothschild', date: '2026-11-30' },
+    { genre: 'relance', objet: 'Devis dentaire', contact: 'Inès Fontanella' },
+    { genre: 'rdv', titre: 'Dentiste', date: '2026-12-03' } // sans heure : refusé
+  ]; };
+  const r1 = await comprendre('rdv demain 15h dentiste', JOUR, { ia });
+  assert.equal(r1.par, 'regles');
+  assert.equal(appels, 0, 'phrase courte : aucun appel à l’IA');
+  assert.deepEqual(r1.actions[0], { genre: 'rdv', titre: 'Dentiste', date: '2026-11-27', heure: '15:00', duree_min: 60, lieu: null });
+  const r2 = await comprendre('je dois rappeler l’hôpital lundi et j’attends le devis de la dentiste, et le dentiste le 3', JOUR, { ia });
+  assert.equal(r2.par, 'ia');
+  assert.deepEqual(r2.actions.map((a) => a.genre), ['tache', 'relance', 'inconnu']);
+  assert.equal(valider([{ genre: 'tache', titre: 'x', date: '30/11' }], JOUR)[0].genre, 'inconnu', 'date mal formée : pas exécutée');
+  assert.equal(valider([{ genre: 'suppression_totale' }], JOUR)[0].genre, 'inconnu', 'genre inconnu : rien fait');
+});
+
+test('Oral : « j’ai appelé Fabien » coche la tâche ; plusieurs actions dans une phrase ; réponse courte', async () => {
+  const { agir, lecteurs } = await import('../api/_coeur/api.js');
+  const c = coeur({ base: baseMemoire() });
+  await c.creerTache({ titre: 'Appeler Fabien pour le volet', date: JOUR });
+  const avant = lecteurs.ia;
+  lecteurs.ia = async () => [{ genre: 'faite', cible: 'appeler Fabien volet' }, { genre: 'tache', titre: 'Envoyer les photos du volet à Cleerz', date: 'aujourdhui' }];
+  try {
+    const r = await agir({ action: 'ajouter', texte: 'j’ai appelé Fabien pour le volet, il faut maintenant envoyer les photos à Cleerz' }, c);
+    assert.match(r.message, /^C'est fait : « Appeler Fabien pour le volet » cochée · C'est fait : Envoyer les photos du volet à Cleerz$/);
+    assert.equal(c.base.tables.qg_taches.find((t) => t.titre.startsWith('Appeler')).statut, 'faite');
+  } finally { lecteurs.ia = avant; }
+});
+
+test('« C’est la même que… » : deux tâches réunies en une, l’autre rangée sans être comptée faite', async () => {
+  const { agir } = await import('../api/_coeur/api.js');
+  const c = coeur({ base: baseMemoire() });
+  const a = await c.creerTache({ titre: 'Finir les 5 chapitres Uncode', date: '2026-11-30', detail: 'Cycle préparatoire' });
+  const b = await c.creerTache({ titre: 'Terminer le cycle préparatoire', date: JOUR, forcer: true });
+  const r = await agir({ action: 'reunir', id: b.tache.id, avec: a.tache.id }, c);
+  assert.match(r.message, /^Réunies en une seule/);
+  const ouvertes = c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte');
+  assert.equal(ouvertes.length, 1);
+  assert.equal(ouvertes[0].date, JOUR, 'la date la plus proche est gardée');
+  assert.equal(c.base.tables.qg_taches.find((t) => t.id === b.tache.id).statut, 'supprimee');
+});

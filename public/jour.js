@@ -42,7 +42,7 @@ function toast(message, annuler) {
   t.classList.add('vu');
   clearTimeout(toast.minuterie);
   if (annuler) $('#t-annuler').onclick = () => { t.classList.remove('vu'); annuler(); };
-  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? 5000 : 2600);
+  toast.minuterie = setTimeout(() => t.classList.remove('vu'), annuler ? 5000 : Math.min(7000, 2600 + String(message).length * 30));
 }
 
 function connexion() {
@@ -206,7 +206,7 @@ function actionsDe(li) {
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
+    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
     : genre === 'relance'
       ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
       : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
@@ -217,6 +217,19 @@ function actionsDe(li) {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
+    if (a === 'meme') {
+      // les autres tâches ouvertes de la liste affichée : un appui sur celle qui dit la même chose
+      const autres = [...document.querySelectorAll('.ligne[data-genre="tache"]')].filter((x) => x.dataset.id !== id);
+      feuille(`<p class="ft">« ${esc(titre)} » est la même que :</p>${autres.length ? autres.slice(0, 12).map((x) => `<button class="act" data-avec="${esc(x.dataset.id)}">${esc(x.querySelector('.t').textContent)}</button>`).join('') : '<p class="vide-l">Aucune autre tâche dans cette liste.</p>'}`);
+      $('#feuille').onclick = async (ev) => {
+        const b2 = ev.target.closest('[data-avec]');
+        if (!b2) return;
+        fermerFeuille();
+        await action({ action: 'reunir', id, avec: b2.dataset.avec });
+        charger();
+      };
+      return;
+    }
     if (a === 'note') {
       feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es, ce qui s’est passé : écris ou dicte.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
       brancherDicte('texte');
@@ -252,7 +265,8 @@ async function faite(li) {
 function ajouter() {
   feuille(`<p class="ft">Ajouter</p><p class="exemple">Écris ou dicte : « rdv demain 15 h dentiste », « appeler Fabien vendredi », « relance Vanessa dans 5 jours »</p>
   <form id="fa">${champDicte('texte', 'Tâche, rendez-vous ou relance')}<button class="valider">Ajouter</button></form>`);
-  brancherDicte('texte');
+  // le micro s'ouvre tout de suite ; quand Franck se tait, la phrase part toute seule (V1, V4)
+  brancherDicte('texte', { auto: true, quandFini: () => $('#fa').requestSubmit() });
   $('#fa').onsubmit = async (e) => {
     e.preventDefault();
     const texte = $('#texte').value.trim();
@@ -269,7 +283,7 @@ function ajouter() {
 function champDicte(id, aide) {
   return `<div class="dicte"><textarea id="${id}" rows="2" autocomplete="off" placeholder="${esc(aide)}"></textarea><button type="button" class="micro" id="${id}-micro" aria-label="Dicter"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>`;
 }
-function brancherDicte(id) {
+function brancherDicte(id, { auto = false, quandFini = null } = {}) {
   const champ = $('#' + id);
   const micro = $('#' + id + '-micro');
   setTimeout(() => champ.focus(), 50);
@@ -284,11 +298,12 @@ function brancherDicte(id) {
     reco.interimResults = true;
     const avant = champ.value ? champ.value.trim() + ' ' : '';
     reco.onresult = (e) => { champ.value = avant + [...e.results].map((r) => r[0].transcript).join(''); };
-    reco.onend = () => { reco = null; micro.classList.remove('ecoute'); };
+    reco.onend = () => { reco = null; micro.classList.remove('ecoute'); if (quandFini && champ.value.trim()) quandFini(); };
     reco.onerror = () => { reco = null; micro.classList.remove('ecoute'); toast('Dictée indisponible : utilise le micro du clavier'); };
     micro.classList.add('ecoute');
     reco.start();
   };
+  if (auto) micro.onclick();
 }
 
 // Réordonner à la main la liste du jour : rester appuyé, puis glisser (T11)

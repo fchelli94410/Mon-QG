@@ -133,7 +133,10 @@ export function lirePhraseRapide(phrase, aujourdhui = jourParis()) {
   const brut = String(phrase || '').trim();
   if (!brut || brut.length > 140) return null;
   // phrases à plusieurs actions ou conditionnelles : pas de lecture rapide
-  if (/\b(et puis|ensuite|sauf si|si jamais|annule|deplace|decale|supprime|efface|pas de|plutot)\b/.test(sansAccents(brut).toLowerCase())) return null;
+  // phrases à plusieurs actions, conditionnelles ou longues : pas de lecture rapide (l'IA propose, les règles vérifient)
+  const bas = sansAccents(brut).toLowerCase();
+  if (/\b(et|puis|ensuite|mais|sauf si|si jamais|annule|deplace|decale|supprime|efface|pas de|plutot|j ai|fait|faite)\b|[,;]/.test(bas.replace(/[’']/g, ' '))) return null;
+  if (brut.split(/\s+/).length > 14) return null;
   const { date, heure, reste } = lireQuand(brut, aujourdhui);
   let type = null;
   let titre = reste;

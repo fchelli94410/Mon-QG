@@ -33,7 +33,8 @@ const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
 export const lecteurs = {
   projets: async () => (await import('./notion.js')).lireProjets(),
-  idees: async () => (await import('./notion.js')).lireIdees()
+  idees: async () => (await import('./notion.js')).lireIdees(),
+  ia: null // tests : remplace l'appel au modèle qui comprend les phrases
 };
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
@@ -222,8 +223,14 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj));
       return { ok: true, message: 'Commentaire noté' };
     }
+    case 'reunir': {
+      const { garde, retiree } = await c.reunirTaches(a.avec, a.id);
+      await copierTache(retiree, 'supprimee');
+      if (garde.notion_id && garde.date) await copierTache(garde, 'deplacee');
+      return { ok: true, message: `Réunies en une seule : ${garde.titre}` };
+    }
     case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
-    case 'ajouter': return ajouter(c, String(a.texte || ''), auj);
+    case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
     default: return { ok: false, message: 'Action inconnue' };
   }
 }
@@ -238,40 +245,87 @@ export function contactDe(detail) {
 
 const fmt = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
-// « Ajouter » : la phrase est lue sans IA quand c'est sûr ; sinon elle devient une tâche du jour avec ce texte.
-async function ajouter(c, texte, auj) {
-  texte = texte.trim();
+// « Ajouter » ou « Parler » : la phrase est comprise (règles fixes, sinon un seul appel à l'IA qui propose des actions),
+// puis chaque action passe par les règles du cœur. Réponse courte : « C'est fait : … », ou ce qui n'a pas été fait et pourquoi.
+async function outlook() {
+  const { jetonServeur } = await import('../_tri.js');
+  return jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+}
+async function evenementsDu(at, de, a) {
+  const { getMsEvents } = await import('../_ms.js');
+  const ex = await getMsEvents(at, `${de}T00:00:00${decalage(de)}`, `${a}T23:59:59${decalage(a)}`);
+  if (!ex.events) return null;
+  return ex.events.map((e) => ({ id: String(e.id).replace(/^ms_/, ''), titre: e.title, debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : '', fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null }));
+}
+const hh = (x) => x.replace(':', ' h ').replace(' h 00', ' h');
+
+async function faireRdv(a) {
+  const at = await outlook();
+  if (!at) return 'Agenda Outlook injoignable : rendez-vous pas ajouté';
+  const existants = await evenementsDu(at, a.date, a.date);
+  if (!existants) return 'Outlook ne répond pas : rendez-vous pas ajouté';
+  const v = verifierRendezVous(existants, a);
+  if (v.action === 'existe') return `Déjà dans l'agenda : ${v.evenement.titre}`;
+  if (v.action === 'chevauchement') return `Pas ajouté : « ${v.evenement.titre} » occupe déjà ce créneau.${v.libre ? ` Libre à ${hh(v.libre)}.` : ''}`;
+  const prep = preparerRendezVous(a);
+  const r = await fetch('https://graph.microsoft.com/v1.0/me/events', { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify(prep.graph) });
+  if (!r.ok) return `Outlook a refusé (${r.status}) : rendez-vous pas ajouté`;
+  return `C'est fait : ${prep.titre}, ${fmt(a.date)} à ${hh(a.heure)}`;
+}
+
+async function deplacerRdv(a, auj) {
+  const at = await outlook();
+  if (!at) return 'Agenda Outlook injoignable : rien déplacé';
+  const evs = await evenementsDu(at, auj, ajouterJours(auj, 120));
+  if (!evs) return 'Outlook ne répond pas : rien déplacé';
+  const { comparer } = await import('./texte.js');
+  const futurs = evs.filter((e) => e.debut);
+  const v = comparer(a.cible, futurs, (e) => e.titre);
+  const candidats = futurs.filter((e) => e !== v.element && comparer(a.cible, [e], (x) => x.titre).score >= Math.max(0.5, v.score - 0.05));
+  if (v.verdict === 'nouveau') return `Je ne trouve pas de rendez-vous « ${a.cible} » : rien déplacé`;
+  if (candidats.length) return `Plusieurs rendez-vous possibles (${[v.element, ...candidats].slice(0, 3).map((e) => `${e.titre} le ${fmt(e.debut.slice(0, 10))}`).join(', ')}) : dis lequel`;
+  const ev = v.element;
+  const heure = a.heure || ev.debut.slice(11, 16);
+  const duree = ev.fin ? Math.round((new Date(ev.fin) - new Date(ev.debut)) / 60000) : 60;
+  const autres = (await evenementsDu(at, a.date, a.date) || []).filter((e) => e.id !== ev.id);
+  const libre = verifierRendezVous(autres, { titre: ev.titre + ' déplacé', date: a.date, heure, duree_min: duree });
+  if (libre.action === 'chevauchement') return `Pas déplacé : « ${libre.evenement.titre} » occupe déjà ce créneau.${libre.libre ? ` Libre à ${hh(libre.libre)}.` : ''}`;
+  const [an, mo, j] = a.date.split('-').map(Number);
+  const [h, m] = heure.split(':').map(Number);
+  const fin = new Date(Date.UTC(an, mo - 1, j, h, m + duree)).toISOString().slice(0, 16);
+  const r = await fetch(`https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ start: { dateTime: `${a.date}T${heure}:00`, timeZone: 'Europe/Paris' }, end: { dateTime: `${fin}:00`, timeZone: 'Europe/Paris' } }) });
+  if (!r.ok) return `Outlook a refusé (${r.status}) : rien déplacé`;
+  return `C'est fait : ${ev.titre} déplacé au ${fmt(a.date)} à ${hh(heure)}`;
+}
+
+async function ajouter(c, texte, auj, { comprendreAvec } = {}) {
+  texte = String(texte || '').trim();
   if (!texte) return { ok: false, message: 'Rien à ajouter' };
-  const p = lirePhraseRapide(texte, auj);
-  if (p && p.type === 'rdv') {
-    const prep = preparerRendezVous({ titre: p.titre, date: p.date, heure: p.heure });
-    try {
-      const { jetonServeur } = await import('../_tri.js');
-      const { getMsEvents } = await import('../_ms.js');
-      const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
-      if (!at) return { ok: false, message: 'Agenda Outlook non branché ici' };
-      const ex = await getMsEvents(at, `${p.date}T00:00:00${decalage(p.date)}`, `${p.date}T23:59:59${decalage(p.date)}`);
-      if (!ex.events) return { ok: false, message: 'Outlook ne répond pas, rien n’a été ajouté' };
-      const existants = ex.events.map((e) => ({ titre: e.title, debut: e.date && e.date.start && e.date.start.length > 10 ? heureParis(e.date.start) : '', fin: e.date && e.date.end && e.date.end.length > 10 ? heureParis(e.date.end) : null }));
-      const v = verifierRendezVous(existants, p);
-      const h = (x) => x.replace(':', ' h ').replace(' h 00', ' h');
-      if (v.action === 'existe') return { ok: true, message: `Déjà dans l'agenda : ${v.evenement.titre}` };
-      // jamais deux rendez-vous qui se chevauchent : on propose le premier créneau libre
-      if (v.action === 'chevauchement') return { ok: false, message: `Pas ajouté : « ${v.evenement.titre} » occupe déjà ce créneau.${v.libre ? ` Libre à ${h(v.libre)}.` : ''}` };
-      const r = await fetch('https://graph.microsoft.com/v1.0/me/events', { method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' }, body: JSON.stringify(prep.graph) });
-      if (!r.ok) return { ok: false, message: `Outlook a refusé (${r.status})` };
-      return { ok: true, message: `C'est fait : ${prep.titre}, ${fmt(p.date)} à ${h(p.heure)}. Rappel la veille à 19 h.` };
-    } catch (e) {
-      return { ok: false, message: 'Outlook injoignable' };
-    }
+  const { comprendre } = await import('./oral.js');
+  const { copierTache, copierRelance } = await import('./miroir.js');
+  const { actions } = await comprendre(texte, auj, comprendreAvec ? { ia: comprendreAvec } : {});
+  const dits = [];
+  let question = false;
+  for (const a of actions) {
+    if (a.genre === 'rdv') dits.push(await faireRdv(a));
+    else if (a.genre === 'deplacer_rdv') dits.push(await deplacerRdv(a, auj));
+    else if (a.genre === 'tache') {
+      const r = await c.creerTache({ titre: a.titre.replace(/^./, (x) => x.toUpperCase()), date: a.date, detail: a.detail, source: 'oral' });
+      if (r.action === 'question') { question = true; dits.push(`Question en haut : « ${a.titre} » existe peut-être déjà`); }
+      else if (r.action === 'cree') { await copierTache(r.tache, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }); }); dits.push(`C'est fait : ${a.titre}${a.date && a.date !== auj ? `, le ${fmt(a.date)}` : a.date ? '' : ', un jour'}`); }
+      else dits.push(`Déjà dans ta liste : ${r.tache.titre}`);
+    } else if (a.genre === 'relance') {
+      const r = await c.creerRelance({ objet: a.objet, contact: a.contact, prochaine: a.date || undefined, source: 'oral' });
+      if (r.action === 'question') { question = true; dits.push('Question en haut : cette attente existe peut-être déjà'); }
+      else if (r.action === 'cree') { await copierRelance(r.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', r.relance.id, { notion_id: n.id }); }); dits.push(`C'est fait : relance ${a.contact ? a.contact + ' ' : ''}le ${fmt(r.relance.prochaine)}`); }
+      else dits.push('Déjà suivi');
+    } else if (a.genre === 'faite') {
+      const { comparer } = await import('./texte.js');
+      const v = comparer(a.cible, await c.base.lire('qg_taches', { statut: 'ouverte' }));
+      if (v.verdict === 'meme') { const r = await c.terminerTache(v.element.id); await copierTache(r.tache, 'faite'); dits.push(`C'est fait : « ${v.element.titre} » cochée`); }
+      else dits.push(v.element ? `Pas sûr : c'est « ${v.element.titre} » ? Coche-la dans la liste` : `Je ne trouve pas « ${a.cible} »`);
+    } else dits.push(`Pas compris (${a.raison}) : rien n'a été fait`);
   }
-  if (p && p.type === 'relance') {
-    const r = await c.creerRelance({ objet: p.titre, contact: p.titre, prochaine: p.date || undefined, source: 'ecran' });
-    return r.action === 'question' ? { ok: true, message: 'Question ajoutée en haut', question: true } : { ok: true, message: r.action === 'cree' ? 'Relance ajoutée' : 'Déjà suivi' };
-  }
-  const titre = p && p.type === 'tache' ? p.titre : texte.replace(/^./, (x) => x.toUpperCase());
-  const date = p && p.date ? p.date : auj;
-  const r = await c.creerTache({ titre, date, source: 'ecran' });
-  if (r.action === 'question') return { ok: true, message: 'Question ajoutée en haut', question: true };
-  return { ok: true, message: r.action === 'cree' ? 'Ajouté' : 'Déjà dans ta liste, mise à jour' };
+  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith('Déjà'));
+  return { ok, message: dits.join(' · ') || 'Rien compris', question };
 }

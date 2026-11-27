@@ -332,8 +332,20 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return (await base.lire('qg_historique', { element_id: id })).filter((h) => h.action === 'commentaire').map((h) => ({ texte: h.apres.texte, jour: h.apres.jour, quand: h.quand }));
   }
 
+  // « C'est la même que… » (Franck, 27/11) : deux tâches réunies en une. On garde celle choisie, on y ajoute le détail
+  // et la date la plus proche de l'autre, et l'autre est rangée (ni faite, ni comptée).
+  async function reunirTaches(garderId, retirerId) {
+    if (garderId === retirerId) throw new Error('même tâche');
+    const r = await base.un('qg_taches', 'id', retirerId);
+    if (!r) throw new Error('tâche introuvable');
+    const g = await fusionnerTache(garderId, { detail: r.detail ? `${r.titre} : ${r.detail}` : r.titre, date: r.date, mail_lien: r.mail_lien });
+    const s = await supprimerTache(retirerId);
+    await trace('qg_taches', retirerId, 'reunie', null, { avec: garderId });
+    return { garde: g.tache, retiree: s.tache };
+  }
+
   return {
-    base, poserQuestion, repondre, commenter, commentaires,
+    base, poserQuestion, repondre, commenter, commentaires, reunirTaches,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
     creerDossier, cloreDossier

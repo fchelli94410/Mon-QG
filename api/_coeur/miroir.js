@@ -7,6 +7,14 @@ const prudent = async (fn) => { try { return await fn(); } catch (e) { console.w
 const parisJour = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
 export async function copierTache(t, quoi) {
+  if (t && quoi === 'creee' && !t.notion_id) {
+    // nouvelle tâche du nouvel écran ou de l'oral : créée aussi dans Notion (l'ancienne appli la voit)
+    const { notion, withRetry, config, toProperties } = await import('../_lib.js');
+    return prudent(async () => {
+      const props = toProperties({ title: t.titre, type: 'Tâche', ...(t.date ? { date: { start: t.date } } : {}), ...(t.detail ? { detail: t.detail } : {}) });
+      return withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: config().dataSource }, properties: props }));
+    });
+  }
   if (!t || !t.notion_id) return null;
   const { modifierItem } = await import('../_cascade.js');
   const corps = quoi === 'faite' ? { archived: true, faitLe: parisJour() }
