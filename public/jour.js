@@ -55,7 +55,7 @@ function connexion() {
 }
 
 // ---------- Morceaux d'écran ----------
-const bloc = (titre, n, corps, lien, ancre, couleur = '') => `<section class="bloc ${couleur}"${ancre ? ` id="${ancre}"` : ''}><div class="bloc-t">${n != null ? `<span class="compte">${n}</span>` : ''}<h2>${esc(titre)}</h2>${lien ? `<button class="voir" data-vue="${lien}">Tout voir</button>` : ''}</div>${corps}</section>`;
+const bloc = (titre, n, corps, lien, ancre, couleur = '') => `<section class="bloc ${couleur}"${ancre ? ` id="${ancre}"` : ''}><div class="bloc-t"><h2>${esc(titre)}</h2>${n != null ? `<span class="nb">${n}</span>` : ''}${lien ? `<button class="voir" data-vue="${lien}">Tout voir</button>` : ''}</div>${corps}</section>`;
 
 // Tout est une tâche (Franck, 27/11) : une action, une action liée à un mail, une relance ou une échéance.
 // Le titre en gros ; dessous, une petite ligne qui dit ce que c'est (le genre en couleur, puis le contexte).
@@ -103,8 +103,19 @@ const VUES = {
     const projets = d.projets || [];
     const qs = d.questions || [];
     const agenda = d.agenda === 'absent' ? 'Agenda Outlook pas branché sur cette version de test.' : d.agenda === 'erreur' ? 'Agenda Outlook injoignable pour l’instant.' : 'Aucun rendez-vous aujourd’hui.';
-    // Les 3 blocs mis en avant, chacun avec son compteur en grand (Franck, 27/11)
-    return bloc('Rendez-vous', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, 'b-rdv', 'c-rdv')
+    // En haut : la carte bleue des 3 compteurs (style choisi par Franck le 27/11), puis les 3 blocs
+    const total = lignes.length + (d.fait || 0);
+    const pct = total ? Math.round(((d.fait || 0) / total) * 100) : 100;
+    const resume = `<section class="resume">
+      <div class="tuiles">
+        <a class="tuile" href="#b-rdv"><b>${rdvs.length}</b><span>rendez-vous</span></a>
+        <a class="tuile" href="#b-faire"><b>${lignes.length}</b><span>à faire</span></a>
+        <a class="tuile" href="#b-dossiers"><b>${projets.length}</b><span>dossiers en cours</span></a>
+      </div>
+      <div class="barre"><i style="width:${pct}%"></i></div>
+      <p class="prog"><b>${d.fait || 0}</b> fait sur ${total}${lignes.length ? '' : ' · journée terminée'}</p>
+    </section>`;
+    return resume + bloc('Rendez-vous', rdvs.length, rdvs.length ? `<ul class="liste">${rdvs.map(rdv).join('')}</ul>` : `<p class="vide-l">${agenda}</p>`, null, 'b-rdv', 'c-rdv')
       + bloc('À faire', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'taches', 'b-faire', 'c-faire')
       + bloc('Dossiers en cours', projets.length, projets.length ? `<ul class="liste">${projets.slice(0, 6).map(projet).join('')}</ul>` : '<p class="vide-l">Aucun dossier en cours.</p>', 'projets', 'b-dossiers', 'c-dossiers')
       + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '');
@@ -146,7 +157,7 @@ async function charger(vue = etat.vue) {
   }
   const d = etat.donnees;
   $('#date').textContent = dateLongue(d.aujourdhui);
-  $('#avance').innerHTML = vue === 'jour' && d.fait ? `<b>${d.fait}</b> fait${d.reste ? '' : ' · journée terminée'}` : '';
+  $('#avance').innerHTML = '';
   $('#contenu').innerHTML = VUES[vue](d);
   brancher();
 }
@@ -262,6 +273,7 @@ function brancher() {
     };
   });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
+  document.querySelectorAll('.tuile').forEach((a) => { a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth' }); }; });
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
