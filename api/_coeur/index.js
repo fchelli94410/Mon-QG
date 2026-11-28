@@ -89,6 +89,13 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (choix === 'Abandonner') return fermerRelance(action.relance, 'abandon');
         if (choix === 'Relancer') return reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
         return { rien: true };
+      // 28/11 : un mail envoyé règle une tâche (question posée par robots.js, questionEnvoiTache)
+      case 'envoi_regle_tache': {
+        if (!/^Oui/.test(choix)) return { rien: true };
+        const r = await terminerTache(action.tache);
+        if (/attends/.test(choix) && action.relance) { const rel = await creerRelance({ ...action.relance, forcer: true }); return { ...r, relance: rel.relance, relance_action: rel.action }; }
+        return r;
+      }
       case 'clore_dossier':
         return oui ? cloreDossier(action.dossier) : { rien: true };
       default:

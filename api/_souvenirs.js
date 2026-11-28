@@ -626,7 +626,17 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
       out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
     }
   }
-  for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 2)) {
+  // 28/11 refonte : la question part sur l'accueil (cœur) ; l'ancien Coach seulement si le cœur ne répond pas
+  let parCoeur = false;
+  try {
+    const { coeurActif } = await import('./_coeur/robots.js');
+    if (coeurActif()) {
+      const { questionEnvoiTache } = await import('./_coeur/robots.js');
+      for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 1)) { const q = await questionEnvoiTache(m, x.t, x.pourquoi); if (q) out.questions.push('tâche ' + x.t.titre); }
+      parCoeur = true;
+    }
+  } catch (e) { console.warn('question envoi → tâche', e.message); }
+  if (!parCoeur) for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 2)) {
     if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
   }
   if (out.taches_cochees.length) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {

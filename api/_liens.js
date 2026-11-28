@@ -119,6 +119,11 @@ function objetTache(tache) {
   const m = String(tache.detail || '').match(/«\s*([^»]{6,})\s*»?/);
   return m ? m[1] : '';
 }
+// mots rares d'un texte (5 lettres et plus, hors verbes et mots courants) : « impots », « reclamation », « arles »…
+const COURANTS = new Set('consulte consulter concernant message messages verifier regarder faire envoyer repondre reponse demande demander bonjour merci cordialement votre notre cette suite depuis apres avant entre leurs autre autres toute toutes celui celle avoir etre sujet objet'.split(' '));
+function motsRares(t) {
+  return [...new Set(norm(t).split(/[^a-z0-9]+/).map((w) => (w.length > 5 && w.endsWith('s') ? w.slice(0, -1) : w)).filter((w) => w.length >= 5 && !COURANTS.has(w) && !/^\d+$/.test(w)))];
+}
 const TACHE_MAIL = /^\s*(✉️|📧|mail\b|e-?mail\b|repondre|répondre|réponse|reponse|ecrire|écrire|envoyer|renvoyer|relancer|traiter le mail|contacter|demander)/i;
 export function tacheRegleeParEnvoi(tache, envoi) {
   if (envoi.sentDateTime && tache.cree && String(envoi.sentDateTime) < String(tache.cree)) return { score: 0, pourquoi: 'mail envoyé avant la tâche' };
@@ -130,7 +135,12 @@ export function tacheRegleeParEnvoi(tache, envoi) {
     if (aLui) return { score: 0.95, pourquoi: 'réponse au mail de la tâche (même objet, même personne)' };
     if (!exp.size) return { score: 0.7, pourquoi: 'même objet que le mail de la tâche' };
   }
-  if (!TACHE_MAIL.test(tache.titre || '')) return { score: 0, pourquoi: '' };
+  // 28/11 (Franck : mail au conciliateur fiscal, tâche « Consulte le message sur impots.gouv » restée ouverte) :
+  // les mots rares du titre de la tâche retrouvés dans le mail envoyé → au plus une QUESTION, jamais cochée seule
+  const contenu = motsRares(tache.titre), dansMail = new Set(motsRares([envoi.subject, envoi.texte].join(' ')));
+  const trouves = contenu.filter((w) => dansMail.has(w));
+  const parContenu = contenu.length >= 2 && trouves.length >= 2 && trouves.length / contenu.length >= 0.5;
+  if (!TACHE_MAIL.test(tache.titre || '')) return parContenu ? { score: 0.6, pourquoi: `mots communs : ${trouves.join(', ')}` } : { score: 0, pourquoi: '' };
   const dest = (envoi.toRecipients || []).map((r) => (r && r.emailAddress) || {}).filter((e) => e.name || e.address);
   const titre = tache.titre + ' ' + (tache.detail || '');
   const parNom = dest.some((e) => noms(e.name || '').some((n) => contientNom(titre, n)));

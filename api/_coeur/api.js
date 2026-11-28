@@ -136,6 +136,11 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     const [taches, relances, historique, questions] = await Promise.all([c.base.lire('qg_taches'), c.base.lire('qg_relances'), c.base.lire('qg_historique'), c.base.lire('qg_questions')]);
     return { aujourdhui: auj, ...metriques({ taches, relances, historique, questions }, auj) };
   }
+  if (vue === 'brief') {
+    const { fabriquerBrief } = await import('./brief.js');
+    const rv = await rendezVous(auj, ajouterJours(auj, 7));
+    return { aujourdhui: auj, agenda: rv.agenda, ...fabriquerBrief({ ...d, evenements: rv.evenements, questions }, auj) };
+  }
   if (vue === 'programme') {
     return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine') };
   }
@@ -244,6 +249,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const message = !fait ? 'Noté' : fait === 'retire' ? 'Retiré de l’agenda' : fait === 'remis' ? 'Remis à sa place' : fait === 'garde' ? 'Modifié dans Outlook : laissé tel quel' : fait === 'deja' ? 'Déjà dans l’agenda' : fait === 'rien' ? 'Rien à annuler dans l’agenda' : fait === 'annule' ? 'Marqué annulé dans l’agenda' : fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
       // une relance née de la réponse est recopiée dans Notion (l'ancienne appli la voit aussi)
       const res = r.resultat;
+      // 28/11 : tâche cochée par une réponse (ex. mail envoyé qui la règle) → recopiée dans Notion
+      if (res && res.tache && res.action === 'faite') await copierTache(res.tache, 'faite').catch(() => {});
+      if (res && res.relance && res.relance_action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); }).catch(() => {});
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });
       if (res && res.relance && res.action === 'fermee') await copierRelance(res.relance, 'reponse');
       return { ok: true, message };

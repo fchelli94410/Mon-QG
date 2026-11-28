@@ -73,6 +73,31 @@ export async function signalerChevauchement(ch, titreRdv, k = c()) {
   }
 }
 
+// 28/11 : un mail envoyé ressemble à une tâche ouverte (mots rares communs, cf. _liens.js) → une question sur l'accueil :
+// « Ton mail au conciliateur règle-t-il "Consulte le message sur impots.gouv" ? » — jamais cochée seule.
+// tacheNotion = tâche lue dans Notion ({ id, titre }) ; le cœur la retrouve par son identifiant Notion.
+export async function questionEnvoiTache(m, tacheNotion, pourquoi = '') {
+  const k = c();
+  const t = (await k.base.lire('qg_taches', { notion_id: tacheNotion.id })).find((x) => x.statut === 'ouverte');
+  if (!t) return null;
+  const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
+  const qui = court(dest.name || dest.address || 'ton contact', 30);
+  const adresses = (m.toRecipients || []).map((x) => String(((x || {}).emailAddress || {}).address || '').toLowerCase()).filter(Boolean);
+  const sous = `Ton mail à ${qui} (« ${court(m.subject, 40)} ») la règle-t-il ?`;
+  const { question } = await k.poserQuestion({
+    cle: `envoi-tache:${m.internetMessageId || m.id}:${t.id}`,
+    texte: `${t.titre} : ${sous}`,
+    choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'],
+    action: { type: 'envoi_regle_tache', tache: t.id, pourquoi, relance: {
+      objet: m.subject || t.titre, contact: dest.address ? `${dest.name || dest.address} <${dest.address}>` : (dest.name || null), destinataires: adresses,
+      envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime || Date.now())), envoye_a_instant: m.sentDateTime || null,
+      mail_internet_id: m.internetMessageId || null, conversation_id: m.conversationId || null, source: 'envoi'
+    } },
+    contexte: { titre: court(t.titre), sous }
+  });
+  return question;
+}
+
 // R4/R5 : la réponse rep (mail reçu) ferme-t-elle la relance Notion r ? adresses = destinataires du mail d'origine.
 const GENERIQUES = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|wanadoo|free|sfr|laposte|bbox|neuf|gmx|proton|protonmail)\./i;
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';

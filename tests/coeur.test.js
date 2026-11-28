@@ -662,6 +662,59 @@ test('Jamais de chevauchement : le créneau de travail est poussé à la place l
   } finally { robots.brancherBase(null); }
 });
 
+test('Mail envoyé qui ressemble à une tâche ouverte : une question (jamais cochée seule) ; Oui, j’attends = tâche faite + relance', async () => {
+  const { tacheRegleeParEnvoi } = await import('../api/_liens.js');
+  const envoi = { subject: "Demande de conciliation – Taxe d'habitation 2026 – Arles", texte: "j'ai répondu au SIP par la messagerie sécurisée d'impots.gouv avec le dossier de ma réclamation", toRecipients: [{ emailAddress: { name: 'Conciliateur fiscal', address: 'conciliateurfiscal13@dgfip.finances.gouv.fr' } }] };
+  const v = tacheRegleeParEnvoi({ titre: 'Consulte le message sur impots.gouv.fr concernant ta réclamation' }, envoi);
+  assert.ok(v.score >= 0.5 && v.score < 0.8, 'question, jamais cochée seule');
+  assert.equal(tacheRegleeParEnvoi({ titre: 'Faire les achats chez IKEA' }, envoi).score, 0);
+  const robots = await import('../api/_coeur/robots.js');
+  const base = baseMemoire();
+  robots.brancherBase(base);
+  try {
+    const c = coeur({ base });
+    const t = await c.creerTache({ titre: 'Consulte le message sur impots.gouv.fr concernant ta réclamation', date: JOUR, notion_id: 'N-IMPOTS' });
+    const m = { ...envoi, id: 'E1', internetMessageId: '<e1@altedis>', sentDateTime: '2026-11-27T09:10:00Z', conversationId: 'CV' };
+    const q = await robots.questionEnvoiTache(m, { id: 'N-IMPOTS' });
+    assert.equal(await robots.questionEnvoiTache(m, { id: 'N-IMPOTS' }).then((x) => x.id), q.id, 'jamais deux fois');
+    assert.match(q.contexte.sous, /^Ton mail à Conciliateur fiscal/);
+    const r = await c.repondre(q.id, 'Oui, j’attends sa réponse');
+    assert.equal((await base.un('qg_taches', 'id', t.tache.id)).statut, 'faite');
+    assert.equal(r.resultat.relance_action, 'cree');
+    assert.equal(base.tables.qg_relances[0].destinataires[0], 'conciliateurfiscal13@dgfip.finances.gouv.fr');
+  } finally { robots.brancherBase(null); }
+});
+
+test('Brief du matin fabriqué par Mon QG : phrases claires, heures de Paris, dates exactes, 8 lignes au plus', async () => {
+  const { fabriquerBrief } = await import('../api/_coeur/brief.js');
+  const auj = '2026-11-28';
+  const b = fabriquerBrief({
+    taches: [
+      { statut: 'ouverte', date: '2026-11-27', titre: 'Retire tes actifs numériques de Binance avant le 31 décembre' },
+      { statut: 'ouverte', date: auj, titre: 'Faire les achats chez IKEA' },
+      { statut: 'faite', date: auj, titre: 'Déjà fait' }
+    ],
+    relances: [
+      { statut: 'ouverte', genre: 'attente', prochaine: auj, contact: 'Vanessa (gestion)', objet: 'charges LMNP' },
+      { statut: 'ouverte', genre: 'echeance', prochaine: '2026-11-30', objet: 'Pinel' }
+    ],
+    evenements: [
+      { titre: 'Mots de passe des sites dans l’outil LMNP', debut: '2026-11-28T10:00' },
+      { titre: '⏰ Dans 1 h : RDV de suivi Uncode School', debut: '2026-12-04T14:30' },
+      { titre: 'RDV de suivi Uncode School', debut: '2026-12-04T15:30' }
+    ],
+    questions: [{}, {}]
+  }, auj);
+  assert.equal(b.lignes[0], 'Bonjour Franck, nous sommes samedi 28 novembre.');
+  assert.equal(b.lignes[1], 'Rendez-vous aujourd’hui : 10h Mots de passe des sites dans l’outil LMNP.');
+  assert.match(b.texte, /À faire \(2, dont 1 en retard\) : Retire tes actifs numériques de Binance avant le 31 décemb/);
+  assert.match(b.texte, /À relancer : Vanessa \(charges LMNP\)\./);
+  assert.match(b.texte, /Cette semaine : Pinel, dernier délai lundi 30\/11 et RDV de suivi Uncode School vendredi 4\/12 à 15h30\./);
+  assert.ok(!/⏰|📅|🎯/.test(b.texte), 'sans émoji ni alarme');
+  assert.match(b.texte, /2 questions t’attendent/);
+  assert.ok(b.lignes.length <= 8);
+});
+
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {
   const { agir, lireVue } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });

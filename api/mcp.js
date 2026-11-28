@@ -333,6 +333,18 @@ export const TOOLS = [
     }
   },
   {
+    name: 'mon_brief',
+    title: 'Brief du matin (prêt)',
+    description: "Le brief du matin de Franck, déjà écrit par Mon QG à partir de ses vraies données (heures de Paris, dates exactes) : rendez-vous, à faire, relances, cette semaine, questions en attente. À RECOPIER TEL QUEL, sans abréger, sans émoji, sans rien changer aux dates ni aux heures ; tu peux seulement ajouter à la fin UNE phrase de coach. Lecture seule.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async run() {
+      const { lireVue } = await import('./_coeur/api.js');
+      const v = await lireVue('brief');
+      return { brief: v.texte, ...(v.agenda !== 'ok' ? { note: 'Agenda Outlook non lu : rendez-vous peut-être incomplets.' } : {}), consigne: 'Recopie « brief » tel quel (lignes séparées), puis au plus une phrase de coach. Rien d’autre.' };
+    }
+  },
+  {
     name: 'repondre_question',
     title: 'Répondre à une question de Mon QG',
     description: "Enregistre la réponse de Franck à une question Oui/Non de Mon QG (questions_mon_qg de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que Franck a lui-même donnée, jamais devinée.",
