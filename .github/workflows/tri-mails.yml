@@ -1,8 +1,8 @@
-# Tri des mails de Mon QG toutes les 2 heures (filet de sécurité ; le direct passera par les notifications Outlook). Le serveur ignore un appel trop rapproché.
+# Tri des mails de Mon QG toutes les 10 minutes de 7 h à 23 h (heure de Paris, hiver) ; 28/11 : Franck veut moins de 6 mails dans sa boîte. Le serveur ignore un appel trop rapproché.
 name: Tri des mails
 on:
   schedule:
-    - cron: '7 */2 * * *'
+    - cron: '*/10 6-21 * * *'
   workflow_dispatch:
 jobs:
   tri:

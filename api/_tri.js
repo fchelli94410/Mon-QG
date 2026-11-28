@@ -20,7 +20,8 @@ import { peutRanger, rdvDirect } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion } from './_coeur/robots.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
-const PAUSE_MIN = 20; // pas deux passages à moins de 20 min d'écart
+const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
+const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const G = 'https://graph.microsoft.com/v1.0';
 // ancien préfixe d'ID de dossiers (plus utilisé)
@@ -72,7 +73,7 @@ const enMasse = (m) => (m.internetMessageHeaders || []).some((h) => /^list-unsub
 export function resteDansBoite(m, { debut = Date.now(), classeJusqua = null } = {}) {
   if (m.flag && m.flag.flagStatus === 'flagged') return true;
   const recu = new Date(m.receivedDateTime).getTime();
-  if (debut - recu < 30 * 60 * 1000) return true;
+  if (debut - recu < 10 * 60 * 1000) return true; // 28/11 : 10 min (tri toutes les 10 min ; avant 30 min)
   if (!classeJusqua || recu > new Date(classeJusqua).getTime()) return true;
   return false;
 }
@@ -194,6 +195,32 @@ async function dossierNom(at, nom, ancien) {
   const c = await (await fetch(G + '/me/mailFolders', { method: 'POST', headers: h, body: JSON.stringify({ displayName: nom }) })).json().catch(() => ({}));
   return c.id || null;
 }
+// 28/11 (Franck : « que ça se classe plus vite ») : les expéditeurs SÛRS (liste sans intérêt + « je range » de la revue du
+// dimanche) partent dès l'arrivée grâce à une règle d'Outlook tenue à jour par Mon QG (marche même si Mon QG est en panne).
+// Il faut le droit « MailboxSettings.ReadWrite » : sans lui, rien ne change (le tri toutes les 10 min les range quand même).
+export const REGLE_OUTLOOK = 'Mon QG – sans intérêt';
+export function corpsRegleOutlook(liste, dossier) {
+  const exp = [...new Set(liste.map((x) => String(x || '').trim().toLowerCase()).filter((x) => x.length >= 4))].sort().slice(0, 400);
+  return { displayName: REGLE_OUTLOOK, sequence: 1, isEnabled: true, conditions: { senderContains: exp }, actions: { moveToFolder: dossier, stopProcessingRules: false } };
+}
+async function tenirRegleOutlook(rt, liste, dossier, etat) {
+  if (!dossier || !liste.length) return null;
+  const corps = corpsRegleOutlook(liste, dossier);
+  const cle = crypto.createHash('sha1').update(JSON.stringify(corps)).digest('hex');
+  if (etat.regleOutlook === cle && Date.now() - (etat.regleOutlookLe || 0) < 86400000) return 'à jour';
+  const j = await jetonMail(rt, 'MailboxSettings.ReadWrite offline_access');
+  if (!j || !j.at) return 'droit Outlook manquant (MailboxSettings.ReadWrite)';
+  if (j.rt) etat.rt = j.rt;
+  const h = { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' };
+  const l = await fetch(`${G}/me/mailFolders/inbox/messageRules`, { headers: h });
+  if (!l.ok) return 'règles Outlook illisibles (' + l.status + ')';
+  const ex = ((await l.json()).value || []).find((r) => r.displayName === REGLE_OUTLOOK);
+  const r = await fetch(`${G}/me/mailFolders/inbox/messageRules${ex ? '/' + ex.id : ''}`, { method: ex ? 'PATCH' : 'POST', headers: h, body: JSON.stringify(corps) });
+  if (!r.ok) return 'règle Outlook refusée (' + r.status + ')';
+  etat.regleOutlook = cle; etat.regleOutlookLe = Date.now();
+  return ex ? 'mise à jour' : 'créée';
+}
+
 // « Sans intérêt » vidé tout seul : plus de 30 jours → « Éléments supprimés » (récupérable), 50 par passage
 async function viderSansInteret(at, id) {
   if (!id) return 0;
@@ -727,6 +754,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // règles permanentes données par Franck à la revue du dimanche : { adresse: true = ranger, false = garder }
   let reglesFranck = {};
   if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesFranck = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
+  const regleOutlook = await tenirRegleOutlook(L.etat.rt, [...POUBELLE, ...Object.keys(reglesFranck).filter((a) => reglesFranck[a] === true)], PUB, L.etat).catch((e) => 'règle Outlook : ' + e.message);
+  if (regleOutlook && regleOutlook !== 'à jour') console.log('règle Outlook sans intérêt :', regleOutlook);
   // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
   const ranger = nuit;
   const ids = {};
@@ -842,6 +871,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           await tacheDuMail(m, x.question).catch((e) => console.warn('tâche du mail', e.message));
           // drapeau dans la boîte (visible dans l'appli Mail de l'iPhone), sans le marquer comme lu
           await fetch(`${G}/me/messages/${m.id}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ flag: { flagStatus: 'flagged' } }) }).catch(() => {});
+          // 28/11 (Franck : « moins de 6 mails dans ma boîte ») : le mail devenu tâche quitte la boîte pour « À traiter » ;
+          // la tâche garde le lien (identifiant fixe : il s'ouvre toujours). Un drapeau posé par Franck lui-même reste dans la boîte.
+          if (!(A_TRAITER in ids)) ids[A_TRAITER] = await dossierNom(j.at, A_TRAITER).catch(() => null);
+          if (ids[A_TRAITER]) { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); moves.push({ id: m.id, vers: ids[A_TRAITER] }); parDossier[A_TRAITER] = (parDossier[A_TRAITER] || 0) + 1; }
         }
       }
       L.etat.classeJusqua = nouveaux[nouveaux.length - 1].receivedDateTime;

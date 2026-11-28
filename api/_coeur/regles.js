@@ -186,8 +186,8 @@ export function peutRanger(mail, { nuit = false, sansInteret = false, tacheOuver
   if (tacheOuverte) return false; // une tâche liée reste à faire : le mail reste
   if (sansInteret) return true; // expéditeur connu sans intérêt (règle permanente) : part tout de suite
   if (!mail.lu) return false; // jamais un mail non lu
-  if (relanceOuverte) return nuit; // attend une réponse : rangé la nuit, la relance garde le lien
-  return nuit; // lu et réglé : rangé la nuit suivante
+  // 28/11 (Franck : « moins de 6 mails dans ma boîte ») : lu et réglé = rangé au passage suivant, plus besoin d'attendre la nuit
+  return true;
 }
 
 // ---------- Tableau (façon Trello, demande de Franck du 27/11) ----------

@@ -22,8 +22,9 @@ test('rangement : tout part dès que le tri l’a lu et qu’il a plus de 30 min
   assert.equal(resteDansBoite(mail({ flag: 'flagged', age: 200 }), { debut: now, classeJusqua: classe }), true, 'drapeau : reste dans la boîte (16/11 22 h 30)');
 });
 
-test('rangement : moins de 30 min, ou pas encore lu par le tri : reste', () => {
-  assert.equal(resteDansBoite(mail({ age: 0.2 }), { debut: now, classeJusqua: new Date(now).toISOString() }), true);
+test('rangement : moins de 10 min, ou pas encore lu par le tri : reste', () => {
+  assert.equal(resteDansBoite(mail({ age: 0.1 }), { debut: now, classeJusqua: new Date(now).toISOString() }), true);
+  assert.equal(resteDansBoite(mail({ age: 0.2 }), { debut: now, classeJusqua: new Date(now).toISOString() }), false, '28/11 : 12 min, il peut partir');
   assert.equal(resteDansBoite(mail({ age: 5 }), { debut: now, classeJusqua: new Date(now - 6 * H).toISOString() }), true, 'reçu après le dernier mail lu par le tri');
   assert.equal(resteDansBoite(mail({ age: 5 }), { debut: now, classeJusqua: null }), true, 'tri jamais passé : rien ne bouge');
 });
