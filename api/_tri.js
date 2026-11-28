@@ -49,7 +49,9 @@ let REGLES = [
   [['sfr.fr', 'free-mobile.fr', 'ohm-energie.com', 'dgfip.finances.gouv.fr', 'impots.gouv.fr', 'ouigo.com', 'ameli.fr', 'urssaf.fr', 'lcl.com', 'lcl.fr', 'amazon'], PERSO]
 ];
 // Pubs et newsletters connues : dossier « Sans intérêt » (jamais la corbeille directe).
-let POUBELLE = ['lefigaro.fr', 'people-addict.fr', 'bankin.com', 'actualitesinfo.fr', 'cheerz.com', 'groupon', 'malwarebytes.com',
+// 28/11 (Franck : « tu ajoutes ») : expéditeurs sans intérêt ajoutés depuis Claude, gardés même quand le fichier mails.md est relu
+const SANS_INTERET_AJOUTES = ['monsejourprive.fr', '20minutes.fr'];
+let POUBELLE = [...SANS_INTERET_AJOUTES, 'lefigaro.fr', 'people-addict.fr', 'bankin.com', 'actualitesinfo.fr', 'cheerz.com', 'groupon', 'malwarebytes.com',
   'destockagecroisieres.fr', 'liftfoils.com', 'temu', 'coffee-webstore.com', 'leprogrammetele.fr', 'netflix'];
 const SANS = 'Sans intérêt';
 const NUIT_MIN = 6 * 60; // rangement de nuit (décision du 05/11) : un seul passage par nuit
@@ -354,7 +356,7 @@ async function chargerRegles(rt) {
     if (!r.ok) throw new Error('OneDrive ' + r.status);
     const x = lireRegles(await r.text());
     if (x.regles.length < 5 || !x.sans.length) throw new Error('fichier incomplet');
-    REGLES = x.regles; POUBELLE = x.sans; CONSIGNE_FICHIER = x.consigne;
+    REGLES = x.regles; POUBELLE = [...new Set([...x.sans, ...SANS_INTERET_AJOUTES])]; CONSIGNE_FICHIER = x.consigne;
     REG.ok = true;
   } catch (e) { console.warn('règles mails.md :', e.message, '(listes du code gardées)'); REG.ok = false; }
   return REG.ok;
