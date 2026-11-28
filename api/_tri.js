@@ -436,7 +436,7 @@ async function classer(mails) {
   const appris = await importantsAppris();
   const liste = mails.map((m) => `- id=${m.k} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | sujet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
   // Flash normal d'abord (comprend mieux les mails, décision du 03/11) ; Lite seulement en secours
-  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean);
+  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] // 28/11 : gemini-2.5-flash retiré (404).filter(Boolean);
   for (const model of [...new Set(modeles)]) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -771,10 +771,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // 28/11 : newsletters sûres (lien de désabonnement, rien de transactionnel) : lues ou non, rangées ; l'expéditeur devient
   // « je range » pour toujours (même règle que la revue du dimanche, reprise par la règle Outlook)
   const newsletters = new Set();
-  const candidats = inbox.filter((m) => !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
-    && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 40);
-  for (let i = 0; i < candidats.length; i += 10) {
-    await Promise.all(candidats.slice(i, i + 10).map(async (m) => {
+  // seulement les non lus (un mail lu part déjà au passage suivant), 20 au plus, tous en même temps
+  const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
+    && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 20);
+  {
+    await Promise.all(candidats.map(async (m) => {
       const e = await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`).catch(() => null);
       if (e && estNewsletter({ entetes: e.internetMessageHeaders || [], sujet: m.subject, apercu: m.bodyPreview })) newsletters.add(m.id);
     }));
@@ -817,9 +818,12 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const archiveJour = archive;
   // 28/11 : copies lues dont l'original est dans Archive → « Éléments supprimés » (30 par passage, jamais sans l'original)
   let copiesRetirees = 0;
-  for (const m of copiesLues.slice(0, 30)) {
+  // 28/11 : vérifications en parallèle, 12 par passage (une à une, le tri dépassait ses 60 secondes)
+  const verifs = await Promise.all(copiesLues.slice(0, 12).map(async (m) => {
     const f = `internetMessageId eq '${String(m.internetMessageId).replace(/'/g, "''")}'`;
-    const a = await gget(j.at, `/me/mailFolders/archive/messages?$filter=${encodeURIComponent(f)}&$select=id&$top=1`).catch(() => null);
+    return [m, await gget(j.at, `/me/mailFolders/archive/messages?$filter=${encodeURIComponent(f)}&$select=id&$top=1`).catch(() => null)];
+  }));
+  for (const [m, a] of verifs) {
     if (a && (a.value || []).some((x) => x.id !== m.id)) { moves.push({ id: m.id, vers: 'deleteditems' }); copiesRetirees++; }
     // 28/11 : pas de copie dans Archive (la règle d'Outlook ne l'a pas faite) : le mail lu y part lui-même, rien n'est perdu
     else if (a && archiveJour) { moves.push({ id: m.id, vers: archiveJour }); parDossier.Archive = (parDossier.Archive || 0) + 1; }
