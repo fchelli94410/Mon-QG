@@ -6,6 +6,7 @@ import { coeur, preparerRendezVous, verifierRendezVous, cleRendezVous } from '..
 import { baseMemoire } from '../api/_coeur/base.js';
 import { similarite, comparer, empreinte } from '../api/_coeur/texte.js';
 import { lireQuand, lirePhraseRapide, ajouterJoursOuvres } from '../api/_coeur/dates.js';
+import { estNewsletter } from '../api/_coeur/regles.js';
 import { maJournee, reponseFerme, peutRanger, unJourAReproposer, relancesADecider, pointsDuMois, prochaineRelanceParDefaut, cetteSemaine } from '../api/_coeur/regles.js';
 
 const JOUR = '2026-11-26'; // un jeudi
@@ -713,6 +714,16 @@ test('Brief du matin fabriqué par Mon QG : phrases claires, heures de Paris, da
   assert.ok(!/⏰|📅|🎯/.test(b.texte), 'sans émoji ni alarme');
   assert.match(b.texte, /2 questions t’attendent/);
   assert.ok(b.lignes.length <= 8);
+});
+
+test('Newsletter sûre (lien de désabonnement) rangée même non lue ; jamais une commande, un billet, un document', () => {
+  const desab = [{ name: 'List-Unsubscribe', value: '<mailto:x@y>' }];
+  assert.equal(estNewsletter({ entetes: desab, sujet: '7 × 7 € offerts pour le Black Friday', apercu: 'Les bonnes affaires se savourent' }), true);
+  assert.equal(estNewsletter({ entetes: desab, sujet: 'Vos billets pour votre voyage', apercu: 'Votre billet OUIGO' }), false, 'cas SNCF/OUIGO : reste');
+  assert.equal(estNewsletter({ entetes: desab, sujet: 'Un nouveau document « Avis d\'echeance » est disponible', apercu: '' }), false, 'AG2R : reste');
+  assert.equal(estNewsletter({ entetes: desab, sujet: 'Votre commande 1648214603', apercu: '' }), false);
+  assert.equal(estNewsletter({ entetes: [], sujet: 'Black Friday', apercu: '' }), false, 'sans lien de désabonnement : jamais sûr');
+  assert.equal(estNewsletter({ entetes: [{ name: 'Precedence', value: 'bulk' }], sujet: 'Idées cadeaux', apercu: '' }), true);
 });
 
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {

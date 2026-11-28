@@ -16,7 +16,7 @@ import { garderAbonnement, reveillerClaude } from './_direct.js';
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
-import { peutRanger, rdvDirect } from './_coeur/regles.js';
+import { peutRanger, rdvDirect, estNewsletter } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion } from './_coeur/robots.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
@@ -767,6 +767,27 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     archive = (await gget(j.at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
   }
   // 16/11 22 h 15 : plus de tri « rien à faire » par l'IA la nuit : tout se range à chaque passage (voir resteDansBoite)
+  // 28/11 : newsletters sûres (lien de désabonnement, rien de transactionnel) : lues ou non, rangées ; l'expéditeur devient
+  // « je range » pour toujours (même règle que la revue du dimanche, reprise par la règle Outlook)
+  const newsletters = new Set();
+  const candidats = inbox.filter((m) => !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
+    && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 40);
+  for (let i = 0; i < candidats.length; i += 10) {
+    await Promise.all(candidats.slice(i, i + 10).map(async (m) => {
+      const e = await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`).catch(() => null);
+      if (e && estNewsletter({ entetes: e.internetMessageHeaders || [], sujet: m.subject, apercu: m.bodyPreview })) newsletters.add(m.id);
+    }));
+  }
+  if (newsletters.size && coeurActif()) {
+    try {
+      const { coeur } = await import('./_coeur/index.js');
+      const base = coeur({ qui: 'tri' }).base;
+      for (const m of inbox.filter((x) => newsletters.has(x.id))) {
+        const a = adr(m).toLowerCase();
+        if (a && !(a in reglesFranck)) { await base.etatEcrire('regle-mail:' + a, { ranger: true, nom: nomDe(m), le: new Date().toISOString().slice(0, 10), auto: 'newsletter' }); reglesFranck[a] = true; }
+      }
+    } catch (e) { console.warn('règles newsletters', e.message); }
+  }
   const rienAFaire = new Set(), rangesIA = [];
   const copiesLues = [];
   for (const m of inbox) {
@@ -775,7 +796,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     if (m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
+    if (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || !peutRanger({ lu: !!m.isRead, drapeau: m.flag && m.flag.flagStatus }, { nuit })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
@@ -814,7 +835,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const depuis = L.etat.classeJusqua ? new Date(L.etat.classeJusqua) : new Date(debut - 24 * 3600 * 1000);
   // lus ou non : un mail lu peut aussi demander une action (il sera rangé, mais signalé sur l'accueil)
   const moi = (m) => /fchelli@altedis\.com/i.test(((m.from || {}).emailAddress || {}).address || '');
-  const nouveaux = aClasserCePassage(inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m)), depuis);
+  const nouveaux = aClasserCePassage(inbox.filter((m) => !estPub(m) && !estConnexion(m) && !moi(m) && !newsletters.has(m.id)), depuis);
   nouveaux.forEach((m, k) => { m.k = String(k + 1); });
   let actions = 0, gemini = '—', pubsIA = 0, attentes = 0;
   if (nouveaux.length) {
