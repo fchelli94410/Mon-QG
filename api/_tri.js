@@ -436,7 +436,7 @@ async function classer(mails) {
   const appris = await importantsAppris();
   const liste = mails.map((m) => `- id=${m.k} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | sujet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
   // Flash normal d'abord (comprend mieux les mails, décision du 03/11) ; Lite seulement en secours
-  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] // 28/11 : gemini-2.5-flash retiré (404).filter(Boolean);
+  const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean); // 28/11 : gemini-2.5-flash retiré (404)
   for (const model of [...new Set(modeles)]) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
