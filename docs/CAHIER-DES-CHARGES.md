@@ -108,6 +108,12 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
   - Les questions qui permettent à Mon QG de s'améliorer y sont posées : expéditeurs douteux (M7), tâches « Un jour » de plus de 30 jours (T6), dossiers sans prochaine étape (D6), objectifs de fin à valider (D2), et règles apprises dans la semaine à confirmer (« quand X t'écrit, c'est toujours une tâche ? »).
   - Elles sont toujours fermées et jamais en double.
   - Chaque réponse devient une règle permanente.
+- **Revue du dimanche, en service depuis le 28/11** : le dimanche à partir de 18 h, Mon QG pose :
+  - au plus 8 questions sur les expéditeurs douteux ;
+  - les tâches « Un jour » de plus de 30 jours, avec 4 réponses : Demain, Dans une semaine, Poubelle, Garder ;
+  - au plus 3 objectifs de fin de projet proposés.
+
+  Chaque réponse est gardée : une règle permanente pour un expéditeur, l'objectif pour un projet. Une seule revue par semaine.
 - **Q5. Pas plus de 3 questions visibles à la fois** sur l'accueil. Les suivantes attendent, sans être perdues.
 
 ---

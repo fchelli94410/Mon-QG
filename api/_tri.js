@@ -722,6 +722,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const parDossier = {};
   let pubs = 0;
   const PUB = await dossierNom(j.at, SANS, 'Pub'); // sans ce dossier : la pub reste dans la boîte (jamais de corbeille)
+  // règles permanentes données par Franck à la revue du dimanche : { adresse: true = ranger, false = garder }
+  let reglesFranck = {};
+  if (coeurActif()) { try { const { coeur } = await import('./_coeur/index.js'); reglesFranck = await (await import('./_coeur/revue.js')).reglesExpediteurs(coeur({ qui: 'tri' }).base); } catch (e) { console.warn('règles expéditeurs', e.message); } }
   // Dans la journée : pubs + mails traités (drapeau terminé). La nuit : tout ce qui n'est pas À TRAITER sort de la Réception (décision du 05/11).
   const ranger = nuit;
   const ids = {};
@@ -739,7 +742,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     // même s'il ressemble à un avis de connexion ou de message
     if (m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
-    if (estPub(m)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
+    // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
+    if (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || !peutRanger({ lu: !!m.isRead, drapeau: m.flag && m.flag.flagStatus }, { nuit })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
@@ -818,7 +822,13 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         if (dansAgenda.has(m.id)) continue;
         // 27/11 refonte : l'IA qui juge « pub » n'est pas une certitude (un mail SNCF a été rangé sans être lu) :
         // un mail jugé pub par l'IA ne part dans « Sans intérêt » qu'une fois LU ; non lu, il reste dans la boîte.
-        if (x.type === 'pub') { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); if (PUB && m.isRead) { moves.push({ id: m.id, vers: PUB }); pubsIA++; } continue; }
+        if (x.type === 'pub') {
+          const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1);
+          if (reglesFranck[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
+          if (PUB && m.isRead) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
+          if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
+          continue;
+        }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
           await nouvelleLigneMail(m, x.question); actions++;
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
@@ -873,6 +883,17 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     await verifierDocumentsDossiers(chercherFichiers);
   })().catch((e) => console.warn('documents attendus', e.message));
   if (!nuit && hParis >= 5 && hParis < 11) await questionsDuJour().catch((e) => console.warn('coach sujets', e.message));
+  // 27/11 refonte (Q6) : revue du dimanche soir (expéditeurs douteux, « Un jour » de plus de 30 jours, objectifs de fin)
+  if (!nuit && coeurActif()) {
+    try {
+      const revue = await import('./_coeur/revue.js');
+      if (revue.cEstDimancheSoir()) {
+        const { coeur } = await import('./_coeur/index.js');
+        const { lireProjets } = await import('./_coeur/notion.js');
+        await revue.revueDimanche(coeur({ qui: 'revue' }), { lecteurs: { projets: lireProjets, proposerObjectif: revue.proposerObjectif } });
+      }
+    } catch (e) { console.warn('revue du dimanche', e.message); }
+  }
   // 16/11 23 h 15 : rappels de l'iPhone sur les vrais rendez-vous (veille 20 h ou 3 h avant + alarme 1 h avant), à chaque passage de jour
   if (!nuit) await import('./_rappels.js').then((r) => r.syncRappels()).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 

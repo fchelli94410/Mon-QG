@@ -247,3 +247,6 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .stat { background: var(--doux-fond); border-radius: 14px; padding: 14px; }
 .stat b { display: block; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 13px; color: var(--doux); }
+
+.ecrire-obj { margin: -6px 0 12px; color: var(--accent); font-size: 14px; font-weight: 700; }
+.projet { flex-wrap: wrap; }

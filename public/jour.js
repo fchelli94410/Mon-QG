@@ -205,7 +205,7 @@ const VUES = {
     const suivis = d.projets.filter((p) => p.genre === 'suivi');
     const trier = (p) => `<li class="projet a-trier" data-dossier="${esc(p.id)}"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span></a><span class="deux"><button data-genre="projet">Projet</button><button data-genre="suivi">Suivi</button></span></li>`;
     return (aTrier.length ? groupe('À trier', aTrier.length, `<p class="vide-l">Un vrai projet, ou juste un suivi à régler ?</p><ul class="liste">${aTrier.map(trier).join('')}</ul>`, true) : '')
-      + groupe('Projets', projets.length, projets.length ? `<ul class="liste">${projets.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', !aTrier.length)
+      + groupe('Projets', projets.length, projets.length ? `<ul class="liste">${projets.map((p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`)).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', !aTrier.length)
       + groupe('Suivis', suivis.length, suivis.length ? `<ul class="liste">${suivis.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', false);
   },
   idees(d) {
@@ -409,6 +409,13 @@ function brancher() {
   });
   document.querySelectorAll('[data-jour]').forEach((b) => { b.onclick = () => { etat.jourChoisi = b.dataset.jour; $('#contenu').innerHTML = VUES.mois(etat.donnees); brancher(); }; });
   document.querySelectorAll('[data-mois]').forEach((b) => { b.onclick = () => { const [a, m] = etat.mois.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + Number(b.dataset.mois), 1)); etat.mois = d.toISOString().slice(0, 7); etat.jourChoisi = null; charger('mois'); }; });
+  document.querySelectorAll('[data-obj]').forEach((b) => {
+    b.onclick = () => {
+      feuille(`<p class="ft">${esc(b.dataset.titre)}</p><p class="exemple">Fini quand… (une phrase, ex. « appartement vendu et acte signé »)</p><form id="fo">${champDicte('texte', 'Objectif de fin')}<button class="valider">Noter</button></form>`);
+      brancherDicte('texte');
+      $('#fo').onsubmit = async (e) => { e.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'objectif', id: b.dataset.obj, texte }); charger('projets'); };
+    };
+  });
   document.querySelectorAll('.voir').forEach((b) => { b.onclick = () => charger(b.dataset.vue); });
   document.querySelectorAll('.tuile[data-vue], .repere').forEach((b) => { b.onclick = () => { window.scrollTo(0, 0); charger(b.dataset.vue); }; });
   document.querySelectorAll('[data-filtre]').forEach((b) => { b.onclick = () => { etat.filtre = etat.filtre === b.dataset.filtre ? null : b.dataset.filtre; $('#contenu').innerHTML = VUES.programme(etat.donnees); brancher(); }; });

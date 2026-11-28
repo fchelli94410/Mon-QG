@@ -5,7 +5,7 @@
 
 import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
-import { jourParis } from './dates.js';
+import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg' } = {}) {
@@ -70,9 +70,21 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       case 'creer_relance':
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
       case 'un_jour':
+        // T6 : « Un jour » depuis plus de 30 jours : Demain, Dans une semaine, Poubelle ou Garder (30 jours de plus)
         if (choix === 'Poubelle') return supprimerTache(action.tache);
+        if (choix === 'Demain') return deplacerTache(action.tache, ajouterJours(aujourdhui(), 1));
+        if (choix === 'Dans une semaine') return deplacerTache(action.tache, ajouterJours(aujourdhui(), 7));
+        if (choix === 'Garder') return changerTache(action.tache, () => ({ un_jour_depuis: aujourdhui() }), 'gardee');
         if (/^\d{4}-\d{2}-\d{2}$/.test(choix)) return deplacerTache(action.tache, choix);
         return { rien: true };
+      // M7 : expéditeur douteux : la réponse devient une règle permanente (jamais reposée)
+      case 'regle_expediteur':
+        await base.etatEcrire('regle-mail:' + action.adresse, { ranger: oui, nom: action.nom || null, le: aujourdhui() });
+        return { regle: oui ? 'ranger' : 'garder' };
+      // D2 : objectif de fin proposé pour un projet : Oui = gardé ; Non = à écrire par Franck sur la page Dossiers
+      case 'objectif_projet':
+        await base.etatEcrire('objectif:' + action.projet, oui ? { texte: action.texte, le: aujourdhui() } : { refuse: action.texte, le: aujourdhui() });
+        return { objectif: oui ? action.texte : null };
       case 'decider_relance':
         if (choix === 'Abandonner') return fermerRelance(action.relance, 'abandon');
         if (choix === 'Relancer') return reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));

@@ -141,9 +141,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'projets') {
     let erreur = null;
-    const [projets, genres] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('dossier:').catch(() => ({}))]);
+    const [projets, genres, objectifs] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('dossier:').catch(() => ({})), c.base.etats('objectif:').catch(() => ({}))]);
     // Projets (vrais projets, objectif de fin) ou Suivis (un problème à régler) : choisi une fois par Franck
-    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, genre: (genres[p.id] && genres[p.id].genre) || null })), erreur };
+    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, genre: (genres[p.id] && genres[p.id].genre) || null, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
   }
   if (vue === 'idees') {
     let erreur = null;
@@ -249,6 +249,12 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       await copierTache(retiree, 'supprimee');
       if (garde.notion_id && garde.date) await copierTache(garde, 'deplacee');
       return { ok: true, message: `Réunies en une seule : ${garde.titre}` };
+    }
+    case 'objectif': {
+      const texte = String(a.texte || '').trim();
+      if (!texte) return { ok: false, message: 'Objectif vide' };
+      await c.base.etatEcrire('objectif:' + a.id, { texte: texte.slice(0, 200), le: auj });
+      return { ok: true, message: 'Objectif noté' };
     }
     case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });

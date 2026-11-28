@@ -696,3 +696,27 @@ test('PC : vue Mois (un point par genre et par jour) et métriques (faites par s
   assert.equal(x.doublons_evites, 1);
   assert.equal(x.erreurs_pour_100, 50);
 });
+
+test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jour » > 30 j ; objectif de fin ; une seule revue par semaine', async () => {
+  const revue = await import('../api/_coeur/revue.js');
+  const c = coeur({ base: baseMemoire() });
+  await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
+  await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
+  await c.base.inserer('qg_taches', { cle: 'vieille', titre: 'Ranger la cave', statut: 'ouverte', date: null, un_jour_depuis: '2026-09-01' });
+  await c.base.etatEcrire('dossier:P1', { genre: 'projet' });
+  const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
+  const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1 });
+  assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
+  const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
+  assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
+  await c.repondre(q('expediteur:').id, 'Oui');
+  assert.deepEqual(await revue.reglesExpediteurs(c.base), { 'promo@inconnu.fr': true });
+  await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'x');
+  assert.equal((await c.base.etats('douteux:promo@inconnu.fr'))[''].nb, 2, 'règle connue : plus jamais noté douteux');
+  await c.repondre(q('unjour:').id, 'Garder');
+  const { jourParis: jp } = await import('../api/_coeur/dates.js');
+  assert.equal(c.base.tables.qg_taches[0].un_jour_depuis, jp(), 'gardée : 30 jours de plus avant de reposer la question');
+  await c.repondre(q('objectif:').id, 'Oui');
+  assert.equal((await c.base.etats('objectif:P1'))[''].texte, 'Appartement Suffren vendu et acte signé');
+});
