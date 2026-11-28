@@ -606,6 +606,26 @@ test('Rendez-vous confirmé dans un mail (jour + heure, à venir) : posé seul, 
   } finally { robots.brancherBase(null); }
 });
 
+test('Claude (appli Claude) : voit les questions de Mon QG et y répond comme sur l’accueil, jamais deux fois', async () => {
+  const pont = await import('../api/_coeur/pont.js');
+  const base = baseMemoire();
+  pont.brancherBase(base);
+  try {
+    const c = coeur({ base });
+    const t = await c.creerTache({ titre: 'Appeler le notaire', date: JOUR });
+    await c.poserQuestion({ cle: 'test:claude', texte: 'Même chose ?', action: { type: 'meme_tache', existant: t.tache.id, donnees: { titre: 'Téléphoner au notaire', date: JOUR } } });
+    const qs = await pont.questionsOuvertes();
+    assert.ok(qs.length >= 1);
+    assert.ok(qs[0].id && qs[0].sujet && qs[0].question && qs[0].choix.includes('Oui'));
+    const mauvais = await pont.repondreQuestion(qs[0].id, 'Peut-être');
+    assert.equal(mauvais.ok, false, 'choix inconnu refusé');
+    const r = await pont.repondreQuestion(qs[0].id, 'Oui');
+    assert.equal(r.ok, true);
+    assert.equal((await pont.repondreQuestion(qs[0].id, 'Oui')).message, 'Déjà répondu');
+    assert.equal((await pont.questionsOuvertes()).length, qs.length - 1);
+  } finally { pont.brancherBase(null); }
+});
+
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {
   const { agir, lireVue } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });

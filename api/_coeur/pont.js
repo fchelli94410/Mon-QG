@@ -76,3 +76,23 @@ export const relanceModifiee = (notionId, action, prochaine) => prudent(async ()
   if (action === 'date' && prochaine) return k.reporterRelance(r.id, prochaine);
   return null;
 });
+
+// 28/11 : Claude (appli Claude) voit les questions Oui/Non de Mon QG dans lire_en_premier et y répond
+// pour Franck avec repondre_question : mêmes questions, même effet que sur l'écran (rendez-vous posé, doublon réuni…).
+export const questionsOuvertes = (n = 5) => prudent(async () => {
+  const { presenter } = await import('./api.js');
+  const k = c();
+  const [qs, taches, relances] = await Promise.all([k.base.lire('qg_questions', { statut: 'ouverte' }), k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
+  return qs.sort((a, b) => String(a.cree_le || a.posee_le).localeCompare(String(b.cree_le || b.posee_le))).slice(0, n)
+    .map((q) => { const p = presenter(q, { taches, relances }); return { id: q.id, sujet: p.titre, question: p.sous || q.texte, choix: q.choix || ['Oui', 'Non'] }; });
+}, []);
+
+export async function repondreQuestion(id, choix) {
+  if (!actif()) return { ok: false, message: 'Le cœur de Mon QG ne répond pas : réponds depuis l’accueil de l’appli.' };
+  const { agir } = await import('./api.js');
+  const k = coeur({ qui: 'claude', ...(baseImposee ? { base: baseImposee } : {}) });
+  const q = await k.base.un('qg_questions', 'id', id);
+  if (!q) return { ok: false, message: 'Question introuvable' };
+  if (!(q.choix || ['Oui', 'Non']).includes(choix)) return { ok: false, message: `Choix possibles : ${(q.choix || ['Oui', 'Non']).join(', ')}` };
+  return agir({ action: 'repondre', id, choix }, k);
+}

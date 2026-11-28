@@ -19,7 +19,7 @@ import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
-import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee } from './_coeur/pont.js';
+import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion } from './_coeur/pont.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -317,6 +317,8 @@ export const TOOLS = [
       const dus = som ? som.en_cours.filter((d) => d.prochain_point && d.prochain_point <= auj) : [];
       const autres = som ? som.en_cours.filter((d) => !dus.includes(d)).map((d) => d.ligne.split(' · ')[0]) : [];
       const coach = await coachP;
+      // 28/11 refonte : les questions Oui/Non de Mon QG (doublons, rendez-vous trouvés dans les mails, réponses probables…)
+      const qmq = await questionsOuvertes(5).catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
@@ -324,9 +326,18 @@ export const TOOLS = [
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
         ...(Array.isArray(coach) && coach.length ? { questions_coach_ouvertes: coach.map((c) => ({ id: c.id, titre: c.titre })) } : {}),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
+        ...(Array.isArray(qmq) && qmq.length ? { questions_mon_qg: qmq } : {}),
         consigne: "Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
+          + (Array.isArray(qmq) && qmq.length ? " Questions Mon QG : après avoir répondu à Franck, pose-lui la première (sujet en gras, question courte, ses choix), UNE seule à la fois ; sa réponse = repondre_question (id, choix exact). Jamais de réponse à sa place." : '')
       };
     }
+  },
+  {
+    name: 'repondre_question',
+    title: 'Répondre à une question de Mon QG',
+    description: "Enregistre la réponse de Franck à une question Oui/Non de Mon QG (questions_mon_qg de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que Franck a lui-même donnée, jamais devinée.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (questions_mon_qg)' }, choix: { type: 'string', description: 'Le choix de Franck, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler)' } }, required: ['id', 'choix'] },
+    async run(a) { return repondreQuestion(String(a.id || ''), String(a.choix || '')); }
   },
   {
     name: 'ma_journee',
