@@ -207,6 +207,17 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       // A4 : un rendez-vous trouvé dans un mail n'est posé dans l'agenda qu'après le Oui de Franck.
       // La question est prise d'abord (deux appuis rapides n'agissent qu'une fois), puis le rendez-vous est posé.
       const poser = async (q, choix) => {
+        // 28/11 : rendez-vous ajouté seul depuis un mail : « Annuler » le retire de l'agenda
+        if (q.action && q.action.type === 'rdv_ajoute' && choix === 'Annuler') {
+          if (!q.action.evenement) return 'rien';
+          const { jetonServeur } = await import('../_tri.js');
+          const { retirerRdv } = await import('../_rdvmail.js');
+          const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+          if (!at) throw new Error('Agenda Outlook injoignable, réessaie plus tard');
+          const p = await retirerRdv(at, q.action.evenement);
+          if (p.erreur) throw new Error(`Outlook a refusé (${p.erreur})`);
+          return p.fait === 'rien' ? 'garde' : 'retire';
+        }
         if (!(q.action && q.action.type === 'creer_rdv' && choix === 'Oui')) return null;
         const { jetonServeur } = await import('../_tri.js');
         const { poserRdv } = await import('../_rdvmail.js');
@@ -219,7 +230,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const r = await c.repondre(a.id, a.choix, { avant: poser });
       if (r.deja) return { ok: true, message: 'Déjà répondu' };
       const fait = r.avant;
-      const message = !fait ? 'Noté' : fait === 'deja' ? 'Déjà dans l’agenda' : fait === 'rien' ? 'Rien à annuler dans l’agenda' : fait === 'annule' ? 'Marqué annulé dans l’agenda' : fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
+      const message = !fait ? 'Noté' : fait === 'retire' ? 'Retiré de l’agenda' : fait === 'garde' ? 'Modifié dans Outlook : laissé tel quel' : fait === 'deja' ? 'Déjà dans l’agenda' : fait === 'rien' ? 'Rien à annuler dans l’agenda' : fait === 'annule' ? 'Marqué annulé dans l’agenda' : fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
       // une relance née de la réponse est recopiée dans Notion (l'ancienne appli la voit aussi)
       const res = r.resultat;
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });

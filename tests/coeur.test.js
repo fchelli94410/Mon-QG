@@ -565,6 +565,40 @@ test('Robots du tri : rendez-vous d’un mail = question (jamais posé seul) ; a
   } finally { robots.brancherBase(null); }
 });
 
+test('Rendez-vous confirmé dans un mail (jour + heure, à venir) : posé seul, puis OK / Annuler ; sinon question', async () => {
+  const { rdvDirect } = await import('../api/_coeur/regles.js');
+  const { rdvValide, rdvDuSite } = await import('../api/_rdvmail.js');
+  const conf = { titre: 'RDV mentor Uncode', jour: '2026-12-05', heure: '10:00', etat: 'pris', confirme: true };
+  assert.equal(rdvDirect(conf, '2026-11-28'), true);
+  assert.equal(rdvDirect({ ...conf, confirme: false }, '2026-11-28'), false, 'proposition : question');
+  assert.equal(rdvDirect({ ...conf, heure: null }, '2026-11-28'), false, 'sans heure : question');
+  assert.equal(rdvDirect({ ...conf, etat: 'deplace' }, '2026-11-28'), false, 'déplacement : question');
+  assert.equal(rdvDirect({ ...conf, etat: 'annule' }, '2026-11-28'), false, 'annulation : question');
+  assert.equal(rdvDirect({ ...conf, jour: '2026-11-27' }, '2026-11-28'), false, 'passé : rien de seul');
+  assert.equal(rdvValide({ ...conf, confirme: 'oui' }, new Date('2026-11-28T10:00:00Z')).confirme, false, 'seul true compte');
+  const site = rdvDuSite({ from: { emailAddress: { address: 'no-reply@doctolib.fr' } }, subject: 'Confirmation de votre rendez-vous', bodyPreview: 'Rendez-vous le 3 décembre à 11h00 avec Dr Martin', receivedDateTime: '2026-11-28T10:00:00Z' });
+  assert.equal(site.confirme, true);
+  const robots = await import('../api/_coeur/robots.js');
+  const base = baseMemoire();
+  robots.brancherBase(base);
+  try {
+    const m = { id: 'M2', internetMessageId: '<u1@uncode>', subject: 'Rendez-vous confirmé', from: { emailAddress: { name: 'Uncode School' } } };
+    let poses = 0;
+    const poser = async () => { poses++; return { fait: 'cree', id: 'EV1' }; };
+    assert.equal(await robots.rdvAjouteSeul(m, conf, poser), true);
+    assert.equal(await robots.rdvAjouteSeul(m, conf, poser), true);
+    assert.equal(poses, 1, 'jamais posé deux fois');
+    const q = base.tables.qg_questions[0];
+    assert.deepEqual(q.choix, ['OK', 'Annuler']);
+    assert.equal(q.action.evenement, 'EV1');
+    assert.match(q.contexte.sous, /^Ajouté à l'agenda le 05\/12 à 10 h \(mail de Uncode School\)/);
+    const m3 = { ...m, id: 'M3', internetMessageId: '<u3@uncode>' };
+    assert.equal(await robots.rdvAjouteSeul(m3, conf, async () => ({ erreur: 'Outlook 500' })), false, 'échec : la question prend le relais');
+    assert.equal(await robots.rdvAjouteSeul({ ...m, id: 'M4', internetMessageId: '<u4>' }, conf, async () => ({ fait: 'deja' })), true);
+    assert.equal(base.tables.qg_questions.length, 1, 'déjà dans l’agenda : rien à dire');
+  } finally { robots.brancherBase(null); }
+});
+
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {
   const { agir, lireVue } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });

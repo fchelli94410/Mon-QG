@@ -32,6 +32,28 @@ export async function questionRdv(m, r) {
   });
 }
 
+// 28/11 (Franck) : confirmation précise d'un rendez-vous pris (regles.js, rdvDirect) : posée seule dans l'agenda,
+// puis une ligne « Ajouté depuis un mail » avec OK / Annuler sur l'accueil (Annuler = retiré de l'agenda).
+// poser(r) pose dans Outlook et renvoie { fait, id }. Renvoie true si c'est posé (ou déjà là), false sinon (→ question).
+export async function rdvAjouteSeul(m, r, poser) {
+  const k = c();
+  const cle = `rdv:${m.internetMessageId || m.id}:${r.etat || 'nouveau'}:${r.jour}:${r.heure || ''}`;
+  if ((await k.base.lire('qg_questions', { cle }))[0]) return true; // déjà traité (question ou ajout) : rien de plus
+  const p = await poser(r);
+  if (!p || p.erreur || !p.fait) return false;
+  if (p.fait === 'deja') return true; // déjà dans l'agenda : rien à dire
+  const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '';
+  const sous = `Ajouté à l'agenda le ${jj(r.jour)}${hh(r.heure)}${de ? ` (mail de ${court(de, 30)})` : ''}`;
+  await k.poserQuestion({
+    cle,
+    texte: `${r.titre} : ${sous}`,
+    choix: ['OK', 'Annuler'],
+    action: { type: 'rdv_ajoute', evenement: p.id || null, rdv: r },
+    contexte: { titre: court(r.titre), sous }
+  });
+  return true;
+}
+
 // R4/R5 : la réponse rep (mail reçu) ferme-t-elle la relance Notion r ? adresses = destinataires du mail d'origine.
 const GENERIQUES = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|orange|wanadoo|free|sfr|laposte|bbox|neuf|gmx|proton|protonmail)\./i;
 const domaine = (a) => String(a || '').toLowerCase().split('@')[1] || '';

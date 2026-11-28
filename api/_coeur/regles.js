@@ -148,6 +148,15 @@ export function estEvenement({ date, heure }) {
   return !!(date && heure && /^\d{2}:\d{2}$/.test(heure));
 }
 
+// Rendez-vous trouvé dans un mail (Franck, 28/11) : posé SEUL dans l'agenda seulement si le mail CONFIRME un rendez-vous
+// que Franck a pris (site de rendez-vous ou confirmation de l'organisateur), à un jour ET une heure précis, à venir.
+// Proposition, heure absente, déplacement ou annulation : question Oui/Non. Simple rappel « réserve ton créneau » : rien.
+export function rdvDirect(r, aujourdhui) {
+  if (!r || r.confirme !== true || r.etat !== 'pris') return false;
+  if (!/^\d{2}:\d{2}$/.test(r.heure || '') || !/^\d{4}-\d{2}-\d{2}$/.test(r.jour || '')) return false;
+  return r.jour >= aujourdhui;
+}
+
 // ---------- Mails : rangement ----------
 // « Seuls les mails sans intérêt partent seuls ; sinon je dois les avoir lus. »
 // « Tâche cochée ou réponse envoyée : le mail est rangé la nuit suivante. »

@@ -57,6 +57,7 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
 - **A4. Jamais de rendez-vous sans prévenir.**
   - Un rendez-vous trouvé dans un mail devient une question en haut de l'accueil : « Ajouter RDV dentiste jeudi 15 h ? Oui/Non ».
   - Seul ce que Franck dicte lui-même est créé directement, et il est confirmé par « C'est fait ».
+  - *(validé le 28/11)* Exception : un mail qui **confirme** un rendez-vous déjà pris (site de rendez-vous ou organisateur), avec jour **et** heure précis, à venir, est posé seul ; l'accueil affiche « Ajouté à l'agenda le JJ/MM à H (mail de …) » avec **OK / Annuler** (Annuler = retiré de l'agenda). Proposition, heure absente, déplacement, annulation : question Oui/Non. Simple rappel « réserve ton créneau » : rien (tâche éventuelle).
 - **A5. Déplacer un rendez-vous dit à l'oral** (« décale le dentiste à vendredi ») modifie le rendez-vous existant et n'en crée jamais un nouveau. S'il y a plusieurs candidats, une question.
 - **A7. Rendez-vous clair** *(demande du 27/11)* :
   - **Titre** court et clair, sans « RDV » en double.

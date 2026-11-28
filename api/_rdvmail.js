@@ -4,7 +4,9 @@
 // rappels iPhone (_rappels.js) et sa place sur l'accueil. Jamais de suppression : un rendez-vous annulé est renommé.
 // Deux sources : 1) lecture directe des mails des sites de rendez-vous (Doctolib…), qui marche même si l'IA est en panne ;
 // 2) le champ « rdv » rendu par l'IA du tri pour tous les autres mails.
-// 27/11 refonte (A4) : plus rien n'est posé seul : le tri pose une question Oui/Non (api/_coeur/robots.js) et poserRdv
+// 28/11 (Franck) : exception : une CONFIRMATION précise (jour + heure) d'un rendez-vous pris est posée seule, avec une ligne
+// « Ajouté depuis un mail » OK / Annuler sur l'accueil (règle : api/_coeur/regles.js, rdvDirect).
+// 27/11 refonte (A4) : sinon plus rien n'est posé seul : le tri pose une question Oui/Non (api/_coeur/robots.js) et poserRdv
 // n'est appelé qu'après le Oui de Franck (api/_coeur/api.js, action « repondre »).
 import crypto from 'node:crypto';
 
@@ -61,7 +63,7 @@ export function rdvDuSite(m) {
   const site = (adr.match(SITES) || ['rendez-vous'])[0].replace(/\.fr$/, '');
   const avec = (texte.match(/avec\s+((?:Dr\.?|Docteur|Pr\.?|Mme|M\.)\s*[A-ZÀ-Ý][\wÀ-ÿ'-]+(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'-]+)?)/) || [])[1];
   const titre = (avec ? 'RDV ' + avec : 'RDV médical') + ' (' + site.charAt(0).toUpperCase() + site.slice(1).toLowerCase() + ')';
-  return { jour: neuf.jour, heure: neuf.heure, titre, etat, ancien_jour: ancien && ancien.jour, ancien_heure: ancien && ancien.heure };
+  return { jour: neuf.jour, heure: neuf.heure, titre, etat, ancien_jour: ancien && ancien.jour, ancien_heure: ancien && ancien.heure, confirme: true };
 }
 
 // Vérifie ce que rend l'IA (jamais une date inventée ou passée depuis longtemps)
@@ -74,7 +76,7 @@ export function rdvValide(r, maintenant = new Date()) {
   const titre = String(r.titre || 'Rendez-vous').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Rendez-vous';
   const ancien_jour = /^\d{4}-\d{2}-\d{2}$/.test(r.ancien_jour || '') ? r.ancien_jour : null;
   const ancien_heure = /^\d{2}:\d{2}$/.test(r.ancien_heure || '') ? r.ancien_heure : null;
-  return { jour: r.jour, heure, titre, etat, ancien_jour, ancien_heure };
+  return { jour: r.jour, heure, titre, etat, ancien_jour, ancien_heure, confirme: r.confirme === true };
 }
 
 // Heure de Paris -> instant UTC (gère l'heure d'été)
@@ -91,6 +93,20 @@ const mots = (s) => sansAccent(s).toLowerCase().replace(/\b(rdv|rendez-vous|rend
 const proche = (a, b) => { const A = mots(a), B = new Set(mots(b)); return A.some((w) => B.has(w)); };
 
 const transaction = (s) => { const h = crypto.createHash('sha256').update(s).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+
+// Retire un rendez-vous posé par Mon QG depuis un mail (Franck a appuyé sur « Annuler » juste après l'ajout direct).
+// Seulement s'il porte encore la catégorie de Mon QG et n'a pas d'invités ; sinon rien.
+export async function retirerRdv(at, id) {
+  const h = { Authorization: 'Bearer ' + at };
+  const x = await fetch(`${G}/me/events/${encodeURIComponent(id)}?$select=id,categories,attendees`, { headers: h });
+  if (x.status === 404) return { fait: 'deja' };
+  if (!x.ok) return { erreur: 'Outlook ' + x.status };
+  const e = await x.json();
+  if (!(e.categories || []).includes(CAT_RDV) || (e.attendees || []).length) return { fait: 'rien' };
+  const d = await fetch(`${G}/me/events/${encodeURIComponent(id)}`, { method: 'DELETE', headers: h });
+  if (!d.ok && d.status !== 404) return { erreur: 'Outlook ' + d.status };
+  return { fait: 'retire' };
+}
 
 // Pose le rendez-vous dans Outlook. Renvoie { fait: 'cree'|'deplace'|'annule'|'deja', titre, quand } ou { erreur }.
 export async function poserRdv(at, r, m) {
@@ -145,5 +161,6 @@ export async function poserRdv(at, r, m) {
     isReminderOn: true, reminderMinutesBeforeStart: 60, body: { contentType: 'text', content: 'Ajouté par Mon QG depuis le mail. ' + source }
   }) });
   if (!x.ok) return { erreur: 'Outlook ' + x.status };
-  return { fait: 'cree', titre: r.titre, quand };
+  const ev = await x.json().catch(() => ({}));
+  return { fait: 'cree', titre: r.titre, quand, id: ev.id || null };
 }
