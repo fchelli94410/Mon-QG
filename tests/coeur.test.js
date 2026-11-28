@@ -576,6 +576,13 @@ test('Rendez-vous confirmé dans un mail (jour + heure, à venir) : posé seul, 
   assert.equal(rdvDirect({ ...conf, etat: 'annule' }, '2026-11-28'), false, 'annulation : question');
   assert.equal(rdvDirect({ ...conf, jour: '2026-11-27' }, '2026-11-28'), false, 'passé : rien de seul');
   assert.equal(rdvValide({ ...conf, confirme: 'oui' }, new Date('2026-11-28T10:00:00Z')).confirme, false, 'seul true compte');
+  const uncode = rdvValide({ titre: 'RDV de suivi Uncode', jour: '2026-12-04', heure: '14:30', heure_fin: '15:30', fuseau: 'Europe/London', etat: 'pris', confirme: true }, new Date('2026-11-28T10:00:00Z'));
+  assert.deepEqual([uncode.jour, uncode.heure, uncode.heure_fin, uncode.confirme], ['2026-12-04', '15:30', '16:30', true], '14h30 Londres = 15h30 Paris');
+  assert.equal(rdvValide({ ...conf, heure: '14:30', fuseau: 'GMT' }, new Date('2026-11-28T10:00:00Z')).heure, '15:30');
+  assert.equal(rdvValide({ ...conf, jour: '2027-07-02', heure: '14:30', fuseau: 'Europe/London' }, new Date('2026-11-28T10:00:00Z')).heure, '15:30', 'été : +1 h aussi');
+  assert.equal(rdvValide({ ...conf, heure: '23:30', fuseau: 'America/New_York' }, new Date('2026-11-28T10:00:00Z')).jour, '2026-12-06', 'change de jour');
+  assert.equal(rdvValide({ ...conf, fuseau: 'Pays/Inconnu' }, new Date('2026-11-28T10:00:00Z')).confirme, false, 'fuseau inconnu : question');
+  assert.equal(rdvValide({ ...conf, fuseau: 'Europe/Paris' }, new Date('2026-11-28T10:00:00Z')).heure, '10:00');
   const site = rdvDuSite({ from: { emailAddress: { address: 'no-reply@doctolib.fr' } }, subject: 'Confirmation de votre rendez-vous', bodyPreview: 'Rendez-vous le 3 décembre à 11h00 avec Dr Martin', receivedDateTime: '2026-11-28T10:00:00Z' });
   assert.equal(site.confirme, true);
   const robots = await import('../api/_coeur/robots.js');

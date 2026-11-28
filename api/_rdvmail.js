@@ -76,7 +76,37 @@ export function rdvValide(r, maintenant = new Date()) {
   const titre = String(r.titre || 'Rendez-vous').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Rendez-vous';
   const ancien_jour = /^\d{4}-\d{2}-\d{2}$/.test(r.ancien_jour || '') ? r.ancien_jour : null;
   const ancien_heure = /^\d{2}:\d{2}$/.test(r.ancien_heure || '') ? r.ancien_heure : null;
-  return { jour: r.jour, heure, titre, etat, ancien_jour, ancien_heure, confirme: r.confirme === true };
+  let rdv = { jour: r.jour, heure, titre, etat, ancien_jour, ancien_heure, confirme: r.confirme === true };
+  const heure_fin = /^\d{2}:\d{2}$/.test(r.heure_fin || '') ? r.heure_fin : null;
+  // 28/11 (mail Uncode « 14h30 (Europe/London) » posé à 14h30 au lieu de 15h30) : l'heure d'un autre fuseau est convertie ici,
+  // par le code, jamais par l'IA. Fuseau inconnu : heure douteuse → jamais posé seul (question).
+  const fz = alias(r.fuseau);
+  if (fz && fz !== 'Europe/Paris' && heure) {
+    if (!fuseauConnu(fz)) return { ...rdv, confirme: false, fuseau_inconnu: String(r.fuseau) };
+    const a = enParis(rdv.jour, heure, fz); rdv = { ...rdv, jour: a.jour, heure: a.heure };
+    if (heure_fin) rdv.heure_fin = enParis(r.jour, heure_fin, fz).heure;
+    if (ancien_jour && ancien_heure) { const b = enParis(ancien_jour, ancien_heure, fz); rdv.ancien_jour = b.jour; rdv.ancien_heure = b.heure; }
+  } else if (heure_fin) rdv.heure_fin = heure_fin;
+  return rdv;
+}
+
+// Fuseaux : « GMT », « UTC », « heure de Londres »… → nom IANA ; conversion vers l'heure de Paris (heure d'été comprise)
+const ALIAS = { gmt: 'Etc/UTC', utc: 'Etc/UTC', bst: 'Europe/London', london: 'Europe/London', londres: 'Europe/London', paris: 'Europe/Paris', cet: 'Europe/Paris', cest: 'Europe/Paris' };
+function alias(f) {
+  const s = String(f || '').trim(); if (!s) return null;
+  return ALIAS[s.toLowerCase()] || s;
+}
+function fuseauConnu(f) { try { new Intl.DateTimeFormat('en-GB', { timeZone: f }); return true; } catch { return false; } }
+function heureDans(fz, jour, heure) {
+  const guess = new Date(`${jour}T${heure}:00Z`);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: fz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(guess).map((x) => [x.type, x.value]));
+  const vu = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return new Date(guess.getTime() - (vu - guess.getTime()));
+}
+export function enParis(jour, heure, fz) {
+  const d = heureDans(fz, jour, heure);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { jour: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` };
 }
 
 // Heure de Paris -> instant UTC (gère l'heure d'été)
@@ -120,10 +150,13 @@ export async function poserRdv(at, r, m) {
   };
   const debutDe = (e) => new Date(String(e.start.dateTime).slice(0, 19) + 'Z').getTime();
   const quand = r.jour + (r.heure ? ' ' + r.heure : '');
+  // durée : l'heure de fin du mail si elle est là (entre 15 min et 8 h), sinon 30 min
+  const fin = r.heure && r.heure_fin ? (Number(r.heure_fin.slice(0, 2)) * 60 + Number(r.heure_fin.slice(3))) - (Number(r.heure.slice(0, 2)) * 60 + Number(r.heure.slice(3))) : 0;
+  const duree = fin >= 15 && fin <= 480 ? fin : 30;
   const source = 'Mail : « ' + String(m.subject || '').slice(0, 150) + ' » (' + (((m.from || {}).emailAddress || {}).name || '') + ')';
   const patch = async (id, corps) => { const x = await fetch(`${G}/me/events/${id}`, { method: 'PATCH', headers: h, body: JSON.stringify(corps) }); if (!x.ok) throw new Error('Outlook ' + x.status); };
   const creneau = (d) => r.heure
-    ? { start: { dateTime: d.toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(d.getTime() + 30 * 60000).toISOString().slice(0, 19), timeZone: 'UTC' }, isAllDay: false }
+    ? { start: { dateTime: d.toISOString().slice(0, 19), timeZone: 'UTC' }, end: { dateTime: new Date(d.getTime() + duree * 60000).toISOString().slice(0, 19), timeZone: 'UTC' }, isAllDay: false }
     : { start: { dateTime: r.jour + 'T00:00:00', timeZone: 'Europe/Paris' }, end: { dateTime: plus(r.jour, 1) + 'T00:00:00', timeZone: 'Europe/Paris' }, isAllDay: true };
 
   // déjà là au même moment (rappel « votre rendez-vous demain », ou Franck l'a mis lui-même) : rien à faire
