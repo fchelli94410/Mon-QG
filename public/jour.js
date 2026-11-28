@@ -428,5 +428,9 @@ $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b
 $('#fond').onclick = fermerFeuille;
 $('#retour').onclick = () => charger('jour');
 $('#ajouter').onclick = ajouter;
-document.addEventListener('visibilitychange', () => { if (!document.hidden) charger(); });
+// 28/11 : chaque ouverture de l'appli lance aussi le tri des mails (le serveur ignore un appel trop rapproché) :
+// la boîte se range même si les robots planifiés ne passent pas
+const trier = () => fetch('/api/tri', { credentials: 'same-origin' }).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { charger(); trier(); } });
 charger('jour');
+trier();
