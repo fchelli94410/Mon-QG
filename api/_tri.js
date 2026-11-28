@@ -768,6 +768,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
   // 16/11 22 h 15 : plus de tri « rien à faire » par l'IA la nuit : tout se range à chaque passage (voir resteDansBoite)
   const rienAFaire = new Set(), rangesIA = [];
+  const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
     // même s'il ressemble à un avis de connexion ou de message
@@ -782,13 +783,23 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     if (!r) { // pas de règle : « Archive » d'Outlook (jamais supprimé, retrouvable par la recherche), signalé pour créer la règle
       aClasser.push(`${nomDe(m)} (${String(m.subject || '').slice(0, 40)})`);
       // 20/11 : une règle Outlook copie déjà chaque mail reçu dans Archive : on ne le redéplace pas (pas de doublon), Franck vide sa boîte lui-même
-      if (String(m.receivedDateTime || '') >= COPIE_ARCHIVE_DEPUIS) { m.fait = true; continue; }
+      // 28/11 (accord de Franck) : la copie lue de la boîte part dans « Éléments supprimés » (récupérable), SEULEMENT si
+      // l'original est bien trouvé dans Archive (même identifiant de message) : vérifié juste après la boucle
+      if (String(m.receivedDateTime || '') >= COPIE_ARCHIVE_DEPUIS) { if (m.internetMessageId) copiesLues.push(m); m.fait = true; continue; }
       if (archive) { moves.push({ id: m.id, vers: archive }); parDossier.Archive = (parDossier.Archive || 0) + 1; m.fait = true; }
       continue;
     }
     if (!(r.nom in ids)) ids[r.nom] = await dossierNom(j.at, r.nom);
     if (ids[r.nom]) { moves.push({ id: m.id, vers: ids[r.nom] }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
   }
+  // 28/11 : copies lues dont l'original est dans Archive → « Éléments supprimés » (30 par passage, jamais sans l'original)
+  let copiesRetirees = 0;
+  for (const m of copiesLues.slice(0, 30)) {
+    const f = `internetMessageId eq '${String(m.internetMessageId).replace(/'/g, "''")}'`;
+    const a = await gget(j.at, `/me/mailFolders/archive/messages?$filter=${encodeURIComponent(f)}&$select=id&$top=1`).catch(() => null);
+    if (a && (a.value || []).some((x) => x.id !== m.id)) { moves.push({ id: m.id, vers: 'deleteditems' }); copiesRetirees++; }
+  }
+  if (copiesRetirees) parDossier['Copies retirées (original dans Archive)'] = copiesRetirees;
   let vides = 0;
   let regroupe = null;
   if (ranger) {
