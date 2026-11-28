@@ -978,6 +978,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (!nuit) await import('./_rappels.js').then((r) => r.syncRappels()).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 
   const deplaces = await deplacer(j.at, moves);
+  // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
+  await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
 
   // 16/11 23 h 55 (« OK » de Franck) : tout mail à drapeau de la boîte de réception (drapeau mis à la main dans Outlook, ou posé
   // avant la mise en ligne) a sa tâche ✉️ ; sinon il n'était ni dans le journal des mails ni dans les tâches. Pas de doublon (Id Outlook).
