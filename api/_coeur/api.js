@@ -156,7 +156,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     return { aujourdhui: auj, idees, erreur };
   }
   // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
-  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 1)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
+  const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
   const j = maJournee({ ...d, evenements: rv.evenements }, auj);
   const demain = ajouterJours(auj, 1);
   const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
@@ -166,6 +166,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     lignes: j.lignes,
     rendez_vous: j.rendez_vous,
     rendez_vous_demain: rdvDemain,
+    // 28/11 : ligne « Cette semaine » sous les compteurs (dates butoirs et rendez-vous des 7 jours, sans ceux de demain déjà affichés)
+    semaine: (await import('./brief.js')).semaineAVenir({ ...d, evenements: rv.evenements }, auj, { sansRdvDemain: true }).slice(0, 5).map((x) => x.court),
     synchro,
     agenda: rv.agenda,
     reste: j.reste,

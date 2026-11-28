@@ -121,6 +121,8 @@ const VUES = {
       prochain ? `<button class="repere" data-vue="rdv"><span class="rp-c c1">Prochain rendez-vous</span><span class="rp-t">${esc(heure(prochain.debut))} · ${esc(prochain.titre)}</span></button>` : '',
       // rappel de la veille : les rendez-vous de demain sont annoncés sur l'accueil
       (d.rendez_vous_demain || []).length ? `<button class="repere" data-vue="rdv"><span class="rp-c c3">Demain</span>${d.rendez_vous_demain.map((e) => `<span class="rp-t">${esc(heure(e.debut))} · ${esc(e.titre)}</span>`).join('')}</button>` : '',
+      // 28/11 : les 7 jours à venir (dates butoirs, rendez-vous) en une ligne
+      (d.semaine || []).length ? `<button class="repere" data-vue="programme"><span class="rp-c c4">Cette semaine</span>${d.semaine.map((x) => `<span class="rp-t">${esc(x)}</span>`).join('')}</button>` : '',
 ''
     ].join('');
     // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
