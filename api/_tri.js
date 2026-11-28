@@ -13,7 +13,7 @@ import { waitUntil } from '@vercel/functions';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { msConfig } from './_ms.js';
 import { garderAbonnement, reveillerClaude } from './_direct.js';
-import { tacheDuMail, cocherTachesRepondues, liensVersTexte } from './_mailtache.js';
+import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 import { peutRanger, rdvDirect, estNewsletter } from './_coeur/regles.js';
@@ -790,12 +790,21 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
+  const avecTache = await mailsAvecTache().catch((e) => { console.warn('mails avec tâche', e.message); return new Set(); });
   const rienAFaire = new Set(), rangesIA = [];
   const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
     // même s'il ressemble à un avis de connexion ou de message
-    if (m.flag && m.flag.flagStatus === 'flagged') { gardes++; continue; }
+    // 28/11 (Franck : « oui ») : un mail à drapeau qui a sa tâche dans Mon QG part dans « À traiter » (la tâche garde le lien) ;
+    // sans tâche, il reste dans la boîte (une tâche lui est créée plus bas, il partira au passage suivant)
+    if (m.flag && m.flag.flagStatus === 'flagged') {
+      if (avecTache.has(String(m.id)) && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000) {
+        if (!(A_TRAITER in ids)) ids[A_TRAITER] = await dossierNom(j.at, A_TRAITER).catch(() => null);
+        if (ids[A_TRAITER]) { moves.push({ id: m.id, vers: ids[A_TRAITER] }); parDossier[A_TRAITER] = (parDossier[A_TRAITER] || 0) + 1; m.fait = true; continue; }
+      }
+      gardes++; continue;
+    }
     if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
     if (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }

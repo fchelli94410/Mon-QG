@@ -102,6 +102,19 @@ export async function tacheDuMail(m, action) {
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
   return { id: page.id };
 }
+// 28/11 : identifiants des mails qui ont une tâche ouverte dans Mon QG (colonne « Id Outlook »)
+export async function mailsAvecTache() {
+  const ds = liste();
+  const out = new Set();
+  let curseur;
+  for (let i = 0; i < 3; i++) {
+    const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 100, ...(curseur ? { start_cursor: curseur } : {}), filter: { and: [{ property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } }));
+    for (const r of d.results || []) for (const id of String(txtProp(r.properties['Id Outlook'])).split(/\s+/).filter(Boolean)) out.add(id);
+    if (!d.has_more) break;
+    curseur = d.next_cursor;
+  }
+  return out;
+}
 // Tâches « mail » encore ouvertes : cochées si Franck a répondu dans la conversation ou a terminé le mail dans Outlook
 export async function cocherTachesRepondues(at, { max = 15 } = {}) {
   const ds = liste();
