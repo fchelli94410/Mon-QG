@@ -9,6 +9,7 @@
 // 27/11 refonte (A4) : sinon plus rien n'est posé seul : le tri pose une question Oui/Non (api/_coeur/robots.js) et poserRdv
 // n'est appelé qu'après le Oui de Franck (api/_coeur/api.js, action « repondre »).
 import crypto from 'node:crypto';
+import { placerCreneau } from './_coeur/regles.js';
 
 export const CAT_RDV = 'Rdv mail Mon QG';
 const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
@@ -138,6 +139,57 @@ export async function retirerRdv(at, id) {
   return { fait: 'retire' };
 }
 
+// Heure de Paris d'un instant : { jour, min }
+function parisDe(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { jour: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+const hhmm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+
+// Jamais de chevauchement (Franck, 28/11). Après la pose d'un rendez-vous fixé par d'autres [debut, fin[ :
+//  - un créneau de travail de Franck (posé par lui, sans invités, ni rendez-vous de mail, ni alarme) qui tombe dessous
+//    est déplacé, même durée, sur la plage libre la plus proche entre 9 h et 19 h (regles.js, placerCreneau) ;
+//  - un autre rendez-vous (avec invités, ou venu d'un mail) n'est jamais bougé : il est signalé (conflits).
+// Renvoie { deplaces: [{ id, titre, avant: {start, end}, apres: {jour, heure, fin} }], conflits: [{ id, titre }] }.
+export async function eviterChevauchement(at, { debut, fin, id }) {
+  const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
+  const lire = async (de, a) => {
+    const u = `${G}/me/calendarview?startDateTime=${encodeURIComponent(de.toISOString())}&endDateTime=${encodeURIComponent(a.toISOString())}&$top=200&$select=id,subject,start,end,isAllDay,isCancelled,categories,attendees,isOrganizer,showAs`;
+    const x = await fetch(u, { headers: h });
+    if (!x.ok) throw new Error('Outlook ' + x.status);
+    return ((await x.json()).value || []).filter((e) => !e.isCancelled && !e.isAllDay && e.showAs !== 'free' && !(e.categories || []).includes('Mon QG') && e.id !== id);
+  };
+  const t = (g) => new Date(String(g.dateTime).slice(0, 19) + 'Z');
+  const dessous = (await lire(debut, fin)).filter((e) => t(e.start) < fin && debut < t(e.end));
+  const out = { deplaces: [], conflits: [] };
+  if (!dessous.length) return out;
+  const bougeable = (e) => e.isOrganizer !== false && !(e.attendees || []).length && !(e.categories || []).some((c) => c === CAT_RDV || c === 'Rdv Mon QG');
+  // ce qui occupe les 10 jours à venir (le nouveau rendez-vous compris) : là où un créneau ne peut pas aller
+  const tous = await lire(new Date(debut.getTime() - 12 * 3600000), new Date(debut.getTime() + 10 * 86400000));
+  const occupes = [...tous.filter((e) => !dessous.some((d) => d.id === e.id && bougeable(d))), { start: { dateTime: debut.toISOString() }, end: { dateTime: fin.toISOString() } }]
+    .map((e) => { const a = parisDe(t(e.start)), b = parisDe(t(e.end)); return { jour: a.jour, debut: a.min, fin: b.jour === a.jour ? b.min : 24 * 60 }; });
+  for (const e of dessous) {
+    if (!bougeable(e)) { out.conflits.push({ id: e.id, titre: e.subject || 'Rendez-vous' }); continue; }
+    const a = parisDe(t(e.start)), duree = Math.round((t(e.end) - t(e.start)) / 60000);
+    const place = placerCreneau(occupes, { jour: a.jour, debut: a.min, duree });
+    if (!place) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau', sans_place: true }); continue; }
+    const st = { dateTime: `${place.jour}T${hhmm(place.debut)}:00`, timeZone: 'Europe/Paris' };
+    const en = { dateTime: `${place.jour}T${hhmm(place.debut + duree)}:00`, timeZone: 'Europe/Paris' };
+    const x = await fetch(`${G}/me/events/${encodeURIComponent(e.id)}`, { method: 'PATCH', headers: h, body: JSON.stringify({ start: st, end: en }) });
+    if (!x.ok) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau' }); continue; }
+    occupes.push({ jour: place.jour, debut: place.debut, fin: place.debut + duree });
+    out.deplaces.push({ id: e.id, titre: e.subject || 'Créneau', avant: { start: { dateTime: e.start.dateTime.slice(0, 19), timeZone: 'UTC' }, end: { dateTime: e.end.dateTime.slice(0, 19), timeZone: 'UTC' } }, apres: { jour: place.jour, heure: hhmm(place.debut), fin: hhmm(place.debut + duree) } });
+  }
+  return out;
+}
+
+// Annuler le déplacement d'un créneau : il retourne à sa place d'avant
+export async function remettreCreneau(at, id, avant) {
+  const x = await fetch(`${G}/me/events/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(avant) });
+  if (x.status === 404) return { fait: 'rien' };
+  return x.ok ? { fait: 'remis' } : { erreur: 'Outlook ' + x.status };
+}
+
 // Pose le rendez-vous dans Outlook. Renvoie { fait: 'cree'|'deplace'|'annule'|'deja', titre, quand } ou { erreur }.
 export async function poserRdv(at, r, m) {
   const h = { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json', Prefer: 'outlook.timezone="UTC"' };
@@ -195,5 +247,7 @@ export async function poserRdv(at, r, m) {
   }) });
   if (!x.ok) return { erreur: 'Outlook ' + x.status };
   const ev = await x.json().catch(() => ({}));
-  return { fait: 'cree', titre: r.titre, quand, id: ev.id || null };
+  // 28/11 (Franck : « je ne veux pas de chevauchement ») : un créneau de travail de Franck pris dessous est poussé ailleurs
+  const chevauchement = r.heure ? await eviterChevauchement(at, { debut: debutNeuf, fin: new Date(debutNeuf.getTime() + duree * 60000), id: ev.id }).catch((e) => ({ erreur: e.message })) : null;
+  return { fait: 'cree', titre: r.titre, quand, id: ev.id || null, chevauchement };
 }

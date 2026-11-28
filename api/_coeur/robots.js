@@ -42,6 +42,7 @@ export async function rdvAjouteSeul(m, r, poser) {
   const p = await poser(r);
   if (!p || p.erreur || !p.fait) return false;
   if (p.fait === 'deja') return true; // déjà dans l'agenda : rien à dire
+  await signalerChevauchement(p.chevauchement, r.titre);
   const de = ((m.from || {}).emailAddress || {}).name || ((m.from || {}).emailAddress || {}).address || '';
   const sous = `Ajouté à l'agenda le ${jj(r.jour)}${hh(r.heure)}${de ? ` (mail de ${court(de, 30)})` : ''}`;
   await k.poserQuestion({
@@ -52,6 +53,24 @@ export async function rdvAjouteSeul(m, r, poser) {
     contexte: { titre: court(r.titre), sous }
   });
   return true;
+}
+
+// Jamais de chevauchement (28/11) : chaque créneau poussé ailleurs = une ligne OK / Annuler (Annuler = remis à sa place) ;
+// deux rendez-vous fixés par d'autres en même temps = une question, rien n'est bougé.
+const hm = (x) => x.replace(':', 'h').replace(/h00$/, 'h');
+const jourSem = (d) => ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][new Date(d + 'T12:00:00Z').getUTCDay()];
+export async function signalerChevauchement(ch, titreRdv, k = c()) {
+  if (!ch) return;
+  for (const d of ch.deplaces || []) {
+    const sous = `Déplacé ${jourSem(d.apres.jour)} ${jj(d.apres.jour)} ${hm(d.apres.heure)}–${hm(d.apres.fin)} (place prise par « ${court(titreRdv, 30)} »)`;
+    await k.poserQuestion({ cle: `deplace:${d.id}:${d.apres.jour}:${d.apres.heure}`, texte: `${d.titre} : ${sous}`, choix: ['OK', 'Annuler'],
+      action: { type: 'creneau_deplace', evenement: d.id, avant: d.avant }, contexte: { titre: court(d.titre), sous } });
+  }
+  for (const x of ch.conflits || []) {
+    const sous = x.sans_place ? `Tombe sur « ${court(titreRdv, 30)} » et aucune place libre dans les 5 jours : à déplacer toi-même` : `En même temps que « ${court(titreRdv, 30)} » : un des deux à déplacer`;
+    await k.poserQuestion({ cle: `conflit:${x.id}:${titreRdv}`, texte: `${x.titre} : ${sous}`, choix: ['Vu'],
+      action: { type: 'conflit_agenda', evenement: x.id }, contexte: { titre: court(x.titre), sous } });
+  }
 }
 
 // R4/R5 : la réponse rep (mail reçu) ferme-t-elle la relance Notion r ? adresses = destinataires du mail d'origine.

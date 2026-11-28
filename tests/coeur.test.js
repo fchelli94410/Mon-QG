@@ -626,6 +626,42 @@ test('Claude (appli Claude) : voit les questions de Mon QG et y répond comme su
   } finally { pont.brancherBase(null); }
 });
 
+test('Jamais de chevauchement : le créneau de travail est poussé à la place libre la plus proche (9 h–19 h)', async () => {
+  const { placerCreneau } = await import('../api/_coeur/regles.js');
+  const h = (x) => { const [a, b] = x.split(':').map(Number); return a * 60 + b; };
+  // vendredi 4/12 : rendez-vous Uncode 15h30–16h30 ; la Compta (3 h) ne tient plus l'après-midi → le matin
+  assert.deepEqual(placerCreneau([{ jour: '2026-12-04', debut: h('15:30'), fin: h('16:30') }], { jour: '2026-12-04', debut: h('15:00'), duree: 180 }), { jour: '2026-12-04', debut: h('12:30') });
+  assert.deepEqual(placerCreneau([{ jour: '2026-12-04', debut: h('09:00'), fin: h('16:30') }], { jour: '2026-12-04', debut: h('15:00'), duree: 180 }), { jour: '2026-12-07', debut: h('09:00') }, 'journée pleine : lundi (jour ouvré) 9 h');
+  assert.equal(placerCreneau([], { jour: '2026-12-04', debut: h('08:00'), duree: 11 * 60 }), null, 'trop long : pas de place');
+  // e2e Outlook simulé
+  const { eviterChevauchement } = await import('../api/_rdvmail.js');
+  const ev = (id, s, e, o = {}) => ({ id, subject: id, start: { dateTime: s }, end: { dateTime: e }, isAllDay: false, isCancelled: false, categories: o.cat || [], attendees: o.att || [], isOrganizer: true, showAs: 'busy' });
+  const agenda = [ev('Compta', '2026-12-04T14:00:00', '2026-12-04T17:00:00'), ev('Réunion client', '2026-12-04T14:45:00', '2026-12-04T15:15:00', { att: [{}] }), ev('Uncode', '2026-12-04T14:30:00', '2026-12-04T15:30:00')];
+  const patches = [];
+  const vrai = globalThis.fetch;
+  globalThis.fetch = async (u, o = {}) => {
+    if (o.method === 'PATCH') { patches.push({ u, corps: JSON.parse(o.body) }); return { ok: true, status: 200, json: async () => ({}) }; }
+    return { ok: true, status: 200, json: async () => ({ value: agenda }) };
+  };
+  try {
+    const r = await eviterChevauchement('AT', { debut: new Date('2026-12-04T14:30:00Z'), fin: new Date('2026-12-04T15:30:00Z'), id: 'Uncode' });
+    assert.deepEqual(r.deplaces.map((d) => [d.titre, d.apres.jour, d.apres.heure, d.apres.fin]), [['Compta', '2026-12-04', '12:30', '15:30']], 'Compta → 12h30–15h30, juste avant le rendez-vous');
+    assert.deepEqual(r.conflits.map((x) => x.titre), ['Réunion client'], 'une réunion avec invités n’est jamais bougée');
+    assert.equal(patches.length, 1);
+  } finally { globalThis.fetch = vrai; }
+  const robots = await import('../api/_coeur/robots.js');
+  const base = baseMemoire();
+  robots.brancherBase(base);
+  try {
+    const ch = { deplaces: [{ id: 'E1', titre: 'Compta', avant: {}, apres: { jour: '2026-12-04', heure: '09:00', fin: '12:00' } }], conflits: [{ id: 'E2', titre: 'Réunion client' }] };
+    await robots.signalerChevauchement(ch, 'RDV de suivi Uncode');
+    await robots.signalerChevauchement(ch, 'RDV de suivi Uncode');
+    assert.equal(base.tables.qg_questions.length, 2, 'jamais deux fois');
+    assert.equal(base.tables.qg_questions[0].contexte.sous, 'Déplacé ven. 04/12 09h–12h (place prise par « RDV de suivi Uncode »)');
+    assert.deepEqual(base.tables.qg_questions[0].choix, ['OK', 'Annuler']);
+  } finally { robots.brancherBase(null); }
+});
+
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {
   const { agir, lireVue } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });

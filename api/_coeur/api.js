@@ -218,6 +218,16 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
           if (p.erreur) throw new Error(`Outlook a refusé (${p.erreur})`);
           return p.fait === 'rien' ? 'garde' : 'retire';
         }
+        // 28/11 : créneau poussé ailleurs pour éviter un chevauchement : « Annuler » le remet à sa place
+        if (q.action && q.action.type === 'creneau_deplace' && choix === 'Annuler') {
+          const { jetonServeur } = await import('../_tri.js');
+          const { remettreCreneau } = await import('../_rdvmail.js');
+          const at = await jetonServeur('Calendars.ReadWrite offline_access').catch(() => null);
+          if (!at) throw new Error('Agenda Outlook injoignable, réessaie plus tard');
+          const p = await remettreCreneau(at, q.action.evenement, q.action.avant);
+          if (p.erreur) throw new Error(`Outlook a refusé (${p.erreur})`);
+          return p.fait === 'remis' ? 'remis' : 'rien';
+        }
         if (!(q.action && q.action.type === 'creer_rdv' && choix === 'Oui')) return null;
         const { jetonServeur } = await import('../_tri.js');
         const { poserRdv } = await import('../_rdvmail.js');
@@ -225,12 +235,13 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
         if (!at) throw new Error('Agenda Outlook injoignable, réessaie plus tard');
         const p = await poserRdv(at, q.action.rdv, q.action.mail);
         if (p.erreur) throw new Error(`Outlook a refusé (${p.erreur})`);
+        if (p.chevauchement) await (await import('./robots.js')).signalerChevauchement(p.chevauchement, q.action.rdv.titre, c).catch((e) => console.warn('chevauchement', e.message));
         return p.fait;
       };
       const r = await c.repondre(a.id, a.choix, { avant: poser });
       if (r.deja) return { ok: true, message: 'Déjà répondu' };
       const fait = r.avant;
-      const message = !fait ? 'Noté' : fait === 'retire' ? 'Retiré de l’agenda' : fait === 'garde' ? 'Modifié dans Outlook : laissé tel quel' : fait === 'deja' ? 'Déjà dans l’agenda' : fait === 'rien' ? 'Rien à annuler dans l’agenda' : fait === 'annule' ? 'Marqué annulé dans l’agenda' : fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
+      const message = !fait ? 'Noté' : fait === 'retire' ? 'Retiré de l’agenda' : fait === 'remis' ? 'Remis à sa place' : fait === 'garde' ? 'Modifié dans Outlook : laissé tel quel' : fait === 'deja' ? 'Déjà dans l’agenda' : fait === 'rien' ? 'Rien à annuler dans l’agenda' : fait === 'annule' ? 'Marqué annulé dans l’agenda' : fait === 'deplace' ? 'Déplacé dans l’agenda' : 'Ajouté à l’agenda';
       // une relance née de la réponse est recopiée dans Notion (l'ancienne appli la voit aussi)
       const res = r.resultat;
       if (res && res.relance && res.action === 'cree') await copierRelance(res.relance, 'creee').then(async (n) => { if (n && n.id) await c.base.modifier('qg_relances', res.relance.id, { notion_id: n.id }); });

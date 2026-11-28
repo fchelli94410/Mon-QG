@@ -157,6 +157,26 @@ export function rdvDirect(r, aujourdhui) {
   return r.jour >= aujourdhui;
 }
 
+// Jamais de chevauchement (Franck, 28/11) : un rendez-vous fixé par d'autres qui tombe sur un créneau de travail de Franck
+// pousse ce créneau, même durée, sur la plage libre la plus proche entre 9 h et 19 h : le même jour d'abord (au plus près
+// de l'heure d'origine), sinon le premier jour ouvré suivant (au plus tôt), 5 jours ouvrés au plus. Pas de place : null.
+// occupes : [{ jour: 'AAAA-MM-JJ', debut: minutes, fin: minutes }] (heure de Paris).
+export const OUVERTURE = 9 * 60, FERMETURE = 19 * 60;
+export function placerCreneau(occupes, { jour, debut, duree }) {
+  const libre = (j, d) => d >= OUVERTURE && d + duree <= FERMETURE && !occupes.some((o) => o.jour === j && d < o.fin && o.debut < d + duree);
+  const departs = [];
+  for (let d = OUVERTURE; d + duree <= FERMETURE; d += 15) departs.push(d);
+  const memeJour = departs.filter((d) => libre(jour, d)).sort((a, b) => Math.abs(a - debut) - Math.abs(b - debut) || a - b);
+  if (memeJour.length) return { jour, debut: memeJour[0] };
+  let j = jour;
+  for (let n = 0; n < 5; n++) {
+    j = ajouterJoursOuvres(j, 1);
+    const d = departs.find((x) => libre(j, x));
+    if (d != null) return { jour: j, debut: d };
+  }
+  return null;
+}
+
 // ---------- Mails : rangement ----------
 // « Seuls les mails sans intérêt partent seuls ; sinon je dois les avoir lus. »
 // « Tâche cochée ou réponse envoyée : le mail est rangé la nuit suivante. »
