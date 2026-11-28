@@ -724,6 +724,8 @@ test('Newsletter sûre (lien de désabonnement) rangée même non lue ; jamais u
   assert.equal(estNewsletter({ entetes: desab, sujet: 'Votre commande 1648214603', apercu: '' }), false);
   assert.equal(estNewsletter({ entetes: [], sujet: 'Black Friday', apercu: '' }), false, 'sans lien de désabonnement : jamais sûr');
   assert.equal(estNewsletter({ entetes: [{ name: 'Precedence', value: 'bulk' }], sujet: 'Idées cadeaux', apercu: '' }), true);
+  assert.equal(estNewsletter({ entetes: desab, sujet: 'Votre avis compte pour nous.', apercu: 'Livraison GRATUITE dès 25€ ! N’attends pas la fin du décompte' }), true, 'pub : « compte » et « livraison gratuite » ne la sauvent pas');
+  assert.equal(estNewsletter({ entetes: desab, sujet: 'Votre livraison arrive demain', apercu: '' }), false);
 });
 
 test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la feuille, la tâche ne bouge pas', async () => {

@@ -181,7 +181,7 @@ export function placerCreneau(occupes, { jour, debut, duree }) {
 // Newsletter sûre (Franck, 28/11 : « aucun mail ne se range », 20 pubs non lues) : un lien de désabonnement (en-tête
 // List-Unsubscribe) = envoi en masse. Rangée même non lue, SAUF si elle parle d'une commande, facture, billet,
 // réservation, rendez-vous, compte, paiement… (le cas SNCF reste dans la boîte). Aucune IA : même mail, même verdict.
-export const TRANSACTIONNEL = /(commande|facture|billet|r[ée]servation|rendez|rdv|compte|paiement|pay[ée]|virement|pr[ée]l[èe]vement|[ée]ch[ée]ance|avis d|document|s[ée]curit[ée]|code|mot de passe|confirm|livraison|colis|exp[ée]di|rembours|contrat|imp[oô]t|dgfip|sinistre|r[ée]clamation|urgent|relance|r[ée]siliation|abonnement arriv)/i;
+export const TRANSACTIONNEL = /(commande|facture|billet|r[ée]servation|rendez-vous|\brdv\b|votre compte|mon compte|espace client|paiement|pay[ée]|virement|pr[ée]l[èe]vement|[ée]ch[ée]ance|avis d|document|s[ée]curit[ée]|\bcode\b|mot de passe|confirm|votre livraison|livraison pr[ée]vue|a [ée]t[ée] livr|colis|exp[ée]di|rembours|contrat|imp[oô]t|dgfip|sinistre|r[ée]clamation|urgent|relance|r[ée]siliation|abonnement arriv)/i;
 export function estNewsletter({ entetes = [], sujet = '', apercu = '' } = {}) {
   const h = (n) => entetes.some((x) => String(x.name || '').toLowerCase() === n);
   const masse = h('list-unsubscribe') || entetes.some((x) => String(x.name || '').toLowerCase() === 'precedence' && /bulk|list/i.test(x.value || ''));

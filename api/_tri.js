@@ -764,8 +764,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (nuit) {
     const env = await gget(j.at, '/me/mailFolders/sentitems/messages?$select=conversationId,sentDateTime&$orderby=sentDateTime desc&$top=200').catch(() => ({ value: [] }));
     for (const e of env.value || []) if (!envoi[e.conversationId] || e.sentDateTime > envoi[e.conversationId]) envoi[e.conversationId] = e.sentDateTime;
-    archive = (await gget(j.at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
   }
+  // 28/11 : Archive aussi le jour (un mail lu et réglé part au passage suivant, plus seulement la nuit)
+  archive = (await gget(j.at, '/me/mailFolders/archive?$select=id').catch(() => ({}))).id || null;
   // 16/11 22 h 15 : plus de tri « rien à faire » par l'IA la nuit : tout se range à chaque passage (voir resteDansBoite)
   // 28/11 : newsletters sûres (lien de désabonnement, rien de transactionnel) : lues ou non, rangées ; l'expéditeur devient
   // « je range » pour toujours (même règle que la revue du dimanche, reprise par la règle Outlook)
@@ -813,12 +814,15 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     if (!(r.nom in ids)) ids[r.nom] = await dossierNom(j.at, r.nom);
     if (ids[r.nom]) { moves.push({ id: m.id, vers: ids[r.nom] }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; m.fait = true; }
   }
+  const archiveJour = archive;
   // 28/11 : copies lues dont l'original est dans Archive → « Éléments supprimés » (30 par passage, jamais sans l'original)
   let copiesRetirees = 0;
   for (const m of copiesLues.slice(0, 30)) {
     const f = `internetMessageId eq '${String(m.internetMessageId).replace(/'/g, "''")}'`;
     const a = await gget(j.at, `/me/mailFolders/archive/messages?$filter=${encodeURIComponent(f)}&$select=id&$top=1`).catch(() => null);
     if (a && (a.value || []).some((x) => x.id !== m.id)) { moves.push({ id: m.id, vers: 'deleteditems' }); copiesRetirees++; }
+    // 28/11 : pas de copie dans Archive (la règle d'Outlook ne l'a pas faite) : le mail lu y part lui-même, rien n'est perdu
+    else if (a && archiveJour) { moves.push({ id: m.id, vers: archiveJour }); parDossier.Archive = (parDossier.Archive || 0) + 1; }
   }
   if (copiesRetirees) parDossier['Copies retirées (original dans Archive)'] = copiesRetirees;
   let vides = 0;
