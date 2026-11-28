@@ -759,6 +759,40 @@ test('Oral : « j’ai appelé Fabien » coche la tâche ; plusieurs actions dan
   } finally { lecteurs.ia = avant; }
 });
 
+test('Micro ou Siri : « écris un mail à Vanessa » = gardé pour Claude (une seule fois), Claude le voit puis le coche', async () => {
+  const { agir, lecteurs } = await import('../api/_coeur/api.js');
+  const { valider } = await import('../api/_coeur/oral.js');
+  assert.equal(valider([{ genre: 'pour_claude', demande: 'Écris un mail à Vanessa pour les charges LMNP' }], JOUR)[0].genre, 'pour_claude');
+  assert.equal(valider([{ genre: 'pour_claude', demande: '' }], JOUR)[0].genre, 'inconnu');
+  const base = baseMemoire();
+  const c = coeur({ base });
+  const avant = lecteurs.ia;
+  lecteurs.ia = async () => [{ genre: 'pour_claude', demande: 'Écris un mail à Vanessa pour les charges LMNP' }];
+  try {
+    const r = await agir({ action: 'ajouter', texte: 'écris un mail à Vanessa pour les charges LMNP' }, c);
+    assert.equal(r.ok, true);
+    assert.match(r.message, /^C'est noté pour Claude/);
+    assert.match((await agir({ action: 'ajouter', texte: 'écris un mail à Vanessa pour les charges LMNP' }, c)).message, /Déjà demandé à Claude/);
+  } finally { lecteurs.ia = avant; }
+  const pont = await import('../api/_coeur/pont.js');
+  pont.brancherBase(base);
+  try {
+    const l = await pont.demandesPourClaude();
+    assert.equal(l.length, 1);
+    assert.equal(l[0].demande, 'Écris un mail à Vanessa pour les charges LMNP');
+    assert.equal((await pont.demandeFaite(l[0].id, 'Brouillon prêt dans Outlook')).ok, true);
+    assert.equal((await pont.demandesPourClaude()).length, 0);
+  } finally { pont.brancherBase(null); }
+  const { comprendre } = await import('../api/_coeur/oral.js');
+  let vu = null;
+  await comprendre('écris un mail à Vanessa', JOUR, { ia: async (t) => { vu = t; return [{ genre: 'pour_claude', demande: t }]; } });
+  assert.equal(vu, 'écris un mail à Vanessa', 'jamais pris pour une simple tâche par les règles rapides');
+  const { cleSiri } = await import('../api/_coeur/siri.js');
+  const ancien = process.env.APP_PASSWORD;
+  process.env.APP_PASSWORD = 'secret-test';
+  try { assert.match(cleSiri(), /^[0-9a-f]{24}$/); } finally { if (ancien === undefined) delete process.env.APP_PASSWORD; else process.env.APP_PASSWORD = ancien; }
+});
+
 test('« C’est la même que… » : deux tâches réunies en une, l’autre rangée sans être comptée faite', async () => {
   const { agir } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });

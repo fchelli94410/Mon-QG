@@ -282,6 +282,28 @@ export default async function handler(req, res) {
     res.statusCode = 202;
     return res.end();
   }
+  // 28/11 : Siri (raccourci iPhone « Mon QG ») : la phrase dictée part ici, l'appli fait le travail comme le micro,
+  // et la réponse (texte simple) est lue par Siri. Clé personnelle tirée du mot de passe de l'appli (aucun réglage en plus).
+  if (op === 'siri') {
+    const { cleSiri } = await import('./_coeur/siri.js');
+    const u = new URL(req.url, 'http://x');
+    const corps = req.method === 'POST' ? ((req.body && typeof req.body === 'object') ? req.body : JSON.parse((typeof req.body === 'string' && req.body) || await new Promise((ok) => { let t = ''; req.on('data', (c) => { t += c; }); req.on('end', () => ok(t || '{}')); }) || '{}')) : {};
+    const cle = String(corps.cle || u.searchParams.get('cle') || '');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+    if (!cleSiri() || cle !== cleSiri()) { res.statusCode = 401; return res.end('Clé Mon QG refusée : recopie la clé du raccourci depuis la page Siri de l’appli.'); }
+    const texte = String(corps.texte || u.searchParams.get('texte') || '').trim();
+    if (!texte) { res.statusCode = 200; return res.end('Je n’ai rien entendu.'); }
+    try {
+      const { agir } = await import('./_coeur/api.js');
+      const r = await agir({ action: 'ajouter', texte });
+      res.statusCode = 200; return res.end(String(r.message || 'C’est noté.').replace(/ · /g, '. '));
+    } catch (e) { res.statusCode = 200; return res.end('Mon QG ne répond pas pour l’instant : rien n’a été fait.'); }
+  }
+  if (op === 'siri-cle') {
+    if (!guard(req, res)) return;
+    const { cleSiri } = await import('./_coeur/siri.js');
+    return send(res, 200, { cle: cleSiri(), url: 'https://mon-qg.vercel.app/api/home?op=siri' });
+  }
   if (op === 'notif') {
     const vt = new URL(req.url, 'http://x').searchParams.get('validationToken');
     if (vt) { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); return res.end(vt); }

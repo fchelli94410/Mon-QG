@@ -6,7 +6,7 @@
 
 import { lirePhraseRapide, jourParis, jourSemaine } from './dates.js';
 
-const GENRES = ['tache', 'rdv', 'relance', 'deplacer_rdv', 'faite', 'inconnu'];
+const GENRES = ['tache', 'rdv', 'relance', 'deplacer_rdv', 'faite', 'pour_claude', 'inconnu'];
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const estJour = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
 const estHeure = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || ''));
@@ -19,6 +19,7 @@ Transforme sa phrase en une liste d'actions. Genres possibles :
 - "relance" : Franck attend quelqu'un. Champs : objet (ce qu'il attend), contact (qui), date (quand relancer, facultatif).
 - "deplacer_rdv" : un rendez-vous EXISTANT change d'heure ou de jour. Champs : cible (mots pour le retrouver), date, heure.
 - "faite" : une tâche existante est faite. Champs : cible (mots pour la retrouver).
+- "pour_claude" : un travail que seul l'assistant Claude peut faire : écrire ou préparer un mail, chercher un document, rédiger, résumer, préparer un dossier, faire une recherche. Champ : demande (la phrase de Franck, complète, sans rien enlever).
 - "inconnu" : si tu n'es pas sûr. Champ : raison (courte).
 Règles : n'invente rien ; une date relative (« demain », « jeudi », « dans 3 jours ») devient une vraie date ; une phrase peut donner plusieurs actions.
 Réponds UNIQUEMENT en JSON : {"actions":[{"genre":"...", ...}]}`;
@@ -45,6 +46,9 @@ export function valider(actions, auj) {
     } else if (g === 'faite') {
       if (!texteCourt(a.cible)) { out.push({ genre: 'inconnu', raison: 'tâche faite non reconnue' }); continue; }
       out.push({ genre: g, cible: texteCourt(a.cible, 80) });
+    } else if (g === 'pour_claude') {
+      if (!texteCourt(a.demande)) { out.push({ genre: 'inconnu', raison: 'demande vide' }); continue; }
+      out.push({ genre: g, demande: texteCourt(a.demande, 500) });
     } else out.push({ genre: 'inconnu', raison: texteCourt(a && a.raison, 80) || 'pas compris' });
   }
   return out;
@@ -77,7 +81,9 @@ async function demanderIA(texte, auj) {
 export async function comprendre(texte, auj = jourParis(), { ia = demanderIA } = {}) {
   const t = String(texte || '').trim();
   if (!t) return { actions: [], par: 'rien' };
-  const p = lirePhraseRapide(t, auj);
+  // 28/11 : « écris / rédige / prépare / cherche / trouve / résume… » = travail pour Claude : jamais pris pour une simple tâche
+  const pourClaude = /^\s*(peux-tu\s+|tu peux\s+)?(écri[st]|ecri[st]|rédige|redige|prépare|prepare|cherche|trouve|résume|resume|fais un brouillon|envoie un mail|fais une recherche)\b/i.test(t);
+  const p = pourClaude ? null : lirePhraseRapide(t, auj);
   if (p) {
     if (p.type === 'rdv') return { par: 'regles', actions: [{ genre: 'rdv', titre: (p.titre.replace(/^RDV\s*/, '') || 'Rendez-vous').replace(/^./, (x) => x.toUpperCase()), date: p.date, heure: p.heure, duree_min: 60, lieu: null }] };
     if (p.type === 'relance') return { par: 'regles', actions: [{ genre: 'relance', objet: p.titre, contact: p.titre, date: p.date }] };

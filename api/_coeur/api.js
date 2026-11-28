@@ -383,8 +383,11 @@ async function ajouter(c, texte, auj, { comprendreAvec } = {}) {
       const v = comparer(a.cible, await c.base.lire('qg_taches', { statut: 'ouverte' }));
       if (v.verdict === 'meme') { const r = await c.terminerTache(v.element.id); await copierTache(r.tache, 'faite'); dits.push(`C'est fait : « ${v.element.titre} » cochée`); }
       else dits.push(v.element ? `Pas sûr : c'est « ${v.element.titre} » ? Coche-la dans la liste` : `Je ne trouve pas « ${a.cible} »`);
+    } else if (a.genre === 'pour_claude') {
+      const r = await c.demanderAClaude(a.demande);
+      dits.push(r.action === 'cree' ? 'C\'est noté pour Claude : il le fera à ta prochaine discussion avec lui' : 'Déjà demandé à Claude');
     } else dits.push(`Pas compris (${a.raison}) : rien n'a été fait`);
   }
-  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith('Déjà'));
+  const ok = dits.some((d) => d.startsWith("C'est fait") || d.startsWith("C'est noté") || d.startsWith('Déjà'));
   return { ok, message: dits.join(' · ') || 'Rien compris', question };
 }

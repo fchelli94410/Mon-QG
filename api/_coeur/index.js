@@ -103,6 +103,31 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     }
   }
 
+  // ---------- Demandes pour Claude (28/11) ----------
+  // Ce que Mon QG ne sait pas faire seul (écrire un mail, chercher un document…) dit au micro ou à Siri : gardé ici,
+  // Claude le voit au début de la discussion suivante (lire_en_premier), le fait, puis le coche. Jamais deux fois la même.
+  async function demanderAClaude(demande) {
+    const texte = String(demande || '').replace(/\s+/g, ' ').trim();
+    if (!texte) throw new Error('demande vide');
+    const cle = 'pour-claude:' + hash(empreinte(texte) || texte, 12);
+    const deja = (await base.etats(cle))[''];
+    if (deja && deja.statut === 'ouverte') return { action: 'deja', demande: deja };
+    const d = { texte, statut: 'ouverte', le: new Date().toISOString(), jour: aujourdhui() };
+    await base.etatEcrire(cle, d);
+    return { action: 'cree', demande: { cle, ...d } };
+  }
+  async function demandesPourClaude() {
+    const l = await base.etats('pour-claude:');
+    return Object.entries(l).map(([k, v]) => ({ id: k, ...v })).filter((x) => x.statut === 'ouverte').sort((a, b) => String(a.le).localeCompare(String(b.le)));
+  }
+  async function demandeFaite(id, compteRendu = '') {
+    const cle = 'pour-claude:' + String(id).replace(/^pour-claude:/, '');
+    const d = (await base.etats(cle))[''];
+    if (!d) throw new Error('demande introuvable');
+    await base.etatEcrire(cle, { ...d, statut: 'faite', fait_le: new Date().toISOString(), compte_rendu: String(compteRendu || '').slice(0, 500) });
+    return { action: 'faite', texte: d.texte };
+  }
+
   // ---------- Tâches ----------
   // donnees : { titre, detail, date (AAAA-MM-JJ ou null = « un jour »), source, source_id (ex. 'mail:<id>'), mail_lien,
   //             groupe (ex. 'retours-amazon'), dossier_id, forcer }
@@ -381,6 +406,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   return {
     base, poserQuestion, repondre, commenter, commentaires, reunirTaches,
+    demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
     creerDossier, cloreDossier

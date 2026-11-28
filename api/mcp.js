@@ -19,7 +19,7 @@ import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
-import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion } from './_coeur/pont.js';
+import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite } from './_coeur/pont.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -319,6 +319,7 @@ export const TOOLS = [
       const coach = await coachP;
       // 28/11 refonte : les questions Oui/Non de Mon QG (doublons, rendez-vous trouvés dans les mails, réponses probables…)
       const qmq = await questionsOuvertes(5).catch(() => []);
+      const dpc = await demandesPourClaude().catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
@@ -327,7 +328,9 @@ export const TOOLS = [
         ...(Array.isArray(coach) && coach.length ? { questions_coach_ouvertes: coach.map((c) => ({ id: c.id, titre: c.titre })) } : {}),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
         ...(Array.isArray(qmq) && qmq.length ? { questions_mon_qg: qmq } : {}),
+        ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         consigne: "Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
+          + (Array.isArray(dpc) && dpc.length ? " Demandes pour Claude (dites par Franck au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait." : '')
           + (Array.isArray(qmq) && qmq.length ? " Questions Mon QG : après avoir répondu à Franck, pose-lui la première (sujet en gras, question courte, ses choix), UNE seule à la fois ; sa réponse = repondre_question (id, choix exact). Jamais de réponse à sa place." : '')
       };
     }
@@ -343,6 +346,13 @@ export const TOOLS = [
       const v = await lireVue('brief');
       return { brief: v.texte, ...(v.agenda !== 'ok' ? { note: 'Agenda Outlook non lu : rendez-vous peut-être incomplets.' } : {}), consigne: 'Recopie « brief » tel quel (lignes séparées), puis au plus une phrase de coach. Rien d’autre.' };
     }
+  },
+  {
+    name: 'demande_faite',
+    title: 'Demande pour Claude faite',
+    description: "Coche une demande de Franck dite au micro ou à Siri (demandes_pour_claude de lire_en_premier), une fois que tu l'as réellement faite. compte_rendu : une phrase (ex. « Brouillon prêt dans Outlook »).",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, compte_rendu: { type: 'string' } }, required: ['id'] },
+    async run(a) { return demandeFaite(String(a.id || ''), String(a.compte_rendu || '')); }
   },
   {
     name: 'repondre_question',

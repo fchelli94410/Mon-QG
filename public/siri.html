@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon QG avec Siri</title>
+<link rel="stylesheet" href="/jour.css?v=21">
+<style>
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  .intro { color: var(--doux); margin: 0 0 18px; }
+  ol { padding-left: 22px; line-height: 1.55; }
+  li { margin-bottom: 14px; }
+  .case { background: var(--carte); border-radius: 14px; padding: 12px 14px; box-shadow: var(--ombre); margin: 8px 0; word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+  button.copier { margin-top: 6px; border: 0; border-radius: 10px; padding: 8px 14px; background: var(--bleu); color: #fff; font-weight: 600; }
+  .ex { background: var(--doux-fond); border-radius: 12px; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">‹ Mon QG</a></p>
+  <h1>Parler à Mon QG avec Siri</h1>
+  <p class="intro">Tu dis « Dis Siri, Mon QG », puis ta demande. Mon QG la fait et Siri te lit la réponse.</p>
+  <p class="ex">Exemples : « Décale le dentiste à vendredi 10 h » · « Rappelle-moi d'appeler le notaire lundi » · « C'est fait, les retours Amazon » · « Écris un mail à Vanessa pour les charges » (gardé pour Claude).</p>
+  <h2>À faire une seule fois (2 minutes)</h2>
+  <ol>
+    <li>Ouvre l'appli <b>Raccourcis</b> de l'iPhone, touche <b>+</b> en haut à droite, puis renomme le raccourci <b>Mon QG</b>.</li>
+    <li>Ajoute l'action <b>Dicter du texte</b> (langue : Français).</li>
+    <li>Ajoute l'action <b>Obtenir le contenu de l'URL</b>. Mets cette adresse :
+      <div class="case" id="url">https://mon-qg.vercel.app/api/home?op=siri</div>
+      Touche la flèche de l'action : <b>Méthode</b> = POST, <b>Corps de la requête</b> = JSON, puis ajoute deux champs texte :
+      <div class="case">texte = <i>Texte dicté</i> (la variable, en touchant le champ)</div>
+      <div class="case" id="cle">cle = …</div>
+      <button class="copier" data-copie="cle">Copier la clé</button>
+    </li>
+    <li>Ajoute l'action <b>Énoncer le texte</b> avec <i>Contenu de l'URL</i>.</li>
+    <li>Touche <b>OK</b>. C'est prêt : « Dis Siri, Mon QG ».</li>
+  </ol>
+  <p class="intro">La clé est personnelle : ne la donne à personne. Si tu changes le mot de passe de l'appli, reviens ici recopier la nouvelle.</p>
+</main>
+<script>
+fetch('/api/home?op=siri-cle', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => {
+  if (d && d.cle) { document.getElementById('cle').textContent = d.cle; document.getElementById('cle').dataset.val = d.cle; }
+  else document.getElementById('cle').textContent = 'Ouvre d’abord Mon QG et connecte-toi, puis reviens sur cette page.';
+}).catch(() => { document.getElementById('cle').textContent = 'Clé indisponible : connecte-toi à Mon QG.'; });
+document.querySelector('[data-copie]').addEventListener('click', (e) => {
+  const v = document.getElementById('cle').dataset.val; if (!v) return;
+  navigator.clipboard.writeText(v).then(() => { e.target.textContent = 'Clé copiée'; });
+});
+</script>
+</body>
+</html>

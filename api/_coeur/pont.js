@@ -96,3 +96,11 @@ export async function repondreQuestion(id, choix) {
   if (!(q.choix || ['Oui', 'Non']).includes(choix)) return { ok: false, message: `Choix possibles : ${(q.choix || ['Oui', 'Non']).join(', ')}` };
   return agir({ action: 'repondre', id, choix }, k);
 }
+
+// 28/11 : demandes dites au micro ou à Siri que seul Claude peut faire (mail à écrire, document à chercher…)
+export const demandesPourClaude = () => prudent(async () => (await c().demandesPourClaude()).slice(0, 10).map((d) => ({ id: d.id, demande: d.texte, le: d.jour })), []);
+export async function demandeFaite(id, compteRendu) {
+  if (!actif()) return { ok: false, message: 'Le cœur de Mon QG ne répond pas.' };
+  try { const r = await c().demandeFaite(id, compteRendu); return { ok: true, message: `Cochée : ${r.texte}` }; }
+  catch (e) { return { ok: false, message: e.message }; }
+}
