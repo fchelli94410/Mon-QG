@@ -1,9 +1,9 @@
 name: Mémoire totale (mails, Notion, OneDrive)
-# 17/11 : copie cherchable de tout, rafraîchie toutes les 10 minutes. Tant qu'il reste du retard (premier remplissage),
+# 17/11 : copie cherchable de tout. 29/11 : toutes les heures (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; Franck ne veut aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
 # on rappelle tout de suite, jusqu'à 25 fois par passage.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 permissions:
   id-token: write
