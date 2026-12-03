@@ -147,3 +147,18 @@ test('Claude : une échéance se crée avec sa date butoir', async () => {
   assert.equal(b.tables.qg_relances[0].genre, 'echeance');
   assert.equal(b.tables.qg_relances[0].prochaine, '2026-12-20');
 });
+
+test('Document déposé sur un extranet (syndic) : tâche « Récupérer le document » dans 3 jours ouvrés, une seule fois', async () => {
+  const b = neuve();
+  const { documentDepose, estDocumentDepose, lienExtranet } = await import('../api/_coeur/sites.js');
+  const mail = { id: 'AAMkYS000000000000001', de: 'no-reply@crypto-extranet.com', de_nom: 'YS IMMOBILIER', objet: 'Vous disposez de 1 nouveau(x) document(s)',
+    texte: '<https://ys-immobilier.crypto-extranet.com/api/clients/ys-immobilier/organization_logo.png> Bonjour, Nous vous informons de la disponibilité de 1 nouveau(x) document(s) sur votre extranet https://ys-immobilier.crypto-extranet.com.' };
+  assert.equal(estDocumentDepose(mail), true);
+  assert.equal(estDocumentDepose({ objet: 'Votre facture Freebox est disponible' }), false);
+  assert.equal(lienExtranet(mail.texte), 'https://ys-immobilier.crypto-extranet.com');
+  const t = await documentDepose(QG.k(), mail, '2026-12-03');
+  assert.match(t, /Récupérer le document déposé par YS IMMOBILIER/);
+  assert.equal(b.tables.qg_taches[0].date, '2026-12-08'); // jeudi 03/12 + 3 jours ouvrés
+  assert.equal(await documentDepose(QG.k(), mail, '2026-12-03'), null);
+  assert.equal(b.tables.qg_taches.length, 1);
+});
