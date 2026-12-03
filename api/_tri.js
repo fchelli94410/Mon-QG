@@ -1116,14 +1116,6 @@ async function jetonNeuf(scope) {
 // Ne touche pas aux mails (le rangement de la boîte reste la nuit).
 export async function entretienListe({ max = 40 } = {}) {
   const bilan = {};
-  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
-  const { rendezVous } = await import('./_coeur/api.js');
-  const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
-  const aj = jourParis();
-  const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
-  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
-    .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); bilan.doublons = b; })
-    .catch((e) => console.warn('doublons', e.message));
   // 03/12 (Franck) : chaque tâche et attente rattachée à son dossier (lien Notion, sinon l'IA sûre, sinon une question)
   await (async () => {
     const { dossiersOuverts } = await import('./_dossiers.js');
@@ -1142,5 +1134,13 @@ export async function entretienListe({ max = 40 } = {}) {
     const b = await k.rattacherDossiers({ max, dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
     bilan.dossiers = b; if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
   })().catch((e) => console.warn('rattachement dossiers', e.message));
+  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
+  const { rendezVous } = await import('./_coeur/api.js');
+  const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
+  const aj = jourParis();
+  const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
+  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
+    .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); bilan.doublons = b; })
+    .catch((e) => console.warn('doublons', e.message));
   return bilan;
 }

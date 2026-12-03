@@ -533,14 +533,19 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const retirees = new Set();
     const bilan = { reunies: [], questions: 0, jugees: 0 };
+    // 03/12 : une paire déjà jugée (différentes, ou question déjà posée) n'est plus renvoyée à l'IA à chaque passage
+    const vus = await base.etats('juge:').catch(() => ({}));
+    const paire = (a, b) => [a, b].sort().join(':');
+    const noter = (a, b, verdict) => base.etatEcrire('juge:' + paire(a, b), { verdict, le: aujourdhui() }).catch(() => {});
     for (let i = 1; i < ouvertes.length && bilan.jugees < max; i++) {
       const t = ouvertes[i];
       if (retirees.has(t.id)) continue;
       const avant = ouvertes.slice(0, i).filter((x) => !retirees.has(x.id));
       const v = comparer(t.titre, avant);
-      if (v.verdict === 'nouveau') continue;
+      if (v.verdict === 'nouveau' || vus[paire(t.id, v.element.id)]) continue;
       bilan.jugees++;
       const j = await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') await noter(t.id, v.element.id, j.verdict);
       if (j.verdict === 'different') continue;
       if (j.verdict === 'meme') {
         await reunirTaches(v.element.id, t.id);
@@ -564,9 +569,10 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const r = rel[i];
       const avant = rel.slice(0, i).filter((x) => !closes.has(x.id) && x.genre === r.genre);
       const v = comparer(r.objet, avant, (x) => x.objet);
-      if (v.verdict === 'nouveau') continue;
+      if (v.verdict === 'nouveau' || vus[paire(r.id, v.element.id)]) continue;
       bilan.jugees++;
       const j = await juge(r, v.element, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') await noter(r.id, v.element.id, j.verdict);
       if (j.verdict === 'different') continue;
       if (j.verdict === 'meme') {
         await reunirRelances(v.element.id, r.id);
@@ -589,10 +595,10 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     for (const e of evenements) {
       if (!e || !e.id || !e.titre || bilan.jugees >= max * 2) continue;
       const v = comparer(e.titre, restantes);
-      if (v.verdict === 'nouveau') continue;
+      if (v.verdict === 'nouveau' || vus[paire('rdv-' + e.id, v.element.id)]) continue;
       bilan.jugees++;
       const j = v.verdict === 'meme' ? { verdict: 'meme' } : await juge({ titre: e.titre, date: String(e.debut || '').slice(0, 10) }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
-      if (j.verdict !== 'meme') continue;
+      if (j.verdict !== 'meme') { await noter('rdv-' + e.id, v.element.id, j.verdict); continue; }
       await base.etatEcrire('rdv-tache:' + e.id, { tache: v.element.id, titre: e.titre, le: aujourdhui() });
       bilan.rdv++;
     }
