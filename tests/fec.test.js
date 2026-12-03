@@ -111,3 +111,13 @@ test('fusionProvisions : garde le nom connu, ajoute l\'inconnu du FEC, ne perd p
   assert.deepEqual(f.map((p) => p.fournisseur), ['Fideliance', 'FNP X', 'Y']);
   assert.deepEqual(fusionProvisions([], []), []);
 });
+
+import { comparerFEC } from '../api/_fec.js';
+test('comparerFEC : arrondi à l\'euro toléré mais tracé, au-delà = anomalie, recettes/charges exactes', () => {
+  const r = { amort: 2992587, produits: 6643543, chargesHorsAmort: 4657840 };
+  const a = comparerFEC(r, { amort: 2992600, recettes: 6643543, charges: 4657840 }, { amort: 15 });
+  assert.equal(a.ecarts.length, 0); assert.equal(a.arrondis.length, 1); assert.equal(a.arrondis[0].ecart, -13);
+  assert.equal(comparerFEC(r, { amort: 2993600 }, { amort: 15 }).ecarts.length, 1);
+  assert.equal(comparerFEC(r, { recettes: 6643542 }, {}).ecarts.length, 1);
+  assert.equal(comparerFEC(r, { amort: 2992587 }, { amort: 15 }).arrondis.length, 0);
+});

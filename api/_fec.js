@@ -113,3 +113,20 @@ export function fusionProvisions(depuisFEC = [], connues = []) {
   const dejà = new Set(sortie.map(cle));
   return [...sortie, ...connues.filter((p) => !dejà.has(cle(p)))];
 }
+
+// Comparaison avec tolérance d'arrondi TRACÉE : un poste que l'outil arrondit à l'euro par ligne (amortissements) peut différer du FEC
+// (au centime) d'au plus 0,50 € par ligne ; cet écart n'est pas une erreur mais il est toujours écrit (arrondis), jamais perdu.
+// tolerances : { amort: nb de lignes arrondies à l'euro }. Hors tolérance → anomalie fec_ecart_outil.
+export function comparerFEC(r, outil = {}, tolerances = {}) {
+  const ecarts = [], arrondis = [];
+  const cmp = (nom, fec, val, lignes = 0) => {
+    if (val == null) return;
+    const d = fec - val; if (d === 0) return;
+    if (lignes && Math.abs(d) <= lignes * 50) { arrondis.push({ poste: nom, fec, outil: val, ecart: d, trace: `arrondi à l'euro sur ${lignes} lignes : écart ${d} c (≤ ${lignes * 50} c)` }); return; }
+    ecarts.push({ code: 'fec_ecart_outil', detail: `${nom} : FEC ${fec} c, outil ${val} c (écart ${d} c)` });
+  };
+  cmp('amortissements', r.amort, outil.amort, tolerances.amort || 0);
+  cmp('recettes', r.produits, outil.recettes);
+  cmp('charges hors amortissements', r.chargesHorsAmort, outil.charges);
+  return { ecarts, arrondis };
+}

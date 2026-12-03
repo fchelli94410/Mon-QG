@@ -11,7 +11,7 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
-import { provisionsDepuisFEC, fusionProvisions, comparerAvecOutil } from './_fec.js';
+import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -1019,7 +1019,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
   const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
-  const ecartsFEC = fecAn ? comparerAvecOutil(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }).map((c) => ({ ...c, document: fecAn.nom })) : [];
+  const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...ecartsFEC, ...provisionsRededuites([...fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
