@@ -122,3 +122,11 @@ test('rendez-vous : rappel la veille à 20 h (matin) ou 3 h avant (après-midi)'
   assert.equal(rappelPour('2026-11-17T13:00:00Z'), 180, '14 h : 3 h avant');
   assert.equal(rappelPour('2026-07-01T06:00:00Z'), 12 * 60, 'été : 8 h (Paris), la veille à 20 h');
 });
+
+test('Avis « nouveau document disponible » (AG2R) : pas de tâche ; l’attestation fiscale, si', async () => {
+  const { estConnexion } = await import('../api/_tri.js');
+  const m = (subject) => ({ subject, from: { emailAddress: { address: 'ag2rlamondiale@ag2rlamondiale.fr', name: 'AG2R LA MONDIALE' } } });
+  assert.equal(estConnexion(m('Un nouveau document « Avis d\'echeance » est disponible dans votre espace')), true);
+  assert.equal(estConnexion(m('Un nouveau document « Attestation fiscale » est disponible dans votre espace')), false);
+  assert.equal(estConnexion(m('Relevé de gérance')), false);
+});
