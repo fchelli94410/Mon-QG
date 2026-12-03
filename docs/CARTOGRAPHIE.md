@@ -142,6 +142,7 @@ Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lectur
 8. **Sécurité** : mot de passe d'appli unique ; clés dans Vercel (bien) ; jetons OneDrive côté serveur. À revoir : limitation des tentatives de connexion (**À CONFIRMER**).
 
 ## 11. Conventions de travail (pour toute évolution)
+000. **Validation (décision de Franck, 03/12/2026)** : à partir de 2027 il n'y a plus d'expert-comptable ; Franck valide seul. L'outil applique donc les bonnes pratiques comptables : écart non expliqué = zéro, chaque différence (même d'un centime, arrondis compris) a une cause écrite, piste d'audit (chaque chiffre renvoie à sa pièce), historique des corrections jamais écrasé, contrôle par échantillon avant dépôt.
 00. **Tolérance sur les chiffres : zéro (décision de Franck, 03/12/2026)** : un chiffre est exact au centime ou signalé comme écart ; aucun seuil d'acceptation. Les écarts sont affichés en rouge, jamais arrondis ni masqués.
 0. **Arbitrage des sources (décision de Franck, 03/12/2026)** : quand un relevé bancaire et une pièce (facture, registre, ledger) se contredisent, **le relevé bancaire fait foi par défaut** ; en cas de doute réel, l'outil pose la question à Franck (jamais de choix silencieux).
 1. Audit complet avant toute correction ponctuelle.

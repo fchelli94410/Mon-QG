@@ -7,6 +7,7 @@ import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
+import { autocontroleEtat } from './_autocontrole.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -589,6 +590,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
   const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, erreursLecture };
+  data.autocontrole = autocontroleEtat(data); // 03/12 : l'écran se vérifie lui-même à chaque calcul
   cache = { cle, t: Date.now(), data };
   return data;
 }
@@ -602,7 +604,7 @@ export function resumeEtatLMNP(d) {
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [] };
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
 }
 
 // =====================================================================
