@@ -1,7 +1,7 @@
 # Mon QG — Registre des règles (à jour du 03/12/2026)
 
 Une seule liste : ce qui est **en vigueur** et ce qui a été **remplacé**. Quand deux décisions se contredisent, la plus récente gagne.
-**Avant d'ajouter ou de changer une règle** : chercher l'ancienne partout (moteur `api/_coeur/`, `api/_tri.js`, écrans `public/jour.js`, outils de Claude `api/mcp.js` + `api/_regles.js`, voix `api/voix.js`, tests, ce fichier) et la retirer dans le même changement. Puis mettre ce fichier à jour.
+**Avant d'ajouter ou de changer une règle** : chercher l'ancienne partout (moteur `api/_coeur/`, `api/_tri.js`, écrans `public/jour.js`, outils de Claude `api/mcp.js` + `api/_regles.js`, tests, ce fichier) et la retirer dans le même changement. Puis mettre ce fichier à jour.
 
 Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont leurs propres règles dans `docs/LMNP-*.md` et `docs/CARTOGRAPHIE.md` §11.
 
@@ -46,7 +46,6 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | Q2 | Jamais une question dont la réponse existe déjà : elle est passée en « expirée » avant l'affichage. | `_coeur/api.js` `presenter` / `INUTILE` |
 | Q3 | Question claire : qui a écrit, objet, date, ce que « Oui » déclenche. | `_coeur/api.js` `presenter` |
 | Q4 | Une seule source de questions : le cœur (l'ancien « coach » Notion se tait quand le cœur est actif). | `_souvenirs.js` `questionCoach`, `_tri.js` étape coach |
-| Q6 | La voix ne promet jamais une réponse de Claude tant que Claude est coupé : la demande est notée pour Claude. | `voix.js` `noter_pour_claude` |
 | Q5 | Revue du dimanche 18 h : expéditeurs douteux, « Un jour » > 30 j, objectifs de fin, dossiers immobiles ; 5 au plus. | `_coeur/revue.js` |
 
 ### Mails
@@ -61,8 +60,8 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 ### Agenda et principes
 | # | Règle | Où |
 |---|---|---|
-| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude, la voix et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
-| P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord (écran, voix). | `_coeur/index.js` `verifierRendezVous`, `voix.js`, `_tri.js` |
+| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
+| P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord. | `_coeur/index.js` `verifierRendezVous`, `_tri.js` |
 | P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). | partout |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
 | P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
@@ -83,3 +82,4 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | Claude écrit d'abord dans Notion, le cœur reçoit une copie (`pont.js`) | 27/11 | P1 (cœur d'abord) | 03/12 |
 | La voix route les vraies questions vers « demander à Claude » | — | Q6 (Claude coupé le 04/11) | 03/12 |
 | Ancien écran (Notion) gardé pendant la transition | 27/11 | Un seul écran : `public/jour.js` | 03/12 (retiré) |
+| Voix directe Gemini Live (Q6 : demande notée pour Claude ; rendez-vous vocal vérifié) | 01/11 | Dictée du bouton micro + Siri | 03/12 (retirée, décision de Franck) |

@@ -1,4 +1,4 @@
-// Cœur de Mon QG — pont entre les outils de Claude et de l'oral (api/mcp.js, api/voix.js) et le cœur.
+// Cœur de Mon QG — pont entre les outils de Claude et de l'oral (api/mcp.js ; la voix directe a été retirée le 03/12/2026) et le cœur.
 // Pendant la transition, l'ancienne appli lit encore Notion : les outils écrivent toujours dans Notion comme avant,
 // mais ils demandent d'abord au cœur si la chose existe déjà (mêmes règles anti-doublon que l'écran), puis
 // inscrivent dans le cœur ce qu'ils viennent de créer ou de changer (lié par l'identifiant Notion).

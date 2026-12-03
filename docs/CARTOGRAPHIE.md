@@ -20,7 +20,7 @@ Mon QG est l'assistant personnel de Franck : suivi de ses tâches / rendez-vous 
 | Copie / ancien système | Notion (base « Planning par date », Relances, Journal, Apprend) : recopiée depuis le cœur | `api/_coeur/miroir.js`, `api/_lib.js` |
 | Documents | OneDrive via Microsoft Graph (lecture, rangement, dépôt) | `api/_ms.js`, `api/_jsonsur.js`, `api/_pj.js` |
 | Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js`, `api/_direct.js`, `api/_ms.js` |
-| IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri, voix) | `api/_claude.js`, `api/_resume.js`, `api/_secours.js`, `api/voix.js` |
+| IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri) | `api/_resume.js`, `api/_secours.js` |
 | Robots | GitHub Actions (nuit, mensuel, toutes les 10 min) + scripts PC | `.github/workflows/`, `robots/`, `pc/` |
 | Porte pour Claude | Serveur MCP (connecteur personnalisé, OAuth signé) : outils lus/écrits par Claude | `api/mcp.js`, `api/_oauth.js`, `api/_regles.js` |
 | Déploiement | Push sur `main` du dépôt GitHub `fchelli94410/Mon-QG` → Vercel (projet `mon-qg`), 1 à 2 min | Vercel |
@@ -44,7 +44,7 @@ Règles d'or d'architecture (écrites dans le code) :
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
-| — | `voix.js`, `etire.js` (+ `api/voix.js`) | Voix directe (Gemini Live) : n'est plus branchée à aucun écran depuis le retrait de l'ancien écran (03/12) ; la dictée du bouton micro reste |
+| — | (retirés le 03/12) `voix.js`, `etire.js`, `api/voix.js` | Voix directe (Gemini Live) supprimée sur décision de Franck ; la dictée du bouton micro et Siri restent |
 | (toutes) | `sw.js` | Cache de l'appli ; les données `/api` ne passent jamais par le cache |
 
 Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables n'affichent rien sans cette connexion.
@@ -87,8 +87,8 @@ Un chiffre partagé par plusieurs outils (prêt et copropriété de Montévrain,
 ### 4.7 Vérification comptable (`_compta.js`, outil `verifier_compta`)
 Répond à une question de compta avec les lignes du grand livre / FEC / registre, jamais avec un résumé.
 
-### 4.8 Voix (`voix.js`, `_memoire.js`, `_claude.js`)
-Gemini Live (gratuit) pour parler, Claude derrière pour les réponses lourdes ; mémoire de la voix (ce que Claude sait de Franck, dernier bilan, tâches du jour).
+### 4.8 Voix
+Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
 
 ## 5. Outils Claude (MCP, `api/mcp.js`)
 Accès : OAuth signé (bouton « Connecter ») ou clé `MCP_KEY`. Règles injectées à chaque réponse (`_regles.js`, `RAPPEL`).
