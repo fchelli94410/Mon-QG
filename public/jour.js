@@ -268,7 +268,7 @@ function actionsDe(li) {
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Abandonner (je ne m’en occupe plus)', 'danger']]
+    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer (je ne m’en occupe plus)', 'danger']]
     : genre === 'relance'
       ? [['brouillon_relance', 'Préparer la relance (brouillon)', 'principal'], ['relance_faite', 'J’ai relancé'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
       : [['continuer', 'Continuer (comment j’avance)', 'principal'], ['relance_reponse', 'Finir (c’est réglé)'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
@@ -367,7 +367,8 @@ function actionsDe(li) {
 async function faite(li) {
   li.classList.add('cochee');
   const id = li.dataset.id;
-  await action({ action: 'faite', id }, null);
+  const r = await action({ action: 'faite', id }, null);
+  if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
   toast('Fait', async () => { await action({ action: 'annuler', id }, 'Remis'); charger(); });
   setTimeout(() => charger(), 700);
 }

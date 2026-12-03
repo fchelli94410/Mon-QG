@@ -209,8 +209,10 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   const a = corps || {};
   const auj = jourParis();
   const { copierTache, copierRelance } = await import('./miroir.js');
-  const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi); return r; };
-  const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi); return r; };
+  // audit 03/12 : une tâche ou attente créée ici garde l'id de sa copie Notion (sinon la fiche Notion ne se fermait jamais)
+  const lier = (table, el) => async (x) => { if (x && x.id && el && el.id && !el.notion_id) { await c.base.modifier(table, el.id, { notion_id: x.id }).catch(() => {}); el.notion_id = x.id; } };
+  const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi).then(quoi === 'creee' ? lier('qg_taches', r && r.tache) : null); return r; };
+  const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi).then(quoi === 'creee' ? lier('qg_relances', r && r.relance) : null); return r; };
   switch (a.action) {
     // 03/12 (Franck) : « Préparer la relance (brouillon) » : l'IA l'écrit, elle est rangée en brouillon dans Outlook (jamais envoyée)
     case 'brouillon_relance': {
@@ -311,7 +313,11 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message };
     }
     // lignes « relance » de la journée
-    case 'relance_reponse': await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse'); return { ok: true, message: 'Relance fermée' };
+    case 'relance_reponse': {
+      const r0 = await c.base.un('qg_relances', 'id', a.id);
+      await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse');
+      return { ok: true, message: r0 && r0.genre === 'echeance' ? 'Échéance réglée' : 'Réponse reçue : attente fermée' };
+    }
     case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };
     case 'relance_reporter': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date;
@@ -327,8 +333,10 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (a.comment === 'attendre') {
         const n = await c.creerRelance({ objet, contact: r.contact, destinataires: r.destinataires || [], envoye_le: auj, mail_lien: r.mail_lien, dossier_id: r.dossier_id, source: 'ecran', forcer: true });
         if (n.relance) await copierRelance(n.relance, 'creee').then(async (x) => { if (x && x.id) await c.base.modifier('qg_relances', n.relance.id, { notion_id: x.id }); }).catch(() => {});
+        // audit 03/12 : l'échéance n'est fermée que si l'attente existe vraiment (sinon question en haut, échéance gardée)
+        if (!n.relance) return { ok: true, message: 'Une question t’attend en haut' };
         await rel(() => c.fermerRelance(r.id, 'suite'), 'reponse');
-        return { ok: true, message: n.relance ? `J’attends la réponse. Relance le ${fmt(n.relance.prochaine)}` : 'Une question t’attend en haut' };
+        return { ok: true, message: `J’attends la réponse. Relance le ${fmt(n.relance.prochaine)}` };
       }
       const verbe = { mail: 'Écrire un mail', appel: 'Appeler', deplacer: 'Me déplacer', action: String(a.texte || '').trim() }[a.comment];
       if (!verbe) return { ok: false, message: 'Dis ce que tu vas faire' };
