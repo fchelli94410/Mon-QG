@@ -69,7 +69,28 @@ export function titreGroupe(n, de, sujets) {
   if (/retour|return/i.test((de.address || '') + ' ' + sujets.join(' '))) return `Déposer les ${n} retours ${m}`.slice(0, 68);
   return `Traiter les ${n} mails de ${m}`.slice(0, 68);
 }
+// 03/12 phase 2 : la tâche du mail naît dans le cœur (clé unique = le mail : jamais deux tâches pour un mail, même si deux
+// tris tournent en même temps) ; la fiche Notion n'est qu'une copie, faite seulement quand le cœur a vraiment créé ou groupé.
 export async function tacheDuMail(m, action) {
+  const QG = await import('./_coeur/claude.js');
+  if (!QG.actif()) return copieNotionDuMail(m, action);
+  const de = ((m.from || {}).emailAddress || {});
+  const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
+  const auto = adresseAuto(de.address);
+  const r = await QG.k().creerTache({
+    titre: titreTacheMail(action, de.name || de.address, m.subject),
+    detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
+    date: dayParis(new Date()), source_id: 'outlook:' + m.id, mail_lien: m.webLink || null,
+    ...(auto ? { groupe: 'auto:' + String(de.address).toLowerCase(), titre_groupe: (n) => titreGroupe(n, de, [ligne]) } : {}),
+    source: 'tri', forcer: true
+  });
+  if (r.raison === 'meme_source') return { deja: true, id: r.tache.id };
+  const copie = await copieNotionDuMail(m, action).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
+  if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);
+  return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}) };
+}
+
+async function copieNotionDuMail(m, action) {
   const ds = liste();
   const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
   if ((deja.results || []).length) return { deja: true, id: deja.results[0].id };
@@ -100,9 +121,6 @@ export async function tacheDuMail(m, action) {
     'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
-  // audit 03/12 : la tâche entre aussi tout de suite dans le cœur (avant : seulement à l'ouverture de l'écran)
-  const { tacheCreee } = await import('./_coeur/pont.js');
-  await tacheCreee({ id: page.id, title: props['Élément'].title[0].text.content, date: { start: props.Date.date.start } }, { detail: props['Détail'].rich_text[0].text.content });
   return { id: page.id };
 }
 // 28/11 : identifiants des mails qui ont une tâche ouverte dans Mon QG (colonne « Id Outlook »)
@@ -119,7 +137,40 @@ export async function mailsAvecTache() {
   return out;
 }
 // Tâches « mail » encore ouvertes : cochées si Franck a répondu dans la conversation ou a terminé le mail dans Outlook
+// 03/12 phase 2 : lues et cochées d'abord dans le cœur (tâches nées d'un mail : source « outlook:<id> ») ; la copie Notion suit
+async function verifierMail(at, id) {
+  const G2 = 'https://graph.microsoft.com/v1.0';
+  const h = { Authorization: `Bearer ${at}`, Prefer: 'IdType="ImmutableId"' };
+  const r = await fetch(G2 + '/me/messages/' + encodeURIComponent(id) + '?$select=conversationId,receivedDateTime,flag', { headers: h });
+  if (!r.ok) return false; // mail introuvable (supprimé) : la tâche reste, Franck décide
+  const m = await r.json();
+  if (m.flag && m.flag.flagStatus === 'complete') return true;
+  if (!m.conversationId) return false;
+  const s = await fetch(G2 + '/me/mailFolders/sentitems/messages?$top=5&$select=sentDateTime&$filter=' + encodeURIComponent(`conversationId eq '${String(m.conversationId).replace(/'/g, "''")}'`), { headers: h });
+  const fini = s.ok && ((await s.json()).value || []).some((x) => x.sentDateTime > m.receivedDateTime);
+  if (fini) await patch(at, id, { flag: { flagStatus: 'complete' } }).catch(() => {});
+  return fini;
+}
 export async function cocherTachesRepondues(at, { max = 15 } = {}) {
+  const QG = await import('./_coeur/claude.js');
+  if (QG.actif()) {
+    const ouvertes = (await QG.k().base.lire('qg_taches', { statut: 'ouverte' }))
+      .filter((t) => String(t.source_id || '').startsWith('outlook:') && !t.groupe) // tâche groupée : Franck la coche lui-même
+      .sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
+    // tour à tour : chaque passage reprend où le précédent s'est arrêté (jamais toujours les mêmes 15)
+    const base = QG.k().base;
+    const depart = ouvertes.length ? (((await base.etats('curseur:repondues'))[''] || {}).n || 0) % ouvertes.length : 0;
+    const lot = [...ouvertes.slice(depart), ...ouvertes.slice(0, depart)].slice(0, max);
+    if (ouvertes.length) await base.etatEcrire('curseur:repondues', { n: depart + lot.length });
+    const faites = [];
+    for (const t of lot) {
+      if (!(await verifierMail(at, t.source_id.slice(8)).catch(() => false))) continue;
+      await QG.k().terminerTache(t.id);
+      if (t.notion_id) { const { modifierItem } = await import('./_cascade.js'); await modifierItem(t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche mail', e.message)); }
+      faites.push(t.titre);
+    }
+    return faites;
+  }
   const ds = liste();
   const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: max, filter: { and: [{ property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } }));
   const G2 = 'https://graph.microsoft.com/v1.0';

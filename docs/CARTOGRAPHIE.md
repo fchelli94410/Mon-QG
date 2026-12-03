@@ -37,7 +37,6 @@ Règles d'or d'architecture (écrites dans le code) :
 | Adresse | Fichier | Rôle |
 |---|---|---|
 | `/` , `/jour` | `index.html`, `jour.js`, `jour.css` | Accueil de la refonte : compteurs (rendez-vous, à faire, dossiers), **une** question Oui/Non à la fois, onglets Aujourd'hui / Programme / Dossiers (une seule liste, objectif de fin, bouton « Reconnecter Outlook ») / Idées |
-| `/ancien-ecran.html`, `/v2.html` | `ancien-ecran.html` + `app.js` ; `v2.html` + `v2.js` | Anciens écrans (Notion), gardés pendant la transition ; à retirer en phase 2 |
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
 | `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
@@ -45,7 +44,7 @@ Règles d'or d'architecture (écrites dans le code) :
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
-| (toutes) | `voix.js`, `etire.js` | Voix directe (Gemini Live) |
+| — | `voix.js`, `etire.js` (+ `api/voix.js`) | Voix directe (Gemini Live) : n'est plus branchée à aucun écran depuis le retrait de l'ancien écran (03/12) ; la dictée du bouton micro reste |
 | (toutes) | `sw.js` | Cache de l'appli ; les données `/api` ne passent jamais par le cache |
 
 Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables n'affichent rien sans cette connexion.
@@ -97,7 +96,7 @@ Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `me
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
 Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
 Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
-Écriture : ces outils écrivent encore d'abord dans Notion puis recopient dans le cœur (`_coeur/pont.js`) ; `maj_dossier` passe par le cœur pour l'objectif et la fin du dossier. À inverser en phase 2.
+Écriture (phase 2, 03/12) : les outils de tâches, d'attentes et de journée lisent et écrivent d'abord dans le cœur (`api/_coeur/claude.js`), puis copient dans Notion ; `maj_dossier` passe par le cœur pour l'objectif et la fin du dossier. La fiche d'un dossier reste dans Notion.
 Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
 
 ## 6. Robots et tâches planifiées (`.github/workflows/`, `robots/`, `pc/`)

@@ -9,6 +9,7 @@ import { TOOLS, parisDate } from './mcp.js';
 import { readMsCookies, saveMsCookies, getMailToken, getInboxMails, searchMails, readMail, getDraftToken, createDraft, getMsToken, createMsEvent, getMsEventsAuto, getFilesToken, searchDocs, readDoc } from './_ms.js';
 import { memoireVoix, noterConversation, APPREND_PAGE } from './_memoire.js';
 import { demanderClaude, claudeDispo } from './_claude.js';
+import { verifierRendezVous } from './_coeur/index.js';
 
 export const VOICE_MODEL = 'models/gemini-3.8-live';
 export const VOICE_NAME = 'Orus'; // voix d'homme, grave et ferme
@@ -94,7 +95,7 @@ async function tavilySearch(q, a) {
 // Agenda Outlook : lire et ajouter des rendez-vous (jamais d'invités : une invitation part toute seule, c'est un envoi).
 const AGENDA_TOOLS = [
   { name: 'mon_agenda', description: "Rendez-vous de l'agenda Outlook de Franck sur une période (par défaut : aujourd'hui et les 6 jours suivants). Pour savoir s'il est libre avant de placer un rendez-vous.", parameters: { type: 'OBJECT', properties: { du: { type: 'STRING', description: 'AAAA-MM-JJ' }, au: { type: 'STRING', description: 'AAAA-MM-JJ (inclus)' } } } },
-  { name: 'ajouter_rdv_outlook', description: "Crée un rendez-vous dans l'agenda Outlook de Franck (sans invité). Heure de Paris. Avant de créer, répète-lui en une phrase le titre, le jour et l'heure ; crée seulement après son accord.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, debut: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM (heure de Paris), ou AAAA-MM-JJ pour toute la journée.' }, fin: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM ; par défaut 1 h après le début.' }, lieu: { type: 'STRING' } }, required: ['titre', 'debut'] } }
+  { name: 'ajouter_rdv_outlook', description: "Crée un rendez-vous dans l'agenda Outlook de Franck (sans invité). Heure de Paris. Avant de créer, répète-lui en une phrase le titre, le jour et l'heure ; crée seulement après son accord. Un rendez-vous déjà dans l'agenda n'est jamais recréé ; s'il en chevauche un autre, l'outil refuse et propose le premier créneau libre : redemande à Franck, puis renvoie avec forcer=true seulement s'il confirme.", parameters: { type: 'OBJECT', properties: { titre: { type: 'STRING' }, debut: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM (heure de Paris), ou AAAA-MM-JJ pour toute la journée.' }, fin: { type: 'STRING', description: 'AAAA-MM-JJTHH:MM ; par défaut 1 h après le début.' }, lieu: { type: 'STRING' }, forcer: { type: 'BOOLEAN', description: 'true seulement si Franck confirme malgré le chevauchement.' } }, required: ['titre', 'debut'] } }
 ];
 // Documents OneDrive (second cerveau) : chercher (nom + contenu) puis lire un document texte.
 const DOC_TOOLS = [
@@ -102,7 +103,7 @@ const DOC_TOOLS = [
   { name: 'lire_document', description: "Lit en entier un document texte trouvé avec mes_documents (lisible_en_entier = true : notes .md, .txt, .csv). Donne son id.", parameters: { type: 'OBJECT', properties: { id: { type: 'STRING' } }, required: ['id'] } }
 ];
 
-const RECONNECT = "Il faut reconnecter Outlook une fois pour me donner ce droit : Réglages, puis « Reconnecter Outlook », et accepte. Dis-le à Franck simplement.";
+const RECONNECT = "Il faut reconnecter Outlook une fois pour me donner ce droit : en bas de l'onglet Dossiers, « Reconnecter Outlook », et accepter. Dis-le à Franck simplement.";
 const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
 async function agendaTool(req, res, name, a) {
@@ -124,6 +125,21 @@ async function agendaTool(req, res, name, a) {
   const titre = String(a.titre || '').trim().slice(0, 300);
   if (!titre) return { error: 'Il faut un titre.' };
   const start = parisDate(a.debut);
+  // phase 2 (03/12) : mêmes règles que l'écran (P2) : jamais deux fois le même rendez-vous, pas de chevauchement sans accord
+  if (/T\d{2}:\d{2}/.test(String(a.debut))) {
+    const jourR = String(a.debut).slice(0, 10), heure = String(a.debut).slice(11, 16);
+    const lendemain = new Date(jourR + 'T12:00:00Z'); lendemain.setUTCDate(lendemain.getUTCDate() + 1);
+    const ex = await getMsEventsAuto(ck.access, ck.refresh, parisDate(jourR + 'T00:00'), parisDate(lendemain.toISOString().slice(0, 10) + 'T00:00')).catch(() => ({}));
+    if (ex.tokens) saveMsCookies(res, ex.tokens);
+    if (ex.events) {
+      const local = (d) => { if (!d || String(d).length <= 10) return null; const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(d)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+      const existants = ex.events.map((e) => ({ titre: e.title, debut: local(e.date.start), fin: local(e.date.end) })).filter((e) => e.debut);
+      const duree = a.fin && /T\d{2}:\d{2}/.test(String(a.fin)) ? Math.max(15, Math.round((new Date(parisDate(a.fin)) - new Date(start)) / 60000)) : 60;
+      const v = verifierRendezVous(existants, { titre, date: jourR, heure, duree_min: duree });
+      if (v.action === 'existe') return { result: { cree: false, deja: true, titre: v.evenement.titre, debut: v.evenement.debut, message: 'Ce rendez-vous est déjà dans ton agenda.' } };
+      if (v.action === 'chevauchement' && !a.forcer) return { result: { cree: false, chevauchement: true, avec: v.evenement.titre, a: v.evenement.debut.slice(11, 16), premier_creneau_libre: v.libre, message: `Ça chevauche « ${v.evenement.titre} »${v.libre ? ` ; libre à ${v.libre}` : ''}. Demande à Franck.` } };
+    }
+  }
   const ev = { title: a.lieu ? `${titre} — ${String(a.lieu).slice(0, 120)}` : titre, start, end: a.fin ? parisDate(a.fin) : null, invites: [] };
   let r = ck.access ? await createMsEvent(ck.access, ev) : { expired: true };
   if (r.expired && ck.refresh) {
@@ -252,6 +268,8 @@ function outilsClaude(req) {
   };
 }
 
+// phase 2 (03/12) : Claude payant coupé (claudeDispo = false) : la voix note la demande pour Claude au lieu de promettre une réponse
+const POUR_CLAUDE_TOOL = { name: 'noter_pour_claude', description: "Note une demande que seul Claude peut faire (vraie question, conseil, rédaction d'un mail, recherche dans les mails, documents ou Notion). Franck la retrouvera dans l'appli Claude (lire_en_premier). Dis-lui en une phrase que c'est noté pour Claude.", parameters: { type: 'OBJECT', properties: { demande: { type: 'STRING', description: 'Les mots de Franck, presque tels quels, avec le contexte utile.' } }, required: ['demande'] } };
 const CLAUDE_TOOL = { name: 'demander_a_claude', description: "Pose la question à Claude, l'IA la plus fiable de Franck (il a accès à ses mails, son agenda, ses documents, ses tâches et à Internet). À utiliser pour TOUTE vraie question : conseil, avis, décision, analyse, recherche, explication, rédaction, question subtile ou importante, et dès que tu n'es pas sûr à 100 %. Donne la question complète avec le contexte utile. N'annonce pas que tu demandes à Claude : appelle-le directement, en silence. Sa réponse t'arrive ensuite par morceaux, à lire mot pour mot.", parameters: { type: 'OBJECT', properties: { question: { type: 'STRING', description: "Les mots de Franck, recopiés presque tels quels (surtout OÙ chercher : Internet, mails, documents), puis le contexte utile. Ne change jamais l'endroit où il demande de chercher." } }, required: ['question'] } };
 
 async function claudeTool(req, a) {
@@ -298,7 +316,7 @@ function instructions(memoire) {
     "Franck voit son tableau de bord pendant que vous parlez. S'il parle de « ce mail », « cette tâche » ou de ce qu'il voit, appelle ce_que_je_vois. Quand tu parles d'un élément précis, appelle montrer pour le surligner.",
     "Pour ses tâches, projets, journal, bilan et relances, utilise toujours les actions Mon QG au lieu de deviner. Dates au format AAAA-MM-JJ.",
     "BILAN DU SOIR : quand Franck veut faire son bilan (« bilan », « faire mon bilan »), c'est Claude qui le mène. Appelle tout de suite demander_a_claude, sans rien dire avant, avec « [Bilan] » suivi de ce que Franck a dit. Ensuite, PENDANT TOUT LE BILAN, transmets CHACUNE de ses réponses à demander_a_claude en commençant par « [Bilan] » et en recopiant ses mots, et lis la réponse de Claude mot pour mot. Ne pose aucune question toi-même et n'écris rien toi-même dans le journal pendant le bilan : Claude s'en occupe.",
-    "Une tâche se range dans une case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis-les toi-même.",
+    "Une tâche a une date, ou aucune (« Un jour ») ; et un domaine : Personnel, Immobilier, Professionnel, Formation. Choisis le domaine toi-même.",
     "Quand Franck dit qu'une chose est faite, coche-la (fait). Ne supprime jamais rien, n'envoie jamais de mail.",
     "Pendant que Claude répond, ne rappelle PAS demander_a_claude pour la même question (ça l'interromprait) : attends sa réponse. Seulement si Franck pose une NOUVELLE question ou corrige sa demande.",
     "TRÈS IMPORTANT : tu es la voix ; le cerveau, c'est Claude. Pour toute vraie question (conseil, avis, décision, analyse, explication, rédaction, recherche, tout ce qui est subtil ou important, ou si tu n'es pas sûr), appelle directement demander_a_claude, sans annoncer que tu demandes à Claude (ni « je demande à Claude », ni « je transmets »), avec la question complète et le contexte utile, et lis ensuite sa réponse fidèlement, sans la résumer. Toi-même, tu ne gères que les actions sur ses données : tâches, agenda, journal, relances, lire les mails, ce qui est à l'écran. Tu ne donnes JAMAIS ton avis ni tes propres connaissances : tout le reste passe par Claude. Pour rédiger un mail : lis d'abord le mail concerné avec mes_mails, puis donne-le à Claude dans la question.",
@@ -310,7 +328,14 @@ function instructions(memoire) {
     "Après une action, confirme en une phrase.",
     "Tu as de la mémoire : ce qui suit vient de ses notes et de vos conversations précédentes. Sers-t'en naturellement (reprends là où vous en étiez, rappelle-toi ses priorités, fais des liens), sans lui réciter et sans dire « d'après mes notes ». Ne dis jamais que tu oublies tout. Ce qu'il te dit maintenant passe avant.",
     memoire || ''
-  ].join('\n');
+  ].filter((l) => claudeDispo() || !/demander_a_claude|Si Claude ne répond pas/.test(l))
+    .concat(claudeDispo() ? [] : [
+      // phase 2 (03/12) : Claude n'est pas joignable depuis la voix (clé payante coupée) : jamais de promesse de réponse
+      "Claude n'est pas joignable depuis la voix. Pour une vraie question (conseil, avis, décision, rédaction d'un mail, recherche dans ses mails anciens, ses documents ou Notion), appelle noter_pour_claude avec ses mots et dis en une phrase : « C'est noté pour Claude, tu le retrouveras dans l'appli Claude. » Ne réponds jamais à sa place et ne donne pas ton avis.",
+      "Tu peux chercher toi-même : mes_mails (avec recherche) pour un mail, mes_documents pour un document, chercher_sur_internet pour une info simple.",
+      "Bilan du soir : il se fait dans l'appli Claude ; propose-le en une phrase.",
+      "Agenda Outlook : mon_agenda pour voir ses rendez-vous, ajouter_rdv_outlook pour en créer un (répète titre, jour et heure, crée après son « oui » ; pas d'invités)."
+    ]).join('\n');
 }
 
 async function makeToken() {
@@ -351,7 +376,7 @@ export default async function handler(req, res) {
         voice: VOICE_NAME,
         memoire: mem.sources,
         instructions: instructions(mem.texte),
-        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([CLAUDE_TOOL, MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
+        tools: TOOLS.map((t) => ({ name: t.name, description: t.description, parameters: toGemini(t.inputSchema) })).concat([claudeDispo() ? CLAUDE_TOOL : POUR_CLAUDE_TOOL, MAIL_TOOL, SEARCH_TOOL], AGENDA_TOOLS, DOC_TOOLS, SCREEN_TOOLS)
       });
     }
     if (body.action === 'memoriser') {
@@ -382,6 +407,13 @@ export default async function handler(req, res) {
         console.warn('claude :', e.status || '', e.message);
         return res.end(JSON.stringify({ erreur: 'injoignable' }) + '\n');
       }
+    }
+    if (body.action === 'outil' && body.name === 'noter_pour_claude') {
+      try {
+        const { coeur } = await import('./_coeur/index.js');
+        const r = await coeur({ qui: 'voix' }).demanderAClaude((body.args || {}).demande);
+        return send(res, 200, { result: { note: true, deja: r.action === 'deja', message: 'Noté pour Claude : Franck la retrouvera dans l’appli Claude.' } });
+      } catch (e) { return send(res, 200, { error: 'Pas noté : ' + e.message }); }
     }
     if (body.action === 'outil' && body.name === 'demander_a_claude') {
       return send(res, 200, await claudeTool(req, body.args || {}));

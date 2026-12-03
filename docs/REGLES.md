@@ -46,12 +46,13 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | Q2 | Jamais une question dont la réponse existe déjà : elle est passée en « expirée » avant l'affichage. | `_coeur/api.js` `presenter` / `INUTILE` |
 | Q3 | Question claire : qui a écrit, objet, date, ce que « Oui » déclenche. | `_coeur/api.js` `presenter` |
 | Q4 | Une seule source de questions : le cœur (l'ancien « coach » Notion se tait quand le cœur est actif). | `_souvenirs.js` `questionCoach`, `_tri.js` étape coach |
+| Q6 | La voix ne promet jamais une réponse de Claude tant que Claude est coupé : la demande est notée pour Claude. | `voix.js` `noter_pour_claude` |
 | Q5 | Revue du dimanche 18 h : expéditeurs douteux, « Un jour » > 30 j, objectifs de fin, dossiers immobiles ; 5 au plus. | `_coeur/revue.js` |
 
 ### Mails
 | # | Règle | Où |
 |---|---|---|
-| E1 | Mail reçu → tâche seulement s'il demande une action ; la tâche entre tout de suite dans le cœur. | `_tri.js`, `_mailtache.js` `tacheDuMail` |
+| E1 | Mail reçu → tâche seulement s'il demande une action ; la tâche naît dans le cœur, un seul exemplaire par mail ; mails automatiques d'une même adresse = une seule tâche. | `_tri.js`, `_mailtache.js` `tacheDuMail` |
 | E2 | Mail envoyé → l'outil décide s'il attend une réponse (sûr → attente, doute → question). | `_tri.js` |
 | E3 | Tâche d'un mail cochée seule quand Franck a répondu dans le fil ou terminé le drapeau (Notion **et** cœur). | `_mailtache.js` `cocherTachesRepondues` |
 | E4 | Rangement prudent : lu avant rangé, sauf expéditeurs « sans intérêt » ; une adresse que Franck a dit garder n'est **jamais** rangée en pub. | `_tri.js` |
@@ -60,8 +61,8 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 ### Agenda et principes
 | # | Règle | Où |
 |---|---|---|
-| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. | `_coeur/`, `_coeur/miroir.js` |
-| P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; pas de chevauchement. | `_ms.js`, `_tri.js` |
+| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude, la voix et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
+| P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord (écran, voix). | `_coeur/index.js` `verifierRendezVous`, `voix.js`, `_tri.js` |
 | P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). | partout |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
 | P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
@@ -79,3 +80,6 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | Bouton « Abandonner » sur une tâche | — | T3 « Effacer » | 03/12 |
 | « Mails version simple : plus d'attentes créées seules depuis les mails » | 08/11 | E2 (refonte 26/11) | 26/11 |
 | Gros dossiers permanents (LMNP, impôts, FCI, Chelsy) dans les dossiers du QG | — | Outils à part « Mes comptes » (02/11) | 02/11 |
+| Claude écrit d'abord dans Notion, le cœur reçoit une copie (`pont.js`) | 27/11 | P1 (cœur d'abord) | 03/12 |
+| La voix route les vraies questions vers « demander à Claude » | — | Q6 (Claude coupé le 04/11) | 03/12 |
+| Ancien écran (Notion) gardé pendant la transition | 27/11 | Un seul écran : `public/jour.js` | 03/12 (retiré) |

@@ -117,8 +117,14 @@ export function baseSupabase() {
     },
     async etats(prefixe) {
       // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
-      const r = await rest(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe.replace(/[%*]/g, ''))}*`);
-      return Object.fromEntries((r || []).filter((x) => x.cle.startsWith(prefixe)).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
+      // audit 03/12 : toutes les pages (avant : 1 000 lignes au plus, sans le dire)
+      const r = [];
+      for (let debut = 0; ; debut += 1000) {
+        const page = await rest(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(prefixe.replace(/[%*]/g, ''))}*&order=cle&offset=${debut}&limit=1000`);
+        r.push(...(page || []));
+        if (!page || page.length < 1000) break;
+      }
+      return Object.fromEntries(r.filter((x) => x.cle.startsWith(prefixe)).map((x) => [x.cle.slice(prefixe.length), x.valeur]));
     },
     async lire(table, filtre = {}) {
       const q = Object.entries(filtre).map(([k, v]) => (Array.isArray(v) ? `${k}=in.(${v.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',')})` : `${k}=eq.${enc(v)}`));

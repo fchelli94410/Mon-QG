@@ -19,6 +19,7 @@ import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
+import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite } from './_coeur/pont.js';
 
 const TZ = 'Europe/Paris';
@@ -204,6 +205,15 @@ export async function marquerTraite(cle, { garder = false } = {}) {
 // 05/11 15 h 48 : une échéance traitée avec Claude (tâche ou décision prise) est décalée DANS LA MÊME ACTION, jamais « de mémoire »
 const ECHEANCE_PARAM = { type: 'string', description: "Si cette tâche règle une échéance (relance arrivée à date) : mots du dossier ou du contact, ou id de la relance. La relance est décalée dans la même action à la date de la tâche (sinon +7 jours) et sort des Échéances." };
 async function decalerEcheance(cle, jour) {
+  // 03/12 phase 2 : décalée d'abord dans le cœur ; la copie Notion suit
+  if (QG.actif()) {
+    const auj0 = dayParis(new Date());
+    const j0 = isDay(jour) && jour > auj0 ? jour : addDays(auj0, 7);
+    const r = await QG.decalerRelance(cle, j0);
+    if (!r.ok) return { ok: false, trouve: r.trouve, choix: r.choix, message: r.trouve ? 'Plusieurs attentes : redonne l’id.' : 'Aucune attente ouverte ne correspond.' };
+    if (r.relance.notion_id) await withRetry(() => notion('pages/' + r.relance.notion_id, 'PATCH', { properties: { 'Prochaine relance': { date: { start: j0 } } } })).catch(() => {});
+    return { ok: true, id: r.relance.id, dossier: r.relance.objet, prochaine_relance: j0 };
+  }
   const ouvertes = await openRelances();
   const id = /^[0-9a-f-]{32,36}$/i.test(String(cle || '')) ? cle : null;
   const mots = id ? [] : norm(cle).split(/\s+/).filter((w) => w.length >= 3);
@@ -364,7 +374,7 @@ export const TOOLS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Tâches et rendez-vous (Notion + agenda Outlook, acceptés et provisoires) de Franck pour aujourd'hui (ou une date donnée), plus les tâches en retard non faites. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du sujet liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Triées par case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre. Lecture seule.",
+    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -381,6 +391,21 @@ export const TOOLS = [
         return { r, duJour, ctx };
       })();
       agendaP.catch(() => {});
+      // 03/12 phase 2 : les tâches viennent du cœur (la vérité) ; Notion ne sert plus qu'au nom des dossiers
+      if (QG.actif()) {
+        const [fiches, j] = await Promise.all([allItems({ property: 'Type', select: { equals: 'Projet' } }).catch(() => []), QG.journee(day)]);
+        const dossiers = Object.fromEntries(fiches.map((i) => [i.id, i.title]));
+        let outlook = [], note = null;
+        try {
+          const { r, duJour, ctx } = await agendaP;
+          if (r.events) {
+            outlook = duJour.map((e) => ({ id: e.id, titre: e.title, type: 'Rendez-vous Outlook', date: e.date.start, fin: e.date.end, ...(ctx[e.id] ? { contexte: ctx[e.id] } : {}) }));
+            if (ctx._erreur) note = 'Contexte des rendez-vous indisponible (' + ctx._erreur + ')';
+          } else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
+        } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
+        return { jour: day, rendez_vous_outlook: outlook, du_jour: j.du_jour.map((t) => QG.courteTache(t, dossiers)), en_retard: j.en_retard.map((t) => QG.courteTache(t, dossiers)),
+          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), ...(note ? { note } : {}) };
+      }
       // 18/11 (chrono) : seulement les fiches utiles ici (datées, et les dossiers pour leur nom) : moins de pages à lire
       const items = await allItems({ or: [{ property: 'Date', date: { is_not_empty: true } }, { property: 'Type', select: { equals: 'Projet' } }] });
       const projets = Object.fromEntries(items.filter((i) => i.type === 'Projet').map((i) => [i.id, i.title]));
@@ -412,10 +437,16 @@ export const TOOLS = [
   {
     name: 'mes_projets',
     title: 'Mes projets',
-    description: 'Projets Notion de Franck non archivés, avec leur état (À lancer, En cours, En attente), leur domaine et leurs tâches restantes. Lecture seule.',
+    description: 'Dossiers ouverts de Franck (un dossier = un objectif, plusieurs tâches), avec leur état, leur domaine et leurs tâches restantes. Lecture seule.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
+      if (QG.actif()) {
+        // 03/12 phase 2 : les tâches restantes viennent du cœur (rattachées au dossier par son id)
+        const [fiches, parDossier] = await Promise.all([allItems({ property: 'Type', select: { equals: 'Projet' } }), QG.tachesParDossier()]);
+        return { dossiers: fiches.filter((p) => !p.archived).map((p) => ({ titre: p.title, etat: p.projState || null, domaine: p.domain || null, lien: p.url, id: p.id,
+          taches_restantes: (parDossier[p.id] || []).map((t) => ({ id: t.id, titre: t.titre, date: t.date || null })) })) };
+      }
       const items = await allItems();
       const projets = items.filter((i) => i.type === 'Projet');
       return {
@@ -514,11 +545,24 @@ export const TOOLS = [
         if (p) { input.parent = p.id; projetTrouve = p.title; }
       }
       const { dataSource } = config();
-      const created = await withRetry(() => notion('pages', 'POST', {
+      const pageNotion = () => withRetry(() => notion('pages', 'POST', {
         parent: { type: 'data_source_id', data_source_id: dataSource },
         properties: toProperties(input),
         ...(a.detail ? { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: String(a.detail).slice(0, 1900) } }] } }] } : {})
       }));
+      // 03/12 phase 2 : la tâche naît dans le cœur (rattachée à son dossier) ; Notion ne reçoit qu'une copie
+      if (input.type !== 'Agenda' && QG.actif()) {
+        const d = a.date ? parisDate(a.date) : null;
+        const n = await QG.creerTache({ titre: a.titre, detail: a.detail, date: d ? d.slice(0, 10) : null, heure: d && d.length > 10 ? d.slice(11, 16) : null, dossier_id: input.parent || null });
+        if (!n.cree) return { cree: false, deja: true, raison: 'Cette tâche existe déjà : ne la recrée pas. Dis à Franck : « Déjà dans ta liste. »', existante: QG.courteTache(n.tache) };
+        let copie = null;
+        try { const it = toItem(await pageNotion()); await QG.lierNotion('qg_taches', n.tache.id, it.id); copie = it; }
+        catch (e) { console.warn('copie Notion de la tâche :', e.message); }
+        if (d && d.length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
+        return avecMail(a, await avecEcheance(a, n.tache.date, { cree: true, id: n.tache.id, titre: n.tache.titre, date: d, domaine: a.domaine || null,
+          projet: projetTrouve, projet_non_trouve: a.projet && !projetTrouve ? a.projet : undefined, ...(copie ? { lien: copie.url } : { note: 'Tâche enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).' }) }), { garder: true });
+      }
+      const created = await pageNotion();
       const it = toItem(created);
       if (input.type !== 'Agenda') await tacheCreee(it, a); // inscrite aussi dans le cœur (liée par son id Notion)
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
@@ -549,6 +593,36 @@ export const TOOLS = [
     async run(a) {
       let id = a.id;
       if (id && String(id).startsWith('ms_')) return rdvOutlookFait(a, id);
+      if (a.nouveau_titre && String(a.nouveau_titre).trim().length > 60) throw new Error('Titre trop long : 60 caractères maximum, en mots simples. Réécris-le puis réessaie.');
+      // 03/12 phase 2 : la tâche est cherchée et changée d'abord dans le cœur, puis sa copie Notion suit (mêmes dominos)
+      if (QG.actif()) {
+        let t = id ? await QG.tacheParId(id) : null;
+        if (!id) {
+          const found = await QG.chercherTaches(a.titre_recherche || '');
+          if (found.length > 1) return { modifie: false, raison: 'Plusieurs tâches correspondent, demande laquelle.', choix: found.slice(0, 8).map((x) => QG.courteTache(x)) };
+          t = found[0] || null;
+        }
+        if (t) {
+          const apres = await QG.modifierTache(t, { fait: a.fait, abandon: a.abandon, date: typeof a.date === 'string' ? (a.date ? parisDate(a.date).slice(0, 10) : null) : undefined, titre: a.nouveau_titre, detail: a.detail });
+          const corps = {};
+          if (typeof a.fait === 'boolean') { corps.archived = a.fait; corps.faitLe = a.fait ? dayParis(new Date()) : null; }
+          if (a.abandon === true) { corps.archived = true; corps.faitLe = null; corps.abandon = true; }
+          if (a.nouveau_titre) corps.title = a.nouveau_titre;
+          if (typeof a.date === 'string') corps.date = a.date ? { start: parisDate(a.date) } : null;
+          if (a.case) corps.case = a.case;
+          if (a.domaine) corps.domain = a.domaine;
+          if (typeof a.noublie === 'string') corps.noublie = a.noublie;
+          if (typeof a.detail === 'string') corps.detail = a.detail;
+          let effets = [], note;
+          if (t.notion_id && Object.keys(corps).length) {
+            try { effets = (await modifierItem(t.notion_id, corps)).effets || []; }
+            catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
+          }
+          return avecMail(a, await avecEcheance(a, apres.date, { modifie: true, id: apres.id, titre: apres.titre, fait: apres.statut === 'faite', ...(apres.statut === 'supprimee' ? { abandonnee: true } : {}), date: apres.date || null,
+            ...(effets.length ? { aussi: effets.map((e) => e.pourquoi + ' : ' + e.id) } : {}), ...(note ? { note } : {}) }), { garder: apres.statut === 'ouverte' });
+        }
+        // pas dans le cœur : ancienne fiche Notion ou rendez-vous Outlook (suite ci-dessous)
+      }
       if (!id) {
         const q = norm(a.titre_recherche || '');
         if (!q) throw new Error('Il faut un id ou des mots du titre.');
@@ -927,6 +1001,8 @@ export const TOOLS = [
         const r = await sujetComplet({ recherche: a.recherche, id: a.id }).catch((e) => { console.warn('sujet index', e.message); return null; });
         if (r && r.trouve) {
           const d = r.fiche.dossier || {};
+          // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur (la vérité), pas dans l'index
+          if (QG.actif()) { const o = await QG.duDossier(r.fiche.id).catch(() => null); if (o) { r.taches_ouvertes = o.taches_ouvertes; r.relances = o.attentes; } }
           return { source: 'index (à jour à chaque changement)', id: r.fiche.id, titre: r.fiche.titre, domaine: d.domaine || null, etat: d.etat || null, ...(d.fiche || {}),
             references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
             question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
@@ -945,6 +1021,11 @@ export const TOOLS = [
         if (clos.length) return { plusieurs_clos: clos.map((x) => ({ id: x.id, titre: x.titre })) };
       }
       if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
+      if (QG.actif()) {
+        // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur
+        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch(() => '')]);
+        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
+      }
       const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
       const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
       return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
@@ -1012,11 +1093,12 @@ export const TOOLS = [
   {
     name: 'mes_relances',
     title: 'Mes relances',
-    description: "Dossiers où Franck attend une réponse (base Relances) : ceux à relancer aujourd'hui ou en retard d'abord, puis les autres en attente. Lecture seule.",
+    description: "Attentes (Franck attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
       const today = dayParis(new Date());
+      if (QG.actif()) { const o = await QG.relancesOuvertes(today); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)) }; }
       const all = await openRelances();
       return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
     }
@@ -1057,7 +1139,27 @@ export const TOOLS = [
       if (a.canal) props.Canal = { select: { name: a.canal } };
       if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet) } }] };
       if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
-      const c = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
+      const pageNotion = () => withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
+      // 03/12 phase 2 : l'attente naît dans le cœur (rattachée à son dossier) ; Notion ne reçoit qu'une copie
+      if (QG.actif()) {
+        const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
+        const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, envoye_le: envoye, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, dossier_id: p ? p.id : null });
+        if (!n.cree) return { cree: false, deja: true, raison: 'Cette attente est déjà suivie. Dis à Franck : « Déjà suivie. »', existante: QG.courteRelance(n.relance) };
+        let note;
+        try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); }
+        catch (e) { note = 'Attente enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).'; }
+        let tacheRangee;
+        if (a.tache && !String(a.tache).startsWith('ms_')) {
+          const t = await QG.tacheParId(a.tache);
+          if (t) {
+            await QG.modifierTache(t, { abandon: true });
+            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null }, { dominos: false }).catch(() => {});
+            tacheRangee = { id: t.id, titre: t.titre, rangee: true };
+          } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
+        }
+        return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}), ...(tacheRangee ? { tache_remplacee: tacheRangee } : {}), ...(note ? { note } : {}) });
+      }
+      const c = await pageNotion();
       // 23/11 (Franck : relance « demain » créée depuis la carte du devis, la tâche restait dans sa journée) :
       // la tâche remplacée est rangée (Archivé, sans « Fait le »), sans dominos pour ne pas fermer la relance qu'on vient de créer
       let tacheRangee;
@@ -1087,6 +1189,30 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      // 03/12 phase 2 : l'attente est cherchée et changée d'abord dans le cœur ; sa copie Notion suit (mêmes dominos)
+      if (QG.actif()) {
+        let r0 = a.id ? await QG.relanceParId(a.id) : null;
+        if (!a.id) {
+          if (!norm(a.recherche || '')) throw new Error('Il faut un id ou des mots du dossier.');
+          const found = await QG.chercherRelances(a.recherche);
+          if (found.length > 1) return { modifie: false, raison: 'Plusieurs attentes correspondent, demande laquelle.', choix: found.slice(0, 8).map((x) => QG.courteRelance(x)) };
+          r0 = found[0] || null;
+          if (!r0) return { modifie: false, raison: 'Aucune attente en cours ne correspond à « ' + a.recherche + ' ».' };
+        }
+        if (r0) {
+          const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
+          if (!action) throw new Error('Rien à modifier.');
+          const apres = await QG.modifierRelance(r0, action, { prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, notes: a.notes });
+          let effets = [], note;
+          if (r0.notion_id) {
+            try {
+              const row = await getRelance(r0.notion_id);
+              effets = (await changerRelance(row.id, action, { row, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : apres.prochaine, notes: a.notes })).effets || [];
+            } catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
+          }
+          return { modifie: true, ...QG.courteRelance(apres), statut: apres.statut, ...(effets.length ? { effets } : {}), ...(note ? { note } : {}) };
+        }
+      }
       let row;
       if (a.id) {
         row = await getRelance(a.id);

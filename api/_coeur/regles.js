@@ -339,7 +339,7 @@ export function metriques({ taches = [], relances = [], historique = [], questio
   }
   // relances : réponses reçues ces 30 derniers jours et délai moyen d'attente
   const depuis = ajouterJours(aujourdhui, -30);
-  const repondues = relances.filter((r) => r.statut === 'fermee' && r.ferme_raison === 'reponse' && r.ferme_le && r.ferme_le >= depuis && r.envoye_le);
+  const repondues = relances.filter((r) => r.statut === 'fermee' && r.genre !== 'echeance' && r.ferme_raison === 'reponse' && r.ferme_le && r.ferme_le >= depuis && r.envoye_le);
   const delai = repondues.length ? Math.round(repondues.reduce((n, r) => n + Math.max(0, ecartJours(r.envoye_le, r.ferme_le)), 0) / repondues.length) : null;
   // fiabilité de Mon QG : doublons évités seuls, doublons ratés (réunis à la main par Franck), questions posées
   const compte = (a) => historique.filter((h) => h.action === a).length;
