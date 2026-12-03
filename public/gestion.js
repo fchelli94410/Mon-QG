@@ -46,7 +46,7 @@
     return `<header class="entete"><h1>Gestion</h1>
       <div class="societes">${SOCIETES.map(([id, nom]) => `<button data-soc="${id}" class="${id === societe ? 'actif' : ''}">${esc(nom)}</button>`).join('')}</div>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
-      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button></div></header>`;
+      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${window.LMNPJeu && window.LMNPJeu.alerte ? window.LMNPJeu.alerte(donnees) : ''}<button class="btn" id="actu">Actualiser</button></div></header>`;
   }
 
   function changer(fn) { fn(); donnees = null; history.replaceState(null, '', '/gestion?s=' + societe); app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); }

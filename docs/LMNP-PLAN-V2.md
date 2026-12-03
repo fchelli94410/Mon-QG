@@ -43,3 +43,10 @@ Date : 03/12/2026. Remplace le plan v1 (docs/LMNP-PLAN-DE-TRAVAIL.md) pour les p
 - R3 Base mémoire coupée (57014) → pagination par clé (fait) + alerte rouge.
 - R4 Dépendance Fideliance en 2027 → B8, B9.
 - R5 Push cassant la prod → tests + retour arrière Vercel + « oui » de Franck.
+
+
+## Mise à jour 03/12 17:40
+- B7 : FEC 2025 réel lu (751 lignes, 0 erreur, équilibré). Amortissements : écart 13 c = arrondi à l'euro, toléré et tracé. Provision 408100 = 1 032 € lue dans le FEC. Recettes : écart ≈ 36 € Le Havre (déjà noté onglet Comparaison). Charges par bien : à comparer.
+- B8 : provisions lues dans le FEC N-1 (fusion avec les noms connus). FAIT.
+- B9 : générateur d'export FEC (genererFEC) fait, relu par le lecteur ; reste à le brancher aux écritures.
+- C1 : alerte rouge commune (FCI, Chelsy, perso, gestion) + 4 tests. FAIT (local, à pousser).

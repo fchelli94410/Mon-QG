@@ -204,5 +204,17 @@
     return n;
   }
 
-  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter };
+  // 03/12 : alerte rouge commune (FCI, Chelsy, perso, gestion) : lecture incomplète ou anomalie d'autocontrôle = résultat à ne pas croire.
+  function alerte(d) {
+    if (!d || d.erreur) return '';
+    const e = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const out = [];
+    const lect = [...(d.erreursLecture || []), d.verifPartout && d.verifPartout.erreur].filter(Boolean);
+    if (lect.length) out.push(`<span style="color:#c0392b;font-weight:600" title="${e(lect.join(' | '))}">⚠ Lecture incomplète : résultat à ne pas croire</span>`);
+    const a = d.autocontrole;
+    if (a && !a.ok) out.push(`<span style="color:#c0392b;font-weight:600" title="${e((a.anomalies || []).map((x) => (x.code || '') + ' ' + (x.detail || '')).join(' | '))}">⚠ Autocontrôle : ${(a.anomalies || []).length} anomalie(s)</span>`);
+    return out.join(' ');
+  }
+
+  window.LMNPJeu = { ouvrir, ouvrirTout, cartes, compter, alerte };
 })();
