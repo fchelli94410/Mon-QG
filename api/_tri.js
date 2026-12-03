@@ -1003,7 +1003,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, quand: x.quand })); };
     await verifierDocumentsDossiers(chercherFichiers);
   }).catch((e) => console.warn('documents attendus', e.message));
-  if (!nuit && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
+  // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
+  // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
+  if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
   // 27/11 refonte (Q6) : revue du dimanche soir (expéditeurs douteux, « Un jour » de plus de 30 jours, objectifs de fin)
   if (!nuit && coeurActif()) await etape('revue', 22000, async () => {
     try {
