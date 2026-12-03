@@ -146,3 +146,16 @@ export async function attenteDepuisEnvoi(m, x) {
 }
 
 export const lierNotion = (relanceId, notionId) => c().base.modifier('qg_relances', relanceId, { notion_id: notionId });
+
+// 03/12 : réponse certaine à une relance Notion → l'IA la lit avant de fermer (voir lecteur.js / reponseLue).
+// Renvoie 'fermer' (vraie réponse, ou question de la personne : la tâche est créée) ou 'garder' (accusé de réception, doute).
+export async function lireAvantFermer(r, rep) {
+  const k = c();
+  const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
+  if (!rc || rc.statut !== 'ouverte') return 'fermer';
+  const e = (rep.from || {}).emailAddress || {};
+  const l = await k.reponseLue(rc, { id: rep.id, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink });
+  return l.fait === 'fermee' || l.fait === 'tache' ? 'fermer' : 'garder';
+}
+// Mails déjà lus comme simple accusé de réception : jamais repris pour une réponse.
+export const accusesLus = () => c().base.etats('accuse:').catch(() => ({}));

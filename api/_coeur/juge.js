@@ -31,7 +31,7 @@ export async function jugerDoublon(a, b, { genre = 'tache', ia = appelIA } = {})
   return { verdict: j.verdict, raison: String(j.raison || '').slice(0, 200), certitude };
 }
 
-async function appelIA(texte) {
+export async function appelIA(texte) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   const modeles = [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))];

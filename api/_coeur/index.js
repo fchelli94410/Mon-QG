@@ -8,8 +8,9 @@ import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
+import { lireReponse, titreRepondre } from './lecteur.js';
 
-export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier } = {}) {
+export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
     await base.inserer('qg_historique', { table_nom: table, element_id: element, action, avant: avant || null, apres: apres || null, par, quand: new Date().toISOString() });
   };
@@ -364,17 +365,52 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return res;
   }
 
+  // 03/12 : réponse certaine (même fil) → l'IA la LIT avant de fermer (lecteur.js).
+  //   reponse / inconnu (pas d'IA) → fermée ; accuse → reste ouverte (mail marqué lu, plus jamais pris pour une réponse) ;
+  //   question → fermée + tâche « X demande : … » ; doute → question Oui/Non à Franck.
+  // mail : { id, internet_id, de, de_nom, objet, texte, lien }
+  async function reponseLue(r, mail) {
+    const cleMail = String(mail.id || mail.internet_id || '');
+    const l = await lire(r, mail).catch(() => ({ genre: 'inconnu' }));
+    if (l.genre === 'accuse') {
+      if (cleMail) await base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: aujourdhui() });
+      await trace('qg_relances', r.id, 'accuse-reception', null, { mail: cleMail, objet: mail.objet || null });
+      return { fait: 'accuse' };
+    }
+    if (l.genre === 'doute') {
+      const { question, nouvelle } = await poserQuestion({
+        cle: `reponse:${r.id}:${cleMail.toLowerCase()}`,
+        texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : est-ce la vraie réponse pour « ${court(r.objet)} » ? (Non = j'attends encore)`,
+        action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
+        contexte: { mail_lien: mail.lien || null }
+      });
+      return { fait: 'doute', question: nouvelle ? question.id : null };
+    }
+    await fermerRelance(r.id, 'reponse', mail.internet_id || null);
+    if (l.genre === 'question') {
+      const res = await creerTache({
+        titre: titreRepondre(mail.de_nom || r.contact || mail.de, l.demande, mail.objet),
+        detail: `Réponse à ton attente « ${court(r.objet, 60)} »`, source: 'reponse', source_id: cleMail ? 'mail:' + cleMail : null,
+        mail_lien: mail.lien || null, dossier_id: r.dossier_id || null
+      });
+      return { fait: 'tache', tache: res.tache || null };
+    }
+    return { fait: 'fermee' };
+  }
+
   // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
   // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
-  async function mailRecu(mail, { seulementSansNotion = false } = {}) {
+  async function mailRecu(mail, { seulementSansNotion = false, lus = null } = {}) {
+    if (lus && lus[String(mail.id || mail.internet_id || '')]) return { fermees: [], questions: [] }; // accusé de réception déjà lu
     const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente' && (!seulementSansNotion || !r.notion_id));
     const fermees = [];
     const questions = [];
     for (const r of ouvertes) {
       const v = reponseFerme(r, mail);
       if (v === 'certain') {
-        await fermerRelance(r.id, 'reponse', mail.internet_id || null);
-        fermees.push(r.id);
+        const l = await reponseLue(r, mail);
+        if (l.fait === 'fermee' || l.fait === 'tache') fermees.push(r.id);
+        else if (l.question) questions.push(l.question);
       } else if (v === 'probable') {
         const { question, nouvelle } = await poserQuestion({
           cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
@@ -567,7 +603,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
-    creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
+    creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu, reponseLue,
     creerDossier, cloreDossier
   };
 }
