@@ -10,4 +10,5 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Lancer le tri
-        run: curl -sS --max-time 90 --retry 2 --retry-delay 20 https://mon-qg.vercel.app/api/tri
+        # 03/12 : on lance le tri et on n'attend pas la fin (le serveur continue seul) : 1 minute GitHub par passage au lieu de 2
+        run: curl -sS --max-time 15 https://mon-qg.vercel.app/api/tri || true
