@@ -264,7 +264,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const envoye = d.envoye_le || aujourdhui();
     const prochaine = d.prochaine || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
     if (genre === 'echeance' && !prochaine) throw new Error('une échéance a une date butoir');
-    const sourceId = d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
+    const sourceId = d.source_id ? String(d.source_id) : d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
 
     if (sourceId) {
       const deja = await base.un('qg_relances', 'source_id', sourceId);
