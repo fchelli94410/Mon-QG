@@ -223,6 +223,20 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       await c.commenter('qg_relances', r.id, 'Relance préparée en brouillon dans Outlook').catch(() => {});
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
     }
+    // 03/12 (Franck) : « Préparer la réponse (brouillon) » sur une tâche venue d'un mail ; le brouillon est lié à la tâche
+    case 'brouillon_reponse': {
+      const t = await c.base.un('qg_taches', 'id', a.id);
+      if (!t) return { ok: false, message: 'Tâche introuvable' };
+      const { jetonServeur } = await import('../_tri.js');
+      const at = await jetonServeur().catch(() => null);
+      if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
+      const { preparerReponse } = await import('./relanceBrouillon.js');
+      const b = await preparerReponse(at, t, a.texte);
+      if (!b.ok) return b;
+      const { lierBrouillon } = await import('./brouillons.js');
+      await lierBrouillon(c, at, { brouillonId: b.id, tache: t.id, repondreA: b.repondreA }).catch((e) => console.warn('lien brouillon', e.message));
+      return { ok: true, message: 'Réponse prête dans tes brouillons Outlook (la tâche se cochera quand tu l’enverras)', lien: b.lien };
+    }
     case 'faite': await tache(() => c.terminerTache(a.id), 'faite'); return { ok: true, message: 'Fait' };
     // « Fait, j'attends une réponse » : la tâche est faite et une relance prend le relais (5 jours ouvrés)
     case 'faite_attente': {

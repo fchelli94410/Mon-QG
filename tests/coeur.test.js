@@ -1154,3 +1154,27 @@ test('Échéance : Continuer → tâche demain dans le même dossier + échéanc
   assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).statut, 'fermee');
   assert.ok(c.base.tables.qg_relances.some((x) => x.genre === 'attente' && x.statut === 'ouverte' && x.dossier_id === 'D1'));
 });
+
+// ---------- 03/12 : « Préparer la réponse (brouillon) » sur une tâche mail ----------
+test('Réponse en brouillon : dans le fil du mail reçu, ce que Franck a dit, style ; refus sans phrase ou sans mail', async () => {
+  const { preparerReponse, idDuMail } = await import('../api/_coeur/relanceBrouillon.js');
+  assert.equal(idDuMail({ source_id: 'mail:AAMk1234567890abcdefghij' }), 'AAMk1234567890abcdefghij');
+  assert.equal(idDuMail({ mail_lien: 'https://outlook.office365.com/owa/?ItemID=AAMk%2Fab%2Bcd1234567890xyz&exvsurl=1' }), 'AAMk-ab_cd1234567890xyz');
+  const appels = [];
+  const f = async (u, o = {}) => {
+    appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
+    const ok = (j) => ({ ok: true, json: async () => j });
+    if (/createReply$/.test(u)) return ok({ id: 'R1', body: { content: '<html><body><p>mail reçu</p></body></html>' } });
+    if (o.method === 'PATCH') return ok({ webLink: 'https://outlook/?ItemID=R1' });
+    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Lydie', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
+  };
+  const t = { id: 'T1', titre: 'Répondre à Lydie', source_id: 'mail:AAMk1234567890abcdefghij' };
+  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Lydie,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
+  assert.ok(b.ok && b.repondreA === 'M1');
+  assert.match(appels.find((x) => x.m === 'PATCH').b.body.content, /Century Gothic[\s\S]*le 12 à 10 h[\s\S]*mail reçu/);
+  b = await preparerReponse('AT', t, 'ok pour le 12', { f, ia: async () => null });
+  assert.ok(b.ok);
+  assert.match(b.texte, /^Bonjour,\n\nOk pour le 12\.\n\nSincères Salutations\.\nFranck$/);
+  assert.equal((await preparerReponse('AT', t, '', { f })).ok, false);
+  assert.equal((await preparerReponse('AT', { titre: 'x' }, 'oui', { f })).ok, false);
+});

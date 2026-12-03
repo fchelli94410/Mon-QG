@@ -279,6 +279,7 @@ function actionsDe(li) {
       : [['continuer', 'Continuer (comment j’avance)', 'principal'], ['relance_reponse', 'Finir (c’est réglé)'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
   // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
   if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
+  if (li.dataset.mail && genre === 'tache') choix.splice(1, 0, ['brouillon_reponse', 'Préparer la réponse (brouillon)']);
   feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
@@ -305,6 +306,21 @@ function actionsDe(li) {
         fermerFeuille();
         await action({ action: 'continuer', id, comment });
         charger();
+      };
+      return;
+    }
+    if (a === 'brouillon_reponse') {
+      // 03/12 : Franck dit en une phrase ce qu'il veut répondre ; l'IA écrit le mail, rangé en brouillon dans le fil du mail
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Dis en une phrase ce que tu veux répondre. Claude écrit le mail dans ton style, en brouillon (rien n’est envoyé).</p><form id="fr">${champDicte('texte', 'Ex. : d’accord pour le 12, je passe vers 10 h')}<button class="valider">Préparer</button></form>`);
+      brancherDicte('texte');
+      $('#fr').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const texte = $('#texte').value.trim();
+        if (!texte) return;
+        fermerFeuille();
+        toast('J’écris la réponse…');
+        const r = await action({ action: 'brouillon_reponse', id, texte });
+        if (r && r.ok && r.lien) { feuille(`<p class="ft">Réponse prête dans tes brouillons Outlook</p><button class="act principal" id="ouvrir-b">Ouvrir le brouillon</button>`); $('#ouvrir-b').onclick = () => { fermerFeuille(); ouvrirMail(r.lien); }; }
       };
       return;
     }
