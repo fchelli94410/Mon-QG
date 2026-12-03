@@ -1,7 +1,8 @@
 // 20/11 : un PDF qui contient son texte est lu gratuitement, sans Gemini ni Claude.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-const { lireContenu, typeDuTexte } = await import('../api/_pj.js');
+const { lireContenu, typeDuTexte, fermerLecteur } = await import('../api/_pj.js');
+after(() => fermerLecteur());
 
 function pdf(texte) {
   const content = `BT /F1 10 Tf 20 700 Td (${texte}) Tj ET`;
@@ -26,10 +27,9 @@ test('PDF avec texte : lu sans service payant, type reconnu', async () => {
   assert.match(c.texte_complet, /^=== Page 1 ===\n.*354,53/s);
 });
 
-test('PDF presque vide (scan) : renvoyé aux lecteurs d’images', async () => {
-  process.env.GEMINI_API_KEY = ''; process.env.ANTHROPIC_API_KEY = '';
+test('PDF presque vide (scan) : renvoyé à l’OCR', async () => {
   const r = await lireContenu('application/pdf', pdf('x'));
-  assert.equal(r.erreur, 'Lecture impossible.');
+  assert.equal(r.lu_par, 'Tesseract (gratuit)');
 });
 
 test('type deviné par mots', () => {
@@ -40,7 +40,7 @@ test('type deviné par mots', () => {
 test('03/12 : scan avec une couche de chiffres seulement (code-barres) = renvoyé à l’OCR', async () => {
   process.env.GEMINI_API_KEY = ''; process.env.ANTHROPIC_API_KEY = '';
   const r = await lireContenu('application/pdf', pdf('260303 0206330001 0011 11365000001 000001 054122027857'));
-  assert.equal(r.erreur, 'Lecture impossible.');
+  assert.equal(r.lu_par, 'Tesseract (gratuit)');
 });
 
 test('03/12 : vraie page = au moins 40 lettres', async () => {

@@ -32,10 +32,12 @@
   ],
   "functions": {
     "api/home.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**"
     },
     "api/mcp.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**"
     }
   },
   "rewrites": [
