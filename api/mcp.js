@@ -920,7 +920,7 @@ export const TOOLS = [
             taches_ouvertes: r.taches_ouvertes, relances: r.relances, mails_relies: r.mails, journal: r.journal, discussions: r.discussions,
             ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_sujets_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
             documents: etatDocuments(d.fiche || {}),
-            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus)." };
+            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus). ÉTAT ACTUEL = ou + attend + etape seulement ; histo = HISTORIQUE CLOS : n'en ressors jamais un point comme à faire ni comme nouveau. Dès qu'un point se règle : maj_dossier avec ou = « RÉGLÉ jj/mm : … » et retire-le de etape, sinon la prochaine discussion te le fera redemander." };
         }
       }
       const tous = await dossiersOuverts();
