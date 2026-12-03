@@ -41,7 +41,7 @@ export const REGLES = [
 ];
 
 const BIEN_DOSSIER = { 'Le Havre': 'Le Havre', 'Montévrain': 'Montévrain', 'Saint-Maurice': 'Saint-Maurice', 'Arles': 'Arles', 'Courbevoie': 'Courbevoie', 'Commun': 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
-const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip)$/i.test(pj.nom || '');
+const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt)$/i.test(pj.nom || '');
 // 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.
 // Hors règles LMNP : « 04 - Quotidien/Pièces jointes reçues/AAAA-MM » (photos de tickets comprises, pas les logos ni signatures)
 const PJ_TOUT = (pj) => !pj.inline && (/\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt|heic)$/i.test(pj.nom || '') || (pj.image && (pj.taille_ko || 0) >= 30));
