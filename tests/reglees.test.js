@@ -59,3 +59,14 @@ test('question déjà tranchée : jamais posée', async () => {
   assert.equal(r.poser, false);
   assert.equal(peutPoserQuestion({ texte: 'Nouvelle facture plombier Arles mars' }, REGLES_INITIALES).poser, true);
 });
+
+test('registre depuis les fiches Notion : seules les lignes RÉGLÉ avec un montant entrent', async () => {
+  const { entreesDepuisFiches, peutPoserQuestion } = await import('../api/_reglees.js');
+  const fiches = [{ titre: 'Outils Gestion LMNP', fiche: { ou: 'RÉGLÉ 03/12 : report fixé à 23 361 € (liasse corrigée)', histo: ['03/12 03/12 RÉGLÉ : Cleerz 1 182,84 passé deux fois', '26/11 décision : on attend Fideliance', '26/11 RÉGLÉ : sans montant'] } }];
+  const r = entreesDepuisFiches(fiches, { annee: 2026 });
+  assert.equal(r.length, 2);
+  assert.equal(r[0].date, '2026-12-03');
+  assert.equal(peutPoserQuestion({ texte: 'Le report 23 361 € est-il bon ?' }, r).poser, false);
+  assert.equal(peutPoserQuestion({ texte: 'Le report 24 000 € est-il bon ?' }, r).poser, true);
+  assert.deepEqual(entreesDepuisFiches([], {}), []);
+});

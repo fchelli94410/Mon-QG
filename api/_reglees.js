@@ -76,3 +76,26 @@ export const REGLES_INITIALES = [
   { sujet: 'Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025', mots: ['t1 paix', '2025'], date: '2026-10-26', preuve: 'discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable', decision: 'réglé' },
   { sujet: 'Saint-Maurice : nuits et blocage des calendriers résolus', mots: ['saint-maurice', 'nuits'], date: '2026-10-30', preuve: 'mémoire « saint-maurice-120-nuits » et discussion du 26/10', decision: 'réglé' },
 ].map((e) => normaliserEntree(e).entree).filter(Boolean);
+
+// Entrées du registre tirées automatiquement des fiches Notion (lignes « RÉGLÉ jj/mm : … » dans « Où on en est » et l'historique).
+// Prudence (tolérance zéro) : une ligne n'entre que si elle porte au moins un MONTANT précis ; les mots-clés sont ce(s) montant(s).
+// Ces entrées servent à ne jamais reposer une question déjà tranchée ; elles ne masquent jamais un écart de calcul (pas d'empreinte).
+export function entreesDepuisFiches(fiches = [], { annee = new Date().getFullYear() } = {}) {
+  const sorties = [];
+  for (const f of fiches || []) {
+    const fiche = f.fiche || f;
+    const lignes = [fiche.ou, ...(Array.isArray(fiche.histo) ? fiche.histo : [])].filter(Boolean).flatMap((x) => String(x).split(/\n/));
+    for (const l of lignes) {
+      if (!/R[ÉE]GL[ÉE]/i.test(l)) continue;
+      const montants = [...new Set((l.match(/\d{1,3}(?:[   ]\d{3})+(?:,\d{1,2})?|\d{3,}(?:,\d{1,2})?/g) || []).map((m) => norm(m).replace(/\s+/g, ' ')))].filter((m) => !/^20\d\d$/.test(m));
+      if (!montants.length) continue;
+      const j = /(\d{2})\/(\d{2})/.exec(l);
+      const date = j ? `${annee}-${j[2]}-${j[1]}` : null;
+      if (!date) continue;
+      const r = normaliserEntree({ sujet: String(l).replace(/^\d{2}\/\d{2}\s*(\d{2}\/\d{2})?\s*/, '').slice(0, 200), mots: montants, date, preuve: `fiche Notion « ${f.titre || 'sans titre'} »`, decision: 'réglé' });
+      if (r.entree) sorties.push(r.entree);
+    }
+  }
+  const vus = new Set();
+  return sorties.filter((e) => { const k = e.mots.join('|'); if (vus.has(k)) return false; vus.add(k); return true; });
+}

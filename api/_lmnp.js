@@ -8,7 +8,7 @@ import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
-import { filtrerConstats, peutPoserQuestion, REGLES_INITIALES } from './_reglees.js';
+import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -524,7 +524,10 @@ export async function questionsLMNP() {
     const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((x) => x.plain_text).join('');
     const toutes = (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
     // 03/12 (règle R4) : une question dont la réponse existe déjà dans le registre des points réglés n'est jamais posée
-    const registre = [...REGLES_INITIALES, ...(reglesCache || [])];
+    // + lignes « RÉGLÉ » des fiches Notion (lecture seule ; si Notion ne répond pas, le registre fixe suffit)
+    let deFiches = [];
+    try { const { dossiersOuverts } = await import('./_dossiers.js'); deFiches = entreesDepuisFiches([...(await dossiersOuverts()), ...(await dossiersOuverts({ archives: true }))], { annee: Number(aujourdhuiParis().slice(0, 4)) }); } catch { /* registre fixe */ }
+    const registre = [...REGLES_INITIALES, ...deFiches, ...(reglesCache || [])];
     return toutes.filter((q) => peutPoserQuestion({ texte: `${q.texte} ${q.detail}` }, registre).poser);
   } catch { return []; }
 }
