@@ -90,3 +90,15 @@ test('provisionsDepuisFEC : lit les 408 au crédit, ignore soldes nuls et autres
   assert.equal(p.length, 1); assert.equal(p[0].montant, 1032); assert.equal(p[0].compte, '408100');
   assert.deepEqual(provisionsDepuisFEC(null), []);
 });
+
+import { genererFEC } from '../api/_fec.js';
+test('genererFEC : relu par parseFEC, équilibré, 18 colonnes, refuse déséquilibre et hors exercice', () => {
+  const ok = { journal: 'VT', num: 1, date: '2027-03-05', piece: 'F1', lib: 'Loyer', lignes: [{ compte: '512000', compteLib: 'Banque', debit: 123456, credit: 0 }, { compte: '706000', compteLib: 'Loyers', debit: 0, credit: 123456 }] };
+  const g = genererFEC([ok, { ...ok, num: 2, lignes: [{ compte: '512000', debit: 1, credit: 0 }] }, { ...ok, num: 3, date: '2026-12-31' }], { an: 2027 });
+  assert.equal(g.erreurs.length, 2);
+  assert.ok(g.texte.split('\n')[0].split('\t').length === 18);
+  const r = parseFEC(g.texte);
+  assert.deepEqual(controleFEC(r), []);
+  assert.equal(r.produits, 123456); assert.equal(r.lignes, 2);
+  assert.ok(g.texte.includes('1234,56'));
+});

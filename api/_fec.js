@@ -83,3 +83,23 @@ export function provisionsDepuisFEC(r, { an } = {}) {
     .filter((x) => x.solde > 0)
     .map((x) => ({ fournisseur: String(x.lib).replace(/^(FNP|Factures? non parvenues?)\s*/i, '').trim() || x.lib, montant: x.solde / 100, compte: x.num, source: `FEC ${an || ''} : compte ${x.num} ${x.lib}`.trim() }));
 }
+
+// Export FEC conforme (A.47 A-1 LPF) : 18 colonnes dans l'ordre, tabulation, dates AAAAMMJJ, virgule décimale, une écriture = débit total = crédit total.
+// ecritures : [{ journal, journalLib, num, date:'AAAA-MM-JJ', piece, pieceDate, lib, lignes:[{compte, compteLib, debit, credit}] }] (montants en centimes entiers)
+export function genererFEC(ecritures, { an } = {}) {
+  const erreurs = [];
+  const d8 = (s) => String(s || '').replace(/-/g, '');
+  const eur = (c) => { const n = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(n / 100) + ',' + String(n % 100).padStart(2, '0'); };
+  const L = [COLONNES_FEC.join('\t')];
+  for (const e of ecritures || []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) { erreurs.push(`écriture ${e.num} : date illisible`); continue; }
+    if (an && Number(e.date.slice(0, 4)) !== Number(an)) { erreurs.push(`écriture ${e.num} : date hors exercice ${an}`); continue; }
+    const d = e.lignes.reduce((s, l) => s + (l.debit || 0), 0), c = e.lignes.reduce((s, l) => s + (l.credit || 0), 0);
+    if (!Number.isInteger(d) || !Number.isInteger(c) || d !== c) { erreurs.push(`écriture ${e.num} : déséquilibrée (${d} / ${c} c)`); continue; }
+    for (const l of e.lignes) {
+      if (!/^\d{3,}$/.test(String(l.compte))) { erreurs.push(`écriture ${e.num} : compte illisible`); continue; }
+      L.push([e.journal, e.journalLib || e.journal, e.num, d8(e.date), l.compte, l.compteLib || '', '', '', e.piece || '', d8(e.pieceDate || e.date), e.lib || '', eur(l.debit || 0), eur(l.credit || 0), '', '', d8(e.date), '', ''].map((x) => String(x).replace(/[\t\r\n]/g, ' ')).join('\t'));
+    }
+  }
+  return { texte: L.join('\n') + '\n', erreurs };
+}
