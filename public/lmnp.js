@@ -49,7 +49,7 @@
     const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
-      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
+      <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
       <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
       <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
       <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
@@ -61,7 +61,7 @@
   function brancher() {
     app.querySelectorAll('[data-perso]').forEach((b) => { b.onclick = () => decider(b.dataset.perso, 'perso', b); });
     app.querySelectorAll('[data-classer]').forEach((b) => { b.onclick = () => classer(b.dataset.classer, b); });
-    app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; chiffres = null; impot = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(); // 26/11 : changer d'année recharge aussi les chiffres et l'impôt (avant : ceux de l'autre année restaient affichés)
+    app.querySelectorAll('[data-an]').forEach((b) => { b.onclick = () => { an = +b.dataset.an; donnees = null; chiffres = null; impot = null; app.innerHTML = entete() + '<p class="charge">Lecture de OneDrive…</p>'; brancher(); charger(true); // 03/12 : toujours en direct. 26/11 : changer d'année recharge aussi les chiffres et l'impôt (avant : ceux de l'autre année restaient affichés)
       if (avecChiffres(onglet)) chargerChiffres(); if (onglet === 'impot') chargerImpot(); }; });
     const avecChiffres = (o) => o === 'chiffres' || o === 'tout' || o === 'declaration';
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; rendu(); if (avecChiffres(onglet) && (!chiffres || chiffres.an !== an)) chargerChiffres(); if (onglet === 'impot' && (!impot || impot.an !== an)) chargerImpot(); if (onglet === 'collecte') chargerCollecte(); }; });

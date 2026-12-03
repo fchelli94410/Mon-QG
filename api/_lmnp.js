@@ -528,7 +528,10 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   if (!frais && cache && cache.cle === cle && Date.now() - cache.t < 5 * 60000) return { ...cache.data, depuisCache: true };
 
   // Réglages de Franck (onglet Collecte) et ses réponses (« On en est où ? »), lus en même temps
-  const [reglages, decisionsLues] = await Promise.all([contenuJson(at, reglagesChemin(an)).catch(() => null), contenuJson(at, decisionsChemin(an)).catch(() => null)]);
+  // 03/12 audit : une lecture qui échoue ne doit pas passer sous silence (sinon les décisions de Franck disparaissent de l'écran sans alerte)
+  const erreursLecture = [];
+  const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
+  const [reglages, decisionsLues] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions')]);
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
   const chemins = new Set();
@@ -585,7 +588,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   }
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur } };
+  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, erreursLecture };
   cache = { cle, t: Date.now(), data };
   return data;
 }
@@ -599,7 +602,7 @@ export function resumeEtatLMNP(d) {
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null };
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [] };
 }
 
 // =====================================================================
