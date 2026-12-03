@@ -78,3 +78,15 @@ test('propriété : FEC aléatoire équilibré, toute année, toujours ok et som
     assert.equal(r.produits, prod); assert.equal(r.chargesHorsAmort, ch); assert.equal(r.amort, am);
   }
 });
+
+import { provisionsDepuisFEC } from '../api/_fec.js';
+test('provisionsDepuisFEC : lit les 408 au crédit, ignore soldes nuls et autres comptes, aucun montant en dur', () => {
+  const r = parseFEC(fec([
+    ligne('AC', 1, '606300', 'x', '1032,00', '0'), ligne('AC', 1, '408100', 'FNP CAPEX BILAN 2025', '0', '1032,00'),
+    ligne('AC', 2, '606300', 'x', '50,00', '0'), ligne('AC', 2, '408200', 'FNP Autre', '0', '50,00'),
+    ligne('OD', 3, '408200', 'FNP Autre', '50,00', '0'), ligne('OD', 3, '512000', 'B', '0', '50,00')
+  ]));
+  const p = provisionsDepuisFEC(r, { an: 2025 });
+  assert.equal(p.length, 1); assert.equal(p[0].montant, 1032); assert.equal(p[0].compte, '408100');
+  assert.deepEqual(provisionsDepuisFEC(null), []);
+});

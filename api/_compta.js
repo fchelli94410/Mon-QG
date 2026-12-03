@@ -178,3 +178,16 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
       : `Aucune ligne : dis « pas trouvé dans ${noms} », jamais « pas déduit ». Essaie d'autres mots (ex. un seul mot, le nom du fournisseur).`
   };
 }
+
+// FEC d'une année lu dans OneDrive (n'importe quelle année, n'importe quel nom contenant « FEC »). null si absent ou illisible : jamais une valeur inventée.
+export async function fecAnnee(at, an, { entite } = {}) {
+  try {
+    const { parseFEC } = await import('./_fec.js');
+    const docs = documentsCompta(await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]), { annee: an, entite }).filter((d) => /\bfec\b/.test(sansAccent(d.nom)));
+    for (const d of docs) {
+      const r = parseFEC(await texteDe(at, d));
+      if (r.equilibre) return { nom: d.nom, ...r };
+    }
+  } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); }
+  return null;
+}

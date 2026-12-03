@@ -10,6 +10,8 @@ import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
+import { fecAnnee } from './_compta.js';
+import { provisionsDepuisFEC, comparerAvecOutil } from './_fec.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -1012,7 +1014,13 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...provisionsRededuites([...(PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
+  // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
+  const fecPrec = await fecAnnee(at, an - 1).catch((e) => { if (e.reconnect) throw e; return null; });
+  const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
+  // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
+  const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
+  const ecartsFEC = fecAn ? comparerAvecOutil(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }).map((c) => ({ ...c, document: fecAn.nom })) : [];
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...ecartsFEC, ...provisionsRededuites([...(provFEC || PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);

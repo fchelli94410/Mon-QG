@@ -72,3 +72,14 @@ export function comparerAvecOutil(r, { amort, recettes, charges } = {}) {
   cmp('amortissements', r.amort, amort); cmp('recettes', r.produits, recettes); cmp('charges hors amortissements', r.chargesHorsAmort, charges);
   return ecarts;
 }
+
+// Provisions (comptes 408 : factures non parvenues) lues dans le FEC : solde créditeur par compte, en euros, pour provisionsRededuites.
+// Aucun montant codé en dur : tout vient des lignes du FEC de l'année N-1.
+export function provisionsDepuisFEC(r, { an } = {}) {
+  if (!r || !r.comptes) return [];
+  return Object.entries(r.comptes)
+    .filter(([num]) => num.startsWith('408'))
+    .map(([num, v]) => ({ num, lib: v.lib, solde: v.credit - v.debit }))
+    .filter((x) => x.solde > 0)
+    .map((x) => ({ fournisseur: String(x.lib).replace(/^(FNP|Factures? non parvenues?)\s*/i, '').trim() || x.lib, montant: x.solde / 100, compte: x.num, source: `FEC ${an || ''} : compte ${x.num} ${x.lib}`.trim() }));
+}
