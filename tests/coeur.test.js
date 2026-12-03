@@ -1005,7 +1005,7 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.base.etatEcrire('dossier:P1', { genre: 'projet' });
   const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1 });
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 });
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
   assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
@@ -1086,4 +1086,20 @@ test('Site : avis « nouveau message dans votre espace » → tâche Lire ; atte
   assert.deepEqual(t, ['Vérifier sur impots.gouv : Remboursement trop-perçu 2025']);
   assert.deepEqual(await verifierSites(c, JOUR), []);
   assert.ok(c.base.tables.qg_relances.find((x) => x.id === b.id).prochaine > JOUR);
+});
+
+test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / Me déplacer / Autre / Fini', async () => {
+  const revue = await import('../api/_coeur/revue.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+  await c.creerTache({ titre: 'Relire le compromis', date: JOUR, dossier_id: 'P1' });
+  const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'P2', titre: 'Hôpital Elsan' }, { id: 'P3', titre: '· Petit truc' }, { id: 'P4', titre: 'Vieux', etat: 'Terminé' }] };
+  const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
+  assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
+  const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
+  assert.deepEqual(q.choix, ['Envoyer un mail', 'Appeler', 'Me déplacer', 'Autre action', 'Dossier fini']);
+  await c.repondre(q.id, 'Appeler');
+  const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
+  assert.ok(t && t.dossier_id === 'P2');
+  await revue.revueDimanche(c, { lecteurs, forcer: true });
+  assert.equal(c.base.tables.qg_questions.filter((x) => x.cle.startsWith('etape:')).length, 1, 'Elsan avance maintenant : pas de nouvelle question');
 });
