@@ -89,6 +89,29 @@ export function similarite(a, b) {
   return inclus ? Math.max(j, 0.85) : j;
 }
 
+// 03/12 : noms propres d'une phrase (Binance, AG2R, GPE, n° de dossier…) : un nom propre en commun suffit à soupçonner
+// un doublon même quand le reste est formulé tout autrement (« Retire tes actifs de Binance » / « Vider le compte Binance »).
+// Le premier mot n'en est un que s'il est suivi de « : » ou écrit en capitales (sinon c'est un verbe : « Réponds… »).
+export function nomsPropres(s) {
+  const out = new Set();
+  const brut = String(s || '').replace(/[’'`]/g, ' ').split(/\s+/).filter(Boolean);
+  brut.forEach((w, i) => {
+    const deuxPoints = /:$/.test(w) || brut[i + 1] === ':';
+    const m = w.replace(/[^\p{L}\p{N}]/gu, '');
+    if (m.length < 3) return;
+    const capitales = /^[\p{Lu}\d]+$/u.test(m) && /\p{Lu}/u.test(m);
+    const nombre = /^\d{3,}$/.test(m) && !/^(19|20)\d\d$/.test(m);
+    const majuscule = /^\p{Lu}/u.test(m);
+    if (nombre || capitales || (majuscule && (i > 0 || deuxPoints))) out.add(sansAccents(m).toLowerCase());
+  });
+  return out;
+}
+const VIDES_PROPRES = new Set(['franck', 'mon', 'qg', 'claude', 'eur', 'ttc', 'mail']);
+export function nomPropreCommun(a, b) {
+  const B = nomsPropres(b);
+  return [...nomsPropres(a)].some((m) => B.has(m) && !VIDES_PROPRES.has(m));
+}
+
 // Verdict pour une nouvelle chose face aux choses ouvertes du même genre.
 // Renvoie { verdict: 'meme' | 'doute' | 'nouveau', element, score }.
 export function comparer(texte, existants, lireTexte = (x) => x.titre) {
@@ -100,6 +123,9 @@ export function comparer(texte, existants, lireTexte = (x) => x.titre) {
   }
   if (meilleur && score >= SEUIL_MEME) return { verdict: 'meme', element: meilleur, score };
   if (meilleur && score >= SEUIL_DOUTE) return { verdict: 'doute', element: meilleur, score };
+  // 03/12 : même nom propre (Binance, AG2R…) : doute, que l'IA tranche (juge.js) avant de déranger Franck
+  const parNom = (existants || []).find((e) => nomPropreCommun(texte, lireTexte(e)));
+  if (parNom) return { verdict: 'doute', element: parNom, score: similarite(texte, lireTexte(parNom)), parNom: true };
   return { verdict: 'nouveau', element: null, score };
 }
 
