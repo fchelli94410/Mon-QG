@@ -84,3 +84,26 @@ test('Claude : les tâches ouvertes sont regroupées par dossier', async () => {
   const g = await QG.tachesParDossier();
   assert.deepEqual(Object.keys(g), ['P1']);
 });
+
+test('Mail → tâche : naît dans le cœur, un seul exemplaire par mail ; les mails automatiques font une seule tâche', async () => {
+  const b = neuve();
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }); // Notion injoignable : la copie échoue, la tâche reste
+  try {
+    const { tacheDuMail } = await import('../api/_mailtache.js');
+    const m = { id: 'AAMkMAIL0000000000001', subject: 'Devis toiture', from: { emailAddress: { name: 'Fabien Roux', address: 'fabien@roux.fr' } }, webLink: 'https://outlook/1' };
+    const r1 = await tacheDuMail(m, 'Répondre au devis');
+    const r2 = await tacheDuMail(m, 'Répondre au devis');
+    assert.equal(r2.deja, true);
+    assert.equal(b.tables.qg_taches.length, 1);
+    assert.equal(b.tables.qg_taches[0].source_id, 'outlook:AAMkMAIL0000000000001');
+    assert.equal(r1.id, b.tables.qg_taches[0].id);
+    const amz = (n) => ({ id: 'AAMkAMZ00000000000000' + n, subject: 'Votre retour ' + n, from: { emailAddress: { name: 'Amazon', address: 'retour@amazon.fr' } } });
+    await tacheDuMail(amz(1), null);
+    await tacheDuMail(amz(2), null);
+    const g = b.tables.qg_taches.filter((t) => t.groupe);
+    assert.equal(g.length, 1);
+    assert.equal(g[0].nb_groupe, 2);
+    assert.match(g[0].titre, /2 retours/);
+  } finally { globalThis.fetch = f0; }
+});
