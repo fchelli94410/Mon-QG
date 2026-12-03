@@ -119,11 +119,18 @@ async function trouverFichiers(at, requetes) {
 
 // Cache du texte extrait (même instance de fonction) : clé = chemin + date de modification
 const CACHE = new Map();
-async function texteDe(at, f) {
+// Adresse de téléchargement : par le chemin si on le connaît, sinon (fichier venu de l'index sans dossier) par son lien OneDrive.
+// Cause du 404 du 03/12/2026 : un fichier de l'index sans dossier était demandé « à la racine » sous son seul nom.
+export function urlContenu(f) {
+  if (f.dossier) return G + '/me/drive/root:/' + (f.dossier + '/' + f.nom).split('/').map(encodeURIComponent).join('/') + ':/content';
+  if (f.lien) return G + '/shares/u!' + Buffer.from(String(f.lien)).toString('base64url') + '/driveItem/content';
+  return G + '/me/drive/root:/' + encodeURIComponent(f.nom) + ':/content';
+}
+export async function texteDe(at, f) {
   const chemin = (f.dossier ? f.dossier + '/' : '') + f.nom;
   const cle = chemin + '|' + (f.modifie || '');
   if (CACHE.has(cle)) return CACHE.get(cle);
-  const r = await fetch(G + '/me/drive/root:/' + chemin.split('/').map(encodeURIComponent).join('/') + ':/content', { headers: { Authorization: 'Bearer ' + at } });
+  const r = await fetch(urlContenu(f), { headers: { Authorization: 'Bearer ' + at } });
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
   if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
   const buf = Buffer.from(await r.arrayBuffer());
