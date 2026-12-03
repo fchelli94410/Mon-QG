@@ -275,8 +275,8 @@ function actionsDe(li) {
   const choix = genre === 'tache'
     ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Abandonner (je ne m’en occupe plus)', 'danger']]
     : genre === 'relance'
-      ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
-      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
+      ? [['brouillon_relance', 'Préparer la relance (brouillon)', 'principal'], ['relance_faite', 'J’ai relancé'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
+      : [['continuer', 'Continuer (comment j’avance)', 'principal'], ['relance_reponse', 'Finir (c’est réglé)'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
   // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
   if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
   feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
@@ -287,6 +287,35 @@ function actionsDe(li) {
     if (!b) return;
     const a = b.dataset.a;
     if (a === 'ouvrir_mail') { ouvrirMail(li.dataset.mail); return; }
+    if (a === 'continuer') {
+      // 03/12 (Franck) : à l'échéance, on continue (comment ?) ou on finit
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Comment tu avances ? Une tâche est créée pour demain ; l'échéance revient dans 7 jours si rien ne bouge.</p>
+        <button class="act" data-c="mail">Envoyer un mail</button><button class="act" data-c="appel">Appeler</button><button class="act" data-c="deplacer">Me déplacer</button>
+        <button class="act" data-c="attendre">J’attends une réponse</button><button class="act" data-c="action">Autre action…</button>`);
+      $('#feuille').onclick = async (ev) => {
+        const b2 = ev.target.closest('[data-c]');
+        if (!b2) return;
+        const comment = b2.dataset.c;
+        if (comment === 'action') {
+          feuille(`<p class="ft">${esc(titre)}</p><form id="fc">${champDicte('texte', 'Ex. : déposer le dossier à la mairie')}<button class="valider">Créer la tâche</button></form>`);
+          brancherDicte('texte');
+          $('#fc').onsubmit = async (e2) => { e2.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'continuer', id, comment, texte }); charger(); };
+          return;
+        }
+        fermerFeuille();
+        await action({ action: 'continuer', id, comment });
+        charger();
+      };
+      return;
+    }
+    if (a === 'brouillon_relance') {
+      // 03/12 : l'IA écrit la relance, rangée en brouillon dans Outlook ; on l'ouvre pour la relire et l'envoyer
+      fermerFeuille();
+      toast('J’écris la relance…');
+      const r = await action({ action: 'brouillon_relance', id });
+      if (r && r.ok && r.lien) feuille(`<p class="ft">Relance prête dans tes brouillons Outlook</p><button class="act principal" id="ouvrir-b">Ouvrir le brouillon</button>`), $('#ouvrir-b').onclick = () => { fermerFeuille(); ouvrirMail(r.lien); };
+      return;
+    }
     if (a === 'meme') {
       // les autres tâches ouvertes de la liste affichée : un appui sur celle qui dit la même chose
       const autres = [...document.querySelectorAll('.ligne[data-genre="tache"]')].filter((x) => x.dataset.id !== id);

@@ -84,6 +84,26 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
     }
   }
 
+  // 03/12 (Franck) — dossiers que rien ne fait avancer (aucune tâche ni attente ouverte rattachée) : continuer (comment ?) ou finir.
+  // 5 au plus par semaine ; jamais reposé la même semaine.
+  if (lecteurs.projets) {
+    const ouvertes = [...taches, ...(await c.base.lire('qg_relances', { statut: 'ouverte' }))];
+    const avancent = new Set(ouvertes.map((x) => x.dossier_id).filter(Boolean));
+    const finis = await c.base.etats('dossier-fini:');
+    const immobiles = (await lecteurs.projets()).filter((p) => !avancent.has(p.id) && !finis[p.id] && !/^\s*·/.test(p.titre || '') && !/termin|clos|archiv|abandon/i.test(p.etat || '')).slice(0, 5);
+    bilan.immobiles = 0;
+    for (const p of immobiles) {
+      const { nouvelle } = await c.poserQuestion({
+        cle: `etape:${p.id}:${semaine}`,
+        texte: `Dossier « ${court(p.titre, 40)} » : rien ne le fait avancer. Prochaine étape ?`,
+        choix: ['Envoyer un mail', 'Appeler', 'Me déplacer', 'Autre action', 'Dossier fini'],
+        action: { type: 'etape_dossier', dossier: p.id, titre: court(p.titre, 60) },
+        contexte: { titre: court(`Dossier ${p.titre}`), sous: 'Aucune tâche ni attente en cours. On continue (comment ?) ou il est fini ?' }
+      });
+      if (nouvelle) bilan.immobiles++;
+    }
+  }
+
   await c.base.etatEcrire('revue:' + semaine, { faite: new Date().toISOString(), ...bilan });
   return bilan;
 }

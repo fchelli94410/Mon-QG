@@ -1005,7 +1005,7 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.base.etatEcrire('dossier:P1', { genre: 'projet' });
   const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1 });
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 });
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
   assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
@@ -1086,4 +1086,71 @@ test('Site : avis « nouveau message dans votre espace » → tâche Lire ; atte
   assert.deepEqual(t, ['Vérifier sur impots.gouv : Remboursement trop-perçu 2025']);
   assert.deepEqual(await verifierSites(c, JOUR), []);
   assert.ok(c.base.tables.qg_relances.find((x) => x.id === b.id).prochaine > JOUR);
+});
+
+test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / Me déplacer / Autre / Fini', async () => {
+  const revue = await import('../api/_coeur/revue.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+  await c.creerTache({ titre: 'Relire le compromis', date: JOUR, dossier_id: 'P1' });
+  const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'P2', titre: 'Hôpital Elsan' }, { id: 'P3', titre: '· Petit truc' }, { id: 'P4', titre: 'Vieux', etat: 'Terminé' }] };
+  const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
+  assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
+  const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
+  assert.deepEqual(q.choix, ['Envoyer un mail', 'Appeler', 'Me déplacer', 'Autre action', 'Dossier fini']);
+  await c.repondre(q.id, 'Appeler');
+  const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
+  assert.ok(t && t.dossier_id === 'P2');
+  await revue.revueDimanche(c, { lecteurs, forcer: true });
+  assert.equal(c.base.tables.qg_questions.filter((x) => x.cle.startsWith('etape:')).length, 1, 'Elsan avance maintenant : pas de nouvelle question');
+});
+
+// ---------- 03/12 : « Préparer la relance (brouillon) » ----------
+test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon nouveau mail ; texte de secours si l’IA ne répond pas', async () => {
+  const { preparerRelance, texteParDefaut } = await import('../api/_coeur/relanceBrouillon.js');
+  const appels = [];
+  const f = async (u, o = {}) => {
+    appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
+    const ok = (j) => ({ ok: true, json: async () => j });
+    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: 'fchelli@altedis.com' } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
+    if (/createReplyAll$/.test(u)) return ok({ id: 'B1', body: { content: '<html><body><p>historique</p></body></html>' } });
+    if (o.method === 'PATCH') return ok({ id: 'B1', webLink: 'https://outlook/?ItemID=B1' });
+    if (o.method === 'POST') return ok({ id: 'B2', webLink: 'https://outlook/?ItemID=B2' });
+    return { ok: false, status: 404 };
+  };
+  const ia = async () => ({ texte: 'Bonjour,\n\nOù en est le devis ?\n\nSincères Salutations.\nFranck' });
+  let b = await preparerRelance('AT', { objet: 'Devis GPE', contact: 'GPE', conversation_id: 'C1', destinataires: ['gpe@ex.fr'] }, { ia, f });
+  assert.ok(b.ok && b.lien.includes('B1'));
+  const patch = appels.find((x) => x.m === 'PATCH').b;
+  assert.deepEqual(patch.toRecipients.map((x) => x.emailAddress.address), ['gpe@ex.fr'], 'jamais à soi-même');
+  assert.match(patch.body.content, /Century Gothic[\s\S]*Où en est le devis[\s\S]*historique/);
+  appels.length = 0;
+  b = await preparerRelance('AT', { objet: 'Devis toiture', contact: 'Martin <martin@toit.fr>' }, { ia: async () => null, f });
+  const post = appels.find((x) => x.m === 'POST').b;
+  assert.equal(post.subject, 'Relance : Devis toiture');
+  assert.equal(post.toRecipients[0].emailAddress.address, 'martin@toit.fr');
+  assert.match(post.body.content, /Bonjour Martin,[\s\S]*Devis toiture[\s\S]*Sincères Salutations/);
+  assert.equal((await preparerRelance('AT', { objet: 'X', contact: 'Inconnu' }, { ia, f })).ok, false, 'sans adresse : rien n’est créé');
+  assert.match(texteParDefaut({ objet: 'Y', contact: 'SIP Arles', nb_relances: 1 }), /^Bonjour,\n\nJe reviens à nouveau/);
+});
+
+// ---------- 03/12 : échéance → Continuer (comment) ou Finir ----------
+test('Échéance : Continuer → tâche demain dans le même dossier + échéance à J+7 ; « J’attends une réponse » → attente', async () => {
+  const { agir } = await import('../api/_coeur/api.js');
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  const auj = jourParis();
+  const c = coeur({ base: baseMemoire() });
+  const e = (await c.creerRelance({ objet: 'Facture hôpital contestée', contact: 'Elsan', genre: 'echeance', prochaine: auj, dossier_id: 'D1' })).relance;
+  let r = await agir({ action: 'continuer', id: e.id, comment: 'appel' }, c);
+  assert.ok(r.ok, r.message);
+  const t = c.base.tables.qg_taches[0];
+  assert.equal(t.titre, 'Appeler à Elsan : Facture hôpital contestée');
+  assert.equal(t.date, ajouterJours(auj, 1));
+  assert.equal(t.dossier_id, 'D1');
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).prochaine, ajouterJours(auj, 7));
+  r = await agir({ action: 'continuer', id: e.id, comment: 'action', texte: 'Déposer le dossier à la mairie' }, c);
+  assert.ok(c.base.tables.qg_taches.some((x) => x.titre === 'Déposer le dossier à la mairie (Facture hôpital contestée)'));
+  r = await agir({ action: 'continuer', id: e.id, comment: 'attendre' }, c);
+  assert.ok(r.ok, r.message);
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).statut, 'fermee');
+  assert.ok(c.base.tables.qg_relances.some((x) => x.genre === 'attente' && x.statut === 'ouverte' && x.dossier_id === 'D1'));
 });

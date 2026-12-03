@@ -748,6 +748,15 @@ async function suivreEnvois(at, etat, inbox, debut) {
 // ---------- Le passage ----------
 export async function trierMails({ force = false, direct = false, nuit = false } = {}) {
   const debut = Date.now();
+  // 03/12 (Franck : « corrige le tri ») : le tri dépassait souvent ses 60 s et s'arrêtait. Chaque étape secondaire a
+  // maintenant un budget : si le temps manque, elle est reportée au passage suivant (30 min) au lieu de tout faire couper.
+  // marge = temps qu'il doit encore rester (sur 60 s) pour lancer l'étape. Le chrono de chaque étape est écrit dans les logs.
+  const chrono = {}; const reportees = [];
+  const etape = async (nom, marge, fn) => {
+    if (Date.now() - debut > 58000 - marge) { reportees.push(nom); return undefined; }
+    const a = Date.now();
+    try { return await fn(); } finally { chrono[nom] = Date.now() - a; }
+  };
   const L = await ligneEtat();
   // après un échec, on peut réessayer au bout de 2 min (ex. Outlook vient d'être relié)
   // en direct (nouveau mail signalé par Outlook) : pas plus d'un passage toutes les 15 secondes
@@ -864,7 +873,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let regroupe = null;
   if (ranger) {
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
-    if (coeurActif()) await entretienListe();
+    // 03/12 : l'entretien de la liste (doublons, dossiers) a son propre passage de nuit (/api/tri?entretien=1) : ensemble, ça dépassait 60 s
     if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
       regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });
       if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;
@@ -905,7 +914,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       catch (e) { console.warn('rdv du mail', e.message); }
     };
     for (const m of nouveaux) await poser(m, rdvDuSite(m));
-    const c = await classer(nouveaux);
+    const c = await etape('IA (nouveaux mails)', -1e6, () => classer(nouveaux));
     if (c) {
       gemini = c.model;
       const deja = await mailsAValider();
@@ -961,7 +970,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
   let lmnp = { ranges: [], aClasser: [], autres: [], echecs: [] };
-  try {
+  await etape('pièces jointes', 28000, async () => { try {
     const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
     if (jf && jf.at) {
       if (jf.rt) L.etat.rt = jf.rt;
@@ -980,23 +989,23 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         } })).catch((e) => console.warn('journal à classer', e.message));
       } catch (e) { console.warn('adresse de rangement', e.message); lmnp.echecs.push('adresse de rangement : ' + e.message); }
     }
-  } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); }
+  } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); } });
 
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
-  try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); }
+  await etape('attentes', 20000, async () => { try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); } });
   // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
   const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   // 23/11 : documents attendus arrivés autrement (scan, copie à la main) : cochés depuis la liste des fichiers OneDrive de la mémoire
-  await (async () => {
+  await etape('documents attendus', 24000, async () => {
     const { chercher } = await import('./_souvenirs.js');
     let reste = 20;
     const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, quand: x.quand })); };
     await verifierDocumentsDossiers(chercherFichiers);
-  })().catch((e) => console.warn('documents attendus', e.message));
-  if (!nuit && hParis >= 5 && hParis < 11) await questionsDuJour().catch((e) => console.warn('coach sujets', e.message));
+  }).catch((e) => console.warn('documents attendus', e.message));
+  if (!nuit && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
   // 27/11 refonte (Q6) : revue du dimanche soir (expéditeurs douteux, « Un jour » de plus de 30 jours, objectifs de fin)
-  if (!nuit && coeurActif()) {
+  if (!nuit && coeurActif()) await etape('revue', 22000, async () => {
     try {
       const revue = await import('./_coeur/revue.js');
       if (revue.cEstDimancheSoir()) {
@@ -1005,24 +1014,24 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         await revue.revueDimanche(coeur({ qui: 'revue' }), { lecteurs: { projets: lireProjets, proposerObjectif: revue.proposerObjectif } });
       }
     } catch (e) { console.warn('revue du dimanche', e.message); }
-  }
+  });
   // 16/11 23 h 15 : rappels de l'iPhone sur les vrais rendez-vous (veille 20 h ou 3 h avant + alarme 1 h avant), à chaque passage de jour
-  if (!nuit) await import('./_rappels.js').then((r) => r.syncRappels()).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
+  if (!nuit) await etape('rappels', 20000, () => import('./_rappels.js').then((r) => r.syncRappels())).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 
-  const deplaces = await deplacer(j.at, moves);
+  const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
   await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
 
   // 16/11 23 h 55 (« OK » de Franck) : tout mail à drapeau de la boîte de réception (drapeau mis à la main dans Outlook, ou posé
   // avant la mise en ligne) a sa tâche ✉️ ; sinon il n'était ni dans le journal des mails ni dans les tâches. Pas de doublon (Id Outlook).
-  if (!nuit) {
+  if (!nuit) await etape('drapeaux', 14000, async () => {
     for (const m of inbox.filter((x) => x.flag && x.flag.flagStatus === 'flagged' && !(x.categories || []).includes('Tâche Mon QG')).slice(0, 10)) {
       await tacheDuMail(m, null).catch((e) => console.warn('tâche du mail à drapeau', e.message));
     }
-  }
+  });
   // 16/11 23 h : tâches venues d'un mail cochées toutes seules quand Franck a répondu (Envoyés) ou terminé le mail dans Outlook
   let tachesFaites = [];
-  if (!nuit) tachesFaites = await cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; });
+  if (!nuit) tachesFaites = (await etape('tâches répondues', 14000, () => cocherTachesRepondues(j.at).catch((e) => { console.warn('tâches mail', e.message); return []; }))) || [];
   if (tachesFaites.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: `${tachesFaites.length} tâche${tachesFaites.length > 1 ? 's' : ''} mail cochée${tachesFaites.length > 1 ? 's' : ''} : tu as déjà répondu` } }] },
     Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
@@ -1030,7 +1039,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   } })).catch((e) => console.warn('journal tâches mail', e.message));
   // Lignes « Mail » À valider : traitées si Franck a répondu ou supprimé le mail
   let traites = 0;
-  try {
+  await etape('mails à valider', 12000, async () => { try {
     const lignes = (await mailsAValider()).filter((l) => /tri auto/i.test(l.et)).slice(0, 10);
     for (const l of lignes) {
       const ref = await refMail(l.id);
@@ -1049,13 +1058,13 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       }
       if (fini) { await withRetry(() => notion('pages/' + l.id, 'PATCH', { properties: { Statut: { select: { name: 'Traité' } } } })); traites++; }
     }
-  } catch (e) { console.warn('tri suivi', e.message); }
+  } catch (e) { console.warn('tri suivi', e.message); } });
 
   // abonnement Outlook (mails en direct) gardé à jour à chaque tri normal ; Claude réveillé s'il y a des mails à préparer
   let abo = '';
-  abo = await garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message);
+  abo = (await etape('abonnement', 7000, () => garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message))) || '';
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
-  const claude = actions ? await reveillerClaude().catch((e) => 'raté ' + e.message) : '';
+  const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
   await ecrireEtat(L, L.etat);
   // la liste des mails rangés par l'IA va au Journal (bulle du coach) : Franck peut vérifier pendant le test
   if (rangesIA.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
@@ -1073,6 +1082,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   } })).catch((e) => console.warn('journal pièces jointes', e.message));
   // 23/11 : un document rangé que une fiche attendait -> noté sur la fiche, le Coach en reparle aujourd'hui
   if ((lmnp.chemins || []).length) await suivreDocumentsDossiers(lmnp.chemins).catch((e) => console.warn('fiches documents', e.message));
+  console.log('tri chrono :', JSON.stringify({ total: Date.now() - debut, ...chrono, reportees }));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',
     rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
@@ -1081,7 +1091,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', (lmnp.autres || []).length ? `Pièces jointes rangées : ${lmnp.autres.length}` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
-    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
+    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
 
@@ -1142,6 +1152,12 @@ export async function entretienListe({ max = 40 } = {}) {
     const { jourParis } = await import('./_coeur/dates.js');
     const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
     bilan.petits = devenus; if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
+    // 03/12 : dossiers déclarés finis à la revue du dimanche → fiche Notion archivée (rien n'est supprimé)
+    const finis = await k.base.etats('dossier-fini:').catch(() => ({}));
+    for (const d of tous.filter((x) => finis[x.id] && !finis[x.id].archive)) {
+      await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note: 'Dossier fini (revue du dimanche)', clos: true }) }))
+        .then(() => k.base.etatEcrire('dossier-fini:' + d.id, { ...finis[d.id], archive: jourParis() })).catch((e) => console.warn('dossier fini', e.message));
+    }
     const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
     const b = await k.rattacherDossiers({ max, dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
     bilan.dossiers = b; if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
