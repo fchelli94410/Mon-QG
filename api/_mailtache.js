@@ -4,6 +4,7 @@
 // - « Retirer » : la ligne sort de la liste Mails ; le mail reste rangé dans Outlook. Rien n'est jamais supprimé.
 import { notion, withRetry } from './_lib.js';
 import crypto from 'node:crypto';
+import { ajouterJours, ecartJours } from './_coeur/dates.js';
 
 // 16/11 23 h : clé courte d'un mail (12 caractères) pour relier « pièce jointe rangée » (Journal) et la ligne du journal des mails
 export const cleCourte = (id) => crypto.createHash('sha1').update(String(id || '')).digest('hex').slice(0, 12);
@@ -71,26 +72,47 @@ export function titreGroupe(n, de, sujets) {
 }
 // 03/12 phase 2 : la tâche du mail naît dans le cœur (clé unique = le mail : jamais deux tâches pour un mail, même si deux
 // tris tournent en même temps) ; la fiche Notion n'est qu'une copie, faite seulement quand le cœur a vraiment créé ou groupé.
-export async function tacheDuMail(m, action) {
+// 03/12 (décision de Franck) : date limite écrite dans le mail (limite = AAAA-MM-JJ lue par le tri, sinon null).
+// - à plus de 7 jours : une ÉCHÉANCE (date butoir = la limite) + la tâche datée 7 jours avant ;
+// - à 7 jours ou moins : la tâche datée la veille (jamais avant aujourd'hui) ;
+// - pas de date claire : la tâche du jour, comme avant.
+export function planDuMail(limite, auj = dayParis(new Date())) {
+  const l = /^\d{4}-\d{2}-\d{2}$/.test(String(limite || '')) ? String(limite) : null;
+  if (!l || l < auj || ecartJours(auj, l) > 400) return { date: auj, echeance: null };
+  if (ecartJours(auj, l) > 7) return { date: ajouterJours(l, -7), echeance: l };
+  const veille = ajouterJours(l, -1);
+  return { date: veille < auj ? auj : veille, echeance: null };
+}
+
+export async function tacheDuMail(m, action, limite = null) {
   const QG = await import('./_coeur/claude.js');
-  if (!QG.actif()) return copieNotionDuMail(m, action);
   const de = ((m.from || {}).emailAddress || {});
-  const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
   const auto = adresseAuto(de.address);
+  const plan = auto ? { date: dayParis(new Date()), echeance: null } : planDuMail(limite);
+  if (!QG.actif()) return copieNotionDuMail(m, action, plan.date);
+  const ligne = '« ' + String(m.subject || '').slice(0, 90) + ' »';
+  const titre = titreTacheMail(action, de.name || de.address, m.subject);
+  const limiteTxt = plan.echeance || (limite && plan.date !== dayParis(new Date()) ? limite : null);
   const r = await QG.k().creerTache({
-    titre: titreTacheMail(action, de.name || de.address, m.subject),
-    detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400),
-    date: dayParis(new Date()), source_id: 'outlook:' + m.id, mail_lien: m.webLink || null,
+    titre,
+    detail: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne + (limiteTxt ? ' · date limite le ' + limiteTxt.slice(8, 10) + '/' + limiteTxt.slice(5, 7) : '')).slice(0, 400),
+    date: plan.date, source_id: 'outlook:' + m.id, mail_lien: m.webLink || null,
     ...(auto ? { groupe: 'auto:' + String(de.address).toLowerCase(), titre_groupe: (n) => titreGroupe(n, de, [ligne]) } : {}),
     source: 'tri', forcer: true
   });
   if (r.raison === 'meme_source') return { deja: true, id: r.tache.id };
-  const copie = await copieNotionDuMail(m, action).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
+  let echeance = null;
+  if (plan.echeance) {
+    const e = await QG.k().creerRelance({ genre: 'echeance', objet: titre, contact: de.name || de.address || null, prochaine: plan.echeance,
+      source_id: 'echeance:outlook:' + m.id, mail_lien: m.webLink || null, source: 'tri', forcer: true }).catch((er) => { console.warn('échéance du mail', er.message); return null; });
+    echeance = e && e.relance ? e.relance.id : null;
+  }
+  const copie = await copieNotionDuMail(m, action, plan.date).catch((e) => { console.warn('copie Notion du mail', e.message); return null; });
   if (copie && copie.id && r.action === 'cree') await QG.lierNotion('qg_taches', r.tache.id, copie.id);
-  return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}) };
+  return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}), ...(echeance ? { echeance } : {}) };
 }
 
-async function copieNotionDuMail(m, action) {
+async function copieNotionDuMail(m, action, date = null) {
   const ds = liste();
   const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
   if ((deja.results || []).length) return { deja: true, id: deja.results[0].id };
@@ -116,7 +138,7 @@ async function copieNotionDuMail(m, action) {
   const props = {
     'Élément': { title: [{ text: { content: titreTacheMail(action, de.name || de.address, m.subject) } }] },
     Type: { select: { name: 'Tâche' } },
-    Date: { date: { start: dayParis(new Date()) } },
+    Date: { date: { start: date || dayParis(new Date()) } },
     'Id Outlook': { rich_text: [{ text: { content: String(m.id).slice(0, 1900) } }] },
     'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };

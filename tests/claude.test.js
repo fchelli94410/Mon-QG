@@ -107,3 +107,43 @@ test('Mail → tâche : naît dans le cœur, un seul exemplaire par mail ; les m
     assert.match(g[0].titre, /2 retours/);
   } finally { globalThis.fetch = f0; }
 });
+
+test('Date limite d’un mail (03/12) : > 7 jours = échéance + tâche 7 jours avant ; ≤ 7 jours = tâche la veille ; floue = aujourd’hui', async () => {
+  const { planDuMail } = await import('../api/_mailtache.js');
+  assert.deepEqual(planDuMail('2026-12-31', '2026-12-03'), { date: '2026-12-24', echeance: '2026-12-31' });
+  assert.deepEqual(planDuMail('2026-12-08', '2026-12-03'), { date: '2026-12-07', echeance: null });
+  assert.deepEqual(planDuMail('2026-12-03', '2026-12-03'), { date: '2026-12-03', echeance: null }); // la veille est passée
+  assert.deepEqual(planDuMail('2026-11-30', '2026-12-03'), { date: '2026-12-03', echeance: null }); // date passée : ignorée
+  assert.deepEqual(planDuMail(null, '2026-12-03'), { date: '2026-12-03', echeance: null });
+  assert.deepEqual(planDuMail('le 10', '2026-12-03'), { date: '2026-12-03', echeance: null });
+});
+
+test('Mail avec date limite lointaine : une échéance naît dans le cœur, la tâche est datée 7 jours avant', async () => {
+  const b = neuve();
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' });
+  try {
+    const { tacheDuMail } = await import('../api/_mailtache.js');
+    const limite = ajouterJours(jourParis(), 20);
+    const m = { id: 'AAMkLIMITE00000000001', subject: 'Retrait des actifs', from: { emailAddress: { name: 'Maître Durand', address: 'durand@notaires.fr' } } };
+    const r = await tacheDuMail(m, 'Retire tes actifs de Binance', limite);
+    assert.ok(r.echeance);
+    const e = b.tables.qg_relances[0];
+    assert.equal(e.genre, 'echeance');
+    assert.equal(e.prochaine, limite);
+    assert.equal(b.tables.qg_taches[0].date, ajouterJours(limite, -7));
+    assert.match(b.tables.qg_taches[0].detail, /date limite le/);
+    const r2 = await tacheDuMail(m, 'Retire tes actifs de Binance', limite);
+    assert.equal(r2.deja, true);
+    assert.equal(b.tables.qg_relances.length, 1);
+  } finally { globalThis.fetch = f0; }
+});
+
+test('Claude : une échéance se crée avec sa date butoir', async () => {
+  const b = neuve();
+  const n = await QG.creerRelance({ objet: 'Déclarer la taxe foncière', prochaine: '2026-12-20', genre: 'echeance' });
+  assert.equal(n.cree, true);
+  assert.equal(b.tables.qg_relances[0].genre, 'echeance');
+  assert.equal(b.tables.qg_relances[0].prochaine, '2026-12-20');
+});
