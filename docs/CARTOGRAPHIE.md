@@ -97,7 +97,7 @@ Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `me
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
 Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
 Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
-Écriture : ces outils écrivent encore d'abord dans Notion puis recopient dans le cœur (`_coeur/pont.js`) ; `maj_dossier` passe par le cœur pour l'objectif et la fin du dossier. À inverser en phase 2.
+Écriture (phase 2, 03/12) : les outils de tâches, d'attentes et de journée lisent et écrivent d'abord dans le cœur (`api/_coeur/claude.js`), puis copient dans Notion ; `maj_dossier` passe par le cœur pour l'objectif et la fin du dossier. La fiche d'un dossier reste dans Notion.
 Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
 
 ## 6. Robots et tâches planifiées (`.github/workflows/`, `robots/`, `pc/`)
