@@ -1,8 +1,8 @@
 // Garde l'appli disponible même avec un réseau faible.
 // Les données (/api) passent toujours par internet, jamais par le cache.
-const VERSION = 'qg-v224';
-// 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran reste sur /ancien-ecran.html
-const SHELL = ['/', '/index.html', '/jour.css?v=21', '/jour.js?v=23', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const VERSION = 'qg-v225';
+// 27/11 refonte : le nouvel écran (jour.js) est l'accueil ; l'ancien écran a été retiré le 03/12
+const SHELL = ['/', '/index.html', '/jour.css?v=22', '/jour.js?v=24', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

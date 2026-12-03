@@ -129,7 +129,7 @@ const VUES = {
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
       + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
       + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
-      + '<p class="ancien"><a href="/siri.html">Parler avec Siri</a> · <a href="/ancien-ecran.html">Ancien écran</a></p>';
+      + '<p class="ancien"><a href="/siri.html">Parler avec Siri</a></p>';
   },
   // Pages ouvertes depuis les compteurs
   rdv(d) {

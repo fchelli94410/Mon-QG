@@ -82,3 +82,4 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | Gros dossiers permanents (LMNP, impôts, FCI, Chelsy) dans les dossiers du QG | — | Outils à part « Mes comptes » (02/11) | 02/11 |
 | Claude écrit d'abord dans Notion, le cœur reçoit une copie (`pont.js`) | 27/11 | P1 (cœur d'abord) | 03/12 |
 | La voix route les vraies questions vers « demander à Claude » | — | Q6 (Claude coupé le 04/11) | 03/12 |
+| Ancien écran (Notion) gardé pendant la transition | 27/11 | Un seul écran : `public/jour.js` | 03/12 (retiré) |

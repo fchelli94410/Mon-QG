@@ -37,7 +37,6 @@ Règles d'or d'architecture (écrites dans le code) :
 | Adresse | Fichier | Rôle |
 |---|---|---|
 | `/` , `/jour` | `index.html`, `jour.js`, `jour.css` | Accueil de la refonte : compteurs (rendez-vous, à faire, dossiers), **une** question Oui/Non à la fois, onglets Aujourd'hui / Programme / Dossiers (une seule liste, objectif de fin, bouton « Reconnecter Outlook ») / Idées |
-| `/ancien-ecran.html`, `/v2.html` | `ancien-ecran.html` + `app.js` ; `v2.html` + `v2.js` | Anciens écrans (Notion), gardés pendant la transition ; à retirer en phase 2 |
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
 | `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
@@ -45,7 +44,7 @@ Règles d'or d'architecture (écrites dans le code) :
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
-| (toutes) | `voix.js`, `etire.js` | Voix directe (Gemini Live) |
+| — | `voix.js`, `etire.js` (+ `api/voix.js`) | Voix directe (Gemini Live) : n'est plus branchée à aucun écran depuis le retrait de l'ancien écran (03/12) ; la dictée du bouton micro reste |
 | (toutes) | `sw.js` | Cache de l'appli ; les données `/api` ne passent jamais par le cache |
 
 Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables n'affichent rien sans cette connexion.
