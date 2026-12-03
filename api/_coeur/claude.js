@@ -85,9 +85,12 @@ export async function creerTache({ titre, detail = null, date = null, heure = nu
   return { cree: r.action === 'cree', tache: r.tache };
 }
 
-export async function creerRelance({ objet, contact = null, envoye_le = null, prochaine = null, dossier_id = null }) {
-  const r = await k().creerRelance({ objet, contact, envoye_le: jour(envoye_le) || jourParis(), prochaine: jour(prochaine) || undefined, dossier_id, source: 'claude', forcer: true });
-  return { cree: r.action === 'cree', relance: r.relance };
+// genre 'echeance' (03/12) : date butoir = prochaine ; le cœur vérifie les doublons (forcer seulement si Franck a confirmé).
+export async function creerRelance({ objet, contact = null, envoye_le = null, prochaine = null, dossier_id = null, genre = 'attente', forcer = true }) {
+  const echeance = genre === 'echeance';
+  const r = await k().creerRelance({ objet, contact, envoye_le: jour(envoye_le) || jourParis(), prochaine: jour(prochaine) || undefined, dossier_id, source: 'claude',
+    ...(echeance ? { genre: 'echeance' } : {}), forcer: echeance ? forcer : true });
+  return { cree: r.action === 'cree', relance: r.relance || null, ...(r.action === 'question' ? { question: r.question } : {}) };
 }
 
 export async function lierNotion(table, id, notionId) {

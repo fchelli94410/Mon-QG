@@ -1106,11 +1106,12 @@ export const TOOLS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais.",
+    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (Franck doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ».",
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,
-        dossier: { type: 'string', description: 'Ce qu’on attend, court.' },
+        dossier: { type: 'string', description: 'Ce qu’on attend, court (pour une échéance : ce que Franck doit faire, verbe + objet).' },
+        date_limite: { type: 'string', description: 'AAAA-MM-JJ : date butoir. Seulement pour une échéance (Franck doit agir avant cette date), jamais pour une simple attente.' },
         contact: { type: 'string' },
         envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
         prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 5 jours ouvrés.' },
@@ -1123,6 +1124,14 @@ export const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      // 03/12 (décision de Franck) : une échéance naît seulement dans le cœur (la base Notion des relances ne connaît que les attentes)
+      if (isDay(a.date_limite)) {
+        if (!QG.actif()) return { cree: false, raison: 'Les échéances demandent le cœur de Mon QG, inactif en ce moment : crée plutôt une tâche datée de la veille (ajouter_tache).' };
+        const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
+        const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, prochaine: a.date_limite, dossier_id: p ? p.id : null, genre: 'echeance', forcer: !!a.forcer });
+        if (!n.cree) return { cree: false, deja: true, raison: n.question ? 'Une échéance proche existe : une question Oui/Non est posée à Franck dans Mon QG.' : 'Cette échéance est déjà suivie. Dis à Franck : « Déjà suivie. »', ...(n.relance ? { existante: QG.courteRelance(n.relance) } : {}) };
+        return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}) });
+      }
       // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
       const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
       if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à Franck : « Déjà suivie. »', existante: v.proche };

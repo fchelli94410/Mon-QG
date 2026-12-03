@@ -55,6 +55,7 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | E2 | Mail envoyé → l'outil décide s'il attend une réponse (sûr → attente, doute → question). | `_tri.js` |
 | E3 | Tâche d'un mail cochée seule quand Franck a répondu dans le fil ou terminé le drapeau (Notion **et** cœur). | `_mailtache.js` `cocherTachesRepondues` |
 | E4 | Rangement prudent : lu avant rangé, sauf expéditeurs « sans intérêt » ; une adresse que Franck a dit garder n'est **jamais** rangée en pub. | `_tri.js` |
+| E6 | Date limite écrite dans un mail (03/12) : à plus de 7 jours → **échéance** (date butoir) + tâche datée 7 jours avant ; à 7 jours ou moins → tâche datée la veille ; date floue → rien de plus (tâche du jour). Claude crée aussi une échéance (`ajouter_relance` avec `date_limite`). | `_tri.js` (champ `limite`), `_mailtache.js` `planDuMail`, `mcp.js` `ajouter_relance` |
 | E5 | Le rangement de nuit (`/api/tri?nuit=1`) n'est lancé que par le robot Vercel. | `api/home.js` |
 
 ### Agenda et principes
