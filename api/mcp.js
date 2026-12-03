@@ -16,7 +16,7 @@ import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
 import { verifierCompta } from './_compta.js';
-import { ajouterChargeLMNP, majReportLMNP } from './_lmnp.js';
+import { ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite } from './_coeur/pont.js';
@@ -792,6 +792,19 @@ export const TOOLS = [
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       try { return await majReportLMNP(at, a.an, a.nature, a.montant, a.remarque); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
+    name: 'etat_lmnp',
+    title: "Ce qui manque (écran LMNP de l'appli)",
+    description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer ». À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. Lecture seule.",
+    inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année (par défaut : année en cours). 2025 = exercice déjà déposé.' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      try { return resumeEtatLMNP(await etatLMNP(at, { an: a.an, frais: true })); }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },

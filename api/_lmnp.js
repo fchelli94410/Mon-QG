@@ -590,6 +590,18 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   return data;
 }
 
+// Résumé lisible de l'écran « Ce qui manque » (outil MCP etat_lmnp) : mêmes cases que l'écran, rien d'inventé.
+export function resumeEtatLMNP(d) {
+  const manquants = [], aVerifier = [];
+  for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
+    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null };
+    if (c.etat === 'manque' || c.etat === 'introuvable') manquants.push(ligne);
+    else if (c.etat === 'a_verifier') aVerifier.push(ligne);
+  }
+  const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null };
+}
+
 // =====================================================================
 // Écran « Les chiffres » — lu dans le registre OneDrive « LMNP AAAA - Registre.xlsx » (LMNPaa).
 // Tous les calculs en centimes entiers (aucune erreur d'arrondi), règles fiscales écrites ici.
