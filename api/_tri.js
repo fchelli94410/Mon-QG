@@ -16,12 +16,13 @@ import { garderAbonnement, reveillerClaude } from './_direct.js';
 import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache } from './_mailtache.js';
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
-import { peutRanger, rdvDirect, estNewsletter } from './_coeur/regles.js';
+import { peutRanger, rdvDirect, estNewsletter, TRANSACTIONNEL } from './_coeur/regles.js';
 import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion, lireAvantFermer, accusesLus } from './_coeur/robots.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
 const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
+const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort de sa boîte ; Mon QG les range ensuite
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const G = 'https://graph.microsoft.com/v1.0';
 
@@ -751,8 +752,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // maintenant un budget : si le temps manque, elle est reportée au passage suivant (30 min) au lieu de tout faire couper.
   // marge = temps qu'il doit encore rester (sur 60 s) pour lancer l'étape. Le chrono de chaque étape est écrit dans les logs.
   const chrono = {}; const reportees = [];
+  // 03/12 soir : les écritures de fin (état du tri, ligne du Journal) prennent jusqu'à 15 s dans Notion : une étape secondaire ne
+  // démarre plus après 45 s (avant 58 s), sinon le tri était coupé à 60 s à chaque passage et sa fin jamais enregistrée.
   const etape = async (nom, marge, fn) => {
-    if (Date.now() - debut > 58000 - marge) { reportees.push(nom); return undefined; }
+    if (Date.now() - debut > 45000 - marge) { reportees.push(nom); return undefined; }
     const a = Date.now();
     try { return await fn(); } finally { chrono[nom] = Date.now() - a; }
   };
@@ -767,8 +770,20 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     await withRetry(() => notion('pages/' + L.rowId, 'PATCH', { properties: {
       Quand: { date: { start: new Date().toISOString() } }, Statut: { select: { name: statut } },
       'Résumé': { rich_text: [{ text: { content: resume.slice(0, 500) } }] }, Prochain: { date: { start: prochain } } } }));
+    if (verrou) await verrou.lacherVerrou('verrou:tri').catch(() => {});
     return { fait: statut === 'OK', statut, resume, ...extra };
   };
+  // 03/12 soir : un seul tri à la fois. Deux avis d'Outlook arrivés ensemble lançaient deux tris en parallèle (l'heure du
+  // dernier passage n'étant écrite qu'à la fin) : ils se gênaient et dépassaient tous les deux 60 s. Verrou de 65 s au plus.
+  let verrou = null;
+  if (coeurActif()) {
+    try {
+      const { coeur } = await import('./_coeur/index.js');
+      const b = coeur({ qui: 'tri' }).base;
+      if (!(await b.prendreVerrou('verrou:tri', 65000))) return { fait: false, raison: 'tri déjà en cours' };
+      verrou = b;
+    } catch (e) { console.warn('verrou du tri', e.message); }
+  }
   if (!L.etat.rt) return fin('Raté', 'Outlook pas encore relié au tri : ouvre l’appli Mon QG une fois (Outlook connecté).');
   const j = await jetonMail(L.etat.rt);
   if (!j || !j.at) return fin('Raté', 'Connexion Outlook refusée (' + ((j && j.erreur) || 'réseau') + ') : reconnecte Outlook dans Réglages.');
@@ -802,13 +817,16 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // « je range » pour toujours (même règle que la revue du dimanche, reprise par la règle Outlook)
   const newsletters = new Set();
   // seulement les non lus (un mail lu part déjà au passage suivant), 20 au plus, tous en même temps
+  const masse = new Set(); // 03/12 soir : non lus envoyés en masse (lien de désabonnement), pour ranger les pubs évidentes non lues
   const candidats = inbox.filter((m) => !m.isRead && !(m.flag && m.flag.flagStatus === 'flagged') && !estPub(m) && !estConnexion(m) && !(adr(m).toLowerCase() in reglesFranck)
     && debut - new Date(m.receivedDateTime).getTime() > 10 * 60 * 1000).slice(0, 20);
   {
     await Promise.all(candidats.map(async (m) => {
       const e = await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`).catch(() => null);
       if (e && estNewsletter({ entetes: e.internetMessageHeaders || [], sujet: m.subject, apercu: m.bodyPreview })) newsletters.add(m.id);
+      if (e && enMasse({ internetMessageHeaders: e.internetMessageHeaders || [] })) masse.add(m.id);
     }));
+    console.log('tri newsletters :', JSON.stringify({ candidats: candidats.length, newsletters: newsletters.size, masse: masse.size }));
   }
   if (newsletters.size && coeurActif()) {
     try {
@@ -940,7 +958,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
         if (x.type === 'pub') {
           const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1);
           if (reglesFranck[adr(m).toLowerCase()] === false) continue; // Franck a dit « je garde » : jamais rangé comme pub
-          if (PUB && m.isRead) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
+          // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
+          // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
+          const evidente = masse.has(m.id) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`);
+          if (PUB && (m.isRead || evidente)) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
         }
@@ -1016,11 +1037,47 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     } catch (e) { console.warn('revue du dimanche', e.message); }
   });
   // 16/11 23 h 15 : rappels de l'iPhone sur les vrais rendez-vous (veille 20 h ou 3 h avant + alarme 1 h avant), à chaque passage de jour
+
+  // 03/12 soir (demande de Franck) : dossier « À ranger » = mails déjà vus que Franck sort de sa boîte tout de suite.
+  // Mon QG les range ensuite là où il faut, sans IA ni tâche (Franck les a déjà traités) : pub / avis de connexion → Sans intérêt,
+  // expéditeur avec règle → son dossier, sinon Archive (ou, si la copie automatique est déjà dans Archive, l'exemplaire en trop
+  // part dans « Éléments supprimés », récupérable). 40 par passage ; le dossier se vide au fil des passages.
+  await etape('à ranger', 16000, async () => { try {
+    const idAR = await dossierNom(j.at, A_RANGER);
+    if (!idAR) return;
+    const l = (await gget(j.at, `/me/mailFolders/${idAR}/messages?$select=id,subject,from,receivedDateTime,internetMessageId&$orderby=receivedDateTime asc&$top=40`).catch(() => ({ value: [] }))).value || [];
+    const sansRegle = [];
+    for (const m of l) {
+      const a = adr(m).toLowerCase();
+      if (reglesFranck[a] !== false && (estPub(m) || estConnexion(m) || reglesFranck[a] === true)) { if (PUB) { moves.push({ id: m.id, vers: PUB }); parDossier[SANS] = (parDossier[SANS] || 0) + 1; } continue; }
+      const r = regleDe(m);
+      if (r) {
+        if (!(r.nom in ids)) ids[r.nom] = await dossierNom(j.at, r.nom);
+        if (ids[r.nom]) { moves.push({ id: m.id, vers: ids[r.nom] }); parDossier[r.nom] = (parDossier[r.nom] || 0) + 1; }
+        continue;
+      }
+      sansRegle.push(m);
+    }
+    const verifs = await Promise.all(sansRegle.map(async (m) => {
+      if (!m.internetMessageId || String(m.receivedDateTime || '') < COPIE_ARCHIVE_DEPUIS) return [m, null];
+      const f = `internetMessageId eq '${String(m.internetMessageId).replace(/'/g, "''")}'`;
+      return [m, await gget(j.at, `/me/mailFolders/archive/messages?$filter=${encodeURIComponent(f)}&$select=id&$top=1`).catch(() => null)];
+    }));
+    for (const [m, c] of verifs) {
+      if (c && (c.value || []).some((x) => x.id !== m.id)) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier['Copies retirées (original dans Archive)'] = (parDossier['Copies retirées (original dans Archive)'] || 0) + 1; }
+      else if (archive) { moves.push({ id: m.id, vers: archive }); parDossier.Archive = (parDossier.Archive || 0) + 1; }
+    }
+    if (l.length) console.log('à ranger :', l.length, 'mail(s) pris en charge');
+  } catch (e) { console.warn('à ranger', e.message); } });
+
+  // rappels de l'iPhone après « À ranger » (03/12 soir : le rangement demandé par Franck passe avant)
   if (!nuit) await etape('rappels', 20000, () => import('./_rappels.js').then((r) => r.syncRappels())).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 
   const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
   await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
+  const etatEcrit = JSON.stringify(L.etat);
+  console.log('tri chrono (rangé) :', JSON.stringify({ a: Date.now() - debut, ...chrono }));
 
   // 16/11 23 h 55 (« OK » de Franck) : tout mail à drapeau de la boîte de réception (drapeau mis à la main dans Outlook, ou posé
   // avant la mise en ligne) a sa tâche ✉️ ; sinon il n'était ni dans le journal des mails ni dans les tâches. Pas de doublon (Id Outlook).
@@ -1065,7 +1122,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   abo = (await etape('abonnement', 7000, () => garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message))) || '';
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
-  await ecrireEtat(L, L.etat);
+  if (JSON.stringify(L.etat) !== etatEcrit) await ecrireEtat(L, L.etat); // 03/12 soir : pas de seconde écriture Notion si rien n'a changé
   // 14/11 : chaque pièce jointe enregistrée est notée au Journal avec son dossier exact (Claude retrouve un fichier sans chercher)
   if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: `Pièces jointes enregistrées : ${lmnp.chemins.length} fichier${lmnp.chemins.length > 1 ? 's' : ''}` } }] },

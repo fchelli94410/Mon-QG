@@ -1196,3 +1196,13 @@ test('Réponse en brouillon : dans le fil du mail reçu, ce que Franck a dit, st
   assert.equal((await preparerReponse('AT', t, '', { f })).ok, false);
   assert.equal((await preparerReponse('AT', { titre: 'x' }, 'oui', { f })).ok, false);
 });
+
+test('Verrou du tri (03/12) : un seul à la fois, repris quand il est périmé ou lâché', async () => {
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const b = baseMemoire();
+  assert.equal(await b.prendreVerrou('verrou:tri', 65000, 1000), true);
+  assert.equal(await b.prendreVerrou('verrou:tri', 65000, 1001), false); // deuxième tri lancé en même temps : refusé
+  assert.equal(await b.prendreVerrou('verrou:tri', 65000, 70000), true); // périmé : repris
+  await b.lacherVerrou('verrou:tri');
+  assert.equal(await b.prendreVerrou('verrou:tri', 65000, 70001), true);
+});

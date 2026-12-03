@@ -45,10 +45,18 @@ export function baseMemoire(depart = {}) {
     }
   };
   const kv = new Map();
+  const verrous = new Map();
   return {
     tables: t,
     kv,
     async etatEcrire(cle, valeur) { kv.set(cle, valeur); },
+    // 03/12 : verrou (un seul tri à la fois) : pris si libre ou périmé (plus vieux que dureeMs)
+    async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      const v = verrous.get(cle);
+      if (v != null && maintenant - v < dureeMs) return false;
+      verrous.set(cle, maintenant); return true;
+    },
+    async lacherVerrou(cle) { verrous.delete(cle); },
     async etats(prefixe) { return Object.fromEntries([...kv].filter(([k]) => k.startsWith(prefixe)).map(([k, v]) => [k.slice(prefixe.length), v])); },
     async lire(table, filtre = {}) {
       return t[table].filter((r) => Object.entries(filtre).every(([k, v]) => (Array.isArray(v) ? v.includes(r[k]) : r[k] === v))).map((r) => ({ ...r }));
@@ -115,6 +123,17 @@ export function baseSupabase() {
     async etatEcrire(cle, valeur) {
       await rest('qg_etat?on_conflict=cle', { method: 'POST', body: [{ cle, valeur, maj: new Date().toISOString() }], prefer: 'resolution=merge-duplicates,return=minimal' });
     },
+    // 03/12 : verrou atomique dans qg_etat (clé unique) : insertion si absent, sinon reprise seulement s'il est périmé
+    // (mise à jour conditionnelle : un seul appel gagne, même lancé à la même milliseconde).
+    async prendreVerrou(cle, dureeMs, maintenant = Date.now()) {
+      const maj = new Date(maintenant).toISOString();
+      try { await rest('qg_etat', { method: 'POST', body: [{ cle, valeur: { pris: maj }, maj }], prefer: 'return=minimal' }); return true; }
+      catch (e) { if (!(e instanceof Conflit)) throw e; }
+      const avant = new Date(maintenant - dureeMs).toISOString();
+      const r = await rest(`qg_etat?cle=eq.${enc(cle)}&maj=lt.${enc(avant)}`, { method: 'PATCH', body: { valeur: { pris: maj }, maj }, prefer: 'return=representation' });
+      return !!(r && r.length);
+    },
+    async lacherVerrou(cle) { await rest(`qg_etat?cle=eq.${enc(cle)}`, { method: 'DELETE', prefer: 'return=minimal' }); },
     async etats(prefixe) {
       // « _ » est un joker d'un caractère pour like : il se reconnaît lui-même ; on refiltre exactement ensuite
       // audit 03/12 : toutes les pages (avant : 1 000 lignes au plus, sans le dire)
