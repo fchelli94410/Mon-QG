@@ -29,7 +29,7 @@ export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
   return 'lancee';
 }
 
-const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
+const MAX_QUESTIONS = 1; // 03/12 (Franck) : UNE seule question à la fois sur l'accueil (remplace Q5 « 3 au plus »)
 
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
 export const lecteurs = {
@@ -91,27 +91,36 @@ const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
 export function presenter(q, { taches = [], relances = [] } = {}) {
   const a = q.action || {};
   const parId = (liste, id) => liste.find((x) => x.id === id);
+  const ouverte = (liste, id) => !!parId(liste, id); // donnees() ne lit que ce qui est ouvert
+  const INUTILE = { titre: '', sous: '', inutile: true };
+  const le = q.cree_le ? ` (${String(q.cree_le).slice(8, 10)}/${String(q.cree_le).slice(5, 7)})` : '';
+  // 03/12 (Franck) : jamais une question dont la réponse n'a plus d'objet (l'élément visé est fermé ou déjà réglé)
+  if ((a.type === 'reunir_taches') && !(ouverte(taches, a.garder) && ouverte(taches, a.retirer))) return INUTILE;
+  if ((a.type === 'reunir_relances') && !(ouverte(relances, a.garder) && ouverte(relances, a.retirer))) return INUTILE;
+  if (a.type === 'rattacher' && !ouverte(a.table === 'qg_relances' ? relances : taches, a.id)) return INUTILE;
+  if (a.type === 'un_jour') { const t = parId(taches, a.tache); if (!t || t.date) return INUTILE; }
+  if ((a.type === 'decider_relance') && !ouverte(relances, a.relance)) return INUTILE;
+  if (a.type === 'envoi_regle_tache' && !ouverte(taches, a.tache)) return INUTILE;
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
-    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que « ${court(autre.titre, 40)} » ?` : 'Déjà dans ta liste ?' };
+    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que ta tâche « ${court(autre.titre, 40)} » ? (Oui = rien de nouveau ; Non = je l’ajoute)` : 'Déjà dans ta liste ? (Non = je l’ajoute)' };
   }
   if (a.type === 'meme_relance') {
     const autre = parId(relances, a.existant);
     const qui = nom(a.donnees && a.donnees.contact);
-    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ?` : 'Déjà suivie ?' };
+    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ? (Oui = rien de nouveau ; Non = je la suis à part)` : 'Déjà suivie ? (Non = je la suis)' };
   }
   if (a.type === 'fermer_relance') {
-    // 03/12 (Franck) : « Mail de noreply@… Est-ce la réponse attendue ? » ne disait ni le mail ni l'attente.
-    // On montre l'objet du mail et l'attente concernée ; si l'attente est déjà close, la question ne sert plus.
+    // 03/12 (Franck) : on montre qui a écrit, l'objet, la date et l'attente concernée ; attente déjà close = question inutile
     const r = parId(relances, a.relance);
-    if (!r) return { titre: '', sous: '', inutile: true };
+    if (!r) return INUTILE;
     const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
     const qui = nom(m ? m[1] : '') || 'Un contact';
     const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';
-    return { titre: court(`Mail de ${qui}${objet}`, 70), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
+    return { titre: court(`Mail de ${qui}${objet}${le}`, 80), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
   }
-  if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre), sous: q.contexte.sous || '' };
-  return { titre: court(q.texte, 60), sous: '' };
+  if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
+  return { titre: court(q.texte, 90), sous: '' };
 }
 
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
@@ -119,7 +128,10 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
-  const utiles = questions.map((x) => ({ x, p: presenter(x, d) })).filter(({ p }) => !p.inutile);
+  const vues = questions.map((x) => ({ x, p: presenter(x, d) }));
+  // une question devenue sans objet est rangée « expirée » (plus jamais montrée, ni comptée)
+  for (const { x } of vues.filter(({ p }) => p.inutile)) c.base.modifier('qg_questions', x.id, { statut: 'expiree' }, x.version).catch(() => {});
+  const utiles = vues.filter(({ p }) => !p.inutile);
   const q = { questions: utiles.slice(0, MAX_QUESTIONS).map(({ x, p }) => ({ id: x.id, texte: x.texte, choix: x.choix, ...p })), questions_en_attente: Math.max(0, utiles.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {

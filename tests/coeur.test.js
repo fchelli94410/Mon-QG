@@ -422,10 +422,20 @@ test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', asy
 test('Question en deux lignes : le sujet en gras, dessous la question courte', async () => {
   const { presenter } = await import('../api/_coeur/api.js');
   const p = presenter({ texte: 'x', action: { type: 'meme_tache', existant: 't1', donnees: { titre: 'Terminer le cycle intensif' } } }, { taches: [{ id: 't1', titre: 'Terminer le cycle préparatoire' }] });
-  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que « Terminer le cycle préparatoire » ?' });
+  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que ta tâche « Terminer le cycle préparatoire » ? (Oui = rien de nouveau ; Non = je l’ajoute)' });
   const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
   assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
-  assert.ok(r.sous.length <= 70);
+  assert.match(r.sous, /Oui = rien de nouveau/, 'la question dit ce que Oui déclenche');
+});
+
+test('Questions sans objet (élément fermé ou déjà daté) : jamais montrées', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const taches = [{ id: 't1', titre: 'A', date: null }, { id: 't2', titre: 'B', date: '2026-12-10' }];
+  assert.equal(presenter({ action: { type: 'reunir_taches', garder: 't1', retirer: 'tX' } }, { taches }).inutile, true);
+  assert.equal(presenter({ action: { type: 'un_jour', tache: 't2' } }, { taches }).inutile, true, 'déjà datée');
+  assert.equal(presenter({ action: { type: 'rattacher', table: 'qg_taches', id: 'tX' } }, { taches }).inutile, true);
+  assert.equal(presenter({ action: { type: 'decider_relance', relance: 'rX' } }, { relances: [] }).inutile, true);
+  assert.ok(!presenter({ action: { type: 'un_jour', tache: 't1' }, contexte: { titre: 'A' } }, { taches }).inutile);
 });
 
 test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l’attente est close', async () => {
