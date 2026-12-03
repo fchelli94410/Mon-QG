@@ -595,6 +595,14 @@ export default async function handler(req, res) {
   }
   if (op === 'tri') {
     try {
+      // 03/12 : entretien de la liste (doublons, petits dossiers, rattachement, sites) : son propre passage de nuit (cron Vercel)
+      if (/[?&]entretien=1/.test(req.url || '')) {
+        if (!/vercel-cron/i.test(String(req.headers['user-agent'] || ''))) return send(res, 403, { error: 'refusé' });
+        const { entretienListe } = await import('./_tri.js');
+        const b = await entretienListe();
+        console.log('entretien de nuit :', JSON.stringify(b));
+        return send(res, 200, { ok: true, fait: true });
+      }
       const nuit = /[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1';
       const r = await trierMails({ nuit });
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
