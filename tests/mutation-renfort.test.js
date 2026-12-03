@@ -50,3 +50,15 @@ test('recette sur deux biens : même source, mois, montant, deux biens', () => {
   assert.equal(recetteDeuxBiens([r('A'), r('A')]).length, 0);
   assert.equal(recetteDeuxBiens([r('A'), r('B', 'Non')]).length, 0);
 });
+
+import { autocontroleChiffres, autocontroleGestion, sommeExacte } from '../api/_autocontrole.js';
+test('autocontroleChiffres : ok vrai si zéro anomalie, faux dès qu\'une ligne est illisible', () => {
+  const ch = { total: { recettes: 0, charges: 0, avantAmort: 0, amort: 0 }, biens: [], erreurs: [] };
+  assert.equal(autocontroleChiffres(ch).ok, true);
+  const r = autocontroleChiffres({ ...ch, erreurs: ['ligne 3'] });
+  assert.equal(r.ok, false); assert.equal(r.anomalies[0].code, 'ligne_registre_illisible');
+});
+test('sommeExacte : écart d\'un centime détecté, égalité exacte acceptée', () => {
+  assert.equal(sommeExacte([100, 200], 300, 'x'), null);
+  assert.ok(sommeExacte([100, 200], 301, 'x'));
+});
