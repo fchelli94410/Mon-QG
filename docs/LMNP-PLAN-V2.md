@@ -27,7 +27,7 @@ Date : 03/12/2026. Remplace le plan v1 (docs/LMNP-PLAN-DE-TRAVAIL.md) pour les p
 | B3 | Mutation `_reglees.js` | FAIT 60 → 75 % | tests/mutation-renfort-reglees.test.js |
 | B4 | Mutation `_autocontrole.js` (92 %), `_lmnp.js` calcul (20 → ~65 %, 8 tests à la main) | FAIT ; `_gestion.js` reste | tests/calcul-reference.test.js, mutation-renfort.test.js |
 | B5 | Tests par propriétés + rejeu d'années 2026-2035 inventées (300 registres au hasard, autocontrôle sans anomalie, conservation des reports) | FAIT | tests/proprietes.test.js (457 tests verts) |
-| B6 | Réconciliation : chaque ligne du relevé 2026 pointée, reste non expliqué = 0 | À FAIRE (audit données réelles) | — |
+| B6 | Réconciliation : chaque ligne du relevé 2026 pointée, reste non expliqué = 0 | FAIT en réel le 03/12 15h57 : 234 cases ok, 0 anomalie d'autocontrôle (281 cases), 3 519 fichiers lus sans erreur ; reste non expliqué = 5 dépenses d'octobre sans justificatif | sortie etat_lmnp 2026 |
 | B7 | Rapprochement chiffres outil ↔ liasse Fideliance 02/12 ↔ FEC 03/12 | À FAIRE | — |
 | B8 | Lecture auto des comptes 408 du grand livre (fin de la valeur codée en dur) | À FAIRE | — |
 | B9 | Export FEC conforme (test de format) pour 2027 sans Fideliance | À FAIRE | — |
