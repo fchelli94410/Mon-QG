@@ -1170,6 +1170,9 @@ export async function entretienListe({ max = 40 } = {}) {
     bilan.sites = await verifierSites(coeur({ qui: 'nuit' }), jourParis());
     if (bilan.sites.length) console.log('vérifier sur un site :', JSON.stringify(bilan.sites));
   })().catch((e) => console.warn('vérifier sites', e.message));
+  // R8 : attente relancée 2 fois sans réponse → question « relancer, appeler, attendre ou abandonner ? »
+  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).deciderRelances())
+    .then((n) => { bilan.decider = n; }).catch((e) => console.warn('relances à décider', e.message));
   // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
   const { rendezVous } = await import('./_coeur/api.js');
   const { jourParis, ajouterJours } = await import('./_coeur/dates.js');

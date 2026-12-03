@@ -237,13 +237,32 @@ test('Rangement : jamais un mail non lu sauf expéditeur sans intérêt ; régl�
 });
 
 // ---------- 6. Dossiers ----------
-test('Dossier : pas d’objectif de fin, pas de dossier ; clore le sort de la vue', async () => {
+test('Dossier : objectif de fin gardé ; fini = ses attentes se ferment, ses tâches sont rendues (D7)', async () => {
   const c = neuf();
-  assert.equal((await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: '' })).action, 'refus');
-  const d = await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: 'Appartement Suffren vendu et acte signé' });
-  assert.equal((await c.creerDossier({ titre: 'vente suffren', objectif_fin: 'x' })).action, 'maj');
-  await c.cloreDossier(d.dossier.id);
-  assert.equal(c.base.tables.qg_dossiers[0].statut, 'close');
+  assert.equal((await c.objectifDossier('D1', '')).action, 'refus');
+  await c.objectifDossier('D1', 'Appartement Suffren vendu et acte signé');
+  assert.equal((await c.base.etats('objectif:D1'))[''].texte, 'Appartement Suffren vendu et acte signé');
+  const r = await c.creerRelance({ objet: 'Compromis signé par le notaire', contact: 'Maître Dupont', prochaine: '2026-12-10', dossier_id: 'D1', forcer: true });
+  const t = await c.creerTache({ titre: 'Appeler le notaire', dossier_id: 'D1', forcer: true });
+  const f = await c.finirDossier('D1', 'Vente Suffren');
+  assert.deepEqual(f.attentes_fermees, ['Compromis signé par le notaire']);
+  assert.deepEqual(f.taches_ouvertes.map((x) => x.id), [t.tache.id]);
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === r.relance.id).ferme_raison, 'dossier_fini');
+  assert.ok((await c.base.etats('dossier-fini:D1'))['']);
+});
+
+test('R8 : 2 relances sans réponse → une question (relancer, appeler, attendre, abandonner), pas reposée avant 14 jours', async () => {
+  const c = neuf();
+  const jp = () => JOUR;
+  const r = await c.creerRelance({ objet: 'Devis toiture', contact: 'Toitures Martin', prochaine: jp(), forcer: true });
+  await c.base.modifier('qg_relances', r.relance.id, { nb_relances: 2 }, c.base.tables.qg_relances[0].version);
+  assert.equal(await c.deciderRelances(), 1);
+  const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
+  assert.deepEqual(q.choix, ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner']);
+  await c.repondre(q.id, 'Appeler');
+  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin : Devis toiture/.test(t.titre)));
+  await c.base.modifier('qg_relances', r.relance.id, { prochaine: jp() }, c.base.tables.qg_relances[0].version);
+  assert.equal(await c.deciderRelances(), 0, 'décidé il y a moins de 14 jours');
 });
 
 // ---------- 7. Oral : lecture immédiate des phrases courtes ----------

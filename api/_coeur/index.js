@@ -6,7 +6,7 @@
 import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
-import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
+import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre } from './lecteur.js';
 
@@ -84,7 +84,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
       case 'etape_dossier': {
         // 03/12 (Franck) : dossier que rien ne fait avancer → « continuer (comment ?) ou finir »
-        if (choix === 'Dossier fini') { await base.etatEcrire('dossier-fini:' + action.dossier, { titre: action.titre, le: aujourdhui() }); return { action: 'fini' }; }
+        if (choix === 'Dossier fini') return finirDossier(action.dossier, action.titre);
         const verbe = { 'Envoyer un mail': 'Écrire un mail', 'Appeler': 'Appeler', 'Me déplacer': 'Me déplacer', 'Autre action': 'Choisir la prochaine action' }[choix];
         if (!verbe) return { rien: true };
         return creerTache({ titre: `${verbe} : ${action.titre}`, date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier, source: 'revue', forcer: true });
@@ -103,11 +103,18 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return { regle: oui ? 'ranger' : 'garder' };
       // D2 : objectif de fin proposé pour un projet : Oui = gardé ; Non = à écrire par Franck sur la page Dossiers
       case 'objectif_projet':
-        await base.etatEcrire('objectif:' + action.projet, oui ? { texte: action.texte, le: aujourdhui() } : { refuse: action.texte, le: aujourdhui() });
-        return { objectif: oui ? action.texte : null };
+        if (oui) return objectifDossier(action.projet, action.texte);
+        await base.etatEcrire('objectif:' + action.projet, { refuse: action.texte, le: aujourdhui() });
+        return { objectif: null };
       case 'decider_relance':
+        await base.etatEcrire('decide:' + action.relance, { choix, le: aujourdhui() }); // pas reposée avant 14 jours
         if (choix === 'Abandonner') return fermerRelance(action.relance, 'abandon');
-        if (choix === 'Relancer') return reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
+        if (choix === 'Relancer encore' || choix === 'Relancer') return reporterRelance(action.relance, aujourdhui());
+        if (choix === 'Attendre 2 semaines') return reporterRelance(action.relance, ajouterJours(aujourdhui(), 14));
+        if (choix === 'Appeler') {
+          await reporterRelance(action.relance, prochaineRelanceParDefaut(aujourdhui()));
+          return creerTache({ titre: `Appeler ${action.qui || ''} : ${action.objet || ''}`.replace(/\s+:/, ' :').slice(0, 120), date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier || null, source: 'decision', source_id: `appel:${action.relance}:${aujourdhui()}`, forcer: true });
+        }
         return { rien: true };
       // 28/11 : un mail envoyé règle une tâche (question posée par robots.js, questionEnvoiTache)
       case 'envoi_regle_tache': {
@@ -116,8 +123,6 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (/attends/.test(choix) && action.relance) { const rel = await creerRelance({ ...action.relance, forcer: true }); return { ...r, relance: rel.relance, relance_action: rel.action }; }
         return r;
       }
-      case 'clore_dossier':
-        return oui ? cloreDossier(action.dossier) : { rien: true };
       default:
         return { rien: true };
     }
@@ -432,22 +437,50 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   // ---------- Dossiers ----------
-  // « Pas d'objectif de fin, pas de dossier. »
-  async function creerDossier({ titre, objectif_fin, notion_id = null }) {
-    if (!String(objectif_fin || '').trim()) return { action: 'refus', raison: 'objectif_fin' };
-    const { ligne, cree } = await insererOuRetrouver('qg_dossiers', {
-      cle: empreinte(titre), titre, objectif_fin, statut: 'ouverte', notion_id, avancement: 0
-    });
-    if (cree) await trace('qg_dossiers', ligne.id, 'cree', null, { titre, objectif_fin });
-    return { action: cree ? 'cree' : 'maj', dossier: ligne };
+  // Un dossier = une fiche Notion (son id sert de dossier_id) + deux états dans le cœur :
+  //   objectif:<id>     son objectif de fin (D1 : pas d'objectif, pas de dossier) ;
+  //   dossier-fini:<id> fini (la fiche Notion est archivée la nuit, rien n'est supprimé).
+  // (La table qg_dossiers du schéma n'est pas utilisée : les dossiers restent des fiches Notion.)
+  async function objectifDossier(id, texte) {
+    const t = String(texte || '').trim();
+    if (!id || !t) return { action: 'refus', raison: 'objectif vide' };
+    await base.etatEcrire('objectif:' + id, { texte: t.slice(0, 200), le: aujourdhui() });
+    await trace('dossier', id, 'objectif', null, { texte: t.slice(0, 200) });
+    return { action: 'objectif', texte: t.slice(0, 200) };
   }
 
-  async function cloreDossier(id) {
-    const d = await base.un('qg_dossiers', 'id', id);
-    if (!d || d.statut !== 'ouverte') return { deja: true };
-    const apres = await base.modifier('qg_dossiers', id, { statut: 'close', clos_le: aujourdhui(), avancement: 100 }, d.version);
-    await trace('qg_dossiers', id, 'clos', null, null);
-    return { action: 'clos', dossier: apres };
+  // D7 : dossier fini → ses attentes et échéances ouvertes se ferment ; ses tâches ouvertes sont renvoyées (Franck décide).
+  async function finirDossier(id, titre = '') {
+    if (!id) return { action: 'refus' };
+    await base.etatEcrire('dossier-fini:' + id, { titre: titre || null, le: aujourdhui() });
+    const fermees = [];
+    for (const r of (await base.lire('qg_relances', { statut: 'ouverte' })).filter((x) => x.dossier_id === id)) {
+      await fermerRelance(r.id, 'dossier_fini'); fermees.push(r.objet);
+    }
+    const taches = (await base.lire('qg_taches', { statut: 'ouverte' })).filter((x) => x.dossier_id === id).map((t) => ({ id: t.id, titre: t.titre }));
+    await trace('dossier', id, 'fini', null, { attentes_fermees: fermees.length });
+    return { action: 'fini', attentes_fermees: fermees, taches_ouvertes: taches };
+  }
+
+  // R8 : attente relancée 2 fois sans réponse, date revenue → une question « on décide » (jamais deux fois la même échéance).
+  async function deciderRelances({ max = 5 } = {}) {
+    let n = 0;
+    const decides = await base.etats('decide:').catch(() => ({}));
+    const recent = ajouterJours(aujourdhui(), -14);
+    for (const r of relancesADecider(await base.lire('qg_relances', { statut: 'ouverte' }), aujourdhui())) {
+      if (n >= max) break;
+      if (decides[r.id] && decides[r.id].le >= recent) continue;
+      const qui = String(r.contact || '').replace(/<[^>]*>/g, '').trim() || 'ton contact';
+      const { nouvelle } = await poserQuestion({
+        cle: `decider:${r.id}:${r.prochaine}`,
+        texte: `${qui} n'a pas répondu à « ${court(r.objet)} » malgré ${r.nb_relances} relances : on fait quoi ?`,
+        choix: ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner'],
+        action: { type: 'decider_relance', relance: r.id, qui, objet: court(r.objet, 60), dossier: r.dossier_id || null },
+        contexte: { titre: court(r.objet), sous: `${qui} : ${r.nb_relances} relances sans réponse. Relancer, appeler, attendre ou abandonner ?` }
+      });
+      if (nouvelle) n++;
+    }
+    return n;
   }
 
   // Commentaire libre (écrit ou dicté) sur une tâche ou une relance : noté daté dans l'historique, rien d'autre ne change.
@@ -617,7 +650,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu, reponseLue,
-    creerDossier, cloreDossier
+    objectifDossier, finirDossier, deciderRelances
   };
 }
 

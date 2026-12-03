@@ -963,7 +963,7 @@ export const TOOLS = [
       cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
       retirer_documents: { type: 'array', items: { type: 'string' } },
       vider_documents: { type: 'boolean', description: 'true = vider toute la liste de documents (réparation)' },
-      objectif: { type: 'string', description: "Pour un dossier nouveau seulement : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche (ajouter_tache) ou une attente (ajouter_relance)." },
+      objectif: { type: 'string', description: "Objectif de fin (obligatoire pour un dossier nouveau ; peut aussi être donné ou corrigé pour un dossier existant) : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche (ajouter_tache) ou une attente (ajouter_relance)." },
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
@@ -996,7 +996,17 @@ export const TOOLS = [
       const page = await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: props }));
       if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
       const n = versDossier(page);
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+      // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)
+      let fin = null;
+      try {
+        const { baseActive } = await import('./_coeur/base.js');
+        if (baseActive()) {
+          const k = (await import('./_coeur/index.js')).coeur({ qui: 'claude' });
+          if (String(a.objectif || '').trim()) await k.objectifDossier(n.id, a.objectif);
+          if (a.clos) fin = await k.finirDossier(n.id, n.titre);
+        }
+      } catch (e) { console.warn('dossier cœur :', e.message); }
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: fin.taches_ouvertes.map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {

@@ -342,10 +342,8 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: `Réunies en une seule : ${garde.titre}` };
     }
     case 'objectif': {
-      const texte = String(a.texte || '').trim();
-      if (!texte) return { ok: false, message: 'Objectif vide' };
-      await c.base.etatEcrire('objectif:' + a.id, { texte: texte.slice(0, 200), le: auj });
-      return { ok: true, message: 'Objectif noté' };
+      const r = await c.objectifDossier(a.id, a.texte);
+      return r.action === 'refus' ? { ok: false, message: 'Objectif vide' } : { ok: true, message: 'Objectif noté' };
     }
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
     default: return { ok: false, message: 'Action inconnue' };
