@@ -251,9 +251,13 @@ export async function textePDF(buf) {
     const doc = await getDocumentProxy(new Uint8Array(buf));
     const { text } = await extractText(doc, { mergePages: false });
     const pages = (Array.isArray(text) ? text : [text]).map((t) => String(t || '').replace(/[ \t]+/g, ' ').trim());
-    return pages.join('').replace(/\s/g, '').length >= 60 ? pages : null; // presque pas de texte = scan
+    // 03/12 : compter les LETTRES de chaque page, pas les caractères. Un scan peut porter une couche de texte sans mots
+    // (code-barres, n° de dossier : attestation de prêts CA Courbevoie) : il partait en « texte du PDF » vide au lieu de l'OCR.
+    // Une seule page sans vrai texte (page scannée) = tout le PDF passe à la lecture d'image (Gemini gratuit, puis Claude).
+    return pages.length && pages.every(texteVrai) ? pages : null;
   } catch { return null; }
 }
+export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;
 const TYPES_PDF = [
   [/grands?[- ]livres?/i, 'grand livre comptable'], [/tableau d.amortissement/i, 'tableau d’amortissement de prêt'],
   [/imprim[ée] fiscal unique|\bifu\b|2561/i, 'imprimé fiscal unique (IFU)'], [/int[ée]r[êe]ts.{0,40}(pr[êe]t|emprunt)/i, 'attestation d’intérêts d’emprunt'],

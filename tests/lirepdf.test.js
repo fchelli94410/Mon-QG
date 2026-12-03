@@ -36,3 +36,15 @@ test('type deviné par mots', () => {
   assert.equal(typeDuTexte('Grands-livres des comptes généraux'), 'grand livre comptable');
   assert.equal(typeDuTexte('rien de connu'), 'document');
 });
+
+test('03/12 : scan avec une couche de chiffres seulement (code-barres) = renvoyé à l’OCR', async () => {
+  process.env.GEMINI_API_KEY = ''; process.env.ANTHROPIC_API_KEY = '';
+  const r = await lireContenu('application/pdf', pdf('260303 0206330001 0011 11365000001 000001 054122027857'));
+  assert.equal(r.erreur, 'Lecture impossible.');
+});
+
+test('03/12 : vraie page = au moins 40 lettres', async () => {
+  const { texteVrai } = await import('../api/_pj.js');
+  assert.equal(texteVrai('260303 0206330001 0011 11365000001 000001 054122027857'), false);
+  assert.equal(texteVrai(TEXTE), true);
+});
