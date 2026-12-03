@@ -8,6 +8,10 @@ import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
+import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIALES } from './_reglees.js';
+import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
+import { fecAnnee } from './_compta.js';
+import { provisionsDepuisFEC, comparerAvecOutil } from './_fec.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -369,6 +373,13 @@ let cache = null; // { cle, t, data }
 const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 'Crédit Agricole'], ['bunq', 'bunq'], ['N26', 'N26'], ['Société Générale', 'Société Générale'], ['Trade Republic', 'Trade Republic']];
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
+export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/12 : registre des points réglés (s'ajoute à REGLES_INITIALES)
+// Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
+export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
+// Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
+export const PROVISIONS_INITIALES = {
+  2026: [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100', source: 'Grand livre 2025 du 25/11/2026 : FNP CAPEX BILAN 2025 au 31/12/2025' }]
+};
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
@@ -505,6 +516,7 @@ export function nonReconnus(docs, fichiers, an, decisions = {}) {
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
+let reglesCache = null; // registre « Points réglés.json » du dernier état lu (alimenté par etatLMNP)
 export async function questionsLMNP() {
   try {
     const d = await withRetry(() => notion(`data_sources/${(process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim()}/query`, 'POST', {
@@ -512,14 +524,29 @@ export async function questionsLMNP() {
       filter: { and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }, { property: 'Titre', title: { starts_with: 'LMNP' } }] }
     }));
     const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((x) => x.plain_text).join('');
-    return (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
+    const toutes = (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
+    // 03/12 (règle R4) : une question dont la réponse existe déjà dans le registre des points réglés n'est jamais posée
+    // + lignes « RÉGLÉ » des fiches Notion (lecture seule ; si Notion ne répond pas, le registre fixe suffit)
+    let deFiches = [];
+    try { const { dossiersOuverts } = await import('./_dossiers.js'); deFiches = entreesDepuisFiches([...(await dossiersOuverts()), ...(await dossiersOuverts({ archives: true }))], { annee: Number(aujourdhuiParis().slice(0, 4)) }); } catch { /* registre fixe */ }
+    const registre = [...REGLES_INITIALES, ...deFiches, ...(reglesCache || [])];
+    return toutes.filter((q) => peutPoserQuestion({ texte: `${q.texte} ${q.detail}` }, registre).poser);
   } catch { return []; }
 }
 async function lirePointage(at, an) {
   const p = await contenuJson(at, pointageChemin(an));
   if (!p || !Array.isArray(p.lignes)) return null;
   const aJustifier = p.lignes.filter((l) => l.statut === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
-  return { maj: p.maj, compte: p.compte, aJustifier };
+  // 03/12 : preuve du pointage, mois par mois (chaque case « ok » des dépenses renvoie à ces comptes, jamais à rien)
+  const parMois = {};
+  for (const l of p.lignes) {
+    const m = String(l.date || '').slice(0, 7);
+    if (!/^\d{4}-\d\d$/.test(m)) continue;
+    const x = parMois[m] || (parMois[m] = { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 });
+    x.lignes++;
+    if (l.statut === 'justifié') x.justifiees++; else if (l.statut === 'décidé') x.decidees++; else if (l.statut === 'sans facture') x.sans_facture++; else if (l.statut === 'à justifier') x.a_justifier++;
+  }
+  return { maj: p.maj, compte: p.compte, aJustifier, parMois };
 }
 
 export async function etatLMNP(at, { an, frais = false } = {}) {
@@ -532,7 +559,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   // 03/12 audit : une lecture qui échoue ne doit pas passer sous silence (sinon les décisions de Franck disparaissent de l'écran sans alerte)
   const erreursLecture = [];
   const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
-  const [reglages, decisionsLues] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions')]);
+  const [reglages, decisionsLues, reglesLues] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an))]);
+  if (Array.isArray(reglesLues)) reglesCache = reglesLues;
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
   const chemins = new Set();
@@ -581,7 +609,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
       const periode = `${an}-${p2(m)}`;
       const n = pointage ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).length : 0;
       if (!pointage || periode >= dernier) return { periode, libelle: MOIS_NOMS[m - 1], etat: 'a_venir' };
-      return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok' };
+      const preuve = n ? undefined : { type: 'pointage', maj: pointage.maj, ...(pointage.parMois && pointage.parMois[periode] || { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 }) };
+      return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok', ...(preuve ? { preuve } : {}) };
     });
     banques.docs.unshift({ id: 'depenses', nom: 'Justificatifs de toutes les dépenses (achats, travaux, frais)', freq: 'mois', collecte: 'pointage', source: 'toi', ou: 'factures, tickets ou notes de frais, à ranger dans le dossier du bien', activite: false, cases: cs });
     banques.compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
@@ -590,7 +619,11 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
   const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, erreursLecture };
-  data.autocontrole = autocontroleEtat(data); // 03/12 : l'écran se vérifie lui-même à chaque calcul
+  // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
+  const ac = autocontroleEtat(data);
+  const registre = [...REGLES_INITIALES, ...(Array.isArray(reglesLues) ? reglesLues : [])];
+  const f = filtrerConstats(ac.anomalies, registre);
+  data.autocontrole = { ...ac, ok: f.affiches.length === 0, anomalies: f.affiches, masquees: f.masques.map((m) => ({ code: m.constat.code, bien: m.constat.bien, periode: m.constat.periode, regle: m.regle })), rouvertes: f.rouverts.map((r) => ({ code: r.constat.code, bien: r.constat.bien, periode: r.constat.periode, raison: r.raison, regle: r.regle })) };
   cache = { cle, t: Date.now(), data };
   return data;
 }
@@ -974,7 +1007,24 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   let coherence = [];
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
   const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
-  data.autocontrole = autocontroleChiffres(ch); // 03/12 : les calculs se recontrôlent à chaque lecture
+  // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
+  // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
+  const ac = autocontroleChiffres(ch);
+  const sm = deuxiemeMoteur({ charges, recettes }, ch);
+  const lues = await contenuJson(at, reglesChemin(an));
+  const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
+  const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
+  // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
+  const fecPrec = await fecAnnee(at, an - 1).catch((e) => { if (e.reconnect) throw e; return null; });
+  const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
+  // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
+  const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
+  const ecartsFEC = fecAn ? comparerAvecOutil(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }).map((c) => ({ ...c, document: fecAn.nom })) : [];
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...ecartsFEC, ...provisionsRededuites([...(provFEC || PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
+  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
+  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
+  const dbl = filtrerConstats(doublonsCharges(charges), registre);
+  data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
   cacheChiffres = { an, t: Date.now(), data };
   return data;
 }
