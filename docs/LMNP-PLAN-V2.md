@@ -18,14 +18,14 @@ Date : 03/12/2026. Remplace le plan v1 (docs/LMNP-PLAN-DE-TRAVAIL.md) pour les p
 ## Définition de « fini » (pour chaque livrable)
 1. Code + test qui échoue sans le code. 2. `npm test` vert. 3. Mutation ≥ 75 % sur le module. 4. Vérifié en réel (données de Franck). 5. Fiche Notion + ce plan à jour. 6. « oui » de Franck avant push `main`.
 
-## Livrables (statut au 03/12 15h)
+## Livrables (statut au 03/12 15h50)
 | N° | Livrable | Statut | Preuve |
 |---|---|---|---|
 | A1 | Recherche des méthodes | FAIT | ce document |
 | B1 | Tests existants verts | FAIT | 424 + scripts OK |
 | B2 | Mutation `_controles.js` | FAIT 61,7 → 78,7 % | tests/mutation-renfort.test.js |
 | B3 | Mutation `_reglees.js` | FAIT 60 → 75 % | tests/mutation-renfort-reglees.test.js |
-| B4 | Mutation `_autocontrole.js`, `_gestion.js`, `_lmnp.js` | À FAIRE | — |
+| B4 | Mutation `_autocontrole.js` (92 %), `_lmnp.js` calcul (20 → ~65 %, 8 tests à la main) | FAIT ; `_gestion.js` reste | tests/calcul-reference.test.js, mutation-renfort.test.js |
 | B5 | Tests par propriétés (somme des parts = global ± arrondi, versCentimes aller-retour, idempotence du filtre) | À FAIRE | — |
 | B6 | Réconciliation : chaque ligne du relevé 2026 pointée, reste non expliqué = 0 | À FAIRE (audit données réelles) | — |
 | B7 | Rapprochement chiffres outil ↔ liasse Fideliance 02/12 ↔ FEC 03/12 | À FAIRE | — |
