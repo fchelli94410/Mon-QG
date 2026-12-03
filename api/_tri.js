@@ -1142,6 +1142,12 @@ export async function entretienListe({ max = 40 } = {}) {
     const { jourParis } = await import('./_coeur/dates.js');
     const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
     bilan.petits = devenus; if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
+    // 03/12 : dossiers déclarés finis à la revue du dimanche → fiche Notion archivée (rien n'est supprimé)
+    const finis = await k.base.etats('dossier-fini:').catch(() => ({}));
+    for (const d of tous.filter((x) => finis[x.id] && !finis[x.id].archive)) {
+      await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note: 'Dossier fini (revue du dimanche)', clos: true }) }))
+        .then(() => k.base.etatEcrire('dossier-fini:' + d.id, { ...finis[d.id], archive: jourParis() })).catch((e) => console.warn('dossier fini', e.message));
+    }
     const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
     const b = await k.rattacherDossiers({ max, dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
     bilan.dossiers = b; if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));

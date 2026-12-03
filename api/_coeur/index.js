@@ -82,6 +82,13 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
       case 'creer_relance':
         return oui ? creerRelance({ ...action.donnees, forcer: true }) : { rien: true };
+      case 'etape_dossier': {
+        // 03/12 (Franck) : dossier que rien ne fait avancer → « continuer (comment ?) ou finir »
+        if (choix === 'Dossier fini') { await base.etatEcrire('dossier-fini:' + action.dossier, { titre: action.titre, le: aujourdhui() }); return { action: 'fini' }; }
+        const verbe = { 'Envoyer un mail': 'Écrire un mail', 'Appeler': 'Appeler', 'Me déplacer': 'Me déplacer', 'Autre action': 'Choisir la prochaine action' }[choix];
+        if (!verbe) return { rien: true };
+        return creerTache({ titre: `${verbe} : ${action.titre}`, date: ajouterJours(aujourdhui(), 1), dossier_id: action.dossier, source: 'revue', forcer: true });
+      }
       case 'un_jour':
         // T6 : « Un jour » depuis plus de 30 jours : Demain, Dans une semaine, Poubelle ou Garder (30 jours de plus)
         if (choix === 'Poubelle') return supprimerTache(action.tache);
