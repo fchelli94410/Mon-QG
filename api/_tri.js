@@ -836,9 +836,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       }
       gardes++; continue;
     }
-    if (estConnexion(m)) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
+    if (estConnexion(m) && reglesFranck[adr(m).toLowerCase()] !== false) { if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id)) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
+    if (reglesFranck[adr(m).toLowerCase()] !== false && (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { // B7 : « je garde » gagne if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; }
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     if (resteDansBoite(m, { debut, classeJusqua: L.etat.classeJusqua }) || !peutRanger({ lu: !!m.isRead, drapeau: m.flag && m.flag.flagStatus }, { nuit })) { gardes++; if (debut - new Date(m.receivedDateTime).getTime() > 3 * 86400000) vieux++; continue; }
