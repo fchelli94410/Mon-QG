@@ -49,10 +49,19 @@ export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
   if (!memoireActive()) return [];
   const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');
   const out = [];
-  for (let debut = 0; debut < max; debut += 1000) {
-    const page = await sb(`qg_memoire?select=titre,lien,meta&source=eq.document&or=(${ou})&order=id&offset=${debut}&limit=1000`);
+  // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage : le décalage relisait toute la table à chaque page
+  // et la base coupait la requête (code 57014). En cas de coupure : même page en plus petit, jusqu'à 3 fois.
+  let dernier = null, taille = 500;
+  while (out.length < max) {
+    const apres = dernier === null ? '' : `&id=gt.${encodeURIComponent(dernier)}`;
+    let page = null, essais = 0;
+    for (;;) {
+      try { page = await sb(`qg_memoire?select=id,titre,lien,meta&source=eq.document&or=(${ou})${apres}&order=id&limit=${taille}`); break; }
+      catch (e) { if (!/57014|timeout/i.test(String(e.message)) || ++essais > 3) throw e; taille = Math.max(50, Math.floor(taille / 2)); }
+    }
     out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: (x.meta && x.meta.dossier) || '' })));
-    if (!page || page.length < 1000) break;
+    if (!page || page.length < taille) break;
+    dernier = page[page.length - 1].id;
   }
   return out;
 }
