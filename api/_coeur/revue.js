@@ -66,19 +66,18 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
     if (nouvelle) bilan.un_jour++;
   }
 
-  // D2 — objectif de fin des vrais projets (3 au plus par semaine)
+  // D1/D2 — tout dossier a un objectif de fin (03/12 : plus de tri Projets / Suivis) : 3 propositions au plus par semaine
   if (lecteurs.projets) {
-    const genres = await c.base.etats('dossier:');
     const objectifs = await c.base.etats('objectif:');
-    const sans = (await lecteurs.projets()).filter((p) => genres[p.id] && genres[p.id].genre === 'projet' && !objectifs[p.id]).slice(0, 3);
+    const sans = (await lecteurs.projets()).filter((p) => !objectifs[p.id] && !/^\s*·/.test(p.titre || '')).slice(0, 3);
     for (const p of sans) {
       const texte = lecteurs.proposerObjectif ? await lecteurs.proposerObjectif(p).catch(() => null) : null;
       if (!texte) continue;
       const { nouvelle } = await c.poserQuestion({
         cle: 'objectif:' + p.id,
-        texte: `Projet « ${court(p.titre, 40)} » : objectif de fin « ${court(texte, 80)} » ?`,
+        texte: `Dossier « ${court(p.titre, 40)} » : objectif de fin « ${court(texte, 80)} » ?`,
         action: { type: 'objectif_projet', projet: p.id, texte },
-        contexte: { titre: court(`Projet ${p.titre}`), sous: `Fini quand : « ${court(texte, 90)} » ?` }
+        contexte: { titre: court(`Dossier ${p.titre}`), sous: `Fini quand : « ${court(texte, 90)} » ?` }
       });
       if (nouvelle) bilan.objectifs++;
     }

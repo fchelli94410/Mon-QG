@@ -13,16 +13,6 @@ async function synchroNotion(c) {
   const { synchroniser } = await import('./transfert.js');
   const donnees = await lireNotionPourTransfert();
   const bilan = await synchroniser(c, donnees);
-  // suivis terminés : clos seuls (la dernière chose rattachée vient de se fermer)
-  try {
-    const { suivisAFermer } = await import('./transfert.js');
-    const [projets, genres, avant] = await Promise.all([lecteurs.projets(), c.base.etats('dossier:'), c.base.etats('suivi:')]);
-    const { ouverts, fermer } = suivisAFermer(donnees, projets, genres, avant);
-    const { modifierItem } = await import('../_cascade.js');
-    for (const id of fermer) await modifierItem(id, { archived: true }, { dominos: false }).then(() => c.base.etatEcrire('suivi:' + id, { ouverts: 0, clos: new Date().toISOString() })).catch((e) => console.warn('suivi', e.message));
-    for (const [id, n] of Object.entries(ouverts)) if (!fermer.includes(id) && (!avant[id] || avant[id].ouverts !== n)) await c.base.etatEcrire('suivi:' + id, { ouverts: n });
-    bilan.suivis_clos = fermer.length;
-  } catch (e) { console.warn('suivis', e.message); }
   // filet de sécurité : brouillons de Claude liés à une tâche et envoyés sans que l'alerte d'Outlook soit arrivée
   try {
     const { jetonServeur } = await import('../_tri.js');
@@ -153,9 +143,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'projets') {
     let erreur = null;
-    const [projets, genres, objectifs] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('dossier:').catch(() => ({})), c.base.etats('objectif:').catch(() => ({}))]);
-    // Projets (vrais projets, objectif de fin) ou Suivis (un problème à régler) : choisi une fois par Franck
-    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, genre: (genres[p.id] && genres[p.id].genre) || null, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
+    const [projets, objectifs] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({}))]);
+    // 03/12 : une seule liste de dossiers (plus de tri Projets / Suivis), chacun avec son objectif de fin
+    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
   }
   if (vue === 'idees') {
     let erreur = null;
@@ -197,7 +187,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets: projets.filter((p) => p.etat === 'En cours'),
+    projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
     ...q
   };
 }
@@ -357,7 +347,6 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       await c.base.etatEcrire('objectif:' + a.id, { texte: texte.slice(0, 200), le: auj });
       return { ok: true, message: 'Objectif noté' };
     }
-    case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
     default: return { ok: false, message: 'Action inconnue' };
   }

@@ -112,7 +112,7 @@ const VUES = {
       <div class="tuiles">
         <button class="tuile" data-vue="rdv"><b>${rdvs.length}</b><span>rendez-vous</span></button>
         <button class="tuile forte" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
-        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers en cours</span></button>
+        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers</span></button>
       </div>
       <div class="barre"><i style="width:${pct}%"></i></div>
       <p class="prog"><b>${d.fait || 0}</b> fait sur ${total}${lignes.length ? '' : ' · journée terminée'}</p>
@@ -199,17 +199,12 @@ const VUES = {
       + bloc('En ce moment', null, `<div class="stats">${tuile(d.ouvertes, 'tâches ouvertes')}${tuile(d.attentes, 'attentes en cours')}${tuile(d.reponses_30j, 'réponses reçues (30 j)')}${tuile(d.delai_moyen_jours == null ? '—' : d.delai_moyen_jours + ' j', 'délai moyen de réponse')}</div>`, null, null, 'c-rdv')
       + bloc('Fiabilité de Mon QG', null, `<div class="stats">${tuile(d.doublons_evites, 'doublons évités seuls')}${tuile(d.doublons_rates, 'doublons ratés (réunis à la main)')}${tuile(d.erreurs_pour_100 + ' %', 'erreurs pour 100 créations')}${tuile(d.questions_ouvertes, 'questions en attente')}</div>`, null, null, 'c-dossiers');
   },
-  // Dossiers en deux sortes (Franck, 27/11) : Projets (vrais projets, objectif de fin) et Suivis (un problème à régler).
-  // Un dossier pas encore rangé apparaît dans « À trier » avec deux boutons : un appui, une seule fois.
+  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Plus de tri
+  // « Projets / Suivis / À trier » (27/11, remplacé). Un dossier sans objectif de fin montre le bouton pour l'écrire.
   projets(d) {
     if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
-    const aTrier = d.projets.filter((p) => !p.genre);
-    const projets = d.projets.filter((p) => p.genre === 'projet');
-    const suivis = d.projets.filter((p) => p.genre === 'suivi');
-    const trier = (p) => `<li class="projet a-trier" data-dossier="${esc(p.id)}"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span></a><span class="deux"><button data-genre="projet">Projet</button><button data-genre="suivi">Suivi</button></span></li>`;
-    return (aTrier.length ? groupe('À trier', aTrier.length, `<p class="vide-l">Un vrai projet, ou juste un suivi à régler ?</p><ul class="liste">${aTrier.map(trier).join('')}</ul>`, true) : '')
-      + groupe('Projets', projets.length, projets.length ? `<ul class="liste">${projets.map((p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`)).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', !aTrier.length)
-      + groupe('Suivis', suivis.length, suivis.length ? `<ul class="liste">${suivis.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', false);
+    const ligne = (p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`);
+    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true);
   },
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
@@ -474,9 +469,6 @@ function brancher() {
       }
       actionsDe(li);
     };
-  });
-  document.querySelectorAll('.a-trier [data-genre]').forEach((b) => {
-    b.onclick = async () => { const li = b.closest('.a-trier'); li.classList.add('partie'); await action({ action: 'genre_dossier', id: li.dataset.dossier, genre: b.dataset.genre }); charger('projets'); };
   });
   document.querySelectorAll('[data-jour]').forEach((b) => { b.onclick = () => { etat.jourChoisi = b.dataset.jour; $('#contenu').innerHTML = VUES.mois(etat.donnees); brancher(); }; });
   document.querySelectorAll('[data-mois]').forEach((b) => { b.onclick = () => { const [a, m] = etat.mois.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + Number(b.dataset.mois), 1)); etat.mois = d.toISOString().slice(0, 7); etat.jourChoisi = null; charger('mois'); }; });

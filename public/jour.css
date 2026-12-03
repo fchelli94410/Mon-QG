@@ -133,13 +133,6 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .vide-l { color: var(--doux); font-size: 15px; margin: 12px 0 0; }
 .fini-l { color: var(--vert); font-weight: 700; margin: 12px 0 0; }
 
-/* Dossiers à trier : Projet ou Suivi, un appui */
-.a-trier { gap: 10px; }
-.a-trier a { flex: 1; min-width: 0; }
-.deux { display: flex; gap: 6px; flex: none; }
-.deux button { padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700; background: var(--accent-doux); color: var(--accent); }
-.deux button + button { background: var(--doux-fond); color: var(--texte); }
-
 /* Questions Oui/Non */
 .question { background: var(--doux-fond); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
 .question .qt { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }

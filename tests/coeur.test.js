@@ -503,16 +503,17 @@ test('« Fait, j’attends une réponse » : la tâche est faite et une relance 
   assert.match(r.message, /^Fait\. Relance le \d\d\/\d\d$/);
 });
 
-test('Dossiers : rangés une fois en Projet ou Suivi', async () => {
+test('Dossiers : une seule liste (plus de Projets / Suivis), avec l’objectif de fin', async () => {
   const { agir, lireVue, lecteurs } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });
   const avant = lecteurs.projets;
-  lecteurs.projets = async () => [{ id: 'p1', titre: 'Vente Suffren', etat: 'En cours' }, { id: 'p2', titre: 'Amende Opel', etat: 'En cours' }];
+  lecteurs.projets = async () => [{ id: 'p1', titre: 'Vente Suffren', etat: 'En cours' }, { id: 'p2', titre: 'Amende Opel', etat: 'En attente' }];
   try {
-    await agir({ action: 'genre_dossier', id: 'p1', genre: 'projet' }, c);
-    await agir({ action: 'genre_dossier', id: 'p2', genre: 'suivi' }, c);
+    await agir({ action: 'objectif', id: 'p1', texte: 'Acte de vente signé' }, c);
     const v = await lireVue('projets', {}, c);
-    assert.deepEqual(v.projets.map((p) => [p.id, p.genre]), [['p1', 'projet'], ['p2', 'suivi']]);
+    assert.deepEqual(v.projets.map((p) => [p.id, p.objectif]), [['p1', 'Acte de vente signé'], ['p2', null]]);
+    assert.ok(v.projets.every((p) => !('genre' in p)), 'plus de genre projet / suivi');
+    assert.equal((await agir({ action: 'genre_dossier', id: 'p1', genre: 'suivi' }, c)).ok, false, 'le tri Projets / Suivis n’existe plus');
   } finally { lecteurs.projets = avant; }
 });
 
@@ -921,18 +922,6 @@ test('« C’est la même que… » : deux tâches réunies en une, l’autre ra
   assert.equal(c.base.tables.qg_taches.find((t) => t.id === b.tache.id).statut, 'supprimee');
 });
 
-test('Suivi clos tout seul quand la dernière chose rattachée se ferme ; jamais un projet, jamais un suivi sans rien', async () => {
-  const { suivisAFermer } = await import('../api/_coeur/transfert.js');
-  const projets = [{ id: 'S1', titre: 'Amende Opel' }, { id: 'S2', titre: 'TH Arles' }, { id: 'P1', titre: 'Vente Suffren' }];
-  const genres = { S1: { genre: 'suivi' }, S2: { genre: 'suivi' }, P1: { genre: 'projet' } };
-  const avant = { S1: { ouverts: 1 }, P1: { ouverts: 2 } };
-  const r = suivisAFermer({ items: [{ id: 't', parent: 'P1', archived: true, type: 'Tâche' }], relances: [{ statut: 'Répondu', projet: 'Amende Opel' }] }, projets, genres, avant);
-  assert.deepEqual(r.fermer, ['S1'], 'S1 avait une relance, elle vient de se fermer ; S2 n’a jamais rien eu ; P1 est un projet');
-  const r2 = suivisAFermer({ items: [], relances: [{ statut: 'En attente', projet: 'amende opel' }] }, projets, genres, avant);
-  assert.deepEqual(r2.fermer, []);
-  assert.equal(r2.ouverts.S1, 1);
-});
-
 test('Synchro (audit 27/11) : jamais fermé sans fiche fermée confirmée ; jamais ce qui vient d’être créé ; doublon fusionné jamais recréé', async () => {
   const { synchroniser } = await import('../api/_coeur/transfert.js');
   const c = neuf();
@@ -1002,10 +991,10 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
   await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
   await c.base.inserer('qg_taches', { cle: 'vieille', titre: 'Ranger la cave', statut: 'ouverte', date: null, un_jour_depuis: '2026-09-01' });
-  await c.base.etatEcrire('dossier:P1', { genre: 'projet' });
+  await c.base.etatEcrire('objectif:S1', { texte: 'Amende payée', le: '2026-11-01' });
   const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 });
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 }, 'objectif proposé à tout dossier qui n’en a pas (S1 en a un)');
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
   assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
@@ -1016,7 +1005,7 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.repondre(q('unjour:').id, 'Garder');
   const { jourParis: jp } = await import('../api/_coeur/dates.js');
   assert.equal(c.base.tables.qg_taches[0].un_jour_depuis, jp(), 'gardée : 30 jours de plus avant de reposer la question');
-  await c.repondre(q('objectif:').id, 'Oui');
+  await c.repondre(q('objectif:P1').id, 'Oui');
   assert.equal((await c.base.etats('objectif:P1'))[''].texte, 'Appartement Suffren vendu et acte signé');
 });
 
