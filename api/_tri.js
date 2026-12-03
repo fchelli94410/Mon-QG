@@ -24,8 +24,6 @@ const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux pass
 const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const G = 'https://graph.microsoft.com/v1.0';
-// ancien préfixe d'ID de dossiers (plus utilisé)
-const P = 'AAMkADFhMjFmNTkyLTc0OGQtNGJjNi1hNDYzLTc1OTFiOTdmMzQ4OAAuAAAAAAAHK835-36qQ7UPuWWkz343AQCJKPLUCwo5Q6o7n5MkAfgjAA';
 
 // Règles de rangement (mails lus) : SECOURS seulement. La vraie liste est dans OneDrive « passages/mails.md » (fichier unique, 04/11), relue toutes les 10 min.
 // Règles de rangement (mails lus), dans l'ordre : la première qui correspond gagne.
@@ -822,7 +820,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     } catch (e) { console.warn('règles newsletters', e.message); }
   }
   const avecTache = await mailsAvecTache().catch((e) => { console.warn('mails avec tâche', e.message); return new Set(); });
-  const rienAFaire = new Set(), rangesIA = [];
   const copiesLues = [];
   for (const m of inbox) {
     // 27/11 refonte : un mail à suivre (drapeau, ex. « Consulte le message sur impots.gouv » devenu tâche) ne bouge jamais,
@@ -1068,12 +1065,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
   await ecrireEtat(L, L.etat);
-  // la liste des mails rangés par l'IA va au Journal (bulle du coach) : Franck peut vérifier pendant le test
-  if (rangesIA.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
-    Titre: { title: [{ text: { content: `Cette nuit, ${rienAFaire.size} mail${rienAFaire.size > 1 ? 's' : ''} « rien à faire » rangé${rienAFaire.size > 1 ? 's' : ''} hors de la boîte` } }] },
-    Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
-    'Résumé': { rich_text: [{ text: { content: rangesIA.map((x) => '• ' + String(x).slice(0, 120)).join('\n').slice(0, 1900) } }] }
-  } })).catch((e) => console.warn('journal IA nuit', e.message));
   // 14/11 : chaque pièce jointe enregistrée est notée au Journal avec son dossier exact (Claude retrouve un fichier sans chercher)
   if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: `Pièces jointes enregistrées : ${lmnp.chemins.length} fichier${lmnp.chemins.length > 1 ? 's' : ''}` } }] },
@@ -1087,7 +1078,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   console.log('tri chrono :', JSON.stringify({ total: Date.now() - debut, ...chrono, reportees }));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',
-    rangesIA.length ? `${rienAFaire.size} rangés car « rien à faire » (IA)` : '',
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
