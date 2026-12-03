@@ -67,7 +67,7 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 |---|---|---|
 | P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
 | P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord. | `_coeur/index.js` `verifierRendezVous`, `_tri.js` |
-| P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). | partout |
+| P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). Exceptions accordées par Franck : « Sans intérêt » de plus de 30 jours (150 par nuit) et, depuis le 03/12 soir, pub / avis de connexion / code qu'il a lui-même mis dans « À ranger » → « Éléments supprimés » (récupérable dans Outlook). | partout, `_tri.js` |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
 | P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
 

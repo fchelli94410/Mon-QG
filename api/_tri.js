@@ -22,6 +22,9 @@ import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionRepon
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
 const A_TRAITER = 'À traiter'; // 28/11 : les mails devenus tâches
+// 03/12 soir (accord de Franck) : une pub, un avis de connexion ou un code que Franck a lui-même mis dans « À ranger » (il l'a vu)
+// va directement dans « Éléments supprimés » (récupérable dans Outlook) au lieu d'encombrer « Sans intérêt ».
+const CORBEILLE = 'Éléments supprimés (pub vue par Franck)';
 const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort de sa boîte ; Mon QG les range ensuite
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 const G = 'https://graph.microsoft.com/v1.0';
@@ -229,8 +232,14 @@ async function tenirRegleOutlook(rt, liste, dossier, etat) {
 async function viderSansInteret(at, id) {
   if (!id) return 0;
   const avant = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
-  const d = await gget(at, `/me/mailFolders/${id}/messages?$select=id&$top=50&$filter=${encodeURIComponent(`receivedDateTime lt ${avant}`)}`).catch(() => ({ value: [] }));
-  return deplacer(at, (d.value || []).map((m) => ({ id: m.id, vers: 'deleteditems' })));
+  // 03/12 soir : 150 par nuit (avant 50 : « Sans intérêt » gardait plus de 2 300 mails)
+  let n = 0;
+  for (let p = 0; p < 3; p++) {
+    const d = await gget(at, `/me/mailFolders/${id}/messages?$select=id&$top=50&$filter=${encodeURIComponent(`receivedDateTime lt ${avant}`)}`).catch(() => ({ value: [] }));
+    if (!(d.value || []).length) break;
+    n += (await deplacer(at, d.value.map((m) => ({ id: m.id, vers: 'deleteditems' })))) || 0;
+  }
+  return n;
 }
 // Regroupement des anciens dossiers (décision du 04/11) : leurs mails vont dans les 4 grands dossiers,
 // un peu à chaque passage de rangement. Les dossiers vides restent (jamais de suppression). Un dossier inconnu n'est pas touché.
@@ -865,9 +874,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       }
       gardes++; continue;
     }
-    if (estConnexion(m) && reglesFranck[adr(m).toLowerCase()] !== false) { if ((m.isRead || m.aRanger) && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
+    if (estConnexion(m) && reglesFranck[adr(m).toLowerCase()] !== false) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else if (m.isRead && PUB) { moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // non lu : reste dans la boîte
     // 27/11 refonte (M7) : expéditeur classé « je range » par Franck à la revue du dimanche = pub connue
-    if (reglesFranck[adr(m).toLowerCase()] !== false && (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
+    if (reglesFranck[adr(m).toLowerCase()] !== false && (estPub(m) || reglesFranck[adr(m).toLowerCase()] === true || newsletters.has(m.id))) { if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; } else { if (PUB) moves.push({ id: m.id, vers: PUB }); pubs++; } m.fait = true; continue; } // B7 (audit 03/12) : « je garde » gagne sur pub
     // 27/11 refonte (cahier des charges M5-M6, cas SNCF) : un mail qui n'est pas une pub connue ne quitte la boîte que s'il a
     // été LU, et seulement la nuit ; un mail à suivre (drapeau) ne bouge jamais. Règle unique : api/_coeur/regles.js (peutRanger).
     // « À ranger » : rangé dès que l'IA l'a lu (Franck l'a déjà vu) ; sinon il attend dans « À ranger » le passage suivant
@@ -979,7 +988,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           // 03/12 soir (accord de Franck) : une pub évidente part même non lue = jugée pub par l'IA ET envoyée en masse
           // (lien de désabonnement) ET sans mot de facture, paiement, contrat, impôt… (TRANSACTIONNEL)
           const evidente = masse.has(m.id) && !TRANSACTIONNEL.test(`${m.subject || ''} ${String(m.bodyPreview || '').slice(0, 300)}`);
-          if (PUB && (m.isRead || evidente || m.aRanger)) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
+          if (m.aRanger) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier[CORBEILLE] = (parDossier[CORBEILLE] || 0) + 1; }
+          else if (PUB && (m.isRead || evidente)) { moves.push({ id: m.id, vers: PUB }); pubsIA++; }
           if (coeurActif()) { const { coeur } = await import('./_coeur/index.js'); await (await import('./_coeur/revue.js')).noterDouteux(coeur({ qui: 'tri' }).base, adr(m), nomDe(m)).catch(() => {}); }
           continue;
         }
