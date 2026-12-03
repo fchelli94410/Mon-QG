@@ -540,10 +540,17 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     if (!dossiers.length) return bilan;
     const ids = new Set(dossiers.map((d) => d.id));
     const sans = await base.etats('sans-dossier:').catch(() => ({}));
-    const elements = [
+    // audit 03/12 : un élément déjà en question, ou laissé en doute il y a moins de 7 jours, n'est pas repris chaque nuit
+    // (avant : les 40 mêmes repassaient à l'IA toutes les nuits, les suivants jamais)
+    const vus = await base.etats('rattacher-vu:').catch(() => ({}));
+    const enQuestion = new Set((await base.lire('qg_questions', { statut: 'ouverte' })).map((q) => q.cle));
+    const ilYa7 = ajouterJours(aujourdhui(), -7);
+    const tous = [
       ...(await base.lire('qg_taches', { statut: 'ouverte' })).map((x) => ({ table: 'qg_taches', el: x })),
       ...(await base.lire('qg_relances', { statut: 'ouverte' })).map((x) => ({ table: 'qg_relances', el: x }))
-    ].filter(({ el }) => !(el.dossier_id && ids.has(el.dossier_id)) && !sans[el.id]).slice(0, max);
+    ].filter(({ el }) => !(el.dossier_id && ids.has(el.dossier_id)) && !sans[el.id] && !enQuestion.has(`rattacher:${el.id}`) && !(vus[el.id] && vus[el.id].le > ilYa7));
+    const elements = tous.slice(0, max);
+    bilan.restants = tous.length - elements.length; // P4 : la limite est dite, pas muette
     for (const { table, el } of elements) {
       const nom = el.titre || el.objet;
       const lie = await parentNotion(table, el).catch(() => null);
@@ -555,7 +562,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const c = await choisir(el, dossiers).catch(() => ({ verdict: 'doute', choix: [] }));
       if (c.verdict === 'sur' && c.dossier === 'aucun') { await base.etatEcrire('sans-dossier:' + el.id, { le: aujourdhui(), par: 'ia' }); bilan.aucun++; continue; }
       if (c.verdict === 'sur') { await rattacher(table, el.id, c.dossier.id, c.dossier.titre); bilan.rattachees.push(`${nom} → ${c.dossier.titre}`); continue; }
-      if (bilan.questions >= maxQuestions || !c.choix.length) continue;
+      if (bilan.questions >= maxQuestions || !c.choix.length) { if (!c.choix.length) await base.etatEcrire('rattacher-vu:' + el.id, { le: aujourdhui() }).catch(() => {}); continue; }
       const options = Object.fromEntries(c.choix.map((d) => [court(d.titre, 50), d.id]));
       const { nouvelle } = await poserQuestion({
         cle: `rattacher:${el.id}`,

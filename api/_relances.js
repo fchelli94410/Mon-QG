@@ -27,11 +27,19 @@ export function relance(page) {
 
 // Relances en cours (« En attente » ou « Relancé »), la plus urgente d'abord.
 export async function openRelances() {
-  const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', {
-    page_size: 100, sorts: [{ property: 'Prochaine relance', direction: 'ascending' }],
-    filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] }
-  }));
-  return (d.results || []).map(relance);
+  // audit 03/12 : toutes les pages (avant : 100 au plus, sans le dire)
+  const out = [];
+  let curseur;
+  do {
+    const d = await withRetry(() => notion(`data_sources/${relancesDs()}/query`, 'POST', {
+      page_size: 100, sorts: [{ property: 'Prochaine relance', direction: 'ascending' }],
+      filter: { or: [{ property: 'Statut', select: { equals: 'En attente' } }, { property: 'Statut', select: { equals: 'Relancé' } }] },
+      ...(curseur ? { start_cursor: curseur } : {})
+    }));
+    out.push(...(d.results || []).map(relance));
+    curseur = d.has_more ? d.next_cursor : null;
+  } while (curseur && out.length < 1000);
+  return out;
 }
 
 // Lit une fiche et vérifie qu'elle est bien dans la base Relances.
