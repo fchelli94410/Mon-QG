@@ -7,8 +7,9 @@ import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
+import { jugerDoublon } from './juge.js';
 
-export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg' } = {}) {
+export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
     await base.inserer('qg_historique', { table_nom: table, element_id: element, action, avant: avant || null, apres: apres || null, par, quand: new Date().toISOString() });
   };
@@ -65,6 +66,9 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return oui ? fusionnerTache(action.existant, action.donnees) : creerTache({ ...action.donnees, forcer: true });
       case 'meme_relance':
         return oui ? fusionnerRelance(action.existant, action.donnees) : creerRelance({ ...action.donnees, forcer: true });
+      // 03/12 : deux tâches déjà dans la liste qui se ressemblent (passage de nuit) : Oui = réunies en une
+      case 'reunir_taches':
+        return oui ? reunirTaches(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
         return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
       case 'creer_relance':
@@ -159,6 +163,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const v = comparer(titre, ouvertes);
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {
+        // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
+        const j = await juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+        if (j.verdict === 'meme') {
+          const r = await fusionnerTache(v.element.id, { ...d, date });
+          await trace('qg_taches', v.element.id, 'doublon-auto', null, { titre, raison: j.raison || '' });
+          return { ...r, raison: 'doublon_auto' };
+        }
+        if (j.verdict === 'different') return creerTache({ ...d, date, forcer: true });
         const { question } = await poserQuestion({
           cle: `meme_tache:${v.element.id}:${empreinte(titre)}`,
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
@@ -263,6 +275,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       if (v.verdict === 'doute' || memePersonne.length) {
         // même personne déjà attendue : on demande toujours avant d'ouvrir une seconde attente
         const proche = v.element || memePersonne.sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
+        // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
+        const j = await juge({ objet, contact: d.contact, prochaine }, proche, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+        if (j.verdict === 'meme') {
+          const r = await fusionnerRelance(proche.id, { ...d, prochaine });
+          await trace('qg_relances', proche.id, 'doublon-auto', null, { objet, raison: j.raison || '' });
+          return { ...r, raison: 'doublon_auto' };
+        }
+        if (j.verdict === 'different') return creerRelance({ ...d, prochaine, forcer: true });
         const { question } = await poserQuestion({
           cle: `meme_relance:${proche.id}:${empreinte(objet)}`,
           texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
@@ -404,8 +424,41 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { garde: g.tache, retiree: s.tache };
   }
 
+  // 03/12 (Franck : « traite les doublons seul à 90 %, je n'interviens que sur un vrai doute ») : chaque nuit, les tâches
+  // ouvertes qui se ressemblent sont jugées ; sûr = réunies (la plus ancienne gardée) ; pas sûr = une question Oui/Non.
+  async function nettoyerDoublons({ max = 20 } = {}) {
+    const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
+    const retirees = new Set();
+    const bilan = { reunies: [], questions: 0, jugees: 0 };
+    for (let i = 1; i < ouvertes.length && bilan.jugees < max; i++) {
+      const t = ouvertes[i];
+      if (retirees.has(t.id)) continue;
+      const avant = ouvertes.slice(0, i).filter((x) => !retirees.has(x.id));
+      const v = comparer(t.titre, avant);
+      if (v.verdict === 'nouveau') continue;
+      bilan.jugees++;
+      const j = await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict === 'different') continue;
+      if (j.verdict === 'meme') {
+        await reunirTaches(v.element.id, t.id);
+        await trace('qg_taches', t.id, 'doublon-auto', null, { avec: v.element.id, raison: j.raison || '' });
+        retirees.add(t.id);
+        bilan.reunies.push(`${t.titre} → ${v.element.titre}`);
+        continue;
+      }
+      const { nouvelle } = await poserQuestion({
+        cle: `reunir:${[t.id, v.element.id].sort().join(':')}`,
+        texte: `« ${court(t.titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
+        action: { type: 'reunir_taches', garder: v.element.id, retirer: t.id },
+        contexte: { titre: court(t.titre), sous: `Même chose que « ${court(v.element.titre)} » ? (Oui = réunies en une)` }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    return bilan;
+  }
+
   return {
-    base, poserQuestion, repondre, commenter, commentaires, reunirTaches,
+    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, nettoyerDoublons,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,

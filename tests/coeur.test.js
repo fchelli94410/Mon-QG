@@ -768,6 +768,25 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
   assert.equal(lienMail({ source_id: 'notion:123' }), null);
 });
 
+test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute' };
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
+  await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
+  const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
+  assert.equal(r.raison, 'doublon_auto');
+  assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 1);
+  // nuit : deux tâches déjà là (créées de force), réunies seules
+  const c2 = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
+  await c2.creerTache({ titre: 'Vider le compte Binance', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Retire tes actifs de Binance', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Appeler la mairie d’Arles', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Écrire à la mairie d’Arles pour le parking', date: JOUR, forcer: true });
+  const b = await c2.nettoyerDoublons();
+  assert.equal(b.reunies.length, 1);
+  assert.equal(b.questions, 1);
+  assert.equal(c2.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 3);
+});
+
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
   const { comprendre, valider } = await import('../api/_coeur/oral.js');
   let appels = 0;
