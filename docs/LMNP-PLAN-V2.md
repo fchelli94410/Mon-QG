@@ -28,7 +28,7 @@ Date : 03/12/2026. Remplace le plan v1 (docs/LMNP-PLAN-DE-TRAVAIL.md) pour les p
 | B4 | Mutation `_autocontrole.js` (92 %), `_lmnp.js` calcul (20 → ~65 %, 8 tests à la main) | FAIT ; `_gestion.js` reste | tests/calcul-reference.test.js, mutation-renfort.test.js |
 | B5 | Tests par propriétés + rejeu d'années 2026-2035 inventées (300 registres au hasard, autocontrôle sans anomalie, conservation des reports) | FAIT | tests/proprietes.test.js (457 tests verts) |
 | B6 | Réconciliation : chaque ligne du relevé 2026 pointée, reste non expliqué = 0 | FAIT en réel le 03/12 15h57 : 234 cases ok, 0 anomalie d'autocontrôle (281 cases), 3 519 fichiers lus sans erreur ; reste non expliqué = 5 dépenses d'octobre sans justificatif | sortie etat_lmnp 2026 |
-| B7 | Rapprochement chiffres outil ↔ liasse Fideliance ↔ FEC | BLOQUÉ par un défaut trouvé : la lecture du grand livre/liasse 2025 renvoyait 404 (fichier de l'index sans dossier lu « à la racine »). Correctif écrit + 4 tests (461 verts), commit local, à pousser avec « oui » puis rejouer B7 | tests/compta-url.test.js |
+| B7 | Rapprochement outil ↔ grand livre ↔ FEC | EN COURS : correctif en production (85c1196), lecture réelle OK (5 documents lus). Vérifié : FNP CAPEX BILAN 2025 = 1 032,00 € au crédit, identique dans le grand livre et le FEC du 02/12 et dans l'outil. Reste : amortissements, loyers, charges | sortie verifier_compta 03/12 16h20 |
 | B8 | Lecture auto des comptes 408 du grand livre (fin de la valeur codée en dur) | À FAIRE | — |
 | B9 | Export FEC conforme (test de format) pour 2027 sans Fideliance | À FAIRE | — |
 | C1 | Autocontrôle FCI/Chelsy/perso : tests + alerte rouge à l'écran | EN COURS | commit d1e1c9c |
