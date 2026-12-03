@@ -77,3 +77,29 @@ export function quotePartLignes(lignesCentimes, tauxCentiemes) {
   const global = quotePart(lignesCentimes.reduce((s, m) => s + m, 0), tauxCentiemes).part;
   return { details, somme, global, ecartArrondi: somme - global };
 }
+
+// Recette comptée sur deux biens : même source + même mois + même montant, lignes « Compté = Oui » sur des biens différents (cas T1 Paix, 23 787 €).
+export function recetteDeuxBiens(recettes = []) {
+  const lignes = recettes.map((r, i) => ({ i, bien: norm(r.Bien), s: norm(r.Source), p: String(r.Date || '').slice(0, 7), m: versCentimes(r.Montant), r }))
+    .filter((x) => x.m && x.s && String(x.r['Compté'] || '').trim().toLowerCase() === 'oui');
+  const constats = [];
+  for (let a = 0; a < lignes.length; a++) for (let b = a + 1; b < lignes.length; b++) {
+    const x = lignes[a], y = lignes[b];
+    if (x.bien === y.bien || x.s !== y.s || x.p !== y.p || x.m !== y.m) continue;
+    if (/pas un doublon|deux biens distincts|2 s[ée]jours/i.test(`${x.r.Remarque || ''} ${y.r.Remarque || ''}`)) continue;
+    constats.push({ code: 'recette_deux_biens', bien: x.r.Bien, document: x.r.Source, periode: x.p, montant: x.m / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même recette (${x.m / 100} €, ${x.r.Source}, ${x.p}) comptée pour ${x.r.Bien} et ${y.r.Bien}` });
+  }
+  return constats;
+}
+
+// Même objet amorti deux fois : même bien + même composant + même montant sur plusieurs lignes.
+export function doubleAmortissement(amortissements = []) {
+  const vus = new Map(); const constats = [];
+  amortissements.forEach((a, i) => {
+    const m = versCentimes(a['Montant 2026']); if (!m) return;
+    const k = `${norm(a.Bien)}|${norm(a.Composant)}|${m}`;
+    if (vus.has(k) && !/pas un doublon|distincts/i.test(String(a.Remarque || ''))) constats.push({ code: 'double_amortissement', bien: a.Bien, document: a.Composant, montant: m / 100, detail: `lignes ${vus.get(k) + 2} et ${i + 2} : ${a.Composant} (${a.Bien}) amorti deux fois pour ${m / 100} €` });
+    else vus.set(k, i);
+  });
+  return constats;
+}

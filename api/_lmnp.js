@@ -8,8 +8,8 @@ import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
-import { filtrerConstats, REGLES_INITIALES } from './_reglees.js';
-import { deuxiemeMoteur, doublonsCharges } from './_controles.js';
+import { filtrerConstats, peutPoserQuestion, REGLES_INITIALES } from './_reglees.js';
+import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -372,6 +372,8 @@ const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/12 : registre des points réglés (s'ajoute à REGLES_INITIALES)
+// Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
+export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
@@ -508,6 +510,7 @@ export function nonReconnus(docs, fichiers, an, decisions = {}) {
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
+let reglesCache = null; // registre « Points réglés.json » du dernier état lu (alimenté par etatLMNP)
 export async function questionsLMNP() {
   try {
     const d = await withRetry(() => notion(`data_sources/${(process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim()}/query`, 'POST', {
@@ -515,7 +518,10 @@ export async function questionsLMNP() {
       filter: { and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }, { property: 'Titre', title: { starts_with: 'LMNP' } }] }
     }));
     const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((x) => x.plain_text).join('');
-    return (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
+    const toutes = (d.results || []).map((r) => ({ rowId: r.id, texte: txt(r.properties.Titre).replace(/^LMNP\s*:\s*/, ''), detail: txt(r.properties['Résumé']) }));
+    // 03/12 (règle R4) : une question dont la réponse existe déjà dans le registre des points réglés n'est jamais posée
+    const registre = [...REGLES_INITIALES, ...(reglesCache || [])];
+    return toutes.filter((q) => peutPoserQuestion({ texte: `${q.texte} ${q.detail}` }, registre).poser);
   } catch { return []; }
 }
 async function lirePointage(at, an) {
@@ -545,6 +551,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const erreursLecture = [];
   const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
   const [reglages, decisionsLues, reglesLues] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an))]);
+  if (Array.isArray(reglesLues)) reglesCache = reglesLues;
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
   const chemins = new Set();
@@ -997,7 +1004,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const sm = deuxiemeMoteur({ charges, recettes }, ch);
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
-  const anomalies = [...ac.anomalies, ...sm.constats];
+  const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...provisionsRededuites(Array.isArray(provLues) ? provLues : [], charges)], registre).affiches;
+  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };

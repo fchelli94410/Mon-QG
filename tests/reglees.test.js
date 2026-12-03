@@ -52,3 +52,10 @@ test('ajout sans doublon, rien n\'est jamais supprimé', () => {
   r = ajouterEntree(r.registre, { sujet: 'sans preuve' });
   assert.ok(r.erreurs); assert.equal(r.registre.length, 1);
 });
+
+test('question déjà tranchée : jamais posée', async () => {
+  const { peutPoserQuestion, REGLES_INITIALES } = await import('../api/_reglees.js');
+  const r = peutPoserQuestion({ texte: 'Report 2026 des amortissements : 23 361 € ?' }, REGLES_INITIALES);
+  assert.equal(r.poser, false);
+  assert.equal(peutPoserQuestion({ texte: 'Nouvelle facture plombier Arles mars' }, REGLES_INITIALES).poser, true);
+});

@@ -42,3 +42,14 @@ test('quote-part en centimes avec arrondi tracé (27,94 %)', () => {
   const r = quotePartLignes([100, 100, 100], 3333);
   assert.equal(r.details.length, 3); assert.equal(typeof r.ecartArrondi, 'number');
 });
+
+test('recette sur deux biens : détectée ; écartée si remarque ; registre 2026 propre', async () => {
+  const { recetteDeuxBiens, doubleAmortissement } = await import('../api/_controles.js');
+  const l = [{ Date: '2025-03', Bien: 'Courbevoie', Source: 'Airbnb', Montant: 23787, 'Compté': 'Oui', Remarque: '' }, { Date: '2025-03', Bien: 'Saint-Maurice', Source: 'Airbnb', Montant: '23 787,00', 'Compté': 'Oui', Remarque: '' }];
+  assert.equal(recetteDeuxBiens(l).length, 1);
+  l[1]['Compté'] = 'Non'; assert.equal(recetteDeuxBiens(l).length, 0);
+  assert.deepEqual(recetteDeuxBiens(entree().recettes), []);
+  const am = [{ Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 120 }, { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': '120,00' }];
+  assert.equal(doubleAmortissement(am).length, 1);
+  assert.deepEqual(doubleAmortissement(entree().amortissements), []);
+});
