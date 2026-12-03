@@ -172,6 +172,10 @@
     {
       "path": "/api/tri?nuit=1",
       "schedule": "47 22 * * *"
+    },
+    {
+      "path": "/api/tri?entretien=1",
+      "schedule": "17 23 * * *"
     }
   ]
 }
