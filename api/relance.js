@@ -1,5 +1,5 @@
 // PATCH /api/relance?id=...  { action }  -> met à jour un dossier de la base « Relances » depuis l'écran d'accueil.
-// action « relance » : Franck vient de relancer (compteur +1, prochaine relance dans 7 jours).
+// action « relance » : Franck vient de relancer (compteur +1, prochaine relance dans 5 jours ouvrés).
 // action « repondu » : la réponse est arrivée.
 // action « retour »  : « Annuler » — remet les valeurs d'avant (statut, dates, compteur) envoyées par l'écran.
 // Uniquement les fiches de cette base ; rien n'est supprimé.
@@ -53,7 +53,7 @@ De qui : ${row.contact || ''}
 Déjà relancé : ${row.nombre_relances || 0} fois.
 ${orig ? 'Son premier mail (début) : ' + String(orig.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 400) : ''}
 Réponds UNIQUEMENT avec le texte du mail.`;
-  for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'].filter(Boolean))]) {
+  for (const model of [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))]) {
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', signal: ctl.signal, headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: consigne }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 300 } }) });

@@ -68,7 +68,7 @@ h1 { margin: 2px 0 0; font-size: 34px; line-height: 1.15; font-weight: 800; lett
 /* Choix de la période (Programme) */
 .astuce { margin: 10px 2px 0; font-size: 14px; opacity: .9; }
 .astuce .tout { color: #fff; font-weight: 800; text-decoration: underline; font-size: 14px; }
-.periodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; background: rgba(255, 255, 255, .15); border-radius: 12px; padding: 4px; }
+.periodes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; background: rgba(255, 255, 255, .15); border-radius: 12px; padding: 4px; }
 .periodes button { padding: 9px 2px; border-radius: 9px; color: #fff; font-size: 14px; font-weight: 700; opacity: .85; }
 .periodes button[aria-current="true"] { background: #fff; color: var(--accent); opacity: 1; }
 .bloc.c-retard { --c: var(--rouge); --c-doux: var(--orange-doux); }
@@ -132,13 +132,6 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 
 .vide-l { color: var(--doux); font-size: 15px; margin: 12px 0 0; }
 .fini-l { color: var(--vert); font-weight: 700; margin: 12px 0 0; }
-
-/* Dossiers à trier : Projet ou Suivi, un appui */
-.a-trier { gap: 10px; }
-.a-trier a { flex: 1; min-width: 0; }
-.deux { display: flex; gap: 6px; flex: none; }
-.deux button { padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700; background: var(--accent-doux); color: var(--accent); }
-.deux button + button { background: var(--doux-fond); color: var(--texte); }
 
 /* Questions Oui/Non */
 .question { background: var(--doux-fond); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }

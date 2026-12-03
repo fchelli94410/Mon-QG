@@ -13,16 +13,6 @@ async function synchroNotion(c) {
   const { synchroniser } = await import('./transfert.js');
   const donnees = await lireNotionPourTransfert();
   const bilan = await synchroniser(c, donnees);
-  // suivis terminés : clos seuls (la dernière chose rattachée vient de se fermer)
-  try {
-    const { suivisAFermer } = await import('./transfert.js');
-    const [projets, genres, avant] = await Promise.all([lecteurs.projets(), c.base.etats('dossier:'), c.base.etats('suivi:')]);
-    const { ouverts, fermer } = suivisAFermer(donnees, projets, genres, avant);
-    const { modifierItem } = await import('../_cascade.js');
-    for (const id of fermer) await modifierItem(id, { archived: true }, { dominos: false }).then(() => c.base.etatEcrire('suivi:' + id, { ouverts: 0, clos: new Date().toISOString() })).catch((e) => console.warn('suivi', e.message));
-    for (const [id, n] of Object.entries(ouverts)) if (!fermer.includes(id) && (!avant[id] || avant[id].ouverts !== n)) await c.base.etatEcrire('suivi:' + id, { ouverts: n });
-    bilan.suivis_clos = fermer.length;
-  } catch (e) { console.warn('suivis', e.message); }
   // filet de sécurité : brouillons de Claude liés à une tâche et envoyés sans que l'alerte d'Outlook soit arrivée
   try {
     const { jetonServeur } = await import('../_tri.js');
@@ -39,7 +29,7 @@ export function synchroSiBesoin(c, { attendre = (p) => p } = {}) {
   return 'lancee';
 }
 
-const MAX_QUESTIONS = 3; // Q5 : 3 questions visibles au plus
+const MAX_QUESTIONS = 1; // 03/12 (Franck) : UNE seule question à la fois sur l'accueil (remplace Q5 « 3 au plus »)
 
 // Lecture des projets et idées (Notion). Remplaçables dans les tests.
 export const lecteurs = {
@@ -101,27 +91,36 @@ const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
 export function presenter(q, { taches = [], relances = [] } = {}) {
   const a = q.action || {};
   const parId = (liste, id) => liste.find((x) => x.id === id);
+  const ouverte = (liste, id) => !!parId(liste, id); // donnees() ne lit que ce qui est ouvert
+  const INUTILE = { titre: '', sous: '', inutile: true };
+  const le = q.cree_le ? ` (${String(q.cree_le).slice(8, 10)}/${String(q.cree_le).slice(5, 7)})` : '';
+  // 03/12 (Franck) : jamais une question dont la réponse n'a plus d'objet (l'élément visé est fermé ou déjà réglé)
+  if ((a.type === 'reunir_taches') && !(ouverte(taches, a.garder) && ouverte(taches, a.retirer))) return INUTILE;
+  if ((a.type === 'reunir_relances') && !(ouverte(relances, a.garder) && ouverte(relances, a.retirer))) return INUTILE;
+  if (a.type === 'rattacher' && !ouverte(a.table === 'qg_relances' ? relances : taches, a.id)) return INUTILE;
+  if (a.type === 'un_jour') { const t = parId(taches, a.tache); if (!t || t.date) return INUTILE; }
+  if ((a.type === 'decider_relance') && !ouverte(relances, a.relance)) return INUTILE;
+  if (a.type === 'envoi_regle_tache' && !ouverte(taches, a.tache)) return INUTILE;
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
-    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que « ${court(autre.titre, 40)} » ?` : 'Déjà dans ta liste ?' };
+    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que ta tâche « ${court(autre.titre, 40)} » ? (Oui = rien de nouveau ; Non = je l’ajoute)` : 'Déjà dans ta liste ? (Non = je l’ajoute)' };
   }
   if (a.type === 'meme_relance') {
     const autre = parId(relances, a.existant);
     const qui = nom(a.donnees && a.donnees.contact);
-    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ?` : 'Déjà suivie ?' };
+    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ? (Oui = rien de nouveau ; Non = je la suis à part)` : 'Déjà suivie ? (Non = je la suis)' };
   }
   if (a.type === 'fermer_relance') {
-    // 03/12 (Franck) : « Mail de noreply@… Est-ce la réponse attendue ? » ne disait ni le mail ni l'attente.
-    // On montre l'objet du mail et l'attente concernée ; si l'attente est déjà close, la question ne sert plus.
+    // 03/12 (Franck) : on montre qui a écrit, l'objet, la date et l'attente concernée ; attente déjà close = question inutile
     const r = parId(relances, a.relance);
-    if (!r) return { titre: '', sous: '', inutile: true };
+    if (!r) return INUTILE;
     const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
     const qui = nom(m ? m[1] : '') || 'Un contact';
     const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';
-    return { titre: court(`Mail de ${qui}${objet}`, 70), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
+    return { titre: court(`Mail de ${qui}${objet}${le}`, 80), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
   }
-  if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre), sous: q.contexte.sous || '' };
-  return { titre: court(q.texte, 60), sous: '' };
+  if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
+  return { titre: court(q.texte, 90), sous: '' };
 }
 
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
@@ -129,7 +128,10 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
-  const utiles = questions.map((x) => ({ x, p: presenter(x, d) })).filter(({ p }) => !p.inutile);
+  const vues = questions.map((x) => ({ x, p: presenter(x, d) }));
+  // une question devenue sans objet est rangée « expirée » (plus jamais montrée, ni comptée)
+  for (const { x } of vues.filter(({ p }) => p.inutile)) c.base.modifier('qg_questions', x.id, { statut: 'expiree' }, x.version).catch(() => {});
+  const utiles = vues.filter(({ p }) => !p.inutile);
   const q = { questions: utiles.slice(0, MAX_QUESTIONS).map(({ x, p }) => ({ id: x.id, texte: x.texte, choix: x.choix, ...p })), questions_en_attente: Math.max(0, utiles.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
@@ -153,9 +155,9 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   if (vue === 'projets') {
     let erreur = null;
-    const [projets, genres, objectifs] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('dossier:').catch(() => ({})), c.base.etats('objectif:').catch(() => ({}))]);
-    // Projets (vrais projets, objectif de fin) ou Suivis (un problème à régler) : choisi une fois par Franck
-    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, genre: (genres[p.id] && genres[p.id].genre) || null, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
+    const [projets, objectifs] = await Promise.all([(lecteurs.projets)().catch((e) => { erreur = `Notion : ${e.message}`; return null; }), c.base.etats('objectif:').catch(() => ({}))]);
+    // 03/12 : une seule liste de dossiers (plus de tri Projets / Suivis), chacun avec son objectif de fin
+    return { aujourdhui: auj, projets: projets && projets.map((p) => ({ ...p, objectif: (objectifs[p.id] && objectifs[p.id].texte) || null })), erreur };
   }
   if (vue === 'idees') {
     let erreur = null;
@@ -197,7 +199,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
     fait: faitAujourdhui,
     a_decider: relancesADecider(d.relances, auj).length,
     un_jour_a_revoir: unJourAReproposer(d.taches, auj).length,
-    projets: projets.filter((p) => p.etat === 'En cours'),
+    projets, // 03/12 : le compteur « dossiers » = la page Dossiers (tous les dossiers ouverts)
     ...q
   };
 }
@@ -207,8 +209,10 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   const a = corps || {};
   const auj = jourParis();
   const { copierTache, copierRelance } = await import('./miroir.js');
-  const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi); return r; };
-  const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi); return r; };
+  // audit 03/12 : une tâche ou attente créée ici garde l'id de sa copie Notion (sinon la fiche Notion ne se fermait jamais)
+  const lier = (table, el) => async (x) => { if (x && x.id && el && el.id && !el.notion_id) { await c.base.modifier(table, el.id, { notion_id: x.id }).catch(() => {}); el.notion_id = x.id; } };
+  const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi).then(quoi === 'creee' ? lier('qg_taches', r && r.tache) : null); return r; };
+  const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi).then(quoi === 'creee' ? lier('qg_relances', r && r.relance) : null); return r; };
   switch (a.action) {
     // 03/12 (Franck) : « Préparer la relance (brouillon) » : l'IA l'écrit, elle est rangée en brouillon dans Outlook (jamais envoyée)
     case 'brouillon_relance': {
@@ -222,6 +226,20 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (!b.ok) return b;
       await c.commenter('qg_relances', r.id, 'Relance préparée en brouillon dans Outlook').catch(() => {});
       return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
+    }
+    // 03/12 (Franck) : « Préparer la réponse (brouillon) » sur une tâche venue d'un mail ; le brouillon est lié à la tâche
+    case 'brouillon_reponse': {
+      const t = await c.base.un('qg_taches', 'id', a.id);
+      if (!t) return { ok: false, message: 'Tâche introuvable' };
+      const { jetonServeur } = await import('../_tri.js');
+      const at = await jetonServeur().catch(() => null);
+      if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
+      const { preparerReponse } = await import('./relanceBrouillon.js');
+      const b = await preparerReponse(at, t, a.texte);
+      if (!b.ok) return b;
+      const { lierBrouillon } = await import('./brouillons.js');
+      await lierBrouillon(c, at, { brouillonId: b.id, tache: t.id, repondreA: b.repondreA }).catch((e) => console.warn('lien brouillon', e.message));
+      return { ok: true, message: 'Réponse prête dans tes brouillons Outlook (la tâche se cochera quand tu l’enverras)', lien: b.lien };
     }
     case 'faite': await tache(() => c.terminerTache(a.id), 'faite'); return { ok: true, message: 'Fait' };
     // « Fait, j'attends une réponse » : la tâche est faite et une relance prend le relais (5 jours ouvrés)
@@ -295,7 +313,11 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message };
     }
     // lignes « relance » de la journée
-    case 'relance_reponse': await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse'); return { ok: true, message: 'Relance fermée' };
+    case 'relance_reponse': {
+      const r0 = await c.base.un('qg_relances', 'id', a.id);
+      await rel(() => c.fermerRelance(a.id, 'reponse'), 'reponse');
+      return { ok: true, message: r0 && r0.genre === 'echeance' ? 'Échéance réglée' : 'Réponse reçue : attente fermée' };
+    }
     case 'relance_faite': await rel(() => c.relanceEnvoyee(a.id, auj), 'relancee'); return { ok: true, message: `Prochaine relance le ${fmt(prochaineRelanceParDefaut(auj))}` };
     case 'relance_reporter': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date;
@@ -311,8 +333,10 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       if (a.comment === 'attendre') {
         const n = await c.creerRelance({ objet, contact: r.contact, destinataires: r.destinataires || [], envoye_le: auj, mail_lien: r.mail_lien, dossier_id: r.dossier_id, source: 'ecran', forcer: true });
         if (n.relance) await copierRelance(n.relance, 'creee').then(async (x) => { if (x && x.id) await c.base.modifier('qg_relances', n.relance.id, { notion_id: x.id }); }).catch(() => {});
+        // audit 03/12 : l'échéance n'est fermée que si l'attente existe vraiment (sinon question en haut, échéance gardée)
+        if (!n.relance) return { ok: true, message: 'Une question t’attend en haut' };
         await rel(() => c.fermerRelance(r.id, 'suite'), 'reponse');
-        return { ok: true, message: n.relance ? `J’attends la réponse. Relance le ${fmt(n.relance.prochaine)}` : 'Une question t’attend en haut' };
+        return { ok: true, message: `J’attends la réponse. Relance le ${fmt(n.relance.prochaine)}` };
       }
       const verbe = { mail: 'Écrire un mail', appel: 'Appeler', deplacer: 'Me déplacer', action: String(a.texte || '').trim() }[a.comment];
       if (!verbe) return { ok: false, message: 'Dis ce que tu vas faire' };
@@ -338,12 +362,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return { ok: true, message: `Réunies en une seule : ${garde.titre}` };
     }
     case 'objectif': {
-      const texte = String(a.texte || '').trim();
-      if (!texte) return { ok: false, message: 'Objectif vide' };
-      await c.base.etatEcrire('objectif:' + a.id, { texte: texte.slice(0, 200), le: auj });
-      return { ok: true, message: 'Objectif noté' };
+      const r = await c.objectifDossier(a.id, a.texte);
+      return r.action === 'refus' ? { ok: false, message: 'Objectif vide' } : { ok: true, message: 'Objectif noté' };
     }
-    case 'genre_dossier': await c.base.etatEcrire('dossier:' + a.id, { genre: a.genre === 'projet' ? 'projet' : 'suivi' }); return { ok: true, message: a.genre === 'projet' ? 'Rangé dans Projets' : 'Rangé dans Suivis' };
     case 'ajouter': return ajouter(c, String(a.texte || ''), auj, { comprendreAvec: lecteurs.ia });
     default: return { ok: false, message: 'Action inconnue' };
   }

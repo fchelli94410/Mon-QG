@@ -237,13 +237,32 @@ test('Rangement : jamais un mail non lu sauf expéditeur sans intérêt ; régl�
 });
 
 // ---------- 6. Dossiers ----------
-test('Dossier : pas d’objectif de fin, pas de dossier ; clore le sort de la vue', async () => {
+test('Dossier : objectif de fin gardé ; fini = ses attentes se ferment, ses tâches sont rendues (D7)', async () => {
   const c = neuf();
-  assert.equal((await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: '' })).action, 'refus');
-  const d = await c.creerDossier({ titre: 'Vente Suffren', objectif_fin: 'Appartement Suffren vendu et acte signé' });
-  assert.equal((await c.creerDossier({ titre: 'vente suffren', objectif_fin: 'x' })).action, 'maj');
-  await c.cloreDossier(d.dossier.id);
-  assert.equal(c.base.tables.qg_dossiers[0].statut, 'close');
+  assert.equal((await c.objectifDossier('D1', '')).action, 'refus');
+  await c.objectifDossier('D1', 'Appartement Suffren vendu et acte signé');
+  assert.equal((await c.base.etats('objectif:D1'))[''].texte, 'Appartement Suffren vendu et acte signé');
+  const r = await c.creerRelance({ objet: 'Compromis signé par le notaire', contact: 'Maître Dupont', prochaine: '2026-12-10', dossier_id: 'D1', forcer: true });
+  const t = await c.creerTache({ titre: 'Appeler le notaire', dossier_id: 'D1', forcer: true });
+  const f = await c.finirDossier('D1', 'Vente Suffren');
+  assert.deepEqual(f.attentes_fermees, ['Compromis signé par le notaire']);
+  assert.deepEqual(f.taches_ouvertes.map((x) => x.id), [t.tache.id]);
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === r.relance.id).ferme_raison, 'dossier_fini');
+  assert.ok((await c.base.etats('dossier-fini:D1'))['']);
+});
+
+test('R8 : 2 relances sans réponse → une question (relancer, appeler, attendre, abandonner), pas reposée avant 14 jours', async () => {
+  const c = neuf();
+  const jp = () => JOUR;
+  const r = await c.creerRelance({ objet: 'Devis toiture', contact: 'Toitures Martin', prochaine: jp(), forcer: true });
+  await c.base.modifier('qg_relances', r.relance.id, { nb_relances: 2 }, c.base.tables.qg_relances[0].version);
+  assert.equal(await c.deciderRelances(), 1);
+  const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
+  assert.deepEqual(q.choix, ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner']);
+  await c.repondre(q.id, 'Appeler');
+  assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin : Devis toiture/.test(t.titre)));
+  await c.base.modifier('qg_relances', r.relance.id, { prochaine: jp() }, c.base.tables.qg_relances[0].version);
+  assert.equal(await c.deciderRelances(), 0, 'décidé il y a moins de 14 jours');
 });
 
 // ---------- 7. Oral : lecture immédiate des phrases courtes ----------
@@ -403,10 +422,20 @@ test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', asy
 test('Question en deux lignes : le sujet en gras, dessous la question courte', async () => {
   const { presenter } = await import('../api/_coeur/api.js');
   const p = presenter({ texte: 'x', action: { type: 'meme_tache', existant: 't1', donnees: { titre: 'Terminer le cycle intensif' } } }, { taches: [{ id: 't1', titre: 'Terminer le cycle préparatoire' }] });
-  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que « Terminer le cycle préparatoire » ?' });
+  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que ta tâche « Terminer le cycle préparatoire » ? (Oui = rien de nouveau ; Non = je l’ajoute)' });
   const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
   assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
-  assert.ok(r.sous.length <= 70);
+  assert.match(r.sous, /Oui = rien de nouveau/, 'la question dit ce que Oui déclenche');
+});
+
+test('Questions sans objet (élément fermé ou déjà daté) : jamais montrées', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const taches = [{ id: 't1', titre: 'A', date: null }, { id: 't2', titre: 'B', date: '2026-12-10' }];
+  assert.equal(presenter({ action: { type: 'reunir_taches', garder: 't1', retirer: 'tX' } }, { taches }).inutile, true);
+  assert.equal(presenter({ action: { type: 'un_jour', tache: 't2' } }, { taches }).inutile, true, 'déjà datée');
+  assert.equal(presenter({ action: { type: 'rattacher', table: 'qg_taches', id: 'tX' } }, { taches }).inutile, true);
+  assert.equal(presenter({ action: { type: 'decider_relance', relance: 'rX' } }, { relances: [] }).inutile, true);
+  assert.ok(!presenter({ action: { type: 'un_jour', tache: 't1' }, contexte: { titre: 'A' } }, { taches }).inutile);
 });
 
 test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l’attente est close', async () => {
@@ -503,16 +532,17 @@ test('« Fait, j’attends une réponse » : la tâche est faite et une relance 
   assert.match(r.message, /^Fait\. Relance le \d\d\/\d\d$/);
 });
 
-test('Dossiers : rangés une fois en Projet ou Suivi', async () => {
+test('Dossiers : une seule liste (plus de Projets / Suivis), avec l’objectif de fin', async () => {
   const { agir, lireVue, lecteurs } = await import('../api/_coeur/api.js');
   const c = coeur({ base: baseMemoire() });
   const avant = lecteurs.projets;
-  lecteurs.projets = async () => [{ id: 'p1', titre: 'Vente Suffren', etat: 'En cours' }, { id: 'p2', titre: 'Amende Opel', etat: 'En cours' }];
+  lecteurs.projets = async () => [{ id: 'p1', titre: 'Vente Suffren', etat: 'En cours' }, { id: 'p2', titre: 'Amende Opel', etat: 'En attente' }];
   try {
-    await agir({ action: 'genre_dossier', id: 'p1', genre: 'projet' }, c);
-    await agir({ action: 'genre_dossier', id: 'p2', genre: 'suivi' }, c);
+    await agir({ action: 'objectif', id: 'p1', texte: 'Acte de vente signé' }, c);
     const v = await lireVue('projets', {}, c);
-    assert.deepEqual(v.projets.map((p) => [p.id, p.genre]), [['p1', 'projet'], ['p2', 'suivi']]);
+    assert.deepEqual(v.projets.map((p) => [p.id, p.objectif]), [['p1', 'Acte de vente signé'], ['p2', null]]);
+    assert.ok(v.projets.every((p) => !('genre' in p)), 'plus de genre projet / suivi');
+    assert.equal((await agir({ action: 'genre_dossier', id: 'p1', genre: 'suivi' }, c)).ok, false, 'le tri Projets / Suivis n’existe plus');
   } finally { lecteurs.projets = avant; }
 });
 
@@ -921,18 +951,6 @@ test('« C’est la même que… » : deux tâches réunies en une, l’autre ra
   assert.equal(c.base.tables.qg_taches.find((t) => t.id === b.tache.id).statut, 'supprimee');
 });
 
-test('Suivi clos tout seul quand la dernière chose rattachée se ferme ; jamais un projet, jamais un suivi sans rien', async () => {
-  const { suivisAFermer } = await import('../api/_coeur/transfert.js');
-  const projets = [{ id: 'S1', titre: 'Amende Opel' }, { id: 'S2', titre: 'TH Arles' }, { id: 'P1', titre: 'Vente Suffren' }];
-  const genres = { S1: { genre: 'suivi' }, S2: { genre: 'suivi' }, P1: { genre: 'projet' } };
-  const avant = { S1: { ouverts: 1 }, P1: { ouverts: 2 } };
-  const r = suivisAFermer({ items: [{ id: 't', parent: 'P1', archived: true, type: 'Tâche' }], relances: [{ statut: 'Répondu', projet: 'Amende Opel' }] }, projets, genres, avant);
-  assert.deepEqual(r.fermer, ['S1'], 'S1 avait une relance, elle vient de se fermer ; S2 n’a jamais rien eu ; P1 est un projet');
-  const r2 = suivisAFermer({ items: [], relances: [{ statut: 'En attente', projet: 'amende opel' }] }, projets, genres, avant);
-  assert.deepEqual(r2.fermer, []);
-  assert.equal(r2.ouverts.S1, 1);
-});
-
 test('Synchro (audit 27/11) : jamais fermé sans fiche fermée confirmée ; jamais ce qui vient d’être créé ; doublon fusionné jamais recréé', async () => {
   const { synchroniser } = await import('../api/_coeur/transfert.js');
   const c = neuf();
@@ -1002,10 +1020,10 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
   await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'Inconnu Promo');
   await c.base.inserer('qg_taches', { cle: 'vieille', titre: 'Ranger la cave', statut: 'ouverte', date: null, un_jour_depuis: '2026-09-01' });
-  await c.base.etatEcrire('dossier:P1', { genre: 'projet' });
+  await c.base.etatEcrire('objectif:S1', { texte: 'Amende payée', le: '2026-11-01' });
   const lecteurs = { projets: async () => [{ id: 'P1', titre: 'Vente Suffren' }, { id: 'S1', titre: 'Amende' }], proposerObjectif: async () => 'Appartement Suffren vendu et acte signé' };
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
-  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 });
+  assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 }, 'objectif proposé à tout dossier qui n’en a pas (S1 en a un)');
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
   assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
@@ -1016,7 +1034,7 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.repondre(q('unjour:').id, 'Garder');
   const { jourParis: jp } = await import('../api/_coeur/dates.js');
   assert.equal(c.base.tables.qg_taches[0].un_jour_depuis, jp(), 'gardée : 30 jours de plus avant de reposer la question');
-  await c.repondre(q('objectif:').id, 'Oui');
+  await c.repondre(q('objectif:P1').id, 'Oui');
   assert.equal((await c.base.etats('objectif:P1'))[''].texte, 'Appartement Suffren vendu et acte signé');
 });
 
@@ -1153,4 +1171,28 @@ test('Échéance : Continuer → tâche demain dans le même dossier + échéanc
   assert.ok(r.ok, r.message);
   assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).statut, 'fermee');
   assert.ok(c.base.tables.qg_relances.some((x) => x.genre === 'attente' && x.statut === 'ouverte' && x.dossier_id === 'D1'));
+});
+
+// ---------- 03/12 : « Préparer la réponse (brouillon) » sur une tâche mail ----------
+test('Réponse en brouillon : dans le fil du mail reçu, ce que Franck a dit, style ; refus sans phrase ou sans mail', async () => {
+  const { preparerReponse, idDuMail } = await import('../api/_coeur/relanceBrouillon.js');
+  assert.equal(idDuMail({ source_id: 'mail:AAMk1234567890abcdefghij' }), 'AAMk1234567890abcdefghij');
+  assert.equal(idDuMail({ mail_lien: 'https://outlook.office365.com/owa/?ItemID=AAMk%2Fab%2Bcd1234567890xyz&exvsurl=1' }), 'AAMk-ab_cd1234567890xyz');
+  const appels = [];
+  const f = async (u, o = {}) => {
+    appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
+    const ok = (j) => ({ ok: true, json: async () => j });
+    if (/createReply$/.test(u)) return ok({ id: 'R1', body: { content: '<html><body><p>mail reçu</p></body></html>' } });
+    if (o.method === 'PATCH') return ok({ webLink: 'https://outlook/?ItemID=R1' });
+    return ok({ id: 'M1', subject: 'RDV', from: { emailAddress: { name: 'Lydie', address: 'l@x.fr' } }, uniqueBody: { content: 'Le 12 vous convient ?' } });
+  };
+  const t = { id: 'T1', titre: 'Répondre à Lydie', source_id: 'mail:AAMk1234567890abcdefghij' };
+  let b = await preparerReponse('AT', t, 'ok pour le 12 à 10 h', { f, ia: async () => ({ texte: 'Bonjour Lydie,\n\nC’est bon pour le 12 à 10 h.\n\nSincères Salutations.\nFranck' }) });
+  assert.ok(b.ok && b.repondreA === 'M1');
+  assert.match(appels.find((x) => x.m === 'PATCH').b.body.content, /Century Gothic[\s\S]*le 12 à 10 h[\s\S]*mail reçu/);
+  b = await preparerReponse('AT', t, 'ok pour le 12', { f, ia: async () => null });
+  assert.ok(b.ok);
+  assert.match(b.texte, /^Bonjour,\n\nOk pour le 12\.\n\nSincères Salutations\.\nFranck$/);
+  assert.equal((await preparerReponse('AT', t, '', { f })).ok, false);
+  assert.equal((await preparerReponse('AT', { titre: 'x' }, 'oui', { f })).ok, false);
 });

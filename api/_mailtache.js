@@ -100,6 +100,9 @@ export async function tacheDuMail(m, action) {
     'Détail': { rich_text: [{ text: { content: ('Mail de ' + (de.name || '') + ' <' + String(de.address || '').toLowerCase() + '> : ' + ligne).slice(0, 400) } }] }
   };
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
+  // audit 03/12 : la tâche entre aussi tout de suite dans le cœur (avant : seulement à l'ouverture de l'écran)
+  const { tacheCreee } = await import('./_coeur/pont.js');
+  await tacheCreee({ id: page.id, title: props['Élément'].title[0].text.content, date: { start: props.Date.date.start } }, { detail: props['Détail'].rich_text[0].text.content });
   return { id: page.id };
 }
 // 28/11 : identifiants des mails qui ont une tâche ouverte dans Mon QG (colonne « Id Outlook »)
@@ -138,6 +141,7 @@ export async function cocherTachesRepondues(at, { max = 15 } = {}) {
     if (!fini) continue;
     const { modifierItem } = await import('./_cascade.js');
     await modifierItem(t.id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('tâche mail cochée', e.message));
+    await (await import('./_coeur/pont.js')).tacheModifiee(t.id, { fait: true }); // audit 03/12 : fermée aussi dans le cœur
     faites.push(txtProp((t.properties || {})['Élément']));
   }
   return faites;

@@ -14,7 +14,7 @@ const txt = (p) => ((p && (p.title || p.rich_text)) || []).map((t) => t.plain_te
 export async function gemini(texte, maxTokens = 2000) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
-  for (const model of [...new Set([process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))]) {
+  for (const model of [...new Set([process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'] /* audit 03/12 : gemini-2.5-flash retiré (404) */.filter(Boolean))]) {
     try {
       const r = await Promise.race([fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },

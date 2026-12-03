@@ -603,7 +603,8 @@ export default async function handler(req, res) {
         console.log('entretien de nuit :', JSON.stringify(b));
         return send(res, 200, { ok: true, fait: true });
       }
-      const nuit = /[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1';
+      // audit 03/12 (B11) : le rangement de nuit n'est lancé que par le robot Vercel ; sinon, tri ordinaire
+      const nuit = (/[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1') && /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
       const r = await trierMails({ nuit });
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
     } catch (e) {

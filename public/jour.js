@@ -112,7 +112,7 @@ const VUES = {
       <div class="tuiles">
         <button class="tuile" data-vue="rdv"><b>${rdvs.length}</b><span>rendez-vous</span></button>
         <button class="tuile forte" data-vue="faire"><b>${lignes.length}</b><span>à faire</span></button>
-        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers en cours</span></button>
+        <button class="tuile" data-vue="projets"><b>${projets.length}</b><span>dossiers</span></button>
       </div>
       <div class="barre"><i style="width:${pct}%"></i></div>
       <p class="prog"><b>${d.fait || 0}</b> fait sur ${total}${lignes.length ? '' : ' · journée terminée'}</p>
@@ -182,7 +182,7 @@ const VUES = {
     return `<div class="mois-tete"><button data-mois="-1" aria-label="Mois précédent">‹</button><h2>${majuscule(nom)}</h2><button data-mois="1" aria-label="Mois suivant">›</button></div>
       <p class="legende">${GENRES.map(([k, t]) => `<span><i class="pt p-${k}"></i>${t}</span>`).join('')}</p>
       <div class="mois-grille"><div class="grille">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map((j) => `<span class="jsem">${j}</span>`).join('')}${cases.join('')}</div><div class="mois-detail">${detail}</div></div>`
-      + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p>' : '');
+      + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p><button class="act outlook-co">Reconnecter Outlook</button>' : '');
   },
   // Métriques (PC)
   metriques(d) {
@@ -199,17 +199,13 @@ const VUES = {
       + bloc('En ce moment', null, `<div class="stats">${tuile(d.ouvertes, 'tâches ouvertes')}${tuile(d.attentes, 'attentes en cours')}${tuile(d.reponses_30j, 'réponses reçues (30 j)')}${tuile(d.delai_moyen_jours == null ? '—' : d.delai_moyen_jours + ' j', 'délai moyen de réponse')}</div>`, null, null, 'c-rdv')
       + bloc('Fiabilité de Mon QG', null, `<div class="stats">${tuile(d.doublons_evites, 'doublons évités seuls')}${tuile(d.doublons_rates, 'doublons ratés (réunis à la main)')}${tuile(d.erreurs_pour_100 + ' %', 'erreurs pour 100 créations')}${tuile(d.questions_ouvertes, 'questions en attente')}</div>`, null, null, 'c-dossiers');
   },
-  // Dossiers en deux sortes (Franck, 27/11) : Projets (vrais projets, objectif de fin) et Suivis (un problème à régler).
-  // Un dossier pas encore rangé apparaît dans « À trier » avec deux boutons : un appui, une seule fois.
+  // 03/12 (Franck) : il n'y a que des tâches et des DOSSIERS (un objectif de fin, plusieurs tâches). Plus de tri
+  // « Projets / Suivis / À trier » (27/11, remplacé). Un dossier sans objectif de fin montre le bouton pour l'écrire.
   projets(d) {
     if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
-    const aTrier = d.projets.filter((p) => !p.genre);
-    const projets = d.projets.filter((p) => p.genre === 'projet');
-    const suivis = d.projets.filter((p) => p.genre === 'suivi');
-    const trier = (p) => `<li class="projet a-trier" data-dossier="${esc(p.id)}"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span></a><span class="deux"><button data-genre="projet">Projet</button><button data-genre="suivi">Suivi</button></span></li>`;
-    return (aTrier.length ? groupe('À trier', aTrier.length, `<p class="vide-l">Un vrai projet, ou juste un suivi à régler ?</p><ul class="liste">${aTrier.map(trier).join('')}</ul>`, true) : '')
-      + groupe('Projets', projets.length, projets.length ? `<ul class="liste">${projets.map((p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`)).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', !aTrier.length)
-      + groupe('Suivis', suivis.length, suivis.length ? `<ul class="liste">${suivis.map(projet).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', false);
+    const ligne = (p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`);
+    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true)
+      + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>';
   },
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
@@ -273,12 +269,13 @@ function actionsDe(li) {
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Abandonner (je ne m’en occupe plus)', 'danger']]
+    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer (je ne m’en occupe plus)', 'danger']]
     : genre === 'relance'
       ? [['brouillon_relance', 'Préparer la relance (brouillon)', 'principal'], ['relance_faite', 'J’ai relancé'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
       : [['continuer', 'Continuer (comment j’avance)', 'principal'], ['relance_reponse', 'Finir (c’est réglé)'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
   // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
   if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
+  if (li.dataset.mail && genre === 'tache') choix.splice(1, 0, ['brouillon_reponse', 'Préparer la réponse (brouillon)']);
   feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
@@ -305,6 +302,21 @@ function actionsDe(li) {
         fermerFeuille();
         await action({ action: 'continuer', id, comment });
         charger();
+      };
+      return;
+    }
+    if (a === 'brouillon_reponse') {
+      // 03/12 : Franck dit en une phrase ce qu'il veut répondre ; l'IA écrit le mail, rangé en brouillon dans le fil du mail
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Dis en une phrase ce que tu veux répondre. Claude écrit le mail dans ton style, en brouillon (rien n’est envoyé).</p><form id="fr">${champDicte('texte', 'Ex. : d’accord pour le 12, je passe vers 10 h')}<button class="valider">Préparer</button></form>`);
+      brancherDicte('texte');
+      $('#fr').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const texte = $('#texte').value.trim();
+        if (!texte) return;
+        fermerFeuille();
+        toast('J’écris la réponse…');
+        const r = await action({ action: 'brouillon_reponse', id, texte });
+        if (r && r.ok && r.lien) { feuille(`<p class="ft">Réponse prête dans tes brouillons Outlook</p><button class="act principal" id="ouvrir-b">Ouvrir le brouillon</button>`); $('#ouvrir-b').onclick = () => { fermerFeuille(); ouvrirMail(r.lien); }; }
       };
       return;
     }
@@ -356,7 +368,8 @@ function actionsDe(li) {
 async function faite(li) {
   li.classList.add('cochee');
   const id = li.dataset.id;
-  await action({ action: 'faite', id }, null);
+  const r = await action({ action: 'faite', id }, null);
+  if (!r || r.ok === false) { li.classList.remove('cochee'); return; } // audit 03/12 : jamais « Fait » si ça a échoué
   toast('Fait', async () => { await action({ action: 'annuler', id }, 'Remis'); charger(); });
   setTimeout(() => charger(), 700);
 }
@@ -459,9 +472,6 @@ function brancher() {
       actionsDe(li);
     };
   });
-  document.querySelectorAll('.a-trier [data-genre]').forEach((b) => {
-    b.onclick = async () => { const li = b.closest('.a-trier'); li.classList.add('partie'); await action({ action: 'genre_dossier', id: li.dataset.dossier, genre: b.dataset.genre }); charger('projets'); };
-  });
   document.querySelectorAll('[data-jour]').forEach((b) => { b.onclick = () => { etat.jourChoisi = b.dataset.jour; $('#contenu').innerHTML = VUES.mois(etat.donnees); brancher(); }; });
   document.querySelectorAll('[data-mois]').forEach((b) => { b.onclick = () => { const [a, m] = etat.mois.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + Number(b.dataset.mois), 1)); etat.mois = d.toISOString().slice(0, 7); etat.jourChoisi = null; charger('mois'); }; });
   document.querySelectorAll('[data-obj]').forEach((b) => {
@@ -478,6 +488,30 @@ function brancher() {
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
+
+// audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.outlook-co')) return;
+  fetch('/api/auth/login', { credentials: 'same-origin' }).then((r) => r.json())
+    .then((d) => { if (d.authUrl) window.location.href = d.authUrl; else toast('Outlook : ' + (d.error || 'connexion impossible')); })
+    .catch(() => toast('Connexion Outlook impossible'));
+});
+// audit 03/12 : les erreurs de l'écran sont signalées (5 par jour au plus), comme dans la version 2
+function signalerErreur(msg, ou, pile) {
+  try {
+    const k = 'qg_err', j = new Date().toISOString().slice(0, 10);
+    let e = {}; try { e = JSON.parse(localStorage.getItem(k) || '{}'); } catch { e = {}; }
+    if (e.j !== j) e = { j, vus: [] };
+    const cle = String(msg).slice(0, 80);
+    if (e.vus.length >= 5 || e.vus.includes(cle)) return;
+    e.vus.push(cle); localStorage.setItem(k, JSON.stringify(e));
+    fetch('/api/home?op=erreur', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true,
+      body: JSON.stringify({ msg: String(msg).slice(0, 300), ou: ou || '', pile: String(pile || '').slice(0, 1200), ecran: 'jour' }) }).catch(() => {});
+  } catch { /* jamais bloquant */ }
+}
+window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
+window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'connexion' && !/Failed to fetch|Load failed|NetworkError/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
 $('#fond').onclick = fermerFeuille;

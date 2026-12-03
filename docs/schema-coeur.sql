@@ -121,6 +121,14 @@ create table if not exists qg_historique (
 );
 create index if not exists qg_historique_element on qg_historique (element_id, quand);
 
+-- Petits états clé → valeur (dernier passage d'un robot, objectif: et dossier-fini: d'un dossier, decide: d'une attente,
+-- alias: d'une fiche Notion doublon…). Ajoutée au schéma à l'audit du 03/12 (la table existait déjà en ligne).
+create table if not exists qg_etat (
+  cle text primary key,
+  valeur jsonb,
+  maj timestamptz not null default now()
+);
+
 -- Sécurité : personne d'autre que le serveur de Mon QG (clé de service) ne peut lire ou écrire ces tables.
 alter table qg_taches enable row level security;
 alter table qg_relances enable row level security;
@@ -128,3 +136,4 @@ alter table qg_questions enable row level security;
 alter table qg_dossiers enable row level security;
 alter table qg_mails_suivis enable row level security;
 alter table qg_historique enable row level security;
+alter table qg_etat enable row level security;

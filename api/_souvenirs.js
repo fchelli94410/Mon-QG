@@ -409,8 +409,11 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id)).catch(() => {});
   return n;
 }
-// Question du Coach (posée au bilan du soir), une seule fois par élément
+// Question du Coach (Journal Notion), une seule fois par élément.
+// 03/12 : remplacée par les questions du cœur (une seule à la fois sur l'accueil ; rattachement aux dossiers chaque nuit).
+// Elle n'est plus écrite quand le cœur est branché : l'accueil ne lit pas le Journal.
 export async function questionCoach(titre, resume, cleUnique) {
+  if ((await import('./_coeur/base.js')).baseActive()) return false;
   const k = 'coach:' + cleUnique;
   const deja = await etatLire(k).catch(() => ({}));
   if (deja.le) return false;
@@ -627,11 +630,14 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   // tâches réglées par ce mail
   const envoi = { ...m, texte: (m.body && m.body.content) || m.bodyPreview || '' };
   const notes = (await tachesOuvertes()).map((t) => ({ t, ...tacheRegleeParEnvoi(t, envoi) })).filter((x) => x.score >= SEUIL_COACH).sort((a, b) => b.score - a.score);
-  const sures = notes.filter((x) => x.score >= SEUIL_AUTO);
+  // 03/12 (Franck) : cochée seule seulement si c'est sûr à 90 % (même règle que les doublons) ; en dessous, une question
+  const SEUIL_COCHER = 0.9;
+  const sures = notes.filter((x) => x.score >= SEUIL_COCHER);
   if (sures.length <= 3) { // garde-fou : plus de 3 d'un coup = règle qui s'emballe, rien coché
     const { modifierItem } = await import('./_cascade.js');
     for (const x of sures) {
       await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) });
+      await (await import('./_coeur/pont.js')).tacheModifiee(x.t.id, { fait: true }).catch(() => null); // le cœur aussi, tout de suite
       out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
     }
   }
@@ -641,11 +647,11 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (coeurActif()) {
       const { questionEnvoiTache } = await import('./_coeur/robots.js');
-      for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 1)) { const q = await questionEnvoiTache(m, x.t, x.pourquoi); if (q) out.questions.push('tâche ' + x.t.titre); }
+      for (const x of notes.filter((y) => y.score < SEUIL_COCHER).slice(0, 1)) { const q = await questionEnvoiTache(m, x.t, x.pourquoi); if (q) out.questions.push('tâche ' + x.t.titre); }
       parCoeur = true;
     }
   } catch (e) { console.warn('question envoi → tâche', e.message); }
-  if (!parCoeur) for (const x of notes.filter((y) => y.score < SEUIL_AUTO).slice(0, 2)) {
+  if (!parCoeur) for (const x of notes.filter((y) => y.score < SEUIL_COCHER).slice(0, 2)) {
     if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
   }
   if (out.taches_cochees.length) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {

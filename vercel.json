@@ -177,5 +177,10 @@
       "path": "/api/tri?entretien=1",
       "schedule": "17 23 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "claude/**": false
+    }
+  }
 }
