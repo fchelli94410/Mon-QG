@@ -374,6 +374,10 @@ export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/12 : registre des points réglés (s'ajoute à REGLES_INITIALES)
 // Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
 export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
+// Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
+export const PROVISIONS_INITIALES = {
+  2026: [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100', source: 'Grand livre 2025 du 25/11/2026 : FNP CAPEX BILAN 2025 au 31/12/2025' }]
+};
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
@@ -1005,7 +1009,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...provisionsRededuites(Array.isArray(provLues) ? provLues : [], charges)], registre).affiches;
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...provisionsRededuites([...(PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);

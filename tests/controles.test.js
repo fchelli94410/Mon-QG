@@ -53,3 +53,10 @@ test('recette sur deux biens : détectée ; écartée si remarque ; registre 202
   assert.equal(doubleAmortissement(am).length, 1);
   assert.deepEqual(doubleAmortissement(entree().amortissements), []);
 });
+
+test('provision 2025 connue (grand livre) : 1 032 € Fideliance, et détectée si redéduite en 2026', async () => {
+  const { PROVISIONS_INITIALES } = await import('../api/_lmnp.js');
+  assert.equal(PROVISIONS_INITIALES[2026][0].montant, 1032);
+  const charges = Array.from({ length: 5 }, (_, i) => ({ Date: `2026-0${i + 1}-15`, Bien: 'Courbevoie', Fournisseur: 'Fideliance', 'Montant TTC': 206.4, 'Déductible': 206.4, Traitement: 'Charge' }));
+  assert.equal(provisionsRededuites(PROVISIONS_INITIALES[2026], charges).length, 1);
+});
