@@ -283,8 +283,10 @@ const MOIS_COURTS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'jui
 export function programme(donnees, aujourdhui, periode = 'semaine') {
   const toutes = tableau(donnees, aujourdhui).flatMap((c) => c.cartes);
   const sansDate = periode === 'sansdate';
-  const fin = sansDate ? null : ajouterJours(aujourdhui, (PERIODES[periode] || 7) - 1);
-  const dans = toutes.filter((c) => (sansDate ? !c.date : c.date && c.date <= fin));
+  // 03/12 (Franck) : « Tout » = tout ce qui n'est pas fermé, daté ou non, pour vérifier que rien n'est oublié
+  const tout = periode === 'tout';
+  const fin = sansDate || tout ? null : ajouterJours(aujourdhui, (PERIODES[periode] || 7) - 1);
+  const dans = toutes.filter((c) => (tout ? true : sansDate ? !c.date : c.date && c.date <= fin));
   const genre = (c) => (c.genre === 'tache' ? 'actions' : c.genre === 'echeance' ? 'echeances' : 'relances');
   const compteurs = { actions: 0, echeances: 0, relances: 0 };
   for (const c of dans) compteurs[genre(c)]++;
@@ -294,15 +296,16 @@ export function programme(donnees, aujourdhui, periode = 'semaine') {
   const ajouter = (cle, titre, c) => { if (!groupes.has(cle)) groupes.set(cle, { cle, titre, cartes: [] }); groupes.get(cle).cartes.push(c); };
   const tries = [...dans].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.titre.localeCompare(b.titre, 'fr'));
   for (const c of tries) {
-    if (sansDate) { ajouter('sansdate', 'Sans date', c); continue; }
+    if (sansDate || (tout && !c.date)) { ajouter('zz-sansdate', 'Sans date (un jour)', c); continue; }
     if (c.date < aujourdhui) { ajouter('0a-retard', 'En retard', c); continue; }
     if (c.date === aujourdhui) { ajouter('0b-aujourdhui', 'Aujourd’hui', c); continue; }
     if (periode === 'semaine') ajouter(c.date, c.date === ajouterJours(aujourdhui, 1) ? 'Demain' : c.date, c);
-    else if (periode === 'mois') { const lundi = ajouterJours(c.date, -jourSemaine(c.date)); ajouter('s' + lundi, `Semaine du ${lundi.slice(8, 10)}/${lundi.slice(5, 7)}`, c); }
+    else if (periode === 'mois' && !tout) { const lundi = ajouterJours(c.date, -jourSemaine(c.date)); ajouter('s' + lundi, `Semaine du ${lundi.slice(8, 10)}/${lundi.slice(5, 7)}`, c); }
     else ajouter(c.date.slice(0, 7), `${MOIS_COURTS[Number(c.date.slice(5, 7)) - 1]} ${c.date.slice(0, 4)}`, c);
   }
   const ordre = [...groupes.values()].sort((a, b) => a.cle.localeCompare(b.cle));
-  return { periode, fin, compteurs, groupes: ordre };
+  const total = toutes.length;
+  return { periode, fin, compteurs, total, groupes: ordre };
 }
 
 // ---------- Vue Mois (PC, cahier des charges § 2.2) ----------

@@ -822,6 +822,26 @@ test('Rattachement au dossier : lien Notion repris, IA sûre, sinon question ; �
   assert.equal(b2.questions + b2.rattachees.length + b2.aucun, 0, 'rien à refaire la nuit suivante');
 });
 
+test('Petits dossiers « · » : deviennent une tâche (ou une attente) et la fiche est archivée ; Programme « Tout »', async () => {
+  const { transformerPetitsDossiers } = await import('../api/_coeur/petits.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'different' }) });
+  const archives = [];
+  const dossiers = [
+    { id: 'p1', titre: '· Airbnb : séance photo pro avec Denis', fiche: { ou: 'Dates à confirmer', attend: '', etape: 'Répondre à Airbnb' }, prochain: '2026-12-05' },
+    { id: 'p2', titre: '· Binance : nouveaux frais', fiche: { ou: 'Transfert en cours', attend: 'Binance : confirmation', etape: '' }, contact: 'Binance', prochain: '2026-12-10' },
+    { id: 'g1', titre: 'AG2R : PER + baisse prévoyance', fiche: { ou: 'x' } }
+  ];
+  const b = await transformerPetitsDossiers(c, dossiers, async (d, note) => archives.push([d.id, note]), JOUR);
+  assert.equal(b.length, 2);
+  assert.deepEqual(archives.map((x) => x[0]), ['p1', 'p2']);
+  assert.equal(c.base.tables.qg_taches[0].titre, 'Airbnb : séance photo pro avec Denis');
+  assert.equal(c.base.tables.qg_relances[0].objet, 'Binance : nouveaux frais');
+  const { programme } = await import('../api/_coeur/regles.js');
+  const p = programme({ taches: [{ id: 'a', titre: 'Laver la voiture', date: null, statut: 'ouverte', un_jour_depuis: JOUR }, { id: 'b', titre: 'Payer', date: '2027-03-01', statut: 'ouverte' }], relances: [] }, JOUR, 'tout');
+  assert.equal(p.total, 2);
+  assert.ok(p.groupes.some((g) => g.cle === 'zz-sansdate'));
+});
+
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
   const { comprendre, valider } = await import('../api/_coeur/oral.js');
   let appels = 0;

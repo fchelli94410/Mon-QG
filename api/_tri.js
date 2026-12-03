@@ -860,9 +860,18 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       await (async () => {
         const { dossiersOuverts } = await import('./_dossiers.js');
         const { ficheDe } = await import('./_coeur/miroir.js');
-        const dossiers = (await dossiersOuverts()).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
         const { coeur } = await import('./_coeur/index.js');
-        const b = await coeur({ qui: 'nuit' }).rattacherDossiers({ dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
+        const k = coeur({ qui: 'nuit' });
+        const tous = await dossiersOuverts();
+        // 03/12 (Franck) : les petits dossiers « · » (une seule chose à suivre) deviennent des tâches ; fiche archivée
+        const { transformerPetitsDossiers, estPetit } = await import('./_coeur/petits.js');
+        const { propsMiseAJour } = await import('./_dossiers.js');
+        const { notion, withRetry } = await import('./_lib.js');
+        const { jourParis } = await import('./_coeur/dates.js');
+        const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
+        if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
+        const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
+        const b = await k.rattacherDossiers({ dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
         if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
       })().catch((e) => console.warn('rattachement dossiers', e.message));
     }
