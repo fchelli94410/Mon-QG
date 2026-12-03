@@ -34,6 +34,7 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | R2 | Une seule attente par personne et sujet (même → pas recréée ; doute → question). | `_coeur/pont.js` `verdictRelance`, `_coeur/juge.js` |
 | R3 | Avant de fermer une attente, l'IA **lit la réponse** : réponse → fermée ; accusé de réception → reste ouverte ; question → fermée + tâche « X demande : … » ; doute → question. | `_tri.js` `lireAvantFermer` |
 | R4 | Réponse déposée sur un site (impots.gouv, Ameli, AG2R, CAF, Urssaf, ANTAI) → tâche « Lire / Vérifier sur X », attente repoussée de 7 jours. | `_coeur/sites.js` |
+| R4b | Document annoncé sur un extranet (syndic, agence, banque…, 03/12 soir) → tâche « Récupérer le document déposé par X » dans 3 jours ouvrés, avec le lien du site ; une seule fois par mail. | `_coeur/sites.js` `documentDepose` |
 | R5 | Après 2 relances sans réponse : **une question** (Relancer encore / Appeler / Attendre 2 semaines / Abandonner), pas reposée avant 14 jours. | `_coeur/index.js` `deciderRelances` (entretien de nuit) |
 | R6 | Échéance : « Continuer » (mail, appel, déplacement, attendre une réponse, autre → tâche demain dans le même dossier, échéance à J+7) ou « Finir ». « Attendre une réponse » ne ferme l'échéance que si l'attente est vraiment créée. | `_coeur/api.js` `continuer` |
 | R7 | Ne plus suivre une attente = **Abandonner**. | `public/jour.js`, `_coeur/api.js` `relance_abandon` |
@@ -56,7 +57,7 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | E3 | Tâche d'un mail cochée seule quand Franck a répondu dans le fil ou terminé le drapeau (Notion **et** cœur). | `_mailtache.js` `cocherTachesRepondues` |
 | E4 | Rangement prudent : lu avant rangé, sauf expéditeurs « sans intérêt » ; une adresse que Franck a dit garder n'est **jamais** rangée en pub. | `_tri.js` |
 | E6 | Date limite écrite dans un mail (03/12) : à plus de 7 jours → **échéance** (date butoir) + tâche datée 7 jours avant ; à 7 jours ou moins → tâche datée la veille ; date floue → rien de plus (tâche du jour). Claude crée aussi une échéance (`ajouter_relance` avec `date_limite`). | `_tri.js` (champ `limite`), `_mailtache.js` `planDuMail`, `mcp.js` `ajouter_relance` |
-| E7 | Dossier **« À ranger »** (03/12 soir) : Franck y met les mails déjà vus pour vider sa boîte tout de suite ; Mon QG les range à chaque passage (pub → Sans intérêt, règle → son dossier, sinon Archive), sans IA ni tâche, 40 par passage. | `_tri.js` étape « à ranger » |
+| E7 | Dossier **« À ranger »** (03/12 soir) : Franck y met les mails déjà vus pour vider sa boîte tout de suite. Mon QG les **analyse comme la boîte** (IA, tâches, rendez-vous, réponses attendues, pièces jointes rangées, faits notés sur les fiches, documents à récupérer), puis les range tout de suite, lus ou non (pub → Sans intérêt, règle → son dossier, action → tâche + « À traiter », sinon Archive). Expéditeur rangé à la main sans tâche ni dossier → question « je range ou je garde ? » à la revue du dimanche (de moins en moins de rattrapage). Même rangement pour un mail de « À traiter » à coche verte. | `_tri.js` (`aRanger`), `_coeur/revue.js` `noterDouteux` |
 | E8 | Pub évidente non lue (03/12 soir) : jugée pub par l'IA + envoyée en masse (lien de désabonnement) + aucun mot de facture, paiement, contrat, impôt… → Sans intérêt sans attendre la lecture. Les autres non lus restent (E4). | `_tri.js`, `_coeur/regles.js` `TRANSACTIONNEL` |
 | E9 | Un seul tri à la fois (verrou de 65 s dans le cœur) ; une étape secondaire ne démarre plus après 45 s, pour que la fin du tri soit toujours enregistrée. | `_tri.js` `trierMails`, `_coeur/base.js` `prendreVerrou` |
 | E5 | Le rangement de nuit (`/api/tri?nuit=1`) n'est lancé que par le robot Vercel. | `api/home.js` |
@@ -66,7 +67,7 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 |---|---|---|
 | P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. L'écran, Claude et le tri écrivent d'abord dans le cœur (03/12). | `_coeur/`, `_coeur/claude.js`, `_coeur/miroir.js` |
 | P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; jamais deux fois ; pas de chevauchement sans accord. | `_coeur/index.js` `verifierRendezVous`, `_tri.js` |
-| P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). | partout |
+| P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). Exceptions accordées par Franck : « Sans intérêt » de plus de 30 jours (150 par nuit) et, depuis le 03/12 soir, pub / avis de connexion / code qu'il a lui-même mis dans « À ranger » → « Éléments supprimés » (récupérable dans Outlook). | partout, `_tri.js` |
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
 | P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
 

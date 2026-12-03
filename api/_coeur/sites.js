@@ -4,7 +4,7 @@
 //      est ouverte avec lui → tâche « Lire sur <site> la réponse : … » (l'attente est repoussée de 7 jours) ;
 //   B. une attente envers un de ces organismes arrive à sa date sans réponse → tâche « Vérifier sur <site> : … »
 //      au lieu d'une relance par mail qui ne sert à rien (l'attente est repoussée de 7 jours).
-import { ajouterJours } from './dates.js';
+import { ajouterJours, ajouterJoursOuvres } from './dates.js';
 
 export const SITES = [
   { nom: 'impots.gouv', url: 'https://www.impots.gouv.fr', adr: /dgfip|impots\.gouv/i, mots: /imp[oô]ts?\b|dgfip|\bsip\b|\bsie\b|fisc|taxe/i },
@@ -55,4 +55,27 @@ export async function verifierSites(k, aujourdhui) {
     if (r.tache && r.action !== 'maj') { await k.reporterRelance(a.id, ajouterJours(aujourdhui, 7)); faites.push(r.tache.titre); }
   }
   return faites;
+}
+
+// C. 03/12 soir (Franck, exemple du syndic YS Immobilier) : n'importe quel expéditeur qui annonce un document déposé sur son
+// extranet / espace en ligne (syndic, agence, banque, assurance…) → tâche « Récupérer le document … » dans 3 jours ouvrés
+// (pas aujourd'hui : Franck l'a vu, ce n'est pas urgent ; mais il ne doit pas être oublié). Mon QG ne se connecte pas au site
+// (pas d'identifiants) : la tâche donne le lien. Jamais en double (source_id).
+const DOC_DEPOSE = /nouveau(\(?x\)?)? document|document\(?s?\)? (est |sont )?(disponible|en ligne)|(mis|mise) [àa] (votre )?disposition|d[ée]pos[ée]e? (sur|dans) (votre )?(extranet|espace)|disponible sur votre (extranet|espace)/i;
+export const estDocumentDepose = (mail) => DOC_DEPOSE.test(`${mail.objet || ''} ${String(mail.texte || '').slice(0, 600)}`);
+export function lienExtranet(texte) {
+  const urls = String(texte || '').match(/https?:\/\/[^\s<>"')]+/g) || [];
+  const bon = urls.find((u) => /extranet|espace|client|portail|connexion|login/i.test(u) && !/\.(png|jpe?g|gif)|logo|image/i.test(u)) || urls.find((u) => !/\.(png|jpe?g|gif)|logo|image|piwik|sendgrid|unsubscribe/i.test(u));
+  return bon ? bon.replace(/[.,;]+$/, '') : null;
+}
+export async function documentDepose(k, mail, aujourdhui) {
+  if (!estDocumentDepose(mail)) return null;
+  const qui = court(mail.de_nom || mail.de || 'l’expéditeur', 40);
+  const lien = lienExtranet(mail.texte);
+  const r = await k.creerTache({
+    titre: court(`Récupérer le document déposé par ${qui}`, 60),
+    detail: [`Mail « ${court(mail.objet, 80)} »`, lien ? `site : ${lien}` : 'lien dans le mail', 'à ranger ensuite dans OneDrive et sur la fiche du dossier'].join(' · '),
+    date: ajouterJoursOuvres(aujourdhui, 3), source: 'site', source_id: `doc:${mail.id}`, mail_lien: mail.lien || null, forcer: true
+  });
+  return r.tache && r.action === 'cree' ? r.tache.titre : null;
 }
