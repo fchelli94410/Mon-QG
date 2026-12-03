@@ -852,34 +852,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   let regroupe = null;
   if (ranger) {
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
-    // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
-    if (coeurActif()) {
-      const { rendezVous } = await import('./_coeur/api.js');
-      const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
-      const aj = jourParis();
-      const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
-      await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
-        .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); })
-        .catch((e) => console.warn('doublons', e.message));
-      // 03/12 (Franck) : chaque tâche et attente rattachée à son dossier (lien Notion, sinon l'IA sûre, sinon une question)
-      await (async () => {
-        const { dossiersOuverts } = await import('./_dossiers.js');
-        const { ficheDe } = await import('./_coeur/miroir.js');
-        const { coeur } = await import('./_coeur/index.js');
-        const k = coeur({ qui: 'nuit' });
-        const tous = await dossiersOuverts();
-        // 03/12 (Franck) : les petits dossiers « · » (une seule chose à suivre) deviennent des tâches ; fiche archivée
-        const { transformerPetitsDossiers, estPetit } = await import('./_coeur/petits.js');
-        const { propsMiseAJour } = await import('./_dossiers.js');
-        const { notion, withRetry } = await import('./_lib.js');
-        const { jourParis } = await import('./_coeur/dates.js');
-        const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
-        if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
-        const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
-        const b = await k.rattacherDossiers({ dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
-        if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
-      })().catch((e) => console.warn('rattachement dossiers', e.message));
-    }
+    if (coeurActif()) await entretienListe();
     if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
       regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });
       if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;
@@ -1136,4 +1109,38 @@ async function jetonNeuf(scope) {
     }
   }
   return j.at;
+}
+
+// 03/12 (Franck) : entretien de la liste (doublons, petits dossiers « · » → tâches, rattachement aux dossiers).
+// Chaque nuit, et à la demande depuis l'appli (/api/home?op=entretien) pour voir l'effet tout de suite.
+// Ne touche pas aux mails (le rangement de la boîte reste la nuit).
+export async function entretienListe() {
+  const bilan = {};
+  // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
+  const { rendezVous } = await import('./_coeur/api.js');
+  const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
+  const aj = jourParis();
+  const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
+  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
+    .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); bilan.doublons = b; })
+    .catch((e) => console.warn('doublons', e.message));
+  // 03/12 (Franck) : chaque tâche et attente rattachée à son dossier (lien Notion, sinon l'IA sûre, sinon une question)
+  await (async () => {
+    const { dossiersOuverts } = await import('./_dossiers.js');
+    const { ficheDe } = await import('./_coeur/miroir.js');
+    const { coeur } = await import('./_coeur/index.js');
+    const k = coeur({ qui: 'nuit' });
+    const tous = await dossiersOuverts();
+    // 03/12 (Franck) : les petits dossiers « · » (une seule chose à suivre) deviennent des tâches ; fiche archivée
+    const { transformerPetitsDossiers, estPetit } = await import('./_coeur/petits.js');
+    const { propsMiseAJour } = await import('./_dossiers.js');
+    const { notion, withRetry } = await import('./_lib.js');
+    const { jourParis } = await import('./_coeur/dates.js');
+    const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
+    bilan.petits = devenus; if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
+    const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
+    const b = await k.rattacherDossiers({ dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
+    bilan.dossiers = b; if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
+  })().catch((e) => console.warn('rattachement dossiers', e.message));
+  return bilan;
 }
