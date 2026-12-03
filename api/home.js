@@ -604,6 +604,15 @@ export default async function handler(req, res) {
     }
   }
   if (!guard(req, res)) return;
+  // 03/12 (Franck) : entretien de la liste lancé à la main (sans attendre la nuit) : doublons, petits dossiers, rattachement
+  if (op === 'entretien') {
+    try {
+      const { entretienListe } = await import('./_tri.js');
+      const b = await entretienListe();
+      const d = b.doublons || {}, r = b.dossiers || {};
+      return send(res, 200, { ok: true, message: `Doublons réunis : ${(d.reunies || []).length} · Petits dossiers devenus tâches : ${(b.petits || []).length} · Rattachées à un dossier : ${(r.rattachees || []).length} · Questions posées : ${(d.questions || 0) + (r.questions || 0)}`, bilan: b });
+    } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+  }
   // Erreur relevée dans l'appli de Franck (limitée côté appli : 5 par jour, une fois par message) -> une ligne au Journal pour la maintenance
   if (op === 'erreur' && req.method === 'POST') {
     try {
