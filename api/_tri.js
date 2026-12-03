@@ -849,7 +849,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
     // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
     if (coeurActif()) {
-      await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons())
+      const { rendezVous } = await import('./_coeur/api.js');
+      const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
+      const aj = jourParis();
+      const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
+      await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
         .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); })
         .catch((e) => console.warn('doublons', e.message));
     }

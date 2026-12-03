@@ -69,6 +69,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       // 03/12 : deux tâches déjà dans la liste qui se ressemblent (passage de nuit) : Oui = réunies en une
       case 'reunir_taches':
         return oui ? reunirTaches(action.garder, action.retirer) : { rien: true };
+      case 'reunir_relances':
+        return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
         return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
       case 'creer_relance':
@@ -426,7 +428,18 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
 
   // 03/12 (Franck : « traite les doublons seul à 90 %, je n'interviens que sur un vrai doute ») : chaque nuit, les tâches
   // ouvertes qui se ressemblent sont jugées ; sûr = réunies (la plus ancienne gardée) ; pas sûr = une question Oui/Non.
-  async function nettoyerDoublons({ max = 20 } = {}) {
+  // Deux attentes réunies : la plus ancienne garde la date de relance la plus proche ; l'autre est close (« réunie »).
+  async function reunirRelances(garderId, retirerId) {
+    if (garderId === retirerId) throw new Error('même attente');
+    const r = await base.un('qg_relances', 'id', retirerId);
+    if (!r) throw new Error('relance introuvable');
+    const g = await fusionnerRelance(garderId, { prochaine: r.prochaine, destinataires: r.destinataires || [], mail_internet_id: r.mail_internet_id, conversation_id: r.conversation_id });
+    if (r.statut === 'ouverte') await fermerRelance(retirerId, 'abandon');
+    await trace('qg_relances', retirerId, 'reunie', null, { avec: garderId });
+    return { garde: g.relance };
+  }
+
+  async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
     const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const retirees = new Set();
     const bilan = { reunies: [], questions: 0, jugees: 0 };
@@ -454,11 +467,50 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       });
       if (nouvelle) bilan.questions++;
     }
+    // Attentes du même genre en double (ex. deux attentes « taxe d'habitation Arles »)
+    const rel = (await base.lire('qg_relances', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
+    const closes = new Set();
+    for (let i = 1; i < rel.length && bilan.jugees < max; i++) {
+      const r = rel[i];
+      const avant = rel.slice(0, i).filter((x) => !closes.has(x.id) && x.genre === r.genre);
+      const v = comparer(r.objet, avant, (x) => x.objet);
+      if (v.verdict === 'nouveau') continue;
+      bilan.jugees++;
+      const j = await juge(r, v.element, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict === 'different') continue;
+      if (j.verdict === 'meme') {
+        await reunirRelances(v.element.id, r.id);
+        closes.add(r.id);
+        bilan.reunies.push(`${r.objet} → ${v.element.objet}`);
+        continue;
+      }
+      const { nouvelle } = await poserQuestion({
+        cle: `reunir-r:${[r.id, v.element.id].sort().join(':')}`,
+        texte: `« ${court(r.objet)} » : c'est la même attente que « ${court(v.element.objet)} » ?`,
+        action: { type: 'reunir_relances', garder: v.element.id, retirer: r.id },
+        contexte: { titre: court(r.objet), sous: `Même attente que « ${court(v.element.objet)} » ? (Oui = réunies en une)` }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    // Rendez-vous de l'agenda qui disent la même chose qu'une tâche (ex. rdv « Vider le compte Binance » + tâche Binance) :
+    // la tâche reste (c'est elle qu'on coche), le rendez-vous n'est plus montré en double à l'accueil.
+    const restantes = (await base.lire('qg_taches', { statut: 'ouverte' }));
+    bilan.rdv = 0;
+    for (const e of evenements) {
+      if (!e || !e.id || !e.titre || bilan.jugees >= max * 2) continue;
+      const v = comparer(e.titre, restantes);
+      if (v.verdict === 'nouveau') continue;
+      bilan.jugees++;
+      const j = v.verdict === 'meme' ? { verdict: 'meme' } : await juge({ titre: e.titre, date: String(e.debut || '').slice(0, 10) }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') continue;
+      await base.etatEcrire('rdv-tache:' + e.id, { tache: v.element.id, titre: e.titre, le: aujourdhui() });
+      bilan.rdv++;
+    }
     return bilan;
   }
 
   return {
-    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, nettoyerDoublons,
+    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
