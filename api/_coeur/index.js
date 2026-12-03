@@ -7,9 +7,9 @@ import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
-import { jugerDoublon } from './juge.js';
+import { jugerDoublon, choisirDossier } from './juge.js';
 
-export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon } = {}) {
+export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
     await base.inserer('qg_historique', { table_nom: table, element_id: element, action, avant: avant || null, apres: apres || null, par, quand: new Date().toISOString() });
   };
@@ -69,6 +69,12 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       // 03/12 : deux tâches déjà dans la liste qui se ressemblent (passage de nuit) : Oui = réunies en une
       case 'reunir_taches':
         return oui ? reunirTaches(action.garder, action.retirer) : { rien: true };
+      // 03/12 : à quel dossier rattacher cette tâche ou attente ? (choix = titre du dossier, ou « Aucun dossier »)
+      case 'rattacher': {
+        if (choix === 'Aucun dossier') { await base.etatEcrire('sans-dossier:' + action.id, { le: aujourdhui() }); return { rien: true }; }
+        const dossierId = (action.options || {})[choix];
+        return dossierId ? rattacher(action.table, action.id, dossierId, choix) : { rien: true };
+      }
       case 'reunir_relances':
         return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
@@ -439,6 +445,54 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { garde: g.relance };
   }
 
+  // ---------- Rattachement au dossier (03/12, Franck) ----------
+  async function rattacher(table, id, dossierId, titre = '') {
+    const patch = () => ({ dossier_id: dossierId });
+    const r = table === 'qg_taches' ? await changerTache(id, patch, 'rattachee') : await changerRelance(id, patch, 'rattachee');
+    await trace(table, id, 'dossier', null, { dossier: dossierId, titre });
+    const el = r.tache || r.relance;
+    const { copierDossier } = await import('./miroir.js');
+    await copierDossier(table, el, dossierId, titre);
+    return r;
+  }
+
+  // Chaque nuit : tâches et attentes ouvertes sans dossier. 1) lien déjà présent dans Notion ; 2) l'IA sûre à 90 % ;
+  // 3) sinon une question (3 dossiers au plus + « Aucun dossier »), 5 questions par nuit au plus.
+  // dossiers : [{ id, titre, ou, contact }] (fiches ouvertes) ; parentNotion(table, el) : id du dossier déjà lié dans Notion.
+  async function rattacherDossiers({ dossiers = [], parentNotion = async () => null, max = 40, maxQuestions = 5 } = {}) {
+    const bilan = { rattachees: [], questions: 0, aucun: 0 };
+    if (!dossiers.length) return bilan;
+    const ids = new Set(dossiers.map((d) => d.id));
+    const sans = await base.etats('sans-dossier:').catch(() => ({}));
+    const elements = [
+      ...(await base.lire('qg_taches', { statut: 'ouverte' })).map((x) => ({ table: 'qg_taches', el: x })),
+      ...(await base.lire('qg_relances', { statut: 'ouverte' })).map((x) => ({ table: 'qg_relances', el: x }))
+    ].filter(({ el }) => !(el.dossier_id && ids.has(el.dossier_id)) && !sans[el.id]).slice(0, max);
+    for (const { table, el } of elements) {
+      const nom = el.titre || el.objet;
+      const lie = await parentNotion(table, el).catch(() => null);
+      if (lie && ids.has(lie)) {
+        await rattacher(table, el.id, lie, (dossiers.find((d) => d.id === lie) || {}).titre || '');
+        bilan.rattachees.push(`${nom} → ${(dossiers.find((d) => d.id === lie) || {}).titre}`);
+        continue;
+      }
+      const c = await choisir(el, dossiers).catch(() => ({ verdict: 'doute', choix: [] }));
+      if (c.verdict === 'sur' && c.dossier === 'aucun') { await base.etatEcrire('sans-dossier:' + el.id, { le: aujourdhui(), par: 'ia' }); bilan.aucun++; continue; }
+      if (c.verdict === 'sur') { await rattacher(table, el.id, c.dossier.id, c.dossier.titre); bilan.rattachees.push(`${nom} → ${c.dossier.titre}`); continue; }
+      if (bilan.questions >= maxQuestions || !c.choix.length) continue;
+      const options = Object.fromEntries(c.choix.map((d) => [court(d.titre, 50), d.id]));
+      const { nouvelle } = await poserQuestion({
+        cle: `rattacher:${el.id}`,
+        texte: `« ${court(nom)} » : à quel dossier la rattacher ?`,
+        choix: [...Object.keys(options), 'Aucun dossier'],
+        action: { type: 'rattacher', table, id: el.id, options },
+        contexte: { titre: court(nom), sous: 'À quel dossier la rattacher ?' }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    return bilan;
+  }
+
   async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
     const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const retirees = new Set();
@@ -510,7 +564,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   return {
-    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons,
+    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,

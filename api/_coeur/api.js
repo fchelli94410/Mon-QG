@@ -296,8 +296,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const table = a.genre === 'tache' ? 'qg_taches' : 'qg_relances';
       const { element } = await c.commenter(table, a.id, a.texte);
       const { copierCommentaire } = await import('./miroir.js');
-      const dos = element && element.dossier_id ? await c.base.un('qg_dossiers', 'id', element.dossier_id).catch(() => null) : null;
-      const { fiche } = await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj), { ficheId: (dos && dos.notion_id) || null });
+      const { fiche } = await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj));
       return { ok: true, message: fiche ? `Noté sur la fiche « ${fiche} »` : 'Noté sur la tâche (aucun sujet relié)' };
     }
     case 'reunir': {

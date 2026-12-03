@@ -953,7 +953,7 @@ export const TOOLS = [
   {
     name: 'maj_dossier',
     title: 'Mettre à jour un sujet',
-    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine.",
+    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).",
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
@@ -963,6 +963,7 @@ export const TOOLS = [
       cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
       retirer_documents: { type: 'array', items: { type: 'string' } },
       vider_documents: { type: 'boolean', description: 'true = vider toute la liste de documents (réparation)' },
+      objectif: { type: 'string', description: "Pour un dossier nouveau seulement : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche (ajouter_tache) ou une attente (ajouter_relance)." },
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
@@ -971,6 +972,9 @@ export const TOOLS = [
       let d;
       if (a.nouveau) {
         if (!String(a.titre || '').trim()) return { erreur: 'titre manquant' };
+        // 03/12 (Franck) : plus de petits dossiers « · » : une seule chose à faire ou attendre = une tâche
+        if (/^\s*·/.test(a.titre) || !String(a.objectif || '').trim()) return { refuse: true, consigne: 'Pas de dossier pour une seule chose : crée une tâche (ajouter_tache) ou une attente (ajouter_relance). Un dossier = un objectif à atteindre avec plusieurs étapes : redonne nouveau=true avec objectif.' };
+        a.note = [a.note, `Objectif : ${String(a.objectif).trim()}`].filter(Boolean).join(' · ');
         const proche = trouverDossier(tous, { recherche: a.titre });
         const motsT = norm(a.titre).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
         if (!Array.isArray(proche) && motsT.filter((w) => norm(proche.titre).includes(w)).length >= 2) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
