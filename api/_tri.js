@@ -856,6 +856,15 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
         .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); })
         .catch((e) => console.warn('doublons', e.message));
+      // 03/12 (Franck) : chaque tâche et attente rattachée à son dossier (lien Notion, sinon l'IA sûre, sinon une question)
+      await (async () => {
+        const { dossiersOuverts } = await import('./_dossiers.js');
+        const { ficheDe } = await import('./_coeur/miroir.js');
+        const dossiers = (await dossiersOuverts()).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));
+        const { coeur } = await import('./_coeur/index.js');
+        const b = await coeur({ qui: 'nuit' }).rattacherDossiers({ dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
+        if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
+      })().catch((e) => console.warn('rattachement dossiers', e.message));
     }
     if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
       regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });

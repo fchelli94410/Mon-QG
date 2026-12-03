@@ -798,6 +798,30 @@ test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différe
   assert.equal((await c3.base.etats('rdv-tache:')).ev1.tache, t.tache.id);
 });
 
+test('Rattachement au dossier : lien Notion repris, IA sûre, sinon question ; « Aucun dossier » retenu', async () => {
+  const dossiers = [{ id: 'd-binance', titre: '· Binance : nouveaux frais sur le compte' }, { id: 'd-opel', titre: 'Amende Opel : commissaire de justice' }, { id: 'd-unschool', titre: 'Formation Unschool' }];
+  const choisir = async (el) => /Binance/.test(el.titre || '') ? { verdict: 'sur', dossier: dossiers[0], choix: [dossiers[0]] }
+    : /Couleur/.test(el.titre || '') ? { verdict: 'sur', dossier: 'aucun', choix: [] }
+    : { verdict: 'doute', choix: [dossiers[1], dossiers[2]] };
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, choisir, juge: async () => ({ verdict: 'different' }) });
+  const t1 = await c.creerTache({ titre: 'Retire tes actifs de Binance', date: JOUR });
+  const t2 = await c.creerTache({ titre: 'Terminer le cycle préparatoire', date: JOUR });
+  await c.creerTache({ titre: 'Couleur Café : lire la note', date: JOUR });
+  const t4 = await c.creerTache({ titre: 'Envoyer la preuve du recommandé', date: JOUR });
+  const b = await c.rattacherDossiers({ dossiers, parentNotion: async (table, el) => (el.id === t2.tache.id ? 'd-unschool' : null) });
+  const parId = (id) => c.base.tables.qg_taches.find((t) => t.id === id).dossier_id;
+  assert.equal(parId(t1.tache.id), 'd-binance');
+  assert.equal(parId(t2.tache.id), 'd-unschool');
+  assert.equal(b.aucun, 1);
+  assert.equal(b.questions, 1);
+  const q = c.base.tables.qg_questions.find((x) => x.action.type === 'rattacher');
+  assert.deepEqual(q.choix, ['Amende Opel : commissaire de justice', 'Formation Unschool', 'Aucun dossier']);
+  await c.repondre(q.id, 'Amende Opel : commissaire de justice');
+  assert.equal(parId(t4.tache.id), 'd-opel');
+  const b2 = await c.rattacherDossiers({ dossiers });
+  assert.equal(b2.questions + b2.rattachees.length + b2.aucun, 0, 'rien à refaire la nuit suivante');
+});
+
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
   const { comprendre, valider } = await import('../api/_coeur/oral.js');
   let appels = 0;
