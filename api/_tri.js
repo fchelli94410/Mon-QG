@@ -109,7 +109,12 @@ const estPub = (m) => { const e = expediteur(m); return POUBELLE.some((x) => e.i
 const SUJET_CONNEXION = /(lien|code|link|connexion|connecter|connectez|sign[- ]?in|log[- ]?in|login|v[ée]rifi|verify|one[- ]time|otp|magic|mot de passe|password|authentifi|authenticat|2fa|s[ée]curit|activ(ez|er|ation)|valid(ez|er|ation) (votre|ton|mon)? ?(compte|adresse|e-?mail)|confirm(ez|er|ation) (votre|ton)? ?(compte|adresse|e-?mail|inscription)|cr[ée]ation de (votre|ton) compte|welcome|bienvenue sur)/i;
 // 08/11 : avis « vous avez reçu un message » (banques, espaces clients) : même règle (lu -> « Sans intérêt »)
 const SUJET_AVIS = /(vous avez re[çc]u un (nouveau )?(message|document)|nouveau message (dans|sur)|message s[ée]curis[ée]|nouveau document disponible)/i;
-export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.subject || '')) || SUJET_AVIS.test(m.subject || '');
+// 03/12 (Franck) : « Un nouveau document « Avis d'échéance » est disponible dans votre espace » (AG2R…) = rien à faire
+// (le prélèvement sur le relevé fait foi) : pas de tâche. SAUF l'attestation fiscale (une fois par an, à télécharger).
+const SUJET_DOC_DISPO = /nouveau document\b.{0,80}\bdisponible/i;
+const DOC_A_GARDER = /attestation fiscale|fiscal|imp[oô]ts?\b|\bIFU\b|d[ée]claration/i;
+export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.subject || '')) || SUJET_AVIS.test(m.subject || '')
+  || (SUJET_DOC_DISPO.test(m.subject || '') && !DOC_A_GARDER.test(m.subject || ''));
 
 // ---------- Jeton Outlook gardé sur le serveur (chiffré, dans la ligne « Tâche auto » du Journal) ----------
 const cle = () => crypto.createHash('sha256').update('mon-qg-tri-v1|' + (process.env.MICROSOFT_CLIENT_SECRET || '')).digest();
