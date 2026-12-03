@@ -768,6 +768,80 @@ test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’
   assert.equal(lienMail({ source_id: 'notion:123' }), null);
 });
 
+test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différent » = deux tâches', async () => {
+  const juge = async (a, b) => /Binance/.test(a.titre || '') ? { verdict: 'meme', raison: 'même compte' } : /Wael/.test(a.titre || '') ? { verdict: 'different' } : { verdict: 'doute' };
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
+  await c.creerTache({ titre: 'Vider le compte Binance avant le 29/11', date: JOUR });
+  const r = await c.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
+  assert.equal(r.raison, 'doublon_auto');
+  assert.equal(c.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 1);
+  // nuit : deux tâches déjà là (créées de force), réunies seules
+  const c2 = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge });
+  await c2.creerTache({ titre: 'Vider le compte Binance', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Retire tes actifs de Binance', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Appeler la mairie d’Arles', date: JOUR, forcer: true });
+  await c2.creerTache({ titre: 'Écrire à la mairie d’Arles pour le parking', date: JOUR, forcer: true });
+  const b = await c2.nettoyerDoublons();
+  assert.equal(b.reunies.length, 1);
+  assert.equal(b.questions, 1);
+  assert.equal(c2.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 3);
+  // attentes en double (taxe d'habitation Arles) et rendez-vous = tâche
+  const jugeR = async (a) => /Arles|Binance/i.test(a.objet || a.titre || '') ? { verdict: 'meme' } : { verdict: 'doute' };
+  const c3 = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: jugeR });
+  await c3.creerRelance({ objet: 'Taxe d’habitation 2026 Arles : bloquer le paiement avant le 15/12', contact: 'SIP Arles', prochaine: '2026-12-10', forcer: true });
+  await c3.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la réclamation', contact: 'SIP Arles – Mme Verlhac', prochaine: '2026-12-08', forcer: true });
+  const t = await c3.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
+  const b3 = await c3.nettoyerDoublons({ evenements: [{ id: 'ev1', titre: 'Vider le compte Binance', debut: JOUR + 'T15:00' }] });
+  assert.equal(c3.base.tables.qg_relances.filter((r) => r.statut === 'ouverte').length, 1);
+  assert.equal(c3.base.tables.qg_relances.find((r) => r.statut === 'ouverte').prochaine, '2026-12-08');
+  assert.equal(b3.rdv, 1);
+  assert.equal((await c3.base.etats('rdv-tache:')).ev1.tache, t.tache.id);
+});
+
+test('Rattachement au dossier : lien Notion repris, IA sûre, sinon question ; « Aucun dossier » retenu', async () => {
+  const dossiers = [{ id: 'd-binance', titre: '· Binance : nouveaux frais sur le compte' }, { id: 'd-opel', titre: 'Amende Opel : commissaire de justice' }, { id: 'd-unschool', titre: 'Formation Unschool' }];
+  const choisir = async (el) => /Binance/.test(el.titre || '') ? { verdict: 'sur', dossier: dossiers[0], choix: [dossiers[0]] }
+    : /Couleur/.test(el.titre || '') ? { verdict: 'sur', dossier: 'aucun', choix: [] }
+    : { verdict: 'doute', choix: [dossiers[1], dossiers[2]] };
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, choisir, juge: async () => ({ verdict: 'different' }) });
+  const t1 = await c.creerTache({ titre: 'Retire tes actifs de Binance', date: JOUR });
+  const t2 = await c.creerTache({ titre: 'Terminer le cycle préparatoire', date: JOUR });
+  await c.creerTache({ titre: 'Couleur Café : lire la note', date: JOUR });
+  const t4 = await c.creerTache({ titre: 'Envoyer la preuve du recommandé', date: JOUR });
+  const b = await c.rattacherDossiers({ dossiers, parentNotion: async (table, el) => (el.id === t2.tache.id ? 'd-unschool' : null) });
+  const parId = (id) => c.base.tables.qg_taches.find((t) => t.id === id).dossier_id;
+  assert.equal(parId(t1.tache.id), 'd-binance');
+  assert.equal(parId(t2.tache.id), 'd-unschool');
+  assert.equal(b.aucun, 1);
+  assert.equal(b.questions, 1);
+  const q = c.base.tables.qg_questions.find((x) => x.action.type === 'rattacher');
+  assert.deepEqual(q.choix, ['Amende Opel : commissaire de justice', 'Formation Unschool', 'Aucun dossier']);
+  await c.repondre(q.id, 'Amende Opel : commissaire de justice');
+  assert.equal(parId(t4.tache.id), 'd-opel');
+  const b2 = await c.rattacherDossiers({ dossiers });
+  assert.equal(b2.questions + b2.rattachees.length + b2.aucun, 0, 'rien à refaire la nuit suivante');
+});
+
+test('Petits dossiers « · » : deviennent une tâche (ou une attente) et la fiche est archivée ; Programme « Tout »', async () => {
+  const { transformerPetitsDossiers } = await import('../api/_coeur/petits.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: async () => ({ verdict: 'different' }) });
+  const archives = [];
+  const dossiers = [
+    { id: 'p1', titre: '· Airbnb : séance photo pro avec Denis', fiche: { ou: 'Dates à confirmer', attend: '', etape: 'Répondre à Airbnb' }, prochain: '2026-12-05' },
+    { id: 'p2', titre: '· Binance : nouveaux frais', fiche: { ou: 'Transfert en cours', attend: 'Binance : confirmation', etape: '' }, contact: 'Binance', prochain: '2026-12-10' },
+    { id: 'g1', titre: 'AG2R : PER + baisse prévoyance', fiche: { ou: 'x' } }
+  ];
+  const b = await transformerPetitsDossiers(c, dossiers, async (d, note) => archives.push([d.id, note]), JOUR);
+  assert.equal(b.length, 2);
+  assert.deepEqual(archives.map((x) => x[0]), ['p1', 'p2']);
+  assert.equal(c.base.tables.qg_taches[0].titre, 'Airbnb : séance photo pro avec Denis');
+  assert.equal(c.base.tables.qg_relances[0].objet, 'Binance : nouveaux frais');
+  const { programme } = await import('../api/_coeur/regles.js');
+  const p = programme({ taches: [{ id: 'a', titre: 'Laver la voiture', date: null, statut: 'ouverte', un_jour_depuis: JOUR }, { id: 'b', titre: 'Payer', date: '2027-03-01', statut: 'ouverte' }], relances: [] }, JOUR, 'tout');
+  assert.equal(p.total, 2);
+  assert.ok(p.groupes.some((g) => g.cle === 'zz-sansdate'));
+});
+
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
   const { comprendre, valider } = await import('../api/_coeur/oral.js');
   let appels = 0;
@@ -944,4 +1018,72 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   assert.equal(c.base.tables.qg_taches[0].un_jour_depuis, jp(), 'gardée : 30 jours de plus avant de reposer la question');
   await c.repondre(q('objectif:').id, 'Oui');
   assert.equal((await c.base.etats('objectif:P1'))[''].texte, 'Appartement Suffren vendu et acte signé');
+});
+
+// ---------- 03/12 : l'IA lit la réponse avant de fermer une attente ----------
+test('Réponse lue : accusé de réception → attente gardée ; question → close + tâche ; doute → question Oui/Non', async () => {
+  const { lireReponse, titreRepondre } = await import('../api/_coeur/lecteur.js');
+  const env = { contact: 'Elsan', destinataires: ['contact@elsan.fr'], conversation_id: 'E1', envoye_le: '2026-11-26', envoye_a_instant: '2026-11-26T10:00:00Z' };
+  const mail = (id) => ({ id, internet_id: `<${id}@elsan.fr>`, de: 'contact@elsan.fr', de_nom: 'Elsan', objet: 'RE: facture', texte: '...', conversation_id: 'E1', recu: '2026-11-28T09:00:00Z', lien: 'https://x/' + id });
+  const avec = (genre, demande = '') => coeur({ base: baseMemoire(), aujourdhui: () => JOUR, lire: async () => ({ genre, demande }) });
+
+  let c = avec('accuse');
+  let r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  let res = await c.mailRecu(mail('a1'));
+  assert.deepEqual(res.fermees, [], 'un « bien reçu » ne ferme pas');
+  assert.equal(c.base.tables.qg_relances[0].statut, 'ouverte');
+  const lus = await c.base.etats('accuse:');
+  assert.ok(lus.a1, 'le mail est marqué : plus jamais repris pour une réponse');
+  res = await c.mailRecu(mail('a1'), { lus });
+  assert.deepEqual(res, { fermees: [], questions: [] });
+
+  c = avec('question', 'envoyer la copie de la facture');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('q1'));
+  assert.deepEqual(res.fermees, [r.relance.id]);
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  assert.equal(c.base.tables.qg_taches[0].titre, 'Elsan demande : envoyer la copie de la facture');
+  assert.equal(c.base.tables.qg_taches[0].mail_lien, 'https://x/q1');
+
+  c = avec('doute');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('d1'));
+  assert.deepEqual(res.fermees, []);
+  assert.equal(res.questions.length, 1);
+  assert.equal(c.base.tables.qg_relances[0].statut, 'ouverte');
+
+  c = avec('reponse');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('r1'));
+  assert.deepEqual(res.fermees, [r.relance.id]);
+
+  // l'IA : sûre à moins de 90 % = doute ; pas d'IA = inconnu (ancienne règle)
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => ({ genre: 'accuse', certitude: 70 }) })).genre, 'doute');
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => null })).genre, 'inconnu');
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => ({ genre: 'accuse', certitude: 95 }) })).genre, 'accuse');
+  assert.equal(titreRepondre('Elsan <a@b.fr>', '', 'Votre dossier'), 'Répondre à Elsan (« Votre dossier »)');
+});
+
+// ---------- 03/12 : réponses déposées sur un site (impôts, Ameli, AG2R…) ----------
+test('Site : avis « nouveau message dans votre espace » → tâche Lire ; attente due → tâche Vérifier ; jamais en double', async () => {
+  const { avisDeSite, verifierSites, estAvisSite, siteDeAttente } = await import('../api/_coeur/sites.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+  const a = (await c.creerRelance({ objet: 'Réclamation taxe d’habitation Arles', contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-20', prochaine: '2026-11-25' })).relance;
+  const autre = (await c.creerRelance({ objet: 'Devis toiture', contact: 'Martin Couverture', destinataires: ['martin@couverture.fr'], envoye_le: '2026-11-20', prochaine: '2026-11-25' })).relance;
+  assert.equal(siteDeAttente(a).nom, 'impots.gouv');
+  assert.equal(siteDeAttente(autre), null);
+  const mail = { id: 'M1', de: 'ne-pas-repondre@dgfip.finances.gouv.fr', objet: 'Vous avez un nouveau message dans votre espace particulier', texte: '', lien: 'https://x' };
+  assert.ok(estAvisSite(mail));
+  assert.ok(!estAvisSite({ de: 'ne-pas-repondre@dgfip.finances.gouv.fr', objet: 'Code de connexion' }));
+  let t = await avisDeSite(c, mail, JOUR);
+  assert.deepEqual(t, ['Lire sur impots.gouv la réponse : Réclamation taxe d’habitation Arles']);
+  assert.deepEqual(await avisDeSite(c, mail, JOUR), [], 'même mail relu : pas de 2e tâche');
+  const apres = c.base.tables.qg_relances.find((x) => x.id === a.id);
+  assert.ok(apres.prochaine > JOUR, 'attente repoussée de 7 jours');
+  // B : l'autre attente (pas un site) n'est pas touchée ; une attente impôts due → Vérifier
+  const b = (await c.creerRelance({ objet: 'Remboursement trop-perçu 2025', contact: 'Centre des impôts', envoye_le: '2026-11-01', prochaine: '2026-11-10', forcer: true })).relance;
+  t = await verifierSites(c, JOUR);
+  assert.deepEqual(t, ['Vérifier sur impots.gouv : Remboursement trop-perçu 2025']);
+  assert.deepEqual(await verifierSites(c, JOUR), []);
+  assert.ok(c.base.tables.qg_relances.find((x) => x.id === b.id).prochaine > JOUR);
 });

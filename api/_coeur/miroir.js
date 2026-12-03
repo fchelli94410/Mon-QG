@@ -62,6 +62,7 @@ export async function copierCommentaire(table, el, texte, jourCourt, { ficheId =
 // Fiche du sujet d'une tâche (projet parent) ou d'une relance (texte « Projet », nom exact) ; jamais au hasard.
 export async function ficheDe(table, el, ficheId = null) {
   if (ficheId) return ficheId;
+  if (el && el.dossier_id && /^[0-9a-f-]{32,36}$/i.test(el.dossier_id)) return el.dossier_id;
   if (!el || !el.notion_id) return null;
   const { notion, withRetry, toItem } = await import('../_lib.js');
   const page = await withRetry(() => notion('pages/' + el.notion_id));
@@ -87,4 +88,14 @@ async function noterSurFiche(table, el, texte, ficheId) {
   delete props['État projet']; // une note ne change pas l'état du sujet
   await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
   return d.titre;
+}
+
+// 03/12 : rattachement au dossier recopié dans Notion (tâche : « Projet parent » ; attente : texte « Projet »)
+export async function copierDossier(table, el, dossierId, titre) {
+  if (!el || !el.notion_id || !dossierId) return null;
+  const { notion, withRetry } = await import('../_lib.js');
+  const props = table === 'qg_taches'
+    ? { 'Projet parent': { relation: [{ id: dossierId }] } }
+    : { Projet: { rich_text: titre ? [{ type: 'text', text: { content: String(titre).slice(0, 200) } }] : [] } };
+  return prudent(() => withRetry(() => notion('pages/' + el.notion_id, 'PATCH', { properties: props })));
 }

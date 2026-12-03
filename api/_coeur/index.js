@@ -7,8 +7,10 @@ import { baseSupabase } from './base.js';
 import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement } from './regles.js';
+import { jugerDoublon, choisirDossier } from './juge.js';
+import { lireReponse, titreRepondre } from './lecteur.js';
 
-export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg' } = {}) {
+export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
     await base.inserer('qg_historique', { table_nom: table, element_id: element, action, avant: avant || null, apres: apres || null, par, quand: new Date().toISOString() });
   };
@@ -65,6 +67,17 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return oui ? fusionnerTache(action.existant, action.donnees) : creerTache({ ...action.donnees, forcer: true });
       case 'meme_relance':
         return oui ? fusionnerRelance(action.existant, action.donnees) : creerRelance({ ...action.donnees, forcer: true });
+      // 03/12 : deux tâches déjà dans la liste qui se ressemblent (passage de nuit) : Oui = réunies en une
+      case 'reunir_taches':
+        return oui ? reunirTaches(action.garder, action.retirer) : { rien: true };
+      // 03/12 : à quel dossier rattacher cette tâche ou attente ? (choix = titre du dossier, ou « Aucun dossier »)
+      case 'rattacher': {
+        if (choix === 'Aucun dossier') { await base.etatEcrire('sans-dossier:' + action.id, { le: aujourdhui() }); return { rien: true }; }
+        const dossierId = (action.options || {})[choix];
+        return dossierId ? rattacher(action.table, action.id, dossierId, choix) : { rien: true };
+      }
+      case 'reunir_relances':
+        return oui ? reunirRelances(action.garder, action.retirer) : { rien: true };
       case 'fermer_relance':
         return oui ? fermerRelance(action.relance, 'reponse', action.mail || null) : { rien: true };
       case 'creer_relance':
@@ -159,6 +172,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const v = comparer(titre, ouvertes);
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {
+        // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
+        const j = await juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+        if (j.verdict === 'meme') {
+          const r = await fusionnerTache(v.element.id, { ...d, date });
+          await trace('qg_taches', v.element.id, 'doublon-auto', null, { titre, raison: j.raison || '' });
+          return { ...r, raison: 'doublon_auto' };
+        }
+        if (j.verdict === 'different') return creerTache({ ...d, date, forcer: true });
         const { question } = await poserQuestion({
           cle: `meme_tache:${v.element.id}:${empreinte(titre)}`,
           texte: `« ${court(titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
@@ -243,7 +264,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     const envoye = d.envoye_le || aujourdhui();
     const prochaine = d.prochaine || (genre === 'attente' ? prochaineRelanceParDefaut(envoye) : null);
     if (genre === 'echeance' && !prochaine) throw new Error('une échéance a une date butoir');
-    const sourceId = d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
+    const sourceId = d.source_id ? String(d.source_id) : d.mail_internet_id ? 'envoi:' + String(d.mail_internet_id).replace(/^<|>$/g, '').toLowerCase() : null;
 
     if (sourceId) {
       const deja = await base.un('qg_relances', 'source_id', sourceId);
@@ -263,6 +284,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       if (v.verdict === 'doute' || memePersonne.length) {
         // même personne déjà attendue : on demande toujours avant d'ouvrir une seconde attente
         const proche = v.element || memePersonne.sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
+        // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
+        const j = await juge({ objet, contact: d.contact, prochaine }, proche, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+        if (j.verdict === 'meme') {
+          const r = await fusionnerRelance(proche.id, { ...d, prochaine });
+          await trace('qg_relances', proche.id, 'doublon-auto', null, { objet, raison: j.raison || '' });
+          return { ...r, raison: 'doublon_auto' };
+        }
+        if (j.verdict === 'different') return creerRelance({ ...d, prochaine, forcer: true });
         const { question } = await poserQuestion({
           cle: `meme_relance:${proche.id}:${empreinte(objet)}`,
           texte: `${court(proche.contact || '', 30) ? court(proche.contact, 30) + ' : ' : ''}« ${court(objet)} », c'est la même attente que « ${court(proche.objet)} » ?`,
@@ -336,17 +365,52 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return res;
   }
 
+  // 03/12 : réponse certaine (même fil) → l'IA la LIT avant de fermer (lecteur.js).
+  //   reponse / inconnu (pas d'IA) → fermée ; accuse → reste ouverte (mail marqué lu, plus jamais pris pour une réponse) ;
+  //   question → fermée + tâche « X demande : … » ; doute → question Oui/Non à Franck.
+  // mail : { id, internet_id, de, de_nom, objet, texte, lien }
+  async function reponseLue(r, mail) {
+    const cleMail = String(mail.id || mail.internet_id || '');
+    const l = await lire(r, mail).catch(() => ({ genre: 'inconnu' }));
+    if (l.genre === 'accuse') {
+      if (cleMail) await base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: aujourdhui() });
+      await trace('qg_relances', r.id, 'accuse-reception', null, { mail: cleMail, objet: mail.objet || null });
+      return { fait: 'accuse' };
+    }
+    if (l.genre === 'doute') {
+      const { question, nouvelle } = await poserQuestion({
+        cle: `reponse:${r.id}:${cleMail.toLowerCase()}`,
+        texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : est-ce la vraie réponse pour « ${court(r.objet)} » ? (Non = j'attends encore)`,
+        action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
+        contexte: { mail_lien: mail.lien || null }
+      });
+      return { fait: 'doute', question: nouvelle ? question.id : null };
+    }
+    await fermerRelance(r.id, 'reponse', mail.internet_id || null);
+    if (l.genre === 'question') {
+      const res = await creerTache({
+        titre: titreRepondre(mail.de_nom || r.contact || mail.de, l.demande, mail.objet),
+        detail: `Réponse à ton attente « ${court(r.objet, 60)} »`, source: 'reponse', source_id: cleMail ? 'mail:' + cleMail : null,
+        mail_lien: mail.lien || null, dossier_id: r.dossier_id || null
+      });
+      return { fait: 'tache', tache: res.tache || null };
+    }
+    return { fait: 'fermee' };
+  }
+
   // Un mail vient d'arriver : ferme les relances dont il est la réponse (preuve dans le fil),
   // et pose une question Oui/Non quand ce n'est que probable. Jamais de fermeture sur une simple ressemblance.
-  async function mailRecu(mail, { seulementSansNotion = false } = {}) {
+  async function mailRecu(mail, { seulementSansNotion = false, lus = null } = {}) {
+    if (lus && lus[String(mail.id || mail.internet_id || '')]) return { fermees: [], questions: [] }; // accusé de réception déjà lu
     const ouvertes = (await base.lire('qg_relances', { statut: 'ouverte' })).filter((r) => r.genre === 'attente' && (!seulementSansNotion || !r.notion_id));
     const fermees = [];
     const questions = [];
     for (const r of ouvertes) {
       const v = reponseFerme(r, mail);
       if (v === 'certain') {
-        await fermerRelance(r.id, 'reponse', mail.internet_id || null);
-        fermees.push(r.id);
+        const l = await reponseLue(r, mail);
+        if (l.fait === 'fermee' || l.fait === 'tache') fermees.push(r.id);
+        else if (l.question) questions.push(l.question);
       } else if (v === 'probable') {
         const { question, nouvelle } = await poserQuestion({
           cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
@@ -404,11 +468,148 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { garde: g.tache, retiree: s.tache };
   }
 
+  // 03/12 (Franck : « traite les doublons seul à 90 %, je n'interviens que sur un vrai doute ») : chaque nuit, les tâches
+  // ouvertes qui se ressemblent sont jugées ; sûr = réunies (la plus ancienne gardée) ; pas sûr = une question Oui/Non.
+  // Deux attentes réunies : la plus ancienne garde la date de relance la plus proche ; l'autre est close (« réunie »).
+  async function reunirRelances(garderId, retirerId) {
+    if (garderId === retirerId) throw new Error('même attente');
+    const r = await base.un('qg_relances', 'id', retirerId);
+    if (!r) throw new Error('relance introuvable');
+    const g = await fusionnerRelance(garderId, { prochaine: r.prochaine, destinataires: r.destinataires || [], mail_internet_id: r.mail_internet_id, conversation_id: r.conversation_id });
+    if (r.statut === 'ouverte') await fermerRelance(retirerId, 'abandon');
+    await trace('qg_relances', retirerId, 'reunie', null, { avec: garderId });
+    return { garde: g.relance };
+  }
+
+  // ---------- Rattachement au dossier (03/12, Franck) ----------
+  async function rattacher(table, id, dossierId, titre = '') {
+    const patch = () => ({ dossier_id: dossierId });
+    const r = table === 'qg_taches' ? await changerTache(id, patch, 'rattachee') : await changerRelance(id, patch, 'rattachee');
+    await trace(table, id, 'dossier', null, { dossier: dossierId, titre });
+    const el = r.tache || r.relance;
+    const { copierDossier } = await import('./miroir.js');
+    await copierDossier(table, el, dossierId, titre);
+    return r;
+  }
+
+  // Chaque nuit : tâches et attentes ouvertes sans dossier. 1) lien déjà présent dans Notion ; 2) l'IA sûre à 90 % ;
+  // 3) sinon une question (3 dossiers au plus + « Aucun dossier »), 5 questions par nuit au plus.
+  // dossiers : [{ id, titre, ou, contact }] (fiches ouvertes) ; parentNotion(table, el) : id du dossier déjà lié dans Notion.
+  async function rattacherDossiers({ dossiers = [], parentNotion = async () => null, max = 40, maxQuestions = 5 } = {}) {
+    const bilan = { rattachees: [], questions: 0, aucun: 0 };
+    if (!dossiers.length) return bilan;
+    const ids = new Set(dossiers.map((d) => d.id));
+    const sans = await base.etats('sans-dossier:').catch(() => ({}));
+    const elements = [
+      ...(await base.lire('qg_taches', { statut: 'ouverte' })).map((x) => ({ table: 'qg_taches', el: x })),
+      ...(await base.lire('qg_relances', { statut: 'ouverte' })).map((x) => ({ table: 'qg_relances', el: x }))
+    ].filter(({ el }) => !(el.dossier_id && ids.has(el.dossier_id)) && !sans[el.id]).slice(0, max);
+    for (const { table, el } of elements) {
+      const nom = el.titre || el.objet;
+      const lie = await parentNotion(table, el).catch(() => null);
+      if (lie && ids.has(lie)) {
+        await rattacher(table, el.id, lie, (dossiers.find((d) => d.id === lie) || {}).titre || '');
+        bilan.rattachees.push(`${nom} → ${(dossiers.find((d) => d.id === lie) || {}).titre}`);
+        continue;
+      }
+      const c = await choisir(el, dossiers).catch(() => ({ verdict: 'doute', choix: [] }));
+      if (c.verdict === 'sur' && c.dossier === 'aucun') { await base.etatEcrire('sans-dossier:' + el.id, { le: aujourdhui(), par: 'ia' }); bilan.aucun++; continue; }
+      if (c.verdict === 'sur') { await rattacher(table, el.id, c.dossier.id, c.dossier.titre); bilan.rattachees.push(`${nom} → ${c.dossier.titre}`); continue; }
+      if (bilan.questions >= maxQuestions || !c.choix.length) continue;
+      const options = Object.fromEntries(c.choix.map((d) => [court(d.titre, 50), d.id]));
+      const { nouvelle } = await poserQuestion({
+        cle: `rattacher:${el.id}`,
+        texte: `« ${court(nom)} » : à quel dossier la rattacher ?`,
+        choix: [...Object.keys(options), 'Aucun dossier'],
+        action: { type: 'rattacher', table, id: el.id, options },
+        contexte: { titre: court(nom), sous: 'À quel dossier la rattacher ?' }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    return bilan;
+  }
+
+  async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
+    const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
+    const retirees = new Set();
+    const bilan = { reunies: [], questions: 0, jugees: 0 };
+    // 03/12 : une paire déjà jugée (différentes, ou question déjà posée) n'est plus renvoyée à l'IA à chaque passage
+    const vus = await base.etats('juge:').catch(() => ({}));
+    const paire = (a, b) => [a, b].sort().join(':');
+    const noter = (a, b, verdict) => base.etatEcrire('juge:' + paire(a, b), { verdict, le: aujourdhui() }).catch(() => {});
+    for (let i = 1; i < ouvertes.length && bilan.jugees < max; i++) {
+      const t = ouvertes[i];
+      if (retirees.has(t.id)) continue;
+      const avant = ouvertes.slice(0, i).filter((x) => !retirees.has(x.id));
+      const v = comparer(t.titre, avant);
+      if (v.verdict === 'nouveau' || vus[paire(t.id, v.element.id)]) continue;
+      bilan.jugees++;
+      const j = await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') await noter(t.id, v.element.id, j.verdict);
+      if (j.verdict === 'different') continue;
+      if (j.verdict === 'meme') {
+        await reunirTaches(v.element.id, t.id);
+        await trace('qg_taches', t.id, 'doublon-auto', null, { avec: v.element.id, raison: j.raison || '' });
+        retirees.add(t.id);
+        bilan.reunies.push(`${t.titre} → ${v.element.titre}`);
+        continue;
+      }
+      const { nouvelle } = await poserQuestion({
+        cle: `reunir:${[t.id, v.element.id].sort().join(':')}`,
+        texte: `« ${court(t.titre)} » : c'est la même chose que « ${court(v.element.titre)} » ?`,
+        action: { type: 'reunir_taches', garder: v.element.id, retirer: t.id },
+        contexte: { titre: court(t.titre), sous: `Même chose que « ${court(v.element.titre)} » ? (Oui = réunies en une)` }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    // Attentes du même genre en double (ex. deux attentes « taxe d'habitation Arles »)
+    const rel = (await base.lire('qg_relances', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
+    const closes = new Set();
+    for (let i = 1; i < rel.length && bilan.jugees < max; i++) {
+      const r = rel[i];
+      const avant = rel.slice(0, i).filter((x) => !closes.has(x.id) && x.genre === r.genre);
+      const v = comparer(r.objet, avant, (x) => x.objet);
+      if (v.verdict === 'nouveau' || vus[paire(r.id, v.element.id)]) continue;
+      bilan.jugees++;
+      const j = await juge(r, v.element, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') await noter(r.id, v.element.id, j.verdict);
+      if (j.verdict === 'different') continue;
+      if (j.verdict === 'meme') {
+        await reunirRelances(v.element.id, r.id);
+        closes.add(r.id);
+        bilan.reunies.push(`${r.objet} → ${v.element.objet}`);
+        continue;
+      }
+      const { nouvelle } = await poserQuestion({
+        cle: `reunir-r:${[r.id, v.element.id].sort().join(':')}`,
+        texte: `« ${court(r.objet)} » : c'est la même attente que « ${court(v.element.objet)} » ?`,
+        action: { type: 'reunir_relances', garder: v.element.id, retirer: r.id },
+        contexte: { titre: court(r.objet), sous: `Même attente que « ${court(v.element.objet)} » ? (Oui = réunies en une)` }
+      });
+      if (nouvelle) bilan.questions++;
+    }
+    // Rendez-vous de l'agenda qui disent la même chose qu'une tâche (ex. rdv « Vider le compte Binance » + tâche Binance) :
+    // la tâche reste (c'est elle qu'on coche), le rendez-vous n'est plus montré en double à l'accueil.
+    const restantes = (await base.lire('qg_taches', { statut: 'ouverte' }));
+    bilan.rdv = 0;
+    for (const e of evenements) {
+      if (!e || !e.id || !e.titre || bilan.jugees >= max * 2) continue;
+      const v = comparer(e.titre, restantes);
+      if (v.verdict === 'nouveau' || vus[paire('rdv-' + e.id, v.element.id)]) continue;
+      bilan.jugees++;
+      const j = v.verdict === 'meme' ? { verdict: 'meme' } : await juge({ titre: e.titre, date: String(e.debut || '').slice(0, 10) }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      if (j.verdict !== 'meme') { await noter('rdv-' + e.id, v.element.id, j.verdict); continue; }
+      await base.etatEcrire('rdv-tache:' + e.id, { tache: v.element.id, titre: e.titre, le: aujourdhui() });
+      bilan.rdv++;
+    }
+    return bilan;
+  }
+
   return {
-    base, poserQuestion, repondre, commenter, commentaires, reunirTaches,
+    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
-    creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu,
+    creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu, reponseLue,
     creerDossier, cloreDossier
   };
 }

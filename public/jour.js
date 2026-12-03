@@ -147,9 +147,10 @@ const VUES = {
   programme(d) {
     const c = d.compteurs;
     const tuile = (cle, n, mot) => `<button class="tuile${etat.filtre === cle ? ' forte' : ''}" data-filtre="${cle}"><b>${n}</b><span>${mot}${n > 1 ? 's' : ''}</span></button>`;
-    const resume = `<section class="resume"><div class="tuiles">${tuile('actions', c.actions, 'action')}${tuile('echeances', c.echeances, 'échéance')}${tuile('relances', c.relances, 'relance')}</div>
-      <p class="astuce">${etat.filtre ? `Seulement les ${({ actions: 'actions', echeances: 'échéances', relances: 'relances' })[etat.filtre]} · <button class="tout" data-filtre="${etat.filtre}">tout afficher</button>` : 'Touche un chiffre pour ne voir que ce genre'}</p>
-      <div class="periodes">${[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['sansdate', 'Sans date']].map(([k, t]) => `<button data-periode="${k}"${etat.periode === k ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></section>`;
+    const resume = `<section class="resume"><div class="tuiles">${tuile('actions', c.actions, 'action')}${tuile('echeances', c.echeances, 'échéance')}${tuile('relances', c.relances, 'attente')}</div>
+      <p class="astuce">${d.total} ouverte${d.total > 1 ? 's' : ''} en tout (toutes dates) · <button class="tout" data-periode="tout">tout voir</button></p>
+      <p class="astuce">${etat.filtre ? `Seulement les ${({ actions: 'actions', echeances: 'échéances', relances: 'attentes' })[etat.filtre]} · <button class="tout" data-filtre="${etat.filtre}">tout afficher</button>` : 'Touche un chiffre pour ne voir que ce genre'}</p>
+      <div class="periodes">${[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['sansdate', 'Sans date'], ['tout', 'Tout']].map(([k, t]) => `<button data-periode="${k}"${etat.periode === k ? ' aria-current="true"' : ''}>${t}</button>`).join('')}</div></section>`;
     const garde = (x) => !etat.filtre || (etat.filtre === 'actions' ? x.genre === 'tache' : etat.filtre === 'echeances' ? x.genre === 'echeance' : x.genre === 'relance');
     const titreGroupe = (g) => (/^\d{4}-\d{2}-\d{2}$/.test(g.titre) ? dateLongue(g.titre) : majuscule(g.titre));
     const blocs = d.groupes.map((g) => { const l = g.cartes.filter(garde); return l.length ? bloc(titreGroupe(g), l.length, `<ul class="liste">${l.map((x) => ligne(x, { date: d.periode !== 'semaine' })).join('')}</ul>`, null, null, g.cle === '0a-retard' ? 'c-retard' : 'c-faire') : ''; }).join('');
