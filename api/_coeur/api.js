@@ -111,8 +111,14 @@ export function presenter(q, { taches = [], relances = [] } = {}) {
     return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ?` : 'Déjà suivie ?' };
   }
   if (a.type === 'fermer_relance') {
+    // 03/12 (Franck) : « Mail de noreply@… Est-ce la réponse attendue ? » ne disait ni le mail ni l'attente.
+    // On montre l'objet du mail et l'attente concernée ; si l'attente est déjà close, la question ne sert plus.
     const r = parId(relances, a.relance);
-    return { titre: court(q.texte.split(' a écrit ')[0] ? `Mail de ${q.texte.split(' a écrit ')[0]}` : 'Nouveau mail'), sous: r ? `Est-ce la réponse pour « ${court(r.objet, 40)} » ?` : 'Est-ce la réponse attendue ?' };
+    if (!r) return { titre: '', sous: '', inutile: true };
+    const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
+    const qui = nom(m ? m[1] : '') || 'Un contact';
+    const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';
+    return { titre: court(`Mail de ${qui}${objet}`, 70), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
   }
   if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre), sous: q.contexte.sous || '' };
   return { titre: court(q.texte, 60), sous: '' };
@@ -123,7 +129,8 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   const d = await donnees(c);
   const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
-  const q = { questions: questions.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, questions.length - MAX_QUESTIONS) };
+  const utiles = questions.map((x) => ({ x, p: presenter(x, d) })).filter(({ p }) => !p.inutile);
+  const q = { questions: utiles.slice(0, MAX_QUESTIONS).map(({ x, p }) => ({ id: x.id, texte: x.texte, choix: x.choix, ...p })), questions_en_attente: Math.max(0, utiles.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -197,7 +204,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       return r.action === 'question' ? { ok: true, message: 'Fait. Une question t’attend en haut', question: true } : { ok: true, message: `Fait. Relance le ${fmt(r.relance.prochaine)}` };
     }
     case 'annuler': await tache(() => c.rouvrirTache(a.id), 'rouverte'); return { ok: true, message: 'Remis' };
-    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Effacé' };
+    case 'effacer': await tache(() => c.supprimerTache(a.id), 'supprimee'); return { ok: true, message: 'Abandonnée' };
     case 'deplacer': {
       const date = a.date === 'demain' ? ajouterJours(auj, 1) : a.date || null;
       await tache(() => c.deplacerTache(a.id, date), 'deplacee');
@@ -273,8 +280,9 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const table = a.genre === 'tache' ? 'qg_taches' : 'qg_relances';
       const { element } = await c.commenter(table, a.id, a.texte);
       const { copierCommentaire } = await import('./miroir.js');
-      await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj));
-      return { ok: true, message: 'Commentaire noté' };
+      const dos = element && element.dossier_id ? await c.base.un('qg_dossiers', 'id', element.dossier_id).catch(() => null) : null;
+      const { fiche } = await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj), { ficheId: (dos && dos.notion_id) || null });
+      return { ok: true, message: fiche ? `Noté sur la fiche « ${fiche} »` : 'Noté sur la tâche (aucun sujet relié)' };
     }
     case 'reunir': {
       const { garde, retiree } = await c.reunirTaches(a.avec, a.id);

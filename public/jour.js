@@ -83,7 +83,7 @@ function sousTitre(l, date) {
 
 function ligne(l, { date = false } = {}) {
   const titre = l.genre === 'relance' ? (l.objet || l.titre) : l.titre;
-  return `<li class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"><button class="rond r-${sorte(l)}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button><span class="corps"><span class="t">${esc(titre)}</span><span class="s">${sousTitre(l, date)}</span></span></li>`;
+  return `<li class="ligne" data-id="${esc(l.id)}" data-genre="${l.genre}"${l.mail ? ` data-mail="${esc(l.mail)}"` : ''}><button class="rond r-${sorte(l)}" aria-label="${l.genre === 'relance' ? 'Relance : que faire ?' : 'Fait'}"></button><span class="corps"><span class="t">${esc(titre)}</span><span class="s">${sousTitre(l, date)}</span></span></li>`;
 }
 
 const rdv = (e) => `<li class="rdv"><span class="h">${e.journee ? 'Journée' : esc(heure(e.debut))}</span><span class="t">${esc(e.titre)}</span></li>`;
@@ -247,15 +247,37 @@ async function charger(vue = etat.vue) {
 function feuille(html) { $('#toast').classList.remove('vu'); $('#feuille').innerHTML = html; $('#feuille').hidden = false; $('#fond').hidden = false; }
 function fermerFeuille() { $('#feuille').hidden = true; $('#fond').hidden = true; }
 
+// 03/12 (Franck) : un mail s'ouvre dans l'appli Outlook, jamais dans Outlook web.
+// PC Windows : Outlook du PC (via Mon QG, voir api/_outlookpc.js). Téléphone : appli Outlook
+// (lien ms-outlook://emails/message/open?restID=…, non documenté par Microsoft : à défaut, l'appli s'ouvre sur la boîte).
+function idMail(lien) {
+  const m = String(lien || '').match(/[?&]ItemID=([^&#]+)/i);
+  if (!m) return '';
+  let id = m[1]; try { id = decodeURIComponent(id); } catch { /* tel quel */ }
+  return id.replace(/\//g, '-').replace(/\+/g, '_');
+}
+function ouvrirMail(lien) {
+  const id = idMail(lien);
+  const ua = navigator.userAgent;
+  if (id && /Windows/.test(ua)) { window.open(location.origin + '/api/home?op=ouvrirmail&id=' + encodeURIComponent(id), '_blank', 'noopener'); return; }
+  if (/iPhone|iPad|iPod|Android/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    window.location.href = id ? 'ms-outlook://emails/message/open?restID=' + encodeURIComponent(id) : 'ms-outlook://';
+    return;
+  }
+  window.open(lien, '_blank', 'noopener');
+}
+
 function actionsDe(li) {
   const id = li.dataset.id;
   const genre = li.dataset.genre;
   const titre = li.querySelector('.t').textContent;
   const choix = genre === 'tache'
-    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
+    ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Abandonner (je ne m’en occupe plus)', 'danger']]
     : genre === 'relance'
       ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
-      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
+      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
+  // 03/12 (Franck) : une tâche ou relance venue d'un mail doit pouvoir ouvrir ce mail
+  if (li.dataset.mail) choix.unshift(['ouvrir_mail', 'Ouvrir le mail']);
   feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
@@ -263,6 +285,7 @@ function actionsDe(li) {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
+    if (a === 'ouvrir_mail') { ouvrirMail(li.dataset.mail); return; }
     if (a === 'meme') {
       // les autres tâches ouvertes de la liste affichée : un appui sur celle qui dit la même chose
       const autres = [...document.querySelectorAll('.ligne[data-genre="tache"]')].filter((x) => x.dataset.id !== id);
@@ -277,7 +300,7 @@ function actionsDe(li) {
       return;
     }
     if (a === 'note') {
-      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es, ce qui s’est passé : écris ou dicte.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es : noté sur la fiche du sujet, que Claude lit. Ne ferme pas la tâche.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
       brancherDicte('texte');
       $('#fn').onsubmit = async (ev) => { ev.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'commentaire', id, genre, texte }); };
       return;

@@ -1,8 +1,8 @@
-# Tri des mails de Mon QG toutes les 10 minutes de 7 h à 23 h (heure de Paris, hiver) ; 28/11 : Franck veut moins de 6 mails dans sa boîte. Le serveur ignore un appel trop rapproché.
+# Tri des mails de Mon QG toutes les 30 minutes (03/12 : toutes les 10 min dépassait les 2 000 minutes gratuites de GitHub, robots bloqués du 27/11 au 01/12 ; Franck ne veut aucun paiement en plus) de 7 h à 23 h (heure de Paris, hiver) ; 28/11 : Franck veut moins de 6 mails dans sa boîte. Le serveur ignore un appel trop rapproché.
 name: Tri des mails
 on:
   schedule:
-    - cron: '*/10 6-21 * * *'
+    - cron: '*/30 6-21 * * *'
   workflow_dispatch:
 jobs:
   tri:

@@ -41,13 +41,50 @@ export async function copierRelance(r, quoi) {
 }
 
 // Commentaire : ajouté en paragraphe daté dans la fiche Notion de la tâche, ou dans les notes de la relance.
-export async function copierCommentaire(table, el, texte, jourCourt) {
+export async function copierCommentaire(table, el, texte, jourCourt, { ficheId = null } = {}) {
   const ligne = `${jourCourt} : ${texte}`;
-  if (!el || !el.notion_id) return null;
-  if (table === 'qg_taches') {
-    const { notion, withRetry } = await import('../_lib.js');
-    return prudent(() => withRetry(() => notion(`blocks/${el.notion_id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: ligne.slice(0, 1900) } }] } }] })));
+  if (!el) return { fiche: null };
+  if (el.notion_id) {
+    if (table === 'qg_taches') {
+      const { notion, withRetry } = await import('../_lib.js');
+      await prudent(() => withRetry(() => notion(`blocks/${el.notion_id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: ligne.slice(0, 1900) } }] } }] })));
+    } else {
+      const { changerRelance } = await import('../_cascade.js');
+      await prudent(() => changerRelance(el.notion_id, 'notes', { notes: texte })); // la date est ajoutée par changerRelance
+    }
   }
-  const { changerRelance } = await import('../_cascade.js');
-  return prudent(() => changerRelance(el.notion_id, 'notes', { notes: texte })); // la date est ajoutée par changerRelance
+  // 03/12 (Franck) : le commentaire sert à dire où en est le sujet, pour que Claude le lise sur la fiche.
+  // Il est donc aussi noté dans l'historique de la fiche du sujet (projet parent), lue par mon_dossier.
+  const fiche = await prudent(() => noterSurFiche(table, el, texte, ficheId));
+  return { fiche: fiche || null };
+}
+
+// Fiche du sujet d'une tâche (projet parent) ou d'une relance (texte « Projet », nom exact) ; jamais au hasard.
+export async function ficheDe(table, el, ficheId = null) {
+  if (ficheId) return ficheId;
+  if (!el || !el.notion_id) return null;
+  const { notion, withRetry, toItem } = await import('../_lib.js');
+  const page = await withRetry(() => notion('pages/' + el.notion_id));
+  if (table === 'qg_taches') return toItem(page).parent || null;
+  const p = page.properties || {};
+  const nomProjet = ((p.Projet && p.Projet.rich_text) || []).map((t) => t.plain_text || '').join('').trim();
+  const parent = ((p['Projet parent'] && p['Projet parent'].relation) || [])[0];
+  if (parent) return parent.id;
+  if (!nomProjet) return null;
+  const { projetsListe, projetDe } = await import('../_relances.js');
+  const pr = projetDe(nomProjet, await projetsListe());
+  return pr ? pr.id : null;
+}
+
+async function noterSurFiche(table, el, texte, ficheId) {
+  const id = await ficheDe(table, el, ficheId);
+  if (!id) return null;
+  const { notion, withRetry } = await import('../_lib.js');
+  const { versDossier, propsMiseAJour } = await import('../_dossiers.js');
+  const d = versDossier(await withRetry(() => notion('pages/' + id)));
+  const quoi = String((table === 'qg_taches' ? el.titre : el.objet) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const props = propsMiseAJour(d, { note: `${quoi ? quoi + ' : ' : ''}${texte}` });
+  delete props['État projet']; // une note ne change pas l'état du sujet
+  await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
+  return d.titre;
 }
