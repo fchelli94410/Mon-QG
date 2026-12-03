@@ -31,10 +31,6 @@
     }
   ],
   "functions": {
-    "api/voix.js": {
-      "maxDuration": 60,
-      "supportsCancellation": true
-    },
     "api/home.js": {
       "maxDuration": 60
     },
