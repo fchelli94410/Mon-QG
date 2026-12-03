@@ -44,6 +44,12 @@ export function autocontroleEtat(d) {
   return { ok: anomalies.length === 0, cases_controlees: nbCases, anomalies };
 }
 
+// FCI, Chelsy Invest, comptes perso (03/12) : même moteur de cases que le LMNP, donc même autocontrôle (groupes = « biens »).
+export function autocontroleGestion(d) {
+  const adapte = { biens: (d.groupes || []).map((g) => ({ nom: g.nom, docs: g.docs, compte: g.compte, aClasser: g.aClasser })), total: d.total, erreursLecture: d.erreursLecture, verifPartout: d.verifPartout };
+  return autocontroleEtat(adapte);
+}
+
 // Calculs : tout est en centimes entiers ; la somme des lignes doit retomber exactement sur le total (écart toléré : zéro).
 export function sommeExacte(lignesCentimes, totalCentimes, libelle) {
   const bad = lignesCentimes.some((x) => !Number.isInteger(x));
