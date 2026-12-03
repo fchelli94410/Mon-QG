@@ -462,7 +462,7 @@ export const TOOLS = [
   {
     name: 'ajouter_tache',
     title: 'Ajouter une tâche',
-    description: "Crée une tâche dans Notion (base Liste) pour Franck. Jamais pour « répondre à un mail » : un mail non traité est déjà compté dans Mails. Choisis toi-même la case : 1 Tout de suite, 2 Important pas pressé, 3 Vite fait, 4 Peut attendre ; et le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
+    description: "Crée une tâche pour Franck (une chose précise ; sans date = « Un jour »). Un mail reçu qui demande une action a déjà sa tâche « Préparer la réponse » (créée par le tri) : ne la recrée pas. Donne une date si Franck en dit une (sinon rien) ; case facultative ; le domaine : Personnel, Immobilier, Professionnel, Formation. Pour un rendez-vous saisi à la main, type « Agenda ». Confirme ensuite en une phrase.",
     inputSchema: {
       type: 'object',
       required: ['titre', 'detail'],
@@ -1024,14 +1024,14 @@ export const TOOLS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: "Ajoute un dossier à suivre dans la base Relances (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 7 jours. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais.",
+    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais.",
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,
         dossier: { type: 'string', description: 'Ce qu’on attend, court.' },
         contact: { type: 'string' },
         envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
-        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 7 jours.' },
+        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 5 jours ouvrés.' },
         canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
         projet: { type: 'string' },
         notes: { type: 'string' },
@@ -1049,7 +1049,7 @@ export const TOOLS = [
       const props = {
         Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
         'Envoyé le': { date: { start: envoye } },
-        'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(envoye, 7) } },
+        'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : (await import('./_coeur/regles.js')).prochaineRelanceParDefaut(envoye) } },
         Statut: { select: { name: 'En attente' } },
         'Nombre de relances': { number: 0 }
       };
@@ -1074,7 +1074,7 @@ export const TOOLS = [
   {
     name: 'modifier_relance',
     title: 'Mettre à jour une relance',
-    description: "Met à jour un dossier de la base Relances : action « relance » (Franck vient de relancer : compteur +1, prochaine relance dans 7 jours sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.",
+    description: "Met à jour une attente : action « relance » (Franck vient de relancer : compteur +1, prochaine relance dans 5 jours ouvrés sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.",
     inputSchema: {
       type: 'object',
       properties: {

@@ -1,5 +1,5 @@
 // PATCH /api/relance?id=...  { action }  -> met à jour un dossier de la base « Relances » depuis l'écran d'accueil.
-// action « relance » : Franck vient de relancer (compteur +1, prochaine relance dans 7 jours).
+// action « relance » : Franck vient de relancer (compteur +1, prochaine relance dans 5 jours ouvrés).
 // action « repondu » : la réponse est arrivée.
 // action « retour »  : « Annuler » — remet les valeurs d'avant (statut, dates, compteur) envoyées par l'écran.
 // Uniquement les fiches de cette base ; rien n'est supprimé.

@@ -2,6 +2,7 @@
 // Jamais de suppression : une relance finie passe à « Répondu » ou « Clos ».
 import { notion, withRetry } from './_lib.js';
 import { lienPC } from './_outlookpc.js';
+import { prochaineRelanceParDefaut } from './_coeur/regles.js'; // R3 : 5 jours ouvrés, la même règle partout
 
 export const DEFAULT_RELANCES = '6ec5c175-87f2-42dd-bfdb-7a022f097dec'; // base « Relances » (Notion > Mon QG 2026)
 export const relancesDs = () => (process.env.NOTION_RELANCES_ID || DEFAULT_RELANCES).trim();
@@ -43,13 +44,13 @@ export async function getRelance(id) {
   return relance(cur);
 }
 
-// Propriétés Notion pour « je viens de relancer » (compteur +1, prochaine relance dans 7 jours sauf date donnée).
+// Propriétés Notion pour « je viens de relancer » (compteur +1, prochaine relance dans 5 jours ouvrés sauf date donnée).
 export function relanceProps(row, today, next) {
   return {
     Statut: { select: { name: 'Relancé' } },
     'Envoyé le': { date: { start: today } },
     'Nombre de relances': { number: (row.nombre_relances || 0) + 1 },
-    'Prochaine relance': { date: { start: isDay(next) ? next : addDays(today, 7) } }
+    'Prochaine relance': { date: { start: isDay(next) ? next : prochaineRelanceParDefaut(today) } }
   };
 }
 
@@ -83,7 +84,7 @@ export async function creerRelance(a) {
   const props = {
     Dossier: { title: [{ text: { content: clip(a.dossier, 200) || 'Réponse attendue' } }] },
     'Envoyé le': { date: { start: envoye } },
-    'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : addDays(envoye, 7) } },
+    'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : prochaineRelanceParDefaut(envoye) } },
     Statut: { select: { name: 'En attente' } },
     'Nombre de relances': { number: 0 }
   };
