@@ -1044,8 +1044,15 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // part dans « Éléments supprimés », récupérable). 40 par passage ; le dossier se vide au fil des passages.
   await etape('à ranger', 16000, async () => { try {
     const idAR = await dossierNom(j.at, A_RANGER);
-    if (!idAR) return;
-    const l = (await gget(j.at, `/me/mailFolders/${idAR}/messages?$select=id,subject,from,receivedDateTime,internetMessageId&$orderby=receivedDateTime asc&$top=40`).catch(() => ({ value: [] }))).value || [];
+    if (!(A_TRAITER in ids)) ids[A_TRAITER] = await dossierNom(j.at, A_TRAITER).catch(() => null);
+    const champs = '$select=id,subject,from,receivedDateTime,internetMessageId,flag&$orderby=receivedDateTime asc';
+    const aRanger = idAR ? ((await gget(j.at, `/me/mailFolders/${idAR}/messages?${champs}&$top=40`).catch(() => ({ value: [] }))).value || []) : [];
+    // 03/12 soir (Franck) : un mail de « À traiter » dont le drapeau est terminé (coche verte : tâche cochée ou réponse envoyée)
+    // est réglé : il quitte « À traiter » et se range comme ceux de « À ranger ». Les drapeaux rouges restent.
+    // (sans tri par date : Outlook refuse un filtre sur le drapeau combiné à un tri sur un autre champ)
+    const faits = ids[A_TRAITER] ? ((await gget(j.at, `/me/mailFolders/${ids[A_TRAITER]}/messages?$select=id,subject,from,receivedDateTime,internetMessageId,flag&$filter=${encodeURIComponent("flag/flagStatus eq 'complete'")}&$top=40`)
+      .catch((e) => { console.warn('à traiter réglés', e.message); return { value: [] }; })).value || []) : [];
+    const l = [...aRanger, ...faits.filter((m) => m.flag && m.flag.flagStatus === 'complete')];
     const sansRegle = [];
     for (const m of l) {
       const a = adr(m).toLowerCase();
@@ -1067,7 +1074,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       if (c && (c.value || []).some((x) => x.id !== m.id)) { moves.push({ id: m.id, vers: 'deleteditems' }); parDossier['Copies retirées (original dans Archive)'] = (parDossier['Copies retirées (original dans Archive)'] || 0) + 1; }
       else if (archive) { moves.push({ id: m.id, vers: archive }); parDossier.Archive = (parDossier.Archive || 0) + 1; }
     }
-    if (l.length) console.log('à ranger :', l.length, 'mail(s) pris en charge');
+    if (l.length) console.log('à ranger :', aRanger.length, '· à traiter réglés :', l.length - aRanger.length);
   } catch (e) { console.warn('à ranger', e.message); } });
 
   // rappels de l'iPhone après « À ranger » (03/12 soir : le rangement demandé par Franck passe avant)
