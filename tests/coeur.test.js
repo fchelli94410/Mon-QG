@@ -1019,3 +1019,47 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   await c.repondre(q('objectif:').id, 'Oui');
   assert.equal((await c.base.etats('objectif:P1'))[''].texte, 'Appartement Suffren vendu et acte signé');
 });
+
+// ---------- 03/12 : l'IA lit la réponse avant de fermer une attente ----------
+test('Réponse lue : accusé de réception → attente gardée ; question → close + tâche ; doute → question Oui/Non', async () => {
+  const { lireReponse, titreRepondre } = await import('../api/_coeur/lecteur.js');
+  const env = { contact: 'Elsan', destinataires: ['contact@elsan.fr'], conversation_id: 'E1', envoye_le: '2026-11-26', envoye_a_instant: '2026-11-26T10:00:00Z' };
+  const mail = (id) => ({ id, internet_id: `<${id}@elsan.fr>`, de: 'contact@elsan.fr', de_nom: 'Elsan', objet: 'RE: facture', texte: '...', conversation_id: 'E1', recu: '2026-11-28T09:00:00Z', lien: 'https://x/' + id });
+  const avec = (genre, demande = '') => coeur({ base: baseMemoire(), aujourdhui: () => JOUR, lire: async () => ({ genre, demande }) });
+
+  let c = avec('accuse');
+  let r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  let res = await c.mailRecu(mail('a1'));
+  assert.deepEqual(res.fermees, [], 'un « bien reçu » ne ferme pas');
+  assert.equal(c.base.tables.qg_relances[0].statut, 'ouverte');
+  const lus = await c.base.etats('accuse:');
+  assert.ok(lus.a1, 'le mail est marqué : plus jamais repris pour une réponse');
+  res = await c.mailRecu(mail('a1'), { lus });
+  assert.deepEqual(res, { fermees: [], questions: [] });
+
+  c = avec('question', 'envoyer la copie de la facture');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('q1'));
+  assert.deepEqual(res.fermees, [r.relance.id]);
+  assert.equal(c.base.tables.qg_taches.length, 1);
+  assert.equal(c.base.tables.qg_taches[0].titre, 'Elsan demande : envoyer la copie de la facture');
+  assert.equal(c.base.tables.qg_taches[0].mail_lien, 'https://x/q1');
+
+  c = avec('doute');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('d1'));
+  assert.deepEqual(res.fermees, []);
+  assert.equal(res.questions.length, 1);
+  assert.equal(c.base.tables.qg_relances[0].statut, 'ouverte');
+
+  c = avec('reponse');
+  r = await c.creerRelance({ objet: 'Facture hôpital contestée', ...env });
+  res = await c.mailRecu(mail('r1'));
+  assert.deepEqual(res.fermees, [r.relance.id]);
+
+  // l'IA : sûre à moins de 90 % = doute ; pas d'IA = inconnu (ancienne règle)
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => ({ genre: 'accuse', certitude: 70 }) })).genre, 'doute');
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => null })).genre, 'inconnu');
+  assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => ({ genre: 'accuse', certitude: 95 }) })).genre, 'accuse');
+  assert.equal(titreRepondre('Elsan <a@b.fr>', '', 'Votre dossier'), 'Répondre à Elsan (« Votre dossier »)');
+});

@@ -17,7 +17,7 @@ import { tacheDuMail, cocherTachesRepondues, liensVersTexte, mailsAvecTache } fr
 import { rdvDuSite, rdvValide, poserRdv } from './_rdvmail.js';
 import { openRelances, creerRelance, reponseRecue, projetsListe, sansAcc, relanceProps, isDay } from './_relances.js';
 import { peutRanger, rdvDirect, estNewsletter } from './_coeur/regles.js';
-import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion } from './_coeur/robots.js';
+import { coeurActif, questionRdv, rdvAjouteSeul, certitudeReponse, questionReponse, attenteDepuisEnvoi, lierNotion, lireAvantFermer, accusesLus } from './_coeur/robots.js';
 
 export const TRI_NOM = 'Tri des mails (Mon QG)';
 const PAUSE_MIN = 8; // 28/11 : tri toutes les 10 min (avant 20) ; pas deux passages à moins de 8 min d'écart
@@ -624,13 +624,16 @@ async function suivreEnvois(at, etat, inbox, debut) {
   let recus = inbox;
   try {
     const f = encodeURIComponent(`receivedDateTime ge ${new Date(depuisTous).toISOString()}`);
-    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,webLink&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
+    recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
   } catch (e) { console.warn('reçus tous dossiers', e.message); }
+  // 03/12 : un mail lu comme simple accusé de réception n'est plus jamais pris pour la réponse (la vraie viendra après)
+  const lus = coeurActif() ? await accusesLus() : {};
+  const recusUtiles = (recus || []).filter((m) => !lus[m.id]);
   const trouvees = [];
   for (const r of ouvertes) {
     const c = String(r.notes || '').match(CID);
     const adresses = c ? await adressesDe(at, env, c[1]) : [];
-    const rep = reponsePour(r, recus, adresses);
+    const rep = reponsePour(r, recusUtiles, adresses);
     if (rep) trouvees.push([r, rep]);
   }
   // garde-fou (05/11) : plus de 3 « réponses » d'un coup = règle qui s'emballe -> on ne touche à rien et on le signale
@@ -649,6 +652,8 @@ async function suivreEnvois(at, etat, inbox, debut) {
     // cœur muet : seule une réponse certaine ferme la relance ; aucune question (elle ne pourrait pas être posée)
     if (!coeurActif()) { if (v === 'certain') await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message)); continue; }
     if (v === 'certain') {
+      // 03/12 : l'IA lit la réponse d'abord : simple accusé de réception ou doute → l'attente reste ouverte
+      if ((await lireAvantFermer(r, rep).catch(() => 'fermer')) === 'garder') continue;
       // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
       await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
       const { relanceModifiee } = await import('./_coeur/pont.js');
@@ -660,7 +665,7 @@ async function suivreEnvois(at, etat, inbox, debut) {
     const { coeur } = await import('./_coeur/index.js');
     const k = coeur({ qui: 'tri' });
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
-    if (seules.length) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink }, { seulementSansNotion: true }).catch(() => {});
+    if (seules.length) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
   }
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des sujets', e.message));
