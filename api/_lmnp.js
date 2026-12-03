@@ -922,6 +922,29 @@ export async function ajouterChargeLMNP(at, an, l) {
   return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs };
 }
 
+// 03/12 : Claude met à jour UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse.
+// Seules les colonnes Montant et Remarque de la ligne trouvée par sa Nature sont écrites ; aucune ligne n'est créée ni effacée.
+export async function majReportLMNP(at, an, nature, montant, remarque) {
+  const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
+  if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };
+  const chemin = registreChemin(Number(an) || Number(aujourdhuiParis().slice(0, 4)));
+  const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Reports')`;
+  const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
+  if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
+  if (!u.ok) throw new Error('OneDrive a répondu ' + u.status);
+  const used = await u.json();
+  const cle = String(nature).trim().toLowerCase();
+  const idx = (used.values || []).findIndex((r, i) => i > 0 && String(r[0]).trim().toLowerCase() === cle);
+  if (idx < 0) return { erreur: 'Ligne introuvable dans Reports : ' + nature };
+  const n = idx + 1;
+  const avant = { montant: used.values[idx][1], remarque: used.values[idx][2] };
+  const r = await fetch(`${ws}/range(address='B${n}:C${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[m, String(remarque)]] }) });
+  if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')');
+  cacheChiffres = null;
+  return { ok: true, registre: chemin, ligne: n, avant, apres: { montant: m, remarque: String(remarque) } };
+}
+
 let cacheChiffres = null;
 export async function chiffresLMNP(at, { an, frais = false } = {}) {
   an = Number(an) || Number(aujourdhuiParis().slice(0, 4));

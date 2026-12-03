@@ -16,7 +16,7 @@ import { createDraft, getMsEvents, finirRdv, CAT_FAIT } from './_ms.js';
 import { listerPJ, dossierExiste, rangerPJ, lirePJ, lireFichierOneDrive, trouverBrouillons, joindreFichiers, dezipperOneDrive } from './_pj.js';
 import { chercherDocument } from './_chercher.js';
 import { verifierCompta } from './_compta.js';
-import { ajouterChargeLMNP } from './_lmnp.js';
+import { ajouterChargeLMNP, majReportLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite } from './_coeur/pont.js';
@@ -779,6 +779,19 @@ export const TOOLS = [
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       try { return await ajouterChargeLMNP(at, null, a); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
+    name: 'maj_report_lmnp',
+    title: 'Mettre à jour un report du registre LMNP',
+    description: "Met à jour UNE ligne de l'onglet Reports du registre LMNP de l'année (« Déficits antérieurs 2019 », « Déficits antérieurs 2020 » ou « Amortissements reportés ») : écrit le Montant et la Remarque (source du chiffre, ex. « Liasse 2025 corrigée Fideliance du 02/12/2026 »). La ligne est trouvée par sa nature ; rien n'est créé ni effacé ; renvoie l'ancienne valeur. Seulement un chiffre lu dans un document de Fideliance.",
+    inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année du registre (ex. 2026).' }, nature: { type: 'string', description: 'Texte exact de la colonne Nature.' }, montant: { type: 'number' }, remarque: { type: 'string', description: 'Source du chiffre.' } }, required: ['an', 'nature', 'montant', 'remarque'] },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      try { return await majReportLMNP(at, a.an, a.nature, a.montant, a.remarque); }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
