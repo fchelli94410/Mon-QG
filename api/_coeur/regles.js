@@ -21,13 +21,22 @@ export function sorteTache(t) {
   return t.mail_lien || /^(mail|outlook):/.test(String(t.source_id || '')) ? 'mail' : 'action';
 }
 
+// 03/12 (Franck) : lien du mail d'une tâche, même quand seul l'identifiant du mail a été gardé (tâches venues de Notion :
+// source_id « outlook:<id> »). Lien Outlook web à ItemID : l'écran le convertit (Outlook du PC ou appli du téléphone).
+export function lienMail(t) {
+  if (t.mail_lien) return t.mail_lien;
+  const m = /^(?:mail|outlook):(.+)$/.exec(String(t.source_id || ''));
+  if (!m || !/^[A-Za-z0-9_=+\/-]{20,300}$/.test(m[1])) return null;
+  return 'https://outlook.office365.com/owa/?ItemID=' + encodeURIComponent(m[1]) + '&exvsurl=1&viewmodel=ReadMessageItem';
+}
+
 // Ma journée = une seule liste : tâches du jour (et en retard) + relances et échéances arrivées à date.
 // Une chose faite ou effacée n'y figure jamais et n'est jamais comptée.
 export function maJournee({ taches = [], relances = [], evenements = [] }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
-    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: t.mail_lien || null, nb: t.nb_groupe || 1 });
+    lignes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, ordre: t.ordre ?? null, titre: t.titre, detail: t.detail || '', retard: ecartJours(t.date, aujourdhui), mail: lienMail(t), nb: t.nb_groupe || 1 });
   }
   const demain = ajouterJours(aujourdhui, 1);
   for (const r of relances) {
@@ -230,7 +239,7 @@ export function tableau({ taches = [], relances = [], evenements = [] }, aujourd
   const cartes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte') continue;
-    cartes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, titre: t.titre, detail: t.detail || '', date: t.date || null, ordre: t.ordre ?? null, nb: t.nb_groupe || 1, mail: t.mail_lien || null,
+    cartes.push({ genre: 'tache', sorte: sorteTache(t), id: t.id, titre: t.titre, detail: t.detail || '', date: t.date || null, ordre: t.ordre ?? null, nb: t.nb_groupe || 1, mail: lienMail(t),
       retard: t.date && t.date < aujourdhui ? ecartJours(t.date, aujourdhui) : 0 });
   }
   for (const r of relances) {

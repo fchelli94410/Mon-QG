@@ -761,6 +761,13 @@ test('Commentaire : noté dans l’historique de la fiche du sujet, sans bouger 
   assert.equal(await ficheDe('qg_taches', { titre: 'x' }), null);
 });
 
+test('Tâche venue d’un mail sans lien gardé : le lien est refait depuis l’identifiant du mail', async () => {
+  const { lienMail } = await import('../api/_coeur/regles.js');
+  assert.equal(lienMail({ mail_lien: 'https://x' }), 'https://x');
+  assert.match(lienMail({ source_id: 'outlook:AAMkAGI2TG93AAA-_bbbbbbbbbbbb=' }), /ItemID=AAMkAGI2TG93AAA-_bbbbbbbbbbbb%3D/);
+  assert.equal(lienMail({ source_id: 'notion:123' }), null);
+});
+
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
   const { comprendre, valider } = await import('../api/_coeur/oral.js');
   let appels = 0;
