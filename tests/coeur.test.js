@@ -1132,3 +1132,25 @@ test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon no
   assert.equal((await preparerRelance('AT', { objet: 'X', contact: 'Inconnu' }, { ia, f })).ok, false, 'sans adresse : rien n’est créé');
   assert.match(texteParDefaut({ objet: 'Y', contact: 'SIP Arles', nb_relances: 1 }), /^Bonjour,\n\nJe reviens à nouveau/);
 });
+
+// ---------- 03/12 : échéance → Continuer (comment) ou Finir ----------
+test('Échéance : Continuer → tâche demain dans le même dossier + échéance à J+7 ; « J’attends une réponse » → attente', async () => {
+  const { agir } = await import('../api/_coeur/api.js');
+  const { jourParis, ajouterJours } = await import('../api/_coeur/dates.js');
+  const auj = jourParis();
+  const c = coeur({ base: baseMemoire() });
+  const e = (await c.creerRelance({ objet: 'Facture hôpital contestée', contact: 'Elsan', genre: 'echeance', prochaine: auj, dossier_id: 'D1' })).relance;
+  let r = await agir({ action: 'continuer', id: e.id, comment: 'appel' }, c);
+  assert.ok(r.ok, r.message);
+  const t = c.base.tables.qg_taches[0];
+  assert.equal(t.titre, 'Appeler à Elsan : Facture hôpital contestée');
+  assert.equal(t.date, ajouterJours(auj, 1));
+  assert.equal(t.dossier_id, 'D1');
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).prochaine, ajouterJours(auj, 7));
+  r = await agir({ action: 'continuer', id: e.id, comment: 'action', texte: 'Déposer le dossier à la mairie' }, c);
+  assert.ok(c.base.tables.qg_taches.some((x) => x.titre === 'Déposer le dossier à la mairie (Facture hôpital contestée)'));
+  r = await agir({ action: 'continuer', id: e.id, comment: 'attendre' }, c);
+  assert.ok(r.ok, r.message);
+  assert.equal(c.base.tables.qg_relances.find((x) => x.id === e.id).statut, 'fermee');
+  assert.ok(c.base.tables.qg_relances.some((x) => x.genre === 'attente' && x.statut === 'ouverte' && x.dossier_id === 'D1'));
+});

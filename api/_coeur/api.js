@@ -303,6 +303,25 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       await rel(() => c.reporterRelance(a.id, date), 'reportee');
       return { ok: true, message: `Reportée au ${fmt(date)}` };
     }
+    // 03/12 (Franck) : à une échéance, « Continuer » = choisir comment on avance ; l'échéance revient dans 7 jours si rien ne bouge
+    case 'continuer': {
+      const r = await c.base.un('qg_relances', 'id', a.id);
+      if (!r) return { ok: false, message: 'Introuvable' };
+      const objet = String(r.objet || '').trim();
+      if (a.comment === 'attendre') {
+        const n = await c.creerRelance({ objet, contact: r.contact, destinataires: r.destinataires || [], envoye_le: auj, mail_lien: r.mail_lien, dossier_id: r.dossier_id, source: 'ecran', forcer: true });
+        if (n.relance) await copierRelance(n.relance, 'creee').then(async (x) => { if (x && x.id) await c.base.modifier('qg_relances', n.relance.id, { notion_id: x.id }); }).catch(() => {});
+        await rel(() => c.fermerRelance(r.id, 'suite'), 'reponse');
+        return { ok: true, message: n.relance ? `J’attends la réponse. Relance le ${fmt(n.relance.prochaine)}` : 'Une question t’attend en haut' };
+      }
+      const verbe = { mail: 'Écrire un mail', appel: 'Appeler', deplacer: 'Me déplacer', action: String(a.texte || '').trim() }[a.comment];
+      if (!verbe) return { ok: false, message: 'Dis ce que tu vas faire' };
+      const date = a.date || ajouterJours(auj, 1);
+      const titre = a.comment === 'action' ? `${verbe} (${objet})` : `${verbe}${r.contact ? ' à ' + String(r.contact).replace(/<[^>]*>/g, '').trim() : ''} : ${objet}`;
+      await tache(() => c.creerTache({ titre: titre.slice(0, 160), date, dossier_id: r.dossier_id || null, mail_lien: r.mail_lien || null, source: 'ecran', forcer: true }), 'creee');
+      await rel(() => c.reporterRelance(r.id, ajouterJours(auj, 7)), 'reportee');
+      return { ok: true, message: `Tâche pour le ${fmt(date)} : ${titre.slice(0, 60)}` };
+    }
     case 'relance_abandon': await rel(() => c.fermerRelance(a.id, 'abandon'), 'abandon'); return { ok: true, message: 'Relance abandonnée' };
     // Commentaire écrit ou dicté (suivi, compréhension du dossier), recopié dans Notion (fiche de la tâche ou notes de la relance)
     case 'commentaire': {
