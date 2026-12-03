@@ -50,7 +50,7 @@ export const lecteurs = {
 
 // Rendez-vous Outlook du jour (ou de la semaine). Sans connexion Outlook (version de test), la liste est vide
 // et l'écran le dit : jamais d'erreur qui bloque la journée.
-async function rendezVous(debut, fin) {
+export async function rendezVous(debut, fin) {
   try {
     const { jetonServeur } = await import('../_tri.js');
     const { getMsEvents } = await import('../_ms.js');
@@ -164,7 +164,23 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   }
   // vue « jour » (accueil) : rendez-vous, à faire, projets en cours, puis questions (Franck, 27/11)
   const [rv, faites, projets] = await Promise.all([rendezVous(auj, ajouterJours(auj, 7)), c.base.lire('qg_taches', { statut: 'faite' }), (lecteurs.projets)().catch(() => [])]);
-  const j = maJournee({ ...d, evenements: rv.evenements }, auj);
+  // 03/12 (Franck) : un rendez-vous qui dit la même chose qu'une tâche ouverte n'est montré qu'une fois (la tâche, avec l'heure)
+  const { comparer: comparerTexte } = await import('./texte.js');
+  const lies = await c.base.etats('rdv-tache:').catch(() => ({}));
+  const ouvertesIds = new Set(d.taches.map((t) => t.id));
+  const doublonsRdv = new Map();
+  for (const e of rv.evenements) {
+    const l = lies[e.id];
+    const v = l && ouvertesIds.has(l.tache) ? null : comparerTexte(e.titre || '', d.taches);
+    const tache = l && ouvertesIds.has(l.tache) ? l.tache : (v && v.verdict === 'meme' ? v.element.id : null);
+    if (tache) doublonsRdv.set(e.id, tache);
+  }
+  const j = maJournee({ ...d, evenements: rv.evenements.filter((e) => !doublonsRdv.has(e.id)) }, auj);
+  for (const [eid, tid] of doublonsRdv) {
+    const e = rv.evenements.find((x) => x.id === eid);
+    const ligne = j.lignes.find((l) => l.id === tid);
+    if (e && ligne && e.debut && e.debut.slice(0, 10) === auj && e.debut.length > 10) ligne.detail = [`à ${e.debut.slice(11, 16).replace(':', ' h ')} (agenda)`, ligne.detail].filter(Boolean).join(' · ');
+  }
   const demain = ajouterJours(auj, 1);
   const rdvDemain = rv.evenements.filter((e) => e.debut && e.debut.slice(0, 10) === demain).sort((a, b) => a.debut.localeCompare(b.debut));
   const faitAujourdhui = faites.filter((t) => t.fait_le && jourParis(new Date(t.fait_le)) === auj).length;

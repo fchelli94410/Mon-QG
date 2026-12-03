@@ -785,6 +785,17 @@ test('Doublons : l’IA sûre réunit seule ; pas sûre = question ; « différe
   assert.equal(b.reunies.length, 1);
   assert.equal(b.questions, 1);
   assert.equal(c2.base.tables.qg_taches.filter((t) => t.statut === 'ouverte').length, 3);
+  // attentes en double (taxe d'habitation Arles) et rendez-vous = tâche
+  const jugeR = async (a) => /Arles|Binance/i.test(a.objet || a.titre || '') ? { verdict: 'meme' } : { verdict: 'doute' };
+  const c3 = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, juge: jugeR });
+  await c3.creerRelance({ objet: 'Taxe d’habitation 2026 Arles : bloquer le paiement avant le 15/12', contact: 'SIP Arles', prochaine: '2026-12-10', forcer: true });
+  await c3.creerRelance({ objet: 'TH Arles 2026 : réponse du SIP à la réclamation', contact: 'SIP Arles – Mme Verlhac', prochaine: '2026-12-08', forcer: true });
+  const t = await c3.creerTache({ titre: 'Retire tes actifs numériques de Binance avant le 31 décembre', date: JOUR });
+  const b3 = await c3.nettoyerDoublons({ evenements: [{ id: 'ev1', titre: 'Vider le compte Binance', debut: JOUR + 'T15:00' }] });
+  assert.equal(c3.base.tables.qg_relances.filter((r) => r.statut === 'ouverte').length, 1);
+  assert.equal(c3.base.tables.qg_relances.find((r) => r.statut === 'ouverte').prochaine, '2026-12-08');
+  assert.equal(b3.rdv, 1);
+  assert.equal((await c3.base.etats('rdv-tache:')).ev1.tache, t.tache.id);
 });
 
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {
