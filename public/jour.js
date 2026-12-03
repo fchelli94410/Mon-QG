@@ -182,7 +182,7 @@ const VUES = {
     return `<div class="mois-tete"><button data-mois="-1" aria-label="Mois précédent">‹</button><h2>${majuscule(nom)}</h2><button data-mois="1" aria-label="Mois suivant">›</button></div>
       <p class="legende">${GENRES.map(([k, t]) => `<span><i class="pt p-${k}"></i>${t}</span>`).join('')}</p>
       <div class="mois-grille"><div class="grille">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map((j) => `<span class="jsem">${j}</span>`).join('')}${cases.join('')}</div><div class="mois-detail">${detail}</div></div>`
-      + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p>' : '');
+      + (d.agenda && d.agenda !== 'ok' ? '<p class="vide-l">Agenda Outlook injoignable : rendez-vous absents.</p><button class="act outlook-co">Reconnecter Outlook</button>' : '');
   },
   // Métriques (PC)
   metriques(d) {
@@ -204,7 +204,8 @@ const VUES = {
   projets(d) {
     if (!d.projets) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
     const ligne = (p) => projet({ ...p, detail: p.objectif ? `Fini quand : ${p.objectif}` : p.detail }).replace('</li>', p.objectif ? '</li>' : `<button class="ecrire-obj" data-obj="${esc(p.id)}" data-titre="${esc(p.titre)}">Écrire l’objectif de fin</button></li>`);
-    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true);
+    return groupe('Dossiers', d.projets.length, d.projets.length ? `<ul class="liste">${d.projets.map(ligne).join('')}</ul>` : '<p class="vide-l">Aucun.</p>', true)
+      + '<p class="vide-l">Outlook ne répond plus, ou Mon QG demande de nouveaux droits ?</p><button class="act outlook-co">Reconnecter Outlook</button>';
   },
   idees(d) {
     if (!d.idees) return `<p class="vide-l">${esc(d.erreur || '')}</p>`;
@@ -487,6 +488,30 @@ function brancher() {
   const l = $('#liste-jour');
   if (l) reordonnable(l);
 }
+
+// audit 03/12 : reconnecter Outlook depuis le nouvel écran (avant : seulement dans la version 2)
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.outlook-co')) return;
+  fetch('/api/auth/login', { credentials: 'same-origin' }).then((r) => r.json())
+    .then((d) => { if (d.authUrl) window.location.href = d.authUrl; else toast('Outlook : ' + (d.error || 'connexion impossible')); })
+    .catch(() => toast('Connexion Outlook impossible'));
+});
+// audit 03/12 : les erreurs de l'écran sont signalées (5 par jour au plus), comme dans la version 2
+function signalerErreur(msg, ou, pile) {
+  try {
+    const k = 'qg_err', j = new Date().toISOString().slice(0, 10);
+    let e = {}; try { e = JSON.parse(localStorage.getItem(k) || '{}'); } catch { e = {}; }
+    if (e.j !== j) e = { j, vus: [] };
+    const cle = String(msg).slice(0, 80);
+    if (e.vus.length >= 5 || e.vus.includes(cle)) return;
+    e.vus.push(cle); localStorage.setItem(k, JSON.stringify(e));
+    fetch('/api/home?op=erreur', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true,
+      body: JSON.stringify({ msg: String(msg).slice(0, 300), ou: ou || '', pile: String(pile || '').slice(0, 1200), ecran: 'jour' }) }).catch(() => {});
+  } catch { /* jamais bloquant */ }
+}
+window.addEventListener('error', (ev) => { if (ev && ev.message) signalerErreur(ev.message, (ev.filename || '').split('/').pop() + ':' + ev.lineno, ev.error && ev.error.stack); });
+window.addEventListener('unhandledrejection', (ev) => { const r = ev && ev.reason; const m = r && (r.message || String(r)); if (m && m !== 'connexion' && !/Failed to fetch|Load failed|NetworkError/i.test(m)) signalerErreur(m, 'promesse', r && r.stack); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 $('#onglets').onclick = (e) => { const b = e.target.closest('[data-vue]'); if (b) { window.scrollTo(0, 0); charger(b.dataset.vue); } };
 $('#fond').onclick = fermerFeuille;
