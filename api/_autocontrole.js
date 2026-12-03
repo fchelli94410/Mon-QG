@@ -19,7 +19,12 @@ export function autocontroleEtat(d) {
         if (c.etat === 'ok') {
           const pieces = Array.isArray(c.fichiers) ? c.fichiers : [];
           const aPiece = pieces.length > 0 && pieces.every((f) => f && f.nom);
-          if (!aPiece && !c.decision) note('recu_sans_preuve', b.nom, doc.nom, c.periode, 'case « reçu » sans fichier ni décision écrite');
+          const pr = c.preuve;
+          // preuve par pointage bancaire : au moins une ligne de relevé ce mois-là, et plus aucune ligne « à justifier »
+          const aPointage = !!(pr && pr.type === 'pointage' && pr.maj);
+          if (aPointage && !(pr.lignes > 0)) note('pointage_sans_ligne', b.nom, doc.nom, c.periode, 'aucune ligne de relevé ce mois-là : relevé absent du pointage');
+          else if (aPointage && pr.a_justifier > 0) note('pointage_incoherent', b.nom, doc.nom, c.periode, `case « reçu » alors que ${pr.a_justifier} ligne(s) restent à justifier`);
+          else if (!aPiece && !c.decision && !aPointage) note('recu_sans_preuve', b.nom, doc.nom, c.periode, 'case « reçu » sans fichier ni décision écrite ni pointage');
         } else if (Array.isArray(c.fichiers) && c.fichiers.length && c.etat === 'manque') {
           note('manque_avec_fichier', b.nom, doc.nom, c.periode, 'case « manque » alors qu\'un fichier est rattaché');
         }

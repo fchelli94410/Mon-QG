@@ -1,0 +1,78 @@
+// Registre des points réglés (03/12/2026, décision de Franck : « un point réglé ne ressort plus jamais »).
+// Fonctions PURES (aucun réseau). Principe : avant d'afficher ou de poser une question, on compare le constat au registre.
+// Un point réglé n'est masqué que s'il porte exactement sur la même chose (empreinte = bien + document + période + code + montant).
+// Si le montant ou la période change, l'empreinte change : le constat réapparaît, avec la raison (« ce qui a changé »).
+// Jamais masquables : les erreurs d'intégrité de l'outil (totaux faux, centimes non entiers, état inconnu...).
+
+export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode']);
+export const STATUTS = ['regle', 'clos'];
+
+const norm = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const centimesDe = (v) => (v == null || v === '' ? '' : String(Math.round(Number(String(v).replace(',', '.')) * 100)));
+
+export function empreinte(c = {}) {
+  return [norm(c.bien), norm(c.document), norm(c.periode), norm(c.code), centimesDe(c.montant)].join('|');
+}
+
+// Une entrée du registre : { id, empreinte | mots[], sujet, decision, par, date, preuve, statut }
+export function normaliserEntree(e = {}) {
+  const erreurs = [];
+  if (!e.sujet) erreurs.push('sujet absent');
+  if (!e.date || !/^\d{4}-\d\d-\d\d$/.test(e.date)) erreurs.push('date AAAA-MM-JJ absente');
+  if (!e.preuve) erreurs.push('preuve absente (document, décision écrite ou fiche)');
+  if (!e.empreinte && !(Array.isArray(e.mots) && e.mots.length)) erreurs.push('ni empreinte ni mots-clés');
+  if (e.statut && !STATUTS.includes(e.statut)) erreurs.push('statut inconnu');
+  if (erreurs.length) return { erreurs };
+  return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || 'Franck', date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
+}
+
+export function correspond(constat, entree) {
+  if (!entree || !['regle', 'clos'].includes(entree.statut || 'regle')) return false;
+  if (entree.empreinte && entree.empreinte === empreinte(constat)) return true;
+  if (Array.isArray(entree.mots) && entree.mots.length) {
+    const texte = norm([constat.bien, constat.document, constat.periode, constat.libelle, constat.detail, constat.sujet, constat.question].filter(Boolean).join(' '));
+    return entree.mots.every((m) => texte.includes(m));
+  }
+  return false;
+}
+
+// → { affiches, masques[{constat, regle}], rouverts[{constat, regle, raison}] }
+export function filtrerConstats(constats, registre) {
+  const entrees = Array.isArray(registre) ? registre : [];
+  const affiches = [], masques = [], rouverts = [];
+  for (const c of constats || []) {
+    if (NON_MASQUABLES.has(c.code)) { affiches.push(c); continue; }
+    const regle = entrees.find((e) => correspond(c, e));
+    if (regle) { masques.push({ constat: c, regle: regle.id }); continue; }
+    // même sujet (bien + document + code) déjà réglé mais autre période ou autre montant : on affiche, en disant ce qui a changé
+    const proche = entrees.find((e) => e.empreinte && e.empreinte.split('|').slice(0, 2).join('|') === empreinte(c).split('|').slice(0, 2).join('|') && e.empreinte.split('|')[3] === empreinte(c).split('|')[3]);
+    if (proche) { const a = proche.empreinte.split('|'), b = empreinte(c).split('|'); rouverts.push({ constat: c, regle: proche.id, raison: a[2] !== b[2] ? `autre période (réglé : ${a[2] || '—'}, maintenant : ${b[2] || '—'})` : `autre montant (réglé : ${a[4] || '—'} c, maintenant : ${b[4] || '—'} c)` }); }
+    affiches.push(c);
+  }
+  return { affiches, masques, rouverts };
+}
+
+// Question à poser à Franck : jamais si la réponse existe déjà (règle R4). → { poser: boolean, raison }
+export function peutPoserQuestion(question, registre) {
+  const regle = (registre || []).find((e) => correspond({ question: question && question.texte, detail: question && question.texte, bien: question && question.bien, document: question && question.document, periode: question && question.periode, code: question && question.code, montant: question && question.montant }, e));
+  return regle ? { poser: false, raison: `déjà tranché le ${regle.date} (${regle.preuve})`, regle: regle.id } : { poser: true, raison: '' };
+}
+
+// Ajoute une entrée sans doublon (même empreinte ou mêmes mots) ; ne supprime jamais rien.
+export function ajouterEntree(registre, e) {
+  const r = normaliserEntree(e);
+  if (r.erreurs) return { registre: registre || [], erreurs: r.erreurs };
+  const liste = Array.isArray(registre) ? registre : [];
+  const deja = liste.find((x) => (r.entree.empreinte && x.empreinte === r.entree.empreinte) || (!r.entree.empreinte && x.mots && x.mots.join('|') === r.entree.mots.join('|')));
+  if (deja) return { registre: liste, doublon: deja.id };
+  return { registre: [...liste, r.entree], ajoute: r.entree.id };
+}
+
+// Points déjà tranchés (repris des fiches Notion « RÉGLÉ », du journal Mon QG et des décisions de Franck). Fichier OneDrive « Points réglés.json » : s'ajoute à cette liste.
+export const REGLES_INITIALES = [
+  { sujet: 'Report 2026 des amortissements fixé à 23 361 € (liasse corrigée Fideliance du 02/12)', mots: ['report', '23 361'], date: '2026-12-03', preuve: 'fiche Notion « Outils Gestion LMNP » : RÉGLÉ 03/12', decision: 'réglé' },
+  { sujet: 'Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »', mots: ['chauffe-eau', 'le havre'], date: '2026-11-26', preuve: 'fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck', decision: 'réglé' },
+  { sujet: 'Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)', mots: ['cleerz', 'courbevoie', '2025'], date: '2026-11-26', preuve: 'fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)', decision: 'réglé' },
+  { sujet: 'Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025', mots: ['t1 paix', '2025'], date: '2026-10-26', preuve: 'discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable', decision: 'réglé' },
+  { sujet: 'Saint-Maurice : nuits et blocage des calendriers résolus', mots: ['saint-maurice', 'nuits'], date: '2026-10-30', preuve: 'mémoire « saint-maurice-120-nuits » et discussion du 26/10', decision: 'réglé' },
+].map((e) => normaliserEntree(e).entree).filter(Boolean);

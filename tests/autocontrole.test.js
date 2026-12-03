@@ -60,3 +60,21 @@ test('chiffres : un montant non entier est détecté', () => {
   const ch = calc(); ch.total.recettes += 0.5;
   assert.ok(autocontroleChiffres(ch).anomalies.some((a) => a.code === 'centimes_non_entiers'));
 });
+
+// 03/12 : les cases « dépenses » sont prouvées par le pointage bancaire (cause des 9 « reçu » sans preuve)
+const casePointage = (preuve) => { const d = base(); d.biens[0].docs[0].cases[0] = { periode: '2025-01', etat: 'ok', ...(preuve ? { preuve } : {}) }; return d; };
+test('« reçu » prouvé par le pointage (lignes présentes, rien à justifier) = accepté', () => {
+  const r = autocontroleEtat(casePointage({ type: 'pointage', maj: '2026-12-03T08:00:00Z', lignes: 12, justifiees: 10, decidees: 1, sans_facture: 1, a_justifier: 0 }));
+  assert.deepEqual(r.anomalies, []);
+});
+test('« reçu » par pointage sans aucune ligne de relevé = anomalie (relevé absent)', () => {
+  const r = autocontroleEtat(casePointage({ type: 'pointage', maj: '2026-12-03T08:00:00Z', lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 }));
+  assert.equal(r.anomalies[0].code, 'pointage_sans_ligne');
+});
+test('« reçu » par pointage alors qu\'il reste des lignes à justifier = anomalie', () => {
+  const r = autocontroleEtat(casePointage({ type: 'pointage', maj: '2026-12-03T08:00:00Z', lignes: 5, justifiees: 4, decidees: 0, sans_facture: 0, a_justifier: 1 }));
+  assert.equal(r.anomalies[0].code, 'pointage_incoherent');
+});
+test('« reçu » sans fichier, sans décision et sans pointage = toujours une anomalie', () => {
+  assert.equal(autocontroleEtat(casePointage(null)).anomalies[0].code, 'recu_sans_preuve');
+});
