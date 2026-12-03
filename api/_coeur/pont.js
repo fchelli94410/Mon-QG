@@ -83,8 +83,9 @@ export const questionsOuvertes = (n = 5) => prudent(async () => {
   const { presenter } = await import('./api.js');
   const k = c();
   const [qs, taches, relances] = await Promise.all([k.base.lire('qg_questions', { statut: 'ouverte' }), k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
-  return qs.sort((a, b) => String(a.cree_le || a.posee_le).localeCompare(String(b.cree_le || b.posee_le))).slice(0, n)
-    .map((q) => { const p = presenter(q, { taches, relances }); return { id: q.id, sujet: p.titre, question: p.sous || q.texte, choix: q.choix || ['Oui', 'Non'] }; });
+  return qs.sort((a, b) => String(a.cree_le || a.posee_le).localeCompare(String(b.cree_le || b.posee_le)))
+    .map((q) => ({ q, p: presenter(q, { taches, relances }) })).filter(({ p }) => !p.inutile).slice(0, n)
+    .map(({ q, p }) => ({ id: q.id, sujet: p.titre, question: p.sous || q.texte, choix: q.choix || ['Oui', 'Non'] }));
 }, []);
 
 export async function repondreQuestion(id, choix) {

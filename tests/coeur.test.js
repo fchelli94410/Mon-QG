@@ -409,6 +409,15 @@ test('Question en deux lignes : le sujet en gras, dessous la question courte', a
   assert.ok(r.sous.length <= 70);
 });
 
+test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l’attente est close', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const q = { texte: 'noreply@ca-paris.fr a écrit « Votre virement est effectué » : c\'est la réponse pour « CA : virement » ?', action: { type: 'fermer_relance', relance: 'r1' } };
+  const p = presenter(q, { relances: [{ id: 'r1', objet: 'CA : virement' }] });
+  assert.ok(p.titre.includes('Votre virement est effectué'));
+  assert.ok(p.sous.includes('CA : virement'));
+  assert.equal(presenter(q, { relances: [] }).inutile, true);
+});
+
 test('Programme : actions, échéances et relances sur la semaine, le mois, l’année ; retard en tête', async () => {
   const { programme } = await import('../api/_coeur/regles.js');
   const d = {
