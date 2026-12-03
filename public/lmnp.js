@@ -39,7 +39,7 @@
       ev.preventDefault();
       const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: f.querySelector('input').value }) });
       // 20/11 (audit) : après connexion, recharger aussi l'onglet courant (chiffres, impôt, collecte)
-      if (r.ok) { app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>'; charger(); chargerOnglet(); } else connexion('Mot de passe incorrect.');
+      if (r.ok) { app.innerHTML = '<p class="charge">Lecture de OneDrive…</p>'; charger(true); chargerOnglet(); } else connexion('Mot de passe incorrect.');
     };
     f.querySelector('input').focus();
   }
@@ -641,6 +641,6 @@
     else if (['chiffres', 'tout', 'declaration'].includes(onglet)) chargerChiffres();
     else if (onglet === 'impot') chargerImpot();
   }
-  charger();
+  charger(true); // 03/12 (Franck) : à chaque ouverture l’outil relit OneDrive, jamais le cache de 5 min
   chargerOnglet();
 })();
