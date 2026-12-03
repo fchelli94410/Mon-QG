@@ -46,3 +46,26 @@ export function sommeExacte(lignesCentimes, totalCentimes, libelle) {
   const s = lignesCentimes.reduce((a, b) => a + b, 0);
   return s === totalCentimes ? null : { code: 'ecart_somme', detail: `${libelle} : lignes ${s} ≠ total ${totalCentimes} (écart ${s - totalCentimes} centimes)` };
 }
+
+// « Les chiffres » : invariants du calcul (tout en centimes entiers, tolérance zéro).
+export function autocontroleChiffres(ch) {
+  const anomalies = [];
+  const add = (a) => { if (a) anomalies.push(a); };
+  const entier = (v) => Number.isInteger(v);
+  const t = ch.total || {};
+  for (const k of ['recettes', 'charges', 'avantAmort', 'amort']) if (!entier(t[k])) add({ code: 'centimes_non_entiers', detail: `total.${k} = ${t[k]}` });
+  const lignes = ch.parLigne || {};
+  add(sommeExacte([lignes[242] || 0, lignes[244] || 0, lignes[294] || 0], t.charges, 'charges déductibles ↔ lignes 242 + 244 + 294 de la liasse'));
+  add(sommeExacte(Object.values(ch.dotationsParCategorie || {}), t.amort, 'dotations par catégorie ↔ amortissements totaux'));
+  add(sommeExacte([t.recettes, -t.charges], t.avantAmort, 'recettes − charges ↔ résultat avant amortissement'));
+  for (const b of ch.biens || []) {
+    add(sommeExacte((b.parCategorie || []).map((x) => x.montant), b.charges, `${b.nom} : charges par catégorie ↔ charges du bien`));
+    const mois = (b.parMois || []).reduce((s, x) => s + x, 0) + (b.aDetailler || []).reduce((s, x) => s + x.montant, 0);
+    add(sommeExacte([mois], b.recettes, `${b.nom} : recettes par mois (+ à détailler) ↔ recettes du bien`));
+  }
+  add(sommeExacte((ch.biens || []).map((b) => b.recettes), t.recettes, 'recettes des biens ↔ recettes totales'));
+  add(sommeExacte((ch.biens || []).map((b) => b.charges), t.charges, 'charges des biens ↔ charges totales'));
+  add(sommeExacte((ch.biens || []).map((b) => b.amort), t.amort, 'amortissements des biens ↔ amortissements totaux'));
+  for (const e of ch.erreurs || []) anomalies.push({ code: 'ligne_registre_illisible', detail: e });
+  return { ok: anomalies.length === 0, anomalies };
+}

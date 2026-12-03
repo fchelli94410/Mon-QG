@@ -7,7 +7,7 @@ import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
-import { autocontroleEtat } from './_autocontrole.js';
+import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = '01 - Immobilier/11.LMNP';
@@ -974,6 +974,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   let coherence = [];
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
   const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
+  data.autocontrole = autocontroleChiffres(ch); // 03/12 : les calculs se recontrôlent à chaque lecture
   cacheChiffres = { an, t: Date.now(), data };
   return data;
 }

@@ -40,3 +40,23 @@ test('somme en centimes : écart zéro exigé', () => {
   assert.equal(sommeExacte([100, 250, 1], 350, 'charges').code, 'ecart_somme');
   assert.equal(sommeExacte([100.5], 100, 'x').code, 'centimes_non_entiers');
 });
+
+import { readFileSync } from 'node:fs';
+import { autocontroleChiffres } from '../api/_autocontrole.js';
+const { calculerChiffres } = await import('../api/_lmnp.js');
+const reg = JSON.parse(readFileSync(new URL('./registre-2026.json', import.meta.url)));
+const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
+const calc = () => calculerChiffres({ charges: obj(reg.Charges), recettes: obj(reg.Recettes), amortissements: obj(reg.Amortissements), reports: obj(reg.Reports), an: 2026 });
+
+test('chiffres du registre 2026 : tous les invariants tiennent (écart zéro)', () => {
+  const r = autocontroleChiffres(calc());
+  assert.deepEqual(r.anomalies, []);
+});
+test('chiffres : un total trafiqué est détecté', () => {
+  const ch = calc(); ch.total.charges += 1;
+  assert.ok(autocontroleChiffres(ch).anomalies.some((a) => /charges/.test(a.detail)));
+});
+test('chiffres : un montant non entier est détecté', () => {
+  const ch = calc(); ch.total.recettes += 0.5;
+  assert.ok(autocontroleChiffres(ch).anomalies.some((a) => a.code === 'centimes_non_entiers'));
+});
