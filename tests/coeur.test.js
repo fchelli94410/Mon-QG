@@ -742,11 +742,23 @@ test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la fe
   const c = coeur({ base: baseMemoire() });
   const t = await c.creerTache({ titre: 'Appeler l’hôpital Rothschild', date: JOUR });
   const r = await agir({ action: 'commentaire', id: t.tache.id, genre: 'tache', texte: 'Injoignable, il faut se déplacer ou rappeler plus tard' }, c);
-  assert.equal(r.message, 'Commentaire noté');
+  assert.equal(r.message, 'Noté sur la tâche (aucun sujet relié)'); // sans fiche Notion reliée
   const v = await lireVue('notes', { id: t.tache.id }, c);
   assert.equal(v.notes.length, 1);
   assert.match(v.notes[0].texte, /Injoignable/);
   assert.equal(c.base.tables.qg_taches[0].statut, 'ouverte');
+});
+
+test('Commentaire : noté dans l’historique de la fiche du sujet, sans bouger le prochain point du Coach ni l’état', async () => {
+  const { propsMiseAJour } = await import('../api/_dossiers.js');
+  const d = { fiche: { ou: 'Réclamation envoyée', attend: '', etape: '', histo: [], documents: [] }, contact: '', question: 'Q ?', relances: 2, echeance: null, dernierFait: '2026-11-20' };
+  const props = propsMiseAJour(d, { note: 'Appeler la banque : injoignable, rappeler lundi' }, '2026-12-03');
+  assert.match(props['Détail'].rich_text[0].text.content, /03\/12 Appeler la banque : injoignable/);
+  assert.equal(props['Reporté au'], undefined);
+  assert.equal(props['Nombre de relances'].number, 2);
+  const { ficheDe } = await import('../api/_coeur/miroir.js');
+  assert.equal(await ficheDe('qg_taches', { titre: 'x' }, 'fiche-1'), 'fiche-1');
+  assert.equal(await ficheDe('qg_taches', { titre: 'x' }), null);
 });
 
 test('Oral : phrase courte comprise sans IA ; phrase longue = actions proposées par l’IA puis vérifiées ; rien de deviné', async () => {

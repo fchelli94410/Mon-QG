@@ -255,7 +255,7 @@ function actionsDe(li) {
     ? [['faite_attente', 'Fait, j’attends une réponse', 'principal'], ['note', 'Ajouter un commentaire'], ['meme', 'C’est la même que…'], ['deplacer:demain', 'Demain'], ['date', 'Choisir une date'], ['deplacer:', 'Un jour (sans date)'], ['effacer', 'Effacer', 'danger']]
     : genre === 'relance'
       ? [['relance_faite', 'J’ai relancé', 'principal'], ['relance_reponse', 'Réponse reçue'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']]
-      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date']];
+      : [['relance_reponse', 'C’est réglé', 'principal'], ['note', 'Ajouter un commentaire'], ['relance_reporter:demain', 'Demain'], ['date-r', 'Choisir une date'], ['relance_abandon', 'Abandonner', 'danger']];
   feuille(`<p class="ft">${esc(titre)}</p><div id="notes"></div>${choix.map(([a, t, c]) => `<button class="act ${c || ''}" data-a="${a}">${t}</button>`).join('')}`);
   // commentaires déjà notés sur cette tâche ou relance (les plus récents en bas)
   api('&vue=notes&id=' + encodeURIComponent(id)).then((r) => { const n = $('#notes'); if (n && r.notes && r.notes.length) n.innerHTML = `<ul class="notes">${r.notes.slice(-5).map((x) => `<li><b>${esc(x.jour ? x.jour.slice(8, 10) + '/' + x.jour.slice(5, 7) : '')}</b> ${esc(x.texte)}</li>`).join('')}</ul>`; }).catch(() => {});
@@ -277,7 +277,7 @@ function actionsDe(li) {
       return;
     }
     if (a === 'note') {
-      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es, ce qui s’est passé : écris ou dicte.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es : noté sur la fiche du sujet, que Claude lit. Ne ferme pas la tâche.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
       brancherDicte('texte');
       $('#fn').onsubmit = async (ev) => { ev.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'commentaire', id, genre, texte }); };
       return;
