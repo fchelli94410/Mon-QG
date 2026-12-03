@@ -1103,3 +1103,32 @@ test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / 
   await revue.revueDimanche(c, { lecteurs, forcer: true });
   assert.equal(c.base.tables.qg_questions.filter((x) => x.cle.startsWith('etape:')).length, 1, 'Elsan avance maintenant : pas de nouvelle question');
 });
+
+// ---------- 03/12 : « Préparer la relance (brouillon) » ----------
+test('Relance en brouillon : même fil (aux destinataires, pas à soi), sinon nouveau mail ; texte de secours si l’IA ne répond pas', async () => {
+  const { preparerRelance, texteParDefaut } = await import('../api/_coeur/relanceBrouillon.js');
+  const appels = [];
+  const f = async (u, o = {}) => {
+    appels.push({ u, m: o.method || 'GET', b: o.body ? JSON.parse(o.body) : null });
+    const ok = (j) => ({ ok: true, json: async () => j });
+    if (/\/me\/messages\?\$filter=/.test(u)) return ok({ value: [{ id: 'S1', from: { emailAddress: { address: 'fchelli@altedis.com' } }, toRecipients: [{ emailAddress: { address: 'gpe@ex.fr' } }, { emailAddress: { address: 'fchelli@altedis.com' } }], receivedDateTime: '2026-11-20T10:00:00Z', bodyPreview: 'Pouvez-vous me transmettre le devis ?' }] });
+    if (/createReplyAll$/.test(u)) return ok({ id: 'B1', body: { content: '<html><body><p>historique</p></body></html>' } });
+    if (o.method === 'PATCH') return ok({ id: 'B1', webLink: 'https://outlook/?ItemID=B1' });
+    if (o.method === 'POST') return ok({ id: 'B2', webLink: 'https://outlook/?ItemID=B2' });
+    return { ok: false, status: 404 };
+  };
+  const ia = async () => ({ texte: 'Bonjour,\n\nOù en est le devis ?\n\nSincères Salutations.\nFranck' });
+  let b = await preparerRelance('AT', { objet: 'Devis GPE', contact: 'GPE', conversation_id: 'C1', destinataires: ['gpe@ex.fr'] }, { ia, f });
+  assert.ok(b.ok && b.lien.includes('B1'));
+  const patch = appels.find((x) => x.m === 'PATCH').b;
+  assert.deepEqual(patch.toRecipients.map((x) => x.emailAddress.address), ['gpe@ex.fr'], 'jamais à soi-même');
+  assert.match(patch.body.content, /Century Gothic[\s\S]*Où en est le devis[\s\S]*historique/);
+  appels.length = 0;
+  b = await preparerRelance('AT', { objet: 'Devis toiture', contact: 'Martin <martin@toit.fr>' }, { ia: async () => null, f });
+  const post = appels.find((x) => x.m === 'POST').b;
+  assert.equal(post.subject, 'Relance : Devis toiture');
+  assert.equal(post.toRecipients[0].emailAddress.address, 'martin@toit.fr');
+  assert.match(post.body.content, /Bonjour Martin,[\s\S]*Devis toiture[\s\S]*Sincères Salutations/);
+  assert.equal((await preparerRelance('AT', { objet: 'X', contact: 'Inconnu' }, { ia, f })).ok, false, 'sans adresse : rien n’est créé');
+  assert.match(texteParDefaut({ objet: 'Y', contact: 'SIP Arles', nb_relances: 1 }), /^Bonjour,\n\nJe reviens à nouveau/);
+});

@@ -210,6 +210,19 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
   const tache = async (fn, quoi) => { const r = await fn(); await copierTache(r && r.tache, quoi); return r; };
   const rel = async (fn, quoi) => { const r = await fn(); await copierRelance(r && r.relance, quoi); return r; };
   switch (a.action) {
+    // 03/12 (Franck) : « Préparer la relance (brouillon) » : l'IA l'écrit, elle est rangée en brouillon dans Outlook (jamais envoyée)
+    case 'brouillon_relance': {
+      const r = await c.base.un('qg_relances', 'id', a.id);
+      if (!r) return { ok: false, message: 'Attente introuvable' };
+      const { jetonServeur } = await import('../_tri.js');
+      const at = await jetonServeur().catch(() => null);
+      if (!at) return { ok: false, message: 'Outlook ne répond pas, réessaie dans un moment' };
+      const { preparerRelance } = await import('./relanceBrouillon.js');
+      const b = await preparerRelance(at, r);
+      if (!b.ok) return b;
+      await c.commenter('qg_relances', r.id, 'Relance préparée en brouillon dans Outlook').catch(() => {});
+      return { ok: true, message: 'Relance prête dans tes brouillons Outlook', lien: b.lien };
+    }
     case 'faite': await tache(() => c.terminerTache(a.id), 'faite'); return { ok: true, message: 'Fait' };
     // « Fait, j'attends une réponse » : la tâche est faite et une relance prend le relais (5 jours ouvrés)
     case 'faite_attente': {

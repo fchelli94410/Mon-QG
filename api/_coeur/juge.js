@@ -31,7 +31,7 @@ export async function jugerDoublon(a, b, { genre = 'tache', ia = appelIA } = {})
   return { verdict: j.verdict, raison: String(j.raison || '').slice(0, 200), certitude };
 }
 
-export async function appelIA(texte) {
+export async function appelIA(texte, { maxTokens = 200 } = {}) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   const modeles = [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean))];
@@ -40,7 +40,7 @@ export async function appelIA(texte) {
       const r = await Promise.race([
         fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0, maxOutputTokens: 200, responseMimeType: 'application/json' } })
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: texte }] }], generationConfig: { temperature: 0, maxOutputTokens: maxTokens, responseMimeType: 'application/json' } })
         }),
         new Promise((ok) => setTimeout(() => ok(null), 6000))
       ]);
