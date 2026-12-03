@@ -103,3 +103,13 @@ export function genererFEC(ecritures, { an } = {}) {
   }
   return { texte: L.join('\n') + '\n', erreurs };
 }
+
+// Fusion : le FEC donne le compte et le montant, pas toujours le fournisseur (« FACTURES NON PARVENUES »). Une provision connue avec nom
+// (même compte, même montant) garde son nom ; une provision du FEC non connue est ajoutée ; une provision connue absente du FEC reste (jamais perdue en silence).
+export function fusionProvisions(depuisFEC = [], connues = []) {
+  const cle = (p) => `${p.compte}|${Math.round(p.montant * 100)}`;
+  const nommees = new Map(connues.map((p) => [cle(p), p]));
+  const sortie = depuisFEC.map((p) => nommees.get(cle(p)) || p);
+  const dejà = new Set(sortie.map(cle));
+  return [...sortie, ...connues.filter((p) => !dejà.has(cle(p)))];
+}

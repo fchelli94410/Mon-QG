@@ -102,3 +102,12 @@ test('genererFEC : relu par parseFEC, équilibré, 18 colonnes, refuse déséqui
   assert.equal(r.produits, 123456); assert.equal(r.lignes, 2);
   assert.ok(g.texte.includes('1234,56'));
 });
+
+import { fusionProvisions } from '../api/_fec.js';
+test('fusionProvisions : garde le nom connu, ajoute l\'inconnu du FEC, ne perd pas une connue absente du FEC', () => {
+  const fecP = [{ fournisseur: 'FACTURES NON PARVENUES', montant: 1032, compte: '408100' }, { fournisseur: 'FNP X', montant: 50, compte: '408200' }];
+  const connues = [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }, { fournisseur: 'Y', montant: 7, compte: '408300' }];
+  const f = fusionProvisions(fecP, connues);
+  assert.deepEqual(f.map((p) => p.fournisseur), ['Fideliance', 'FNP X', 'Y']);
+  assert.deepEqual(fusionProvisions([], []), []);
+});
