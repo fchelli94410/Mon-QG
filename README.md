@@ -1,31 +1,21 @@
 # Mon QG
 
-Tableau de bord personnel (iPhone + ordinateur) branché sur la base Notion « Planning par date ».
+Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, relances, dossiers, tri des mails, mémoire pour Claude, et quatre outils de comptabilité (LMNP, Perso/impôts, Chelsy Invest, FCI).
 
-## Ce qu'il y a dedans
+**Pour reprendre le projet, lire dans cet ordre :**
+1. `docs/CARTOGRAPHIE.md` : la carte complète (architecture, écrans, modules, robots, outils Claude, variables, tests, risques connus, conventions).
+2. `docs/CAHIER-DES-CHARGES.md` : les exigences numérotées de la refonte (chacune a un critère testable).
+3. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur.
 
-- `public/` : l'appli (écrans, couleurs, glisser-déposer, icônes).
-- `api/` : le petit serveur qui parle à Notion avec la clé secrète.
-  - `items.js` : lire toutes les fiches, en créer une.
-  - `item.js` : modifier une fiche (titre, type, date, domaine, terminé, état, projet).
-  - `login.js` : mot de passe d'accès.
-- `vercel.json` : réglages d'hébergement.
+## Démarrage rapide
+- Installer : `npm install`
+- Tester : `npm test` (rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js`). Zéro échec exigé avant toute mise en ligne.
+- Mettre en ligne : push sur `main` → déploiement Vercel automatique (projet `mon-qg`).
+- Variables d'environnement : liste des noms dans `docs/CARTOGRAPHIE.md` §7 (à définir sur Vercel, jamais dans le code).
 
-## Règles
-
-- Notion reste la base de données. L'appli lit, crée et modifie des fiches. Elle ne supprime jamais rien.
-- « Terminer » ou « Archiver » coche la case **Archivé** dans Notion.
-- Le type **Idée** (idées non business) est ajouté automatiquement à la liste Notion la première fois qu'on l'utilise.
-- Les colonnes Notion utilisées : Élément, Type, Domaine, Date, Archivé, État projet, Projet parent, Éléments liés. Ne pas les renommer.
-
-## Réglages à mettre sur Vercel (Environment Variables)
-
-| Nom | Valeur |
-| --- | --- |
-| `NOTION_TOKEN` | la clé secrète de la connexion Notion « Mon QG » |
-| `APP_PASSWORD` | le mot de passe choisi pour ouvrir l'appli |
-| `NOTION_DATA_SOURCE_ID` | facultatif ; par défaut `53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f` |
-
-## Prochaine étape prévue
-
-Branchement de l'agenda Outlook (Microsoft 365) : lecture et écriture des rendez-vous.
+## Règles qui ne se négocient pas
+- Rien ne se supprime ; seul Franck envoie un mail, supprime ou paie (brouillons Outlook uniquement).
+- Une seule porte d'écriture pour les tâches et relances (`api/_coeur/index.js`).
+- Règles écrites une fois, sans IA, testées. L'IA propose, une règle fixe écrit.
+- En cas de désaccord entre un relevé bancaire et une pièce, le relevé fait foi ; doute = question à Franck.
+- Un document n'est « reçu » que s'il existe réellement dans OneDrive.

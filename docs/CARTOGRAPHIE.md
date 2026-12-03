@@ -1,0 +1,151 @@
+# Mon QG — Cartographie complète (fonctionnelle et technique)
+
+Version 1 du 03/12/2026. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
+Objet : donner à n'importe quel développeur (ou à Claude dans une nouvelle discussion) la carte entière de l'outil, pour l'auditer, le corriger et le faire évoluer sans rien casser.
+
+---
+
+## 1. En une phrase
+
+Mon QG est l'assistant personnel de Franck : suivi de ses tâches / rendez-vous / relances / dossiers, tri de ses mails, mémoire totale pour Claude, et quatre outils de comptabilité (LMNP, Perso/impôts, Chelsy Invest, FCI) qui comparent les documents réellement présents dans OneDrive à une liste de documents attendus et calculent les chiffres fiscaux.
+
+## 2. Architecture (vue d'ensemble)
+
+| Couche | Techno | Où |
+|---|---|---|
+| Écrans | HTML + JavaScript sans framework, appli installable (PWA) | `public/` |
+| Serveur | Fonctions Vercel (Node, ES modules) | `api/` |
+| Routage | `vercel.json` : réécrit `/api/lmnp`, `/api/fci`… vers `/api/home?op=…` (une seule fonction pour limiter le nombre de fonctions) | `vercel.json`, `api/home.js` |
+| Données « vérité » | Supabase (Postgres) = le « cœur » (tâches, relances, questions, dossiers) ; mémoire totale (mails, discussions) | `api/_coeur/`, `api/_souvenirs.js`, `docs/schema-coeur.sql` |
+| Copie / ancien système | Notion (base « Planning par date », Relances, Journal, Apprend) : recopiée depuis le cœur | `api/_coeur/miroir.js`, `api/_lib.js` |
+| Documents | OneDrive via Microsoft Graph (lecture, rangement, dépôt) | `api/_ms.js`, `api/_jsonsur.js`, `api/_pj.js` |
+| Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js`, `api/_direct.js`, `api/_ms.js` |
+| IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri, voix) | `api/_claude.js`, `api/_resume.js`, `api/_secours.js`, `api/voix.js` |
+| Robots | GitHub Actions (nuit, mensuel, toutes les 10 min) + scripts PC | `.github/workflows/`, `robots/`, `pc/` |
+| Porte pour Claude | Serveur MCP (connecteur personnalisé, OAuth signé) : outils lus/écrits par Claude | `api/mcp.js`, `api/_oauth.js`, `api/_regles.js` |
+| Déploiement | Push sur `main` du dépôt GitHub `fchelli94410/Mon-QG` → Vercel (projet `mon-qg`), 1 à 2 min | Vercel |
+
+Règles d'or d'architecture (écrites dans le code) :
+1. **Rien ne se supprime** (Notion : case « Archivé »). Seul Franck envoie, supprime, paie.
+2. **Une seule porte d'écriture** pour les tâches/relances : `api/_coeur/index.js` (+ `api/_cascade.js` pour l'ancien système). Les écrans, la voix, Claude et les robots passent par elle.
+3. **Les règles sont écrites une fois, sans IA, et testées** (`api/_coeur/regles.js`, `public/dominos.js` partagé écran + serveur).
+4. **L'IA propose, une règle fixe écrit** ; jamais bloquant si l'IA est indisponible.
+5. **Anti-doublon physique** : index unique en base sur la clé d'un élément ouvert.
+
+## 3. Écrans (ce que Franck voit)
+
+| Adresse | Fichier | Rôle |
+|---|---|---|
+| `/` , `/jour` | `index.html`, `jour.js` | Accueil de la refonte : 3 compteurs (rendez-vous, à faire, dossiers en cours), questions Oui/Non, « Ma journée » |
+| `/ancien-ecran` | `ancien-ecran.html`, `app.js`, `v2.js` | Ancien écran (Notion), gardé pendant la transition |
+| `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
+| `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
+| `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
+| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois |
+| `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
+| `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
+| `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
+| (toutes) | `voix.js`, `etire.js` | Voix directe (Gemini Live) |
+| (toutes) | `sw.js` | Cache de l'appli ; les données `/api` ne passent jamais par le cache |
+
+Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables n'affichent rien sans cette connexion.
+
+## 4. Modules fonctionnels
+
+### 4.1 Cœur « Ma journée » (tâches, relances, questions, dossiers)
+- Tâches à 3 états (Aujourd'hui / date / Un jour), report des retards, faite/annulée/effacée, regroupement par genre, ordre manuel.
+- Rendez-vous : un seul agenda (Outlook), jamais créé sans prévenir, identifiant unique anti-doublon.
+- Relances : dossiers où Franck attend une réponse (compteur, prochaine relance à 7 jours, « Répondu » / « Clos »).
+- Questions Oui/Non : l'outil demande plutôt que de deviner.
+- Revue du dimanche soir, brief du matin fabriqué par le cœur (`_coeur/brief.js`), métriques d'erreurs.
+- Dossiers = « sujets » : fiche (où on en est / on attend / prochaine étape / historique daté).
+- Spécification détaillée : `docs/CAHIER-DES-CHARGES.md` (exigences numérotées T1…, A1…, avec critères testables). Plan de migration : `docs/REFONTE-PHASE1.md`.
+
+### 4.2 Mails
+- Tri automatique gratuit (`_tri.js`) : à chaque nouveau mail (abonnement Graph), toutes les 10 min en journée (workflow `tri-mails`), à l'ouverture, 1×/jour.
+- Un mail qui demande une action devient une tâche (drapeau + catégorie) ; un mail de rendez-vous devient une question ou, s'il confirme un rendez-vous précis, est posé seul (avec Annuler).
+- Brouillons de réponse : préparés (Claude via GitHub Actions, ou Gemini en secours), toujours en brouillon Outlook Century Gothic 12 ; `_dicte.js` (réponse dictée). **Jamais d'envoi automatique.**
+- Boîte de rangement : un mail à l'adresse « +ranger / +justif / +docs » range une pièce jointe (`_boite.js`).
+- Pièces jointes → OneDrive sans limite de taille (`_pj.js`), zips ouverts (`_zip.js`).
+
+### 4.3 Mémoire totale (`_souvenirs.js`, workflow `memoire`)
+Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
+
+### 4.4 Outil LMNP (`api/_lmnp.js`, ~1 080 lignes, le plus critique)
+Principe : un **catalogue** de documents attendus par bien (`BIENS`, `UNIQUES`) × une **périodicité** (mois, trimestre, an, unique, an-1, an+1, cumul). L'écran lit OneDrive en direct (Graph, dossiers jusqu'à 5 niveaux, dossiers « archive » ignorés), date chaque fichier par son nom (`AAAA-MM-JJ - …`), puis classe chaque case : **reçu / manque / à vérifier / à venir / introuvable**. Avant d'afficher « manque », il cherche le document dans tout OneDrive (index mémoire). Les fichiers qu'aucune case ne reconnaît vont dans **À classer**.
+- Décisions de Franck (« payé sans justificatif », « n'existe pas »…) : fichiers JSON dans OneDrive, appliquées par-dessus le catalogue.
+- « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP`) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
+- Collecte : mails des gestionnaires/syndics rangés tout seuls (`_lmnp_mails.js`), robots de sites (OHM, SFR, Orange…) avec accès chiffrés AES-256-GCM (`_lmnp_coffre.js`).
+- Pointage bancaire : chaque débit des relevés doit avoir un justificatif (`robots/pointage*.mjs`, mensuel).
+- Fraîcheur : à chaque ouverture et à chaque changement d'année, relecture directe (cache de 5 min contourné) ; alerte rouge si une lecture OneDrive échoue.
+
+### 4.5 Perso, Chelsy Invest, FCI (`_perso.js`, `_chelsy.js`, `_fci.js`, `_gestion.js`)
+Même modèle : étape 1 = bilan/déclaration 2025 vérifié (Fideliance), étape 2 = estimation 2026, étape 3 = au fil de l'eau. « Ce qui manque » = même moteur de catalogue que LMNP. Dépenses du mois FCI/Chelsy : rapprochement des débits bancaires aux justificatifs (`robots/depenses.mjs`).
+
+### 4.6 Base commune (`_commun.js`)
+Un chiffre partagé par plusieurs outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice…) est écrit une fois (fichier OneDrive « Données communes ») et contrôlé par tous.
+
+### 4.7 Vérification comptable (`_compta.js`, outil `verifier_compta`)
+Répond à une question de compta avec les lignes du grand livre / FEC / registre, jamais avec un résumé.
+
+### 4.8 Voix (`voix.js`, `_memoire.js`, `_claude.js`)
+Gemini Live (gratuit) pour parler, Claude derrière pour les réponses lourdes ; mémoire de la voix (ce que Claude sait de Franck, dernier bilan, tâches du jour).
+
+## 5. Outils Claude (MCP, `api/mcp.js`)
+Accès : OAuth signé (bouton « Connecter ») ou clé `MCP_KEY`. Règles injectées à chaque réponse (`_regles.js`, `RAPPEL`).
+Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `mes_projets`, `mon_dossier`, `maj_dossier`, `mes_relances`, `ajouter_relance`, `modifier_relance`, `ajouter_tache`, `modifier_tache`, `demande_faite`, `repondre_question`.
+Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
+Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
+Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
+Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
+
+## 6. Robots et tâches planifiées (`.github/workflows/`, `robots/`, `pc/`)
+
+| Workflow | Quand | Rôle |
+|---|---|---|
+| `tri-mails` | toutes les 10 min, 6 h–21 h | tri des mails |
+| `maintenance` | chaque nuit (éclair) + lundi (complet) | tests et corrections de maintenance (skill `maintenance-mon-qg`) |
+| `memoire` | toutes les heures | met à jour la mémoire totale |
+| `secours-gemini` | 7 h 41 | brief du matin de secours si la limite Claude est atteinte |
+| `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
+| `robot-ohm` | le 8 du mois | factures OHM Énergie |
+| `robots-sites` | le 8 du mois | autres sites LMNP |
+| `lmnp-point`, `mails-claude`, `test-mail-claude`, `methode-franck`, `regroupement-mails` | à la demande | point LMNP, réponses de mails par Claude, tests, méthode, regroupement des dossiers mails |
+Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des PDF, OCR Windows, pièces jointes Outlook, factures SFR/Orange.
+
+## 7. Variables d'environnement (noms seulement, jamais les valeurs)
+`APP_PASSWORD`, `MCP_KEY`, `NOTION_TOKEN`, `NOTION_DATA_SOURCE_ID`, `NOTION_JOURNAL_ID`, `NOTION_RELANCES_ID`, `NOTION_APPREND_ID`, `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_KEY`), `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (+ modèles `GEMINI_*`, `CLAUDE_LECTURE_MODEL`, `DICTE_MODEL`), `GITHUB_DISPATCH_TOKEN`, `SERPER_API_KEY`, `TAVILY_API_KEY`, `ONEDRIVE_ALTEDIS`, `OHM_COMPTES`, `MONQG_URL`, interrupteurs `COEUR_SANS_PONT`, `COEUR_SANS_SYNCHRO`.
+
+## 8. Tests et qualité
+- Commande : `npm test` (syntaxe + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **384 tests, 0 échec** au 03/12.
+- Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
+- Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.
+- **Trous connus** (voir §10) : pas de test de bout en bout contre un vrai OneDrive ; pas d'autocontrôle planifié qui compare l'écran aux fichiers réels ; les calculs 2025 ne sont recoupés qu'avec Fideliance.
+
+## 9. Exploitation (runbook)
+- Mettre en ligne : push sur `main` → vérifier le déploiement « READY » (Vercel).
+- Voir ce qu'affiche l'écran LMNP sans mot de passe : outil `etat_lmnp` (nouvelle discussion Claude).
+- Une lecture OneDrive échoue : l'écran LMNP affiche « ⚠ Lecture incomplète » ; ne pas croire la liste, cliquer Actualiser, sinon reconnecter OneDrive.
+- Cache : 5 min (serveur) ; contourné à l'ouverture, au changement d'année et sur « Actualiser ».
+- Sauvegardes : Notion et OneDrive restent des copies lisibles ; le cœur est dans Supabase (**À CONFIRMER** : sauvegarde automatique Supabase activée ?).
+
+## 10. Audit : risques et écarts identifiés (03/12)
+Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lecture des décisions/réglages en échec = avalée en silence ; (3) outil `etat_lmnp` pour lire l'écran.
+À traiter (ordre de priorité) :
+1. **Écart écran / réalité** : 6 « manquants » et 12 « À classer » en LMNP 2025 non expliqués ; contredit le constat du matin. Cause possible : règles de nommage/dates (`dateDuNom`, mots-clés) ou vrais manques. À lire avec `etat_lmnp` puis vérifier chaque case contre le fichier réel.
+2. **Pas d'autocontrôle indépendant** : rien ne vérifie en continu que chaque « reçu » correspond à un fichier réellement ouvrable ni que les totaux se recoupent. À construire (contrôle planifié + alerte).
+3. **Calculs recoupés seulement avec Fideliance** : il faut des contrôles indépendants (recalcul depuis les pièces sources, bornes, cohérence liasse ↔ registre ↔ relevés) pour pouvoir se passer de Fideliance dès 2027.
+4. **Règles fragiles** : datation par nom de fichier, mots-clés par regex, `MARGE_JOURS = 7`, dossiers « archive » ignorés, profondeur 5 : un fichier mal nommé ou rangé en archive devient « manque » ou « à classer ».
+5. **Erreurs avalées restantes** : `.catch(() => null)` sur les onglets du registre (« Les chiffres ») et sur le suivi des automatismes ; échec de l'index mémoire ignoré (signalé maintenant dans l'alerte, mais la case reste rouge).
+6. **Une grosse fonction `home.js`** (routeur unique de ~800 lignes) et `_lmnp.js` (~1 080 lignes) : difficiles à tester par morceaux.
+7. **Deux systèmes en parallèle** (Notion + cœur Supabase) pendant la transition : risque de divergence tant que le miroir existe.
+8. **Sécurité** : mot de passe d'appli unique ; clés dans Vercel (bien) ; jetons OneDrive côté serveur. À revoir : limitation des tentatives de connexion (**À CONFIRMER**).
+
+## 11. Conventions de travail (pour toute évolution)
+0. **Arbitrage des sources (décision de Franck, 03/12/2026)** : quand un relevé bancaire et une pièce (facture, registre, ledger) se contredisent, **le relevé bancaire fait foi par défaut** ; en cas de doute réel, l'outil pose la question à Franck (jamais de choix silencieux).
+1. Audit complet avant toute correction ponctuelle.
+2. Toute règle nouvelle = un test qui échoue avant, qui passe après.
+3. Un point n'est « reçu » ou « réglé » que vérifié dans le vrai fichier (date et source notées).
+4. Boucler `npm test` jusqu'à zéro échec avant chaque mise en ligne.
+5. Toute décision enregistrée dans Mon QG (retenir + journal) et dans Notion.
+6. Documentation à jour dans ce fichier à chaque ajout de module.
