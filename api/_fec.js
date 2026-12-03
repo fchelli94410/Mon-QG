@@ -1,0 +1,74 @@
+// Lecteur de FEC (fichier des écritures comptables, art. A.47 A-1 LPF) : n'importe quelle année, n'importe quel cabinet.
+// Tout en centimes entiers. Aucune valeur inventée : une colonne ou un montant illisible = erreur signalée, pas un zéro silencieux.
+
+export const COLONNES_FEC = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'];
+const OBLIGATOIRES = ['JournalCode', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit'];
+
+export function montantCentimes(v) {
+  const s = String(v == null ? '' : v).replace(/[\s  ]/g, '').replace(',', '.');
+  if (s === '') return 0;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return null;
+  const neg = s.startsWith('-'); const [e, d = ''] = s.replace('-', '').split('.');
+  const c = Number(e) * 100 + Number((d + '00').slice(0, 2));
+  return neg ? -c : c;
+}
+
+export function parseFEC(texte) {
+  const erreurs = [];
+  const brut = String(texte || '').replace(/^﻿/, '');
+  const lignes = brut.split(/\r?\n/).filter((l) => l.trim() !== '');
+  if (!lignes.length) return { erreurs: ['FEC vide'], lignes: 0 };
+  const sep = lignes[0].includes('\t') ? '\t' : lignes[0].includes('|') ? '|' : null;
+  if (!sep) return { erreurs: ['séparateur introuvable (tabulation ou barre verticale attendues)'], lignes: 0 };
+  const en = lignes[0].split(sep).map((x) => x.trim());
+  const ix = Object.fromEntries(en.map((k, i) => [k, i]));
+  const manque = OBLIGATOIRES.filter((k) => !(k in ix));
+  if (manque.length) return { erreurs: [`colonnes manquantes : ${manque.join(', ')}`], lignes: 0 };
+  const comptes = {}; const ecritures = {}; let debit = 0, credit = 0, n = 0;
+  lignes.slice(1).forEach((l, i) => {
+    const c = l.split(sep);
+    if (c.length < en.length - 2) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length}`); return; }
+    const d = montantCentimes(c[ix.Debit]), k = montantCentimes(c[ix.Credit]);
+    if (d === null || k === null) { erreurs.push(`ligne ${i + 2} : montant illisible`); return; }
+    const num = String(c[ix.CompteNum] || '').trim();
+    if (!/^\d{3,}$/.test(num)) { erreurs.push(`ligne ${i + 2} : numéro de compte illisible « ${num} »`); return; }
+    if (d && k) erreurs.push(`ligne ${i + 2} : débit et crédit renseignés ensemble`);
+    n++; debit += d; credit += k;
+    const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0 }); o.debit += d; o.credit += k;
+    const cle = `${c[ix.JournalCode]}|${c[ix.EcritureNum]}`; const e = ecritures[cle] || (ecritures[cle] = { debit: 0, credit: 0 }); e.debit += d; e.credit += k;
+  });
+  const desequilibrees = Object.entries(ecritures).filter(([, e]) => e.debit !== e.credit).map(([cle, e]) => ({ ecriture: cle, ecart: e.debit - e.credit }));
+  const somme = (pref, sens, exclure = []) => Object.entries(comptes).filter(([num]) => num.startsWith(pref) && !exclure.some((x) => num.startsWith(x))).reduce((s, [, v]) => s + (sens === 'D' ? v.debit - v.credit : v.credit - v.debit), 0);
+  const amort = somme('68', 'D');
+  const produits = somme('7', 'C');
+  const chargesHorsAmort = somme('6', 'D', ['68']);
+  const fnp = comptes['408100'] || null;
+  return {
+    lignes: n, erreurs,
+    equilibre: { debit, credit, ok: debit === credit },
+    ecrituresDesequilibrees: desequilibrees,
+    comptes,
+    produits, chargesHorsAmort, amort,
+    resultatComptable: produits - chargesHorsAmort - amort,
+    resultatAvantAmort: produits - chargesHorsAmort,
+    fnp: fnp ? { debit: fnp.debit, credit: fnp.credit, solde: fnp.credit - fnp.debit } : null
+  };
+}
+
+// Contrôle de conformité : tout ce qu'un vérificateur regarde en premier. → anomalies[]
+export function controleFEC(r) {
+  const a = [];
+  if (!r.equilibre) return r.erreurs.map((d) => ({ code: 'fec_illisible', detail: d }));
+  for (const e of r.erreurs || []) a.push({ code: 'fec_ligne_illisible', detail: e });
+  if (!r.equilibre.ok) a.push({ code: 'fec_desequilibre', detail: `débit ${r.equilibre.debit} c ≠ crédit ${r.equilibre.credit} c` });
+  for (const e of r.ecrituresDesequilibrees) a.push({ code: 'fec_ecriture_desequilibree', detail: `écriture ${e.ecriture} : écart ${e.ecart} c` });
+  return a;
+}
+
+// Compare les totaux du FEC à ceux de l'outil (centimes). Écart zéro exigé.
+export function comparerAvecOutil(r, { amort, recettes, charges } = {}) {
+  const ecarts = [];
+  const cmp = (nom, fec, outil) => { if (outil != null && fec !== outil) ecarts.push({ code: 'fec_ecart_outil', detail: `${nom} : FEC ${fec} c, outil ${outil} c (écart ${fec - outil} c)` }); };
+  cmp('amortissements', r.amort, amort); cmp('recettes', r.produits, recettes); cmp('charges hors amortissements', r.chargesHorsAmort, charges);
+  return ecarts;
+}
