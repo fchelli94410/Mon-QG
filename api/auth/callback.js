@@ -16,5 +16,7 @@ export default async function handler(req, res) {
   if (!tokens) return back('outlook_error=token_failed');
 
   saveMsCookies(res, tokens);
+  // 03/12 : la nouvelle connexion (avec ses nouveaux droits) sert tout de suite au tri des mails
+  if (tokens.refreshToken) await import('../_tri.js').then((t) => t.garderConnexion(tokens.refreshToken, { force: true })).catch((e) => console.warn('tri connexion', e.message));
   return back('outlook=ok');
 }

@@ -163,10 +163,10 @@ export async function ecrireEtat(L, etat) {
 }
 
 // Appelé quand l'appli est ouverte avec Outlook connecté : garde (au plus une fois par jour) la connexion pour le tri.
-export async function garderConnexion(refreshToken) {
+export async function garderConnexion(refreshToken, { force = false } = {}) {
   if (!refreshToken) return;
   const L = await ligneEtat();
-  if (L.etat.rt && L.etat.rtLe && Date.now() - L.etat.rtLe < 20 * 3600 * 1000) return;
+  if (!force && L.etat.rt && L.etat.rtLe && Date.now() - L.etat.rtLe < 20 * 3600 * 1000) return;
   await ecrireEtat(L, { ...L.etat, rt: refreshToken, rtLe: Date.now() });
 }
 

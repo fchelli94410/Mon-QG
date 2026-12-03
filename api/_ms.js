@@ -10,7 +10,8 @@ export const MS_SCOPE = 'Calendars.ReadWrite offline_access';
 // Mail.ReadWrite : pour les brouillons préparés par Claude (jamais d'envoi).
 // Mail.Send : seulement pour le bouton « Envoyer » de l'appli, appuyé par Franck (Claude ne peut pas l'utiliser).
 // Files.ReadWrite : ranger les pièces jointes dans OneDrive, sans limite de taille (décision du 05/11).
-export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Mail.Send Files.Read.All Files.ReadWrite offline_access';
+// 03/12 : MailboxSettings.ReadWrite : pour que le tri tienne à jour la règle Outlook « Sans intérêt » (pubs rangées dès l'arrivée)
+export const MS_LOGIN_SCOPE = 'Calendars.ReadWrite Mail.ReadWrite Mail.Send Files.Read.All Files.ReadWrite MailboxSettings.ReadWrite offline_access';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REDIRECT = 'https://mon-qg.vercel.app/api/auth/callback';
