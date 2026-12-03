@@ -667,6 +667,18 @@ async function suivreEnvois(at, etat, inbox, debut) {
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
     if (seules.length) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
   }
+  // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
+  // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)
+  if (coeurActif()) {
+    const { avisDeSite, estAvisSite } = await import('./_coeur/sites.js');
+    const { coeur } = await import('./_coeur/index.js');
+    const { jourParis } = await import('./_coeur/dates.js');
+    const k = coeur({ qui: 'tri' });
+    for (const m of (recus || []).slice(0, 150)) {
+      const mail = { id: m.id, de: ((m.from || {}).emailAddress || {}).address, objet: m.subject, texte: m.bodyPreview, lien: m.webLink };
+      if (estAvisSite(mail)) await avisDeSite(k, mail, jourParis()).then((t) => { if (t.length) console.log('réponse sur un site :', JSON.stringify(t)); }).catch((e) => console.warn('avis site', e.message));
+    }
+  }
   // 11/11 : un mail reçu d'un contact écrit dans une fiche de sujet = fait nouveau, noté dans la fiche ; le Coach en reparle
   await suivreMailsDossiers(recus).catch((e) => console.warn('mails des sujets', e.message));
   // 16/11 23 h 45 : un mail ENVOYÉ par Franck à un contact d'une fiche = fait nouveau aussi (on attend la réponse)
@@ -1134,6 +1146,14 @@ export async function entretienListe({ max = 40 } = {}) {
     const b = await k.rattacherDossiers({ max, dossiers, parentNotion: (table, el) => ficheDe(table, { ...el, dossier_id: null }) });
     bilan.dossiers = b; if (b.rattachees.length || b.questions) console.log('dossiers :', JSON.stringify(b));
   })().catch((e) => console.warn('rattachement dossiers', e.message));
+  // 03/12 (Franck) : attente envers un site (impôts, Ameli…) arrivée à sa date → tâche « Vérifier sur le site »
+  await (async () => {
+    const { verifierSites } = await import('./_coeur/sites.js');
+    const { coeur } = await import('./_coeur/index.js');
+    const { jourParis } = await import('./_coeur/dates.js');
+    bilan.sites = await verifierSites(coeur({ qui: 'nuit' }), jourParis());
+    if (bilan.sites.length) console.log('vérifier sur un site :', JSON.stringify(bilan.sites));
+  })().catch((e) => console.warn('vérifier sites', e.message));
   // 03/12 (Franck) : doublons de tâches déjà dans la liste, réglés seuls quand l'IA est sûre, sinon une question
   const { rendezVous } = await import('./_coeur/api.js');
   const { jourParis, ajouterJours } = await import('./_coeur/dates.js');

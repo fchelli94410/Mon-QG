@@ -1063,3 +1063,27 @@ test('Réponse lue : accusé de réception → attente gardée ; question → cl
   assert.equal((await lireReponse({ objet: 'x' }, mail('z'), { ia: async () => ({ genre: 'accuse', certitude: 95 }) })).genre, 'accuse');
   assert.equal(titreRepondre('Elsan <a@b.fr>', '', 'Votre dossier'), 'Répondre à Elsan (« Votre dossier »)');
 });
+
+// ---------- 03/12 : réponses déposées sur un site (impôts, Ameli, AG2R…) ----------
+test('Site : avis « nouveau message dans votre espace » → tâche Lire ; attente due → tâche Vérifier ; jamais en double', async () => {
+  const { avisDeSite, verifierSites, estAvisSite, siteDeAttente } = await import('../api/_coeur/sites.js');
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+  const a = (await c.creerRelance({ objet: 'Réclamation taxe d’habitation Arles', contact: 'SIP Arles (impots.gouv)', envoye_le: '2026-11-20', prochaine: '2026-11-25' })).relance;
+  const autre = (await c.creerRelance({ objet: 'Devis toiture', contact: 'Martin Couverture', destinataires: ['martin@couverture.fr'], envoye_le: '2026-11-20', prochaine: '2026-11-25' })).relance;
+  assert.equal(siteDeAttente(a).nom, 'impots.gouv');
+  assert.equal(siteDeAttente(autre), null);
+  const mail = { id: 'M1', de: 'ne-pas-repondre@dgfip.finances.gouv.fr', objet: 'Vous avez un nouveau message dans votre espace particulier', texte: '', lien: 'https://x' };
+  assert.ok(estAvisSite(mail));
+  assert.ok(!estAvisSite({ de: 'ne-pas-repondre@dgfip.finances.gouv.fr', objet: 'Code de connexion' }));
+  let t = await avisDeSite(c, mail, JOUR);
+  assert.deepEqual(t, ['Lire sur impots.gouv la réponse : Réclamation taxe d’habitation Arles']);
+  assert.deepEqual(await avisDeSite(c, mail, JOUR), [], 'même mail relu : pas de 2e tâche');
+  const apres = c.base.tables.qg_relances.find((x) => x.id === a.id);
+  assert.ok(apres.prochaine > JOUR, 'attente repoussée de 7 jours');
+  // B : l'autre attente (pas un site) n'est pas touchée ; une attente impôts due → Vérifier
+  const b = (await c.creerRelance({ objet: 'Remboursement trop-perçu 2025', contact: 'Centre des impôts', envoye_le: '2026-11-01', prochaine: '2026-11-10', forcer: true })).relance;
+  t = await verifierSites(c, JOUR);
+  assert.deepEqual(t, ['Vérifier sur impots.gouv : Remboursement trop-perçu 2025']);
+  assert.deepEqual(await verifierSites(c, JOUR), []);
+  assert.ok(c.base.tables.qg_relances.find((x) => x.id === b.id).prochaine > JOUR);
+});
