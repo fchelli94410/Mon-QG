@@ -1,5 +1,7 @@
 # Mon QG — Cahier des charges de la refonte
 
+> **03/12/2026 — audit de cohérence** : plusieurs points de ce cahier ont été remplacés (modèle tâches + dossiers seulement, plus de « Projets / Suivis », une seule question à la fois, relance à 5 jours ouvrés partout…). La liste à jour est dans `docs/REGLES.md`, qui gagne en cas de différence.
+
 Version 1 du 26/11/2026, à valider par Franck. Source : la demande de Franck du 26/11, recopiée sans rien retirer. Chaque exigence a un numéro et un **critère de réussite** vérifiable : chaque critère deviendra un test automatique, à faire passer avant chaque mise en ligne.
 Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26/11 »).
 
@@ -116,7 +118,7 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
   - au plus 3 objectifs de fin de projet proposés.
 
   Chaque réponse est gardée : une règle permanente pour un expéditeur, l'objectif pour un projet. Une seule revue par semaine.
-- **Q5. Pas plus de 3 questions visibles à la fois** sur l'accueil. Les suivantes attendent, sans être perdues.
+- **Q5. Pas plus de 3 questions visibles à la fois** sur l'accueil. Les suivantes attendent, sans être perdues. *(remplacé le 03/12 : une seule question à la fois, voir REGLES.md Q1)*
 
 ---
 
@@ -124,7 +126,7 @@ Tous les choix ont été validés par Franck le 26/11 (marqués « validé le 26
 
 ### 2.1 iPhone (conçu en premier)
 - **Aujourd'hui (écran d'accueil)**
-  - En haut, s'il y en a : 1 à 3 questions Oui/Non.
+  - En haut, s'il y en a : 1 à 3 questions Oui/Non. *(03/12 : une seule)*
   - Puis les rendez-vous du jour (heure et titre), puis une seule liste mélangée : tâches, relances du jour, échéances du jour.
   - Un rond à gauche pour « fait », un glissement pour déplacer.
   - En bas : « Reste n » et « Fait n ». L'objectif est d'arriver à zéro, et zéro donne un écran « Journée terminée ».

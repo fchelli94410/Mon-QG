@@ -1,0 +1,81 @@
+# Mon QG — Registre des règles (à jour du 03/12/2026)
+
+Une seule liste : ce qui est **en vigueur** et ce qui a été **remplacé**. Quand deux décisions se contredisent, la plus récente gagne.
+**Avant d'ajouter ou de changer une règle** : chercher l'ancienne partout (moteur `api/_coeur/`, `api/_tri.js`, écrans `public/jour.js`, outils de Claude `api/mcp.js` + `api/_regles.js`, voix `api/voix.js`, tests, ce fichier) et la retirer dans le même changement. Puis mettre ce fichier à jour.
+
+Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont leurs propres règles dans `docs/LMNP-*.md` et `docs/CARTOGRAPHIE.md` §11.
+
+## 1. Règles en vigueur
+
+### Modèle (03/12)
+| # | Règle | Où dans le code |
+|---|---|---|
+| M1 | Il n'y a que **deux choses** : des **tâches** (une chose précise) et des **dossiers** (un objectif, plusieurs tâches). Une **attente** (j'attends quelqu'un) et une **échéance** (date butoir) sont des tâches à vie particulière (table `qg_relances`, `genre`). | `_coeur/index.js`, `docs/schema-coeur.sql` |
+| M2 | Un dossier a un **objectif de fin** (« Fini quand : … »). Sans objectif : bouton « Écrire l'objectif de fin » et question à la revue du dimanche. | `_coeur/index.js` `objectifDossier`, `_coeur/revue.js` D2, `public/jour.js` `projets()` |
+| M3 | **Dossier fini** : les attentes ouvertes du dossier sont fermées ; les tâches encore ouvertes sont signalées (pas fermées en silence). | `_coeur/index.js` `finirDossier`, `mcp.js` `maj_dossier` (clos) |
+| M4 | Les petits dossiers « · » deviennent une tâche ou une attente ; la fiche Notion est archivée. | `_coeur/petits.js` |
+| M5 | Chaque tâche / attente est rattachée à son dossier (`dossier_id`) : la nuit, seule si sûre, sinon question. | `_coeur/index.js` `rattacher` (entretien de nuit, `_tri.js` `entretienListe`) |
+| M6 | Écran Dossiers : **une seule liste** « Dossiers » (plus de Projets / Suivis / À trier). | `public/jour.js` `projets()`, `_coeur/api.js` vue `projets` |
+
+### Tâches
+| # | Règle | Où |
+|---|---|---|
+| T1 | 3 états : Aujourd'hui / une date / « Un jour ». Un retard reste visible. | `_coeur/regles.js` |
+| T2 | Titre = verbe + objet, 60 caractères. | `mcp.js` `ajouter_tache`, `_titres.js`, `_coeur/texte.js` |
+| T3 | Ne plus suivre une tâche = **Effacer** (jamais supprimée : historique). | `public/jour.js` menu, `_coeur/index.js` `supprimerTache` |
+| T4 | Doublons : réunis seuls si sûrs à **90 %** (`CERTITUDE_MIN`), sinon question Oui/Non. Rien n'est effacé. | `_coeur/juge.js`, `_coeur/index.js` `nettoyerDoublons` / `reunirTaches` |
+| T5 | Commentaire = simple note, recopiée dans l'historique de la fiche du dossier ; ne ferme rien. | `_coeur/api.js` `commentaire`, `_coeur/miroir.js` |
+| T6 | « Fait » n'est affiché que si l'action a réussi (sinon la case se décoche). | `public/jour.js` `faite()` |
+
+### Attentes et échéances
+| # | Règle | Où |
+|---|---|---|
+| R1 | Prochaine relance par défaut : **5 jours ouvrés** (écran, cœur, outils de Claude, ancienne base). | `_coeur/regles.js` `prochaineRelanceParDefaut`, `_relances.js`, `mcp.js` |
+| R2 | Une seule attente par personne et sujet (même → pas recréée ; doute → question). | `_coeur/pont.js` `verdictRelance`, `_coeur/juge.js` |
+| R3 | Avant de fermer une attente, l'IA **lit la réponse** : réponse → fermée ; accusé de réception → reste ouverte ; question → fermée + tâche « X demande : … » ; doute → question. | `_tri.js` `lireAvantFermer` |
+| R4 | Réponse déposée sur un site (impots.gouv, Ameli, AG2R, CAF, Urssaf, ANTAI) → tâche « Lire / Vérifier sur X », attente repoussée de 7 jours. | `_coeur/sites.js` |
+| R5 | Après 2 relances sans réponse : **une question** (Relancer encore / Appeler / Attendre 2 semaines / Abandonner), pas reposée avant 14 jours. | `_coeur/index.js` `deciderRelances` (entretien de nuit) |
+| R6 | Échéance : « Continuer » (mail, appel, déplacement, attendre une réponse, autre → tâche demain dans le même dossier, échéance à J+7) ou « Finir ». « Attendre une réponse » ne ferme l'échéance que si l'attente est vraiment créée. | `_coeur/api.js` `continuer` |
+| R7 | Ne plus suivre une attente = **Abandonner**. | `public/jour.js`, `_coeur/api.js` `relance_abandon` |
+| R8 | Brouillons « Préparer la relance » / « Préparer la réponse » : brouillon Outlook dans le fil, Century Gothic 12, style Franck, **jamais envoyé**. | `_coeur/relanceBrouillon.js`, `_coeur/brouillons.js`, `relance.js` |
+
+### Questions
+| # | Règle | Où |
+|---|---|---|
+| Q1 | **Une seule question à la fois** sur l'accueil (`MAX_QUESTIONS = 1`). | `_coeur/api.js` |
+| Q2 | Jamais une question dont la réponse existe déjà : elle est passée en « expirée » avant l'affichage. | `_coeur/api.js` `presenter` / `INUTILE` |
+| Q3 | Question claire : qui a écrit, objet, date, ce que « Oui » déclenche. | `_coeur/api.js` `presenter` |
+| Q4 | Une seule source de questions : le cœur (l'ancien « coach » Notion se tait quand le cœur est actif). | `_souvenirs.js` `questionCoach`, `_tri.js` étape coach |
+| Q5 | Revue du dimanche 18 h : expéditeurs douteux, « Un jour » > 30 j, objectifs de fin, dossiers immobiles ; 5 au plus. | `_coeur/revue.js` |
+
+### Mails
+| # | Règle | Où |
+|---|---|---|
+| E1 | Mail reçu → tâche seulement s'il demande une action ; la tâche entre tout de suite dans le cœur. | `_tri.js`, `_mailtache.js` `tacheDuMail` |
+| E2 | Mail envoyé → l'outil décide s'il attend une réponse (sûr → attente, doute → question). | `_tri.js` |
+| E3 | Tâche d'un mail cochée seule quand Franck a répondu dans le fil ou terminé le drapeau (Notion **et** cœur). | `_mailtache.js` `cocherTachesRepondues` |
+| E4 | Rangement prudent : lu avant rangé, sauf expéditeurs « sans intérêt » ; une adresse que Franck a dit garder n'est **jamais** rangée en pub. | `_tri.js` |
+| E5 | Le rangement de nuit (`/api/tri?nuit=1`) n'est lancé que par le robot Vercel. | `api/home.js` |
+
+### Agenda et principes
+| # | Règle | Où |
+|---|---|---|
+| P1 | Une seule vérité : Supabase (cœur). Notion = copie. Outlook = vérité agenda et mails. | `_coeur/`, `_coeur/miroir.js` |
+| P2 | Rendez-vous : Outlook seul agenda ; jamais posé sans prévenir (sauf mail qui confirme jour + heure : posé avec Annuler) ; pas de chevauchement. | `_ms.js`, `_tri.js` |
+| P3 | Seul Franck envoie, supprime, paie. Rien n'est supprimé (archivé / historique). | partout |
+| P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
+| P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
+
+## 2. Règles remplacées (ne plus appliquer)
+| Ancienne règle | Date | Remplacée par | Retirée du code |
+|---|---|---|---|
+| Dossiers triés en « Projets / Suivis / À trier » (`genre` d'un dossier, `suivisAFermer`) | 27/11 | M1, M6 (03/12) | 03/12 |
+| `creerDossier` / `cloreDossier` / table `qg_dossiers` comme porte d'écriture | 26/11 | M2, M3 (`objectifDossier`, `finirDossier`) | 03/12 (table gardée vide) |
+| Jusqu'à 3 questions sur l'accueil | 26/11 | Q1 (une seule) | 03/12 |
+| Questions posées par le coach Notion en plus du cœur | 26/11 | Q4 | 03/12 |
+| Prochaine relance à 7 jours (outils de Claude, ancienne base) | — | R1 (5 jours ouvrés) | 03/12 |
+| Cases 1-4 (Tout de suite / Important pas pressé / Vite fait / Peut attendre) comme classement principal | — | T1 (3 états). Le champ reste dans Notion, facultatif | descriptions 03/12 |
+| « Jamais de tâche pour répondre à un mail » (outil `ajouter_tache`) | — | E1 (tâche « Préparer la réponse » créée par le tri) | 03/12 |
+| Bouton « Abandonner » sur une tâche | — | T3 « Effacer » | 03/12 |
+| « Mails version simple : plus d'attentes créées seules depuis les mails » | 08/11 | E2 (refonte 26/11) | 26/11 |
+| Gros dossiers permanents (LMNP, impôts, FCI, Chelsy) dans les dossiers du QG | — | Outils à part « Mes comptes » (02/11) | 02/11 |

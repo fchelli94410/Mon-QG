@@ -1,6 +1,6 @@
 # Mon QG — Cartographie complète (fonctionnelle et technique)
 
-Version 1 du 03/12/2026. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
+Version 1 du 03/12/2026, partie « QG » revue à l'audit de cohérence du même jour (`docs/AUDIT-2026-12-03.md`). Règles en vigueur : `docs/REGLES.md`. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
 Objet : donner à n'importe quel développeur (ou à Claude dans une nouvelle discussion) la carte entière de l'outil, pour l'auditer, le corriger et le faire évoluer sans rien casser.
 
 ---
@@ -36,8 +36,8 @@ Règles d'or d'architecture (écrites dans le code) :
 
 | Adresse | Fichier | Rôle |
 |---|---|---|
-| `/` , `/jour` | `index.html`, `jour.js` | Accueil de la refonte : 3 compteurs (rendez-vous, à faire, dossiers en cours), questions Oui/Non, « Ma journée » |
-| `/ancien-ecran` | `ancien-ecran.html`, `app.js`, `v2.js` | Ancien écran (Notion), gardé pendant la transition |
+| `/` , `/jour` | `index.html`, `jour.js`, `jour.css` | Accueil de la refonte : compteurs (rendez-vous, à faire, dossiers), **une** question Oui/Non à la fois, onglets Aujourd'hui / Programme / Dossiers (une seule liste, objectif de fin, bouton « Reconnecter Outlook ») / Idées |
+| `/ancien-ecran.html`, `/v2.html` | `ancien-ecran.html` + `app.js` ; `v2.html` + `v2.js` | Anciens écrans (Notion), gardés pendant la transition ; à retirer en phase 2 |
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
 | `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
@@ -55,14 +55,14 @@ Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables
 ### 4.1 Cœur « Ma journée » (tâches, relances, questions, dossiers)
 - Tâches à 3 états (Aujourd'hui / date / Un jour), report des retards, faite/annulée/effacée, regroupement par genre, ordre manuel.
 - Rendez-vous : un seul agenda (Outlook), jamais créé sans prévenir, identifiant unique anti-doublon.
-- Relances : dossiers où Franck attend une réponse (compteur, prochaine relance à 7 jours, « Répondu » / « Clos »).
-- Questions Oui/Non : l'outil demande plutôt que de deviner.
+- Attentes (j'attends quelqu'un) et échéances (date butoir) : table `qg_relances` ; prochaine relance à 5 jours ouvrés ; après 2 relances, question (Relancer / Appeler / Attendre 2 semaines / Abandonner).
+- Questions Oui/Non : l'outil demande plutôt que de deviner ; une seule à la fois ; une question déjà réglée expire sans être montrée.
 - Revue du dimanche soir, brief du matin fabriqué par le cœur (`_coeur/brief.js`), métriques d'erreurs.
-- Dossiers = « sujets » : fiche (où on en est / on attend / prochaine étape / historique daté).
+- Dossiers : fiche Notion (où on en est / on attend / prochaine étape / historique daté) + objectif de fin et fin du dossier tenus par le cœur (`qg_etat` : `objectif:`, `dossier-fini:`). Entretien de nuit (cron Vercel 23 h 17) : doublons, petits dossiers, rattachement, sites, décisions de relance.
 - Spécification détaillée : `docs/CAHIER-DES-CHARGES.md` (exigences numérotées T1…, A1…, avec critères testables). Plan de migration : `docs/REFONTE-PHASE1.md`.
 
 ### 4.2 Mails
-- Tri automatique gratuit (`_tri.js`) : à chaque nouveau mail (abonnement Graph), toutes les 10 min en journée (workflow `tri-mails`), à l'ouverture, 1×/jour.
+- Tri automatique gratuit (`_tri.js`) : à chaque nouveau mail (abonnement Graph), toutes les 30 min de 6 h à 21 h (workflow `tri-mails`), à l'ouverture, 1×/jour.
 - Un mail qui demande une action devient une tâche (drapeau + catégorie) ; un mail de rendez-vous devient une question ou, s'il confirme un rendez-vous précis, est posé seul (avec Annuler).
 - Brouillons de réponse : préparés (Claude via GitHub Actions, ou Gemini en secours), toujours en brouillon Outlook Century Gothic 12 ; `_dicte.js` (réponse dictée). **Jamais d'envoi automatique.**
 - Boîte de rangement : un mail à l'adresse « +ranger / +justif / +docs » range une pièce jointe (`_boite.js`).
@@ -97,15 +97,17 @@ Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `me
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
 Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
 Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
+Écriture : ces outils écrivent encore d'abord dans Notion puis recopient dans le cœur (`_coeur/pont.js`) ; `maj_dossier` passe par le cœur pour l'objectif et la fin du dossier. À inverser en phase 2.
 Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
 
 ## 6. Robots et tâches planifiées (`.github/workflows/`, `robots/`, `pc/`)
 
 | Workflow | Quand | Rôle |
 |---|---|---|
-| `tri-mails` | toutes les 10 min, 6 h–21 h | tri des mails |
+| `tri-mails` | toutes les 30 min, 6 h–21 h (UTC) | tri des mails |
 | `maintenance` | chaque nuit (éclair) + lundi (complet) | tests et corrections de maintenance (skill `maintenance-mon-qg`) |
-| `memoire` | toutes les heures | met à jour la mémoire totale |
+| `memoire` | toutes les heures de 6 h à minuit | met à jour la mémoire totale |
+| crons Vercel | 5 h 17, 22 h 47 (`?nuit=1`, rangement de nuit), 23 h 17 (`?entretien=1`) | tri du matin, rangement de nuit, entretien de la liste |
 | `secours-gemini` | 7 h 41 | brief du matin de secours si la limite Claude est atteinte |
 | `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
 | `robot-ohm` | le 8 du mois | factures OHM Énergie |
