@@ -75,7 +75,7 @@ export function bilanControle(controles) {
 export async function controle({ finA = Date.now() + 50000 } = {}) {
   const controles = [];
   const essai = async (nom, fn) => {
-    if (Date.now() > finA) return controles.push({ nom, ok: true, ms: 0, saute: true });
+    if (Date.now() > finA) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
     const a = Date.now();
     try { const r = await fn(); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
