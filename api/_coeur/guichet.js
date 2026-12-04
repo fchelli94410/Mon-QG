@@ -169,6 +169,50 @@ export const EFFETS = {
   conflit_agenda: ['vu : tu déplaces toi-même l’un des deux', ''],
   rattacher: ['la tâche est rangée dans ce dossier', 'elle reste sans dossier']
 };
+// Oui / Non seulement (Franck, 04/12) : chaque question à plusieurs boutons devient une question fermée, claire,
+// dont Oui et Non mènent à l'un des choix d'origine (le plus prudent pour Non : rien n'est jeté ni supprimé).
+// Renvoie { question, vrai: { Oui, Non }, oui, non } ou null (déjà Oui / Non).
+export function ouiNon(q) {
+  const a = q.action || {}, ctx = q.contexte || {}, ch = q.choix || ['Oui', 'Non'];
+  if (ctx.vrai) return { question: ctx.question_oui_non || null, vrai: ctx.vrai, oui: ctx.oui || null, non: ctx.non || null };
+  if (ch.length === 2 && ch[0] === 'Oui' && ch[1] === 'Non') return null;
+  const titre = court(ctx.titre || String(q.texte || '').split(' : ')[0], 70);
+  const sous = String(ctx.sous || '').replace(/\s*\(.*?\)\s*$/, '');
+  switch (a.type) {
+    case 'envoi_regle_tache':
+      return { question: `Ton mail à ${nomSeul((a.relance || {}).contact) || 'ton contact'} (« ${court((a.relance || {}).objet, 50)} ») règle la tâche « ${titre} » ?`,
+        vrai: { Oui: ch.find((c) => /attends/.test(c)) || 'Oui', Non: 'Non' }, oui: 'la tâche est cochée et j’attends sa réponse', non: 'la tâche reste à faire' };
+    case 'rdv_ajoute':
+      return { question: `« ${titre} » : ${sous || 'ajouté à ton agenda'}. Je le garde dans l’agenda ?`, vrai: { Oui: 'OK', Non: 'Annuler' }, oui: 'il reste dans l’agenda', non: 'il est retiré de l’agenda' };
+    case 'creneau_deplace':
+      return { question: `« ${titre} » : ${sous || 'déplacé'}. Je le laisse à sa nouvelle place ?`, vrai: { Oui: 'OK', Non: 'Annuler' }, oui: 'il reste à sa nouvelle place', non: 'il revient à sa place d’avant' };
+    case 'conflit_agenda':
+      return { question: `« ${titre} » : ${sous || 'deux rendez-vous en même temps'}. Tu déplaces toi-même l’un des deux ?`, vrai: { Oui: 'Vu', Non: 'Vu' }, oui: 'noté, rien n’est bougé', non: 'noté, rien n’est bougé' };
+    case 'decider_relance':
+      return { question: `${a.qui || 'Ton contact'} n’a pas répondu à « ${court(a.objet, 50)} » malgré plusieurs relances. Je te remets la relance à faire aujourd’hui ?`,
+        vrai: { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' }, oui: 'la relance revient aujourd’hui dans tes choses à faire', non: 'j’attends encore 2 semaines' };
+    case 'un_jour':
+      return { question: `« ${titre} » attend dans « Un jour » depuis plus de 30 jours. Je la remets dans une semaine ?`,
+        vrai: { Oui: 'Dans une semaine', Non: 'Garder' }, oui: 'elle revient dans 7 jours', non: 'elle reste dans « Un jour »' };
+    case 'etape_dossier':
+      return { question: `Dossier « ${court(a.titre || titre, 60)} » : plus rien ne bouge. Il est fini ?`,
+        vrai: { Oui: 'Dossier fini', Non: 'Autre action' }, oui: 'le dossier est fermé (rien n’est supprimé)', non: 'tâche « Choisir la prochaine action » pour demain' };
+    case 'rattacher': {
+      const d = Object.keys(a.options || {})[0];
+      if (!d) break;
+      return { question: `« ${titre} » : je la range dans le dossier « ${d} » ?`, vrai: { Oui: d, Non: 'Aucun dossier' }, oui: `rangée dans « ${d} »`, non: 'elle reste sans dossier' };
+    }
+    default: break;
+  }
+  // autre question à deux boutons : le premier = Oui, le dernier = Non
+  return { question: null, vrai: { Oui: ch[0], Non: ch[ch.length - 1] }, oui: null, non: null };
+}
+// La réponse Oui / Non de Franck → le choix d'origine que l'action comprend
+export function choixReel(q, choix) {
+  const on = ouiNon(q);
+  return on && (choix === 'Oui' || choix === 'Non') ? on.vrai[choix] : choix;
+}
+
 export function effets(q) {
   const ctx = q.contexte || {};
   const choix = q.choix || ['Oui', 'Non'];
@@ -317,6 +361,8 @@ export function guichet(k) {
     if (d.source) ctx.source = d.source;
     ctx.fusion = clesFusion(action.type, l);
     const q = { cle: d.cle, texte: d.texte, action, choix: d.choix || ['Oui', 'Non'], contexte: ctx };
+    const on = ouiNon(q);
+    if (on) { ctx.vrai = on.vrai; if (on.question) ctx.question_oui_non = on.question; if (on.oui) ctx.oui = on.oui; if (on.non) ctx.non = on.non; q.choix = ['Oui', 'Non']; }
     ctx.theme = themeDe({ ...q, contexte: { ...ctx, theme: null } });
     return q;
   }

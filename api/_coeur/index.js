@@ -9,7 +9,7 @@ import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre } from './lecteur.js';
-import { guichet, brancheCoach } from './guichet.js';
+import { guichet, brancheCoach, choixReel } from './guichet.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
@@ -44,6 +44,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   async function repondre(idQuestion, choix, { avant = null } = {}) {
     const q = await base.un('qg_questions', 'id', idQuestion);
     if (!q) throw new Error('question introuvable');
+    choix = choixReel(q, choix); // Oui / Non → le choix d'origine que l'action comprend
     if (q.statut !== 'ouverte') return { deja: true, question: q };
     // 27/11 (audit) : on prend la question AVANT d'agir (verrou de version) : deux appuis rapides n'agissent qu'une fois
     let prise;

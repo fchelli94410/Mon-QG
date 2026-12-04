@@ -258,7 +258,8 @@ test('R8 : 2 relances sans réponse → une question (relancer, appeler, attendr
   await c.base.modifier('qg_relances', r.relance.id, { nb_relances: 2 }, c.base.tables.qg_relances[0].version);
   assert.equal(await c.deciderRelances(), 1);
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('decider:'));
-  assert.deepEqual(q.choix, ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner']);
+  assert.deepEqual(q.choix, ['Oui', 'Non'], 'Oui / Non seulement (04/12)');
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' });
   await c.repondre(q.id, 'Appeler');
   assert.ok(c.base.tables.qg_taches.some((t) => /^Appeler Toitures Martin : Devis toiture/.test(t.titre)));
   await c.base.modifier('qg_relances', r.relance.id, { prochaine: jp() }, c.base.tables.qg_relances[0].version);
@@ -638,7 +639,8 @@ test('Rendez-vous confirmé dans un mail (jour + heure, à venir) : posé seul, 
     assert.equal(await robots.rdvAjouteSeul(m, conf, poser), true);
     assert.equal(poses, 1, 'jamais posé deux fois');
     const q = base.tables.qg_questions[0];
-    assert.deepEqual(q.choix, ['OK', 'Annuler']);
+    assert.deepEqual(q.choix, ['Oui', 'Non']);
+    assert.deepEqual(q.contexte.vrai, { Oui: 'OK', Non: 'Annuler' });
     assert.equal(q.action.evenement, 'EV1');
     assert.match(q.contexte.sous, /^Ajouté à l'agenda le 05\/12 à 10 h \(mail de Uncode School\)/);
     const m3 = { ...m, id: 'M3', internetMessageId: '<u3@uncode>' };
@@ -702,7 +704,8 @@ test('Jamais de chevauchement : le créneau de travail est poussé à la place l
     await robots.signalerChevauchement(ch, 'RDV de suivi Uncode');
     assert.equal(base.tables.qg_questions.length, 2, 'jamais deux fois');
     assert.equal(base.tables.qg_questions[0].contexte.sous, 'Déplacé ven. 04/12 09h–12h (place prise par « RDV de suivi Uncode »)');
-    assert.deepEqual(base.tables.qg_questions[0].choix, ['OK', 'Annuler']);
+    assert.deepEqual(base.tables.qg_questions[0].choix, ['Oui', 'Non']);
+    assert.deepEqual(base.tables.qg_questions[0].contexte.vrai, { Oui: 'OK', Non: 'Annuler' });
   } finally { robots.brancherBase(null); }
 });
 
@@ -849,7 +852,8 @@ test('Rattachement au dossier : lien Notion repris, IA sûre, sinon question ; �
   assert.equal(b.aucun, 1);
   assert.equal(b.questions, 1);
   const q = c.base.tables.qg_questions.find((x) => x.action.type === 'rattacher');
-  assert.deepEqual(q.choix, ['Amende Opel : commissaire de justice', 'Formation Unschool', 'Aucun dossier']);
+  assert.deepEqual(q.choix, ['Oui', 'Non']);
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Amende Opel : commissaire de justice', Non: 'Aucun dossier' });
   await c.repondre(q.id, 'Amende Opel : commissaire de justice');
   assert.equal(parId(t4.tache.id), 'd-opel');
   const b2 = await c.rattacherDossiers({ dossiers });
@@ -1030,7 +1034,8 @@ test('Revue du dimanche : expéditeurs douteux → règle permanente ; « Un jou
   assert.deepEqual(b, { expediteurs: 1, un_jour: 1, objectifs: 1, immobiles: 2 }, 'objectif proposé à tout dossier qui n’en a pas (S1 en a un)');
   assert.ok((await revue.revueDimanche(c, { lecteurs })).deja, 'une seule revue par semaine');
   const q = (k) => c.base.tables.qg_questions.find((x) => x.cle.startsWith(k));
-  assert.deepEqual(q('unjour:').choix, ['Demain', 'Dans une semaine', 'Poubelle', 'Garder']);
+  assert.deepEqual(q('unjour:').choix, ['Oui', 'Non']);
+  assert.deepEqual(q('unjour:').contexte.vrai, { Oui: 'Dans une semaine', Non: 'Garder' });
   await c.repondre(q('expediteur:').id, 'Oui');
   assert.deepEqual(await revue.reglesExpediteurs(c.base), { 'promo@inconnu.fr': true });
   await revue.noterDouteux(c.base, 'promo@inconnu.fr', 'x');
@@ -1118,7 +1123,8 @@ test('Revue du dimanche : dossier que rien ne fait avancer → Mail / Appeler / 
   const b = await revue.revueDimanche(c, { lecteurs, forcer: true });
   assert.equal(b.immobiles, 1, 'seul Elsan est immobile');
   const q = c.base.tables.qg_questions.find((x) => x.cle.startsWith('etape:P2'));
-  assert.deepEqual(q.choix, ['Envoyer un mail', 'Appeler', 'Me déplacer', 'Autre action', 'Dossier fini']);
+  assert.deepEqual(q.choix, ['Oui', 'Non']);
+  assert.deepEqual(q.contexte.vrai, { Oui: 'Dossier fini', Non: 'Autre action' });
   await c.repondre(q.id, 'Appeler');
   const t = c.base.tables.qg_taches.find((x) => x.titre === 'Appeler : Hôpital Elsan');
   assert.ok(t && t.dossier_id === 'P2');

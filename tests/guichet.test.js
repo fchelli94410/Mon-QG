@@ -355,3 +355,26 @@ test('B : deux tâches qui ne partagent qu’un nom de plateforme (Airbnb) n’o
   assert.equal(sansRapport('Envoie un message à Nicolas pour l’arrivée (Airbnb)', 'Valider enregistrement Airbnb Saint-Maurice'), true);
   assert.equal(sansRapport('Envoie un message à Nicolas pour l’arrivée (Airbnb)', 'Arrivée de Nicolas samedi'), false);
 });
+
+test('Oui / Non seulement : une question à plusieurs boutons devient une question fermée claire ; Oui et Non mènent au bon choix', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Avenant prévoyance', contact: 'Mme Gaspard', statut: 'ouverte', cle: 'a:g', prochaine: '2026-12-01', nb_relances: 2 }] });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const p = await c.poserQuestion({ cle: 'decider:r1', texte: 'Mme Gaspard n’a pas répondu : on fait quoi ?', choix: ['Relancer encore', 'Appeler', 'Attendre 2 semaines', 'Abandonner'],
+      action: { type: 'decider_relance', relance: 'r1', qui: 'Mme Gaspard', objet: 'Avenant prévoyance' } });
+    assert.deepEqual(p.question.choix, ['Oui', 'Non']);
+    const { presenter } = await import('../api/_coeur/api.js');
+    const v = presenter(p.question, { taches: [], relances: base.tables.qg_relances });
+    assert.deepEqual(v.choix, ['Oui', 'Non']);
+    assert.match(v.sous, /\?$/);
+    assert.match(v.non, /2 semaines/);
+    await c.repondre(p.question.id, 'Non');
+    assert.equal(base.tables.qg_relances[0].prochaine, '2026-12-18', 'Non = attendre 2 semaines (rien n’est abandonné)');
+    // une ancienne question déjà en base (OK / Annuler) est montrée en Oui / Non
+    const vieille = { id: 'v', texte: 'Foot : Ajouté à l’agenda le 01/12', choix: ['OK', 'Annuler'], action: { type: 'rdv_ajoute', rdv: { titre: 'Foot', jour: '2099-01-01' } }, contexte: { titre: 'Foot', sous: 'Ajouté à l’agenda le 01/01 à 19 h' } };
+    const vv = presenter(vieille, { taches: [], relances: [] });
+    assert.deepEqual(vv.choix, ['Oui', 'Non']);
+    assert.match(vv.sous, /Je le garde dans l’agenda \?/);
+  } finally { brancherGuichet(null); }
+});
