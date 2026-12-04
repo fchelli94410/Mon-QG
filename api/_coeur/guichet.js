@@ -77,6 +77,12 @@ export function motsSens(s, retirer = []) {
   return new Set(norm(s).replace(/[^a-z0-9]+/g, ' ').split(' ')
     .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !NEUTRES.has(w) && !sans.has(w)));
 }
+// aucun mot de sens commun (racines de 5 lettres) entre deux textes
+export function sansRapport(a, b) {
+  const r = (x) => new Set([...motsSens(x)].map((w) => w.slice(0, 5)));
+  const ra = r(a), rb = r(b);
+  return ra.size > 0 && rb.size > 0 && ![...ra].some((w) => rb.has(w));
+}
 const CONCLU = /(?<![A-Za-zÀ-ÿ])(r[ée]gl[ée]e?s?|fait|faite|re[çc]ue?|confirm[ée]e?|r[ée]pondu|termin[ée]e?|vid[ée]|pay[ée]e?|envoy[ée]e?|clos|close|abandonn[ée]e?|annul[ée]e?|oui|non)(?![A-Za-zÀ-ÿ])/i;
 
 // Un texte (fiche, journal, phrase de Claude) règle-t-il ce thème ? ≥ 2 mots du thème et au moins la moitié d'entre eux.
@@ -215,6 +221,15 @@ export function guichet(k) {
     const type = (q.action || {}).type;
     // l'agenda Outlook fait foi pour les rendez-vous : jamais « déjà répondu » par ressemblance de texte
     if (AGENDA.has(type)) return null;
+    // « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun (objet, personne) : rapprochement absurde, jamais posé
+    if (type === 'envoi_regle_tache') {
+      const rel = (q.action || {}).relance || {};
+      const t = await base.un('qg_taches', 'id', (q.action || {}).tache).catch(() => null);
+      const titre = (t && t.titre) || String(q.texte || '').split(' : Ton mail')[0];
+      if (!sansRapport(titre, `${rel.objet || ctx.objet || ''} ${nomSeul(rel.contact || '')} ${String(rel.contact || '').replace(/[<>@.]/g, ' ')}`)) {
+        /* au moins un mot commun : la question a un sens */
+      } else return { raison: 'rapprochement sans rapport (le mail ne parle pas de cette tâche)', preuve: `${court(titre, 50)} ≠ « ${court(rel.objet || ctx.objet, 50)} »` };
+    }
     const fiche = await ficheDe(q, l).catch(() => null);
     const theme = themeSens(q, fiche);
     const depuis = String(q.posee_le || q.cree_le || aujourdhui()).slice(0, 10);

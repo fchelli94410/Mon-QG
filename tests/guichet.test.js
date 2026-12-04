@@ -313,3 +313,19 @@ test('F : « ne plus demander » dit à Claude sur un sujet ferme toutes ses que
     assert.equal(base.tables.qg_questions[0].statut, 'repondue');
   } finally { brancherGuichet(null); }
 });
+
+test('B : « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun est fermée (rapprochement absurde)', async () => {
+  const { sansRapport } = await import('../api/_coeur/guichet.js');
+  assert.equal(sansRapport('Créer mes deux comptes Amazon', 'RE: espace impotgouv pro Vanessa SOUBRIER'), true);
+  assert.equal(sansRapport('Vider le compte Binance avant le 29/11', 'Re: Binance : frais Marie SOUBISE'), false);
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const base = baseMemoire({ qg_taches: [{ id: 't-a', titre: 'Créer mes deux comptes Amazon', statut: 'ouverte' }],
+      qg_questions: [{ id: 'q-a', cle: 'envoi-tache:m:t-a', statut: 'ouverte', posee_le: '2026-12-03', cree_le: '2026-12-03T10:35:00Z', choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'],
+        texte: 'Créer mes deux comptes Amazon : Ton mail à Vanessa SOUBRIER (« RE: espace impotgouv pro ») la règle-t-il ?',
+        action: { type: 'envoi_regle_tache', tache: 't-a', relance: { objet: 'RE: espace impotgouv pro', contact: 'Vanessa SOUBRIER <v.s@exemple.fr>' } }, contexte: {} }] });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    await c.guichet().trier({ notion: false });
+    assert.equal(base.tables.qg_questions[0].statut, 'repondue');
+  } finally { brancherGuichet(null); }
+});
