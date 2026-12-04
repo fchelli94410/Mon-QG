@@ -88,3 +88,10 @@ test('pas de fausse demande : mail à soi-même, ou mail d’avant que le papier
   assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2025-03-15' }], SOCIETES.fci.attendu), null);
   assert.ok(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2026-03-15' }], SOCIETES.fci.attendu));
 });
+
+test('papier du mois : un mail d’avant ce mois n’est pas une demande', async () => {
+  const { demandeDe, SOCIETES } = await import('../api/_gestion.js');
+  const fr = SOCIETES.chelsy.groupes.find((g) => g.id === 'banque').docs.find((d) => d.id === 'frais');
+  const e = (quand) => [{ titre: 'Chelsy Invest relevé des frais bancaires', texte: 'frais bancaires', personnes: 'Franck, Vanessa', quand }];
+  assert.equal(demandeDe(fr, { etat: 'manque', periode: '2025-08' }, e('2025-04-08'), SOCIETES.chelsy.attendu), null);
+});
