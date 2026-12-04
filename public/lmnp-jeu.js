@@ -12,8 +12,7 @@ window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a funct
     app.querySelectorAll('.charge').forEach((x) => x.remove());
     app.insertAdjacentHTML('afterbegin', '<div class="bloc qg-secours"><p class="erreur">Une partie de l’écran n’a pas pu s’afficher. Réessaie dans un instant.</p><button class="btn" onclick="location.reload()">Réessayer</button></div>');
   };
-  window.addEventListener('error', secours);
-  window.addEventListener('unhandledrejection', secours);
+  if (typeof window.addEventListener === 'function') { window.addEventListener('error', secours); window.addEventListener('unhandledrejection', secours); }
 })();
 (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
