@@ -9,7 +9,6 @@ import { lireBrouillon, ecrireBrouillon, envoyerReponse, reveillerClaude } from 
 import { readMsCookies, getSendToken, createDraft } from './_ms.js';
 import { jetonServeur, drapeauTermine } from './_tri.js';
 import { waitUntil } from '@vercel/functions';
-import { brouillonDicte } from './_dicte.js';
 import { repondreDossier, MARQUE } from './_dossiers.js';
 
 // « Ce qu'il te dit » : le mail reçu, résumé en une ou deux phrases (Gemini gratuit), gardé dans la colonne Résumé de la ligne
@@ -104,15 +103,6 @@ export default async function handler(req, res) {
   // « Dicter la réponse » : Claude rédige et le brouillon arrive tout de suite dans Brouillons (jamais envoyé)
   if (b.dicter !== undefined) {
     return send(res, 403, { error: 'dicter', message: 'Désactivé : Claude payant coupé (décision de Franck, 04/11).' });
-    try {
-      if (!(await dansJournal())) return send(res, 403, { error: 'scope', message: 'Cette ligne n’appartient pas au Journal.' });
-      const at = await jetonServeur();
-      if (!at) return send(res, 503, { error: 'outlook', message: 'Connexion Outlook indisponible. Reconnecte Outlook dans Mon QG.' });
-      return send(res, 200, await brouillonDicte(at, id, b.dicter));
-    } catch (e) {
-      if (e.status && e.status < 500) return send(res, e.status, { error: 'dicter', message: e.message });
-      return send(res, 502, { error: 'dicter', message: e.message || notionErrorMessage(e) });
-    }
   }
   if (b.envoyer === true) {
     try {

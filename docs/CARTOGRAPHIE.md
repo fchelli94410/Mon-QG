@@ -116,6 +116,8 @@ Limite connue : la liste des outils est figée par discussion Claude ; un outil 
 | `lmnp-pointage` | le 10 du mois | pointage bancaire LMNP |
 | `robot-ohm` | le 8 du mois | factures OHM Énergie |
 | `robots-sites` | le 8 du mois | autres sites LMNP |
+| `sauvegarde` | chaque nuit vers 2 h 41 | copie des tables du cœur, sans secret, gardée 90 jours dans GitHub (`/api/home?op=garde&quoi=sauvegarde`, `api/_garde.js`) |
+| `surveillance` | à la fin de chaque robot, à chaque mise en ligne | robot raté ou appli qui ne répond plus → tâche du jour « Robot X en panne : le faire réparer par Claude » (`op=garde&quoi=alerte`) |
 | `lmnp-point`, `mails-claude`, `test-mail-claude`, `methode-franck`, `regroupement-mails` | à la demande | point LMNP, réponses de mails par Claude, tests, méthode, regroupement des dossiers mails |
 Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des PDF, OCR Windows, pièces jointes Outlook, factures SFR/Orange.
 
@@ -123,7 +125,7 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 `APP_PASSWORD`, `MCP_KEY`, `NOTION_TOKEN`, `NOTION_DATA_SOURCE_ID`, `NOTION_JOURNAL_ID`, `NOTION_RELANCES_ID`, `NOTION_APPREND_ID`, `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_KEY`), `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (+ modèles `GEMINI_*`, `CLAUDE_LECTURE_MODEL`, `DICTE_MODEL`), `GITHUB_DISPATCH_TOKEN`, `SERPER_API_KEY`, `TAVILY_API_KEY`, `ONEDRIVE_ALTEDIS`, `OHM_COMPTES`, `MONQG_URL`, interrupteurs `COEUR_SANS_PONT`, `COEUR_SANS_SYNCHRO`.
 
 ## 8. Tests et qualité
-- Commande : `npm test` (syntaxe + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **508 tests, 0 échec** au 04/12. Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
+- Commande : `npm test` (syntaxe + linter ESLint + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **531 tests, 0 échec** au 04/12 (dont l'écran ouvert dans Chromium : `tests/navigateur.test.js`). Connexion : 10 essais faux en 15 min → bloqué 15 min (`api/_essais.js`). Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
 - Garde-fous des incidents : `tests/garde-fous.test.js` (chaque incident relié à son test ; zéro écart ; pas de code en double ; taille des fichiers ; limite Vercel ; registre des règles). Configuration : `tests/config.test.js`.
 - Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
 - Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.

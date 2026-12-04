@@ -1,0 +1,36 @@
+name: Sauvegarde de la base
+# 04/12 (bonne pratique 6.5) : chaque nuit, copie des tables du cœur (tâches, attentes, questions, dossiers, historique,
+# mails suivis, états) dans un fichier gardé 90 jours par GitHub (gratuit). Aucun secret dedans (retirés par api/_garde.js).
+# La mémoire (qg_memoire) n'est pas copiée : elle se reconstruit depuis Outlook, Notion et OneDrive.
+on:
+  schedule:
+    - cron: '41 1 * * *' # vers 2 h 41 / 3 h 41 (heure de Paris)
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Copier les tables
+        run: |
+          set -e
+          mkdir -p sauvegarde
+          for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat; do
+            : > "sauvegarde/$T.jsonl"
+            for P in $(seq 0 500); do
+              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --fail --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde&table=$T&page=$P")
+              echo "$R" | jq -c '.lignes[]' >> "sauvegarde/$T.jsonl"
+              [ "$(echo "$R" | jq -r .fin)" = "true" ] && break
+            done
+            echo "$T : $(wc -l < sauvegarde/$T.jsonl) lignes"
+          done
+          [ -s sauvegarde/qg_taches.jsonl ] || { echo 'sauvegarde vide : échec'; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-${{ github.run_id }}
+          path: sauvegarde/
+          retention-days: 90

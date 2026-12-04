@@ -1,0 +1,45 @@
+name: Surveillance (robots et mise en ligne)
+# 04/12 (bonnes pratiques 6.3 et 5.4) : un robot qui échoue, ou l'appli qui ne répond plus juste après une mise en ligne,
+# devient une tâche du jour pour Franck (« le faire réparer par Claude »), une seule par robot et par jour.
+on:
+  workflow_run:
+    workflows: ['Tri des mails', 'Mémoire totale (mails, Notion, OneDrive)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base']
+    types: [completed]
+  deployment_status:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  robot:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prévenir Franck
+        env:
+          ROBOT: ${{ github.event.workflow_run.name }}
+          LIEN: ${{ github.event.workflow_run.html_url }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"
+  mise-en-ligne:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Vérifier l'appli en ligne
+        run: |
+          ok=1
+          verifier() { c=$(curl -s -o /tmp/r -w '%{http_code}' --max-time 30 "https://mon-qg.vercel.app$1"); echo "$1 → $c"; echo "$c" | grep -Eq "^($2)$" || ok=0; }
+          for essai in 1 2 3; do
+            ok=1
+            verifier / 200; grep -q 'Mon QG' /tmp/r || ok=0
+            verifier /jour.js 200; verifier /jour.css 200; verifier /manifest.webmanifest 200
+            verifier '/api/home?op=lmnp' '200|401|403'   # la fonction répond (pas d'erreur 500 ni de coupure)
+            verifier '/api/mcp' '200|401|405|406'
+            [ $ok = 1 ] && break; sleep 30
+          done
+          [ $ok = 1 ] && exit 0
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url }}" || true
+          exit 1

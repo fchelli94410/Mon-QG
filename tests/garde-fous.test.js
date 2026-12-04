@@ -14,6 +14,7 @@ const lire = (f) => fs.readFileSync(path.join(RACINE, f), 'utf8');
 
 // Incident → test qui le garde (fichier + extrait du nom du test). Un test retiré ou renommé fait échouer ce contrôle.
 export const INCIDENTS = [
+  { incident: 'Tri des mails coupé à 60 s (fiches des documents sans budget, 04/12 10 h 16)', fichier: 'tests/tri-budget.test.js', nom: 'aucune étape de fin sans budget' },
   { incident: 'Attente restée ouverte alors que tout était reçu (autre fil) / question déjà réglée montrée', fichier: 'tests/fermeture-auto.test.js', nom: 'cas Fideliance' },
   { incident: 'Questions déjà réglées qui revenaient (Binance, Pinel, Soubrier, mails sans rapport)', fichier: 'tests/reglees.test.js', nom: '' },
   { incident: '9 cases « reçu » sans preuve', fichier: 'tests/autocontrole.test.js', nom: 'recu_sans_preuve' },

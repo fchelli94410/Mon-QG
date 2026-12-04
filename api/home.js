@@ -599,6 +599,10 @@ export default async function handler(req, res) {
     try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000 })); }
     catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : await g.pageSauvegarde(u.get('table'), u.get('page'))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+  }
   if (op === 'tri') {
     try {
       // 03/12 : entretien de la liste (doublons, petits dossiers, rattachement, sites) : son propre passage de nuit (cron Vercel)

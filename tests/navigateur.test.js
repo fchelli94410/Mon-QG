@@ -1,0 +1,65 @@
+// 04/12 (bonne pratique 4.6) : l'écran « Aujourd'hui » et ses onglets s'ouvrent dans un vrai navigateur (Chromium),
+// avec le vrai code de l'écran (public/) et le vrai cœur (api/_coeur) sur une base en mémoire : aucune erreur JavaScript,
+// les tâches, attentes et la question du jour s'affichent, chaque onglet se dessine. Sans Chromium, le test est sauté.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { baseMemoire } from '../api/_coeur/base.js';
+import { coeur } from '../api/_coeur/index.js';
+import { lireVue, agir } from '../api/_coeur/api.js';
+
+let chromium = null;
+try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { /* pas de navigateur ici */ }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+async function serveur(c) {
+  const s = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x');
+    try {
+      if (u.pathname === '/api/home' && u.searchParams.get('op') === 'coeur') {
+        let corps = '';
+        for await (const b of req) corps += b;
+        const r = req.method === 'POST' ? await agir(JSON.parse(corps || '{}'), c) : await lireVue(u.searchParams.get('vue') || 'jour', Object.fromEntries(u.searchParams), c);
+        res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(r));
+      }
+      if (u.pathname.startsWith('/api/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{}'); }
+      const f = u.pathname === '/' ? '/index.html' : u.pathname;
+      const data = await readFile(new URL('../public' + f, import.meta.url));
+      res.writeHead(200, { 'Content-Type': TYPES[f.slice(f.lastIndexOf('.'))] || 'application/octet-stream' }); res.end(data);
+    } catch (e) { res.writeHead(404); res.end(String(e.message)); }
+  });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  return s;
+}
+
+test('navigateur : Aujourd’hui et tous les onglets s’affichent sans erreur', { skip: !chromium && 'Chromium absent', timeout: 120000 }, async () => {
+  process.env.TEST_SANS_RESEAU = '1';
+  const c = coeur({ base: baseMemoire(), qui: 'test', juge: async () => ({ verdict: 'different' }), choisir: async () => null });
+  const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  await c.creerTache({ titre: 'Appeler le syndic de Montévrain', date: auj, forcer: true });
+  await c.creerTache({ titre: 'Payer la taxe foncière Arles', date: auj, forcer: true });
+  await c.creerRelance({ objet: 'Fideliance : FEC 2025 et accusé de dépôt', contact: 'Vanessa Soubrier (Fideliance)', genre: 'attente', envoye_le: auj, prochaine: auj });
+  const s = await serveur(c);
+  const b = await chromium.launch();
+  const erreurs = [];
+  try {
+    const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|service worker|sw\.js/i.test(m.text())) erreurs.push(m.text()); });
+    await p.goto(`http://127.0.0.1:${s.address().port}/`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('#contenu .bloc, #contenu section, #contenu li', { timeout: 15000 });
+    const texte = await p.innerText('#contenu');
+    assert.match(texte, /Appeler le syndic de Montévrain/);
+    assert.match(texte, /Payer la taxe foncière Arles/);
+    for (const vue of ['programme', 'projets', 'idees']) {
+      await p.click(`#onglets [data-vue="${vue}"]`);
+      await p.waitForFunction(() => document.querySelector('#contenu') && document.querySelector('#contenu').innerText.trim().length > 0, null, { timeout: 15000 });
+      assert.ok((await p.innerText('#titre')).length > 0, `titre de l’onglet ${vue}`);
+    }
+    await p.click('#onglets [data-vue="jour"]');
+    await p.waitForSelector('#contenu .bloc, #contenu section, #contenu li', { timeout: 15000 });
+  } finally { await b.close(); s.close(); }
+  assert.deepEqual(erreurs, [], 'aucune erreur JavaScript dans l’écran');
+});

@@ -1,0 +1,47 @@
+// 04/12 : sauvegarde de la base (sans secrets) et alerte robot (bonnes pratiques 6.5, 6.3, 5.4).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { pageSauvegarde, sansSecrets, texteAlerte, TABLES_SAUVEGARDE, PAGE } from '../api/_garde.js';
+
+test('sauvegarde : jamais de jeton ni de mot de passe dans le fichier', async () => {
+  const lignes = [{ cle: 'graph:jeton', valeur: { refresh_token: 'X' } }, { cle: 'fermeture:vues', valeur: { a: 1, access_token: 'Y' } }];
+  const r = await pageSauvegarde('qg_etat', 0, async () => lignes);
+  assert.equal(r.lignes.length, 1, 'ligne de jeton retirée entière');
+  assert.equal(r.lignes[0].valeur.access_token, '[retiré]');
+  assert.equal(r.lignes[0].valeur.a, 1);
+  assert.equal(r.fin, true);
+  assert.deepEqual(sansSecrets({ x: { password: 'p', ok: 2 } }), { x: { password: '[retiré]', ok: 2 } });
+});
+
+test('sauvegarde : pages de 1 000 lignes jusqu’à la fin ; table inconnue refusée', async () => {
+  const vus = [];
+  const r = await pageSauvegarde('qg_taches', 2, async (t, debut, n) => { vus.push([t, debut, n]); return Array.from({ length: n }, (_, i) => ({ id: i })); });
+  assert.deepEqual(vus[0], ['qg_taches', 2 * PAGE, PAGE]);
+  assert.equal(r.fin, false);
+  await assert.rejects(pageSauvegarde('qg_memoire', 0, async () => []), /table inconnue/);
+  for (const t of ['qg_taches', 'qg_relances', 'qg_questions', 'qg_historique']) assert.ok(TABLES_SAUVEGARDE.includes(t));
+});
+
+test('alerte robot : une tâche claire, une seule par robot et par jour', () => {
+  const a = texteAlerte({ robot: 'Tri des mails', lien: 'https://github.com/x/actions/runs/1', quand: '2026-12-04' });
+  assert.match(a.titre, /Tri des mails.*réparer par Claude/);
+  assert.equal(a.source_id, 'alerte:Tri des mails:2026-12-04');
+  assert.ok(a.detail.length <= 200);
+});
+
+test('robots de garde présents : sauvegarde chaque nuit, surveillance des robots et de la mise en ligne', () => {
+  const s = readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
+  assert.match(s, /cron:/); assert.match(s, /retention-days: 90/);
+  const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
+  assert.match(v, /conclusion == 'failure'/); assert.match(v, /deployment_status/);
+  // chaque robot planifié est surveillé
+  const noms = [...v.match(/workflows: \[(.*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.yml'))) {
+    const y = readFileSync(new URL(f, dir), 'utf8');
+    if (!/^\s*schedule:/m.test(y)) continue;
+    const nom = y.match(/^name: (.*)$/m)[1].trim();
+    assert.ok(noms.includes(nom), `robot planifié « ${nom} » (${f}) non surveillé`);
+  }
+});

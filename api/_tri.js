@@ -1174,19 +1174,19 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   abo = (await etape('abonnement', 7000, () => garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message))) || '';
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
+  // 04/12 (coupure à 60 s de 10 h 16) : documents rangés -> fiches, avec budget ; reporté = gardé pour le passage suivant (jamais perdu)
+  const fiches = [...(L.etat.fichesAttente || []), ...(lmnp.chemins || [])]; if (fiches.length) { const ok = await etape('fiches documents', 16000, () => suivreDocumentsDossiers(fiches).then(() => true).catch((e) => { console.warn('fiches documents', e.message); return true; })); if (ok) delete L.etat.fichesAttente; else L.etat.fichesAttente = fiches.slice(-50); }
   L.etat.reportees = reportees.filter((n) => ETAPES_DE_FIN.has(n));
   if (!L.etat.reportees.length) delete L.etat.reportees;
   if (JSON.stringify(L.etat) !== etatEcrit) await ecrireEtat(L, L.etat); // 03/12 soir : pas de seconde écriture Notion si rien n'a changé
   // 14/11 : chaque pièce jointe enregistrée est notée au Journal avec son dossier exact (Claude retrouve un fichier sans chercher)
-  if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
+  if ((lmnp.chemins || []).length && Date.now() - debut < 50000) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: `Pièces jointes enregistrées : ${lmnp.chemins.length} fichier${lmnp.chemins.length > 1 ? 's' : ''}` } }] },
     Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
     'Résumé': { rich_text: [{ text: { content: lmnp.chemins.map((c) => '• OneDrive/' + c).join('\n').slice(0, 1990) } }] },
     // 16/11 23 h : quel mail -> quel fichier (lu par le journal des mails de l'appli : « Pièce jointe rangée : … »)
     Question: { rich_text: [{ text: { content: liensVersTexte(lmnp.liens) } }] }
   } })).catch((e) => console.warn('journal pièces jointes', e.message));
-  // 23/11 : un document rangé que une fiche attendait -> noté sur la fiche, le Coach en reparle aujourd'hui
-  if ((lmnp.chemins || []).length) await suivreDocumentsDossiers(lmnp.chemins).catch((e) => console.warn('fiches documents', e.message));
   console.log('tri chrono :', JSON.stringify({ total: Date.now() - debut, ...chrono, reportees }));
   const ranges = Object.entries(parDossier).map(([k, v]) => `${v} → ${k}`).join(', ');
   const resume = [`${inbox.length} mails vus`, ranges ? `rangés : ${ranges}` : 'rien à ranger', gardes ? `${gardes} gardés pour l'instant (moins de 30 min ou pas encore lus par le tri)${vieux ? ` dont ${vieux} de plus de 3 jours` : ''}` : '',

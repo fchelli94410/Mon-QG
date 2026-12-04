@@ -2,6 +2,7 @@
 // POST   /api/login -> vérifie le mot de passe et ouvre la session (cookie sécurisé, 1 an)
 // DELETE /api/login -> se déconnecter
 import { config, isLoggedIn, checkPassword, setSessionCookie, clearSessionCookie, send, readBody } from './_lib.js';
+import { cleEssais, lireEssais, noterEchec, effacerEssais, bloque } from './_essais.js';
 
 export default async function handler(req, res) {
   const { password, token } = config();
@@ -11,10 +12,16 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     if (!password) return send(res, 500, { error: 'config', message: 'APP_PASSWORD manquant sur Vercel.' });
     const body = await readBody(req);
+    // 04/12 : 10 essais faux en 15 min depuis la même adresse → bloqué 15 min (api/_essais.js)
+    const cle = cleEssais(req);
+    const e = await lireEssais(cle);
+    if (bloque(e)) return send(res, 429, { error: 'trop', message: 'Trop d’essais : réessaie dans 15 minutes.' });
     if (!checkPassword(body.password)) {
       await new Promise((r) => setTimeout(r, 800)); // freine les essais au hasard
+      await noterEchec(cle, e);
       return send(res, 401, { error: 'password', message: 'Mot de passe incorrect.' });
     }
+    if (e) await effacerEssais(cle);
     setSessionCookie(res);
     return send(res, 200, { loggedIn: true });
   }
