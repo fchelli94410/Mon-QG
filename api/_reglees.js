@@ -26,12 +26,28 @@ export function normaliserEntree(e = {}) {
   return { entree: { id: e.id || `pr-${norm(e.sujet).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${e.date}`, empreinte: e.empreinte || null, mots: (e.mots || []).map(norm), sujet: e.sujet, decision: e.decision || '', par: e.par || 'Franck', date: e.date, preuve: e.preuve, statut: e.statut || 'regle' } };
 }
 
+// 04/12 (audit LMNP-M3) : un mot-clé chiffré (« 120 », « 23 361 ») ne compte que comme nombre entier : « 120 » ne reconnaît
+// ni « 120,50 » ni « 1 120 » ; un mot-clé en lettres garde la recherche simple
+const echappe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function motPresent(texte, m) {
+  if (!/^\d[\d ,.]*$/.test(m)) return texte.includes(m);
+  return new RegExp(`(?<![\\d,.]|\\d )${echappe(m)}(?!\\d|[,.]\\d| \\d{3}(?!\\d))`).test(texte);
+}
 export function correspond(constat, entree) {
   if (!entree || !['regle', 'clos'].includes(entree.statut || 'regle')) return false;
   if (entree.empreinte && entree.empreinte === empreinte(constat)) return true;
   if (Array.isArray(entree.mots) && entree.mots.length) {
     const texte = norm([constat.bien, constat.document, constat.periode, constat.libelle, constat.detail, constat.sujet, constat.question].filter(Boolean).join(' '));
-    return entree.mots.every((m) => texte.includes(m));
+    if (!entree.mots.every((m) => motPresent(texte, m))) return false;
+    // 04/12 (audit LMNP-M2, règle R3) : un document manquant n'est jamais masqué par des mots seuls quand l'entrée porte une année
+    // (« cleerz, courbevoie, 2025 » = l'écart de recettes 2025, pas la facture Cleerz de mars 2025) : il faut la même période
+    // (case annuelle de cette année, ou période exacte AAAA-MM / AAAA-Tn écrite dans les mots)
+    if (constat.manque) {
+      const ans = entree.mots.filter((m) => /^20\d\d$/.test(m));
+      const p = norm(constat.periode);
+      if (ans.length && !(ans.includes(p) || entree.mots.includes(p))) return false;
+    }
+    return true;
   }
   return false;
 }
@@ -88,7 +104,7 @@ export function entreesDepuisFiches(fiches = [], { annee = new Date().getFullYea
     const lignes = [fiche.ou, ...(Array.isArray(fiche.histo) ? fiche.histo : [])].filter(Boolean).flatMap((x) => String(x).split(/\n/));
     for (const l of lignes) {
       if (!/R[ÉE]GL[ÉE]/i.test(l)) continue;
-      const montants = [...new Set((l.match(/\d{1,3}(?:[   ]\d{3})+(?:,\d{1,2})?|\d{3,}(?:,\d{1,2})?/g) || []).map((m) => norm(m).replace(/\s+/g, ' ')))].filter((m) => !/^20\d\d$/.test(m));
+      const montants = [...new Set((l.match(/\d{1,3}(?:[   ]\d{3})+(?:,\d{1,2})?|\d{3,}(?:,\d{1,2})?/g) || []).map((m) => norm(m).replace(/\s+/g, ' ')))].filter((m) => !/^20\d\d$/.test(m) && (/,\d{1,2}$/.test(m) || m.replace(/\D/g, '').length >= 4)); // 04/12 (audit LMNP-M3) : vrais montants seulement (centimes, ou 1 000 et plus)
       if (!montants.length) continue;
       const j = /(\d{2})\/(\d{2})/.exec(l);
       const date = j ? `${annee}-${j[2]}-${j[1]}` : null;

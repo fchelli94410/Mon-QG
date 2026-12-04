@@ -75,10 +75,25 @@ export function destination(m, texte = '', nomsPJ = '') {
   return { regle: r, bien, dossier: `${dossierAn(an)}/${BIEN_DOSSIER[bien]}` };
 }
 
+// 04/12 (audit LMNP-H2) : le type de la règle (« Relevé de gérance Poulet ») n'est mis dans le nom que si le nom de la pièce jointe
+// est bien ce document (mêmes mots qu'un document attendu du bien que ce type reconnaîtrait) ; sinon (« Devis plomberie » envoyé par
+// l'agence) le fichier est nommé « Pièce jointe à classer » : il ne valide aucun document et Franck dit ce que c'est.
+const DOCS_DU_BIEN = Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.docs || []]));
+export function typeConfirme(type, bien, nomPj) {
+  const docs = (DOCS_DU_BIEN[bien] || []).filter((d) => d.mots && d.freq !== 'unique' && d.mots.test(String(type || '')));
+  if (!docs.length) return true; // le type ne valide aucun document attendu : sans risque
+  const n = String(nomPj || '').normalize('NFC');
+  if (docs.some((d) => d.mots.test(n))) return true;
+  // ou un mot du type lui-même dans le nom de la pièce jointe (« releve 10-2026 » envoyé par l'agence = « Relevé de gérance »)
+  const mots = (t) => new Set(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4));
+  const deType = mots(type);
+  return [...mots(n)].some((w) => deType.has(w));
+}
 export function nomFichier(m, dest, pj) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
   const base = String(pj.nom || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|#%]/g, '-').slice(0, 60);
-  return `${jourParis(m.receivedDateTime)} - ${dest.regle.type} (${base}) - ${dest.bien || 'à classer'}${ext}`;
+  const type = !dest.bien || typeConfirme(dest.regle.type, dest.bien, base) ? dest.regle.type : 'Pièce jointe à classer';
+  return `${jourParis(m.receivedDateTime)} - ${type} (${base}) - ${dest.bien || 'à classer'}${ext}`;
 }
 
 // mails : messages Outlook (id, subject, from, receivedDateTime, hasAttachments, internetMessageId, bodyPreview)
@@ -87,7 +102,10 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
   const faits = new Set(etat.lmnpFaits || []);
   const ranges = [], aClasser = [], autres = [], echecs = [], chemins = []; // chemins : « dossier/nom » de chaque fichier déposé (écrit au journal)
   const liens = []; // 16/11 23 h : { mid, chemin } -> le journal des mails de l'appli dit où la pièce jointe de CE mail a été rangée
-  const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
+  // 04/12 (audit LMNP-B6) : la fenêtre remonte jusqu'au dernier passage réussi (tri en panne plusieurs jours : rien n'est sauté) ;
+  // sans passage réussi connu, 14 jours, et ce qui reste à traiter est compté (restants)
+  const dernierOk = Date.parse(etat.lmnpDernierOk || '');
+  const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Math.min(Date.now() - 14 * 86400000, isFinite(dernierOk) ? dernierOk - 86400000 : Infinity));
   const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
   const vus = new Set();
   // 18/11 : lecture des PDF des comptables seulement en début de passage (la fonction a 60 s en tout)
@@ -212,10 +230,12 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
       echecs.push(`${String(m.subject || '').slice(0, 40)} : ${e.message}`);
     }
   }
+  const restants = Math.max(0, cands.length - 20);
+  if (!echecs.length && !restants && !reportes) etat.lmnpDernierOk = new Date(debutTri).toISOString();
   etat.lmnpFaits = [...faits].slice(-400);
   etat.comptaFaits = [...comptaFaits].slice(-200);
   etat.comptaEssais = Object.fromEntries(Object.entries(comptaEssais).slice(-50));
-  return { ranges, aClasser, autres, echecs, chemins, liens, reportes };
+  return { ranges, aClasser, autres, echecs, chemins, liens, reportes, restants, depuis: new Date(depuis).toISOString() };
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).

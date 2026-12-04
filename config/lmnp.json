@@ -1236,7 +1236,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "liasse|plaquette|\\b203[13]\\b|bilan"
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(liasse|plaquette|\\b203[13]\\b|bilan)"
      },
      "collecte": "mail",
      "ou": "Fideliance (dernière fois en 2026)"
@@ -1247,7 +1247,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "amortissements?|d[ée]ficits?|plaquette|liasse"
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(amortissements?|d[ée]ficits?|plaquette|liasse)"
      },
      "collecte": "mail",
      "ou": "Fideliance, puis calculé par l’outil"

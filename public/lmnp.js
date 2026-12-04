@@ -75,7 +75,8 @@
     if (t) t.onchange = () => { tmi = +t.value; chargerImpot(); };
     const rc = document.getElementById('recalc');
     if (rc) rc.onclick = () => {
-      app.querySelectorAll('input[data-bien]').forEach((i) => { (saisies[i.dataset.bien] = saisies[i.dataset.bien] || {})[i.dataset.k] = i.value.replace(/\s/g, '').replace(',', '.'); });
+      // 04/12 (audit LMNP-B5) : seuls les champs changés par Franck partent (pas les montants arrondis pré-remplis) ; le serveur lit « 1.234,56 »
+      app.querySelectorAll('input[data-bien]').forEach((i) => { if (i.value === i.defaultValue) return; (saisies[i.dataset.bien] = saisies[i.dataset.bien] || {})[i.dataset.k] = i.value.trim(); });
       chargerImpot();
     };
     app.querySelectorAll('[data-enregistrer]').forEach((b) => { b.onclick = () => enregistrerCoffre(b.dataset.enregistrer); });
@@ -343,7 +344,8 @@
     const lignes = c.biens.map((b) => `<tr><td class="doc">${esc(b.nom)}</td><td>${eur(b.recettes)}</td><td>${eur(b.charges)}</td>
       <td class="${b.avantAmort < 0 ? 'neg' : ''}">${eur(b.avantAmort)}</td><td>${eur(b.amort)}</td><td class="${b.apresAmort < 0 ? 'neg' : ''}">${eur(b.apresAmort)}</td></tr>`).join('');
     const etapes = f.etapes.map((e) => `<tr><td>${esc(e.libelle)}</td><td>${eur(e.montant)}</td></tr>`).join('');
-    const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`))];
+    // 04/12 (audit LMNP-B3) : les doublons possibles (registre) sont montrés, pas seulement calculés
+    const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`)), ...((c.controles && c.controles.doublons_possibles) || []).map((x) => `Doublon possible — ${x.bien || ''} ${x.document || ''} : ${x.detail || ''}`)];
     return `<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
@@ -388,7 +390,8 @@
       <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="recettes" value="${val(b.recettes)}"> €</td>
       <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="charges" value="${val(b.charges)}"> €</td></tr>`).join('');
     const recettesLMP = fin.recettes;
-    return `<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
+    const illisibles = (c.saisiesIllisibles || []).length ? `<p class="erreur">Montant(s) non lu(s), non pris en compte : ${esc(c.saisiesIllisibles.join(' ; '))}</p>` : '';
+    return `${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
       ${tuile(f.imposable, 'Résultat LMNP imposable prévu', f.imposable ? '--manque' : '--ok')}
       ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', c.impot.total ? '--manque' : '--ok')}
       ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
