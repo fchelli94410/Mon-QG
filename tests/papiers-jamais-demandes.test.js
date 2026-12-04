@@ -16,11 +16,12 @@ test('chaque société qui clôt ses comptes a toute la liste de clôture (rien 
   for (const g of soc('participations').groupes) for (const d of ['bilan', 'appro', 'cc']) assert.ok(g.docs.some((x) => x.id === d), `${g.id} : « ${d} » manque`);
 });
 
+// 04/12 (audit H4) : états réalistes (champ « societe », comme etatGestion), plus « id »
 test('un papier attendu jamais demandé devient une ligne de la tâche du jour, un papier déjà demandé non', async () => {
   const { papiersJamaisDemandes, textePapiers } = await import('../api/_garde.js');
   const etats = [
-    { id: 'fci', nom: 'FCI', groupes: [{ nom: 'Comptes', docs: [{ nom: 'Dépôt des comptes au greffe', cases: [{ periode: '2025', aDemander: true }] }, { nom: 'Avis de CFE', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-11-20' } }] }, { nom: 'Solde CC', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-10-27' } }] }] }] },
-    { id: 'participations', nom: 'Sociétés', groupes: [{ nom: 'Le Trident', docs: [{ nom: 'PV d’AG', cases: [{ periode: '2025', aDemander: true }] }] }, { nom: 'Les 3M', docs: [{ nom: 'Bilan', cases: [{ periode: '2025', etat: 'ok' }] }] }] }
+    { societe: 'fci', nom: 'FCI', groupes: [{ nom: 'Comptes', docs: [{ nom: 'Dépôt des comptes au greffe', cases: [{ periode: '2025', aDemander: true }] }, { nom: 'Avis de CFE', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-11-20' } }] }, { nom: 'Solde CC', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-10-27' } }] }] }] },
+    { societe: 'participations', nom: 'Sociétés', groupes: [{ nom: 'Le Trident', docs: [{ nom: 'PV d’AG', cases: [{ periode: '2025', aDemander: true }] }] }, { nom: 'Les 3M', docs: [{ nom: 'Bilan', cases: [{ periode: '2025', etat: 'ok' }] }] }] }
   ];
   const l = papiersJamaisDemandes(etats, '2026-12-05');
   assert.deepEqual(l, ['FCI · Dépôt des comptes au greffe', 'FCI · Solde CC : demandé le 27/10/2026, pas reçu → relancer', 'Sociétés · Le Trident · PV d’AG']);
@@ -32,7 +33,7 @@ test('un papier attendu jamais demandé devient une ligne de la tâche du jour, 
 
 test('papiers à récupérer soi-même et demandes au mauvais endroit apparaissent dans la tâche', async () => {
   const { papiersJamaisDemandes, textePapiers } = await import('../api/_garde.js');
-  const etats = [{ id: 'fci', nom: 'FCI', groupes: [{ nom: 'Social', docs: [
+  const etats = [{ societe: 'fci', nom: 'FCI', groupes: [{ nom: 'Social', docs: [
     { nom: 'Attestation Urssaf', collecte: 'toi', ou: 'urssaf.fr', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-12-03', a: 'Vanessa' }, malAdresse: 'ce papier se récupère toi-même : urssaf.fr' }] },
     { nom: 'Échéancier Urssaf', collecte: 'toi', ou: 'urssaf.fr', cases: [{ periode: '2025', etat: 'manque', aDemander: true }] }] }] }];
   assert.deepEqual(papiersJamaisDemandes(etats, '2026-12-05'), [

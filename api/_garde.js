@@ -109,24 +109,58 @@ export async function alerte({ robot, lien }) {
 // demandés (aucun mail envoyé qui en parle) deviennent UNE tâche du jour pour Franck, avec la liste.
 /** @param {any[]} etats états etatGestion @returns {string[]} */
 // 04/12 : aussi les papiers demandés il y a plus de 30 jours et toujours pas reçus (compte courant Freeriders demandé le 27/10)
+// 04/12 (audit) : les états ont « societe » (pas « id ») ; une ligne par document (les mois regroupés) ;
+// un papier des SCI de Chelsy aussi suivi dans « Sociétés (contrôle) » (doc.memeQue) n'est listé qu'une fois
 export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slice(0, 10)) {
-  const l = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
-  for (const d of etats || []) for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) for (const c of doc.cases || []) {
-    const nom = `${d.nom} · ${d.id === 'participations' ? g.nom + ' · ' : ''}${doc.nom}${c.periode && !/^\d{4}$/.test(c.periode) ? ' (' + c.periode + ')' : ''}`;
-    const jj = (x) => String(x).split('-').reverse().join('/');
-    if (c.aDemander) l.push(doc.collecte === 'toi' ? `${nom} : à récupérer toi-même (${doc.ou || '?'})` : nom);
-    else if (c.malAdresse) l.push(`${nom} : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`);
-    else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) l.push(`${nom} : demandé le ${jj(c.demande.date)}, pas reçu → relancer`);
+  const entrees = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
+  const jj = (x) => String(x).split('-').reverse().join('/');
+  for (const d of etats || []) {
+    const sid = d && (d.societe || d.id);
+    for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) {
+      const base = `${d.nom} · ${sid === 'participations' ? g.nom + ' · ' : ''}${doc.nom}`;
+      const parSuite = new Map(); // même suite (« à récupérer toi-même… ») → périodes regroupées
+      for (const c of doc.cases || []) {
+        let suite = null;
+        if (c.aDemander) suite = doc.collecte === 'toi' ? ` : à récupérer toi-même (${doc.ou || '?'})` : '';
+        else if (c.malAdresse) suite = ` : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`;
+        else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) suite = ` : demandé le ${jj(c.demande.date)}, pas reçu → relancer`;
+        if (suite === null) continue;
+        if (!parSuite.has(suite)) parSuite.set(suite, []);
+        if (c.periode && !/^\d{4}$/.test(c.periode)) parSuite.get(suite).push(c.periode);
+      }
+      for (const [suite, periodes] of parSuite) entrees.push({ texte: `${base}${periodes.length ? ' (' + periodes.join(', ') + ')' : ''}${suite}`, sid, cle: `${g.id}|${doc.id}`, memeQue: doc.memeQue });
+    }
   }
-  return l;
+  const dansControle = new Set(entrees.filter((e) => e.sid === 'participations').map((e) => e.cle));
+  return entrees.filter((e) => !(e.sid !== 'participations' && e.memeQue && dansControle.has(e.memeQue))).map((e) => e.texte);
 }
 /** @param {string[]} liste @param {string} quand @param {string | number} [an] */
 export function textePapiers(liste, quand, an = '') {
+  // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
+  const fin = '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  for (let i = 0; i < liste.length; i++) {
+    const reste = liste.length - i - 1;
+    if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;
+    pris.push(liste[i]);
+  }
+  const n = liste.length - pris.length;
   return {
     titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
-    detail: (liste.join(' ; ') + '. Dire à Claude : « prépare les demandes des papiers manquants ».').slice(0, 1000),
+    detail: pris.join(' ; ') + (n ? `${pris.length ? ' ; ' : ''}… et ${n} autre${n > 1 ? 's' : ''}` : '') + fin,
     source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };
+}
+// 04/12 (audit) : lecture incomplète (OneDrive, décisions, mails envoyés, recherche partout) → pas de tâche (sinon tout « à demander » à tort)
+export function lecturesIncompletes(etats) {
+  const l = [];
+  for (const d of etats || []) {
+    const nom = (d && (d.nom || d.societe)) || '?';
+    if (!d || d.erreur) { l.push(`${nom} : ${(d && d.erreur) || 'illisible'}`); continue; }
+    for (const e of d.erreursLecture || []) l.push(`${nom} : ${e}`);
+    if (d.verifDemandes && d.verifDemandes.erreur) l.push(`${nom} : mails envoyés illisibles (${d.verifDemandes.erreur})`);
+    if (d.verifPartout && d.verifPartout.erreur) l.push(`${nom} : recherche dans tout OneDrive en échec (${d.verifPartout.erreur})`);
+  }
+  return l;
 }
 /** @param {{ annee?: string | number | null }} [o] */
 export async function papiers({ annee } = {}) {
@@ -138,6 +172,8 @@ export async function papiers({ annee } = {}) {
   // 04/12 : le robot appelle l'année passée puis l'année en cours (les papiers pas encore dus restent « à venir », hors liste)
   const y = Number(quand.slice(0, 4)), an = Number(annee) === y ? y : y - 1, etats = [];
   for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
+  const incomplet = lecturesIncompletes(etats);
+  if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   if (!liste.length) return { ok: true, papiers: 0 };
   const t = textePapiers(liste, quand, an);
