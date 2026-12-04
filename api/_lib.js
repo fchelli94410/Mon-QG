@@ -68,6 +68,26 @@ export function isLoggedIn(req) {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
+// 04/12 (accord de Franck) : session « lecture seule » du robot de test d'écran. Secret ROBOT_LECTURE sur Vercel (jamais affiché) ;
+// elle ne donne que les lectures (GET) : toute écriture est refusée (403), même avec un cookie valide.
+const COOKIE_LECTURE = 'qg_lecture';
+// clés, coffre des accès, robots et tâches qui écrivent même en GET : jamais pour la session lecture seule
+const OPS_INTERDITES_LECTURE = new Set(['siri-cle', 'lmnp-coffre', 'lmnp-identifiants', 'lmnp-collecte', 'lmnp-robot-bilan', 'garde', 'maint', 'tri', 'entretien', 'regrouper', 'drapeaux', 'secours-mails', 'secours-brief', 'coeur-transfert', 'memoire', 'amails', 'reponses']);
+const valeurLecture = (secret) => crypto.createHmac('sha256', secret).update('mon-qg-lecture-v1').digest('hex');
+const egal = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+export function lectureSeule(req) {
+  const secret = process.env.ROBOT_LECTURE || '';
+  return secret.length >= 32 && egal(readCookie(req, COOKIE_LECTURE), valeurLecture(secret));
+}
+export function checkRobot(candidate) {
+  const secret = process.env.ROBOT_LECTURE || '';
+  if (secret.length < 32 || typeof candidate !== 'string') return false;
+  return egal(crypto.createHash('sha256').update(candidate).digest('hex'), crypto.createHash('sha256').update(secret).digest('hex'));
+}
+export function setLectureCookie(res) {
+  res.setHeader('Set-Cookie', `${COOKIE_LECTURE}=${valeurLecture(process.env.ROBOT_LECTURE)}; Path=/; Max-Age=${60 * 60 * 24 * 7}; HttpOnly; Secure; SameSite=Lax`);
+}
+
 export function checkPassword(candidate) {
   const { password } = config();
   if (!password || typeof candidate !== 'string') return false;
@@ -101,6 +121,12 @@ export function guard(req, res) {
     return false;
   }
   if (!isLoggedIn(req)) {
+    if (lectureSeule(req)) {
+      const op = new URL(req.url || '/', 'http://x').searchParams.get('op') || '';
+      if (req.method === 'GET' && !OPS_INTERDITES_LECTURE.has(op)) return true;
+      send(res, 403, { error: 'lecture_seule', message: 'Session robot en lecture seule : aucune modification.' });
+      return false;
+    }
     send(res, 401, { error: 'login' });
     return false;
   }

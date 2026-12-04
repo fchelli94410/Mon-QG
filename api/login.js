@@ -1,13 +1,14 @@
 // GET    /api/login -> suis-je connecté ?
 // POST   /api/login -> vérifie le mot de passe et ouvre la session (cookie sécurisé, 1 an)
 // DELETE /api/login -> se déconnecter
-import { config, isLoggedIn, checkPassword, setSessionCookie, clearSessionCookie, send, readBody } from './_lib.js';
+import { config, isLoggedIn, checkPassword, setSessionCookie, clearSessionCookie, send, readBody, lectureSeule, checkRobot, setLectureCookie } from './_lib.js';
 import { cleEssais, lireEssais, noterEchec, effacerEssais, bloque } from './_essais.js';
 
 export default async function handler(req, res) {
   const { password, token } = config();
   if (req.method === 'GET') {
-    return send(res, 200, { loggedIn: isLoggedIn(req), configured: !!(password && token) });
+    const lecture = !isLoggedIn(req) && lectureSeule(req);
+    return send(res, 200, { loggedIn: isLoggedIn(req) || lecture, lectureSeule: lecture, configured: !!(password && token) });
   }
   if (req.method === 'POST') {
     if (!password) return send(res, 500, { error: 'config', message: 'APP_PASSWORD manquant sur Vercel.' });
@@ -16,6 +17,12 @@ export default async function handler(req, res) {
     const cle = cleEssais(req);
     const e = await lireEssais(cle);
     if (bloque(e)) return send(res, 429, { error: 'trop', message: 'Trop d’essais : réessaie dans 15 minutes.' });
+    // 04/12 : robot de test d'écran (lecture seule, accord de Franck) ; un faux secret compte comme un essai raté
+    if (body.robot !== undefined) {
+      if (!checkRobot(body.robot)) { await noterEchec(cle, e); return send(res, 401, { error: 'password', message: 'Refusé.' }); }
+      setLectureCookie(res);
+      return send(res, 200, { loggedIn: true, lectureSeule: true });
+    }
     if (!checkPassword(body.password)) {
       await new Promise((r) => setTimeout(r, 800)); // freine les essais au hasard
       await noterEchec(cle, e);
