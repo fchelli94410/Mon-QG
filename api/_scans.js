@@ -127,9 +127,11 @@ async function garderReste(h, f, lot, restes, st, jour) {
 /**
  * Lit les lots déposés, recopie chaque texte dans la ligne du fichier, renomme le lot « fait - … ».
  * Audit 2 : un lot n'est marqué « fait » qu'après lecture complète (JSON valide, base lisible, chaque texte écrit ou mis de côté).
- * @param {{ at: string, fin: number, lire: (path: string, opts?: any) => Promise<any>, ecrire: (l: any[]) => Promise<number>, jour?: string }} o
+ * Audit 3 (G-1) : refus = lignes refusées mises de côté par ecrire (REFUS.lignes de _souvenirs.js, réécrites par la file
+ * « a_reecrire », abandon compté après 20 essais). Une ligne refusée ET mise de côté ne bloque plus le lot (avant : relu sans fin).
+ * @param {{ at: string, fin: number, lire: (path: string, opts?: any) => Promise<any>, ecrire: (l: any[]) => Promise<number>, jour?: string, refus?: Map<string, any> }} o
  */
-export async function importerScans({ at, fin, lire, ecrire, jour = new Date().toISOString().slice(0, 10) }) {
+export async function importerScans({ at, fin, lire, ecrire, jour = new Date().toISOString().slice(0, 10), refus }) {
   const h = { Authorization: 'Bearer ' + at };
   const tous = await listerLots(h);
   if (!tous) return { lots: 0 };
@@ -157,7 +159,9 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       let ecrites = 0;
       try { ecrites = await ecrire(lignes); } catch (e) { st.erreur = f.name + ' : écriture refusée (' + String((e && e.message) || e).slice(0, 120) + ')'; continue; }
       st.textes += ecrites;
-      if (ecrites < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
+      const deCote = refus ? [...new Set(lignes.map((x) => x.id))].filter((id) => refus.has(id)).length : 0;
+      if (ecrites + deCote < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
+      if (deCote) st.mis_de_cote = (st.mis_de_cote || 0) + deCote;
     }
     st.sans_fichier += restes.length;
     if (restes.length && !(await garderReste(h, f, lot, restes, st, jour))) continue;

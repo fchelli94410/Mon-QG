@@ -41,7 +41,7 @@ export async function syncOneDrive(fin, stats, { jeton = jetonServeur } = {}) {
     if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
     else { await etatEcrire('onedrive', { suite: null, delta: d['@odata.deltaLink'] || null }); url = null; }
   }
-  stats.documents = n; if (!suite && Date.now() < fin - 5000) suite = await (await import('./_scans.js')).etapeScans({ at, fin, lire: sb, ecrire, stats }); // 04/12 : texte des scans du portable
+  stats.documents = n; if (!suite && Date.now() < fin - 5000) suite = await (await import('./_scans.js')).etapeScans({ at, fin, lire: sb, ecrire, refus: REFUS.lignes, stats }); // 04/12 : texte des scans du portable
   return suite;
 }
 

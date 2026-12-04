@@ -540,9 +540,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const docsDus = !L.etat.docsLe || debut - L.etat.docsLe > 2 * 3600 * 1000;
   if (finEnRetard || !docsDus) { if (docsDus) reportees.push('documents attendus'); } else await etape('documents attendus', 24000, async () => {
     const { chercher } = await import('./_souvenirs.js');
-    let reste = 20;
-    const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, dossier: (x.infos || {}).dossier || '', quand: x.quand })); };
-    await verifierDocumentsDossiers(chercherFichiers); L.etat.docsLe = debut; // audit 2 : noté fait seulement après la vérification
+    const chercherFichiers = async (q) => (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, dossier: (x.infos || {}).dossier || '', quand: x.quand }));
+    // audit 3 (M-2b) : 20 recherches par passage, fiches à tour de rôle ; noté fait seulement quand le tour complet est fini
+    if ((await verifierDocumentsDossiers(chercherFichiers, L.etat, { budget: 20 })).tourFini) L.etat.docsLe = debut;
   }).catch((e) => console.warn('documents attendus', e.message));
   // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
   // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
@@ -685,7 +685,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
     lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', (lmnp.autres || []).length ? `Pièces jointes rangées : ${lmnp.autres.length}` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
-    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
+    `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', att.mis_de_cote ? `${att.mis_de_cote} envoi(s) mis de côté (attente impossible à créer)` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });
 }
 

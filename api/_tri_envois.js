@@ -273,24 +273,24 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // pas de doublon : une attente déjà ouverte pour la même personne ou le même organisme suffit
   const mots = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['mail', 'customer', 'contact', 'service', 'assistance'].includes(w));
   const memePersonne = (a, b) => { const x = new Set(mots(a)); return mots(b).some((w) => x.has(w)); };
-  let rate = false;
+  const rates = [], ecartes = new Set((etat.envoisMisDeCote || []).map((e) => e.id));
   for (const x of out) {
     const m = neufs.find((n) => n.k === String(x && x.id));
-    if (!m || !x.attente || deja.has(m.conversationId)) continue;
+    if (!m || ecartes.has(m.id) || !x.attente || deja.has(m.conversationId)) continue;
     const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
     const qui = [x.contact, dest.name, (dest.address || '').split('@')[1]].filter(Boolean).join(' ');
     // 27/11 refonte (M2) : l'attente passe par le cœur. Même attente = rien ; même personne déjà attendue = une question
     // Oui/Non ; nouvelle = créée dans le cœur, puis recopiée dans Notion (ancienne appli). Cœur muet = rien (réessai).
     if (coeurActif()) {
       deja.add(m.conversationId);
-      const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); return null; });
+      const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); rates.push(m); return null; }); // audit 3 : cœur en panne ≠ rien à faire
       if (!res || res.action !== 'cree') continue;
       await creerRelance({
         dossier: res.relance.objet, contact: res.relance.contact, canal: 'Mail',
         projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
         envoye_le: res.relance.envoye_le, prochaine_relance: res.relance.prochaine,
         notes: 'Ajouté par Mon QG (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => { rate = true; console.warn('attente auto', e.message); });
+      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => { rates.push(m); console.warn('attente auto', e.message); });
       continue;
     }
     if (ouvertes.some((r) => memePersonne(r.contact, qui))) { deja.add(m.conversationId); continue; }
@@ -299,12 +299,17 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
       envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime)),
       notes: 'Ajouté par Claude (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => { rate = true; console.warn('attente auto', e.message); });
+    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => { rates.push(m); console.warn('attente auto', e.message); });
   }
-  // audit 2 : une attente pas créée → curseur inchangé, les envois sont relus au prochain passage (pas de doublon : « deja »)
-  if (rate) return { ajoutees, recues, relancees, erreur: 'attente pas créée, envois relus au prochain passage' };
-  avancer();
-  return { ajoutees, recues, relancees };
+  // audit 2 : une attente pas créée → curseur inchangé, les envois sont relus au prochain passage (pas de doublon : « deja »).
+  // Audit 3 (M-3) : essais comptés par envoi ; après ENVOI_ESSAIS_MAX, l'envoi est mis de côté (gardé dans etat.envoisMisDeCote, dit
+  // dans le résultat) et ne bloque plus le curseur : avant, un refus Notion permanent empêchait de classer tous les envois suivants.
+  const { bloquants, deCote } = compterEssais(etat, 'envoisEssais', rates.map((m) => m.id));
+  if (deCote.length) etat.envoisMisDeCote = [...(etat.envoisMisDeCote || []), ...rates.filter((m) => deCote.includes(m.id)).map((m) => ({ id: m.id, objet: String(m.subject || '').slice(0, 80), le: m.sentDateTime }))].slice(-20);
+  const misDeCote = deCote.length ? { mis_de_cote: deCote.length } : {};
+  if (bloquants.length) return { ajoutees, recues, relancees, ...misDeCote, erreur: 'attente pas créée, envois relus au prochain passage' };
+  avancer(); delete etat.envoisEssais;
+  return { ajoutees, recues, relancees, ...misDeCote };
 }
 
 // Pure (audit 04/12, H7) : envoyés à classer ce passage = les plus ANCIENS après le curseur (20 au plus), dans l'ordre.
@@ -319,6 +324,16 @@ export function envoisATraiter(env, depuis, max = ENVOIS_MAX, dejaVus = []) {
   const aLaSeconde = vus.filter((m) => +new Date(m.sentDateTime) === +new Date(jusqua)).map((m) => m.id);
   const ids = jusqua && +new Date(jusqua) === d ? [...new Set([...dejaVus, ...aLaSeconde])] : aLaSeconde;
   return { neufs: vus.filter((m) => (m.toRecipients || []).length), jusqua, ids };
+}
+
+// Pure (audit 3, M-3) : compte un essai raté de plus pour chaque id (etat[cle] = { id: n }) ; au-delà de max, l'id est mis de côté.
+export const ENVOI_ESSAIS_MAX = 5;
+export function compterEssais(etat, cle, ids, max = ENVOI_ESSAIS_MAX) {
+  const essais = { ...(etat[cle] || {}) }; const bloquants = [], deCote = [];
+  for (const id of new Set(ids)) { essais[id] = (essais[id] || 0) + 1; (essais[id] >= max ? deCote : bloquants).push(id); }
+  for (const id of deCote) delete essais[id];
+  etat[cle] = essais;
+  return { bloquants, deCote };
 }
 
 // Pure (audit 04/12, M8) : au-delà de 3 réponses d'un coup, seules les « certaines » sont appliquées.

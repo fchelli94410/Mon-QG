@@ -431,21 +431,30 @@ export async function suivreDocumentsDossiers(chemins) {
   return n;
 }
 // Rattrapage : documents arrivés autrement (scan, copie à la main) -> cherchés dans la liste des fichiers OneDrive de la mémoire.
-export async function verifierDocumentsDossiers(chercherFichiers) {
+// Audit 3 (M-2) : une recherche en panne était lue « 0 trouvé » (.catch(() => [])) et le tri notait le passage fait : elle lève
+// maintenant. Le budget de recherches (20 par passage) repartait toujours des mêmes fiches : les fiches sont prises à tour de rôle
+// (etat.docsCurseur = id de la dernière fiche vérifiée), une fiche entière ou rien ; tourFini = toutes vues depuis le début du tour.
+/** @param {(q: string) => Promise<any[]>} chercherFichiers @param {any} [etat] @param {{ budget?: number }} [o] */
+export async function verifierDocumentsDossiers(chercherFichiers, etat = {}, { budget = Infinity } = {}) {
   const aujourdhui = dayParis();
-  let n = 0;
-  for (const d of await dossiersOuverts()) {
-    const manquants = (d.fiche.documents || []).filter((x) => !x.recu);
-    if (!manquants.length) continue;
+  let n = 0, reste = budget;
+  const aVoir = (await dossiersOuverts()).filter((d) => (d.fiche.documents || []).some((x) => !x.recu)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const depart = etat.docsCurseur ? aVoir.filter((d) => String(d.id) > etat.docsCurseur) : aVoir;
+  for (const d of depart) {
+    const manquants = (d.fiche.documents || []).filter((x) => !x.recu).slice(0, 6);
+    if (manquants.length > reste) return { cochees: n, tourFini: false, vues: aVoir.length - depart.length + depart.indexOf(d) };
     const fichiers = [];
-    for (const m of manquants.slice(0, 6)) fichiers.push(...(await chercherFichiers(m.mots.join(' ')).catch(() => [])));
+    for (const m of manquants) { reste--; fichiers.push(...(await chercherFichiers(m.mots.join(' ')))); }
     const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
-    if (!coches.length) continue;
-    const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
-    await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });
-    n++;
+    if (coches.length) {
+      const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
+      await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });
+      n++;
+    }
+    etat.docsCurseur = String(d.id);
   }
-  return n;
+  delete etat.docsCurseur;
+  return { cochees: n, tourFini: true, vues: aVoir.length };
 }
 export async function suivreMailsDossiers(recus) {
   const aujourdhui = dayParis();

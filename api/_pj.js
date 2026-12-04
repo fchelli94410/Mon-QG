@@ -27,13 +27,18 @@ const propre = (p) => String(p || '').replace(/\\/g, '/').split('/').map((x) => 
 const nomPropre = (n) => String(n || 'piece-jointe').replace(/[\\/:*?"<>|#%]/g, '-').trim().slice(0, 200) || 'piece-jointe';
 const chemin = (dossier, nom) => '/me/drive/root:/' + [...propre(dossier).split('/'), nom].filter(Boolean).map(encodeURIComponent).join('/');
 
+export const nomMailJoint = (n) => { const b = String(n || 'mail joint').trim() || 'mail joint'; return /\.(eml|msg)$/i.test(b) ? b : b + '.eml'; };
 // Liste des pièces jointes d'un mail (sans le contenu)
 export async function listerPJ(at, messageId) {
   const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,contentType,isInline`);
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status + ' (pièces jointes)');
+  // Audit 3 (M-1) : un mail joint (itemAttachment, « transférer en pièce jointe ») était écarté sans un mot ; il est gardé
+  // et rangé en .eml (Graph rend son contenu MIME par /$value). Seuls les liens vers un fichier en ligne (referenceAttachment) restent hors liste.
   return ((await r.json()).value || [])
-    .filter((x) => String(x['@odata.type'] || '').endsWith('fileAttachment'))
-    .map((x) => ({ id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline }));
+    .filter((x) => /(file|item)Attachment$/.test(String(x['@odata.type'] || '')))
+    .map((x) => String(x['@odata.type']).endsWith('itemAttachment')
+      ? { id: x.id, nom: nomMailJoint(x.name), taille_ko: Math.round((x.size || 0) / 1024), type: 'message/rfc822', image: false, inline: false, mail_joint: true }
+      : { id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline });
 }
 
 // Vérifie que le dossier existe (on ne crée pas de dossier au hasard : règle « en cas de doute, demander »)
@@ -61,10 +66,13 @@ async function indexer(item, dossier) {
 
 // Audit 04/12 (M1) : ranger deux fois le même mail donnait « facture.pdf » et « facture 1.pdf ». Même nom et même
 // taille déjà dans le dossier = déjà rangé : rien n'est envoyé.
+// Audit 3 (F-1) : seul un 404 veut dire « absent » ; une vérification en panne (429, 503, réseau) levait en silence vers
+// « absent » et le fichier repartait en mode rename (doublon « nom 1.pdf ») : maintenant elle lève (réessai au passage suivant).
 async function dejaLa(at, cible, taille) {
-  const r = await g(at, cible + '?$select=id,name,size,webUrl,file').catch(() => null);
-  if (!r || !r.ok) return null;
-  const d = await r.json().catch(() => null);
+  const r = await g(at, cible + '?$select=id,name,size,webUrl,file');
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('OneDrive : vérification « déjà rangé » impossible (' + r.status + '), rien envoyé');
+  const d = await r.json();
   return d && d.file && Number(d.size) === taille ? d : null;
 }
 
@@ -116,7 +124,8 @@ export async function rangerPJ(at, { messageId, dossier, seulement, avecImages =
   let jour = '';
   if (!nom) {
     const mr = await g(at, `/me/messages/${encodeURIComponent(messageId)}?$select=receivedDateTime`);
-    if (mr.ok) { const d = (await mr.json()).receivedDateTime; if (d) jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(d)); }
+    if (!mr.ok) throw new Error('Outlook a répondu ' + mr.status + ' (date du mail) : rien rangé'); // audit 3 : sans la date, le nom changeait (doublon au réessai)
+    const d = (await mr.json()).receivedDateTime; if (d) jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(d));
   }
   const ranges = [];
   const echecs = [];
