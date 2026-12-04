@@ -32,7 +32,14 @@ jobs:
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
           if grep -qE '"(refresh_token|access_token|client_secret)" *: *"[^[]|eyJ[A-Za-z0-9_-]{20,}\.' sauvegarde/*.jsonl; then echo 'secret trouvé : sauvegarde refusée'; exit 1; fi
           for T in qg_taches qg_historique; do echo "$T : du $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | head -1) au $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | tail -1)"; done
+      - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle" || echo '{}')
+          echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
+          [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; exit 1; }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: sauvegarde-${{ github.run_id }}
           path: sauvegarde/

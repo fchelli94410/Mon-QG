@@ -45,3 +45,14 @@ test('robots de garde présents : sauvegarde chaque nuit, surveillance des robot
     assert.ok(noms.includes(nom), `robot planifié « ${nom} » (${f}) non surveillé`);
   }
 });
+
+test('contrôle de bout en bout : raté si une étape échoue ou dépasse le temps réel (20 s)', async () => {
+  const { bilanControle, TEMPS_REEL_MS } = await import('../api/_garde.js');
+  assert.equal(bilanControle([{ nom: 'écran jour', ok: true, ms: 800 }]).ok, true);
+  const b = bilanControle([{ nom: 'ce qui manque LMNP 2026', ok: true, ms: TEMPS_REEL_MS + 1 }, { nom: 'calculs FCI', ok: false, ms: 5, erreur: 'écart 0,02 €' }]);
+  assert.equal(b.ok, false);
+  assert.deepEqual(b.rates, ['ce qui manque LMNP 2026 : trop lent (20 s)', 'calculs FCI : écart 0,02 €']);
+  const v = readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8');
+  assert.match(v, /quoi=controle/, 'contrôle lancé après chaque mise en ligne');
+  assert.match(readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /quoi=controle/, 'et chaque nuit');
+});

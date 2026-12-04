@@ -23,12 +23,14 @@ jobs:
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"
   mise-en-ligne:
-    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    # après la mise en ligne Vercel (événement de déploiement), ou à défaut 3 min après les tests d'un push sur main
+    if: (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production') || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Tests à la mise en ligne' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Vérifier l'appli en ligne
         run: |
+          [ "${{ github.event_name }}" = "workflow_run" ] && sleep 180
           ok=1
           verifier() { c=$(curl -s -o /tmp/r -w '%{http_code}' --max-time 30 "https://mon-qg.vercel.app$1"); echo "$1 → $c"; echo "$c" | grep -Eq "^($2)$" || ok=0; }
           for essai in 1 2 3; do
@@ -39,7 +41,14 @@ jobs:
             verifier '/api/mcp' '200|401|405|406'
             [ $ok = 1 ] && break; sleep 30
           done
-          [ $ok = 1 ] && exit 0
+          if [ $ok = 1 ]; then
+            # bout en bout sur les vraies données : écrans, calculs des 4 outils, « ce qui manque » (LMNP, sociétés), en temps réel
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle" || echo '{}')
+            echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
+            [ "$(echo "$R" | jq -r .ok)" = "true" ] && exit 0
+            echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"
+          fi
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url }}" || true
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=Appli en ligne (après mise en ligne)" --data-urlencode "lien=${{ github.event.deployment_status.target_url || github.event.workflow_run.html_url }}" || true
           exit 1

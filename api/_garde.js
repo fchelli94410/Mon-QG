@@ -64,3 +64,39 @@ export async function alerte({ robot, lien }) {
   await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
   return { ok: true, ...t };
 }
+
+// Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,
+// les calculs des 4 outils et « ce qui manque » (LMNP 2025 et 2026, sociétés) répondent sans erreur et en temps réel.
+export const TEMPS_REEL_MS = 20000;
+export function bilanControle(controles) {
+  const rates = controles.filter((c) => !c.ok || c.ms > TEMPS_REEL_MS);
+  return { ok: !rates.length, rates: rates.map((c) => `${c.nom} : ${c.ok ? `trop lent (${Math.round(c.ms / 1000)} s)` : c.erreur}`), controles };
+}
+export async function controle({ finA = Date.now() + 50000 } = {}) {
+  const controles = [];
+  const essai = async (nom, fn) => {
+    if (Date.now() > finA) return controles.push({ nom, ok: true, ms: 0, saute: true });
+    const a = Date.now();
+    try { const r = await fn(); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
+    catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
+  };
+  const { lireVue } = await import('./_coeur/api.js');
+  for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
+  const { jetonServeur } = await import('./_tri.js');
+  const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
+  if (!at) controles.push({ nom: 'OneDrive', ok: false, ms: 0, erreur: 'connexion OneDrive indisponible' });
+  const { BASE, lireCommun } = await import('./_commun.js');
+  let base = BASE;
+  if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
+  await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
+  await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
+  await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+  if (at) {
+    const { etatLMNP } = await import('./_lmnp.js');
+    const an = new Date().getFullYear();
+    for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, () => etatLMNP(at, { an: a }));
+    const { etatGestion, SOCIETES } = await import('./_gestion.js');
+    for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
+  }
+  return bilanControle(controles);
+}

@@ -601,7 +601,7 @@ export default async function handler(req, res) {
   }
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : await g.pageSauvegarde(u.get('table'), u.get('page'))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'controle' ? await g.controle() : await g.pageSauvegarde(u.get('table'), u.get('page'))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {
