@@ -37,6 +37,20 @@ async function lireSupabase(table, debut, nombre) {
   return r.status === 416 ? [] : r.json();
 }
 
+// Vrai schéma de la base (tables qg_*, colonnes, fonctions rpc et paramètres), lu dans la description OpenAPI publiée par la base.
+export async function schemaEnLigne(lire = lireOpenapi) {
+  const { schemaDepuisOpenapi } = await import('./_schema.js');
+  return schemaDepuisOpenapi(await lire());
+}
+async function lireOpenapi() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!url || !cle) throw new Error('base pas branchée');
+  const r = await fetch(`${url}/rest/v1/`, { headers: { apikey: cle, Authorization: 'Bearer ' + cle, Accept: 'application/openapi+json' } });
+  if (!r.ok) throw new Error(`schéma ${r.status}`);
+  return r.json();
+}
+
 // Texte de la tâche d'alerte (pur, testé).
 export function texteAlerte({ robot, lien, quand }) {
   const nom = String(robot || 'robot').slice(0, 60);
@@ -80,6 +94,7 @@ export async function controle({ finA = Date.now() + 50000 } = {}) {
     try { const r = await fn(); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
   };
+  await essai('schéma de la base', async () => { const { ecartsSchema } = await import('./_schema.js'); const e = ecartsSchema(await schemaEnLigne()); return e.length ? { erreur: e.join(' ; ') } : {}; });
   const { lireVue } = await import('./_coeur/api.js');
   for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
   const { jetonServeur } = await import('./_tri.js');

@@ -1,0 +1,49 @@
+// 04/12 (bonne pratique 2.5) : le schéma de la base est écrit dans le dépôt et vérifié contre la vraie base.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { TABLES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema } from '../api/_schema.js';
+
+function tablesDesFichiersSql() {
+  const out = {};
+  for (const f of ['schema-coeur.sql', 'schema-memoire.sql']) {
+    const s = readFileSync(new URL('../docs/' + f, import.meta.url), 'utf8');
+    for (const m of s.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {
+      const cols = m[2].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('--'))
+        .map((l) => l.split(/\s+/)[0].replace(/,$/, '')).filter((w) => !/^(constraint|primary|unique|check|foreign)$/i.test(w) && !w.includes('('));
+      out[m[1]] = [...new Set([...(out[m[1]] || []), ...cols])];
+    }
+  }
+  return out;
+}
+
+test('schéma attendu (api/_schema.js) = exactement les fichiers SQL du dépôt', () => {
+  assert.deepEqual(TABLES, tablesDesFichiersSql());
+  const sql = readFileSync(new URL('../docs/schema-memoire.sql', import.meta.url), 'utf8');
+  for (const [f, params] of Object.entries(FONCTIONS)) {
+    const m = new RegExp(`create or replace function ${f}\\(([^)]*)\\)`).exec(sql);
+    assert.ok(m, `fonction ${f} écrite dans docs/schema-memoire.sql`);
+    assert.deepEqual(m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).sort(), params);
+  }
+});
+
+test('chaque fonction rpc appelée par le code est décrite', () => {
+  const src = readdirSync(new URL('../api/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => readFileSync(new URL('../api/' + f, import.meta.url), 'utf8')).join('\n');
+  for (const m of src.matchAll(/rpc\/(\w+)/g)) assert.ok(FONCTIONS[m[1]], `rpc/${m[1]} manque dans api/_schema.js`);
+});
+
+test('comparaison avec la vraie base : écart trouvé dans les deux sens, rien si identique', () => {
+  const doc = { definitions: Object.fromEntries(Object.entries(TABLES).map(([t, c]) => [t, { properties: Object.fromEntries(c.map((x) => [x, {}])) }])),
+    paths: { '/rpc/qg_chercher': { post: { parameters: [{ in: 'body', schema: { properties: { q: {}, sources: {}, depuis: {}, jusqua: {}, limite: {} } } }] } },
+      '/rpc/qg_sujet': { post: { parameters: [{ in: 'body', schema: { properties: { q: {}, fid: {} } } }] } } } };
+  assert.deepEqual(ecartsSchema(schemaDepuisOpenapi(doc)), []);
+  doc.definitions.qg_taches.properties.nouvelle = {};
+  delete doc.definitions.qg_etat.properties.maj;
+  doc.definitions.qg_inconnue = { properties: { id: {} } };
+  delete doc.paths['/rpc/qg_chercher'];
+  const e = ecartsSchema(schemaDepuisOpenapi(doc)).join(' | ');
+  assert.match(e, /qg_taches : colonnes pas décrites dans le dépôt \(nouvelle\)/);
+  assert.match(e, /qg_etat : colonnes absentes de la base \(maj\)/);
+  assert.match(e, /table qg_inconnue pas décrite/);
+  assert.match(e, /fonction qg_chercher absente/);
+});

@@ -38,8 +38,13 @@ create table if not exists qg_etat (
   maj timestamptz not null default now()
 );
 
--- La fonction de recherche rpc/qg_chercher(q, sources, depuis, jusqua, limite) existe dans la base ;
--- son texte exact n'est PAS dans le dépôt : À CONFIRMER (Supabase › Database › Functions › qg_chercher, copier ici).
+-- Fonctions appelées par le code. Leur signature (nom et paramètres) est comparée à la vraie base après chaque mise
+-- en ligne et chaque nuit (api/_schema.js FONCTIONS, contrôle « schéma de la base ») : tout écart = alerte.
+-- Le corps SQL de ces 2 fonctions n'est lisible que dans Supabase (Database › Functions) : pas d'accès depuis le dépôt.
+-- create or replace function qg_chercher(q text, sources text[], depuis timestamptz, jusqua timestamptz, limite int)
+--   returns setof record (id, source, titre, personnes, quand, lien, meta, extrait) : recherche plein texte, plus récents d'abord
+-- create or replace function qg_sujet(q text, fid text)
+--   returns jsonb : fiche + tâches ouvertes + relances + mails reliés + journal + discussions d'un sujet
 
 -- Vérification
 -- select count(*) from qg_memoire where id >= 'fichier:' and id < 'fichier;';             -- nombre de fichiers

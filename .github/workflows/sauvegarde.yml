@@ -32,6 +32,11 @@ jobs:
           # aucun secret ne doit sortir (jeton OAuth, clé) : sinon la sauvegarde échoue et n'est pas gardée
           if grep -qE '"(refresh_token|access_token|client_secret)" *: *"[^[]|eyJ[A-Za-z0-9_-]{20,}\.' sauvegarde/*.jsonl; then echo 'secret trouvé : sauvegarde refusée'; exit 1; fi
           for T in qg_taches qg_historique; do echo "$T : du $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | head -1) au $(jq -r '.cree_le // .quand // empty' sauvegarde/$T.jsonl | sort | tail -1)"; done
+      - name: Schéma de la base (gardé avec la sauvegarde)
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=schema" > sauvegarde/schema.json
+          jq -c '.fonctions, (.tables | keys)' sauvegarde/schema.json
       - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)

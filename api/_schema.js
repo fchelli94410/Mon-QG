@@ -1,0 +1,50 @@
+// Schéma attendu de la base (04/12, bonne pratique 2.5) : copie exacte de docs/schema-coeur.sql et docs/schema-memoire.sql
+// (tests/schema.test.js vérifie que les deux disent la même chose). Après chaque mise en ligne et chaque nuit, le robot
+// compare la vraie base à ce schéma (api/_garde.js, contrôle « schéma de la base ») : une colonne ou une fonction
+// en plus ou en moins = contrôle raté = tâche « Robot en panne » pour Franck.
+export const TABLES = {
+  qg_taches: ['id', 'cle', 'source_id', 'titre', 'detail', 'date', 'un_jour_depuis', 'statut', 'fait_le', 'source', 'mail_lien', 'groupe', 'nb_groupe', 'ordre', 'dossier_id', 'notion_id', 'version', 'cree_le', 'maj'],
+  qg_relances: ['id', 'cle', 'source_id', 'genre', 'objet', 'contact', 'destinataires', 'envoye_le', 'envoye_a_instant', 'prochaine', 'nb_relances', 'statut', 'ferme_raison', 'ferme_par', 'ferme_le', 'mail_internet_id', 'conversation_id', 'mail_lien', 'dossier_id', 'source', 'notion_id', 'version', 'cree_le', 'maj'],
+  qg_questions: ['id', 'cle', 'texte', 'choix', 'action', 'contexte', 'statut', 'reponse', 'posee_le', 'repondu_le', 'version', 'cree_le', 'maj'],
+  qg_dossiers: ['id', 'cle', 'titre', 'objectif_fin', 'statut', 'avancement', 'ou_on_en_est', 'attend_quoi', 'attend_qui', 'clos_le', 'notion_id', 'version', 'cree_le', 'maj'],
+  qg_mails_suivis: ['id', 'internet_id', 'sens', 'conversation_id', 'decision', 'version', 'cree_le', 'maj'],
+  qg_historique: ['id', 'table_nom', 'element_id', 'action', 'avant', 'apres', 'par', 'quand', 'version', 'cree_le', 'maj'],
+  qg_etat: ['cle', 'valeur', 'maj'],
+  qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj']
+};
+// Fonctions appelées par le code (rpc/…) et leurs paramètres, dans l'ordre alphabétique.
+export const FONCTIONS = { qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'] };
+
+// Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).
+export function schemaDepuisOpenapi(doc) {
+  const tables = {}, fonctions = {};
+  for (const [nom, d] of Object.entries((doc && doc.definitions) || {})) if (/^qg_/.test(nom)) tables[nom] = Object.keys(d.properties || {});
+  for (const [chemin, p] of Object.entries((doc && doc.paths) || {})) {
+    const m = /^\/rpc\/(qg_\w+)$/.exec(chemin);
+    if (!m) continue;
+    const corps = ((p.post && p.post.parameters) || []).find((x) => x.in === 'body');
+    fonctions[m[1]] = Object.keys((corps && corps.schema && corps.schema.properties) || {}).sort();
+  }
+  return { tables, fonctions };
+}
+
+// Écarts entre le schéma attendu (dépôt) et le vrai (base). Une table de la base absente du dépôt est un écart aussi.
+export function ecartsSchema(vu, attendu = { tables: TABLES, fonctions: FONCTIONS }) {
+  const e = [];
+  const noms = new Set([...Object.keys(attendu.tables), ...Object.keys(vu.tables || {})]);
+  for (const t of noms) {
+    const a = attendu.tables[t], v = (vu.tables || {})[t];
+    if (!v) { e.push(`table ${t} absente de la base`); continue; }
+    if (!a) { e.push(`table ${t} pas décrite dans le dépôt`); continue; }
+    const manque = a.filter((c) => !v.includes(c)), plus = v.filter((c) => !a.includes(c));
+    if (manque.length) e.push(`${t} : colonnes absentes de la base (${manque.join(', ')})`);
+    if (plus.length) e.push(`${t} : colonnes pas décrites dans le dépôt (${plus.join(', ')})`);
+  }
+  for (const f of new Set([...Object.keys(attendu.fonctions), ...Object.keys(vu.fonctions || {})])) {
+    const a = attendu.fonctions[f], v = (vu.fonctions || {})[f];
+    if (!v) e.push(`fonction ${f} absente de la base`);
+    else if (!a) e.push(`fonction ${f} pas décrite dans le dépôt`);
+    else if (a.join() !== [...v].sort().join()) e.push(`fonction ${f} : paramètres ${v.join(', ')} au lieu de ${a.join(', ')}`);
+  }
+  return e;
+}
