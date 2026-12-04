@@ -6,7 +6,7 @@
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
-import { GESTION as CONFIG_GESTION } from './_config.js';
+import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
 import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -65,8 +65,46 @@ export function decisionGestionValide(cle, decision, soc = null) {
   }
   return false;
 }
+// 04/12 (3 trous du pointage, après la demande à Fideliance du 1GB déjà connu) : avant de dire « manquant »,
+//   1) l'information est-elle déjà connue ? (doc.connu = mot cherché dans les revenus de config/perso.json de l'année) → case reçue ;
+//   2) l'a-t-on déjà demandée ? (mail envoyé qui cite le document, et la société, depuis le début de l'année) → « demandé à X le JJ/MM ».
+//   Une case rouge sans demande est marquée « à demander » : Claude et l'écran savent qu'il faut la demander.
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function valeurConnue(doc, an, perso = PERSO) {
+  if (!doc || !doc.connu) return null;
+  const a = (perso || {})[`annee${an}`];
+  if (!a || !Array.isArray(a.revenus)) return null;
+  const re = new RegExp(doc.connu, 'i');
+  const l = a.revenus.find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
+  return l ? { libelle: l.libelle, montant: l.montant, source: (a.sources || [])[0] || 'config/perso.json' } : null;
+}
+// Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
+export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le .{5,80} a [ée]crit)/)[0];
+export function demandeDe(doc, c, envois, entite) {
+  if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
+  const re = doc.mail || doc.mots;
+  if (!(re instanceof RegExp) || String(re) === '/./') return null;
+  const y = Number(String(c.periode || '').slice(0, 4)) || 0;
+  const m = envois.find((e) => {
+    if (!e || String(e.quand || '') < `${y}-01-01`) return false;
+    const t = `${e.titre || ''}\n${texteEcrit(e.texte)}`;
+    return re.test(t) && (!entite || entite.test(sansAcc(t)));
+  });
+  if (!m) return null;
+  const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');
+  return { date: String(m.quand || '').slice(0, 10), a, objet: m.titre || '', lien: m.lien || null };
+}
+export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO) {
+  if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
+    const v = valeurConnue(doc, an, perso);
+    if (v) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.libelle} : ${v.montant} € (déjà connu)`, lien: null }] };
+  }
+  if (c.etat !== 'manque') return c;
+  const d = demandeDe(doc, c, envois, entite);
+  return d ? { ...c, demande: d } : { ...c, aDemander: true };
+}
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
-export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = []) {
+export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO) {
   // 26/11 : une case rouge est d'abord cherchée dans tout OneDrive (nom qui cite la société, mêmes mots, même période)
   const entite = soc.id === 'perso' ? /finances personnelles|perso/ : soc.attendu;
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
@@ -89,7 +127,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
-        .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entite) : null; return t ? marquerAilleurs(c, t) : c; });
+        .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entite) : null; return t ? marquerAilleurs(c, t) : c; })
+        .map((c) => marquerConnuEtDemande(doc, c, an, envois, soc.id === 'perso' ? null : soc.attendu, perso));
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
@@ -152,7 +191,10 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
+  // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
+  let envoisErreur = null;
+  const envois = await import('./_souvenirs.js').then((m) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=800`)).then((r) => r || []).catch((e) => { envoisErreur = e.message; return []; });
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois), verifDemandes: { mails: envois.length, erreur: envoisErreur }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
   data.autocontrole = autocontroleGestion(data);
   caches.set(cle, { t: Date.now(), data });

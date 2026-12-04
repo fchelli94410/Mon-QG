@@ -1216,6 +1216,7 @@
         "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
        },
        "collecte": "comptable",
+       "connu": "1GB",
        "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
       {

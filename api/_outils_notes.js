@@ -284,8 +284,8 @@ export const OUTILS = [
         const { etatGestion } = await import('./_gestion.js');
         const d = await etatGestion(at, { societe: a.societe, an: a.an, frais: true });
         if (d.erreur) return d;
-        const lignes = (etat) => d.groupes.flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou }))));
-        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
+        const lignes = (etat) => d.groupes.flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.connu ? { deja_connu: `${c.connu.libelle} : ${c.connu.montant} €` } : {}) }))));
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },

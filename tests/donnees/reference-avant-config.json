@@ -1561,6 +1561,7 @@
         "f": "i"
        },
        "collecte": "comptable",
+       "connu": "1GB",
        "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
       {

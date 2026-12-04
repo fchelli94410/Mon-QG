@@ -77,6 +77,14 @@
 
   const ouTrouver = (doc) => (doc.collecte === 'mail' ? `Arrive par mail, rangé tout seul (${doc.ou})` : doc.collecte === 'comptable' ? `Envoyé par le comptable : ${doc.ou}` : `À télécharger par toi : ${doc.ou}`);
 
+  // 04/12 : pour chaque manquant, déjà demandé (à qui, quand) ou encore à demander
+  const jjmm = (d) => String(d || '').split('-').reverse().slice(0, 2).join('/');
+  function statutDemande(manque) {
+    const dem = manque.filter((c) => c.demande).sort((a, b) => String(b.demande.date).localeCompare(String(a.demande.date)))[0];
+    if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}`; return `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
+    return '<br><span class="ou" style="color:var(--manque)">Pas encore demandé</span>';
+  }
+
   // Liste « à récupérer » : un document manquant par ligne, périodes regroupées, avec les 2 réponses possibles
   function aRecuperer(d) {
     const lignes = [];
@@ -86,7 +94,8 @@
       const cles = JSON.stringify(manque.map((c) => `doc|${gr.id}|${doc.id}|${c.periode}`));
       lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(ouTrouver(doc))}</span>
         <span class="choix"><button class="btn petit" data-decider="sansobjet" data-cles='${esc(cles)}'>N'existe pas</button>
-        <button class="btn petit" data-decider="introuvable" data-cles='${esc(cles)}'>Je ne l'ai pas</button></span></span>
+        <button class="btn petit" data-decider="introuvable" data-cles='${esc(cles)}'>Je ne l'ai pas</button></span>
+        ${statutDemande(manque)}</span>
         <span class="quand">${esc(manque.map((c) => c.libelle).join(', '))}</span></li>`);
     }
     for (const a of d.attendus || []) lignes.push(`<li><span class="bien">Mon QG</span><span>${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a>` : esc(a.titre)}<br><span class="ou">${esc(a.source)}</span></span><span class="quand">${a.date ? esc(a.date.split('-').reverse().slice(0, 2).join('/')) : 'attendu'}</span></li>`);
