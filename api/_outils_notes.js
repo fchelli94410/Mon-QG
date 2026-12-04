@@ -264,6 +264,24 @@ export const OUTILS = [
     }
   },
   {
+    name: 'etat_gestion',
+    title: "Ce qui manque (FCI, Chelsy Invest, perso, participations)",
+    description: "Renvoie ce que l'écran « Ce qui manque » de l'outil de la société affiche (même moteur, lecture OneDrive en direct) : totaux et chaque document manquant, à vérifier ou introuvable (groupe, document, période, où le trouver), fichiers à classer, erreurs de lecture et autocontrôle. societe = fci, chelsy, perso ou participations. À appeler avant de dire « il manque » pour ces sociétés. Lecture seule.",
+    inputSchema: { type: 'object', required: ['societe'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy', 'perso', 'participations'] }, an: { type: 'number', description: 'Année (par défaut : année en cours).' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      try {
+        const { etatGestion } = await import('./_gestion.js');
+        const d = await etatGestion(at, { societe: a.societe, an: a.an, frais: true });
+        if (d.erreur) return d;
+        const lignes = (etat) => d.groupes.flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou }))));
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
+      } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
     name: 'dezipper',
     title: 'Ouvrir un zip dans OneDrive',
     description: "Ouvre un fichier .zip rangé dans le OneDrive de Franck : son contenu est mis dans un dossier du même nom, juste à côté (« Revenus 2025/impot_revenu2025.zip » → « Revenus 2025/impot_revenu2025/ »). Le zip reste en place, rien n'est écrasé (nom pris = renommé). Renvoie le chemin de chaque fichier : lis-les ensuite avec lire_piece_jointe (fichier = chemin). Zip reçu par mail : d'abord ranger_piece_jointe, puis dezipper. dossier (facultatif) : autre dossier de destination. Limites : 60 Mo de zip, 150 Mo une fois ouvert, pas de zip protégé par mot de passe.",
