@@ -4036,7 +4036,8 @@
     {
      "libelle": "Loyers Montévrain F2 et parking (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)",
      "montant": 5030,
-     "abattement": false
+     "abattement": false,
+     "interetsEmprunt": 255
     }
    ],
    "noteGerant": "Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : 2 578 € de salaire et 26 439 € de cotisations payées par FCI, pour 27 655 € déclarés (écart de 1 362 €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant après le plan retraite (cotisations non déductibles), soit 5 188 € avant.",
@@ -4044,21 +4045,26 @@
    "per": 3688.3,
    "pinel": 4340,
    "revenusCapitaux": 0,
+   "plusValuesCapitaux": 0,
    "comptesEtranger": [
     {
      "nom": "bunq (Pays-Bas)",
      "ouvert": 2026,
-     "aDeclarer": true
+     "aDeclarer": true,
+     "amende": "1 500 € d’amende sinon"
     },
     {
      "nom": "Binance",
      "ouvert": 2025,
-     "aDeclarer": true
+     "aDeclarer": true,
+     "crypto": true,
+     "amende": "750 € d’amende sinon, 1 500 € si le compte dépasse 50 000 €"
     },
     {
      "nom": "Trade Republic (IBAN français)",
      "ouvert": 2026,
-     "aDeclarer": false
+     "aDeclarer": false,
+     "amende": "1 500 € d’amende sinon"
     }
    ],
    "aCompleter": [
@@ -4076,8 +4082,17 @@
     "nonRecouvre": false,
     "impotFinal": 0,
     "revenusCapitaux": 0,
+    "plusValuesCapitaux": 0,
     "impotCapitaux": 0,
     "prelevementsSociaux": 865,
+    "psPatrimoineNonRecouvre": false,
+    "deficitFoncier": {
+     "total": 0,
+     "dontInterets": 0,
+     "imputeRevenuGlobal": 0,
+     "reporte": 0,
+     "reporteInterets": 0
+    },
     "totalAPayer": 865
    },
    "cible": 35000
@@ -4096,8 +4111,17 @@
    "nonRecouvre": false,
    "impotFinal": 0,
    "revenusCapitaux": 0,
+   "plusValuesCapitaux": 0,
    "impotCapitaux": 0,
    "prelevementsSociaux": 865,
+   "psPatrimoineNonRecouvre": false,
+   "deficitFoncier": {
+    "total": 0,
+    "dontInterets": 0,
+    "imputeRevenuGlobal": 0,
+    "reporte": 0,
+    "reporteInterets": 0
+   },
    "totalAPayer": 865
   },
   {
@@ -4112,8 +4136,17 @@
    "nonRecouvre": false,
    "impotFinal": 0,
    "revenusCapitaux": 0,
+   "plusValuesCapitaux": 0,
    "impotCapitaux": 0,
    "prelevementsSociaux": 865,
+   "psPatrimoineNonRecouvre": false,
+   "deficitFoncier": {
+    "total": 0,
+    "dontInterets": 0,
+    "imputeRevenuGlobal": 0,
+    "reporte": 0,
+    "reporteInterets": 0
+   },
    "totalAPayer": 865
   },
   {
@@ -4128,8 +4161,17 @@
    "nonRecouvre": false,
    "impotFinal": 0,
    "revenusCapitaux": 0,
+   "plusValuesCapitaux": 0,
    "impotCapitaux": 0,
    "prelevementsSociaux": 865,
+   "psPatrimoineNonRecouvre": false,
+   "deficitFoncier": {
+    "total": 0,
+    "dontInterets": 0,
+    "imputeRevenuGlobal": 0,
+    "reporte": 0,
+    "reporteInterets": 0
+   },
    "totalAPayer": 865
   },
   {
@@ -4144,8 +4186,17 @@
    "nonRecouvre": false,
    "impotFinal": 12170,
    "revenusCapitaux": 0,
+   "plusValuesCapitaux": 0,
    "impotCapitaux": 0,
    "prelevementsSociaux": 865,
+   "psPatrimoineNonRecouvre": false,
+   "deficitFoncier": {
+    "total": 0,
+    "dontInterets": 0,
+    "imputeRevenuGlobal": 0,
+    "reporte": 0,
+    "reporteInterets": 0
+   },
    "totalAPayer": 13035
   }
  ],

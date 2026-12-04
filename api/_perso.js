@@ -35,23 +35,31 @@ export const ANNEE_2025 = CONFIG_PERSO.annee2025; // config/perso.json (déclara
 // Loyers nets Montévrain (F2 + parking) d'une année : ceux de 2025 (15 €, déclaration), corrigés de l'écart des frais du prêt LCL.
 // Les frais du prêt viennent de la base commune (api/_commun.js) : un chiffre corrigé là change aussi ce calcul.
 // 2025 : seule la part du F2 a été déduite (5 226 € d'intérêts + 808 € d'assurance) ; la part du parking (3,17 %) ne l'a pas été.
+const fraisPret = (base, a, lots, ids = ['lcl_montevrain_interets', 'lcl_montevrain_assurance']) =>
+  ids.reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
 export function loyersMontevrain(base, an) {
-  const frais = (a, lots) => ['lcl_montevrain_interets', 'lcl_montevrain_assurance'].reduce((s, id) => { const r = repartir(base, id, a) || {}; return s + lots.reduce((t, q) => t + (r[q] || 0), 0); }, 0);
-  return Math.round(P26.loyersMontevrain2025 + frais(ANNEE_CLOSE, ['f2']) - frais(an, ['f2', 'parking']));
+  return Math.round(P26.loyersMontevrain2025 + fraisPret(base, ANNEE_CLOSE, ['f2']) - fraisPret(base, an, ['f2', 'parking']));
 }
+// Intérêts d'emprunt déduits des loyers Montévrain de l'année : sert à isoler la part « intérêts » d'un déficit foncier (CGI art. 156, I, 3°)
+export const interetsMontevrain = (base, an) => Math.round(fraisPret(base, an, ['f2', 'parking'], ['lcl_montevrain_interets']));
 const fr = (n) => Math.round(n).toLocaleString('fr-FR');
+// 04/12 (audit 2, CGI art. 1736) : amende d'un compte à l'étranger non déclaré : 1 500 € (banque), 750 € (actifs numériques, 1 500 € au-delà de 50 000 €)
+const AMENDES = FISCALITE.amendesComptesEtranger;
+const amendeCompte = (c) => (c.crypto ? `${fr(AMENDES.compteActifsNumeriques)} € d’amende sinon, ${fr(AMENDES.compteActifsNumeriquesGros)} € si le compte dépasse ${fr(AMENDES.seuilGros)} €` : `${fr(AMENDES.compteBancaire)} € d’amende sinon`);
 export function annee2026(base = BASE_COMMUNE) {
   const per = valeur(base, 'per_ag2r', ANNEE_ESTIMEE); // AG2R, payé par FCI, déduit du revenu de gérant
   // 04/12 (audit M12) : revenus financiers (intérêts, dividendes, plus-values) de l'année, taxés au PFU.
-  // Ligne « revenusCapitaux » de config/perso.json (annee2026), 0 tant qu'elle n'est pas remplie : jamais de montant inventé.
+  // Lignes « revenusCapitaux » (intérêts, dividendes) et « plusValuesCapitaux » (plus-values, crypto) de config/perso.json (annee2026),
+  // 0 tant qu'elles ne sont pas remplies : jamais de montant inventé.
   const revenusCapitaux = Number(/** @type {any} */ (P26).revenusCapitaux) || 0;
-  const comptesEtranger = P26.comptesEtranger.map((c) => ({ ...c }));
-  const aCompleter = revenusCapitaux === 0 && comptesEtranger.length
+  const plusValuesCapitaux = Number(/** @type {any} */ (P26).plusValuesCapitaux) || 0;
+  const comptesEtranger = P26.comptesEtranger.map((c) => ({ ...c, amende: amendeCompte(c) }));
+  const aCompleter = revenusCapitaux === 0 && plusValuesCapitaux === 0 && comptesEtranger.length
     ? [`Revenus financiers ${ANNEE_ESTIMEE} (intérêts, dividendes, plus-values, dont ${comptesEtranger.map((c) => c.nom).join(', ')}) : à compléter, comptés 0 € dans l’estimation.`] : [];
   return {
     connus: [
       { ...P26.allocation },
-      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false }
+      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE) }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
     noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclare2025).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclare2025).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
@@ -59,6 +67,7 @@ export function annee2026(base = BASE_COMMUNE) {
     per,
     pinel: P26.pinel,
     revenusCapitaux,
+    plusValuesCapitaux,
     comptesEtranger,
     aCompleter
   };
@@ -70,10 +79,21 @@ export const ANNEE_2026 = annee2026();
 export const DEDUCTION_10 = { taux: FISCALITE.deduction10.taux, minimum: FISCALITE.deduction10.minimum, plafond: FISCALITE.deduction10.plafond };
 export const PRELEVEMENTS_FONCIERS = FISCALITE.prelevementsFonciers.taux; // revenus fonciers (location nue), inchangé par la LFSS 2026
 export const SEUIL_RECOUVREMENT = FISCALITE.seuilRecouvrementIR.montant; // 61 € : en dessous, l'impôt n'est pas réclamé
-// Taux du PFU de l'année (impôt + prélèvements sociaux), datés dans config/fiscalite.json ; année absente : la plus récente connue
+export const SEUIL_RECOUVREMENT_PS = FISCALITE.seuilRecouvrementPS.montant; // 61 € : prélèvements sociaux du patrimoine non réclamés en dessous
+// Taux du PFU de l'année, datés dans config/fiscalite.json ; année absente : la plus récente connue.
+// sociaux = intérêts et dividendes ; sociauxPlusValues = plus-values et crypto (18,6 % dès les revenus 2025, LFSS 2026 art. 12)
 export function tauxPfu(an = ANNEE_ESTIMEE) {
-  const t = /** @type {Record<string, { impot: number, sociaux: number }>} */ (FISCALITE.pfu.parAnnee);
-  return t[an] || t[Object.keys(t).sort().at(-1) || ''];
+  const t = /** @type {Record<string, { impot: number, sociaux: number, sociauxPlusValues?: number }>} */ (FISCALITE.pfu.parAnnee);
+  const x = t[an] || t[Object.keys(t).sort().at(-1) || ''];
+  return { ...x, sociauxPlusValues: x.sociauxPlusValues ?? x.sociaux };
+}
+// Déficit foncier (CGI art. 156, I, 3°) : la part due aux intérêts d'emprunt ne réduit pas le revenu global, elle se reporte
+// sur les revenus fonciers des 10 années suivantes ; le reste réduit le revenu global jusqu'à 10 700 €, l'excédent se reporte aussi.
+export function deficitFoncier(resultat, interets = 0) {
+  if (resultat >= 0) return { total: 0, dontInterets: 0, imputeRevenuGlobal: 0, reporte: 0, reporteInterets: 0 };
+  const total = -resultat, dontInterets = Math.min(total, Math.max(0, interets));
+  const imputeRevenuGlobal = Math.min(total - dontInterets, FISCALITE.deficitFoncier.plafondRevenuGlobal);
+  return { total, dontInterets, imputeRevenuGlobal, reporte: total - imputeRevenuGlobal, reporteInterets: dontInterets };
 }
 // 04/12 (audit M5) : « 35 000,50 » est lu 35 000,50 € ; un texte illisible ou ambigu est refusé (erreur « illisible »), jamais 0 en silence.
 export function lireRevenu(v) {
@@ -87,24 +107,32 @@ export function lireRevenu(v) {
 export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } = {}) {
   const gerant = lireRevenu(revenuGerant);
   const avecAbattement = Math.max(0, gerant - (perDeduit ? 0 : d.per)) + d.connus.filter((x) => x.abattement).reduce((s, x) => s + x.montant, 0);
-  const sans = d.connus.filter((x) => !x.abattement).reduce((s, x) => s + x.montant, 0);
+  const fonciers = d.connus.filter((x) => !x.abattement);
+  const sans = fonciers.reduce((s, x) => s + x.montant, 0);
+  // 04/12 (audit 2) : un résultat foncier négatif ne s'ajoute plus tel quel au revenu (CGI art. 156, I, 3°) : part « intérêts » reportée
+  const deficit = deficitFoncier(sans, fonciers.reduce((s, x) => s + (Number(/** @type {any} */ (x).interetsEmprunt) || 0), 0));
   // 04/12 (audit M6) : la déduction de 10 % a un plafond (CGI art. 83, 3°), en plus de son minimum
   const deduction = avecAbattement > 0 ? Math.min(avecAbattement, DEDUCTION_10.plafond, Math.max(DEDUCTION_10.minimum, Math.round(avecAbattement * DEDUCTION_10.taux))) : 0;
-  const revenuImposable = Math.round(avecAbattement - deduction + sans);
+  const revenuImposable = Math.round(avecAbattement - deduction + (sans >= 0 ? sans : -deficit.imputeRevenuGlobal));
   const imp = impotBareme(revenuImposable);
   const r = avecReduction(imp.net, d.pinel);
-  // Revenus financiers au PFU (audit M12) : 12,8 % d'impôt + prélèvements sociaux de l'année (non réduits par le Pinel : à vérifier)
-  const capitaux = Math.max(0, Number(d.revenusCapitaux) || 0), pfu = tauxPfu();
-  const impotCapitaux = Math.round(capitaux * pfu.impot);
+  // Revenus financiers au PFU (audit M12) : 12,8 % d'impôt + prélèvements sociaux de l'année. Le Pinel ne réduit pas le PFU (CGI art. 197, I, 5).
+  // Intérêts et dividendes (revenusCapitaux) et plus-values (plusValuesCapitaux) : taux sociaux distincts pour les revenus 2025
+  const pfu = tauxPfu(), capitaux = Math.max(0, Number(d.revenusCapitaux) || 0), plusValues = Math.max(0, Number(/** @type {any} */ (d).plusValuesCapitaux) || 0);
+  const impotCapitaux = Math.round((capitaux + plusValues) * pfu.impot);
   // 04/12 (audit B3) : impôt sur le revenu sous 61 € : pas mis en recouvrement (CGI art. 1657, 1 bis), donc 0 € à payer
   const irAvantSeuil = r.reste + impotCapitaux;
   const nonRecouvre = irAvantSeuil > 0 && irAvantSeuil < SEUIL_RECOUVREMENT;
   const impotFinal = nonRecouvre ? 0 : r.reste;
-  const prelevementsSociaux = Math.round(Math.max(0, sans) * PRELEVEMENTS_FONCIERS) + Math.round(capitaux * pfu.sociaux);
+  // 04/12 (audit 2) : prélèvements sociaux du patrimoine (fonciers, plus-values) sous 61 € : pas mis en recouvrement (CSS art. L136-6 III)
+  const psPatrimoine = Math.round(Math.max(0, sans) * PRELEVEMENTS_FONCIERS) + Math.round(plusValues * pfu.sociauxPlusValues);
+  const psPatrimoineNonRecouvre = psPatrimoine > 0 && psPatrimoine < SEUIL_RECOUVREMENT_PS;
+  const prelevementsSociaux = (psPatrimoineNonRecouvre ? 0 : psPatrimoine) + Math.round(capitaux * pfu.sociaux);
   // 04/12 (audit B4) : totalAPayer = impôt DÛ pour l'année (affiché « Impôt dû »), avant prélèvement à la source et acomptes déjà versés
   const totalAPayer = impotFinal + (nonRecouvre ? 0 : impotCapitaux) + prelevementsSociaux;
   return { revenuGerant: gerant, revenuImposable, ...imp, pinelUtilise: r.utilisee, pinelPerdu: r.perdue, impotCalcule: r.reste, nonRecouvre, impotFinal,
-    revenusCapitaux: capitaux, impotCapitaux: nonRecouvre ? 0 : impotCapitaux, prelevementsSociaux, totalAPayer };
+    revenusCapitaux: capitaux, plusValuesCapitaux: plusValues, impotCapitaux: nonRecouvre ? 0 : impotCapitaux, prelevementsSociaux, psPatrimoineNonRecouvre,
+    deficitFoncier: deficit, totalAPayer };
 }
 // Plus petit revenu de gérant (à 100 € près, avant PER) qui utilise toute la réduction Pinel
 export function revenuPourPinel(d = ANNEE_2026) {
