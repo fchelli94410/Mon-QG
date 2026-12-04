@@ -372,7 +372,9 @@ export function nonReconnus(docs, fichiers, an, decisions = {}) {
     if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(nom) || EXCLU.test(nom) || MONTANT.test(nom) || PAS_JUSTIFICATIF.test(nom)) return false;
     const d = dateDuNom(nom) || anneeDuNom(nom); // 04/12 (audit gestion-M7) : un nom sans date mais qui cite l'année n'est plus invisible
     if (!d || d.an !== an) return false;
-    return !docs.some((doc) => doc.mots && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
+    const lus = docs.filter((doc) => doc.mots && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
+    // 04/12 (audit 5, M1) : reconnu mais sans période pour aucun de ses documents (ni mois, ni trimestre, ni exercice) : signalé, pas avalé
+    return !lus.length || lus.every((doc) => doc.freq !== 'unique' && doc.freq !== 'cumul' && !periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)

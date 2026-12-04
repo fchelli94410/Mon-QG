@@ -22,6 +22,38 @@ const FORMULAIRES = new Set([2031, 2033, 2035, 2042, 2044, 2047, 2050, 2051, 205
 const MONTANT_VIRGULE = /(?<![\d,.])(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+),\d\d(?!\d)(?:\s*(?:€|eur(?:os?)?\b))?/gi;
 const MONTANT_EURO = /(?<![\d,.])(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+)(?:[.,]\d\d)?\s*(?:€|eur(?:os?)?\b)/gi;
 export const sansMontants = (s) => nfc(s).replace(MONTANT_VIRGULE, ' ').replace(MONTANT_EURO, ' ');
+// ---------- Écritures d'une période ramenées à UNE forme (04/12, audit 5) ----------
+// Avant, chaque lecteur (trimestreCite, moisAvecAnnee, periodeCitee) avait ses motifs : « 2025-Q4 », « 4T2025 », « déc 2025 »,
+// « Dec. 2025 », « du 01-12-2025 au 31-12-2025 » n'étaient pas lus et la date de réception l'emportait (appel 2025-Q4 reçu
+// en janvier compté au T1 2026). Désormais le nom est d'abord normalisé : trimestre → « T4 2025 », mois abrégé FR/EN →
+// « décembre 2025 », plage d'un mois → « décembre 2025 », d'un trimestre → « T4 2025 », d'une année → « année 2025 ».
+// Les montants sont retirés AVANT (sansMontants) : un montant n'est jamais lu comme une année.
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const ABREGES = [/^(?:janv?|january)$/i, /^(?:f[ée]vr?|feb|february)$/i, /^(?:mar|march)$/i, /^(?:avr|apr|april)$/i, /^may$/i, /^(?:jun|june)$/i,
+  /^(?:juil|jul|july)$/i, /^(?:ao[ûu]|aug|august)$/i, /^(?:sept?|september)$/i, /^(?:oct|october)$/i, /^(?:nov|november)$/i, /^(?:d[ée]c|december)$/i];
+const ABREGE = 'janv?|january|f[ée]vr?|feb|february|mar|march|avr|apr|april|may|jun|june|juil|jul|july|ao[ûu]|aug|august|sept?|september|oct|october|nov|november|d[ée]c|december';
+const MOIS_ABREGE = new RegExp(`(?<![a-zà-ÿ])(${ABREGE})(?:\\.|(?![a-zà-ÿ]))[\\s_-]*(20\\d\\d)(?!\\d)`, 'gi');
+const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])[-_/.](0?[1-9]|1[0-2])[-_/.](20\d\d)\s+(?:au|à|-)\s+(0?[1-9]|[12]\d|3[01])[-_/.](0?[1-9]|1[0-2])[-_/.](20\d\d)(?!\d)/gi;
+const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
+const sansAccent = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export function normaliserPeriodes(s) {
+  return String(s)
+    .replace(PLAGE, (x, j1, m1, a1, j2, m2, a2) => {
+      if (a1 !== a2) return ' ';
+      const [p, q] = [+m1, +m2];
+      if (p === q) return ` ${NOMS_MOIS[p - 1]} ${a1} `;
+      if (q === p + 2 && p % 3 === 1) return ` T${(p + 2) / 3} ${a1} `;
+      return p === 1 && q === 12 ? ` année ${a1} ` : ' ';
+    })
+    .replace(MOIS_ABREGE, (x, m, a) => ` ${NOMS_MOIS[ABREGES.findIndex((r) => r.test(m))]} ${a} `)
+    .replace(/(?<![A-Za-z0-9])(20\d\d)[\s_-]*[TQ]([1-4])(?![A-Za-z0-9])/g, ' T$2 $1 ')
+    .replace(/(?<![A-Za-z0-9])[TQ]([1-4])[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
+    .replace(/(?<![A-Za-z0-9])([1-4])\s?T[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
+    .replace(/(?<![\wà-ÿ])(?:([1-4])\s*(?:er|[eè]re|re|e|[eè]me|ᵉʳ|ᵉ)?|(premier|deuxi[eè]me|second|troisi[eè]me|quatri[eè]me))[\s_-]+trim(?:estre|\.)?[\s_-]*(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/gi,
+      (x, n, o, a) => ` T${n ? +n : ORDINAUX_T[sansAccent(o)]} ${a} `);
+}
+// Nom sans la date du début ni les montants, périodes normalisées : ce que lisent tous les lecteurs de période
+const resteDuNom = (nom) => normaliserPeriodes(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')));
 export function anneesCitees(nom) {
   const reste = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(/\.[a-z0-9]{2,4}$/i, '');
   return [...new Set([...reste.matchAll(/(?<!\d)(20\d\d)(?!\d)/g)].map((m) => +m[1]).filter((a) => !FORMULAIRES.has(a)))];
@@ -33,13 +65,12 @@ export function anneeDuNom(nom) {
   return a.length === 1 ? { an: a[0], mois: null, jour: null } : null;
 }
 // Période citée dans le nom (« Releve_Poulet_2025_05 », « relevé de gérance novembre 2025 », « … mars ») : { an, mois } ou null
+// 04/12 (audit 5) : un seul lecteur du mois avec son année (moisAvecAnnee), puis le mois seul (« relevé de mars »)
 function periodeCitee(nom, d, moisSeul = true) {
-  const reste = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(/\.[a-z0-9]{2,4}$/i, '');
-  let m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?![\d])/.exec(reste);
-  if (m) return { an: +m[1], mois: +m[2] };
-  m = /(?<![\d/_.-])(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)/.exec(reste);
-  if (m) return { an: +m[2], mois: +m[1] };
-  m = new RegExp(`(?<![a-zà-ÿ])(${MOIS_LONGS.join('|')})(?![a-zà-ÿ])(?:\\s+(20\\d\\d))?`, 'i').exec(reste);
+  const c = moisAvecAnnee(nom);
+  if (c) return c;
+  const reste = resteDuNom(nom).replace(/\.[a-z0-9]{2,4}$/i, '');
+  const m = new RegExp(`(?<![a-zà-ÿ])(${MOIS_LONGS.join('|')})(?![a-zà-ÿ])(?:\\s+(20\\d\\d))?`, 'i').exec(reste);
   if (m) {
     const mois = MOIS_LONGS.findIndex((x) => new RegExp(`^${x}$`, 'i').test(m[1])) + 1;
     if (m[2]) return { an: +m[2], mois };
@@ -59,7 +90,7 @@ const MARQUE = /\b(?:exercices?|revenus(?:\s+de\s+l.ann[ée]e)?|cotisations|comp
 // Une date complète dans le nom (« du 02_01_2026 », « clos le 31_12_2025 ») est une date, pas l'année citée du document
 const DATE_COMPLETE = /(?<!\d)(?:0?[1-9]|[12]\d|3[01])[_/.-](?:0?[1-9]|1[0-2])[_/.-]20\d\d(?!\d)/g;
 export function anneesDuNom(nom) {
-  const sansDates = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(DATE_COMPLETE, ' ');
+  const sansDates = resteDuNom(nom).replace(DATE_COMPLETE, ' ');
   const reste = sansDates.replace(/\.[a-z0-9]{2,4}$/i, '');
   const marquees = [...new Set([...reste.matchAll(MARQUE)].map((m) => +m[1]).filter((a) => !FORMULAIRES.has(a)))];
   const cites = anneesCitees(sansDates);
@@ -70,24 +101,22 @@ export function anneesDuNom(nom) {
 export const sorteDe = (doc = {}) => (doc.freq === 'an-1' || doc.cloture || doc.exerciceVu ? 'exercice' : doc.apres ? 'revenus' : doc.freq === 'an+1' ? 'recu' : doc.freq === 'mois' ? 'mois' : doc.freq === 'trimestre' ? 'trimestre' : 'an');
 // 04/12 (audit 2) : trimestre cité dans le nom (« Estale AF T2 2026 », appel reçu en mars) : { an, q } ou null
 // 04/12 (audit 4) : aussi « 1er trimestre 2027 », « 2e trimestre 2026 », « troisième trimestre 2026 », « Q3 2026 »
-const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
+// 04/12 (audit 5, G1) : toutes les écritures (« 2025-Q4 », « Q4 2025 », « 4T2025 », « 4e trim. 2025 », « du 01-10-2025 au 31-12-2025 »)
+// sont d'abord ramenées à « T4 2025 » par normaliserPeriodes : un seul motif à lire ici
 export function trimestreCite(nom) {
-  const t = sansMontants(nfc(nom).replace(PREFIXE_DATE, ''));
-  const m = /(?<![A-Za-z0-9])[TQ]([1-4])[\s_-]*(20\d\d)(?!\d)/.exec(t);
-  if (m) return { an: +m[2], q: +m[1] };
-  const o = /(?<![\wà-ÿ])(?:([1-4])\s*(?:er|[eè]re|re|e|[eè]me|ᵉʳ|ᵉ)?|(premier|deuxi[eè]me|second|troisi[eè]me|quatri[eè]me))[\s_-]+trimestre[\s_-]+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(t);
-  if (!o) return null;
-  return { an: +o[3], q: o[1] ? +o[1] : ORDINAUX_T[o[2].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')] };
+  const m = /(?<![A-Za-z0-9])T([1-4]) (20\d\d)(?!\d)/.exec(resteDuNom(nom));
+  return m ? { an: +m[2], q: +m[1] } : null;
 }
 // 04/12 (audit 4, G1) : mois écrit À CÔTÉ d'une année dans le nom (« décembre 2026 », « 12/2026 », « 2026-12 ») : { an, mois } ou null.
 // Un numéro de pièce (« FAC-2026-02-623 ») ou une date complète (« du 02_01_2026 ») n'est pas un mois cité.
 function moisAvecAnnee(nom) {
-  const reste = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(DATE_COMPLETE, ' ').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const reste = resteDuNom(nom).replace(DATE_COMPLETE, ' ').replace(/\.[a-z0-9]{2,4}$/i, '');
   let m = new RegExp(`(?<![a-zà-ÿ])(${MOIS_LONGS.join('|')})(?![a-zà-ÿ])[\\s_-]+(20\\d\\d)(?!\\d)`, 'i').exec(reste);
   if (m) { const x = m[1]; return { an: +m[2], mois: MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)) + 1 }; }
   m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?!\d)(?![-_./]\d)/.exec(reste);
   if (m) return { an: +m[1], mois: +m[2] };
-  m = /(?<![\d/_.-])(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)/.exec(reste);
+  // 04/12 (audit 5, G2) : « Facture-11-2025 », « Releve_11_2025 » : un tiret ou un souligné avant le mois, sauf après un chiffre (date)
+  m = /(?<![\d/.])(?<!\d[-_])(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)/.exec(reste);
   return m ? { an: +m[2], mois: +m[1] } : null;
 }
 // nom, date lue (dateDuNom / anneeDuNom / date de modification), doc (freq, cloture, apres, moisSuivant, couvrePrecedent),
@@ -100,7 +129,12 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   // l'événement (« 2026-06-20 - PV AGO 2026 » approuve l'exercice 2025), pas l'exercice → règle de la date
   // 04/12 (audit 4, M4) : seulement pour les papiers qui nomment l'événement (doc.anneeEvenement dans config/gestion.json :
   // approbation, AGO, PV, dépôt au greffe) ; « 2027-03-15 - Acompte IS 2027 n°1 » est de l'exercice 2027, pas 2026
-  if (s === 'exercice' && doc.anneeEvenement && marquee === null && d && source === 'nom' && Y === d.an && /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(nfc(nom))) Y = null;
+  // 04/12 (audit 5, M1) : même période quelle que soit la source de la date (nom AAAA-MM, année seule en tête, sans date, date de
+  // modification) : pour ces papiers, une année citée sans « exercice / comptes » qui est celle de la date (ou sans autre date que
+  // l'année citée) est l'année de l'événement → exercice d'avant. Une autre année citée est l'exercice (« 2026-06-28 - Procès-verbal
+  // de l'Assemblée 2025 », vrai nom vu dans OneDrive, tests/gestion.mjs)
+  const evenement = s === 'exercice' && !!doc.anneeEvenement;
+  if (evenement && marquee === null && Y !== null && d && Y === d.an) return { annee: Y - 1 };
   if (s === 'mois') {
     // 04/12 (audit 4, G1) : le nom cite le mois avec son année (« relevé de décembre 2026 » reçu le 05/01/2027) : cette période-là ;
     // sinon la date seule (année ET mois, moisCouvert) : jamais l'année du nom avec le mois de la date
@@ -118,7 +152,7 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
     return { annee: d.an, trimestre: Math.ceil(d.mois / 3) };
   }
   // document annuel « sur les revenus 2025 » (avis, déclaration, avance de janvier) : papier de l'année 2026
-  const rv = s === 'an' ? /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(sansMontants(nfc(nom).replace(PREFIXE_DATE, ''))) : null;
+  const rv = s === 'an' ? /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(resteDuNom(nom)) : null;
   if (rv && (Y === null || Y === +rv[1])) return { annee: +rv[1] + 1 };
   if (Y !== null) return { annee: Y };
   if (!d) return null;
@@ -137,13 +171,14 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   // année seule au début (« 2025 - Bilan … ») = année de l'exercice ; nom daté au 31/12 = date de clôture ;
   // reçu après juillet : seulement si le nom cite l'exercice ; plusieurs années citées dont l'année d'avant : celle-ci
   if (source === 'modif') return { annee: d.an - 1 };
-  if (source === 'cite') return { annee: d.an };
+  if (source === 'cite') return { annee: evenement ? d.an - 1 : d.an };
   if (!/^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(nfc(nom))) return { annee: d.an };
   if (d.mois === 12 && d.jour === 31) return { annee: d.an };
   if (cites.includes(d.an - 1)) return { annee: d.an - 1 };
   const anciens = cites.filter((a) => a < d.an - 1);
   if (anciens.length === 1 && !cites.includes(d.an)) return { annee: anciens[0] };
-  if (d.mois <= 7) return { annee: d.an - 1 };
+  // 04/12 (audit 5, M1) : AGO / dépôt au greffe reçu après juillet (dépôt dans les deux mois de l'AGO) : toujours l'exercice d'avant
+  if (d.mois <= 7 || evenement) return { annee: d.an - 1 };
   return null;
 }
 // Mois couvert par un fichier d'un document mensuel (même règle pour les cases et la recherche partout)
@@ -166,7 +201,9 @@ export const exerciceDe = (nom, d, source = 'nom') => { const p = periodeDuDocum
 // « du JJ_MM_AAAA », « du JJ/MM/AAAA » ou « daté du JJ mois » (relevé du 31_12 = décembre).
 const MOIS_LONGS = ['janvier', 'f[ée]vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao[ûu]t', 'septembre', 'octobre', 'novembre', 'd[ée]cembre'];
 const DU_DATE = /\bdu\s+(0?[1-9]|[12]\d|3[01])[_/.-](0?[1-9]|1[0-2])[_/.-](20\d\d)(?!\d)/i;
-const DATE_DU_MOIS = new RegExp(`\\bdat[ée]e? du\\s+(0?[1-9]|[12]\\d|3[01])(?:er)?\\s+(${MOIS_LONGS.join('|')})(?:\\s+(20\\d\\d))?`, 'i');
+// 04/12 (audit 5, G2) : « daté du 5 déc. 2025 », « daté du 3 sept » : mois abrégés FR/EN aussi (le « daté du » rend la lecture sûre)
+const DATE_DU_MOIS = new RegExp(`\\bdat[ée]e? du\\s+(0?[1-9]|[12]\\d|3[01])(?:er)?\\s+(${MOIS_LONGS.join('|')}|${ABREGE})\\.?(?![a-zà-ÿ])(?:\\s+(20\\d\\d))?`, 'i');
+const numMois = (x) => { const i = MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)); return i >= 0 ? i + 1 : ABREGES.findIndex((r) => r.test(x)) + 1; };
 export function dateDuNom(nom) {
   const s = String(nom || '');
   const m = /^\s*(20\d\d)(?:[-_. ](0[1-9]|1[0-2]))?(?:[-_. ](0[1-9]|[12]\d|3[01]))?(?!\d)/.exec(s);
@@ -177,7 +214,7 @@ export function dateDuNom(nom) {
     if (d && +d[3] === +m[1] + 1 && +d[2] === 1) return { an: +m[1], mois: 12, jour: null };
     if (d) return { an: +d[3], mois: +d[2], jour: +d[1] };
     const t = DATE_DU_MOIS.exec(s);
-    if (t) return { an: t[3] ? +t[3] : +m[1], mois: MOIS_LONGS.findIndex((x) => new RegExp(`^${x}$`, 'i').test(t[2])) + 1, jour: +t[1] };
+    if (t) return { an: t[3] ? +t[3] : +m[1], mois: numMois(t[2]), jour: +t[1] };
   }
   return { an: +m[1], mois: m[2] ? +m[2] : null, jour: m[3] ? +m[3] : null };
 }

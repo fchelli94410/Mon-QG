@@ -185,8 +185,12 @@ test('propriétés : cases, fichierCouvreCase et trouverAilleurs d’accord ; un
           if (!compte || seule === null) continue;
           // exception voulue, seulement pour un papier marqué anneeEvenement (04/12, audit 4) : daté AAAA-MM, il cite seulement
           // l'année de sa date sans « exercice » (« 2026-06-20 - PV AGO 2026 » approuve l'exercice 2025) : année de l'événement
-          const anDate = Number(date.slice(0, 4));
-          if (/^\d{4}-\d\d/.test(date) && !exercice && seule === anDate && type === 'evenement') continue;
+          // 04/12 (audit 5, M1) : l'année citée sans « exercice » qui est celle de la date (ou nom sans date) est l'année de l'événement,
+          // quelle que soit la source de la date (AAAA-MM-JJ, AAAA-MM, AAAA seule, aucune)
+          if (!exercice && type === 'evenement' && (!date || seule === Number(date.slice(0, 4)))) {
+            assert.equal(Number(String(c.periode).slice(0, 4)), seule - 1, `année de l’événement mal lue : ${ici}`);
+            continue;
+          }
           // 04/12 (audit 4, G1) : papier du mois / du trimestre qui cite une année SANS mois ni trimestre à côté : la date seule
           // (année ET mois), jamais l'année du nom avec le mois de la date
           if (/^mois|trimestre/.test(type) && !(type === 'trimestre' && / T2 /.test(corps))) {
