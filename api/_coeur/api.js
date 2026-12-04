@@ -88,7 +88,21 @@ async function donnees(c) {
 
 // Une question en deux lignes (Franck, 27/11) : le sujet en gras, et dessous ce que Mon QG demande, en court.
 const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
-const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
+const nom = (c) => String(c || '').replace(/\s*[(;–,<].*$/, '').trim();
+const jjmmCourt = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}` : (/^\d\d\/\d\d$/.test(String(d)) ? String(d) : ''); };
+// Le document que cite une question « est-ce la réponse ? » : noté à la création, sinon relu dans son texte (anciennes questions).
+export function documentQuestion(q) {
+  const ctx = q.contexte || {};
+  if (ctx.document && ctx.document.genre && (ctx.document.nom || ctx.document.de)) return ctx.document;
+  const t = String(q.texte || '');
+  let m = /^(.*?) a écrit « (.*?) »/.exec(t);
+  if (m && nom(m[1])) return { genre: 'mail', de: m[1], objet: m[2], quand: ctx.quand || null, lien: ctx.mail_lien || null };
+  m = /^Fichier « (.*?) »(?: le (\d\d\/\d\d))?/i.exec(t);
+  if (m) return { genre: 'fichier', nom: m[1], quand: m[2] || null, lien: null };
+  m = /^Mail de (.*?) « (.*?) »(?: le (\d\d\/\d\d))?/i.exec(t);
+  if (m) return { genre: 'mail', de: m[1], objet: m[2], quand: m[3] || null, lien: null };
+  return null;
+}
 // 04/12 (règle E) : chaque question dit qui a écrit, l'objet du mail, la date et l'heure, et ce que « Oui » et « Non » déclenchent.
 /** @returns {any} */
 export function presenter(q, d = {}) {
@@ -102,7 +116,9 @@ export function presenter(q, d = {}) {
   const e = effets(q);
   const on = ouiNon(q);
   // Oui / Non seulement (04/12) : la question fermée remplace l'ancienne phrase à plusieurs boutons
-  const r = { ...p, sous: (on && on.question) || p.sous, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le),
+  const fr = a.type === 'fermer_relance'; // la question cite un document : qui / objet / date = ceux du document
+  const r = { ...p, sous: (on && on.question) || p.sous, qui: fr ? p.qui : (qui || null), objet: fr ? p.objet : (objet ? court(objet, 90) : null),
+    quand: fr ? (String(p.quand_doc || '').length > 10 ? quandLisible(p.quand_doc) : (jjmmCourt(p.quand_doc) || null)) : quandLisible(ctx.quand || q.cree_le || q.posee_le),
     oui: (on && on.oui) || p.oui || e.oui, non: (on && on.non) || p.non || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
   // 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
   if (!questionClaire(r)) return { titre: '', sous: '', inutile: true, pas_claire: true };
@@ -146,16 +162,23 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur « ${court(autre.objet, 50)} ». C’est la même chose ?` : `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur ce sujet ?`, oui: 'je n’ajoute rien', non: 'je surveille aussi cette nouvelle réponse' };
   }
   if (a.type === 'fermer_relance') {
-    // 03/12 (Franck) : on montre qui a écrit, l'objet, la date et l'attente concernée ; attente déjà close = question inutile
+    // 04/12 (Franck) : la question cite LE document trouvé (fichier ou mail), avec SA date — jamais « un contact »
+    // ni l'heure à laquelle la question a été créée. Document inconnu = question pas posée.
     const r = parId(relances, a.relance);
     if (!r) return INUTILE;
-    if (q.contexte && q.contexte.preuve) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' }; // F5 : la question cite la preuve trouvée
-    const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
-    const qui = nom(m ? m[1] : '') || 'Un contact';
-    const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';
-    // 04/12 (Franck) : une question qu'un enfant de 10 ans comprend : qui, quand, et ce que Franck attendait, en mots simples
-    return { titre: court(`Mail de ${qui}${objet}${le}`, 80), sous: `${qui} t’a écrit${le ? ' le ' + le.replace(/[() ]/g, '') : ''}. A-t-il fait ce que tu attendais : « ${court(r.objet, 70)} » ?`,
-      oui: 'c’est fait, je ne surveille plus ce sujet', non: 'je continue de surveiller sa réponse' };
+    const doc = documentQuestion(q);
+    if (!doc) return INUTILE;
+    const attendu = court((q.contexte && q.contexte.attendu) || r.objet, 70);
+    const jour = doc.quand ? jjmmCourt(doc.quand) : '';
+    const le = jour ? ` le ${jour}` : '';
+    const oui = 'c’est réglé, je ne surveille plus ce sujet', non = 'je continue de surveiller';
+    if (doc.genre === 'fichier') {
+      return { titre: court(`Fichier reçu${le}`, 80), sous: `Un fichier est arrivé${le} : « ${court(doc.nom, 80)} ». Est-ce ce que tu attendais : « ${attendu} » ?`,
+        oui, non, qui: null, objet: court(doc.nom, 90), quand_doc: doc.quand, lien: doc.lien || null };
+    }
+    const qui = nom(doc.de);
+    return { titre: court(`Mail de ${qui}${le}`, 80), sous: `${qui} t’a écrit${le}${doc.objet ? ` : « ${court(doc.objet, 60)} »` : ''}. Est-ce ce que tu attendais : « ${attendu} » ?`,
+      oui, non, qui, objet: doc.objet ? court(doc.objet, 90) : null, quand_doc: doc.quand, lien: doc.lien || null };
   }
   if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
   return { titre: court(q.texte, 90), sous: '' };
