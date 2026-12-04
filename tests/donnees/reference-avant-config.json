@@ -1658,6 +1658,7 @@
         "f": "i"
        },
        "collecte": "comptable",
+       "horsMails": false,
        "connu": [
         "1GB",
         "CSG d[ée]ductible|\\b6DE\\b"

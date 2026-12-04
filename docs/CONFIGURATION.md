@@ -71,10 +71,10 @@ Ces décisions étaient écrites en commentaire à côté des listes déplacées
 - Dans un dossier Juridique, une décision ne vaut approbation que si elle parle des comptes.
 - 20/11 : avis d'impôt et attestation AG2R : celui qui vient en premier dans le nom décide.
 - 26/11 (Franck) : sociétés où il a des intérêts suivies en CONTRÔLE seulement (bilan, PV d'AG, solde du compte courant).
-- Champs : `freq` `mois` | `trimestre` | `an` | `an-1` | `unique` (+ `apres` : mois de l'année suivante pour un document nommé avec l'année des revenus) ; `collecte` `mail` | `toi` | `comptable`.
+- Champs : `freq` `mois` | `trimestre` | `an` | `an-1` | `unique` (+ `apres` : mois de l'année suivante pour un document nommé avec l'année des revenus) ; `collecte` `mail` | `toi` | `comptable`. 04/12 : `horsMails: false` sur un document perso : la demande peut citer une société (revenu de gérant FCI demandé à Fideliance).
 - 26/11 : compte-titres de FCI suivi ; 25/11 : en 2025 les factures d'abonnement sont dans les justificatifs du mois ; facture du bilan rangée dans les frais de l'année d'après.
 - 26/11 (Franck) : FCI est une SARLU ; gérant majoritaire = indépendant (pas de fiche de paie) ; cotisations Urssaf payées par FCI.
-- 20/11 : « CI » en majuscules, en début de texte ou après une espace (pas « celle-ci »).
+- 20/11 : « CI » en majuscules, en début de texte ou après une espace (pas « celle-ci ») ; 04/12 : aussi après un « / » (« dossier/CI »).
 - 26/11 : depuis 2026 le Crédit Agricole n'émet l'e-relevé de frais que les mois où des frais sont prélevés (janvier, avril, juillet, octobre).
 - 20/11 : le bilan 2025 de Chelsy compte aussi les avances aux SCI Le Trident (5 035 €) et Les Freeriders (8 958 €) ; le don de 1 000 € donne 600 € de réduction mécénat → reçu fiscal obligatoire.
 - « Revenus AAAA » = justificatifs des revenus de l'année ; l'avis et la déclaration sont dans « Revenus AAAA-1 » et « Déclarations et avis » ; la taxe foncière de Montévrain est rangée avec le bien ; chaque case remplie de la déclaration a son justificatif.
