@@ -110,8 +110,9 @@ const estAccuse = (m) => { const t = sansCitation(m.texte).trim(); return (C.acc
 const assez = (cv, el) => (el.type === 'document'
   ? cv.trouves === cv.total || (cv.trouves >= C.seuils.motsDocumentMin && cv.part >= C.seuils.partDocument)
   : cv.trouves === cv.total);
-const preuveFichier = (f) => ({ texte: `fichier « ${court(f.nom, 90)} »`, quand: jour(f.quand), lien: f.lien || null });
-const preuveMail = (m) => ({ texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
+// 04/12 (Franck) : la preuve garde le vrai document (fichier ou mail, nom, expéditeur, date) pour que la question le cite
+const preuveFichier = (f) => ({ genre: 'fichier', nom: f.nom || '', texte: `fichier « ${court(f.nom, 90)} »`, quand: jour(f.quand), lien: f.lien || null });
+const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m.objet || '', texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
@@ -186,6 +187,7 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const q = reste.length === 1 && reste[0].etat === 'probable' ? reste[0] : null;
   const question = q ? {
     element: q.libelle,
+    preuve: q.preuve,
     texte: `${cap(q.preuve.texte)}${q.preuve.quand ? ' le ' + jjmm(q.preuve.quand) : ''} : ça règle « ${court(q.libelle, 60)} » (attente « ${court(r.dossier, 50)} ») ?`
   } : null;
   return { qui, elements: res, fermer, question, nouveaux: res.filter((e) => regle(e) && !e.deja) };
@@ -193,6 +195,8 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
 // Début de l'attente : « Envoyé le » avance à chaque relance, la date de création de la fiche ne bouge pas.
 export function debutAttente(r) { return [jour(r.envoye_le), jour(r.cree_le)].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort()[0] || null; }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Le document cité par la question (jamais l'attente ni la date de la question)
+export const documentDe = (p) => (p && p.genre ? { genre: p.genre, nom: p.nom || null, de: p.de || null, objet: p.objet || null, quand: p.quand || null, lien: p.lien || null } : null);
 function decaler(d, n) { const x = new Date(jour(d) + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 
 // Ligne écrite dans les notes de l'attente pour un élément réglé (relue par reglesDansNotes : jamais refait).
@@ -294,7 +298,9 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
       const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
       if (!rc || rc.statut !== 'ouverte') return;
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 40)}`, texte: q.texte, action: { type: 'fermer_relance', relance: rc.id },
-        contexte: { preuve: true, titre: court(r.dossier, 60), sous: q.texte, qui: r.contact || null, echeance: rc.prochaine || null } });
+        contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
+          qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,
+          mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null } });
     }
   };
   const bilan = await verifierAttentes({ ouvertes: await openRelances(), chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
