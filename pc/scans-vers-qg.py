@@ -45,19 +45,44 @@ def racine_onedrive():
     return None
 
 
-def trouver_table(con):
-    """Table de l'index qui a un chemin et un texte (noms de colonnes reconnus, sans dépendre d'une version)."""
+def trouver_source(con):
+    """Requête (chemin, texte) qui ramène le plus de textes : texte dans la même table que le chemin,
+    ou dans une autre table liée par l'id (ex. table plein-texte à côté de « docs »). Rien n'est écrit."""
+    tables = []
     for (nom,) in con.execute("select name from sqlite_master where type in ('table','view') and name not like 'sqlite_%'"):
         try:
             cols = [r[1] for r in con.execute('pragma table_info("%s")' % nom.replace('"', ''))]
         except sqlite3.Error:
             continue
         bas = {c.lower(): c for c in cols}
-        ch = next((bas[c] for c in COLS_CHEMIN if c in bas), None)
-        tx = next((bas[c] for c in COLS_TEXTE if c in bas), None)
+        tables.append((nom, bas,
+                       next((bas[c] for c in COLS_CHEMIN if c in bas), None),
+                       next((bas[c] for c in COLS_TEXTE if c in bas), None)))
+    essais = []
+    for nom, bas, ch, tx in tables:
         if ch and tx:
-            return nom, ch, tx
-    return None
+            essais.append((nom, 'select "%s" as chemin, "%s" as texte from "%s"' % (ch, tx, nom)))
+    for nb, bb, chb, _ in tables:
+        if not chb:
+            continue
+        cle_b = bb.get('id', 'rowid')
+        for nt, bt, _, txt in tables:
+            if nt == nb or not txt:
+                continue
+            for lien in ('doc_id', 'docid', 'id_doc', 'document_id', 'fichier_id', 'file_id', 'id', 'rowid'):
+                cle_t = bt.get(lien, 'rowid' if lien == 'rowid' else None)
+                if cle_t:
+                    essais.append(('%s + %s' % (nb, nt), 'select b."%s" as chemin, t."%s" as texte from "%s" b join "%s" t on t."%s" = b."%s"'
+                                   % (chb, txt, nb, nt, cle_t, cle_b)))
+    meilleur, n_max = None, 0
+    for nom, sql in essais:
+        try:
+            n = con.execute('select count(*) from (%s) where length(trim(texte)) > 20' % sql).fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n > n_max:
+            meilleur, n_max = (nom, sql), n
+    return meilleur
 
 
 def signature(chemin_complet, texte):
@@ -79,20 +104,20 @@ def main():
         return 1
     sortie = os.path.join(racine, '00 - Claude', 'Index documents', 'vers-qg')
     con = sqlite3.connect('file:' + INDEX + '?mode=ro', uri=True)
-    t = trouver_table(con)
+    t = trouver_source(con)
     if not t:
         print('Table de l\'index non reconnue. Tables et colonnes :')
         for (nom,) in con.execute("select name from sqlite_master where type in ('table','view')"):
             print(' ', nom, [r[1] for r in con.execute('pragma table_info("%s")' % nom.replace('"', ''))])
         return 2
-    table, col_ch, col_tx = t
+    table, requete = t
     try:
         etat = {} if TOUT else json.load(open(ETAT, encoding='utf-8'))
     except (OSError, ValueError):
         etat = {}
     rac = os.path.normcase(os.path.abspath(racine)) + os.sep
     a_envoyer = []
-    for chemin, texte in con.execute('select "%s", "%s" from "%s"' % (col_ch, col_tx, table)):
+    for chemin, texte in con.execute(requete):
         if not chemin or not texte:
             continue
         complet = os.path.abspath(str(chemin))
