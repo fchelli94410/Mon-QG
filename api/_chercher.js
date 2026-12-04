@@ -97,28 +97,33 @@ export function fusionner(nom, qs, lots, plein = 0) {
   });
   return { source: nom, cherche: qs, trouve: res.length, resultats: res.slice(0, MAX_RESULTATS), ...(pagePleine || res.length > MAX_RESULTATS ? { liste_coupee: listeCoupee(res.length) } : {}), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
 }
+const fouilleur = (qs) => async (nom, fn, plein = 0) => fusionner(nom, qs, await Promise.allSettled(qs.map((q) => fn(q))), plein); // 18/11 (audit) : les formulations en même temps
+// 1. CARTE.md : le bon dossier, et la fouille dedans. Audit 2 (M3) : UN dossier de la carte en erreur est nommé dans « erreur »
+// (avant : erreur seulement si TOUS échouaient, sinon « 0 trouvé » sans rien dire et Claude pouvait demander le document).
+export async function sourceCarte(at, qs) {
+  const nomC = 'CARTE.md → bon dossier';
+  if (!at) return { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
+  try {
+    const plan = dossiersDeLaCarte(await lireCarte(at), qs);
+    const rates = new Map();
+    const dansLaCarte = async (q) => {
+      const r = await Promise.allSettled(plan.dossiers.map((d) => dansDossier(at, d, q)));
+      r.forEach((x, i) => { if (x.status === 'rejected') rates.set(plan.dossiers[i], String((x.reason && x.reason.message) || x.reason)); });
+      if (r.every((x) => x.status === 'rejected')) throw r[0].reason;
+      return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
+    };
+    const res = /** @type {any} */ (plan.dossiers.length ? await fouilleur(qs)(nomC, dansLaCarte, 25) : { source: nomC, trouve: 0, resultats: [] });
+    if (rates.size) res.erreur = [res.erreur, 'dossier(s) de la carte pas fouillé(s) : ' + [...rates].map(([d, m]) => `${d} (${m})`).join(', ')].filter(Boolean).join(' ; ');
+    return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
+  } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
+}
 // requetes : 1 à 4 formulations (ex. ["facture eau ACCM", "ACCM", "Saur"]) — chaque source est fouillée avec chacune
 export async function chercherDocument(requetes) {
   const qs = [...new Set((Array.isArray(requetes) ? requetes : [requetes]).map(net).filter(Boolean))].slice(0, 4);
   if (!qs.length) throw new Error('Donne au moins un mot à chercher.');
   const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
-  const fouille = async (nom, fn, plein = 0) => fusionner(nom, qs, await Promise.allSettled(qs.map((q) => fn(q))), plein); // 18/11 (audit) : les formulations en même temps
-  // 1. CARTE.md : le bon dossier, et la fouille dedans (toutes les sources partent en même temps : 18/11, audit)
-  const nomC = 'CARTE.md → bon dossier';
-  const carteP = (async () => {
-    if (!at) return { source: nomC, erreur: 'connexion OneDrive à refaire dans Mon QG : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null };
-    try {
-      const plan = dossiersDeLaCarte(await lireCarte(at), qs);
-      // un dossier de la carte en erreur est signalé, au lieu d'afficher « 0 trouvé »
-      const dansLaCarte = async (q) => {
-        const r = await Promise.allSettled(plan.dossiers.map((d) => dansDossier(at, d, q)));
-        if (r.every((x) => x.status === 'rejected')) throw r[0].reason;
-        return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
-      };
-      const res = plan.dossiers.length ? await fouille(nomC, dansLaCarte, 25) : { source: nomC, trouve: 0, resultats: [] };
-      return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
-    } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
-  })();
+  const fouille = fouilleur(qs);
+  const carteP = sourceCarte(at, qs); // toutes les sources partent en même temps (18/11, audit)
   // 2. Liste de tous les fichiers OneDrive gardée par la mémoire (1 s), FICHIERS SEULS : sans ce filtre les mails passent devant
   //    (raté « bilans FCI » du 17/11 : « 2025 - Bilan - FCI.pdf » y était, noyé sous les mails de « bilans holdings »).
   const [carte, fichiers, od, ol, no] = await Promise.all([

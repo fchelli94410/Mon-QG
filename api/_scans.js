@@ -25,7 +25,7 @@ export function elementsDuLot(lot) {
   const out = [];
   for (const x of l) {
     const chemin = String((x && x.chemin) || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-    if (!chemin || /^[A-Za-z]:/.test(chemin) || chemin.includes('..')) continue;
+    if (!chemin || /^[A-Za-z]:/.test(chemin) || chemin.split('/').includes('..')) continue; // audit 2 (F3) : « Note...pdf » gardé, seul « .. » refusé
     const texte = plat(x.texte);
     if (texte.replace(/\s/g, '').length < 20) continue;
     const i = chemin.lastIndexOf('/');
@@ -43,7 +43,26 @@ export function elementsDuLot(lot) {
  */
 export function ligneScan(ligne, el, jour) {
   const chemin = (el.dossier ? el.dossier + '/' : '') + el.nom;
-  return { id: ligne.id, source: 'document', texte: couper(chemin + '\n' + el.texte, TEXTE_MAX), meta: { ...(ligne.meta || {}), ocr: jour } };
+  return { id: ligne.id, source: 'document', texte: couper(chemin + '\n' + el.texte, TEXTE_MAX), meta: { ...(ligne.meta || {}), ocr: jour, ocr_texte: couper(el.texte, TEXTE_MAX) } };
+}
+
+/**
+ * Audit 2 (M1) : la synchro OneDrive réécrit la ligne du fichier (texte = chemin, meta = dossier) et effaçait le texte lu
+ * dans le scan (le portable ne le renvoie jamais). Le texte est gardé dans meta.ocr_texte et remis à chaque réécriture.
+ * Lecture impossible = erreur (la synchro ne doit pas avancer en perdant le texte).
+ * @param {any[]} lignes @param {(path: string) => Promise<any>} lire
+ */
+export async function garderOcr(lignes, lire) {
+  const parId = new Map();
+  for (let i = 0; i < lignes.length; i += 100) {
+    const ids = lignes.slice(i, i + 100).map((l) => l.id);
+    for (const x of (await lire(`qg_memoire?select=id,texte,meta&id=in.${dansListe(ids)}&meta->>ocr=not.is.null`)) || []) parId.set(x.id, x);
+  }
+  return lignes.map((l) => {
+    const x = parId.get(l.id); if (!x) return l;
+    const m = x.meta || {}; const ocr = m.ocr_texte || String(x.texte || '').split('\n').slice(1).join('\n'); // anciennes lignes : texte après le chemin
+    return ocr ? { ...l, texte: couper(String(l.texte || '') + '\n' + ocr, TEXTE_MAX), meta: { ...(l.meta || {}), ocr: m.ocr, ocr_texte: ocr } } : l;
+  });
 }
 
 // Audit 04/12 (B2) : le nom venu du portable et celui gardé en base peuvent différer d'un espace double ou de la forme
@@ -78,31 +97,59 @@ export function fichierTechnique(f) {
 
 const chem = (p) => p.split('/').map(encodeURIComponent).join('/');
 
+// Audit 2 (G3) : la liste suit @odata.nextLink (les lots « fait - … » restent : au-delà de 200 fichiers, les nouveaux n'étaient plus vus).
+async function listerLots(h) {
+  const out = []; let url = `${G}/me/drive/root:/${chem(DOSSIER_LOTS)}:/children?$select=id,name,file&$top=200`;
+  for (let p = 0; url; p++) {
+    if (p >= 100) throw new Error('lots des scans : liste trop longue (plus de 100 pages)');
+    const r = await fetch(url, { headers: h });
+    if (r.status === 404 && !p) return null; // le portable n'a encore rien déposé
+    if (!r.ok) throw new Error('lots des scans illisibles (' + r.status + ')');
+    const d = await r.json(); out.push(...(d.value || [])); url = d['@odata.nextLink'] || null;
+  }
+  return out;
+}
+export const RESTE = /-reste\.json$/i; export const RESTE_JOURS = 30;
+// Audit 2 (G2) : textes dont le fichier n'est pas (encore) en base → lot « …-reste.json » relu aux passages suivants
+// (avant : comptés « sans_fichier » et perdus au renommage « fait »). Abandon après 30 jours, compté dans « abandonnes ».
+// Renvoie true si le lot lu peut être marqué « fait ».
+async function garderReste(h, f, lot, restes, st, jour) {
+  const depuis = (RESTE.test(f.name) && lot && lot.depuis) || jour;
+  if ((Date.parse(jour) - Date.parse(depuis)) / 86400000 > RESTE_JOURS) { st.abandonnes = (st.abandonnes || 0) + restes.length; return true; }
+  const url = RESTE.test(f.name) ? `${G}/me/drive/items/${f.id}/content` : `${G}/me/drive/root:/${chem(DOSSIER_LOTS + '/' + f.name.replace(/\.json$/i, '-reste.json'))}:/content`;
+  const corps = JSON.stringify({ version: 1, depuis, elements: restes.map((e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte })) });
+  const r = await fetch(url, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: corps });
+  if (!r.ok) { st.erreur = f.name + ' : textes sans fichier pas mis de côté (' + r.status + '), lot gardé'; return false; }
+  st.en_attente = (st.en_attente || 0) + restes.length;
+  return !RESTE.test(f.name); // un lot « reste » réécrit garde son nom : relu au prochain passage
+}
+
 /**
  * Lit les lots déposés, recopie chaque texte dans la ligne du fichier, renomme le lot « fait - … ».
+ * Audit 2 : un lot n'est marqué « fait » qu'après lecture complète (JSON valide, base lisible, chaque texte écrit ou mis de côté).
  * @param {{ at: string, fin: number, lire: (path: string, opts?: any) => Promise<any>, ecrire: (l: any[]) => Promise<number>, jour?: string }} o
  */
 export async function importerScans({ at, fin, lire, ecrire, jour = new Date().toISOString().slice(0, 10) }) {
   const h = { Authorization: 'Bearer ' + at };
-  const r = await fetch(`${G}/me/drive/root:/${chem(DOSSIER_LOTS)}:/children?$select=id,name,file&$top=200`, { headers: h });
-  if (r.status === 404) return { lots: 0 }; // le portable n'a encore rien déposé
-  if (!r.ok) throw new Error('lots des scans illisibles (' + r.status + ')');
-  const lots = ((await r.json()).value || []).filter((f) => f.file && /^lot-.*\.json$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
-  const st = { lots: 0, textes: 0, sans_fichier: 0 };
+  const tous = await listerLots(h);
+  if (!tous) return { lots: 0 };
+  const lots = tous.filter((f) => f.file && /^lot-.*\.json$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const st = /** @type {any} */ ({ lots: 0, textes: 0, sans_fichier: 0 });
   for (const f of lots) {
     if (Date.now() > fin - 3000) { st.suite = true; break; }
     const c = await fetch(`${G}/me/drive/items/${f.id}/content`, { headers: h });
     if (!c.ok) { st.erreur = f.name + ' illisible (' + c.status + ')'; continue; }
     let lot;
-    try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON'; lot = []; }
-    const lignes = [];
+    try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
+    const lignes = [], restes = []; let ko = null;
     for (const el of elementsDuLot(lot)) {
       if (Date.now() > fin - 2000) break;
       const q = `qg_memoire?select=id,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(variantes(el.nom))}&meta->>dossier=in.${dansListe(variantes(el.dossier))}&limit=1`;
-      const t = await lire(q).catch(() => null);
-      if (t && t[0]) lignes.push(ligneScan(t[0], el, jour)); else st.sans_fichier++;
+      let t; try { t = await lire(q); } catch (e) { ko = e; break; } // audit 2 (G2) : base illisible ≠ fichier absent
+      if (t && t[0]) lignes.push(ligneScan(t[0], el, jour)); else restes.push(el);
     }
     if (Date.now() > fin - 2000) { st.suite = true; break; } // lot pas fini : relu en entier au prochain passage (écriture sans doublon)
+    if (ko) { st.erreur = f.name + ' : base illisible (' + String((ko && ko.message) || ko).slice(0, 120) + '), lot gardé'; continue; }
     const voulues = new Set(lignes.map((x) => x.id)).size; // un même fichier deux fois dans le lot = une seule ligne écrite
     if (lignes.length) {
       // Audit 04/12 (H2) : le lot n'est marqué « fait » que si la base a VRAIMENT pris toutes ses lignes ;
@@ -112,7 +159,10 @@ export async function importerScans({ at, fin, lire, ecrire, jour = new Date().t
       st.textes += ecrites;
       if (ecrites < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
     }
-    await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
+    st.sans_fichier += restes.length;
+    if (restes.length && !(await garderReste(h, f, lot, restes, st, jour))) continue;
+    const p = await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
+    if (!p.ok) { st.erreur = f.name + ' : pas renommé (' + p.status + '), relu au prochain passage'; continue; }
     st.lots++;
   }
   return st;

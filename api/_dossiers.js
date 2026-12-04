@@ -409,7 +409,7 @@ export function documentsPourDossiers(dossiers, chemins) {
 export async function suivreDocumentsDossiers(chemins) {
   if (!(chemins || []).length) return 0;
   const aujourdhui = dayParis();
-  const fichiers = chemins.map((c) => ({ nom: String(c).split('/').pop(), quand: aujourdhui }));
+  const fichiers = chemins.map((c) => ({ nom: String(c).split('/').pop(), dossier: String(c), quand: aujourdhui })); // audit 2 (M2) : le dossier compte pour la garde société/bien
   const ouverts = await dossiersOuverts();
   let n = 0;
   const dejaTouches = new Set();

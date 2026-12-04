@@ -133,11 +133,11 @@ test('H7 : envois classés du plus ancien au plus récent, curseur sur le dernie
   const a = envoisATraiter(melange, '2026-12-04T08:00:00Z');
   assert.deepEqual(a.neufs.map((m) => m.id), tous.slice(0, 20).map((m) => m.id));
   assert.equal(a.jusqua, tous[19].sentDateTime);
-  const b = envoisATraiter(melange, a.jusqua);
+  const b = envoisATraiter(melange, a.jusqua, 20, a.ids); // audit 2 (F2) : ids vus à la seconde du curseur
   assert.deepEqual(b.neufs.map((m) => m.id), ['m21', 'm22', 'm23', 'm24', 'm25']);
   // mails sans destinataire : le curseur avance quand même (jamais bloqué dessus)
   const c = envoisATraiter([{ id: 'x', sentDateTime: '2026-12-05T08:00:00Z', toRecipients: [] }], '2026-12-04T00:00:00Z');
-  assert.deepEqual(c, { neufs: [], jusqua: '2026-12-05T08:00:00Z' });
+  assert.deepEqual(c, { neufs: [], jusqua: '2026-12-05T08:00:00Z', ids: ['x'] });
 });
 
 test('M8 : plus de 3 réponses d’un coup : les certaines passent une à une, seules les probables sont bloquées', () => {
@@ -162,7 +162,9 @@ test('H9 : collecte des pièces jointes pas faite ce passage → les mails réce
   assert.deepEqual(r.moves.map((x) => x.id), ['b', 'c', 'd']);
   assert.equal(r.retenus, 1);
   const src = fs.readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(!collecteFaite\)[\s\S]{0,200}retenirSansCollecte/);
+  // audit 2 (G1) : la garde tourne TOUJOURS (collecte partielle), plus seulement quand la collecte n'a pas tourné
+  assert.doesNotMatch(src, /if \(!collecteFaite\)/);
+  assert.match(src, /retenirSansCollecte\(moves, inbox, L\.etat\.lmnpFaits/);
 });
 
 // OneDrive simulé : un fichier « existant » répond à la lecture de son chemin
@@ -171,6 +173,7 @@ function oneDrive(existants = {}) {
   const fetch = async (url, o = {}) => {
     const u = decodeURIComponent(String(url));
     if (u.includes('/rest/v1/qg_memoire?on_conflict')) { ecritsMemoire.push(...JSON.parse(o.body)); return new Response('', { status: 201 }); }
+    if (u.includes('/rest/v1/qg_memoire?select=id,texte,meta')) return json([]); // audit 2 (M1) : texte des scans déjà lu ? (aucun ici)
     if (u.endsWith('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: [
       { '@odata.type': '#microsoft.graph.fileAttachment', id: 'a1', name: 'Facture Saur.pdf', size: 8, contentType: 'application/pdf', isInline: false },
       { '@odata.type': '#microsoft.graph.fileAttachment', id: 'a2', name: 'Ticket travaux Arles.jpg', size: 8, contentType: 'image/jpeg', isInline: false },

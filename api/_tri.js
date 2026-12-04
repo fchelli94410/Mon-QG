@@ -448,7 +448,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const c = await etape('IA (nouveaux mails)', -1e6, () => classer(nouveaux));
     if (c) {
       gemini = c.model;
-      const deja = await mailsAValider();
+      const deja = await mailsAValider(); const rates = new Map(); // audit 2 : tâche pas créée → mail gardé dans la boîte, curseur avant lui
       for (const x of c.out) {
         const m = nouveaux.find((n) => n.k === String(x && x.id));
         if (!m) continue;
@@ -482,9 +482,9 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           continue;
         }
         if (x.type === 'action' && !deja.some((d) => d.titre === String(m.subject || '').slice(0, 200) && d.de === nomDe(m).slice(0, 100))) {
-          await nouvelleLigneMail(m, x.question); actions++;
           // 16/11 23 h (décision de Franck) : le mail à traiter devient une TÂCHE (liste unique, ✉️), cochée seule quand il a répondu
-          await tacheDuMail(m, x.question, x.limite || null).catch((e) => console.warn('tâche du mail', e.message));
+          if (!(await tacheDuMail(m, x.question, x.limite || null).then(() => true, (e) => { console.warn('tâche du mail', e.message); return false; }))) { rates.set(m.id, +new Date(m.receivedDateTime)); const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); continue; }
+          await nouvelleLigneMail(m, x.question); actions++;
           // drapeau dans la boîte (visible dans l'appli Mail de l'iPhone), sans le marquer comme lu
           await fetch(`${G}/me/messages/${m.id}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + j.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ flag: { flagStatus: 'flagged' } }) }).catch(() => {});
           // 28/11 (Franck : « moins de 6 mails dans ma boîte ») : le mail devenu tâche quitte la boîte pour « À traiter » ;
@@ -493,7 +493,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
           if (ids[A_TRAITER]) { const k = moves.findIndex((v) => v.id === m.id); if (k > -1) moves.splice(k, 1); moves.push({ id: m.id, vers: ids[A_TRAITER] }); parDossier[A_TRAITER] = (parDossier[A_TRAITER] || 0) + 1; }
         }
       }
-      L.etat.classeJusqua = nouveaux[nouveaux.length - 1].receivedDateTime;
+      L.etat.classeJusqua = rates.size ? new Date(Math.min(...rates.values()) - 1).toISOString() : nouveaux[nouveaux.length - 1].receivedDateTime;
     } else gemini = 'indisponible (réessai au prochain passage)';
     const MOTS = { cree: 'ajouté', deplace: 'déplacé', annule: 'marqué annulé' };
     if (poses.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
@@ -505,7 +505,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
   let lmnp = /** @type {any} */ ({ ranges: [], aClasser: [], autres: [], echecs: [] });
-  let collecteFaite = false; // audit 04/12 (H9) : la collecte a-t-elle vraiment tourné ce passage ?
   await etape('pièces jointes', 28000, async () => { try {
     const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
     if (jf && jf.at) {
@@ -513,7 +512,6 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const immoId = await dossierNom(j.at, IMMO).catch(() => null);
       const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
       lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat, { debutTri: debut });
-      collecteFaite = true;
       // 26/11 : documents que Franck s'envoie à l'adresse de rangement (fchelli+ranger@altedis.com) : lus, renommés, rangés
       try {
         const b = await import('./_boite.js').then((x) => x.rangerEnvoisAMoi(jf.at));
@@ -541,11 +539,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   const sauter = (nom) => { reportees.push(nom); return Promise.resolve(); };
   const docsDus = !L.etat.docsLe || debut - L.etat.docsLe > 2 * 3600 * 1000;
   if (finEnRetard || !docsDus) { if (docsDus) reportees.push('documents attendus'); } else await etape('documents attendus', 24000, async () => {
-    L.etat.docsLe = debut;
     const { chercher } = await import('./_souvenirs.js');
     let reste = 20;
-    const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, quand: x.quand })); };
-    await verifierDocumentsDossiers(chercherFichiers);
+    const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, dossier: (x.infos || {}).dossier || '', quand: x.quand })); };
+    await verifierDocumentsDossiers(chercherFichiers); L.etat.docsLe = debut; // audit 2 : noté fait seulement après la vérification
   }).catch((e) => console.warn('documents attendus', e.message));
   // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
   // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
@@ -614,11 +611,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   // Audit 04/12 (H9) : la collecte des pièces jointes est reportée après 17 s, le rangement jamais : un mail avec pièce
   // jointe partait dans son dossier avant d'être collecté (la collecte ne lit que la boîte et « Immobilier »). Collecte pas
-  // faite ce passage → ces mails restent où ils sont jusqu'au passage suivant.
-  if (!collecteFaite) {
-    const r = retenirSansCollecte(moves, inbox, L.etat.lmnpFaits || [], debut);
-    if (r.retenus) { moves.length = 0; moves.push(...r.moves); console.log('rangement : ' + r.retenus + ' mail(s) avec pièce jointe gardé(s), collecte pas faite ce passage'); }
-  }
+  // faite ce passage → ces mails restent où ils sont jusqu'au passage suivant. Audit 2 (G1) : même si elle a tourné, elle peut
+  // n'avoir pris qu'une partie (20 mails, envoi raté, pièce reportée) : on regarde TOUJOURS la liste des mails vraiment collectés.
+  const rs = retenirSansCollecte(moves, inbox, L.etat.lmnpFaits || [], debut);
+  if (rs.retenus) { moves.length = 0; moves.push(...rs.moves); console.log('rangement : ' + rs.retenus + ' mail(s) avec pièce jointe gardé(s), pas encore collecté(s)'); }
   const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
   await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
@@ -669,7 +665,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
   // 04/12 (coupure à 60 s de 10 h 16) : documents rangés -> fiches, avec budget ; reporté = gardé pour le passage suivant (jamais perdu)
-  const fiches = [...(L.etat.fichesAttente || []), ...(lmnp.chemins || [])]; if (fiches.length) { const ok = await etape('fiches documents', 16000, () => suivreDocumentsDossiers(fiches).then(() => true).catch((e) => { console.warn('fiches documents', e.message); return true; })); if (ok) delete L.etat.fichesAttente; else L.etat.fichesAttente = fiches.slice(-50); }
+  const fiches = [...(L.etat.fichesAttente || []), ...(lmnp.chemins || [])]; if (fiches.length) { const ok = await etape('fiches documents', 16000, () => suivreDocumentsDossiers(fiches).then(() => true).catch((e) => { console.warn('fiches documents', e.message); return false; })); if (ok) delete L.etat.fichesAttente; else L.etat.fichesAttente = fiches.slice(-50); }
   L.etat.reportees = reportees.filter((n) => ETAPES_DE_FIN.has(n));
   if (!L.etat.reportees.length) delete L.etat.reportees;
   if (JSON.stringify(L.etat) !== etatEcrit) await ecrireEtat(L, L.etat); // 03/12 soir : pas de seconde écriture Notion si rien n'a changé
