@@ -35,9 +35,10 @@
   function aPrendre() {
     const sites = new Map();
     const ajouter = (src, outil, an) => {
-      if (!src || src.erreur) return;
+      if (!src || src.erreur || src.close) return; // 04/12 : année close (2025) = rien à prendre
       for (const g of src.biens || src.groupes || []) for (const d of g.docs || []) {
-        const cs = (d.cases || []).filter((c) => c.etat === 'manque' || c.etat === 'introuvable');
+        // 04/12 : « introuvable » = déjà tranché par Franck (ex. contrat Cleerz) : jamais redemandé
+        const cs = (d.cases || []).filter((c) => c.etat === 'manque');
         if (!cs.length) continue;
         const k = site(d.ou);
         if (!sites.has(k)) sites.set(k, []);

@@ -124,7 +124,7 @@
     return `<tr><td class="doc">${esc(doc.nom)}<small>${esc(ouTrouver(doc))}</small></td>${cellules}</tr>`;
   }
   function carteGroupe(gr) {
-    const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier + (gr.compte.introuvable || 0);
+    const attendus = gr.compte.ok + gr.compte.manque + gr.compte.a_verifier; // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
     const pct = attendus ? Math.round((gr.compte.ok / attendus) * 100) : 100;
     const alerte = gr.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${gr.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(gr.nom)}</h3><span class="gestion">${esc(gr.gestion)}</span>

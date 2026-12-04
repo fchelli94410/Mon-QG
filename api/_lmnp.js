@@ -12,7 +12,7 @@ import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, RE
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
+import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js'; import { fermerAnnee } from './_annee_close.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = CONFIG_LMNP.chemins.LMNP;
@@ -482,8 +482,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const registre = [...REGLES_INITIALES, ...(Array.isArray(reglesLues) ? reglesLues : [])];
   const f = filtrerConstats(ac.anomalies, registre);
   data.autocontrole = { ...ac, ok: f.affiches.length === 0, anomalies: f.affiches, masquees: f.masques.map((m) => ({ code: m.constat.code, bien: m.constat.bien, periode: m.constat.periode, regle: m.regle })), rouvertes: f.rouverts.map((r) => ({ code: r.constat.code, bien: r.constat.bien, periode: r.constat.periode, raison: r.raison, regle: r.regle })) };
-  cache = { cle, t: Date.now(), data };
-  return data;
+  const fin = fermerAnnee(data, ANNEES_CLOSES[an]); cache = { cle, t: Date.now(), data: fin }; // 04/12 : année close = rien à demander
+  return fin;
 }
 
 // Résumé lisible de l'écran « Ce qui manque » (outil MCP etat_lmnp) : mêmes cases que l'écran, rien d'inventé.
@@ -494,7 +494,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP()) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
     const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null };
-    if (c.etat === 'introuvable') introuvables.push(ligne);
+    if (c.etat === 'introuvable') (c.close ? manquants : introuvables).push(ligne); // close : Claude la cherche lui-même (a_clore)
     else if (c.etat === 'manque') (registre.some((e) => correspond(ligne, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }

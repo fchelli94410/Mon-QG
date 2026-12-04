@@ -97,7 +97,7 @@
       const ou = collecte(doc).texte;
       lignes.push({ bien: b.nom, doc: doc.nom, ou, quand: manque.map((c) => c.libelle).join(', '), n: manque.length });
     }
-    for (const a of (d.attendus || [])) lignes.push({ bien: a.bien, doc: a.titre, ou: a.source, quand: a.date ? 'relance ' + a.date.split('-').reverse().slice(0, 2).join('/') : 'attendu', lien: a.lien });
+    for (const a of (d.close ? [] : d.attendus || [])) lignes.push({ bien: a.bien, doc: a.titre, ou: a.source, quand: a.date ? 'relance ' + a.date.split('-').reverse().slice(0, 2).join('/') : 'attendu', lien: a.lien });
     if (!lignes.length) return '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
     return `<ul class="afaire">${lignes.map((l) => `<li><span class="bien">${esc(l.bien)}</span>
       <span>${l.lien ? `<a href="${esc(l.lien)}" target="_blank" rel="noopener">${esc(l.doc)}</a>` : esc(l.doc)}<br><span class="ou">${esc(l.ou)}</span></span><span class="quand">${esc(l.quand)}</span></li>`).join('')}</ul>`;
@@ -106,6 +106,7 @@
   // Pointage bancaire : chaque débit des comptes des biens doit avoir un justificatif (robot du 10 de chaque mois)
   function paiements(d) {
     const p = d.pointage;
+    if (d.close) return '<p class="vide">Année close : rien à justifier.</p>'; // 04/12
     if (!p) return '<p class="vide">Pointage pas encore fait (robot du 10 de chaque mois).</p>';
     const maj = new Date(p.maj).toLocaleDateString('fr-FR');
     const c = p.compte || {};
@@ -137,7 +138,7 @@
         <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Facture d’achat / dépense (fournitures, travaux, ticket)</option><option value="ignore">Pas un document à suivre</option></select>
         <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
     }
-    return lignes.length ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers rangés que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
+    return lignes.length && !d.close ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers rangés que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
   }
   async function classer(id, bouton) {
     const choix = (document.getElementById('cl-' + id) || {}).value;
@@ -181,7 +182,7 @@
   }
 
   function carteBien(b) {
-    const attendus = b.compte.ok + b.compte.manque + b.compte.a_verifier + (b.compte.introuvable || 0);
+    const attendus = b.compte.ok + b.compte.manque + b.compte.a_verifier; // 04/12 : un document tranché « introuvable » (ex. contrat Cleerz) ne fait plus baisser le %
     const pct = attendus ? Math.round((b.compte.ok / attendus) * 100) : 100;
     const alerte = b.dossiersAbsents.length ? `<p class="alerte">Dossier introuvable dans OneDrive : ${b.dossiersAbsents.map(esc).join(', ')}</p>` : '';
     return `<section class="bien-carte"><div class="bien-tete"><h3>${esc(b.nom)}</h3><span class="gestion">${esc(b.gestion)}</span>
@@ -601,6 +602,7 @@
         <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>
         <div class="tuile" style="--c:var(--verif)"><div class="nb">${t.a_verifier}</div><div class="nom">À vérifier</div></div>
         <div class="tuile" style="--c:var(--venir)"><div class="nb">${t.a_venir}</div><div class="nom">À venir</div></div></div>
+        ${d.close ? `<p class="phrase">✓ Année ${d.an} close : tous les documents sont fournis, rien à faire.</p>` : ''}
         ${t.introuvable ? `<p class="sous">∅ ${t.introuvable > 1 ? `${t.introuvable} documents introuvables : tu ne les as pas ; ils ne sont pas comptés comme reçus et je ne te les redemande pas` : "1 document introuvable : tu ne l'as pas ; il n'est pas compté comme reçu et je ne te le redemande pas"} (cases grises).</p>` : ''}
         ${aClasser(d)}
         <section class="bloc"><h2>À récupérer</h2><p class="sous">Documents en retard au ${d.aujourdhui.split('-').reverse().join('/')}, et où les trouver.</p>${aRecuperer(d)}</section>
