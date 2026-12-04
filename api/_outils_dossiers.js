@@ -1,0 +1,283 @@
+// Outils de Mon QG pour l'appli Claude : documents, compta, sujets (dossiers), relances (04/12 : sortis de api/mcp.js, bonne pratique 3.4).
+import {
+  notion, toProperties, withRetry, DOMAINS, relancesDs, isDay, relance, openRelances, getRelance, modifierItem, changerRelance, chercherDocument,
+  verifierCompta, memoireActive, sujetComplet, dossiersOuverts, versDossier, propsMiseAJour, etatDocuments, jourP, Fiches, QG, verdictRelance,
+  relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
+  MAIL_PARAM, avecMail, findProject, clip
+} from './_outils_aides.js';
+
+export const OUTILS = [
+  {
+    name: 'chercher_document',
+    title: 'Chercher un document partout',
+    description: "Trouve un document : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque sujet) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : Franck ne s'en sert pas. Lecture seule.",
+    inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
+    annotations: { readOnlyHint: true },
+    async run(a) { return chercherDocument(a.requetes); }
+  },
+  {
+    name: 'verifier_compta',
+    title: 'Vérifier dans la compta',
+    description: "Pour toute question de compta (déduit ou pas, montant, compte), appelle cet outil et réponds avec les lignes renvoyées, jamais avec un résumé, une fiche ou un mail. Aucune ligne trouvée = dis « pas trouvé dans <document> », jamais « pas déduit ». Trouve dans OneDrive le grand livre (« gd livre »), le FEC, le registre et la plaquette de l'année et de l'entité, et renvoie seulement les lignes qui contiennent tous les mots (accents et majuscules ignorés), avec document, page, compte (« Compte 6xxxx LIBELLÉ ») et les totaux de ces comptes (150 lignes au plus). Lecture seule.",
+    inputSchema: { type: 'object', required: ['mots'], properties: {
+      mots: { type: 'string', description: 'Mots qui doivent tous être sur la ligne (ex. « maurice booking », « électricité »).' },
+      annee: { type: 'integer', description: "Exercice comptable (par défaut : l'année dernière)." },
+      entite: { type: 'string', enum: ['LMNP', 'FCI', 'Chelsy', 'Perso'], description: 'Entité dont on lit la compta.' }
+    } },
+    annotations: { readOnlyHint: true },
+    async run(a) { return verifierCompta(a); }
+  },
+  {
+    name: 'mon_dossier',
+    title: 'Un sujet en détail',
+    description: "Pour « où en est X ? » : fiche complète d'un sujet de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, nom ou adresse du contact, projet ou référence (ex. « Cleerz », « Suffren », « 5037839052 »).' } } },
+    annotations: { readOnlyHint: true },
+    async run(a) {
+      // 17/11 : réponse en un appel depuis l'index (fiche + tâches + relances + mails reliés + journal), mis à jour à chaque changement
+      if (memoireActive() && (a.id || a.recherche)) {
+        const r = await sujetComplet({ recherche: a.recherche, id: a.id }).catch((e) => { console.warn('sujet index', e.message); return null; });
+        if (r && r.trouve) {
+          const d = r.fiche.dossier || {};
+          // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur (la vérité), pas dans l'index
+          if (QG.actif()) { const o = await QG.duDossier(r.fiche.id).catch(() => null); if (o) { r.taches_ouvertes = o.taches_ouvertes; r.relances = o.attentes; } }
+          return { source: 'index (à jour à chaque changement)', id: r.fiche.id, titre: r.fiche.titre, domaine: d.domaine || null, etat: d.etat || null, ...(d.fiche || {}),
+            references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
+            question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
+            taches_ouvertes: r.taches_ouvertes, relances: r.relances, mails_relies: r.mails, journal: r.journal, discussions: r.discussions,
+            ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_sujets_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
+            documents: etatDocuments(d.fiche || {}),
+            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus). ÉTAT ACTUEL = ou + attend + etape seulement ; histo = HISTORIQUE CLOS : n'en ressors jamais un point comme à faire ni comme nouveau. Dès qu'un point se règle : maj_dossier avec ou = « RÉGLÉ jj/mm : … » et retire-le de etape, sinon la prochaine discussion te le fera redemander." };
+        }
+      }
+      const tous = await dossiersOuverts();
+      let d = trouverDossier(tous, a);
+      // 12/11 : un sujet clos reste consultable (fiche archivée, jamais supprimée)
+      if (Array.isArray(d) && !d.length) {
+        const clos = trouverDossier(await dossiersOuverts({ archives: true }), a);
+        if (!Array.isArray(clos)) return { clos: true, id: clos.id, titre: clos.titre, ...clos.fiche, contact: clos.contact || null, lien: clos.url };
+        if (clos.length) return { plusieurs_clos: clos.map((x) => ({ id: x.id, titre: x.titre })) };
+      }
+      if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, sujets: tous.map((x) => x.titre) };
+      if (QG.actif()) {
+        // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur
+        const [ouvert, refs] = await Promise.all([QG.duDossier(d.id), referencesDe(d.id).catch(() => '')]);
+        return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, ...ouvert, lien: d.url };
+      }
+      const [items, refs] = await Promise.all([allItems(), referencesDe(d.id).catch(() => '')]);
+      const taches = items.filter((i) => i.parent === d.id && i.type !== 'Projet').map((i) => ({ id: i.id, titre: i.title, date: i.date ? i.date.start : null }));
+      return { id: d.id, titre: d.titre, domaine: d.domaine, etat: d.etat, ...d.fiche, documents: etatDocuments(d.fiche), references: refs || null, contact: d.contact || null, echeance: d.echeance, prochain_point: d.prochain, question_du_coach: d.question || null, non_d_affilee: d.relances, taches_ouvertes: taches, lien: d.url };
+    }
+  },
+  {
+    name: 'maj_dossier',
+    title: 'Mettre à jour un sujet',
+    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).",
+    inputSchema: { type: 'object', properties: {
+      id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
+      nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
+      ou: { type: 'string' }, attend: { type: 'string' }, etape: { type: 'string' }, question: { type: 'string', maxLength: 120 },
+      contact: { type: 'string' }, echeance: { type: 'string' }, long: { type: 'boolean' }, note: { type: 'string', maxLength: 200 }, clos: { type: 'boolean' },
+      documents_attendus: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, mots: { type: 'string', description: '2 à 4 mots du futur nom de fichier, séparés par des espaces' }, fichier: { type: 'string', description: 'document DÉJÀ en main : chemin OneDrive vu (ajouté coché)' }, quand: { type: 'string', description: 'AAAA-MM-JJ de réception, si déjà en main' } }, required: ['libelle'] } },
+      cocher: { type: 'array', items: { type: 'object', properties: { libelle: { type: 'string' }, fichier: { type: 'string', description: 'nom ou chemin du fichier vu (preuve)' } }, required: ['libelle', 'fichier'] } },
+      retirer_documents: { type: 'array', items: { type: 'string' } },
+      vider_documents: { type: 'boolean', description: 'true = vider toute la liste de documents (réparation)' },
+      objectif: { type: 'string', description: "Objectif de fin (obligatoire pour un dossier nouveau ; peut aussi être donné ou corrigé pour un dossier existant) : l'objectif à atteindre qui le fermera (ex. « Amende annulée ou payée au bon montant »). Sans objectif, pas de dossier : c'est une tâche (ajouter_tache) ou une attente (ajouter_relance)." },
+      references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
+    } },
+    async run(a) {
+      const aujourdhui = jourP();
+      const tous = await dossiersOuverts();
+      let d;
+      if (a.nouveau) {
+        if (!String(a.titre || '').trim()) return { erreur: 'titre manquant' };
+        // 03/12 (Franck) : plus de petits dossiers « · » : une seule chose à faire ou attendre = une tâche
+        if (/^\s*·/.test(a.titre) || !String(a.objectif || '').trim()) return { refuse: true, consigne: 'Pas de dossier pour une seule chose : crée une tâche (ajouter_tache) ou une attente (ajouter_relance). Un dossier = un objectif à atteindre avec plusieurs étapes : redonne nouveau=true avec objectif.' };
+        a.note = [a.note, `Objectif : ${String(a.objectif).trim()}`].filter(Boolean).join(' · ');
+        const proche = trouverDossier(tous, { recherche: a.titre });
+        const motsT = norm(a.titre).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+        if (!Array.isArray(proche) && motsT.filter((w) => norm(proche.titre).includes(w)).length >= 2) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
+        const page = await Fiches.creer(toProperties({ title: a.titre, type: 'Projet', projState: 'En cours', ...(a.domaine ? { domain: a.domaine } : {}) }));
+        d = versDossier(page);
+      } else {
+        d = trouverDossier(tous, a);
+        // 18/11 : un sujet clos (que mon_dossier sait renvoyer) n'était pas trouvé ici -> Claude en créait un doublon
+        if (Array.isArray(d) && !d.length && a.id) {
+          const arch = await dossiersOuverts({ archives: true }).catch(() => []);
+          const x = trouverDossier(arch, { id: a.id });
+          if (!Array.isArray(x)) d = x;
+        }
+        if (Array.isArray(d)) return d.length ? { plusieurs: d.map((x) => ({ id: x.id, titre: x.titre })) } : { introuvable: true, consigne: 'Crée-le avec nouveau=true, titre et domaine.' };
+      }
+      const props = propsMiseAJour(d, a, aujourdhui);
+      if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
+      const page = await Fiches.modifier(d.id, props);
+      if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
+      const n = versDossier(page);
+      // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)
+      let fin = null;
+      try {
+        const { baseActive } = await import('./_coeur/base.js');
+        if (baseActive()) {
+          const k = (await import('./_coeur/index.js')).coeur({ qui: 'claude' });
+          if (String(a.objectif || '').trim()) await k.objectifDossier(n.id, a.objectif);
+          if (a.clos) fin = await k.finirDossier(n.id, n.titre);
+        }
+      } catch (e) { console.warn('dossier cœur :', e.message); }
+      // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
+      const qf = await reglerParClaude({ dossier: n.id, clos: !!a.clos, texte: [a.ou, a.note].filter(Boolean).join(' — ') });
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: fin.taches_ouvertes.map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+    }
+  },
+  {
+    name: 'mes_relances',
+    title: 'Mes relances',
+    description: "Attentes (Franck attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à Franck : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable.",
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    async run() {
+      const today = dayParis(new Date());
+      if (QG.actif()) { const o = await QG.relancesOuvertes(today); return { aujourdhui: today, a_relancer: o.a_relancer.map((r) => QG.courteRelance(r)), en_attente: o.en_attente.map((r) => QG.courteRelance(r)) }; }
+      const all = await openRelances();
+      return { aujourdhui: today, a_relancer: all.filter((r) => r.prochaine_relance && r.prochaine_relance.slice(0, 10) <= today), en_attente: all.filter((r) => !r.prochaine_relance || r.prochaine_relance.slice(0, 10) > today) };
+    }
+  },
+  {
+    name: 'ajouter_relance',
+    title: 'Suivre une relance',
+    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (Franck doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».",
+    inputSchema: {
+      type: 'object', required: ['dossier'],
+      properties: { mail: MAIL_PARAM,
+        dossier: { type: 'string', description: 'Ce qu’on attend, court (pour une échéance : ce que Franck doit faire, verbe + objet).' },
+        date_limite: { type: 'string', description: 'AAAA-MM-JJ : date butoir. Seulement pour une échéance (Franck doit agir avant cette date), jamais pour une simple attente.' },
+        contact: { type: 'string' },
+        envoye_le: { type: 'string', description: 'AAAA-MM-JJ, par défaut aujourd’hui.' },
+        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ, par défaut dans 5 jours ouvrés.' },
+        canal: { type: 'string', enum: ['Mail', 'Téléphone', 'Courrier', 'Autre'] },
+        projet: { type: 'string' },
+        notes: { type: 'string' },
+        tache: { type: 'string', description: "id de la tâche que cette relance remplace (vu dans ma_journee ou mon_dossier) : elle est rangée, pas comptée faite." },
+        forcer: { type: 'boolean', description: 'À mettre à true seulement si Franck confirme que c’est une AUTRE attente qu’une relance proche déjà suivie.' }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      // 03/12 (décision de Franck) : une échéance naît seulement dans le cœur (la base Notion des relances ne connaît que les attentes)
+      if (isDay(a.date_limite)) {
+        if (!QG.actif()) return { cree: false, raison: 'Les échéances demandent le cœur de Mon QG, inactif en ce moment : crée plutôt une tâche datée de la veille (ajouter_tache).' };
+        const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
+        const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, prochaine: a.date_limite, dossier_id: p ? p.id : null, genre: 'echeance', forcer: !!a.forcer });
+        if (!n.cree) return { cree: false, deja: true, raison: n.question ? 'Une échéance proche existe : une question Oui/Non est posée à Franck dans Mon QG.' : 'Cette échéance est déjà suivie. Dis à Franck : « Déjà suivie. »', ...(n.relance ? { existante: QG.courteRelance(n.relance) } : {}) };
+        return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}) });
+      }
+      // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
+      const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
+      if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à Franck : « Déjà suivie. »', existante: v.proche };
+      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Une attente proche existe déjà (même personne ou même sujet). Pose UNE question Oui/Non à Franck : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.', proches: [v.proche] };
+      const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
+      const props = {
+        Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
+        'Envoyé le': { date: { start: envoye } },
+        'Prochaine relance': { date: { start: isDay(a.prochaine_relance) ? a.prochaine_relance : (await import('./_coeur/regles.js')).prochaineRelanceParDefaut(envoye) } },
+        Statut: { select: { name: 'En attente' } },
+        'Nombre de relances': { number: 0 }
+      };
+      if (a.contact) props.Contact = { rich_text: [{ text: { content: clip(a.contact) } }] };
+      if (a.canal) props.Canal = { select: { name: a.canal } };
+      if (a.projet) props.Projet = { rich_text: [{ text: { content: clip(a.projet) } }] };
+      if (a.notes) props.Notes = { rich_text: [{ text: { content: clip(a.notes) } }] };
+      const pageNotion = () => withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: relancesDs() }, properties: props }));
+      // 03/12 phase 2 : l'attente naît dans le cœur (rattachée à son dossier) ; Notion ne reçoit qu'une copie
+      if (QG.actif()) {
+        const p = a.projet ? await findProject(a.projet).catch(() => null) : null;
+        const n = await QG.creerRelance({ objet: a.dossier, contact: a.contact || null, envoye_le: envoye, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, dossier_id: p ? p.id : null });
+        if (!n.cree) return { cree: false, deja: true, raison: 'Cette attente est déjà suivie. Dis à Franck : « Déjà suivie. »', existante: QG.courteRelance(n.relance) };
+        let note;
+        try { const pg = await pageNotion(); await QG.lierNotion('qg_relances', n.relance.id, pg.id); }
+        catch (e) { note = 'Attente enregistrée ; la copie Notion a échoué (sans effet sur Mon QG).'; }
+        let tacheRangee;
+        if (a.tache && !String(a.tache).startsWith('ms_')) {
+          const t = await QG.tacheParId(a.tache);
+          if (t) {
+            await QG.modifierTache(t, { abandon: true });
+            if (t.notion_id) await modifierItem(t.notion_id, { archived: true, faitLe: null }, { dominos: false }).catch(() => {});
+            tacheRangee = { id: t.id, titre: t.titre, rangee: true };
+          } else tacheRangee = { id: a.tache, rangee: false, raison: 'tâche introuvable' };
+        }
+        return avecMail(a, { cree: true, ...QG.courteRelance(n.relance), ...(p ? { rattachee_a: p.title } : {}), ...(tacheRangee ? { tache_remplacee: tacheRangee } : {}), ...(note ? { note } : {}) });
+      }
+      const c = await pageNotion();
+      // 23/11 (Franck : relance « demain » créée depuis la carte du devis, la tâche restait dans sa journée) :
+      // la tâche remplacée est rangée (Archivé, sans « Fait le »), sans dominos pour ne pas fermer la relance qu'on vient de créer
+      let tacheRangee;
+      if (a.tache && !String(a.tache).startsWith('ms_')) {
+        tacheRangee = await modifierItem(a.tache, { archived: true, faitLe: null }, { dominos: false })
+          .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
+          .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
+      }
+      await relanceCreee(relance(c)); // inscrite aussi dans le cœur
+      if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
+      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}));
+    }
+  },
+  {
+    name: 'modifier_relance',
+    title: 'Mettre à jour une relance',
+    description: "Met à jour une attente : action « relance » (Franck vient de relancer : compteur +1, prochaine relance dans 5 jours ouvrés sauf date donnée), « repondu » (la réponse est arrivée), « clos » (abandonné), ou simplement une nouvelle date. Donne l'id (vu dans mes_relances) ou des mots du dossier ; si plusieurs correspondent, demande lequel.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        recherche: { type: 'string', description: 'Mots du dossier ou du contact, si pas d’id.' },
+        action: { type: 'string', enum: ['relance', 'repondu', 'clos', 'date'] },
+        prochaine_relance: { type: 'string', description: 'AAAA-MM-JJ' },
+        notes: { type: 'string' }
+      }
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      // 03/12 phase 2 : l'attente est cherchée et changée d'abord dans le cœur ; sa copie Notion suit (mêmes dominos)
+      if (QG.actif()) {
+        let r0 = a.id ? await QG.relanceParId(a.id) : null;
+        if (!a.id) {
+          if (!norm(a.recherche || '')) throw new Error('Il faut un id ou des mots du dossier.');
+          const found = await QG.chercherRelances(a.recherche);
+          if (found.length > 1) return { modifie: false, raison: 'Plusieurs attentes correspondent, demande laquelle.', choix: found.slice(0, 8).map((x) => QG.courteRelance(x)) };
+          r0 = found[0] || null;
+          if (!r0) return { modifie: false, raison: 'Aucune attente en cours ne correspond à « ' + a.recherche + ' ».' };
+        }
+        if (r0) {
+          const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
+          if (!action) throw new Error('Rien à modifier.');
+          const apres = await QG.modifierRelance(r0, action, { prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : null, notes: a.notes });
+          let effets = [], note;
+          if (r0.notion_id) {
+            try {
+              const row = await getRelance(r0.notion_id);
+              effets = (await changerRelance(row.id, action, { row, prochaine: isDay(a.prochaine_relance) ? a.prochaine_relance : apres.prochaine, notes: a.notes })).effets || [];
+            } catch (e) { note = 'Copie Notion pas mise à jour (' + e.message + ') : sans effet sur Mon QG.'; }
+          }
+          return { modifie: true, ...QG.courteRelance(apres), statut: apres.statut, ...(effets.length ? { effets } : {}), ...(note ? { note } : {}) };
+        }
+      }
+      let row;
+      if (a.id) {
+        row = await getRelance(a.id);
+      } else {
+        const q = norm(a.recherche || '');
+        if (!q) throw new Error('Il faut un id ou des mots du dossier.');
+        const found = (await openRelances()).filter((r) => norm(r.dossier + ' ' + (r.contact || '')).includes(q));
+        if (!found.length) return { modifie: false, raison: 'Aucune relance en cours ne correspond à « ' + a.recherche + ' ».' };
+        if (found.length > 1) return { modifie: false, raison: 'Plusieurs relances correspondent, demande laquelle.', choix: found.slice(0, 8) };
+        row = found[0];
+      }
+      // porte unique (10/11) : mêmes dominos que dans l'appli (tâche « relancer X » liée rangée quand l'attente finit)
+      const action = a.action || (isDay(a.prochaine_relance) ? 'date' : a.notes ? 'notes' : '');
+      if (!action) throw new Error('Rien à modifier.');
+      const r = await changerRelance(row.id, action, { row, prochaine: a.prochaine_relance, notes: a.notes });
+      await relanceModifiee(row.id, action, isDay(a.prochaine_relance) ? a.prochaine_relance : null);
+      return Object.assign({ modifie: true, effets: r.effets }, r.relance);
+    }
+  }
+];

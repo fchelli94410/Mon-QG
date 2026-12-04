@@ -79,7 +79,7 @@ test('aucun fichier de code en double dans le dépôt (même contenu à deux end
 });
 
 // --- Fichiers trop gros : un fichier déjà gros ne grossit plus ; un nouveau fichier reste sous 700 lignes.
-const PLAFONDS = { 'api/mcp.js': 1367, 'api/_tri.js': 1291, 'api/_lmnp.js': 1000, 'api/home.js': 840, 'api/_coeur/index.js': 820, 'api/_souvenirs.js': 704 };
+const PLAFONDS = { 'api/_tri.js': 1291, 'api/_lmnp.js': 1000, 'api/home.js': 840, 'api/_coeur/index.js': 820, 'api/_souvenirs.js': 704 };
 test('taille des fichiers : les gros ne grossissent plus, les autres restent sous 700 lignes', () => {
   for (const f of fichiersCode()) {
     const n = lire(f).split('\n').length;
@@ -102,7 +102,7 @@ test('registre des règles : identifiants uniques, section des règles remplacé
 // --- Décisions dites à l'oral jamais écrites : cause = rien ne forçait l'écriture. Règle : toute décision est notée
 // (noter_journal) avant la réponse, et retenir est appelé avant la réponse finale.
 test('décision dite à l’oral : la règle d’écriture est dans les règles données à Claude', () => {
-  const mcp = lire('api/mcp.js');
+  const mcp = ['api/mcp.js', 'api/_outils_journee.js', 'api/_outils_notes.js', 'api/_outils_dossiers.js'].map(lire).join('\n');
   assert.match(mcp, /retenir/);
   assert.match(mcp, /noter_journal/);
   assert.match(lire('docs/REGLES.md'), /décision.*(noter_journal|journal)/i);
