@@ -757,6 +757,9 @@ async function suivreEnvois(at, etat, inbox, debut) {
   return { ajoutees, recues, relancees };
 }
 
+// Étapes placées après le rangement : si l'une est reportée, le passage suivant leur laisse la place (04/12)
+export const ETAPES_DE_FIN = new Set(['revue', 'à ranger', 'rappels', 'drapeaux', 'tâches répondues', 'mails à valider', 'abonnement']);
+
 // ---------- Le passage ----------
 export async function trierMails({ force = false, direct = false, nuit = false } = {}) {
   const debut = Date.now();
@@ -1044,7 +1047,14 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // 11/11 : questions du Coach sur les sujets (une fois par jour, au premier passage entre 5 h et 11 h, heure de Paris)
   const hParis = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date()));
   // 23/11 : documents attendus arrivés autrement (scan, copie à la main) : cochés depuis la liste des fichiers OneDrive de la mémoire
-  await etape('documents attendus', 24000, async () => {
+  // 04/12 : « documents attendus » (11-14 s) et « questions » (3-15 s) passaient toujours avant la fin du tri, qui était reportée
+  // à chaque passage (tâches répondues, rappels, drapeaux, mails à valider jamais faits). Documents attendus : au plus toutes les 2 h ;
+  // si le passage d'avant a reporté une étape de fin, ces deux étapes lentes laissent leur place cette fois-ci (E9).
+  const finEnRetard = (L.etat.reportees || []).some((n) => ETAPES_DE_FIN.has(n));
+  const sauter = (nom) => { reportees.push(nom); return Promise.resolve(); };
+  const docsDus = !L.etat.docsLe || debut - L.etat.docsLe > 2 * 3600 * 1000;
+  if (finEnRetard || !docsDus) { if (docsDus) reportees.push('documents attendus'); } else await etape('documents attendus', 24000, async () => {
+    L.etat.docsLe = debut;
     const { chercher } = await import('./_souvenirs.js');
     let reste = 20;
     const chercherFichiers = async (q) => { if (reste-- <= 0) return []; return (await chercher(q, { sources: ['document'], limite: 10 })).map((x) => ({ nom: x.titre, quand: x.quand })); };
@@ -1055,7 +1065,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
   // 04/12 (règles B, C) : à chaque tri, le guichet des questions relit toutes les questions ouvertes (et les anciennes du Coach
   // Notion) : réponse déjà écrite → « Traité » avec une ligne au journal ; doublons (même mail, fil, attente) réunis.
-  if (coeurActif()) await etape('questions', 18000, async () => {
+  if (coeurActif() && finEnRetard) await sauter('questions');
+  else if (coeurActif()) await etape('questions', 18000, async () => {
     const { coeur } = await import('./_coeur/index.js');
     const { fileQuestions } = await import('./_coeur/api.js');
     // temps borné : l'étape finit au plus tard à 42 s du début du tri (la fin du tri doit toujours être enregistrée, E9)
@@ -1163,6 +1174,8 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   abo = (await etape('abonnement', 7000, () => garderAbonnement(j.at, L.etat).catch((e) => 'raté ' + e.message))) || '';
   if (abo) console.log('abonnement outlook :', abo, L.etat.subFin || '');
   const claude = actions ? ((await etape('claude', 6000, () => reveillerClaude().catch((e) => 'raté ' + e.message))) || '') : '';
+  L.etat.reportees = reportees.filter((n) => ETAPES_DE_FIN.has(n));
+  if (!L.etat.reportees.length) delete L.etat.reportees;
   if (JSON.stringify(L.etat) !== etatEcrit) await ecrireEtat(L, L.etat); // 03/12 soir : pas de seconde écriture Notion si rien n'a changé
   // 14/11 : chaque pièce jointe enregistrée est notée au Journal avec son dossier exact (Claude retrouve un fichier sans chercher)
   if ((lmnp.chemins || []).length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
