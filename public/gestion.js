@@ -79,9 +79,12 @@
 
   // 04/12 : pour chaque manquant, déjà demandé (à qui, quand) ou encore à demander
   const jjmm = (d) => String(d || '').split('-').reverse().slice(0, 2).join('/');
-  function statutDemande(manque) {
+  // 04/12 (audit) : un papier à télécharger soi-même n'est pas « pas encore demandé » (en rouge) mais « à récupérer toi-même »
+  function statutDemande(manque, doc) {
+    if (!manque.length) return '';
     const dem = manque.filter((c) => c.demande).sort((a, b) => String(b.demande.date).localeCompare(String(a.demande.date)))[0];
     if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; return `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
+    if (doc && doc.collecte === 'toi') return '<br><span class="ou">À récupérer toi-même</span>';
     return '<br><span class="ou" style="color:var(--manque)">Pas encore demandé</span>';
   }
 
@@ -89,14 +92,16 @@
   function aRecuperer(d) {
     const lignes = [];
     for (const gr of d.groupes) for (const doc of gr.docs) {
+      // 04/12 (audit) : les cases « À vérifier » (mois avec activité) sont listées aussi, plus seulement les manquantes
       const manque = doc.cases.filter((c) => c.etat === 'manque');
-      if (!manque.length) continue;
-      const cles = JSON.stringify(manque.map((c) => `doc|${gr.id}|${doc.id}|${c.periode}`));
+      const averifier = doc.cases.filter((c) => c.etat === 'a_verifier');
+      if (!manque.length && !averifier.length) continue;
+      const cles = JSON.stringify([...manque, ...averifier].map((c) => `doc|${gr.id}|${doc.id}|${c.periode}`));
       lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(ouTrouver(doc))}</span>
         <span class="choix"><button class="btn petit" data-decider="sansobjet" data-cles='${esc(cles)}'>N'existe pas</button>
         <button class="btn petit" data-decider="introuvable" data-cles='${esc(cles)}'>Je ne l'ai pas</button></span>
-        ${statutDemande(manque)}</span>
-        <span class="quand">${esc(manque.map((c) => c.libelle).join(', '))}</span></li>`);
+        ${statutDemande(manque, doc)}${averifier.length ? `<br><span class="ou" style="color:var(--verif)">À vérifier : ${esc(averifier.map((c) => c.libelle).join(', '))}</span>` : ''}</span>
+        <span class="quand">${esc([...manque, ...averifier].map((c) => c.libelle).join(', '))}</span></li>`);
     }
     for (const f of d.impotsNonLus || []) lignes.push(`<li><span class="bien">À lire</span><span>${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a>` : esc(f.nom)}<br><span class="ou">Rangé mais chiffres jamais notés : demande à Claude de le lire</span></span><span class="quand">revenus ${esc(String(f.an))}</span></li>`);
     for (const a of d.attendus || []) lignes.push(`<li><span class="bien">Mon QG</span><span>${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a>` : esc(a.titre)}<br><span class="ou">${esc(a.source)}</span></span><span class="quand">${a.date ? esc(a.date.split('-').reverse().slice(0, 2).join('/')) : 'attendu'}</span></li>`);
@@ -121,7 +126,8 @@
     const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'introuvable' ? '∅' : c.etat === 'a_verifier' ? '?' : '·';
     const etiquette = span > 1 ? `${texte} ${c.etat === 'ok' ? (c.fichiers.length > 1 ? c.fichiers.length + ' documents' : 'Reçu') : ETATS[c.etat]}${span >= 12 ? ' — ' + c.libelle : ''}` : texte;
-    const contenu = c.etat === 'ok' ? `<a href="${esc(c.fichiers[0].lien)}" target="_blank" rel="noopener">${esc(etiquette)}</a>` : `<span>${esc(etiquette)}</span>`;
+    // 04/12 (audit) : « déjà connu » (chiffre noté, sans fichier) : pas de lien vide
+    const contenu = c.etat === 'ok' && c.fichiers[0].lien ? `<a href="${esc(c.fichiers[0].lien)}" target="_blank" rel="noopener">${esc(etiquette)}</a>` : `<span>${esc(etiquette)}</span>`;
     return `<td class="c ${c.etat}"${sp} title="${esc(titre)}">${contenu}</td>`;
   }
   function ligneDoc(doc) {

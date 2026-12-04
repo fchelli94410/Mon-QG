@@ -40,7 +40,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -53,7 +53,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:othenys))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:othenys))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -93,7 +93,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -106,7 +106,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:sleeping ?paris))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -146,7 +146,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -159,7 +159,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -199,7 +199,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -212,7 +212,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:free ?riders))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:free ?riders))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -252,7 +252,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -265,7 +265,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:boost ?invest))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:boost ?invest))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -305,7 +305,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -318,7 +318,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -358,7 +358,7 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -371,7 +371,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:trident))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "re": "^(?=.*(?:trident))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
@@ -457,7 +457,7 @@
        "freq": "an",
        "apres": 2,
        "mots": {
-        "re": "relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+        "re": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
         "f": "i"
        },
        "collecte": "toi",
@@ -733,7 +733,7 @@
        "cloture": true,
        "limite": 6,
        "mots": {
-        "re": "fideliance",
+        "re": "^(?!.*(?:formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*fideliance",
         "f": "i"
        },
        "dossiers": [
@@ -765,7 +765,7 @@
        "freq": "an-1",
        "limite": 5,
        "mots": {
-        "re": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels",
+        "re": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels",
         "f": "i"
        },
        "collecte": "comptable",
@@ -810,7 +810,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*(?:kbis|cession|statuts|modification|transfert)).*(?:greffe.*(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes)|(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes).*greffe)",
         "f": "i"
        },
        "dossiers": [
@@ -830,8 +830,8 @@
        "cloture": true,
        "limite": 5,
        "mots": {
-        "re": "imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d)",
-        "f": "i"
+        "re": "[Ii]mp[ôoÔO]ts? sur les [Ss]oci[ée]t[ée]s|IMP[ÔO]T SUR LES SOCI[ÉE]T[ÉE]S|\\b2572\\b|(?:[Ss]olde|SOLDE) (?:[dD].)?IS\\b|(?:[Aa]compte|ACOMPTE).{0,10}\\bIS\\b|\\bIS\\b.{0,10}(?:[Ss]olde|SOLDE|[Aa]compte|ACOMPTE|20\\d\\d)",
+        "f": ""
        },
        "collecte": "toi",
        "ou": "impots.gouv (espace professionnel)",
@@ -881,7 +881,7 @@
        "freq": "an",
        "apres": 4,
        "mots": {
-        "re": "^(?=.*urssaf)(?=.*attestation)",
+        "re": "^(?=.*urssaf)(?=.*attestation)(?!.*(?:vigilance|r[ée]gularit[ée]))",
         "f": "i"
        },
        "collecte": "toi",
@@ -968,6 +968,7 @@
    "groupes": [
     {
      "id": "banque",
+     "attendu": "TEST",
      "nom": "Banque",
      "gestion": "Crédit Agricole (compte courant, compte excédent, dépôt à terme)",
      "dossiers": [
@@ -994,7 +995,7 @@
        ],
        "jour": 28,
        "mots": {
-        "re": "compte courant",
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*compte courant",
         "f": "i"
        },
        "collecte": "toi",
@@ -1013,7 +1014,7 @@
        "jour": 28,
        "moisSuivant": true,
        "mots": {
-        "re": "e.relev[ée]|frais bancaires",
+        "re": "e-relev[ée]|e\\.relev[ée]|frais bancaires",
         "f": "i"
        },
        "collecte": "toi",
@@ -1104,10 +1105,11 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "les ?3 ?m.{0,40}(plaquette|bilan|comptes|\\bag\\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m",
+        "re": "les ?3 ?m\\b.{0,40}(plaquette|bilan|comptes)|(plaquette|bilan|comptes).{0,40}les ?3 ?m\\b",
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|bilan",
        "ou": "Fideliance"
       },
       {
@@ -1120,6 +1122,7 @@
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|cc",
        "ou": "Fideliance"
       },
       {
@@ -1132,6 +1135,7 @@
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|bilan",
        "ou": "Fideliance"
       },
       {
@@ -1144,6 +1148,7 @@
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|bilan",
        "ou": "Fideliance"
       },
       {
@@ -1152,10 +1157,11 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders",
+        "re": "^(?=.*free ?riders)(?=.*(?:compte courant|\\bcca?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|cc",
        "ou": "Fideliance"
       },
       {
@@ -1164,16 +1170,18 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident",
+        "re": "^(?=.*trident)(?=.*(?:compte courant|\\bcca?\\b))",
         "f": "i"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|cc",
        "ou": "Fideliance"
       }
      ]
     },
     {
      "id": "comptes",
+     "attendu": "TEST",
      "nom": "Comptes annuels et impôts",
      "gestion": "Exercice du 1er janvier au 31 décembre",
      "dossiers": [
@@ -1186,7 +1194,7 @@
        "freq": "an-1",
        "limite": 5,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|comptes annuels)",
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels)",
         "f": "i"
        },
        "collecte": "comptable",
@@ -1247,7 +1255,7 @@
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*(?:kbis|cession|statuts|modification|transfert)).*(?:greffe.*(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes)|(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes).*greffe)",
         "f": "i"
        },
        "dossiers": [
@@ -1267,8 +1275,8 @@
        "cloture": true,
        "limite": 5,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d))",
-        "f": "i"
+        "re": "^(?!.*(?:[Ll](?:es|ES) ?3 ?[Mm]\\b|[Ff](?:ree|REE) ?[Rr](?:iders|IDERS)|[Tt](?:rident|RIDENT))).*(?:[Ii]mp[ôoÔO]ts? sur les [Ss]oci[ée]t[ée]s|IMP[ÔO]T SUR LES SOCI[ÉE]T[ÉE]S|\\b2572\\b|(?:[Ss]olde|SOLDE) (?:[dD].)?IS\\b|(?:[Aa]compte|ACOMPTE).{0,10}\\bIS\\b|\\bIS\\b.{0,10}(?:[Ss]olde|SOLDE|[Aa]compte|ACOMPTE|20\\d\\d))",
+        "f": ""
        },
        "collecte": "toi",
        "ou": "impots.gouv (espace professionnel)",
@@ -1297,7 +1305,7 @@
        "cloture": true,
        "limite": 6,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:fideliance)",
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident|formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*(?:fideliance)",
         "f": "i"
        },
        "dossiers": [
@@ -1340,6 +1348,7 @@
     },
     {
      "id": "juridique",
+     "attendu": "TEST",
      "nom": "Juridique (une fois)",
      "gestion": "Documents à garder tant que la société existe",
      "dossiers": [
@@ -1416,6 +1425,10 @@
     "re": "imp[ôo]ts? (sur le revenu|perso)|\\bIR\\b|d[ée]claration de revenus|\\bifu\\b|ag2r|\\bper\\b|pinel|madelin|pr[ée]l[èe]vement [àa] la source",
     "f": "i"
    },
+   "horsMails": {
+    "re": "\\bfci\\b|chelsy|othenys|sleeping ?paris|\\b(?:les ?)?3 ?m\\b|les trois m\\b|free ?riders|boost ?invest|fantastiques|trident",
+    "f": "i"
+   },
    "decisions": {
     "fn": [
      "03 - Finances personnelles/31 - Impôts/Gestion perso 2024 - décisions.json",
@@ -1461,7 +1474,6 @@
        "collecte": "toi",
        "connu": {
         "cle": "avis.avance",
-        "mot": "avance",
         "libelle": "Avance de janvier (sur l’avis des revenus de l’année d’avant)",
         "decalage": -1
        },
@@ -1485,7 +1497,7 @@
        "freq": "an",
        "limite": 9,
        "mots": {
-        "re": "^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
+        "re": "^(?!.*(?:fonci|habitation|\\blocales?\\b))(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
         "f": "i"
        },
        "collecte": "toi",
@@ -1646,7 +1658,10 @@
         "f": "i"
        },
        "collecte": "comptable",
-       "connu": "1GB",
+       "connu": [
+        "1GB",
+        "CSG d[ée]ductible|\\b6DE\\b"
+       ],
        "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
       {
