@@ -25,3 +25,4 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | T4 | Dépôt en ligne de la liasse (télétransmission) | manque | | à définir après choix (service payant : accord de Franck) |
 | T5 | Restauration de la sauvegarde testée | manque | | restaurer dans une base vide et comparer |
 | T6 | Aucun test ne s'appuie sur un chiffre périmé | partiel | tests/ecarts-2025.test.js | même test que L3 |
+| T7 | Double lecture de tout chiffre tiré d'un scan avant de l'enregistrer | manque | | enregistrer un chiffre lu une seule fois doit être refusé ou signalé |

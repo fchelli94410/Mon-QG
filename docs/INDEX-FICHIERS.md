@@ -84,6 +84,7 @@
 | Fichier | Rôle |
 |---|---|
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
+| `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |

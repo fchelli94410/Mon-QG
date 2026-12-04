@@ -1,0 +1,25 @@
+# Audit des failles (compteur) — version 1, 05/12/2026
+
+Une **faille** = un cas où l'outil peut afficher un résultat faux, ou ne pas faire ce qu'il doit, sans prévenir (définition de Franck, 04/12). Chaque faille est reliée à une exigence de `docs/MATRICE-EXIGENCES.md`. Objectif : **0 faille ouverte**. Le compteur s'affiche avec `node scripts/compteur-failles.mjs`.
+
+Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non contrôlé` (rien ne le vérifie), `règle non sourcée` (règle fiscale sans source ni date), `test périmé` (un test s'appuie sur un vieux chiffre), `reprise non testée` (panne ou changement sans test).
+États : `ouverte`, `fermée` (avec le test qui la bloque).
+
+| Réf | Faille | Classe | Exigence | État | Preuve ou test bloquant |
+| --- | --- | --- | --- | --- | --- |
+| A01 | FCI : pas de comptabilité à partie double (bilan 2025 saisi à la main) | fonction absente | F1 | ouverte | api/_fci.js, config/fci.json |
+| A02 | FCI : liasse 2033 A à G, 2065, 2065 bis et ter non produite | fonction absente | F2 | ouverte | aucune trace dans api/, config/, docs/ |
+| A03 | Chelsy : pas de comptabilité à partie double | fonction absente | C1 | ouverte | api/_chelsy.js, config/chelsy.json |
+| A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | ouverte | solde d'IS lu dans un document |
+| A05 | LMNP : 2033 E, 2031 bis et suite, état 39 C non produits | fonction absente | L1 | ouverte | grep des formulaires dans api/ |
+| A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
+| A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |
+| A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | ouverte | |
+| A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | ouverte | outil noter_chiffre |
+| A10 | Règles fiscales sans source ni date de contrôle (ex. déduction 10 % 2025 « à vérifier ») | règle non sourcée | T2 | ouverte | config/fiscalite.json |
+| A11 | Loi de finances 2027 non suivie | règle non sourcée | L4 | ouverte | PLF 2027 en discussion |
+| A12 | Aucun calendrier des dates limites ni rappel | fonction absente | T1 | ouverte | |
+| A13 | Copie de test du registre 2026 périmée (7 841 € et 13 292 € « provisoires ») | test périmé | L3 | ouverte | tests/registre-2026.json |
+| A14 | Sauvegarde de nuit jamais restaurée en test | reprise non testée | T5 | ouverte | .github/workflows/sauvegarde.yml |
+| A15 | Pas d'écran de contrôle avant dépôt | fonction absente | T3 | ouverte | |
+| A16 | Pas de dépôt en ligne de la liasse (choix payant : accord de Franck) | fonction absente | T4 | ouverte | |
