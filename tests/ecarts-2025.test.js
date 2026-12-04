@@ -28,3 +28,18 @@ test('2025 close : les écarts Montévrain ont leur cause écrite, et le FEC ne 
   for (const e of ex) { assert.ok(c.controles.some((x) => x.libelle === e.libelle)); assert.ok(e.cause.length > 20); }
   assert.match(fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8'), /ANNEES_CLOSES\[an\] \? \[\] : ecartsFEC/);
 });
+
+test('documents comptables : « 2026-11-18 - Grand livre LMNP 2025 » est un document 2025, pas 2026', async () => {
+  const { documentsCompta } = await import('../api/_compta.js');
+  const l = [{ nom: '2026-11-18 - Fideliance - Grand livre LMNP 2025 (gd livre) - Compta LMNP.pdf', dossier: 'LMNP' }, { nom: 'LMNP 2026 - Registre.xlsx', dossier: 'LMNP/LMNP26' }];
+  assert.deepEqual(documentsCompta(l, { annee: 2026, entite: 'LMNP' }).map((x) => x.nom), ['LMNP 2026 - Registre.xlsx']);
+  assert.equal(documentsCompta(l, { annee: 2025, entite: 'LMNP' }).length, 1);
+});
+
+test('provision N-1 : une extourne du même montant l\'annule, plus d\'alerte', async () => {
+  const { provisionsRededuites } = await import('../api/_controles.js');
+  const prov = [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }];
+  const ch = Array.from({ length: 10 }, () => ({ Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': 104.4, Bien: 'Le Havre', Date: '2026-02-01' }));
+  assert.equal(provisionsRededuites(prov, ch).length, 1);
+  assert.equal(provisionsRededuites(prov, [...ch, { Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': -1032, Bien: 'Le Havre', Date: '2026-01-01' }]).length, 0);
+});

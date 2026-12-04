@@ -91,6 +91,9 @@ export function documentsCompta(liste, { annee, entite } = {}) {
   const ordre = (n) => (/livre/.test(n) ? 0 : /\bfec\b/.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
   return liste.filter((x) => {
     const n = sansAccent(x.nom), tout = sansAccent((x.dossier || '') + '/' + x.nom);
+    // 04/12 : la date de rangement en tête du nom (« 2026-11-18 - … grand livre 2025 ») ne dit pas l'exercice
+    const ans = /** @type {string[]} */ (sansAccent(x.nom).replace(/^\d{4}-\d{2}(-\d{2})?\s*-\s*/, '').match(/20\d\d/g) || []);
+    if (annee && ans.length && !ans.includes(String(annee))) return false;
     const k = tout;
     if (vus.has(k) || !LISIBLE.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
     if (ent && !ent.test(tout)) return false;

@@ -48,6 +48,8 @@ export function provisionsRededuites(provisions = [], charges = []) {
     const pm = versCentimes(p.montant); if (!pm) continue;
     const f = norm(p.fournisseur);
     const memes = charges.filter((c) => String(c.Traitement || '').trim() === 'Charge' && (norm(c.Fournisseur).includes(f) || f.includes(norm(c.Fournisseur)) && norm(c.Fournisseur)));
+    // 04/12 : une extourne (ligne négative du même montant, comme Fideliance au 01/01) annule la provision : rien n'est redéduit
+    if (memes.some((c) => versCentimes(c['Déductible']) === -pm)) continue;
     const somme = memes.reduce((s, c) => s + (versCentimes(c['Déductible']) || 0), 0);
     const unique = memes.find((c) => versCentimes(c['Déductible']) === pm);
     if (unique || (memes.length && somme === pm) || (memes.length && somme > pm)) {
