@@ -346,7 +346,7 @@ export function appliquerDecisions(bienId, doc, cs, decisions, auj) {
 }
 // 16/11 : ces 4 documents avaient été marqués « sans objet » alors qu'ils existent mais restent introuvables
 // (contrat Cleerz, DPE d'Arles, factures des meubles d'Arles et de Saint-Maurice) : ils passent en « introuvable ».
-export const INTROUVABLES = CONFIG_LMNP.introuvables || []; // config/lmnp.json
+export const INTROUVABLES = CONFIG_LMNP.introuvables || [], ANNEES_CLOSES = CONFIG_LMNP.anneesCloses || {}; // config/lmnp.json ; 04/12 : année close = rien à demander
 // 04/12 : Arles DPE et meubles « introuvable » en 2026 mais rouges en 2025 : la décision d'un document unique vaut pour toutes les années.
 export function decisionsCorrigees(decisions, autresAnnees = []) {
   const d = { ...(decisions || {}) };
@@ -499,7 +499,8 @@ export function resumeEtatLMNP(d, registre = registreLMNP()) {
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length }, manquants, a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
+  const close = ANNEES_CLOSES[d.an], aClore = close ? manquants.splice(0) : []; // année close : rien à demander, Claude cherche et clôt lui-même
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
 }
 
 // =====================================================================

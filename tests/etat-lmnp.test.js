@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { resumeEtatLMNP } from '../api/_lmnp.js';
 
 test('resumeEtatLMNP liste exactement les cases manquantes, à vérifier et à classer', () => {
-  const d = { an: 2025, maj: '2026-12-03T11:00:00Z', total: { ok: 1, manque: 1, a_verifier: 1 }, biens: [
+  const d = { an: 2026, maj: '2026-12-03T11:00:00Z', total: { ok: 1, manque: 1, a_verifier: 1 }, biens: [
     { nom: 'Arles', docs: [{ nom: 'Facture EDF', ou: 'mail', cases: [{ periode: '2025-03', libelle: 'Mars', etat: 'manque', limite: '2025-04-10' }, { periode: '2025-04', libelle: 'Avril', etat: 'ok' }, { periode: '2025-05', libelle: 'Mai', etat: 'a_verifier' }] }], aClasser: [{ nom: 'x.pdf', dossier: 'd' }], dossiersAbsents: [] }
   ] };
   const r = resumeEtatLMNP(d);
@@ -31,4 +31,15 @@ test('un point dit réglé à l\'oral (registre) sort des manquants ; un autre d
   const r = resumeEtatLMNP(d, [{ id: 'x', mots: ['facture edf', 'arles'], statut: 'regle' }]);
   assert.deepEqual(r.manquants.map((m) => m.document), ['Taxe foncière']);
   assert.equal(resumeEtatLMNP({ ...d, total: { ok: 0, manque: 2, introuvable: 0 } }, [{ id: 'x', mots: ['facture edf'], statut: 'regle' }]).total.manque, 1); // le total suit la liste
+});
+
+test('année close (04/12, documents 2025 redemandés) : rien dans « manquants », tout passe à Claude', () => {
+  const doc = { nom: 'Box internet RED by SFR', ou: 'RED', cases: [{ periode: '2025-01', libelle: 'janv.', etat: 'manque' }] };
+  const r = resumeEtatLMNP({ an: 2025, total: { ok: 1, manque: 1, introuvable: 0 }, biens: [{ nom: 'Arles', docs: [doc] }] }, []);
+  assert.equal(r.manquants.length, 0);
+  assert.equal(r.total.manque, 0);
+  assert.equal(r.a_clore_par_claude_sans_rien_demander.length, 1);
+  assert.match(r.consigne, /NE DEMANDE RIEN/);
+  const r26 = resumeEtatLMNP({ an: 2026, biens: [{ nom: 'Arles', docs: [doc] }] }, []);
+  assert.equal(r26.manquants.length, 1); // année ouverte : inchangé
 });

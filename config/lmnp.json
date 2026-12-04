@@ -1448,6 +1448,9 @@
  "horsLmnp": {
   "re": "suffren|othenys|nogent"
  },
+ "anneesCloses": {
+  "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
+ },
  "introuvables": [
   "doc|courbevoie|mandat|unique",
   "doc|arles|diag|unique",
