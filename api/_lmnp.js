@@ -14,7 +14,7 @@ import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 import { dateDuNom, dateModif, nfc, anneesCitees, anneeDuNom, moisCouvert, recuPour, exerciceDe, PREFIXE_DATE, anValide } from './_lmnp_dates.js';
-import { centimes, ligneLiasse, categorieImmo, dateRegistre, isoRegistre, dotationAchat, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
  import { fermerAnnee } from './_annee_close.js';
@@ -602,7 +602,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
       const part = quotePartLigne(c.Remarque, d, m);
       const base = Math.round(m * part);
       const dureeCol = c[Object.keys(c).find((k) => /^dur[ée]e/i.test(k)) || ''];
-      const r = dotationAchat(base, date || c.Date, `${c.Remarque || ''} ${/\(/.test(String(c.Traitement)) ? String(c.Traitement).trim() : ''}`.trim(), an, dureeCol);
+      const r = dotationAchat(base, date || c.Date, c.Remarque || '', an, dureeCol, c.Traitement); // 04/12 (audit 2, G1) : durée du traitement lue à part
       if (r.erreur) erreurs.push(`${ou} : ${r.erreur}`);
       const categorie = categorieImmo(`${cat} ${c.Objet}`);
       acquisitions.push({ bien: b.nom, date: date || String(c.Date || ''), objet: c.Objet || '', montant: base, ...(part < 1 ? { montantTTC: m, quotePart: Math.round(part * 10000) / 100 } : {}), categorie, duree: r.duree, jours: r.jours, dotation: r.dotation });
@@ -617,14 +617,12 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (RECURRENTES.has(cat)) b.recurrentes += d;
     b.parCategorie[cat] = (b.parCategorie[cat] || 0) + d;
   });
-  // 04/12 (audit LMNP-M4/H5) : colonne « Montant AAAA » de l'année, sinon la seule colonne « Montant… » qui n'est pas une valeur brute
-  const colonneMontant = (a) => {
-    const ks = Object.keys(a);
-    return ks.find((k) => k.trim().toLowerCase() === `montant ${an}`) || ks.find((k) => /^montant\b/i.test(k.trim()) && !/brut|origine|acquisition|valeur|cumul|total/i.test(k));
-  };
+  // 04/12 (audit 2, G3) : colonne « Montant AAAA » de l'année, ou « Montant » sans année ; jamais celle d'une autre année
   amortissements.forEach((a, i) => {
     const ou = `Amortissements ligne ${i + 2}`;
-    const b = bien(a.Bien, ou); const cle = colonneMontant(a); const m = montantObligatoire(cle ? a[cle] : null);
+    const cle = colonneMontantAn(a, an);
+    if (!cle) { erreurs.push(`${ou} : pas de colonne « Montant ${an} » (ni « Montant ») dans l'onglet Amortissements`); return; }
+    const b = bien(a.Bien, ou); const m = montantObligatoire(a[cle]);
     if (m === null) { erreurs.push(`${ou} : montant illisible ou vide`); return; }
     if (!b) return;
     b.amort += m;
@@ -647,6 +645,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
       if (an - Number(y[1]) > 10) { if (m) infos.push(`Déficit de ${y[1]} (${(m / 100).toLocaleString('fr-FR')} €) perdu : plus imputable en ${an} (règle des 10 ans).`); return; }
       deficitsParAn.push({ an: Number(y[1]), montant: m });
     } else if (/amortissement/i.test(r.Nature)) ard += m;
+    else erreurs.push(`${ou} : nature inconnue « ${r.Nature ?? ''} » (« Déficits antérieurs (AAAA) » ou « Amortissements reportés »)`); // 04/12 (audit 2, G4)
   });
   if (sansAnnee > 0) infos.push("Année d'origine des déficits à préciser : écrire une ligne par année dans l'onglet Reports (« Déficits antérieurs (2019) »…) pour appliquer la règle des 10 ans.");
 
@@ -694,12 +693,9 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
   l[370] = Math.max(0, l[352] - l[360]); l[372] = l[354];
 
   // 2033-C : immobilisations et amortissements par catégorie
-  const immo = Object.fromEntries(CATS_IMMO.map((c) => [c, { brutDebut: 0, augmentations: 0, amortDebut: 0, dotations: ch.dotationsParCategorie[c] || 0 }]));
-  for (const r of immobilisations) {
-    const c = CATS_IMMO.includes(String(r['Catégorie']).trim()) ? String(r['Catégorie']).trim() : categorieImmo(r['Catégorie']);
-    immo[c].brutDebut += centimes(r['Valeur brute début']) || 0;
-    immo[c].amortDebut += centimes(r['Amortissements début']) || 0;
-  }
+  // 04/12 (audit 2, G5) : valeur illisible ou catégorie inconnue = erreur (liasse.erreurs), jamais 0 ni « Constructions »
+  const lu = immobilisationsDebut(immobilisations, CATS_IMMO);
+  const immo = Object.fromEntries(CATS_IMMO.map((c) => [c, { ...lu.parCategorie[c], augmentations: 0, dotations: ch.dotationsParCategorie[c] || 0 }]));
   for (const a of ch.acquisitions) immo[a.categorie].augmentations += a.montant;
   const c2033 = CATS_IMMO.map((c) => ({ nom: c, ...immo[c], brutFin: immo[c].brutDebut + immo[c].augmentations, amortFin: immo[c].amortDebut + immo[c].dotations }));
   const somme = (k) => c2033.reduce((s, x) => s + x[k], 0);
@@ -710,7 +706,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
   const A = { brut: C.brutFin, amort: C.amortFin, net: C.brutFin - C.amortFin, resultat: l[310], empruntsN1: poste(/emprunt/i), fournisseursN1: poste(/fournisseur/i) };
 
   // 2033-D : déficits reportables ; suivi des amortissements différés
-  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits,
+  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits, perdus: f.deficitsPerdus || 0, // 04/12 (audit 2, M4)
     ard: { debut: f.reportsDebut.ard, utilises: l[350], nouveaux: l[318], fin: f.reportsFin.ard } };
 
   // 2031 (ligne 7, BIC non professionnels) et 2042 C PRO (résultat avant déficits passés, que les impôts retirent eux-mêmes)
@@ -733,16 +729,18 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
     ['Résultat après déficits (370) = résultat imposable', l[370] === f.imposable],
     ['2033-C : valeur brute fin = début + achats', C.brutFin === C.brutDebut + C.augmentations],
     ['2033-C : amortissements fin = début + dotations', C.amortFin === C.amortDebut + C.dotations],
-    ['Déficits fin = début − utilisés + nouveaux', D[870] === D[982] - D[983] + D[860]],
-    ['Amortissements différés fin = début − utilisés + nouveaux', D.ard.fin === D.ard.debut - D.ard.utilises + D.ard.nouveaux]
+    ['Déficits fin = début − utilisés + nouveaux − perdus (10 ans)', D[870] === D[982] - D[983] + D[860] - D.perdus],
+    ['Amortissements différés fin = début − utilisés + nouveaux', D.ard.fin === D.ard.debut - D.ard.utilises + D.ard.nouveaux],
+    ...(lu.erreurs.length ? [['Onglet Immobilisations lisible (2033-C)', false]] : [])
   ].map(([libelle, ok]) => ({ libelle, ok: !!ok }));
   // Points comptables à trancher avec le comptable (pas des erreurs de calcul)
   const points = [];
   if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Fideliance a fait l'inverse en 2025 (déficits d'abord). Le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec Fideliance.");
   if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec Fideliance.`);
+  if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des 10 ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
   if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec Fideliance.');
   points.push(...(ch.infos || []));
-  return { b: l, c: C, a: A, d: D, d2031, d2042, controles, points };
+  return { b: l, c: C, a: A, d: D, d2031, d2042, controles, points, erreurs: lu.erreurs };
 }
 
 
@@ -851,17 +849,30 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   an = Number(an) || Number(aujourdhuiParis().slice(0, 4));
   if (!frais && cacheChiffres && cacheChiffres.an === an && Date.now() - cacheChiffres.t < 5 * 60000) return cacheChiffres.data;
   const chemin = registreChemin(an);
-  const [charges, recettes, amortissements, reports, immobilisations, bilan] = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o) => lireOnglet(at, chemin, o).catch(() => null)));
+  // 04/12 (audit 2, G2) : un onglet qui ne se lit pas (OneDrive en panne, onglet absent) n'est jamais pris pour un onglet vide :
+  // erreur, liasse bloquée, rien gardé en cache. Seul un onglet présent et vide vaut []. Charges / Recettes en échec : l'erreur remonte.
+  const lus = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o) => lireOnglet(at, chemin, o).then((v) => ({ v, e: null }), (e) => { if (e.reconnect || /Charges|Recettes/.test(o)) throw e; return { v: null, e }; })));
+  const [charges, recettes] = [lus[0].v, lus[1].v];
   if (!charges || !recettes) return { an, absent: true, registre: chemin };
-  const ch = calculerChiffres({ charges, recettes, amortissements: amortissements || [], reports: reports || [], an });
+  const illisibles = [];
+  const [amortissements, reports, immobilisations, bilan] = ['Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o, i) => {
+    const x = lus[i + 2];
+    if (x.v) return x.v;
+    if (x.e || o !== 'Bilan N-1') illisibles.push(`Onglet « ${o} » ${x.e ? `illisible (${x.e.message})` : 'introuvable'} : liasse bloquée, réessaie dans une minute`);
+    return [];
+  });
+  const ch = calculerChiffres({ charges, recettes, amortissements, reports, an });
+  ch.erreurs.unshift(...illisibles);
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
   let coherence = [];
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
-  const data = /** @type {any} */ ({ an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) });
+  const liasse = liasseLMNP(ch, { immobilisations, bilan });
+  ch.erreurs.push(...liasse.erreurs);
+  const data = /** @type {any} */ ({ an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);
-  const sm = deuxiemeMoteur({ charges, recettes, amortissements: amortissements || [], an }, ch);
+  const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
@@ -870,13 +881,13 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null; // 03/12 (B7) : FEC de l'année = totaux de l'outil au centime
   const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => /** @type {any} */ (f)).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
-  const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
+  const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: amortissements.length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
-  cacheChiffres = { an, t: Date.now(), data };
+  if (!illisibles.length) cacheChiffres = { an, t: Date.now(), data };
   return data;
 }
 

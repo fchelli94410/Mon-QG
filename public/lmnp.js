@@ -262,7 +262,7 @@
   function vueDeclaration() {
     const e = etatChiffres(); if (e) return e;
     const c = chiffres, L = c.liasse;
-    if (!L) return '<div class="bloc"><p class="erreur">Déclaration indisponible.</p></div>';
+    if (!L) return `<div class="bloc"><p class="erreur">Déclaration indisponible.${(c.liasseBloquee || []).map((x) => ' ' + esc(x) + '.').join('')}</p></div>`;
     const b = L.b;
     const nbOk = L.controles.filter((x) => x.ok).length;
     const row = (n, lib, v, cls = '') => `<tr class="${cls}"><td class="num">${n}</td><td class="txt">${lib}</td><td>${v == null ? '<small>à compléter</small>' : eur(v)}</td></tr>`;
@@ -301,7 +301,7 @@
       <tr><td>Emprunts restant dus au 31/12 (ligne 156)</td><td><small>à compléter avec les tableaux de prêt${L.a.empruntsN1 != null ? ` (fin ${c.an - 1} : ${eur(L.a.empruntsN1)})` : ''}</small></td></tr></tbody></table></section>
       <section class="bloc"><h2>6. Déficits et amortissements reportés 2033-D</h2><table class="calcul"><tbody>
       <tr><td>Déficits restant au début (ligne 982)</td><td>${eur(L.d[982])}</td></tr><tr><td>Déficits utilisés (ligne 983)</td><td>${eur(L.d[983])}</td></tr>
-      <tr><td>Déficit de l'année (ligne 860)</td><td>${eur(L.d[860])}</td></tr><tr class="tot"><td>Déficits restant à reporter (ligne 870)</td><td>${eur(L.d[870])}</td></tr>
+      <tr><td>Déficit de l'année (ligne 860)</td><td>${eur(L.d[860])}</td></tr>${L.d.perdus ? `<tr><td>Déficits perdus (plus de 10 ans, non reportables)</td><td>${eur(L.d.perdus)}</td></tr>` : ''}<tr class="tot"><td>Déficits restant à reporter (ligne 870)</td><td>${eur(L.d[870])}</td></tr>
       <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
       <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
       ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}

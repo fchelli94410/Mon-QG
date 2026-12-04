@@ -17,9 +17,13 @@ export function centimes(v) {
 // 04/12 (audit LMNP-M10) : classée d'après la catégorie ET l'objet (« Intérêts » rangés dans « Banque » → 294 ; « CFE » ou « taxe » → 244)
 export function ligneLiasse(categorie, objet) {
   const c = String(categorie || '').trim(), o = String(objet || '');
+  // 04/12 (audit 2, F1) : catégorie « Intérêts » → 294 ; une taxe ne se lit dans l'objet que s'il COMMENCE par elle
+  // (« Honoraires … déclaration impôts », « Commission Booking (dont taxe de séjour) », « Box, toutes taxes comprises » → 242)
   if (/^imp[ôo]ts?|^taxes?\b|\bcfe\b/i.test(c)) return 244;
-  if (/int[ée]r[êe]ts?/i.test(o) && !/retard|moratoire|p[ée]nalit/i.test(o)) return 294;
-  if (/\btaxes?\b|\bcfe\b|\bimp[ôo]ts?\b|cotisation fonci[èe]re/i.test(o)) return 244;
+  const penalite = /retard|moratoire|p[ée]nalit/i.test(o);
+  if (/int[ée]r[êe]ts?/i.test(c) && !penalite) return 294;
+  if (/int[ée]r[êe]ts?/i.test(o) && !penalite) return 294;
+  if (/^\s*(taxes?\b|cfe\b|imp[ôo]ts?\b|cotisation fonci[èe]re)/i.test(o)) return 244;
   return 242;
 }
 // Catégorie d'immobilisation (tableau 2033-C) d'après le nom du composant
@@ -35,9 +39,14 @@ export function categorieImmo(texte) {
 // Date d'une ligne du registre (04/12, audit LMNP-H9 / M1 / B8) : « 2026-11-20 », « 2026-11 », « 20/11/2026 » ou nombre de série
 // Excel (46346 = 20/11/2026). → { an, mois, jour|null } ; { vide: true } si la case est vide ; null si illisible ou date impossible.
 const joursDuMois = (an, mois) => new Date(Date.UTC(an, mois, 0)).getUTCDate();
+// 04/12 (audit 2, régression du registre 2025) : « 2025 » (année seule, nombre ou texte) → { an, mois: null, jour: null } ;
+// « 2025-Q4 » / « 2025-T4 » → dernier jour du trimestre (coupure de l'exercice), trimestre gardé dans { trimestre }
 export function dateRegistre(v) {
   if (v === '' || v == null) return { vide: true };
   const s = String(v).trim();
+  if (/^20\d\d$/.test(s)) return { an: Number(s), mois: null, jour: null };
+  const q = /^(20\d\d)\s*-?\s*[QT]([1-4])$/i.exec(s);
+  if (q) { const an = +q[1], mois = 3 * +q[2]; return { an, mois, jour: joursDuMois(an, mois), trimestre: +q[2] }; }
   if (typeof v === 'number' || /^\d{5}(\.\d+)?$/.test(s)) {
     const n = Math.floor(Number(v));
     if (!(n >= 36526 && n <= 73051)) return null; // 2000-01-01 … 2099-12-31
@@ -51,12 +60,16 @@ export function dateRegistre(v) {
   if (m) return verifie(+m[3], +m[2], +m[1]);
   return null;
 }
-export const isoRegistre = (d) => (d && !d.vide ? `${d.an}-${p2(d.mois)}${d.jour ? '-' + p2(d.jour) : ''}` : '');
+export const isoRegistre = (d) => (d && !d.vide ? (d.mois ? `${d.an}-${p2(d.mois)}${d.jour ? '-' + p2(d.jour) : ''}` : String(d.an)) : '');
 // Durée d'amortissement : colonne « Durée » du registre, sinon « amorti(e) (sur) N ans » écrit dans la remarque ou le traitement,
 // sinon 10 ans (04/12, audit LMNP-H9 : « garantie 2 ans, amorti 5 ans » = 5 ans, jamais 2)
-export function dureeAmortissement(remarque, colonne) {
+// 04/12 (audit 2, G1) : le traitement « À amortir (5 ans) » est lu à part (avant, collé derrière la remarque, il était ignoré
+// dès que la remarque était remplie → 10 ans)
+export function dureeAmortissement(remarque, colonne, traitement = '') {
   const c = Number(String(colonne ?? '').replace(',', '.').replace(/\s*ans?$/i, ''));
   if (colonne !== '' && colonne != null && Number.isInteger(c) && c > 0 && c <= 50) return c;
+  const t = /^\s*[àa] amortir\s*\(\s*(?:sur\s+)?(\d+)\s*ans?\s*\)\s*$/i.exec(String(traitement || ''));
+  if (t && Number(t[1]) > 0 && Number(t[1]) <= 50) return Number(t[1]);
   const m = /amortie?s?\s+(?:sur\s+)?(\d+)\s*ans?\b|^\s*[àa] amortir\s*\(\s*(?:sur\s+)?(\d+)\s*ans?\s*\)/i.exec(String(remarque || ''));
   const n = m ? Number(m[1] || m[2]) : 0;
   return n > 0 && n <= 50 ? n : 10;
@@ -64,12 +77,13 @@ export function dureeAmortissement(remarque, colonne) {
 // Dotation de la première année d'un achat à amortir (prorata au jour près à partir de la date d'achat)
 // 04/12 (audit LMNP-H9) : date « 20/11/2026 » ou nombre de série Excel lue ; date illisible ou hors de l'année : erreur (dotation 0)
 /** @returns {{ duree: number, jours: number, dotation: number, erreur?: string }} */
-export function dotationAchat(montant, date, remarque, an, dureeCol) {
-  const duree = dureeAmortissement(remarque, dureeCol);
+export function dotationAchat(montant, date, remarque, an, dureeCol, traitement = '') {
+  const duree = dureeAmortissement(remarque, dureeCol, traitement);
   if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
   const d = dateRegistre(date);
   if (!d || d.vide) return { duree, jours: 0, dotation: 0, erreur: `date d'achat ${d ? 'absente' : `illisible « ${date} »`}` };
   if (d.an !== an) return { duree, jours: 0, dotation: 0, erreur: `date d'achat ${isoRegistre(d)} hors de l'année ${an}` };
+  if (!d.mois) return { duree, jours: 0, dotation: 0, erreur: `date d'achat « ${date} » sans mois : le prorata ne se calcule pas` };
   const debut = Date.UTC(an, d.mois - 1, d.jour || 1);
   const fin = Date.UTC(an, 11, 31);
   const nbJours = Math.round((fin - debut) / 86400000) + 1;
@@ -94,6 +108,27 @@ export function traitementDe(v) {
   return null;
 }
 export function compteDe(v) { const k = cleListe(v); return k === 'oui' ? true : k === 'non' ? false : null; }
+// Colonne du montant de l'année dans l'onglet Amortissements (04/12, audit 2, G3) : « Montant AAAA » de l'année, sinon « Montant »
+// sans année ; null s'il n'y a que des colonnes d'autres années (registre recopié de l'an passé : jamais la dotation d'une autre année)
+export function colonneMontantAn(ligne, an) {
+  const ks = Object.keys(ligne || {});
+  return ks.find((k) => cleListe(k) === `montant ${an}`) || ks.find((k) => cleListe(k) === 'montant') || null;
+}
+// Onglet Immobilisations (fin N-1) → valeurs de début du 2033-C par catégorie (04/12, audit 2, G5) : catégorie hors des quatre
+// du 2033-C ou valeur illisible = erreur (la ligne n'est pas comptée), jamais 0 ni « Constructions » par défaut
+export function immobilisationsDebut(lignes, categories) {
+  const parCategorie = Object.fromEntries(categories.map((c) => [c, { brutDebut: 0, amortDebut: 0 }]));
+  const erreurs = [];
+  (lignes || []).forEach((r, i) => {
+    const ou = `Immobilisations ligne ${i + 2}`;
+    const c = categories.find((x) => cleListe(x) === cleListe(r['Catégorie']));
+    if (!c) { erreurs.push(`${ou} : catégorie inconnue « ${r['Catégorie'] ?? ''} » (${categories.join(', ')})`); return; }
+    const brut = centimes(r['Valeur brute début']), amort = centimes(r['Amortissements début']);
+    if (brut === null || amort === null) { erreurs.push(`${ou} : valeur illisible (« ${brut === null ? r['Valeur brute début'] : r['Amortissements début']} »)`); return; }
+    parCategorie[c].brutDebut += brut; parCategorie[c].amortDebut += amort;
+  });
+  return { parCategorie, erreurs };
+}
 // Montant obligatoire (Reports, Amortissements) : une case vide ou illisible (« 7.841 », « 23 361 euros ») est une erreur, jamais 0
 export const montantObligatoire = (v) => (v === '' || v == null ? null : centimes(v));
 
@@ -142,15 +177,21 @@ export function fiscalite(avant, A, deficits, ard, an = null) {
   etapes.push({ libelle: 'Déficits passés utilisés', montant: -defUtilise || 0 });
   const nouveauDeficit = avant < 0 ? -avant : 0;
   const ardFin = ard - ardUtilise + (A - amortDeduit);
-  const deficitsFin = totalDef - defUtilise + nouveauDeficit;
-  const parAnFin = [...restants.filter((x) => x.montant > 0), ...(nouveauDeficit ? [{ an, montant: nouveauDeficit }] : [])];
+  // 04/12 (audit 2, M4) : un déficit de N-10 (ou plus ancien) encore là en fin d'année ne passe pas en N+1 : il est perdu,
+  // hors du « restant à reporter » (2033-D ligne 870), montré à part (perdus)
+  const expire = (x) => an != null && x.an != null && x.an <= an - 10;
+  const perdus = restants.filter((x) => x.montant > 0 && expire(x)).reduce((s, x) => s + x.montant, 0);
+  const deficitsFin = totalDef - defUtilise + nouveauDeficit - perdus;
+  const parAnFin = [...restants.filter((x) => x.montant > 0 && !expire(x)), ...(nouveauDeficit ? [{ an, montant: nouveauDeficit }] : [])];
   return {
     etapes, imposable: Math.max(0, res),
     reportsDebut: { deficits: totalDef, ard },
     reportsFin: { deficits: deficitsFin, ard: ardFin },
     deficitsParAn: { debut: liste, fin: parAnFin },
-    // Bénéfice (recettes − charges) qu'il est encore possible de faire sans résultat imposable
-    marge: res > 0 ? 0 : ardFin + deficitsFin
+    deficitsPerdus: perdus,
+    // Bénéfice (recettes − charges) qu'il est encore possible de faire sans résultat imposable (les déficits qui expirent
+    // en fin d'année servent encore cette année)
+    marge: res > 0 ? 0 : ardFin + deficitsFin + perdus
   };
 }
 
