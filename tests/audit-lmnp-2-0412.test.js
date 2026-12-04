@@ -156,3 +156,12 @@ test('Registre 2025 : date « 2025 » (année seule) et « 2025-Q4 » / « 2025-
   assert.equal(autre.erreurs.length, 2);
   assert.match(dotationAchat(100000, '2026', '', 2026).erreur, /sans mois/);
 });
+
+test('réel 2025 : une ligne Exclu datée de l\'année suivante (achat 2026 gardé pour trace) n\'est pas une erreur', async () => {
+  const { calculerChiffres } = await import('../api/_lmnp.js');
+  const base = { Date: '2026-01-21', Bien: 'Arles', Catégorie: 'Équipement', Fournisseur: 'Boulanger', Objet: 'Lave-linge', Montant: '578', 'Déductible': '0', Remarque: 'achat 2026' };
+  const ex = calculerChiffres({ an: 2025, charges: [{ ...base, Traitement: 'Exclu' }], recettes: [], amortissements: [], reports: [] });
+  assert.ok(!(ex.erreurs || []).some((e) => /hors de l'année/.test(e)), JSON.stringify(ex.erreurs));
+  const ch = calculerChiffres({ an: 2025, charges: [{ ...base, Traitement: 'Charge', 'Déductible': '578' }], recettes: [], amortissements: [], reports: [] });
+  assert.ok((ch.erreurs || []).some((e) => /hors de l'année/.test(e)));
+});

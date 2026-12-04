@@ -551,10 +551,10 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     return biens.get(n);
   };
   // date de la ligne : illisible ou hors de l'année = erreur (la ligne reste comptée, l'écran le signale)
-  const dateLigne = (v, ou) => {
+  const dateLigne = (v, ou, horsCompte) => { // horsCompte : ligne gardée pour trace (Exclu, Perso), l'autre année est normale
     const d = dateRegistre(v);
     if (d === null) { erreurs.push(`${ou} : date illisible « ${v} »`); return ''; }
-    if (!d.vide && d.an !== an) erreurs.push(`${ou} : date ${isoRegistre(d)} hors de l'année ${an}`);
+    if (!d.vide && d.an !== an && !horsCompte) erreurs.push(`${ou} : date ${isoRegistre(d)} hors de l'année ${an}`);
     return isoRegistre(d);
   };
   recettes.forEach((r, i) => {
@@ -582,7 +582,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (!b) return;
     const traitement = traitementDe(c.Traitement);
     if (!traitement) { erreurs.push(`${ou} : traitement inconnu « ${c.Traitement ?? ''} » (Charge, À amortir, Perso, Exclu, À venir ou Manquant)`); return; }
-    const date = dateLigne(c.Date, ou);
+    const date = dateLigne(c.Date, ou, traitement === 'Exclu' || traitement === 'Perso');
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
