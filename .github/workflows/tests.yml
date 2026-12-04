@@ -1,0 +1,25 @@
+# Tests à chaque mise en ligne (04/12/2026, étude des bonnes pratiques) : un push sur main lance npm test.
+# Avant, les tests ne tournaient qu'à la main et la nuit (maintenance.yml) : une erreur poussée le matin restait en ligne
+# jusqu'à la nuit. Coût : environ 2 minutes GitHub par push sur main (offre gratuite, 2 000 min/mois).
+name: Tests à la mise en ligne
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
