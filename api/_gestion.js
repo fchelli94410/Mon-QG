@@ -126,9 +126,14 @@ export function demandeDe(doc, c, envois, entite) {
   if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
   const re = doc.mail || doc.mots;
   if (!(re instanceof RegExp) || String(re) === '/./') return null;
-  const y = Number(String(c.periode || '').slice(0, 4)) || 0;
+  // 04/12 : un papier qui n'existe qu'après la fin de l'année (approbation, greffe, attestation annuelle) ne se demande
+  // qu'à partir de l'année suivante (un mail de mars 2025 parlait de l'attestation 2024, pas de celle de 2025)
+  const y = (Number(String(c.periode || '').slice(0, 4)) || 0) + (doc.apres || doc.cloture ? 1 : 0);
   const m = envois.find((e) => {
     if (!e || String(e.quand || '') < `${y}-01-01`) return false;
+    // un mail envoyé à soi-même (note, pense-bête) n'est pas une demande
+    const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
+    if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
     // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
     const t = `${e.titre || ''} ${texteEcrit(e.texte)}`.replace(/\s+/g, ' ');
     return (re.test(t) || re.test(sansAcc(t))) && (!entite || entite.test(sansAcc(t)));

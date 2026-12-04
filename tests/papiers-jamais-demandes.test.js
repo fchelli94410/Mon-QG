@@ -79,3 +79,12 @@ test('participations : toutes ont la même liste et leur propre nom pour reconna
   const g = soc('participations').groupes, ref = g[0].docs.map((d) => d.id).join();
   for (const x of g) { assert.equal(x.docs.map((d) => d.id).join(), ref, x.id); assert.ok(x.attendu && x.attendu.re, `${x.id} : attendu manque`); }
 });
+
+test('pas de fausse demande : mail à soi-même, ou mail d’avant que le papier existe', async () => {
+  const { demandeDe, SOCIETES } = await import('../api/_gestion.js');
+  const att = SOCIETES.fci.groupes.find((g) => g.id === 'social').docs.find((d) => d.id === 'attestation');
+  const c = { etat: 'manque', periode: '2025' };
+  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Franck Chelli <fchelli@altedis.com>', quand: '2026-02-01' }], SOCIETES.fci.attendu), null);
+  assert.equal(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2025-03-15' }], SOCIETES.fci.attendu), null);
+  assert.ok(demandeDe(att, c, [{ titre: 'FCI attestation Urssaf', texte: '', personnes: 'Franck, Vanessa', quand: '2026-03-15' }], SOCIETES.fci.attendu));
+});
