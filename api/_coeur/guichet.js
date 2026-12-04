@@ -23,6 +23,8 @@ const PROD = {
   filAvance: async (fil, apres, mail) => (await import('./guichetProd.js')).filAvance(fil, apres, mail),
   // mail retrouvé par son objet (questions anciennes) : { id, fil, envoye (par Franck), quand, de } | null
   mailParObjet: async (objet) => (await import('./guichetProd.js')).mailParObjet(objet),
+  // question ancienne sans mail noté : le mail de cette personne le plus proche avant « autour » : { id, fil, quand } | null
+  mailDeLaPersonne: async (personne, autour) => (await import('./guichetProd.js')).mailDeLaPersonne(personne, autour),
   // une ligne au journal (Type Activité ou Décision)
   noterJournal: async (ligne) => (await import('./guichetProd.js')).noterJournal(ligne),
   // fiche du sujet : « RÉGLÉ jj/mm : … », étape retirée, ligne d'historique
@@ -247,6 +249,16 @@ export function guichet(k) {
       for (const f of l.fils) {
         const av = await B.filAvance(f, ctx.quand || q.cree_le, l.mails[0]).catch(() => null);
         if (av) return { raison: 'mail déjà répondu (le fil a avancé)', preuve: court(ctx.objet || q.texte, 70) };
+      }
+      // question ancienne sans mail ni fil noté : le mail de la personne qui l'a fait naître est retrouvé dans la mémoire
+      if (!l.fils.length && !l.mails.length && ['meme_relance', 'creer_relance'].includes(type) && q.cree_le) {
+        const don = (q.action || {}).donnees || {};
+        const qui = nomSeul(ctx.qui || don.contact || '');
+        const m = qui.length >= 4 ? await B.mailDeLaPersonne(qui, q.cree_le).catch(() => null) : null;
+        if (m && m.fil) {
+          const av = await B.filAvance(m.fil, m.quand || q.cree_le, m.id).catch(() => null);
+          if (av) return { raison: 'mail déjà répondu (le fil a avancé)', preuve: court(m.objet || q.texte, 70) };
+        }
       }
     }
     // 4. La même question (même sujet + même mail) a déjà une réponse. Sauf les rendez-vous et les décisions qui reviennent

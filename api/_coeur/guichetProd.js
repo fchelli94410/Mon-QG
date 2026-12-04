@@ -55,6 +55,20 @@ export async function mailParObjet(objet) {
   if (!m) return null;
   return { id: (m.infos || {}).mail_id || m.id, fil: (m.infos || {}).conv || null, envoye: m.source === 'mail_envoye', quand: m.quand ? m.quand.replace(' ', 'T') + ':00Z' : null, de: m.source === 'mail_envoye' ? 'toi' : String(m.personnes || '').split(',')[0] };
 }
+// le mail de cette personne le plus proche avant « autour » (36 h au plus), avec son fil Outlook
+export async function mailDeLaPersonne(personne, autour) {
+  if (!memoireOk() || !personne || !autour) return null;
+  const { chercher } = await mem();
+  const t = new Date(autour).getTime();
+  const jour = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const l = await chercher(personne, { sources: ['mail_recu', 'mail_envoye'], depuis: jour(t - 2 * 86400000), jusqua: jour(t), limite: 20 });
+  const quand = (m) => m.quand ? new Date(m.quand.replace(' ', 'T') + ':00Z').getTime() : 0;
+  // l'heure de la mémoire peut être celle de Paris : 2 h de marge après la question
+  const avant = l.filter((m) => (m.infos || {}).conv && quand(m) && quand(m) <= t + 2 * 3600000 && t - quand(m) < 36 * 3600000)
+    .sort((a, b) => quand(b) - quand(a));
+  const m = avant[0];
+  return m ? { id: (m.infos || {}).mail_id || m.id, fil: m.infos.conv, quand: new Date(quand(m)).toISOString(), objet: m.titre } : null;
+}
 export async function noterJournal({ type = 'Activité', titre, resume }) {
   if (!notionOk()) return null;
   const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {

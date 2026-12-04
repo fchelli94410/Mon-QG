@@ -276,3 +276,20 @@ test('G sans excès : un rendez-vous ou une décision qui revient exprès (R5) e
     assert.equal(b.nouvelle, true, 'autre mail, autre rendez-vous : la question est posée');
   } finally { brancherGuichet(null); }
 });
+
+test('B : question ancienne sans mail noté (« Même attente que… ? ») : le mail de la personne est retrouvé, fil avancé → close', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], noterJournal: async () => null, noterFiche: async () => null,
+    mailDeLaPersonne: async (qui) => (/Soubrier/i.test(qui) ? { id: 'm-v', fil: 'fil-v', quand: '2026-11-30T11:37:00Z', objet: 'Re: espace impotgouv pro' } : null),
+    filAvance: async (fil) => fil === 'fil-v' });
+  try {
+    const base = baseMemoire({
+      qg_relances: [{ id: 'r-v', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Vanessa Soubrier', statut: 'ouverte', cle: 'a:v' }],
+      qg_questions: [{ id: 'q-old', cle: 'mr:old', statut: 'ouverte', posee_le: '2026-11-30', cree_le: '2026-11-30T12:47:00Z', choix: ['Oui', 'Non'],
+        texte: 'Même attente que « Fideliance : FEC 2025… » ?', action: { type: 'meme_relance', existant: 'r-v', donnees: { contact: 'Vanessa SOUBRIER <v.s@exemple.fr>' } }, contexte: {} }]
+    });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const b = await c.guichet().trier({ notion: false });
+    assert.equal(base.tables.qg_questions.find((q) => q.id === 'q-old').statut, 'repondue');
+    assert.equal(b.ouvertes.length, 0);
+  } finally { brancherGuichet(null); }
+});
