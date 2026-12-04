@@ -17,6 +17,7 @@
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
+| `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
 | `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
 | `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
 | `api/_ranger.js` | Rangement automatique des tâches du jour (case 1–4 et domaine) par Gemini |
