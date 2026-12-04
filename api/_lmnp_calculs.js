@@ -84,8 +84,12 @@ export function horsTotaux(traitement, remarque, date, an) {
   if (traitement === 'Exclu' || traitement === 'Perso') return true;
   if (traitement !== 'À amortir' || !dejaCompte(remarque)) return false;
   const d = dateRegistre(date);
-  return !!d && !d.vide && d.an !== an;
+  // 04/12 (audit 5, G3) : date vide ou illisible ≠ « cette année » : la ligne sort des totaux (erreur « date manquante » posée
+  // par calculerChiffres), jamais une augmentation de la 2033-C en silence
+  return !d || d.vide || d.an !== an;
 }
+// 04/12 (audit 5, G3) : case date vide (null = illisible, traité à part) : une ligne comptée sans date est toujours une erreur
+export const dateVide = (date) => { const d = dateRegistre(date); return !!d && !!d.vide; };
 // Dotation de la première année d'un achat à amortir (prorata au jour près à partir de la date d'achat)
 // 04/12 (audit LMNP-H9) : date « 20/11/2026 » ou nombre de série Excel lue ; date illisible ou hors de l'année : erreur (dotation 0)
 /** @returns {{ duree: number, jours: number, dotation: number, erreur?: string }} */

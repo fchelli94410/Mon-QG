@@ -14,7 +14,7 @@ import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
-import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
  import { fermerAnnee } from './_annee_close.js';
@@ -552,9 +552,11 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
   };
   // date de la ligne : illisible ou hors de l'année = erreur (la ligne reste comptée, l'écran le signale)
   // horsCompte (04/12, audit 3) : la ligne n'entre pas dans les totaux (recette Compté=Non, charge Exclu/Perso, À amortir « déjà compté ») : l'autre année est normale
-  const dateLigne = (v, ou, horsCompte) => {
+  // 04/12 (audit 5, G3) : date vide d'une ligne comptée = erreur « date manquante » (jamais l'année en cours en silence)
+  const dateLigne = (v, ou, horsCompte, videOk = horsCompte) => {
     const d = dateRegistre(v);
     if (d === null) { erreurs.push(`${ou} : date illisible « ${v} »`); return ''; }
+    if (d.vide && !videOk) erreurs.push(`${ou} : date manquante (ligne comptée dans l'année ${an} : à dater)`);
     if (!d.vide && d.an !== an && !horsCompte) erreurs.push(`${ou} : date ${isoRegistre(d)} hors de l'année ${an}`);
     return isoRegistre(d);
   };
@@ -584,13 +586,14 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     const traitement = traitementDe(c.Traitement);
     if (!traitement) { erreurs.push(`${ou} : traitement inconnu « ${c.Traitement ?? ''} » (Charge, À amortir, Perso, Exclu, À venir ou Manquant)`); return; }
     // 04/12 (audit 4, C) : horsTotaux (règle unique) : pas d'erreur de date, pas d'achat de l'année, rien dans la 2033-C
-    const hors = horsTotaux(traitement, c.Remarque, c.Date, an), date = dateLigne(c.Date, ou, hors);
+    const hors = horsTotaux(traitement, c.Remarque, c.Date, an), date = dateLigne(c.Date, ou, hors, hors || traitement !== 'Charge');
+    if (traitement === 'À amortir' && dateVide(c.Date)) erreurs.push(`${ou} : date manquante : ${hors ? 'ligne « déjà compté » exclue' : 'achat exclu'} de la 2033-C (à dater)`); // audit 5, G3
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
     b.lignesCharges.push({ date: date || String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
     if (traitement === 'À amortir') {
-      if (hors) return;
+      if (hors || !date) return; // 04/12 (audit 5, G3) : sans date lisible, pas d'achat de l'année (erreur déjà posée)
       // 04/12 (audit LMNP-H10) : bien à usage mixte : seule la quote-part professionnelle s'amortit
       const part = quotePartLigne(c.Remarque, d, m);
       const base = Math.round(m * part);

@@ -62,7 +62,7 @@ test('calculerChiffres : jeu de référence calculé à la main, au centime', ()
 });
 test('calculerChiffres : bien inconnu, montant illisible, déductible > montant = erreurs signalées, rien d\'inventé', () => {
   const ch = calculerChiffres({ an: 2026, recettes: [{ Bien: 'Paris', Montant: 10, 'Compté': 'Oui' }, { Bien: 'Arles', Montant: 'abc', 'Compté': 'Oui' }],
-    charges: [{ Bien: 'Arles', 'Montant TTC': 10, 'Déductible': 20, Traitement: 'Charge', 'Catégorie': 'Divers' }, { Bien: 'Arles', 'Montant TTC': 'x', 'Déductible': 1, Traitement: 'Charge' }],
+    charges: [{ Date: '2026-05-02', Bien: 'Arles', 'Montant TTC': 10, 'Déductible': 20, Traitement: 'Charge', 'Catégorie': 'Divers' }, { Bien: 'Arles', 'Montant TTC': 'x', 'Déductible': 1, Traitement: 'Charge' }],
     amortissements: [{ Bien: 'Arles', Montant: 'zz' }], reports: [] });
   assert.equal(ch.erreurs.length, 5);
   assert.equal(ch.total.recettes, 0);
@@ -75,7 +75,7 @@ test('bornes : N x M sans mois cités, 12 mois pile, 13 refusé, déductible = m
   assert.equal(repartirParMois('2026-03', 'Loyers (3 x 100)', 30000).mois.length, 3);
   assert.equal(repartirParMois('2026-02', 'Loyers (3 x 100)', 30000).mois.length, 0);       // débuterait avant janvier
   assert.deepEqual(repartirParMois('2026-01', 'Loyer (1 x 100)', 10000).mois, [{ mois: 1, montant: 10000 }]);
-  const L = (cat, ttc, ded) => ({ Bien: 'Arles', 'Montant TTC': ttc, 'Déductible': ded, Traitement: 'Charge', 'Catégorie': cat, Objet: 'o' });
+  const L = (cat, ttc, ded) => ({ Date: '2026-05-02', Bien: 'Arles', 'Montant TTC': ttc, 'Déductible': ded, Traitement: 'Charge', 'Catégorie': cat, Objet: 'o' });
   const ch = calculerChiffres({ an: 2026, recettes: [], amortissements: [], reports: [], charges: [L('Assurance', 100, 100), L('Assurance', 50, 50), L('Divers', 10, 10)] });
   assert.deepEqual(ch.erreurs, []);
   assert.deepEqual(ch.biens.find((b) => b.nom === 'Arles').parCategorie, [{ nom: 'Assurance', montant: 15000 }, { nom: 'Divers', montant: 1000 }]);

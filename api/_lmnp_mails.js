@@ -168,16 +168,30 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
       const f = /** @type {any} */ (fraisConnu(m)); // non nul : filtré juste au-dessus
       // 20/11 (audit) : abonnements de FCI (Anthropic, OpenAI, OVH, Microsoft, Hostinger) : la facture PDF jointe si elle existe,
       // sinon le mail entier (.eml), comme Navigo
-      const pdfs = f.pj && m.hasAttachments ? (await listerPJ(at, m.id)).filter((pj) => !pj.inline && /\.pdf$/i.test(pj.nom || '')) : [];
+      // 04/12 (audit 5, M3) : plus de plafond silencieux (3 PDF) : chaque PDF est rangé une seule fois (pjFaites, réessai sans doublon) ;
+      // pièce non PDF (CSV…) ou technique : dite dans « ignores » avec la raison ; temps de la fonction dépassé : le reste est reporté
+      // (« reportes ») et le mail n'est pas noté fait. Le mail n'est fait que si tout est rangé ou tracé.
+      const liste = f.pj && m.hasAttachments ? await listerPJ(at, m.id) : [];
+      const tri = trierPJ(liste.filter((pj) => !pj.inline));
+      const pdfs = tri.gardees.filter((pj) => /\.pdf$/i.test(pj.nom || ''));
       if (pdfs.length) {
-        for (const pj of pdfs.slice(0, 3)) {
+        const sujet = String(m.subject || '').slice(0, 60);
+        for (const x of tri.ignores) ignores.push({ mail: sujet, ...x });
+        for (const pj of tri.gardees.filter((x) => !pdfs.includes(x))) ignores.push({ mail: sujet, nom: pj.nom, pourquoi: 'frais : seule la facture PDF est rangée, pièce non PDF laissée dans le mail' });
+        let reste = 0;
+        for (const pj of pdfs) {
+          const cle = cleMail(m) + hPj(pj);
+          if (pjFaites.has(cle)) continue;
+          if (Date.now() > debutTri + 40000) { reste++; continue; }
           const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
           if (!d.ok) throw new Error('téléchargement ' + d.status);
           const nom = nomFrais(m, pj, f, pdfs.length > 1 ? pj : null);
           await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await d.arrayBuffer()));
           chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-          autres.push(nom);
+          autres.push(nom); pjFaites.add(cle);
         }
+        if (reste) { reportes += reste; continue; }
+        for (const pj of pdfs) pjFaites.delete(cleMail(m) + hPj(pj));
       } else {
         const nom = nomFrais(m, { nom: 'mail.eml' }, f);
         await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));

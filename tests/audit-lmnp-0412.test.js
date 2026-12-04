@@ -147,7 +147,7 @@ test('M1 : date illisible ou hors de l\'année = erreur', () => {
 });
 
 test('H6 : « Traitement » ou « Compté » hors liste = erreur (jamais écartée en silence) ; casse et accents ignorés', () => {
-  const ch = calc({ charges: [C({ Traitement: 'Charges' })], recettes: [{ Bien: 'Le Havre', Montant: 10, 'Compté': 'oui ' }, { Bien: 'Le Havre', Montant: 10, 'Compté': 'Peut-être' }] });
+  const ch = calc({ charges: [C({ Traitement: 'Charges' })], recettes: [{ Date: '2026-03-01', Bien: 'Le Havre', Montant: 10, 'Compté': 'oui ' }, { Bien: 'Le Havre', Montant: 10, 'Compté': 'Peut-être' }] });
   assert.equal(ch.erreurs.length, 2);
   assert.equal(ch.total.recettes, 1000);
   assert.equal(traitementDe('a AMORTIR'), 'À amortir');

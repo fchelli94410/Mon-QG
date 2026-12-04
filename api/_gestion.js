@@ -163,7 +163,9 @@ export function jourParis(quand) {
 }
 const MOIS_MAIL = ['janvier', 'fevrier', 'mars', 'avril', '(?<![a-z])mai(?![a-z])', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 // 04/12 (audit) : réponse (RE:, « merci bien reçu ») ou transfert : une demande seulement si le texte écrit demande quelque chose
-const VERBE_DEMANDE = /envoyer|transmettre|peux[- ]tu|pouvez[- ]vous|pourrais[- ]tu|pourriez[- ]vous|merci de|besoin|manque|demande/;
+// 04/12 (audit 5, m1) : impératif compris (« Envoyez-moi », « Transmettez-moi », « Adressez-nous », « Faites-moi parvenir ») ;
+// lu sur le texte écrit seul (sans citation ni signature), donc une signature ou un mail cité ne déclenche rien
+const VERBE_DEMANDE = /envoyer|transmettre|peux[- ]tu|pouvez[- ]vous|pourrais[- ]tu|pourriez[- ]vous|merci de|besoin|manque|demande|\b(?:envoyez|transmettez|adressez|renvoyez|communiquez)\b|\b(?:envoie|transmets|adresse|renvoie)-(?:moi|nous)\b|\b(?:faites|fais)[- ](?:moi|nous)[- ]parvenir\b/;
 export function demandeDe(doc, c, envois, entite) {
   if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
   const re = doc.mail || doc.mots;
@@ -193,7 +195,6 @@ export function demandeDe(doc, c, envois, entite) {
     if (/^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit))) return false;
     // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
     const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
-    const tAvec = `${e.titre || ''} ${avecSignature}`.replace(/\s+/g, ' ');
     if (reMois && !reMois.test(sansAcc(t))) return false;
     // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
     // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
@@ -204,9 +205,10 @@ export function demandeDe(doc, c, envois, entite) {
     // (« pour ma déclaration d'impôts 2026 », montant « 2040 € », signature) est ignorée
     if (anPeriode) { const a = anneesDemandees(`${e.titre || ''}\n${ecrit}`, doc); if (a.length && !a.includes(anPeriode)) return false; }
     // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
-    // 04/12 (audit 4) : une société exigée (expression) peut aussi être lue dans la signature ; un filtre « hors sociétés » (perso), jamais
+    // 04/12 (audit 5, M2) : la société visée se lit sur le titre et le texte écrit seuls, jamais dans la signature (« Président
+    // FCI SASU » sous une demande pour Chelsy ne marque rien côté FCI)
     const soc = (x) => entite.test(x) || entite.test(sansAcc(x));
-    return (re.test(t) || re.test(sansAcc(t))) && (!entite || soc(t) || (entite instanceof RegExp && soc(tAvec)));
+    return (re.test(t) || re.test(sansAcc(t))) && (!entite || soc(t));
   });
   if (!m) return null;
   const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');
