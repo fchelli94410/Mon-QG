@@ -26,12 +26,14 @@ const defauts = [];
 const noter = (ecran, quoi) => { defauts.push({ ecran, quoi }); console.log(`DÉFAUT · ${ecran} · ${quoi}`); };
 
 async function attendre(p) {
+  await p.waitForTimeout(1500); // laisse partir la lecture lancée par le clic
   await p.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
   // chargement sans fin : un texte « Lecture… / Chargement… » encore là après 45 s
   const fin = Date.now() + 45000;
   while (Date.now() < fin) {
     const t = await p.evaluate(() => document.body.innerText).catch(() => '');
-    if (!/(Chargement|Lecture de OneDrive|Lecture du registre|Calcul en cours|Lecture…)/.test(t)) return true;
+    // 04/12 : tout message « Chargement… / Lecture de … » compte (« Lecture du rapprochement… » échappait au robot)
+    if (!/(Chargement|Lecture[^.\n]{0,40}…|Calcul en cours)/.test(t)) return true;
     await p.waitForTimeout(1000);
   }
   return false;
@@ -44,6 +46,8 @@ async function examiner(p, ecran, nom) {
   for (const re of INTERDITS) { const m = t.match(re); if (m) noter(ecran, `texte technique à l'écran : « ${t.slice(Math.max(0, m.index - 60), m.index + 60).replace(/\s+/g, ' ')} »`); }
   // montants au format anglais (1,234.56) ou dates au format ISO (2026-12-04) visibles
   const iso = t.match(/(?<![\/\w])20\d\d-\d\d-\d\d\b(?! -)/); // les noms de fichiers (« 2025-12-08 - … ») ne comptent pas if (iso) noter(ecran, `date au format AAAA-MM-JJ : « ${t.slice(Math.max(0, iso.index - 40), iso.index + 30).replace(/\s+/g, ' ')} »`);
+  // 04/12 : une échéance déjà passée affichée comme à faire (« avant le 30/11/2026 », « visio du 25/11 » passée)
+  for (const m of t.matchAll(/avant le (\d\d)\/(\d\d)\/(20\d\d)/g)) { if (`${m[3]}-${m[2]}-${m[1]}` < new Date().toISOString().slice(0, 10)) noter(ecran, `échéance dépassée affichée : « ${m[0]} »`); }
   const en = t.match(/\d{1,3},\d{3}\.\d\d/); if (en) noter(ecran, `montant au format anglais : « ${en[0]} »`);
   const deborde = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
   if (deborde) noter(ecran, 'la page déborde sur le côté (défilement horizontal)');

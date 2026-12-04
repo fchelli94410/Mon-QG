@@ -85,14 +85,15 @@
 
   function vue2025() {
     const a = d.a2025;
-    const points = a.points.map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
+    // 04/12 : un point réglé (« regle » dans config/perso.json) n'est plus compté dans « À faire »
+    const points = a.points.filter((p) => !p.regle).map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
       <span class="sous">${esc(p.detail)}</span><br><span>➜ ${esc(p.action)}</span></div>`).join('');
     return `<div class="resume">
       <div class="tuile" style="--c:var(--venir)"><div class="nb">${eur(a.avis.impot)}</div><div class="nom">Impôt 2025 payé</div></div>
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${eur(a.avis.rembourse)}</div><div class="nom">Remboursé le ${dateFr(a.avis.rembourseLe)}</div></div>
       <div class="tuile" style="--c:var(--manque)"><div class="nb">${eur(a.avecPinel.utilisee)}</div><div class="nom">En trop (Pinel oublié)</div></div>
       <div class="tuile" style="--c:var(--verif)"><div class="nb">${a.avis.tmi} %</div><div class="nom">Taux de ta dernière tranche</div></div></div>
-      <section class="bloc"><h2>À faire (${a.points.length})</h2>${points}</section>
+      <section class="bloc"><h2>À faire (${a.points.filter((p) => !p.regle).length})</h2>${points}${a.points.filter((p) => p.regle).map((p) => `<p class="sous">✓ ${esc(p.titre)} : ${esc(p.action)}</p>`).join('')}</section>
       <section class="bloc"><h2>Le calcul de ton impôt 2025</h2><table class="calcul"><tbody>
       ${a.revenus.map((r) => `<tr><td>${esc(r.libelle)}</td><td>${eur(r.montant)}</td></tr>`).join('')}
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
@@ -104,7 +105,7 @@
   function vue2026() {
     const a = d.a2026, e = estimation || a.sansSalaire;
     return `<section class="bloc"><h2>Ton impôt 2026 (estimation)</h2>
-      <p class="sous">Revenus connus au 20/11 : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)} (déduits). Barème ${d.bareme} en attendant celui de 2026.</p>
+      <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)} (déduits). Barème ${d.bareme} en attendant celui de 2026.</p>
       <form id="f-gerant" class="champ"><label>Revenu de gérant 2026 (après cotisations) <input inputmode="numeric" value="${e.revenuGerant}"></label><button class="btn">Calculer</button></form>
       <table class="calcul"><tbody>
       <tr><td>Revenu imposable</td><td>${eur(e.revenuImposable)}</td></tr>
@@ -137,7 +138,7 @@
   function vueCourant() {
     const e = d.a2026.sansSalaire;
     const tete = `<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus 2026 », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
-      <p class="phrase">Impôt 2026 estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}). À revoir après la visio Fideliance du 25/11.</p></section>`;
+      <p class="phrase">Impôt 2026 estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}). Ne pas te rémunérer en 2026 : à faire confirmer par Fideliance (relance du 08/12/2026).</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
     if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
     const lignes = [];

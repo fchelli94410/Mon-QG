@@ -43,3 +43,16 @@ test('provision N-1 : une extourne du même montant l\'annule, plus d\'alerte', 
   assert.equal(provisionsRededuites(prov, ch).length, 1);
   assert.equal(provisionsRededuites(prov, [...ch, { Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': -1032, Bien: 'Le Havre', Date: '2026-01-01' }]).length, 0);
 });
+
+test('perso : un point réglé ne compte plus dans « À faire », aucune échéance passée sans suite', () => {
+  const c = JSON.parse(fs.readFileSync(new URL('../config/perso.json', import.meta.url), 'utf8'));
+  const pts = c.annee2025 ? c.annee2025.points : JSON.stringify(c).includes('"points"') && Object.values(c).find((v) => v && v.points).points;
+  for (const p of pts) {
+    const m = String(p.action).match(/avant le (\d\d)\/(\d\d)\/(20\d\d)/);
+    if (m && !p.regle) assert.ok(!p.echeance || p.echeance >= `${m[3]}-${m[2]}-${m[1]}`, p.id + ' : échéance plus ancienne que la date affichée');
+  }
+  const js = fs.readFileSync(new URL('../public/perso.js', import.meta.url), 'utf8');
+  assert.match(js, /a\.points\.filter\(\(p\) => !p\.regle\)\.length/);
+  assert.doesNotMatch(js, /visio Fideliance du 25\/11/);
+  assert.match(fs.readFileSync(new URL('../robots/ecran.mjs', import.meta.url), 'utf8'), /échéance dépassée affichée/);
+});
