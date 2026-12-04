@@ -32,5 +32,22 @@
  "seuilRecouvrementPS": { "source": "CSS art. L136-6 III : les prélèvements sociaux sur les revenus du patrimoine (revenus fonciers, plus-values) ne sont pas mis en recouvrement s'ils sont inférieurs à 61 €", "montant": 61 },
  "deficitFoncier": { "source": "CGI art. 156, I, 3° : la part d'un déficit foncier due aux intérêts d'emprunt ne s'impute que sur les revenus fonciers des 10 années suivantes ; le reste s'impute sur le revenu global dans la limite de 10 700 € par an, l'excédent se reporte aussi sur les revenus fonciers des 10 années suivantes", "plafondRevenuGlobal": 10700, "dureeReport": 10 },
  "amendesComptesEtranger": { "source": "CGI art. 1736, IV (compte bancaire à l'étranger non déclaré : 1 500 € par compte) et 1736, X (compte d'actifs numériques à l'étranger non déclaré : 750 € par compte, 1 500 € si sa valeur dépasse 50 000 €)", "compteBancaire": 1500, "compteActifsNumeriques": 750, "compteActifsNumeriquesGros": 1500, "seuilGros": 50000 },
+ "regimeSimplifie": {
+  "source": "service-public.fr, fiche BIC régime réel (vérifiée le 21/02/2026) : au-dessus du plafond, régime réel normal (dépôt par EDI obligatoire) ; en dessous, réel simplifié (saisie en ligne gratuite sur impots.gouv.fr, Déclarer > Résultat). Seuils BIC ; le plafond de l'impôt sur les sociétés suit les mêmes montants à confirmer avant 2027.",
+  "plafonds": {
+   "services": { "2025": 286000, "2026": 286000 },
+   "vente": { "2025": 945000, "2026": 945000 },
+   "meuble_tourisme_non_classe": { "2025": 254000, "2026": 286000 },
+   "meuble_tourisme_classe": { "2025": 840000, "2026": 945000 }
+  },
+  "alertePourcent": 80
+ },
+ "formulairesRSI": {
+  "source": "Notice officielle 2033-NOT-SD (impots.gouv.fr, édition 2026, tableaux 2033-A à 2033-G, régime RSI) lue le 05/12/2026",
+  "seuil2033E": 152500,
+  "regle2033E": "La 2033-E (effectifs et valeur ajoutée) n'est exigée que si le chiffre d'affaires HT de l'exercice, ramené à 12 mois, dépasse 152 500 €.",
+  "regle2033F": "La 2033-F (associés détenant au moins 10 % du capital) est servie par toutes les sociétés à un régime réel, pas par les entreprises individuelles.",
+  "regle2033G": "La 2033-G (filiales et participations d'au moins 10 % du capital) est servie par les sociétés, pas par les entreprises individuelles."
+ },
  "prelevementsSociauxLMNP": { "source": "LFSS 2026, vérifié le 03/12/2026", "pourcent": 18.6 }
 }
