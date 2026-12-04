@@ -1,0 +1,37 @@
+# 04/12 (accord de Franck) : robot d'écran en lecture seule. Ouvre l'outil LMNP en ligne avec les vraies données (téléphone, PC,
+# mode sombre), parcourt chaque écran et onglet sans rien modifier, et liste les défauts (erreurs, textes techniques,
+# chargements sans fin, débordements). Captures dans le journal et en pièce jointe. À la demande.
+name: Robot d'écran (lecture seule)
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: 'Pages à parcourir (vide = toutes)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  ecran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: robots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Parcourir les écrans
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: node ecran.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-ecran
+          path: robots/captures
+          retention-days: 7
