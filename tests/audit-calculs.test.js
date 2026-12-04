@@ -14,9 +14,11 @@ test('perso 2025 : les gains affichés ne dépassent pas l’impôt payé', () =
 test('perso : la note du gérant ne présente plus une addition fausse', () => {
   assert.doesNotMatch(etatPerso().a2026.noteGerant, /cotisations = 27/);
 });
-test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 €, PER pas déduit deux fois', () => {
-  const e = etatPerso().a2026.sansSalaire;
-  assert.equal(e.revenuGerant, 1500);
+test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 € après PER, PER pas déduit deux fois', () => {
+  // 04/12 (audit M4) : le revenu affiché est AVANT PER (même sens que le formulaire « Calculer ») : 1 500 € + le PER
+  const a = etatPerso().a2026, e = a.sansSalaire;
+  assert.equal(a.revenuGerantSansSalaire, 1500);
+  assert.equal(e.revenuGerant, 1500 + a.per);
   assert.ok(e.revenuImposable > 9000);
 });
 test('perso : déduction de 10 % avec son minimum légal', () => {

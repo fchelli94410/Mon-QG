@@ -8,7 +8,26 @@
   "decote": { "seuil": 1982, "base": 897, "taux": 0.4525 }
  },
  "impotSocietes": { "source": "CGI art. 219 (taux réduit PME)", "plafondTauxReduit": 42500, "tauxReduit": 0.15, "tauxNormal": 0.25 },
- "deduction10": { "source": "Déduction forfaitaire de 10 % (revenus 2025, indexé)", "taux": 0.1, "minimum": 509 },
+ "reportDeficitsIS": { "source": "CGI art. 209, I, al. 3 : un déficit passé efface le bénéfice jusqu'à 1 000 000 €, puis 50 % de la part au-delà ; le reste se reporte sans limite de durée", "franchise": 1000000, "tauxAuDela": 0.5 },
+ "deduction10": {
+  "source": "CGI art. 83, 3° : déduction forfaitaire de 10 % (salaires, allocations chômage, rémunération de gérant art. 62), avec un minimum et un plafond indexés chaque année. Valeurs des revenus 2025 (LF 2026, indexation 0,9 %) : minimum 509 €, plafond 14 556 € (= 14 426 € des revenus 2024 × 1,009) : à vérifier sur la brochure pratique 2026 d'impots.gouv.",
+  "annee": 2025,
+  "taux": 0.1,
+  "minimum": 509,
+  "plafond": 14556,
+  "parAnnee": {
+   "2024": { "minimum": 504, "plafond": 14426, "source": "Revenus 2024, LF 2025 (BOI-RSA-BASE-30-50-30-20)" },
+   "2025": { "minimum": 509, "plafond": 14556, "source": "Revenus 2025, LF 2026 : à vérifier" }
+  }
+ },
+ "seuilRecouvrementIR": { "source": "CGI art. 1657, 1 bis : l'impôt sur le revenu n'est pas mis en recouvrement s'il est inférieur à 61 € (avant crédits d'impôt)", "montant": 61 },
+ "pfu": {
+  "source": "Prélèvement forfaitaire unique sur les revenus financiers (intérêts, dividendes, plus-values) : impôt 12,8 % (CGI art. 200 A) + prélèvements sociaux.",
+  "parAnnee": {
+   "2025": { "impot": 0.128, "sociaux": 0.172, "source": "Revenus 2025 : 12,8 % + 17,2 % = 30 %" },
+   "2026": { "impot": 0.128, "sociaux": 0.186, "source": "Revenus 2026 : 12,8 % + 18,6 % (LFSS 2026, CSG + 1,4 point sur les revenus du capital) = 31,4 %" }
+  }
+ },
  "prelevementsFonciers": { "source": "Revenus fonciers (location nue), inchangé par la LFSS 2026", "taux": 0.172 },
  "prelevementsSociauxLMNP": { "source": "LFSS 2026, vérifié le 03/12/2026", "pourcent": 18.6 }
 }

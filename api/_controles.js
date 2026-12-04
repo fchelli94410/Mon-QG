@@ -5,7 +5,11 @@ const norm = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[̀-ͯ]
 // Conversion indépendante de celle du moteur (second regard) : « 1 234,56 », « 1234.56 », nombre, « 12 € ».
 export function versCentimes(v) {
   if (v === null || v === undefined || v === '') return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) : null;
+  // 04/12 (audit B7) : un nombre passe par le même chemin que le texte (1.005 et « 1.005 » donnent tous deux 101 c ;
+  // Math.round(1.005 * 100) donnait 100 à cause de la virgule flottante). Écriture « 1e-7 » : ramenée à 3 décimales.
+  // Texte « 1.234,56 » (points des milliers + virgule) : points retirés avant lecture.
+  if (typeof v === 'number') { if (!Number.isFinite(v)) return null; const t = String(v); v = /e/i.test(t) ? v.toFixed(3) : t; }
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(String(v).trim())) v = String(v).replace(/\./g, '');
   const s = String(v).replace(/[\s €]/g, '').replace(',', '.');
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   const neg = s.startsWith('-'); const [e, d = ''] = s.replace('-', '').split('.');
@@ -42,18 +46,31 @@ export function doublonsCharges(charges = []) {
 
 // Facture non parvenue / provision de l'année N-1 : ne jamais la déduire une seconde fois l'année N.
 // provisions : [{ fournisseur, montant, compte }] lues dans les comptes 408 / 4081 du grand livre N-1.
+const LIBELLE_GENERIQUE = /^$|factures? non parvenues?|^fnp\b|charges? a payer|fournisseurs?$|provisions?|divers/;
 export function provisionsRededuites(provisions = [], charges = []) {
   const constats = [];
   for (const p of provisions) {
     const pm = versCentimes(p.montant); if (!pm) continue;
     const f = norm(p.fournisseur);
-    const memes = charges.filter((c) => String(c.Traitement || '').trim() === 'Charge' && (norm(c.Fournisseur).includes(f) || f.includes(norm(c.Fournisseur)) && norm(c.Fournisseur)));
+    const memes = !f ? [] : charges.filter((c) => String(c.Traitement || '').trim() === 'Charge' && (norm(c.Fournisseur).includes(f) || f.includes(norm(c.Fournisseur)) && norm(c.Fournisseur)));
     // 04/12 : une extourne (ligne négative du même montant, comme Fideliance au 01/01) annule la provision : rien n'est redéduit
     if (memes.some((c) => versCentimes(c['Déductible']) === -pm)) continue;
+    // 04/12 (audit B6) : plus de « somme des lignes > provision » (12 factures mensuelles dépassent toujours une provision :
+    // fausse alerte). Retenu : (1) une ligne du montant exact de la provision, datée de janvier, ou seule ligne à ce montant
+    // dans l'année (pas une facture mensuelle qui revient) ; (2) plusieurs lignes du fournisseur dont la somme est exactement
+    // la provision (cas Fideliance 5 × 206,40 = 1 032 €). Provision au libellé générique (« Factures non parvenues »,
+    // aucun fournisseur reconnu) : comparée par montant exact et date de janvier, sur toutes les charges.
+    const generique = !memes.length && LIBELLE_GENERIQUE.test(f);
+    const lignes = generique ? charges.filter((c) => String(c.Traitement || '').trim() === 'Charge') : memes;
+    if (generique && lignes.some((c) => versCentimes(c['Déductible']) === -pm)) continue;
+    const egales = lignes.filter((c) => versCentimes(c['Déductible']) === pm);
+    const enJanvier = egales.find((c) => /^\d{4}-01|^\d\d\/01\//.test(String(c.Date || '')));
+    const vise = enJanvier || (!generique && egales.length === 1 ? egales[0] : null);
     const somme = memes.reduce((s, c) => s + (versCentimes(c['Déductible']) || 0), 0);
-    const unique = memes.find((c) => versCentimes(c['Déductible']) === pm);
-    if (unique || (memes.length && somme === pm) || (memes.length && somme > pm)) {
-      constats.push({ code: 'provision_rededuite', bien: memes[0].Bien, document: p.fournisseur, periode: String(memes[0].Date).slice(0, 4), montant: pm / 100, detail: `provision N-1 de ${pm / 100} € (compte ${p.compte || '408'}) : ${memes.length} ligne(s) de charges de l'année pour ${somme / 100} € déductibles. À confirmer contre le grand livre avant toute déduction.` });
+    if (vise) {
+      constats.push({ code: 'provision_rededuite', bien: vise.Bien, document: p.fournisseur, periode: String(vise.Date).slice(0, 4), montant: pm / 100, detail: `provision N-1 de ${pm / 100} € (compte ${p.compte || '408'}) : charge du même montant le ${vise.Date} (${vise.Fournisseur || 'fournisseur ?'}). À confirmer contre le grand livre avant toute déduction.` });
+    } else if (memes.length > 1 && somme === pm) {
+      constats.push({ code: 'provision_rededuite', bien: memes[0].Bien, document: p.fournisseur, periode: String(memes[0].Date).slice(0, 4), montant: pm / 100, detail: `provision N-1 de ${pm / 100} € (compte ${p.compte || '408'}) : ${memes.length} ligne(s) de charges de l'année pour ${somme / 100} € déductibles, soit exactement la provision. À confirmer contre le grand livre avant toute déduction.` });
     }
   }
   return constats;

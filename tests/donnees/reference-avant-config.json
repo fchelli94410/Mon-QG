@@ -3511,6 +3511,8 @@
   }
  },
  "etatFci": {
+  "annee": 2026,
+  "anneeCloturee": 2025,
   "a2025": {
    "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2025 - Bilan - FCI.pdf",
    "charges": [
@@ -3641,6 +3643,7 @@
    "totalProduits": 55147,
    "controleOk": true,
    "controleFiscal": true,
+   "deficitsFin": 262863,
    "communOk": true
   },
   "a2026": {
@@ -3701,10 +3704,13 @@
    "totalProduits": 8655,
    "resultat": -13416,
    "deficitsReportes": 262863,
+   "deficitsImputes": 0,
+   "resultatImposable": 0,
    "deficitsFin": 276279,
    "impot": 0,
    "loyerToutLAnnee": false,
-   "missions": 0
+   "missions": 0,
+   "moisLoyerConnus": 7
   },
   "a2026LoyerContinue": {
    "charges": [
@@ -3764,13 +3770,18 @@
    "totalProduits": 8655,
    "resultat": -17411,
    "deficitsReportes": 262863,
+   "deficitsImputes": 0,
+   "resultatImposable": 0,
    "deficitsFin": 280274,
    "impot": 0,
    "loyerToutLAnnee": true,
-   "missions": 0
+   "missions": 0,
+   "moisLoyerConnus": 7
   }
  },
  "etatChelsy": {
+  "annee": 2026,
+  "anneeCloturee": 2025,
   "a2025": {
    "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Bilan - Chelsy Invest.pdf",
    "charges": [
@@ -3889,10 +3900,15 @@
    "totalProduits": 4972,
    "resultat": -46,
    "resultatFiscal": -46,
+   "deficitsReportes": 226,
+   "deficitsImputes": 0,
+   "resultatImposable": 0,
+   "deficitsFin": 272,
    "impotAvantMecenat": 0,
    "impot": 0,
    "mecenatReporte": 600,
-   "loyerToutLAnnee": true
+   "loyerToutLAnnee": true,
+   "moisLoyerConnus": 10
   },
   "a2026SansNovDec": {
    "charges": [
@@ -3923,14 +3939,21 @@
    "totalProduits": 4972,
    "resultat": 452,
    "resultatFiscal": 452,
-   "impotAvantMecenat": 68,
+   "deficitsReportes": 226,
+   "deficitsImputes": 226,
+   "resultatImposable": 226,
+   "deficitsFin": 0,
+   "impotAvantMecenat": 34,
    "impot": 0,
-   "mecenatReporte": 532,
-   "loyerToutLAnnee": false
+   "mecenatReporte": 566,
+   "loyerToutLAnnee": false,
+   "moisLoyerConnus": 10
   }
  },
  "etatPerso": {
   "bareme": 2025,
+  "annee": 2026,
+  "anneeCloturee": 2025,
   "a2025": {
    "sources": [
     "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf",
@@ -4016,10 +4039,11 @@
      "abattement": false
     }
    ],
-   "noteGerant": "Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : 2 578 € de salaire et 26 439 € de cotisations payées par FCI, pour 27 655 € déclarés (écart de 1 362 €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant (cotisations non déductibles).",
+   "noteGerant": "Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : 2 578 € de salaire et 26 439 € de cotisations payées par FCI, pour 27 655 € déclarés (écart de 1 362 €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant après le plan retraite (cotisations non déductibles), soit 5 188 € avant.",
    "revenuGerantSansSalaire": 1500,
    "per": 3688.3,
    "pinel": 4340,
+   "revenusCapitaux": 0,
    "comptesEtranger": [
     {
      "nom": "bunq (Pays-Bas)",
@@ -4037,15 +4061,22 @@
      "aDeclarer": false
     }
    ],
+   "aCompleter": [
+    "Revenus financiers 2026 (intérêts, dividendes, plus-values, dont bunq (Pays-Bas), Binance, Trade Republic (IBAN français)) : à compléter, comptés 0 € dans l’estimation."
+   ],
    "sansSalaire": {
-    "revenuGerant": 1500,
+    "revenuGerant": 5188.3,
     "revenuImposable": 10688,
     "brut": 0,
     "decote": 0,
     "net": 0,
     "pinelUtilise": 0,
     "pinelPerdu": 4340,
+    "impotCalcule": 0,
+    "nonRecouvre": false,
     "impotFinal": 0,
+    "revenusCapitaux": 0,
+    "impotCapitaux": 0,
     "prelevementsSociaux": 865,
     "totalAPayer": 865
    },
@@ -4061,7 +4092,11 @@
    "net": 0,
    "pinelUtilise": 0,
    "pinelPerdu": 4340,
+   "impotCalcule": 0,
+   "nonRecouvre": false,
    "impotFinal": 0,
+   "revenusCapitaux": 0,
+   "impotCapitaux": 0,
    "prelevementsSociaux": 865,
    "totalAPayer": 865
   },
@@ -4073,7 +4108,11 @@
    "net": 0,
    "pinelUtilise": 0,
    "pinelPerdu": 4340,
+   "impotCalcule": 0,
+   "nonRecouvre": false,
    "impotFinal": 0,
+   "revenusCapitaux": 0,
+   "impotCapitaux": 0,
    "prelevementsSociaux": 865,
    "totalAPayer": 865
   },
@@ -4085,7 +4124,11 @@
    "net": 3010,
    "pinelUtilise": 3010,
    "pinelPerdu": 1330,
+   "impotCalcule": 0,
+   "nonRecouvre": false,
    "impotFinal": 0,
+   "revenusCapitaux": 0,
+   "impotCapitaux": 0,
    "prelevementsSociaux": 865,
    "totalAPayer": 865
   },
@@ -4097,7 +4140,11 @@
    "net": 16510,
    "pinelUtilise": 4340,
    "pinelPerdu": 0,
+   "impotCalcule": 12170,
+   "nonRecouvre": false,
    "impotFinal": 12170,
+   "revenusCapitaux": 0,
+   "impotCapitaux": 0,
    "prelevementsSociaux": 865,
    "totalAPayer": 13035
   }
@@ -4196,9 +4243,12 @@
   "totalProduits": 13655,
   "resultat": -8416,
   "deficitsReportes": 262863,
+  "deficitsImputes": 0,
+  "resultatImposable": 0,
   "deficitsFin": 271279,
   "impot": 0,
   "loyerToutLAnnee": false,
-  "missions": 5000
+  "missions": 5000,
+  "moisLoyerConnus": 7
  }
 }

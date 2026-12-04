@@ -14,17 +14,38 @@ export const BASE = CONFIG_COMMUN.base;
 
 const arrondi = (x) => Math.round(x * 100) / 100;
 
+// 04/12 (audit B8) : montant écrit à la française. Accepte « 6 392,50 », « 6.392,00 » (point des milliers + virgule),
+// « 3688.30 » (point décimal), « 1.234.567 » (plusieurs points = milliers). Refuse « 6.392 » (un point suivi de 3 chiffres :
+// 6 392 € ou 6,392 € ?) et tout texte illisible. Rend { n } ou { erreur } (jamais 0 en silence).
+const BLANCS = /[\s\u00a0\u202f€]/g;
+export function lireMontantFr(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? { n: v } : { erreur: 'Montant illisible.' };
+  const s = String(v == null ? '' : v).replace(BLANCS, '');
+  if (!s) return { erreur: 'Montant vide.' };
+  let t;
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) t = s.replace(/\./g, '').replace(',', '.');      // 6.392,00
+  else if (/^-?\d+,\d+$/.test(s)) t = s.replace(',', '.');                                     // 35000,50
+  else if (/^-?\d{1,3}\.\d{3}$/.test(s)) return { erreur: `Montant ambigu « ${v} » (un point suivi de 3 chiffres) : écris les milliers avec une espace (6 392) et les décimales avec une virgule (6,392).` };
+  else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) t = s.replace(/\./g, '');                     // 1.234.567
+  else if (/^-?\d+(\.\d+)?$/.test(s)) t = s;                                                 // 3688.30, 35000
+  else return { erreur: `Montant illisible « ${v} ».` };
+  return { n: Number(t) };
+}
+
 // Applique les corrections de Franck : { "flux.<id>.annees.<an>": valeur, "cles.<id>.parts.<part>.poids": valeur }
-export function fusion(base, modifs = {}) {
+// ignorees (facultatif) reçoit les corrections écartées (valeur illisible, ambiguë ou négative) pour qu'elles soient signalées.
+export function fusion(base, modifs = {}, ignorees = []) {
   const b = JSON.parse(JSON.stringify(base));
   for (const [chemin, m] of Object.entries(modifs || {})) {
     const v = m && typeof m === 'object' && 'valeur' in m ? m.valeur : m;
     const bouts = String(chemin).split('.');
     if (!cheminValide(bouts)) continue;
+    const lu = lireMontantFr(v);
+    // valeur illisible, ambiguë ou négative : on garde le chiffre d'origine, et on le dit
+    if (lu.erreur || /** @type {number} */ (lu.n) < 0) { ignorees.push({ chemin, valeur: v, raison: lu.erreur || 'Montant négatif.' }); continue; }
+    const n = /** @type {number} */ (lu.n);
     let o = b;
     for (const k of bouts.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
-    const n = typeof v === 'number' ? v : Number(String(v).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
-    if (!Number.isFinite(n) || n < 0) continue; // valeur illisible ou négative : on garde le chiffre d'origine
     o[bouts[bouts.length - 1]] = n;
   }
   return b;
@@ -62,16 +83,31 @@ export async function lireCommun(at, { strict = false } = {}) {
   try { modifs = await lireJsonStrict(at, FICHIER); } catch (e) {
     if (e.reconnect || strict) throw e;
     console.warn('commun', e.message);
-    return { base: fusion(BASE, {}), modifs: {}, incomplet: true };
+    return { base: fusion(BASE, {}), modifs: {}, incomplet: true, ignorees: undefined };
   }
-  return { base: fusion(BASE, modifs), modifs };
+  const ignorees = [];
+  const base = fusion(BASE, modifs, ignorees);
+  return { base, modifs, ...(ignorees.length ? { ignorees } : {}) };
+}
+// 04/12 (audit M3) : base à AFFICHER dans les écrans FCI, Chelsy et Perso, avec son état. obtenirJeton() rend le jeton
+// OneDrive (ou rien). Sans jeton : horsLigne ; lecture en échec : incomplet ; correction écartée : ignorees.
+// L'écran le dit au lieu de montrer en silence les chiffres de départ.
+export async function baseAffichee(obtenirJeton) {
+  try {
+    const at = await obtenirJeton();
+    if (!at) return { base: BASE, etat: { horsLigne: true } };
+    const { base, incomplet, ignorees } = await lireCommun(at);
+    return { base, etat: { ...(incomplet ? { incomplet: true } : {}), ...(ignorees ? { ignorees } : {}) } };
+  } catch (e) { console.warn('commun', e.message); return { base: BASE, etat: { incomplet: true } }; }
 }
 // Franck corrige un chiffre : gardé avec la date et l'ancienne valeur (rien n'est effacé)
 export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
   const bouts = String(chemin || '').split('.');
   if (!cheminValide(bouts)) return { erreur: 'Chiffre inconnu.' };
-  const v = Number(String(valeurNouvelle).replace(',', '.').replace(/\s/g, ''));
-  if (!isFinite(v) || v < 0) return { erreur: 'Montant illisible.' };
+  const lu = lireMontantFr(valeurNouvelle); // 04/12 (audit B8) : « 6.392 » refusé (ambigu), « 6.392,00 » lu 6 392
+  if (lu.erreur) return { erreur: lu.erreur };
+  const v = /** @type {number} */ (lu.n);
+  if (v < 0) return { erreur: 'Montant négatif.' };
   const { base, modifs } = await lireCommun(at, { strict: true });
   const avant = bouts.reduce((o, k) => (o || {})[k], base);
   modifs[chemin] = { valeur: v, avant: avant ?? null, le: new Date().toISOString(), note: String(note || '').slice(0, 200) };
