@@ -69,9 +69,10 @@ Accès : mot de passe d'appli (`/api/login`, cookie 1 an). Les outils comptables
 
 ### 4.3 Mémoire totale (`_souvenirs.js`, workflow `memoire`)
 Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDrive, discussions. Sert à : chercher un document partout (`_chercher.js`), retrouver une discussion, **vérifier qu'un document n'existe pas ailleurs avant de l'afficher manquant** (index `fichiersDesAnnees` utilisé par l'écran LMNP).
+- **Index (04/12)** : table `qg_memoire` décrite dans `docs/schema-memoire.sql` (colonnes, index conseillés). Tout fichier OneDrive a un id `fichier:…` ; `fichiersDesAnnees` lit seulement la tranche de clé primaire [`fichier:` ; `fichier;`[ par pages de 500 : plus de coupure 57014 sur « titre contient 2025 ». Texte de la fonction `qg_chercher` : à copier depuis Supabase (**À CONFIRMER**).
 
-### 4.4 Outil LMNP (`api/_lmnp.js`, ~1 080 lignes, le plus critique)
-Principe : un **catalogue** de documents attendus par bien (`BIENS`, `UNIQUES`) × une **périodicité** (mois, trimestre, an, unique, an-1, an+1, cumul). L'écran lit OneDrive en direct (Graph, dossiers jusqu'à 5 niveaux, dossiers « archive » ignorés), date chaque fichier par son nom (`AAAA-MM-JJ - …`), puis classe chaque case : **reçu / manque / à vérifier / à venir / introuvable**. Avant d'afficher « manque », il cherche le document dans tout OneDrive (index mémoire). Les fichiers qu'aucune case ne reconnaît vont dans **À classer**.
+### 4.4 Outil LMNP (`api/_lmnp.js`, ~990 lignes, le plus critique)
+Principe : un **catalogue** de documents attendus par bien (lu dans `config/lmnp.json`, voir §4.9) × une **périodicité** (mois, trimestre, an, unique, an-1, an+1, cumul). L'écran lit OneDrive en direct (Graph, dossiers jusqu'à 5 niveaux, dossiers « archive » ignorés), date chaque fichier par son nom (`AAAA-MM-JJ - …`), puis classe chaque case : **reçu / manque / à vérifier / à venir / introuvable**. Avant d'afficher « manque », il cherche le document dans tout OneDrive (index mémoire). Les fichiers qu'aucune case ne reconnaît vont dans **À classer**.
 - Décisions de Franck (« payé sans justificatif », « n'existe pas »…) : fichiers JSON dans OneDrive, appliquées par-dessus le catalogue.
 - « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP`) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
 - Collecte : mails des gestionnaires/syndics rangés tout seuls (`_lmnp_mails.js`), robots de sites (OHM, SFR, Orange…) avec accès chiffrés AES-256-GCM (`_lmnp_coffre.js`).
@@ -86,6 +87,9 @@ Un chiffre partagé par plusieurs outils (prêt et copropriété de Montévrain,
 
 ### 4.7 Vérification comptable (`_compta.js`, outil `verifier_compta`)
 Répond à une question de compta avec les lignes du grand livre / FEC / registre, jamais avec un résumé.
+
+### 4.9 Configuration (`config/*.json`, `api/_config.js`, 04/12)
+Les biens, sociétés, gestionnaires, dossiers OneDrive, documents attendus, contrats des robots, chiffres de référence (bilans, déclarations, base commune) et règles fiscales sont des fichiers JSON dans `config/`, lus et **vérifiés au chargement** par `api/_config.js` (une configuration fausse arrête le chargement). Ajouter un bien = l'ajouter dans `config/lmnp.json`, sans code. Les écrans reçoivent les couleurs et la liste des sites des robots par l'API. Détail et format : `docs/CONFIGURATION.md`. Gardes : `tests/config.test.js` (mêmes résultats qu'avant, aucun nom de bien ni montant écrit en dur).
 
 ### 4.8 Voix
 Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
@@ -118,7 +122,8 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 `APP_PASSWORD`, `MCP_KEY`, `NOTION_TOKEN`, `NOTION_DATA_SOURCE_ID`, `NOTION_JOURNAL_ID`, `NOTION_RELANCES_ID`, `NOTION_APPREND_ID`, `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_KEY`), `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (+ modèles `GEMINI_*`, `CLAUDE_LECTURE_MODEL`, `DICTE_MODEL`), `GITHUB_DISPATCH_TOKEN`, `SERPER_API_KEY`, `TAVILY_API_KEY`, `ONEDRIVE_ALTEDIS`, `OHM_COMPTES`, `MONQG_URL`, interrupteurs `COEUR_SANS_PONT`, `COEUR_SANS_SYNCHRO`.
 
 ## 8. Tests et qualité
-- Commande : `npm test` (syntaxe + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **384 tests, 0 échec** au 03/12.
+- Commande : `npm test` (syntaxe + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **508 tests, 0 échec** au 04/12. Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
+- Garde-fous des incidents : `tests/garde-fous.test.js` (chaque incident relié à son test ; zéro écart ; pas de code en double ; taille des fichiers ; limite Vercel ; registre des règles). Configuration : `tests/config.test.js`.
 - Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
 - Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.
 - **Trous connus** (voir §10) : pas de test de bout en bout contre un vrai OneDrive ; pas d'autocontrôle planifié qui compare l'écran aux fichiers réels ; les calculs 2025 ne sont recoupés qu'avec Fideliance.
@@ -128,7 +133,8 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 - Voir ce qu'affiche l'écran LMNP sans mot de passe : outil `etat_lmnp` (nouvelle discussion Claude).
 - Une lecture OneDrive échoue : l'écran LMNP affiche « ⚠ Lecture incomplète » ; ne pas croire la liste, cliquer Actualiser, sinon reconnecter OneDrive.
 - Cache : 5 min (serveur) ; contourné à l'ouverture, au changement d'année et sur « Actualiser ».
-- Sauvegardes : Notion et OneDrive restent des copies lisibles ; le cœur est dans Supabase (**À CONFIRMER** : sauvegarde automatique Supabase activée ?).
+- Sauvegardes : Notion et OneDrive restent des copies lisibles ; le cœur est dans Supabase (**À CONFIRMER** : sauvegarde automatique Supabase activée ?). Écart noté dans `docs/BONNES-PRATIQUES.md` 6.5.
+- Changer un bien, un chiffre de référence ou accepter un écart : `docs/CONFIGURATION.md` (jamais dans le code).
 
 ## 10. Audit : risques et écarts identifiés (03/12)
 Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lecture des décisions/réglages en échec = avalée en silence ; (3) outil `etat_lmnp` pour lire l'écran.

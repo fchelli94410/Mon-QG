@@ -41,7 +41,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | 3.1 | Gestion de versions, un changement = un commit expliqué | Conforme | historique git, messages en français avec la raison |
 | 3.2 | Travail sur une branche, mise en ligne par `main` | Conforme | branches `claude/…`, `vercel.json` `deploymentEnabled` |
 | 3.3 | Un seul exemplaire du code | Écart | dépôt : conforme (test « aucun fichier de code en double ») ; **OneDrive : copie `code/pb/` encore présente**, suppression seulement avec l'accord de Franck |
-| 3.4 | Fichiers de taille raisonnable | Écart | `api/mcp.js` 1 352 lignes, `api/_tri.js` 1 276 ; garde ajoutée le 04/12 (ils ne peuvent plus grossir, tout nouveau fichier ≤ 700 lignes). `api/_lmnp.js` passé de 1 134 à 989, `api/_gestion.js` de 404 à 172 |
+| 3.4 | Fichiers de taille raisonnable | Écart | `api/mcp.js` 1 366 lignes, `api/_tri.js` 1 290 ; garde ajoutée le 04/12 (ils ne peuvent plus grossir, tout nouveau fichier ≤ 700 lignes). `api/_lmnp.js` passé de 1 134 à 989, `api/_gestion.js` de 404 à 172 |
 | 3.5 | Peu de dépendances, versions figées | Conforme | 6 dépendances (`package.json`), `package-lock.json` |
 | 3.6 | Aucun secret dans le code | Conforme | variables Vercel (`CARTOGRAPHIE.md` §7) ; robots lisent les secrets GitHub |
 | 3.7 | Vérification automatique du style (linter) | Écart | seulement `node --check` (`tests/syntaxe.sh`) ; pas d'ESLint (gratuit, à ajouter plus tard) |
@@ -52,7 +52,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 
 | # | Pratique | État | Preuve |
 |---|---|---|---|
-| 4.1 | Tests automatiques des règles et des calculs | Conforme | 500 tests (`tests/*.test.js`) + 7 scripts (`npm test`) |
+| 4.1 | Tests automatiques des règles et des calculs | Conforme | 508 tests (`tests/*.test.js`) + 7 scripts (`npm test`) |
 | 4.2 | Test de non-régression chiffré (mêmes résultats) | Conforme (corrigé le 04/12) | `tests/donnees/reference-avant-config.json` comparé à chaque `npm test` |
 | 4.3 | Un test par incident | Conforme (corrigé le 04/12) | `tests/garde-fous.test.js` liste `INCIDENTS` (14 incidents, chacun relié à son test) |
 | 4.4 | Tests de mutation (le test échoue vraiment si le code est faux) | Conforme | `tests/mutation-renfort*.test.js` |

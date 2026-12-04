@@ -6,7 +6,9 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 1. `docs/CARTOGRAPHIE.md` : la carte complète (architecture, écrans, modules, robots, outils Claude, variables, tests, risques connus, conventions).
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.
 3. `docs/CAHIER-DES-CHARGES.md` : les exigences numérotées de la refonte (en cas de différence, `REGLES.md` gagne). Dernier audit : `docs/AUDIT-2026-12-03.md`.
-4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur.
+4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire.
+5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
+6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
 
 ## Démarrage rapide
 - Installer : `npm install`
@@ -20,3 +22,5 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 - Règles écrites une fois, sans IA, testées. L'IA propose, une règle fixe écrit.
 - En cas de désaccord entre un relevé bancaire et une pièce, le relevé fait foi ; doute = question à Franck.
 - Un document n'est « reçu » que s'il existe réellement dans OneDrive.
+- Zéro écart : un chiffre qui ne tombe pas juste est signalé ; un écart n'est accepté qu'avec sa cause écrite (`config/commun.json`).
+- Biens et chiffres = configuration (`config/`), jamais du code : un test refuse un nom de bien ou un montant écrit en dur.
