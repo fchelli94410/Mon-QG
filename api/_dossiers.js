@@ -104,18 +104,30 @@ export function etatDocuments(f) {
   const docs = (f && f.documents) || [];
   return { recus: docs.filter((d) => d.recu).map((d) => ({ document: d.libelle, recu_le: d.quand, fichier: d.fichier })), manquants: docs.filter((d) => !d.recu).map((d) => d.libelle) };
 }
+// Audit 04/12 (M7) : sociétés et biens de Franck. « Attestation Urssaf 2025 - Chelsy Invest.pdf » cochait aussi la ligne
+// « Attestation Urssaf FCI » d'une autre fiche (mêmes mots « attestation urssaf »).
+export const ENTITES = [['fci'], ['chelsy'], ['havre'], ['montevrain'], ['maurice'], ['arles'], ['courbevoie']];
+export const entitesDe = (s) => { const t = ' ' + sansAcc(s).replace(/[^a-z0-9]+/g, ' ') + ' '; return ENTITES.filter((e) => e.some((w) => t.includes(' ' + w + ' '))).map((e) => e[0]); };
 // Un fichier coche une ligne s'il porte tous ses mots et n'est pas plus vieux que « depuis ».
-export function fichierCoche(doc, fichier) {
+// Société ou bien nommé dans la ligne (ex. « … FCI ») : le fichier (nom ou dossier) doit le nommer aussi.
+// Société ou bien nommé seulement dans le titre de la fiche (contexte) : refus si le fichier en nomme un AUTRE et pas celui-là.
+export function fichierCoche(doc, fichier, contexte = '') {
   if (doc.recu || !doc.mots.length) return false;
   const quand = String(fichier.quand || '').slice(0, 10);
   if (doc.depuis && quand && quand < doc.depuis) return false;
   const m = motsForts(fichier.nom);
-  return doc.mots.every((w) => m.has(sansAcc(w)));
+  if (!doc.mots.every((w) => m.has(sansAcc(w)))) return false;
+  const duFichier = entitesDe(String(fichier.nom || '') + ' ' + String(fichier.dossier || ''));
+  const voulues = entitesDe(doc.libelle);
+  if (voulues.length) return voulues.some((e) => duFichier.includes(e));
+  const deLaFiche = entitesDe(contexte);
+  if (deLaFiche.length && duFichier.length) return deLaFiche.some((e) => duFichier.includes(e));
+  return true;
 }
-export function cocherDocuments(f, fichiers, aujourdhui = dayParis()) {
+export function cocherDocuments(f, fichiers, aujourdhui = dayParis(), contexte = '') {
   const coches = [];
   const documents = (f.documents || []).map((d) => {
-    const x = (fichiers || []).find((fi) => fichierCoche(d, fi));
+    const x = (fichiers || []).find((fi) => fichierCoche(d, fi, contexte));
     if (!x) return d;
     coches.push(d.libelle);
     return { ...d, recu: true, quand: String(x.quand || aujourdhui).slice(0, 10), fichier: x.nom };
@@ -403,7 +415,7 @@ export async function suivreDocumentsDossiers(chemins) {
   const dejaTouches = new Set();
   // 1. Liste cochable : coche sûre (tous les mots)
   for (const d of ouverts) {
-    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
     if (!coches.length) continue;
     let f = noter(fiche, aujourdhui, '☑ reçu : ' + coches.join(', ').slice(0, 120));
     if (f.documents.every((x) => x.recu)) f = noter(f, aujourdhui, 'tous les documents attendus sont reçus');
@@ -427,7 +439,7 @@ export async function verifierDocumentsDossiers(chercherFichiers) {
     if (!manquants.length) continue;
     const fichiers = [];
     for (const m of manquants.slice(0, 6)) fichiers.push(...(await chercherFichiers(m.mots.join(' ')).catch(() => [])));
-    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
     if (!coches.length) continue;
     const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
     await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });

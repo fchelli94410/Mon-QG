@@ -19,10 +19,11 @@ test('lot : chemin coupé en dossier + nom, texte nettoyé, éléments vides ou 
   assert.deepEqual(elementsDuLot(null), []);
 });
 
-test('ligne écrite : chemin en tête, texte coupé, meta gardée + date de lecture, rien d’autre écrasé', () => {
+test('ligne écrite : chemin en tête, texte coupé, meta gardée + date de lecture, source « document » (colonne NOT NULL), rien d’autre écrasé', () => {
   const el = { dossier: 'd', nom: 'n.pdf', texte: 'x'.repeat(TEXTE_MAX + 50) };
   const l = ligneScan({ id: 'fichier:1', meta: { dossier: 'd', taille_ko: 3 } }, el, '2026-12-04');
-  assert.deepEqual(Object.keys(l).sort(), ['id', 'meta', 'texte']);
+  assert.deepEqual(Object.keys(l).sort(), ['id', 'meta', 'source', 'texte']);
+  assert.equal(l.source, 'document'); // audit 04/12 (H2) : sans source, la base refusait toutes les lignes
   assert.ok(l.texte.startsWith('d/n.pdf\nxxx'));
   assert.equal(l.texte.length, TEXTE_MAX);
   assert.deepEqual(l.meta, { dossier: 'd', taille_ko: 3, ocr: '2026-12-04' });
@@ -46,11 +47,11 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
   const lus = [], ecrits = [];
   try {
     const st = await importerScans({ at: 'T', fin: Date.now() + 30000, jour: '2026-12-05',
-      lire: async (q) => { lus.push(q); return q.includes('titre=eq.b.pdf') ? [{ id: 'fichier:B', meta: { dossier: 'A' } }] : []; },
+      lire: async (q) => { lus.push(q); return decodeURIComponent(q).includes('titre=in.("b.pdf"') ? [{ id: 'fichier:B', meta: { dossier: 'A' } }] : []; },
       ecrire: async (l) => { ecrits.push(...l); return l.length; } });
     assert.deepEqual(st, { lots: 1, textes: 1, sans_fichier: 1 });
   } finally { globalThis.fetch = vraiFetch; }
-  assert.match(lus[0], /meta->>dossier=eq\.A&/);
+  assert.match(decodeURIComponent(lus[0]), /meta->>dossier=in\.\("A"\)&/);
   assert.match(lus[0], /id=gte\.fichier:/);
   assert.equal(ecrits[0].id, 'fichier:B');
   assert.match(ecrits[0].texte, /5037839052/);

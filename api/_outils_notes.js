@@ -15,6 +15,8 @@ export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
   return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus." };
 }
+// Audit 04/12 (M11) : mail retenu par une recherche (un seul candidat) : toujours montré, jamais pris en silence
+const mailVu = (m) => ({ sujet: m.subject, recu: m.receivedDateTime, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address) });
 export const OUTILS = [
   {
     name: 'noter_bilan',
@@ -178,46 +180,47 @@ export const OUTILS = [
         try { return avecConsigneChiffres(await lireFichierOneDrive(at, a.fichier, { complet: !!a.complet })); }
         catch (e) { return { erreur: e.reconnect ? "OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
       }
-      let id = a.mailId || '';
+      let id = a.mailId || '', mailChoisi = null;
       if (!id && a.recherche) {
         const q = encodeURIComponent('"' + String(a.recherche).replace(/"/g, ' ') + '"');
         const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=10&$select=id,subject,from,receivedDateTime,hasAttachments`, { headers: { Authorization: 'Bearer ' + at } });
         if (!r.ok) return { erreur: 'Recherche Outlook impossible (' + r.status + ').' };
         const l = ((await r.json()).value || []).filter((m) => m.hasAttachments).sort((x, y) => String(y.receivedDateTime).localeCompare(String(x.receivedDateTime)));
         if (!l.length) return { trouve: 0, message: 'Aucun mail avec pièce jointe ne correspond.' };
-        if (l.length > 1) return { trouve: l.length, choix: l.map((m) => ({ mailId: m.id, sujet: m.subject, recu: m.receivedDateTime })), message: 'Plusieurs mails : rappelle avec le bon mailId.' };
-        id = l[0].id;
+        if (l.length > 1) return { trouve: l.length, ...(l.length >= 10 ? { liste_coupee: 'liste coupée (au moins 10 mails) : précise les mots' } : {}), choix: l.map((m) => ({ mailId: m.id, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), sujet: m.subject, recu: m.receivedDateTime })), message: 'Plusieurs mails : rappelle avec le bon mailId.' };
+        id = l[0].id; mailChoisi = mailVu(l[0]); // audit 04/12 (M11) : le mail pris est toujours montré (sujet, date, expéditeur)
       }
       if (!id) return { erreur: 'Donne recherche, mailId ou fichier.' };
-      try { return avecConsigneChiffres({ mailId: id, ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) }); }
+      try { return avecConsigneChiffres({ mailId: id, ...(mailChoisi ? { mail: mailChoisi } : {}), ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) }); }
       catch (e) { return { erreur: e.reconnect ? "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
     }
   },
   {
     name: 'ranger_piece_jointe',
     title: 'Ranger une pièce jointe dans OneDrive',
-    description: "Enregistre la ou les pièces jointes d'un mail Outlook dans un dossier OneDrive de Franck, SANS LIMITE DE TAILLE (zip, gros PDF…). À utiliser à la place du connecteur Microsoft 365, limité à 1 Mo. Donne recherche (mots de l'expéditeur ou de l'objet) ou mailId, et dossier (chemin OneDrive existant, ex. « 03 - Immobilier/Le Havre »). Sans dossier : renvoie la liste des pièces jointes sans rien ranger. Le dossier doit déjà exister (en cas de doute sur le dossier, demander à Franck). seulement : mots du nom de fichier pour n'en ranger qu'une. nom : TOUJOURS donner un nom clair qui dit ce qu'est le document, en mots de tous les jours (« AAAA-MM-JJ - Quoi - Qui ou Bien », ex. « 2026-11-18 - Grand livre LMNP 2025 - comptable »), jamais le nom abrégé de l'expéditeur (« gd livre ») : c'est ce nom qui permet de le retrouver ensuite ; une pièce jointe par appel quand nom est donné. Rien n'est supprimé ni écrasé (nom déjà pris = renommé).",
-    inputSchema: { type: 'object', properties: { recherche: { type: 'string', description: 'Mots pour retrouver le mail.' }, mailId: { type: 'string' }, dossier: { type: 'string', description: 'Chemin du dossier OneDrive, depuis la racine.' }, seulement: { type: 'string', description: 'Mots du nom de la pièce jointe à ranger (facultatif).' }, nom: { type: 'string', description: "Nom clair du fichier rangé : « AAAA-MM-JJ - Quoi - Qui ou Bien » (l'extension d'origine est gardée). Sans nom : la date du mail est mise devant le nom d'origine." } } },
+    description: "Enregistre la ou les pièces jointes d'un mail Outlook dans un dossier OneDrive de Franck, SANS LIMITE DE TAILLE (zip, gros PDF…). À utiliser à la place du connecteur Microsoft 365, limité à 1 Mo. Donne recherche (mots de l'expéditeur ou de l'objet) ou mailId, et dossier (chemin OneDrive existant, ex. « 03 - Immobilier/Le Havre »). Sans dossier : renvoie la liste des pièces jointes sans rien ranger. Le dossier doit déjà exister (en cas de doute sur le dossier, demander à Franck). seulement : mots du nom de fichier pour n'en ranger qu'une. nom : TOUJOURS donner un nom clair qui dit ce qu'est le document, en mots de tous les jours (« AAAA-MM-JJ - Quoi - Qui ou Bien », ex. « 2026-11-18 - Grand livre LMNP 2025 - comptable »), jamais le nom abrégé de l'expéditeur (« gd livre ») : c'est ce nom qui permet de le retrouver ensuite ; une pièce jointe par appel quand nom est donné. Rien n'est supprimé ni écrasé (nom déjà pris = renommé ; même nom et même taille déjà là = « déjà rangé », rien envoyé en double). Les images (photos, tickets en JPEG) ne sont rangées qu'avec avecImages = true ; ce qui n'est pas rangé est listé dans ignorees : dis-le à Franck.",
+    inputSchema: { type: 'object', properties: { recherche: { type: 'string', description: 'Mots pour retrouver le mail.' }, mailId: { type: 'string' }, dossier: { type: 'string', description: 'Chemin du dossier OneDrive, depuis la racine.' }, seulement: { type: 'string', description: 'Mots du nom de la pièce jointe à ranger (facultatif).' }, nom: { type: 'string', description: "Nom clair du fichier rangé : « AAAA-MM-JJ - Quoi - Qui ou Bien » (l'extension d'origine est gardée). Sans nom : la date du mail est mise devant le nom d'origine." }, avecImages: { type: 'boolean', description: 'true = ranger aussi les images (photo de ticket, JPEG). Par défaut les images et logos ne sont pas rangés.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
       if (!at) return { erreur: "OneDrive pas encore autorisé en écriture : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
-      let id = a.mailId || '';
+      let id = a.mailId || '', mailChoisi = null;
       if (!id && a.recherche) {
         const q = encodeURIComponent('"' + String(a.recherche).replace(/"/g, ' ') + '"');
         const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=10&$select=id,subject,from,receivedDateTime,hasAttachments`, { headers: { Authorization: 'Bearer ' + at } });
         if (!r.ok) return { erreur: 'Recherche Outlook impossible (' + r.status + ').' };
         const l = ((await r.json()).value || []).filter((m) => m.hasAttachments).sort((x, y) => String(y.receivedDateTime).localeCompare(String(x.receivedDateTime)));
         if (!l.length) return { trouve: 0, message: 'Aucun mail avec pièce jointe ne correspond : demande des mots plus précis.' };
-        if (l.length > 1) return { trouve: l.length, choix: l.map((m) => ({ mailId: m.id, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), sujet: m.subject, recu: m.receivedDateTime })), message: 'Plusieurs mails : rappelle avec le bon mailId (le plus récent en premier).' };
-        id = l[0].id;
+        if (l.length > 1) return { trouve: l.length, ...(l.length >= 10 ? { liste_coupee: 'liste coupée (au moins 10 mails) : précise les mots' } : {}), choix: l.map((m) => ({ mailId: m.id, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address), sujet: m.subject, recu: m.receivedDateTime })), message: 'Plusieurs mails : rappelle avec le bon mailId (le plus récent en premier).' };
+        id = l[0].id; mailChoisi = mailVu(l[0]); // audit 04/12 (M11) : le mail pris est toujours montré (sujet, date, expéditeur)
       }
       if (!id) return { erreur: 'Donne recherche ou mailId.' };
+      const vu = mailChoisi ? { mail: mailChoisi } : {};
       try {
-        if (!a.dossier) return { mailId: id, pieces_jointes: await listerPJ(at, id), message: 'Rien rangé : donne le dossier OneDrive.' };
+        if (!a.dossier) return { mailId: id, ...vu, pieces_jointes: await listerPJ(at, id), message: 'Rien rangé : donne le dossier OneDrive.' };
         const d = await dossierExiste(at, a.dossier);
         if (!d.ok) return { erreur: 'Dossier OneDrive introuvable : « ' + a.dossier + ' ». Vérifie le chemin ou demande à Franck où ranger.' };
-        return { mailId: id, ...(await rangerPJ(at, { messageId: id, dossier: a.dossier, seulement: a.seulement, nom: a.nom })) };
+        return { mailId: id, ...vu, ...(await rangerPJ(at, { messageId: id, dossier: a.dossier, seulement: a.seulement, nom: a.nom, avecImages: !!a.avecImages })) };
       } catch (e) {
         if (e.reconnect) return { erreur: "OneDrive refuse l'écriture : Franck doit faire une fois Réglages > Reconnecter Outlook dans Mon QG (et accepter)." };
         throw e;
