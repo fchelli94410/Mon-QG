@@ -10,10 +10,14 @@ export const TABLES = {
   qg_mails_suivis: ['id', 'internet_id', 'sens', 'conversation_id', 'decision', 'version', 'cree_le', 'maj'],
   qg_historique: ['id', 'table_nom', 'element_id', 'action', 'avant', 'apres', 'par', 'quand', 'version', 'cree_le', 'maj'],
   qg_etat: ['cle', 'valeur', 'maj'],
-  qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj']
+  qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj', 'tsv'],
+  qg_discussions: ['id', 'titre', 'resume', 'faits', 'echanges', 'sujets', 'debut', 'maj', 'origine']
 };
-// Fonctions appelées par le code (rpc/…) et leurs paramètres, dans l'ordre alphabétique.
-export const FONCTIONS = { qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'] };
+// Fonctions de la base (rpc/…) et leurs paramètres, dans l'ordre alphabétique ('' = paramètre sans nom).
+export const FONCTIONS = {
+  qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'],
+  qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: []
+};
 
 // Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).
 export function schemaDepuisOpenapi(doc) {

@@ -17,7 +17,8 @@ create table if not exists qg_memoire (
   refs text,
   fiche_id text,                -- fiche du sujet à laquelle l'élément est rattaché
   lien_score real,
-  maj timestamptz
+  maj timestamptz,
+  tsv tsvector                  -- texte indexé pour la recherche plein texte (lu par qg_chercher) ; colonne vue dans la base le 04/12
 );
 
 -- Règle d'identifiant (verrouillée par tests/souvenirs-pagination.test.js) : tout fichier OneDrive a un id « fichier:… ».
@@ -31,6 +32,21 @@ create index concurrently if not exists qg_memoire_fiche on qg_memoire (fiche_id
 -- « titre contient 2025 » (ilike '%2025%') sur les fichiers : index trigrammes, limité aux documents.
 create index concurrently if not exists qg_memoire_doc_titre_trgm on qg_memoire using gin (titre gin_trgm_ops) where source = 'document';
 
+-- Discussions avec Claude gardées par l'outil « retenir » (api/_souvenirs.js, retenirDiscussion).
+-- Table vue dans la vraie base le 04/12 par le contrôle « schéma de la base » ; noms des colonnes vérifiés chaque nuit,
+-- types déduits du code qui l'écrit.
+create table if not exists qg_discussions (
+  id text primary key,          -- identifiant de la discussion (ex. d20261204-…, fil-…)
+  titre text,
+  resume text,
+  faits jsonb not null default '[]'::jsonb,     -- liste de faits retenus (120 au plus)
+  echanges jsonb not null default '[]'::jsonb,  -- [{ quand, franck, claude }] (200 au plus)
+  sujets text,
+  debut timestamptz,
+  maj timestamptz,
+  origine text                  -- claude | appli
+);
+
 -- Petite table d'état (curseurs de synchro, objectifs de dossiers…) : décrite aussi dans docs/schema-coeur.sql.
 create table if not exists qg_etat (
   cle text primary key,
@@ -40,11 +56,18 @@ create table if not exists qg_etat (
 
 -- Fonctions appelées par le code. Leur signature (nom et paramètres) est comparée à la vraie base après chaque mise
 -- en ligne et chaque nuit (api/_schema.js FONCTIONS, contrôle « schéma de la base ») : tout écart = alerte.
--- Le corps SQL de ces 2 fonctions n'est lisible que dans Supabase (Database › Functions) : pas d'accès depuis le dépôt.
+-- Le corps SQL de ces fonctions n'est lisible que dans Supabase (Database › Functions) : pas d'accès depuis le dépôt.
 -- create or replace function qg_chercher(q text, sources text[], depuis timestamptz, jusqua timestamptz, limite int)
 --   returns setof record (id, source, titre, personnes, quand, lien, meta, extrait) : recherche plein texte, plus récents d'abord
 -- create or replace function qg_sujet(q text, fid text)
 --   returns jsonb : fiche + tâches ouvertes + relances + mails reliés + journal + discussions d'un sujet
+-- Vues dans la base le 04/12 (pas appelées par le code du dépôt aujourd'hui) :
+-- create or replace function qg_immutable_unaccent(text)
+--   returns text : enlève les accents (version « immutable », utilisable dans un index ou la colonne tsv)
+-- create or replace function qg_enregistrer_discussion(j jsonb)
+--   enregistre une discussion dans qg_discussions
+-- create or replace function qg_compte()
+--   nombre de lignes de la mémoire
 
 -- Vérification
 -- select count(*) from qg_memoire where id >= 'fichier:' and id < 'fichier;';             -- nombre de fichiers

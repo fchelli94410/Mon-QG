@@ -23,7 +23,9 @@ test('schéma attendu (api/_schema.js) = exactement les fichiers SQL du dépôt'
   for (const [f, params] of Object.entries(FONCTIONS)) {
     const m = new RegExp(`create or replace function ${f}\\(([^)]*)\\)`).exec(sql);
     assert.ok(m, `fonction ${f} écrite dans docs/schema-memoire.sql`);
-    assert.deepEqual(m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).sort(), params);
+    // « (text) » = paramètre sans nom ('') ; « () » = aucun paramètre
+    const noms = m[1].trim() ? m[1].split(',').map((x) => { const w = x.trim().split(/\s+/); return w.length > 1 ? w[0] : ''; }) : [];
+    assert.deepEqual(noms.sort(), params);
   }
 });
 
@@ -34,8 +36,7 @@ test('chaque fonction rpc appelée par le code est décrite', () => {
 
 test('comparaison avec la vraie base : écart trouvé dans les deux sens, rien si identique', () => {
   const doc = { definitions: Object.fromEntries(Object.entries(TABLES).map(([t, c]) => [t, { properties: Object.fromEntries(c.map((x) => [x, {}])) }])),
-    paths: { '/rpc/qg_chercher': { post: { parameters: [{ in: 'body', schema: { properties: { q: {}, sources: {}, depuis: {}, jusqua: {}, limite: {} } } }] } },
-      '/rpc/qg_sujet': { post: { parameters: [{ in: 'body', schema: { properties: { q: {}, fid: {} } } }] } } } };
+    paths: Object.fromEntries(Object.entries(FONCTIONS).map(([f, p]) => ['/rpc/' + f, { post: { parameters: [{ in: 'body', schema: { properties: Object.fromEntries(p.map((x) => [x, {}])) } }] } }])) };
   assert.deepEqual(ecartsSchema(schemaDepuisOpenapi(doc)), []);
   doc.definitions.qg_taches.properties.nouvelle = {};
   delete doc.definitions.qg_etat.properties.maj;
