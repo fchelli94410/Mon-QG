@@ -16,6 +16,7 @@
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
+| `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
 | `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
 | `api/_ranger.js` | Rangement automatique des tâches du jour (case 1–4 et domaine) par Gemini |
