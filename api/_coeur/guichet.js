@@ -78,8 +78,10 @@ export function motsSens(s, retirer = []) {
     .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !NEUTRES.has(w) && !sans.has(w)));
 }
 // aucun mot de sens commun (racines de 5 lettres) entre deux textes
+// mots trop généraux pour relier deux choses (le nom d'un outil ou un verbe d'action)
+const GENERAUX = new Set('lmnp chelsy invest perso outil outils mettre faire decider envoyer verifier demander reponse objet'.split(' '));
 export function sansRapport(a, b) {
-  const r = (x) => new Set([...motsSens(x)].map((w) => w.slice(0, 5)));
+  const r = (x) => new Set([...motsSens(String(x || '').replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, ''))].filter((w) => !GENERAUX.has(w)).map((w) => w.slice(0, 5)));
   const ra = r(a), rb = r(b);
   return ra.size > 0 && rb.size > 0 && ![...ra].some((w) => rb.has(w));
 }
@@ -229,6 +231,18 @@ export function guichet(k) {
       if (!sansRapport(titre, `${rel.objet || ctx.objet || ''} ${nomSeul(rel.contact || '')} ${String(rel.contact || '').replace(/[<>@.]/g, ' ')}`)) {
         /* au moins un mot commun : la question a un sens */
       } else return { raison: 'rapprochement sans rapport (le mail ne parle pas de cette tâche)', preuve: `${court(titre, 50)} ≠ « ${court(rel.objet || ctx.objet, 50)} »` };
+    }
+    // « même chose que… ? », « réunir… ? », « est-ce la réponse pour… ? » entre deux éléments sans aucun mot commun :
+    // rapprochement absurde, jamais posé (fermé = rien ne bouge : les deux restent séparés, l'attente reste suivie)
+    {
+      const a = q.action || {};
+      const titre = async (table, id, champ) => { const x = id ? await base.un(table, 'id', id).catch(() => null) : null; return x ? x[champ] : null; };
+      let x = null, y = null;
+      if (type === 'meme_tache') { x = (a.donnees || {}).titre; y = await titre('qg_taches', a.existant, 'titre'); }
+      else if (type === 'reunir_taches') { x = await titre('qg_taches', a.garder, 'titre'); y = await titre('qg_taches', a.retirer, 'titre'); }
+      else if (type === 'reunir_relances') { x = await titre('qg_relances', a.garder, 'objet'); y = await titre('qg_relances', a.retirer, 'objet'); }
+      // (« est-ce la réponse ? » et « même attente ? » viennent de la même personne : un objet différent peut être la vraie réponse)
+      if (x && y && sansRapport(x, y)) return { raison: 'rapprochement sans rapport (aucun mot commun)', preuve: `« ${court(x, 45)} » ≠ « ${court(y, 45)} »` };
     }
     const fiche = await ficheDe(q, l).catch(() => null);
     const theme = themeSens(q, fiche);

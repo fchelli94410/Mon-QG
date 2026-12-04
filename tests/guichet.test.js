@@ -329,3 +329,23 @@ test('B : « Ton mail à X règle-t-il cette tâche ? » sans aucun mot commun e
     assert.equal(base.tables.qg_questions[0].statut, 'repondue');
   } finally { brancherGuichet(null); }
 });
+
+test('B : « même chose que… ? » entre deux tâches sans aucun mot commun est fermée ; avec un mot commun, elle reste', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const base = baseMemoire({
+      qg_taches: [{ id: 't1', titre: 'Mettre les mots de passe des sites dans l’outil LMNP', statut: 'ouverte' }, { id: 't2', titre: 'Décider l’organisation des comptes bunq (LMNP)', statut: 'ouverte' },
+        { id: 't3', titre: 'Facture Saur Arles', statut: 'ouverte' }, { id: 't4', titre: 'Payer la facture Saur', statut: 'ouverte' }],
+      qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Confirmation de fuite radiateur', contact: 'Kimberly', statut: 'ouverte', cle: 'a:k' }],
+      qg_questions: [
+        { id: 'qa', cle: 'x:a', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:47:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't2', retirer: 't1' }, contexte: {} },
+        { id: 'qb', cle: 'x:b', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:48:00Z', choix: ['Oui', 'Non'], texte: 'Kimberly a écrit « Re: Please park properly in space 29 » : c’est la réponse ?', action: { type: 'fermer_relance', relance: 'r1', mail: 'm' }, contexte: { objet: 'Re: Please park properly in space 29 (red car).' } },
+        { id: 'qc', cle: 'x:c', statut: 'ouverte', posee_le: JOUR, cree_le: '2026-12-03T14:49:00Z', choix: ['Oui', 'Non'], texte: 'Même chose ?', action: { type: 'reunir_taches', garder: 't3', retirer: 't4' }, contexte: {} }
+      ] });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    await c.guichet().trier({ notion: false });
+    const st = (id) => base.tables.qg_questions.find((q) => q.id === id).statut;
+    assert.equal(st('qa'), 'repondue'); assert.equal(st('qb'), 'ouverte', 'même personne : peut être la réponse, demandé'); assert.equal(st('qc'), 'ouverte');
+    assert.equal(base.tables.qg_relances[0].statut, 'ouverte', 'l’attente reste suivie');
+  } finally { brancherGuichet(null); }
+});
