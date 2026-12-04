@@ -17,7 +17,8 @@ import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetN
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
-import { fichierTechnique } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
+import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
+import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier };
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -29,7 +30,7 @@ const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').
 // 18/11 : couper au milieu d'un emoji laissait un demi-caractère que la base refusait (« Unicode low surrogate… ») :
 // la synchro des mails échouait à chaque passage depuis le 17/11 9 h 30. On retire les demi-caractères isolés.
 const propre = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g, '');
-const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
+export const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------
@@ -73,7 +74,8 @@ async function fichiersLus(ans, { max = 20000 } = {}) {
   }
   return out;
 }
-export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null) }; // audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici
+// audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites
+export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()) };
 export async function ecrire(lignes) {
   const parId = new Map();
   for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...x, maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
@@ -88,15 +90,15 @@ export async function ecrire(lignes) {
       const paquet = g.slice(i, i + 200);
       // 18/11 : une seule ligne refusée faisait échouer tout le paquet, et la synchro butait dessus à chaque passage :
       // en cas de refus, on réécrit ligne par ligne et on saute seulement la fautive.
-      try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; } catch (e) {
+      try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; for (const x of paquet) REFUS.lignes.delete(x.id); } catch (e) {
         if (e.pasBranchee || paquet.length === 1) throw e;
-        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; } catch (e1) { REFUS.n++; REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); } }
+        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lignes.delete(x.id); } catch (e1) { REFUS.n++; REFUS.lignes.set(x.id, x); REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); } }
       }
     }
   }
   return ecrites;
 }
-async function effacer(ids) {
+export async function effacer(ids) {
   for (let i = 0; i < ids.length; i += 100) {
     const liste = ids.slice(i, i + 100).map((x) => '"' + String(x).replace(/"/g, '') + '"').join(',');
     await sb('qg_memoire?id=in.(' + encodeURIComponent(liste) + ')', { method: 'DELETE', prefer: 'return=minimal' });
@@ -472,7 +474,7 @@ async function syncNotion(fin, stats) {
       const pages = (d.results || []).filter((p) => p.object === 'page');
       const vivantes = pages.filter((p) => !p.in_trash && !p.archived);
       const lignes = vivantes.map((p) => ligneNotion(p, genre));
-      for (const l of lignes.filter((x) => x.source === 'fiche')) l.refs = await refsDeFiche(l.meta.notion_id).catch(() => '');
+      for (const l of lignes.filter((x) => x.source === 'fiche')) { const r = await refsDeFiche(l.meta.notion_id).catch(() => null); if (r !== null) l.refs = r; } // audit 2 : lecture ratée ≠ refs vides
       if (lignes.some((x) => x.source === 'fiche')) { await ecrire(lignes.filter((x) => x.source === 'fiche')); PROFILS.at = 0; }
       n += await ecrireRelie(lignes.filter((x) => x.source !== 'fiche'));
       n += lignes.filter((x) => x.source === 'fiche').length;
@@ -488,38 +490,10 @@ async function syncNotion(fin, stats) {
   return suite;
 }
 
-// ---------- OneDrive (noms et dossiers des fichiers) ----------
-export function ligneFichier(f) {
-  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
-  return { id: PREFIXE_FICHIER + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
-    meta: { dossier, ...(f.size ? { taille_ko: Math.round(f.size / 1024) } : {}) } };
-}
+// ---------- OneDrive (noms et dossiers des fichiers) : synchro dans api/_memoire_onedrive.js ----------
 export async function indexerFichier(item) { // audit 04/12 (M12) : fichier rangé (ranger_piece_jointe, dezipper) en mémoire tout de suite ; liste par année oubliée
   if (!memoireActive() || !item || !item.id || fichierTechnique(item)) return 0;
-  const n = await ecrire([ligneFichier(item)]); FICHIERS_CACHE.clear(); return n;
-}
-async function syncOneDrive(fin, stats) {
-  const at = await jetonServeur('Files.ReadWrite offline_access');
-  if (!at) { stats.documents_erreur = 'connexion OneDrive à refaire'; return false; }
-  const e = await etatLire('onedrive');
-  let url = e.suite || e.delta || '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size';
-  let n = 0, suite = false;
-  while (url) {
-    if (Date.now() > fin) { suite = true; break; }
-    let d;
-    try { d = await graph(at, url); } catch (er) {
-      if (er.status === 410) { url = '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size'; continue; } // lien périmé : on repart du début
-      throw er;
-    }
-    const v = d.value || [];
-    n += await ecrire(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier));
-    const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
-    if (sup.length) await effacer(sup);
-    if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
-    else { await etatEcrire('onedrive', { suite: null, delta: d['@odata.deltaLink'] || null }); url = null; }
-  }
-  stats.documents = n; if (!suite && Date.now() < fin - 5000) suite = await (await import('./_scans.js')).etapeScans({ at, fin, lire: sb, ecrire, stats }); // 04/12 : texte des scans du portable
-  return suite;
+  const n = await ecrire(await garderOcr([ligneFichier(item)], sb)); FICHIERS_CACHE.clear(); return n;
 }
 
 // ---------- Synchronisation ----------
@@ -534,6 +508,7 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   await etatEcrire('verrou', { jusqua: new Date(fin + 25000).toISOString() });
   const stats = /** @type {any} */ ({});
   let suite = false; REFUS.n = 0; REFUS.erreur = null;
+  const essais = await reecrireRefus();
   const etapes = { notion: syncNotion, mails: syncMails, onedrive: syncOneDrive };
   // 18/11 : les mails (gros rattrapage) passent en dernier et laissent 8 s pour relier les mails aux fiches :
   // avant, ils prenaient tout le budget, OneDrive n'était plus jamais synchronisé et la liaison dépassait les 60 s de Vercel.
@@ -545,7 +520,7 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   }
   // 26/11 : 130 coupures « 60 s dépassées » en 7 jours : la liaison partait même à 1 s de la fin du budget
   if (Date.now() < fin - 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
-  if (REFUS.n) { stats.lignes_refusees = REFUS.n; stats.refus_exemple = REFUS.erreur; } await etatEcrire('verrou', {});
+  if (REFUS.n) { stats.lignes_refusees = REFUS.n; stats.refus_exemple = REFUS.erreur; } await garderRefus(essais, stats); await etatEcrire('verrou', {});
   if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
 }

@@ -253,13 +253,17 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // au-delà de 20 envois entre deux passages, les plus anciens n'étaient jamais classés. Maintenant : les plus anciens
   // d'abord, lus directement après le curseur (pas limité aux 30 derniers), et le curseur n'avance que jusqu'au dernier traité.
   const depuis = etat.envoisJusqua ? new Date(etat.envoisJusqua) : new Date(debut - 24 * 3600 * 1000);
-  let apres = env;
+  const dejaVus = etat.envoisIds || [];
+  let apres;
+  // Audit 2 : lecture ratée → curseur inchangé (avant : repli sur les 30 derniers envois et le curseur sautait les plus anciens).
+  // (F2) « ge » + ids déjà vus à la seconde du curseur : un envoi de la même seconde que le dernier traité n'est plus sauté.
   try {
-    const f = encodeURIComponent(`sentDateTime gt ${depuis.toISOString()}`);
-    apres = (await gget(at, `/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$filter=${f}&$orderby=sentDateTime asc&$top=${ENVOIS_MAX}`)).value || env;
-  } catch (e) { console.warn('envois après le curseur', e.message); }
-  const { neufs, jusqua } = envoisATraiter(apres, depuis);
-  if (!neufs.length) { if (jusqua) etat.envoisJusqua = jusqua; return { ajoutees, recues, relancees }; }
+    const f = encodeURIComponent(`sentDateTime ge ${depuis.toISOString()}`);
+    apres = (await gget(at, `/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$filter=${f}&$orderby=sentDateTime asc&$top=${ENVOIS_MAX + dejaVus.length}`)).value || [];
+  } catch (e) { console.warn('envois après le curseur', e.message); return { ajoutees, recues, relancees, erreur: 'envois illisibles : ' + e.message }; }
+  const { neufs, jusqua, ids } = envoisATraiter(apres, depuis, ENVOIS_MAX, dejaVus);
+  const avancer = () => { if (jusqua) { etat.envoisJusqua = jusqua; etat.envoisIds = ids; } };
+  if (!neufs.length) { avancer(); return { ajoutees, recues, relancees }; }
   neufs.forEach((m, k) => { m.k = String(k + 1); });
   let dossiers = [];
   try { dossiers = await projetsListe(); } catch { /* sans dossiers */ }
@@ -269,6 +273,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // pas de doublon : une attente déjà ouverte pour la même personne ou le même organisme suffit
   const mots = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['mail', 'customer', 'contact', 'service', 'assistance'].includes(w));
   const memePersonne = (a, b) => { const x = new Set(mots(a)); return mots(b).some((w) => x.has(w)); };
+  let rate = false;
   for (const x of out) {
     const m = neufs.find((n) => n.k === String(x && x.id));
     if (!m || !x.attente || deja.has(m.conversationId)) continue;
@@ -285,7 +290,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
         projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
         envoye_le: res.relance.envoye_le, prochaine_relance: res.relance.prochaine,
         notes: 'Ajouté par Mon QG (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => console.warn('attente auto', e.message));
+      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => { rate = true; console.warn('attente auto', e.message); });
       continue;
     }
     if (ouvertes.some((r) => memePersonne(r.contact, qui))) { deja.add(m.conversationId); continue; }
@@ -294,20 +299,26 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
       envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime)),
       notes: 'Ajouté par Claude (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => console.warn('attente auto', e.message));
+    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => { rate = true; console.warn('attente auto', e.message); });
   }
-  etat.envoisJusqua = jusqua;
+  // audit 2 : une attente pas créée → curseur inchangé, les envois sont relus au prochain passage (pas de doublon : « deja »)
+  if (rate) return { ajoutees, recues, relancees, erreur: 'attente pas créée, envois relus au prochain passage' };
+  avancer();
   return { ajoutees, recues, relancees };
 }
 
 // Pure (audit 04/12, H7) : envoyés à classer ce passage = les plus ANCIENS après le curseur (20 au plus), dans l'ordre.
 // jusqua = date du dernier mail examiné (même sans destinataire : on ne bute pas dessus) → nouveau curseur.
+// Audit 2 (F2) : à partir de la seconde du curseur (≥), sauf les ids déjà vus à cette seconde ; ids = ceux vus à la seconde de jusqua.
 export const ENVOIS_MAX = 20;
-export function envoisATraiter(env, depuis, max = ENVOIS_MAX) {
-  const d = +new Date(depuis);
-  const vus = (env || []).filter((m) => m && m.sentDateTime && +new Date(m.sentDateTime) > d)
+export function envoisATraiter(env, depuis, max = ENVOIS_MAX, dejaVus = []) {
+  const d = +new Date(depuis), deja = new Set(dejaVus);
+  const vus = (env || []).filter((m) => m && m.sentDateTime && (+new Date(m.sentDateTime) > d || (+new Date(m.sentDateTime) === d && !deja.has(m.id))))
     .sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime))).slice(0, max);
-  return { neufs: vus.filter((m) => (m.toRecipients || []).length), jusqua: vus.length ? vus[vus.length - 1].sentDateTime : null };
+  const jusqua = vus.length ? vus[vus.length - 1].sentDateTime : null;
+  const aLaSeconde = vus.filter((m) => +new Date(m.sentDateTime) === +new Date(jusqua)).map((m) => m.id);
+  const ids = jusqua && +new Date(jusqua) === d ? [...new Set([...dejaVus, ...aLaSeconde])] : aLaSeconde;
+  return { neufs: vus.filter((m) => (m.toRecipients || []).length), jusqua, ids };
 }
 
 // Pure (audit 04/12, M8) : au-delà de 3 réponses d'un coup, seules les « certaines » sont appliquées.

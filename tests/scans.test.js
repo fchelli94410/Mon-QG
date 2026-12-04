@@ -26,7 +26,7 @@ test('ligne écrite : chemin en tête, texte coupé, meta gardée + date de lect
   assert.equal(l.source, 'document'); // audit 04/12 (H2) : sans source, la base refusait toutes les lignes
   assert.ok(l.texte.startsWith('d/n.pdf\nxxx'));
   assert.equal(l.texte.length, TEXTE_MAX);
-  assert.deepEqual(l.meta, { dossier: 'd', taille_ko: 3, ocr: '2026-12-04' });
+  assert.deepEqual(l.meta, { dossier: 'd', taille_ko: 3, ocr: '2026-12-04', ocr_texte: 'x'.repeat(TEXTE_MAX - 1) + '…' }); // audit 2 (M1) : texte gardé pour la resynchro
 });
 
 test('les lots eux-mêmes ne sont pas mis en mémoire comme documents', () => {
@@ -41,7 +41,7 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
     appels.push([String(url), o.method || 'GET', o.body || null]);
     if (String(url).includes(':/children')) return new Response(JSON.stringify({ value: [{ id: 'L1', name: 'lot-20261205-020000-001.json', file: {} }, { id: 'L0', name: 'fait - lot-ancien.json', file: {} }] }));
     if (String(url).endsWith('/items/L1/content')) return new Response(JSON.stringify({ version: 1, elements: [{ chemin: 'A/b.pdf', texte: 'Contrat n° 5037839052 signé' }, { chemin: 'A/inconnu.pdf', texte: 'texte suffisamment long ici' }] }));
-    if (o.method === 'PATCH') return new Response('{}');
+    if (o.method === 'PATCH' || o.method === 'PUT') return new Response('{}');
     return new Response('', { status: 500 });
   });
   const lus = [], ecrits = [];
@@ -49,7 +49,7 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
     const st = await importerScans({ at: 'T', fin: Date.now() + 30000, jour: '2026-12-05',
       lire: async (q) => { lus.push(q); return decodeURIComponent(q).includes('titre=in.("b.pdf"') ? [{ id: 'fichier:B', meta: { dossier: 'A' } }] : []; },
       ecrire: async (l) => { ecrits.push(...l); return l.length; } });
-    assert.deepEqual(st, { lots: 1, textes: 1, sans_fichier: 1 });
+    assert.deepEqual(st, { lots: 1, textes: 1, sans_fichier: 1, en_attente: 1 }); // audit 2 (G2) : fichier inconnu mis de côté dans un lot « reste »
   } finally { globalThis.fetch = vraiFetch; }
   assert.match(decodeURIComponent(lus[0]), /meta->>dossier=in\.\("A"\)&/);
   assert.match(lus[0], /id=gte\.fichier:/);
@@ -60,6 +60,9 @@ test('import : texte recopié dans la ligne du fichier trouvé, lot renommé « 
   assert.deepEqual(JSON.parse(patch[2]), { name: 'fait - lot-20261205-020000-001.json' });
   assert.ok(!appels.some((a) => a[0].includes('/items/L0')), 'un lot déjà lu n’est pas relu');
   assert.ok(!appels.some((a) => a[1] === 'DELETE'), 'rien n’est supprimé');
+  const reste = appels.find((a) => a[1] === 'PUT');
+  assert.ok(reste && decodeURIComponent(reste[0]).includes('vers-qg/lot-20261205-020000-001-reste.json'));
+  assert.deepEqual(JSON.parse(reste[2]).elements.map((e) => e.chemin), ['A/inconnu.pdf']);
 });
 
 test('import : pas encore de dossier de lots = rien à faire, sans erreur', async () => {
