@@ -1557,11 +1557,11 @@
        "freq": "an",
        "apres": 4,
        "mots": {
-        "re": "2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant",
+        "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant",
         "f": "i"
        },
        "collecte": "comptable",
-       "ou": "Fideliance (avec le bilan FCI)"
+       "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
       {
        "id": "etranger",
