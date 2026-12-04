@@ -17,8 +17,13 @@ export const nfc = (s) => String(s == null ? '' : s).normalize('NFC');
 export const PREFIXE_DATE = /^\s*20\d\d(?:[-_. ]\d\d)?(?:[-_. ]\d\d)?(?!\d)/;
 // 04/12 (audit 2) : aussi 2042, 2044, 2047 (déclarations perso) et 2050 à 2059 (liasse) : jamais des années
 const FORMULAIRES = new Set([2031, 2033, 2035, 2042, 2044, 2047, 2050, 2051, 2052, 2053, 2054, 2055, 2056, 2057, 2058, 2059, 2065, 2072]);
+// 04/12 (audit 3) : un montant dans le nom (« - 2040,00 € - », « 2 040 € », « 2025,00 € ») n'est pas une année :
+// retiré avant toute lecture d'année ou de période (un montant ne change jamais la période d'un papier)
+const MONTANT_VIRGULE = /(?<![\d,.])(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+),\d\d(?!\d)(?:\s*(?:€|eur(?:os?)?\b))?/gi;
+const MONTANT_EURO = /(?<![\d,.])(?:\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+)(?:[.,]\d\d)?\s*(?:€|eur(?:os?)?\b)/gi;
+export const sansMontants = (s) => nfc(s).replace(MONTANT_VIRGULE, ' ').replace(MONTANT_EURO, ' ');
 export function anneesCitees(nom) {
-  const reste = nfc(nom).replace(PREFIXE_DATE, '').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const reste = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(/\.[a-z0-9]{2,4}$/i, '');
   return [...new Set([...reste.matchAll(/(?<!\d)(20\d\d)(?!\d)/g)].map((m) => +m[1]).filter((a) => !FORMULAIRES.has(a)))];
 }
 // Nom sans date au début mais qui cite une seule année (« Othenys - Comptes annuels 2025.pdf ») : cette année-là
@@ -29,7 +34,7 @@ export function anneeDuNom(nom) {
 }
 // Période citée dans le nom (« Releve_Poulet_2025_05 », « relevé de gérance novembre 2025 », « … mars ») : { an, mois } ou null
 function periodeCitee(nom, d, moisSeul = true) {
-  const reste = nfc(nom).replace(PREFIXE_DATE, '').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const reste = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(/\.[a-z0-9]{2,4}$/i, '');
   let m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?![\d])/.exec(reste);
   if (m) return { an: +m[1], mois: +m[2] };
   m = /(?<![\d/_.-])(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)/.exec(reste);
@@ -54,7 +59,7 @@ const MARQUE = /\b(?:exercices?|revenus(?:\s+de\s+l.ann[ée]e)?|cotisations|comp
 // Une date complète dans le nom (« du 02_01_2026 », « clos le 31_12_2025 ») est une date, pas l'année citée du document
 const DATE_COMPLETE = /(?<!\d)(?:0?[1-9]|[12]\d|3[01])[_/.-](?:0?[1-9]|1[0-2])[_/.-]20\d\d(?!\d)/g;
 export function anneesDuNom(nom) {
-  const sansDates = nfc(nom).replace(PREFIXE_DATE, '').replace(DATE_COMPLETE, ' ');
+  const sansDates = sansMontants(nfc(nom).replace(PREFIXE_DATE, '')).replace(DATE_COMPLETE, ' ');
   const reste = sansDates.replace(/\.[a-z0-9]{2,4}$/i, '');
   const marquees = [...new Set([...reste.matchAll(MARQUE)].map((m) => +m[1]).filter((a) => !FORMULAIRES.has(a)))];
   const cites = anneesCitees(sansDates);
@@ -65,7 +70,7 @@ export function anneesDuNom(nom) {
 export const sorteDe = (doc = {}) => (doc.freq === 'an-1' || doc.cloture || doc.exerciceVu ? 'exercice' : doc.apres ? 'revenus' : doc.freq === 'an+1' ? 'recu' : doc.freq === 'mois' ? 'mois' : doc.freq === 'trimestre' ? 'trimestre' : 'an');
 // 04/12 (audit 2) : trimestre cité dans le nom (« Estale AF T2 2026 », appel reçu en mars) : { an, q } ou null
 export function trimestreCite(nom) {
-  const m = /(?<![A-Za-z0-9])T([1-4])[\s_-]*(20\d\d)(?!\d)/.exec(nfc(nom).replace(PREFIXE_DATE, ''));
+  const m = /(?<![A-Za-z0-9])T([1-4])[\s_-]*(20\d\d)(?!\d)/.exec(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')));
   return m ? { an: +m[2], q: +m[1] } : null;
 }
 // nom, date lue (dateDuNom / anneeDuNom / date de modification), doc (freq, cloture, apres, moisSuivant, couvrePrecedent),
@@ -92,7 +97,7 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
     return { annee: Y !== null ? Y : d.an, trimestre: Math.ceil(d.mois / 3) };
   }
   // document annuel « sur les revenus 2025 » (avis, déclaration, avance de janvier) : papier de l'année 2026
-  const rv = s === 'an' ? /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(nfc(nom).replace(PREFIXE_DATE, '')) : null;
+  const rv = s === 'an' ? /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(sansMontants(nfc(nom).replace(PREFIXE_DATE, ''))) : null;
   if (rv && (Y === null || Y === +rv[1])) return { annee: +rv[1] + 1 };
   if (Y !== null) return { annee: Y };
   if (!d) return null;
@@ -159,4 +164,29 @@ export function dateDuNom(nom) {
 export function anValide(an) {
   const t = typeof an === 'number' ? String(an) : String(an == null ? '' : an).trim();
   return /^\d{4}$/.test(t) && +t >= 2015 && +t <= 2100 ? +t : null;
+}
+// ---------- Années d'une DEMANDE envoyée par mail (04/12, audit 3) ----------
+// Avant, demandeDe lisait toutes les années du mail comme un nom de fichier : « Bonne année 2026 », « avant le 15 mai 2026 »,
+// « ma demande du 4 novembre 2026 » faisaient d'une vraie demande du bilan 2025 une demande « pour une autre année ».
+// Désormais seule compte une année collée aux mots du papier (« bilan 2024 », « liasse fiscale 2024 », « revenus 2025 »,
+// « exercice clos le 31/12/2024 ») ; les dates écrites (« 15 mai 2026 », « 04/11/2026 ») et les vœux sont ignorés.
+// Document annuel (avis, déclaration) « sur les revenus AAAA » : papier de l'année AAAA + 1, comme periodeDuDocument.
+const sansAccents = (s) => nfc(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const MOIS_TXT = '(?:janv(?:ier)?|fevr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\\.?';
+const DATE_MOTS = new RegExp(`(?<![\\d])\\d{1,2}(?:er)?[ \\t]+${MOIS_TXT}[ \\t]+(20\\d\\d)(?!\\d)`, 'g');
+const DATE_CHIFFRES = /(?<!\d)\d{1,2}[/._-]\d{1,2}[/._-](20\d\d)(?!\d)/g;
+const CLOS_LE = new RegExp(`\\b(?:clos|close|cloture|arrete)e?s?[ \\t]+(?:le|au)[ \\t]+(?:\\d{1,2}[/._-]\\d{1,2}[/._-]|\\d{1,2}(?:er)?[ \\t]+${MOIS_TXT}[ \\t]+)(20\\d\\d)(?!\\d)`, 'g');
+const PAPIER_AN = /\b(?:bilans?|liasses?|fec|plaquettes?|releves?|attestations?|avis|declarations?|ifu|taxes?|appels?|decomptes?|factures?|comptes|exercices?|revenus|cotisations|clos|clotures?|impots?|grand[- ]livre|balance|approbation|pv|proces[- ]verbal)\b((?:[ \t]+[^\s.!?;:,()]+){0,3}?)[ \t]+(20\d\d)(?!\d)/g;
+export function anneesDemandees(texte, doc = {}) {
+  const t = sansAccents(texte)
+    .replace(/(?:bonne|heureuse)[ \t]+annee[ \t]+20\d\d|v(?:oe|œ)ux[^\n.!]{0,40}?20\d\d/g, ' ')
+    .replace(CLOS_LE, 'clos $1').replace(DATE_MOTS, ' ').replace(DATE_CHIFFRES, ' ');
+  const annuel = sorteDe(doc) === 'an';
+  const ans = new Set();
+  for (const m of t.matchAll(PAPIER_AN)) {
+    const a = +m[2];
+    if (FORMULAIRES.has(a)) continue;
+    ans.add(annuel && /revenus(?:[ \t]+de[ \t]+l.annee)?[ \t]*$/.test(m[0].slice(0, -4)) ? a + 1 : a);
+  }
+  return [...ans];
 }

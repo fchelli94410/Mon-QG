@@ -74,12 +74,15 @@ export function dureeAmortissement(remarque, colonne, traitement = '') {
   const n = m ? Number(m[1] || m[2]) : 0;
   return n > 0 && n <= 50 ? n : 10;
 }
+// « déjà compté » dans la remarque d'une ligne À amortir : sa dotation est dans l'onglet Amortissements (la ligne n'entre pas
+// dans les totaux) ; même condition pour le moteur et pour l'exemption « hors de l'année » (04/12, audit 3)
+export const dejaCompte = (remarque) => /d[ée]j[àa] compt/i.test(String(remarque || ''));
 // Dotation de la première année d'un achat à amortir (prorata au jour près à partir de la date d'achat)
 // 04/12 (audit LMNP-H9) : date « 20/11/2026 » ou nombre de série Excel lue ; date illisible ou hors de l'année : erreur (dotation 0)
 /** @returns {{ duree: number, jours: number, dotation: number, erreur?: string }} */
 export function dotationAchat(montant, date, remarque, an, dureeCol, traitement = '') {
   const duree = dureeAmortissement(remarque, dureeCol, traitement);
-  if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
+  if (dejaCompte(remarque)) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
   const d = dateRegistre(date);
   if (!d || d.vide) return { duree, jours: 0, dotation: 0, erreur: `date d'achat ${d ? 'absente' : `illisible « ${date} »`}` };
   if (d.an !== an) return { duree, jours: 0, dotation: 0, erreur: `date d'achat ${isoRegistre(d)} hors de l'année ${an}` };

@@ -11,10 +11,10 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
-import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
+import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
-import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, dejaCompte, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
  import { fermerAnnee } from './_annee_close.js';
@@ -551,7 +551,8 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     return biens.get(n);
   };
   // date de la ligne : illisible ou hors de l'année = erreur (la ligne reste comptée, l'écran le signale)
-  const dateLigne = (v, ou, horsCompte) => { // horsCompte : ligne gardée pour trace (Exclu, Perso), l'autre année est normale
+  // horsCompte (04/12, audit 3) : la ligne n'entre pas dans les totaux (recette Compté=Non, charge Exclu/Perso, À amortir « déjà compté ») : l'autre année est normale
+  const dateLigne = (v, ou, horsCompte) => {
     const d = dateRegistre(v);
     if (d === null) { erreurs.push(`${ou} : date illisible « ${v} »`); return ''; }
     if (!d.vide && d.an !== an && !horsCompte) erreurs.push(`${ou} : date ${isoRegistre(d)} hors de l'année ${an}`);
@@ -564,7 +565,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (!b) return;
     const compte = compteDe(r['Compté']);
     if (compte === null) { erreurs.push(`${ou} : « Compté » doit être Oui ou Non (lu : « ${r['Compté'] ?? ''} »)`); return; }
-    const date = dateLigne(r.Date, ou);
+    const date = dateLigne(r.Date, ou, !compte);
     if (compte) { b.recettes += m; const d = dateDuNom(date); if (d && d.mois && d.an === an) b.moisCouverts = Math.max(b.moisCouverts, d.mois);
       const rep = repartirParMois(date, r.Objet, m);
       if (rep.mois.length) rep.mois.forEach((x) => { b.parMois[x.mois - 1] += x.montant; });
@@ -582,7 +583,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (!b) return;
     const traitement = traitementDe(c.Traitement);
     if (!traitement) { erreurs.push(`${ou} : traitement inconnu « ${c.Traitement ?? ''} » (Charge, À amortir, Perso, Exclu, À venir ou Manquant)`); return; }
-    const date = dateLigne(c.Date, ou, traitement === 'Exclu' || traitement === 'Perso');
+    const date = dateLigne(c.Date, ou, traitement === 'Exclu' || traitement === 'Perso' || (traitement === 'À amortir' && dejaCompte(c.Remarque)));
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
@@ -871,7 +872,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null; // 03/12 (B7) : FEC de l'année = totaux de l'outil au centime
   const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => /** @type {any} */ (f)).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
-  const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: amortissements.length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
+  const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };

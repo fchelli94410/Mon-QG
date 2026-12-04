@@ -9,7 +9,7 @@ tout a été migré tel quel, avec les mêmes résultats avant et après (preuve
 
 | Fichier | Contenu | Lu par |
 |---|---|---|
-| `config/lmnp.json` | chemins OneDrive, motifs partagés, les biens (id, nom, nom court, type, mots qui le reconnaissent, entité, couleur, dossiers, documents attendus), hors LMNP, introuvables, provisions de départ, comptes pointés, collecte des mails, boîte de rangement, robots (sites, contrats AXA, OHM, liste affichée à l'écran), documents de travail jamais demandés | `api/_lmnp.js`, `api/_lmnp_mails.js`, `api/_boite.js`, `api/_lmnp_coffre.js`, `robots/sites.mjs`, `robots/ohm.mjs`, écrans par l'API |
+| `config/lmnp.json` | chemins OneDrive, motifs partagés, les biens (id, nom, nom court, type, mots qui le reconnaissent, entité, couleur, dossiers, documents attendus), hors LMNP, introuvables, provisions de départ, comptes pointés, collecte des mails, boîte de rangement, robots (sites, contrats AXA, OHM, liste affichée à l'écran), documents de travail jamais demandés, `fecComptes` (rattachement des comptes du FEC de Fideliance : produits → bien, charges → ligne de liasse, pour dire d'où vient un écart) | `api/_lmnp.js`, `api/_fec.js`, `api/_lmnp_mails.js`, `api/_boite.js`, `api/_lmnp_coffre.js`, `robots/sites.mjs`, `robots/ohm.mjs`, écrans par l'API |
 | `config/gestion.json` | chemins, motifs et sociétés (participations, FCI, Chelsy Invest, perso) avec leurs documents attendus | `api/_gestion.js` |
 | `config/commun.json` | base commune (chiffres partagés entre outils), contrôles entre registre et base, **écarts expliqués** | `api/_commun.js` |
 | `config/fci.json`, `config/chelsy.json` | bilan 2025 lu dans les documents, hypothèses de l'estimation 2026 | `api/_fci.js`, `api/_chelsy.js` |
@@ -34,6 +34,7 @@ Une configuration fausse **arrête le chargement** avec un message clair : jamai
 ## Ajouter ou changer
 
 - **Un bien** : copier un bien de `config/lmnp.json`, changer `id`, `nom`, `nomCourt`, `reconnaitre`, `couleur`, `dossiers`, `docs`. Lancer `npm test`.
+- **Libellé du FEC qui ne cite pas le bien** (« LOCATION HABITATION PRINCIPALE » = Saint-Maurice) : `fecComptes.recettes.<id du bien>` dans `config/lmnp.json`.
 - **Un chiffre de référence** (bilan, déclaration) : le corriger dans le fichier de la société ; le test de référence dira ce qui change.
   Un changement voulu : mettre à jour `tests/donnees/reference-avant-config.json` dans le même changement, avec la raison dans le message.
 - **Un écart accepté** : l'écrire dans `config/commun.json › ecartsExpliques` : `{ "libelle", "an", "ecart" (centimes, signé), "cause" }`.

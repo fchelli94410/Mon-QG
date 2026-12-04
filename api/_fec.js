@@ -124,16 +124,70 @@ export function fusionProvisions(depuisFEC = [], connues = []) {
 // Comparaison avec tolérance d'arrondi TRACÉE : un poste que l'outil arrondit à l'euro par ligne (amortissements) peut différer du FEC
 // (au centime) d'au plus 0,50 € par ligne ; cet écart n'est pas une erreur mais il est toujours écrit (arrondis), jamais perdu.
 // tolerances : { amort: nb de lignes arrondies à l'euro }. Hors tolérance → anomalie fec_ecart_outil.
-export function comparerFEC(r, outil = {}, tolerances = {}) {
+// 04/12 (audit 3, double contrôle avec Fideliance) : outil.recettesParBien / outil.chargesParLigne + regles (reglesFEC) donnés →
+// chaque écart de recettes ou de charges dit OÙ il naît (« ou » : bien par bien, ligne de liasse par ligne, avec les comptes du FEC).
+/** @param {any} r @param {any} [outil] @param {any} [tolerances] @param {any} [regles] */
+export function comparerFEC(r, outil = {}, tolerances = {}, regles = null) {
   const ecarts = [], arrondis = [];
-  const cmp = (nom, fec, val, lignes = 0) => {
+  const det = regles ? detailFEC(r, outil, regles) : null;
+  const ou = (type) => (det ? det[type].filter((x) => x.ecart) : []);
+  const eur = (c) => `${c > 0 ? '+' : ''}${(c / 100).toFixed(2).replace('.', ',')} €`;
+  const dont = (l) => (l.length ? ` — dont ${l.map((x) => `${x.poste} ${eur(x.ecart)} (FEC ${eur(x.fec)} : ${x.comptes.map((k) => k.num).join(', ') || 'aucun compte'})`).join(' ; ')}` : '');
+  const cmp = (nom, fec, val, lignes = 0, type = '') => {
     if (val == null) return;
     const d = fec - val; if (d === 0) return;
     if (lignes && Math.abs(d) <= lignes * 50) { arrondis.push({ poste: nom, fec, outil: val, ecart: d, trace: `arrondi à l'euro sur ${lignes} lignes : écart ${d} c (≤ ${lignes * 50} c)` }); return; }
-    ecarts.push({ code: 'fec_ecart_outil', detail: `${nom} : FEC ${fec} c, outil ${val} c (écart ${d} c)` });
+    const l = type ? ou(type) : [];
+    ecarts.push({ code: 'fec_ecart_outil', detail: `${nom} : FEC ${fec} c, outil ${val} c (écart ${d} c)${dont(l)}`, ...(type && det ? { ou: l } : {}) });
   };
   cmp('amortissements', r.amort, outil.amort, tolerances.amort || 0);
-  cmp('recettes', r.produits, outil.recettes);
-  cmp('charges hors amortissements', r.chargesHorsAmort, outil.charges);
-  return { ecarts, arrondis };
+  cmp('recettes', r.produits, outil.recettes, 0, 'recettes');
+  cmp('charges hors amortissements', r.chargesHorsAmort, outil.charges, 0, 'charges');
+  return { ecarts, arrondis, ...(det ? { detail: det } : {}) };
+}
+
+// Règles de rattachement des comptes du FEC (04/12, audit 3) : recettes → bien (règle « fecComptes.recettes » du bien dans
+// config/lmnp.json, sinon son champ « reconnaitre », sinon son nom) ; charges → ligne de liasse par début de numéro de compte
+// (« fecComptes.charges », le plus long gagne) ; « fecComptes.horsCharges » (68 : dotations) hors charges. Rien en dur ici.
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** @param {any[]} biens @param {any} cfg */
+export function reglesFEC(biens = [], cfg = {}) {
+  const c = cfg || {};
+  const echap = (s) => sansAcc(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    recettes: (biens || []).filter((b) => b.type === 'bien').map((b) => ({ bien: b.nomCourt || b.nom, re: [(c.recettes || {})[b.id], b.reconnaitre, new RegExp(echap(b.nomCourt || b.nom), 'i')].filter((x) => x instanceof RegExp) })),
+    charges: [...(c.charges || [])].map((x) => ({ prefixe: String(x.prefixe), ligne: Number(x.ligne) })).sort((a, b) => b.prefixe.length - a.prefixe.length),
+    horsCharges: (c.horsCharges || ['68']).map(String)
+  };
+}
+// Détail FEC / outil : recettes bien par bien, charges ligne de liasse par ligne, avec les comptes du FEC de chaque poste (centimes).
+// La somme des postes redonne les totaux de comparerFEC (produits = classe 7, charges = classe 6 hors 68).
+/** @param {any} r @param {{ recettesParBien?: Record<string, number>, chargesParLigne?: Record<string, number> }} outil @param {any} regles */
+export function detailFEC(r, outil = {}, regles = {}) {
+  const comptes = Object.entries((r && r.comptes) || {});
+  /** @returns {any} */
+  const poste = (nom, val, ligne) => ({ poste: nom, ...(ligne !== undefined ? { ligne } : {}), comptes: [], fec: 0, outil: val || 0 });
+  const rec = new Map((regles.recettes || []).map((x) => [x.bien, poste(x.bien, (outil.recettesParBien || {})[x.bien])]));
+  const autres = poste('produits rattachés à aucun bien', 0);
+  for (const [num, v] of comptes) {
+    if (!num.startsWith('7')) continue;
+    const t = `${v.lib} ${sansAcc(v.lib)}`;
+    const rg = (regles.recettes || []).find((x) => x.re.some((re) => re.test(t)));
+    const o = rg ? rec.get(rg.bien) : autres;
+    const m = v.credit - v.debit; o.fec += m; o.comptes.push({ num, lib: v.lib, montant: m });
+  }
+  const lignes = new Map(Object.entries(outil.chargesParLigne || {}).map(([l, mt]) => [String(l), poste(`ligne ${l}`, mt, Number(l))]));
+  const hors = regles.horsCharges || ['68'];
+  for (const [num, v] of comptes) {
+    if (!num.startsWith('6') || hors.some((h) => num.startsWith(h))) continue;
+    const rg = (regles.charges || []).find((x) => num.startsWith(x.prefixe));
+    const cle = rg ? String(rg.ligne) : 'aucune';
+    if (!lignes.has(cle)) lignes.set(cle, poste(rg ? `ligne ${cle}` : 'charges sans ligne de liasse', 0, rg ? rg.ligne : null));
+    const o = /** @type {any} */ (lignes.get(cle));
+    const m = v.debit - v.credit; o.fec += m; o.comptes.push({ num, lib: v.lib, montant: m });
+  }
+  const avecEcart = (o) => ({ ...o, ecart: o.fec - o.outil });
+  const recettes = [...rec.values(), ...(autres.comptes.length ? [autres] : [])].map(avecEcart);
+  const charges = [...lignes.values()].map(avecEcart);
+  return { recettes, charges, ecarts: [...recettes.filter((x) => x.ecart).map((x) => ({ type: 'recettes', ...x })), ...charges.filter((x) => x.ecart).map((x) => ({ type: 'charges', ...x }))] };
 }

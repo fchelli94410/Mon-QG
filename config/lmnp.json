@@ -1448,6 +1448,19 @@
  "horsLmnp": {
   "re": "suffren|othenys|nogent"
  },
+ "fecComptes": {
+  "_note": "Double contrôle avec le FEC de Fideliance (04/12/2026) : compte de produits (706…) rattaché au bien par son libellé (règle ci-dessous, sinon « reconnaitre » du bien, sinon son nom) ; compte de charges (6…) rattaché à une ligne de liasse par le début de son numéro (le plus long gagne) ; 68 (dotations) hors charges.",
+  "recettes": {
+   "saintmaurice": { "re": "habitation principale" },
+   "montevrain": { "re": "studio mont[ée]vrain" }
+  },
+  "charges": [
+   { "prefixe": "63", "ligne": 244 },
+   { "prefixe": "661", "ligne": 294 },
+   { "prefixe": "6", "ligne": 242 }
+  ],
+  "horsCharges": ["68"]
+ },
  "anneesCloses": {
   "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
  },

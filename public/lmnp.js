@@ -326,6 +326,16 @@
   }
 
   // 20/11 : chiffres partagés avec les autres outils (base commune, corrigeable dans /perso?o=commun)
+  // 04/12 (audit 3) : écart avec le FEC de Fideliance : OÙ il naît (bien par bien pour les recettes, ligne de liasse pour les charges)
+  function blocFEC(c) {
+    const a = c.autocontrole || {};
+    const l = [...(a.anomalies || []), ...(a.ecarts_fec_info || [])].filter((x) => x.code === 'fec_ecart_outil');
+    const ou = l.flatMap((x) => x.ou || []);
+    if (!l.length) return '';
+    const cent = (n) => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
+    return `<section class="bloc"><h2>Écart avec le FEC de Fideliance</h2>${a.cause ? `<p class="sous">${esc(a.cause)}</p>` : ''}<ul class="points">${l.map((x) => `<li>${esc(String(x.detail).split(' — dont ')[0])}</li>`).join('')}</ul>
+      ${ou.length ? `<div class="defile"><table class="chiffres"><thead><tr><th class="doc">D'où vient l'écart</th><th>FEC</th><th>Outil</th><th>Écart</th><th class="txt">Comptes du FEC</th></tr></thead><tbody>${ou.map((o) => `<tr><td class="doc">${esc(o.poste)}</td><td>${cent(o.fec)}</td><td>${cent(o.outil)}</td><td class="neg">${cent(o.ecart)}</td><td class="txt">${esc(o.comptes.map((k) => `${k.num} ${k.lib}`).join(', '))}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+  }
   function blocCoherence(c) {
     const l = c.coherence || [];
     if (!l.length) return '';
@@ -350,7 +360,7 @@
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
       ${alerteReports(c)}
-      ${blocCoherence(c)}
+      ${blocCoherence(c)}${blocFEC(c)}
       <section class="bloc"><h2>Par bien</h2><p class="sous">Chiffres connus à ce jour (la plupart des recettes vont jusqu'à septembre ou octobre).</p>
       <div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th><th>Recettes</th><th>Charges</th><th>Avant amort.</th><th>Amortissements</th><th>Après amort.</th></tr></thead>
       <tbody>${lignes}<tr class="tot"><td class="doc">Total</td><td>${eur(t.recettes)}</td><td>${eur(t.charges)}</td><td>${eur(t.avantAmort)}</td><td>${eur(t.amort)}</td><td>${eur(t.avantAmort - t.amort)}</td></tr></tbody></table></div></section>

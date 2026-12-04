@@ -156,6 +156,11 @@ test('propriétés : cases, fichierCouvreCase et trouverAilleurs d’accord ; un
   const dates = ['2024-12-28', '2025-01-15', '2025-06-10', '2025-12-31', '2026-01-05', '2026-03-20', '2026-05-12', '2026-07-31', '2026-08-01', '2026-12-20', '2027-01-03', '2026-04', '2026', '2025', ''];
   const citees = [null, N - 2, N - 1, N, N + 1, 2033];
   let essais = 0;
+  // 04/12 (audit 3) : montant aléatoire de 1000,00 à 2999,99 € dans le nom (« - 2040,00 € - ») : il ne change jamais la période
+  let graine = 20261204;
+  const hasard = () => { graine = (graine * 1103515245 + 12345) % 2147483648; return graine / 2147483648; };
+  const montant = () => { const c = 100000 + Math.floor(hasard() * 200000); const e = String(Math.floor(c / 100)); return `${hasard() < 0.3 ? e.replace(/^(\d)/, '$1 ') : e},${String(c % 100).padStart(2, '0')} €`; };
+  const vue = (cs) => cs.map((c) => `${c.periode}:${c.etat}`).join(' ');
   for (const [type, doc] of Object.entries(types)) {
     for (const date of dates) for (const cite of citees) for (const exercice of [false, true]) for (const trim of [false, true]) {
       if ((exercice || trim) && cite === null) continue;
@@ -164,6 +169,9 @@ test('propriétés : cases, fichierCouvreCase et trouverAilleurs d’accord ; un
       const f = { id: 'f1abcd', nom, lien: 'L', dossier: 'X/FCI' };
       const seule = cite !== null && cite !== 2033 ? cite : null;
       for (const an of [N - 1, N, N + 1]) {
+        const mt = montant();
+        const fm = { ...f, nom: `${date ? date + ' - ' : ''}${corps} - ${mt} - FCI.pdf` };
+        assert.equal(vue(casesGestion(doc, [fm], an, '2030-01-01')), vue(casesGestion(doc, [f], an, '2030-01-01')), `le montant ${mt} change la période : ${type} « ${fm.nom} » an ${an}`);
         for (const c of casesGestion(doc, [f], an, '2030-01-01')) {
           const compte = c.etat === 'ok';
           const vide = { ...c, etat: 'manque' };

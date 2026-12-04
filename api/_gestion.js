@@ -7,7 +7,7 @@ import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
-import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDuNom } from './_lmnp.js';
+import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
@@ -133,7 +133,10 @@ export function impotsNonLus(fichiers, perso = PERSO) {
   }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number((/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]) }));
 }
 // Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
-export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le .{5,80} a [ée]crit)/)[0];
+// 04/12 (audit 3) : en-tête « Le mar. 4 nov. 2026 à 10:12, X <\nx@y.fr> a écrit : » coupé sur deux lignes (Gmail, Apple Mail)
+// et lignes citées « > … » : retirés aussi
+export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le [^\n]{5,160}(?:\n[^\n]{0,160})? a [ée]crit|On [^\n]{5,160}(?:\n[^\n]{0,160})? wrote)/)[0]
+  .split('\n').filter((l) => !/^\s*>/.test(l)).join('\n');
 // 04/12 (audit) : date d'un mail (quand en UTC) en date de Paris (un mail du 1er janvier 0 h 30 était daté du 31 décembre)
 export function jourParis(quand) {
   const s = String(quand || '');
@@ -174,7 +177,9 @@ export function demandeDe(doc, c, envois, entite) {
     if (reMois && !reMois.test(sansAcc(t))) return false;
     // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
     // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
-    if (anPeriode) { const { annee, cites } = anneesDuNom(t); if (annee !== null ? annee !== anPeriode : cites.length && !cites.includes(anPeriode)) return false; }
+    // 04/12 (audit 3) : seulement les années collées aux mots du papier (« bilan 2024 », « revenus 2025 »), jamais une année
+    // ailleurs dans le mail (vœux, échéance « avant le 15 mai 2026 », « ma demande du 4 novembre 2026 », signature)
+    if (anPeriode) { const a = anneesDemandees(`${e.titre || ''}\n${ecrit}`, doc); if (a.length && !a.includes(anPeriode)) return false; }
     // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
     return (re.test(t) || re.test(sansAcc(t))) && (!entite || entite.test(t) || entite.test(sansAcc(t)));
   });
