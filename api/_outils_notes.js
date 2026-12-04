@@ -6,6 +6,8 @@ import {
   marquerTraite, MAIL_PARAM, avecMail, clip, cleanId, journalDs, nextWeekday, fermerCoach
 } from './_outils_aides.js';
 
+import { noterPointRegle } from './_reglees_ecrire.js';
+
 export const OUTILS = [
   {
     name: 'noter_bilan',
@@ -231,6 +233,20 @@ export const OUTILS = [
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       try { return await majReportLMNP(at, a.an, a.nature, a.montant, a.remarque); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
+    name: 'point_regle',
+    title: 'Noter un point réglé ou assumé par Franck',
+    description: "Dès que Franck dit qu'un point est réglé, tranché ou assumé (ex. « pas de contrat Cleerz, je l'assume, ne me le rappelle plus ») : l'écrit dans le registre des points réglés (OneDrive « Points réglés.json » de l'année). etat_lmnp, l'écran et les questions ne le redemandent plus jamais. mots = 1 à 3 mots exacts du document ou du sujet tel qu'il apparaît (ex. « contrat de gestion cleerz »). Ajout seulement.",
+    inputSchema: { type: 'object', required: ['sujet', 'mots'], properties: { sujet: { type: 'string' }, mots: { type: 'array', items: { type: 'string' } }, decision: { type: 'string', description: 'Ex. réglé, assumé, sans objet.' }, an: { type: 'number' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      const auj = dayParis(new Date());
+      try { return await noterPointRegle(at, Number(a.an) || Number(auj.slice(0, 4)), { sujet: a.sujet, mots: a.mots, decision: a.decision || 'réglé', date: auj, preuve: `dit par Franck à Claude le ${auj}`, par: 'Franck' }); }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },

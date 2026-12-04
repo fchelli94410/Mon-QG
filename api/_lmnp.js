@@ -8,7 +8,7 @@ import { openRelances } from './_relances.js';
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
-import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIALES } from './_reglees.js';
+import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
@@ -485,14 +485,15 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 }
 
 // Résumé lisible de l'écran « Ce qui manque » (outil MCP etat_lmnp) : mêmes cases que l'écran, rien d'inventé.
-export function resumeEtatLMNP(d) {
-  // 04/12 (Franck : « contrat Cleerz : je l'assume, ne plus me le rappeler », redemandé pendant 1 mois) : « introuvable » =
-  // décision de Franck, gris à l'écran ; jamais dans « manquants », sinon Claude le redemande à chaque discussion.
+// 04/12 (Franck : « contrat Cleerz : je l'assume, ne plus me le rappeler », redemandé pendant 1 mois) : une case « introuvable »
+// ou un point du registre des points réglés (dit à l'oral → outil point_regle) n'est jamais dans « manquants » ; vérifié en ligne par le robot.
+export const registreLMNP = () => [...REGLES_INITIALES, ...(reglesCache || [])];
+export function resumeEtatLMNP(d, registre = registreLMNP()) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
     const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null };
     if (c.etat === 'introuvable') introuvables.push(ligne);
-    else if (c.etat === 'manque') manquants.push(ligne);
+    else if (c.etat === 'manque') (registre.some((e) => correspond(ligne, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));

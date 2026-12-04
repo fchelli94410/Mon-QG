@@ -13,3 +13,20 @@ test('resumeEtatLMNP liste exactement les cases manquantes, à vérifier et à c
   assert.equal(r.a_classer[0].fichier, 'x.pdf');
   assert.equal(r.depuis_cache, false);
 });
+
+// 04/12 : Franck a dit pendant 1 mois « pas de contrat Cleerz, je l'assume » et Claude le redemandait à chaque discussion,
+// car etat_lmnp (ce que Claude lit) listait les cases « introuvable » comme manquantes. Ce test casse si ça revient.
+test('etat_lmnp ne redemande jamais un document tranché par Franck (contrat Cleerz)', () => {
+  const doc = (etat) => ({ nom: 'Contrat de gestion Cleerz', ou: 'Cleerz', cases: [{ periode: 'unique', libelle: 'unique', etat }] });
+  for (const etat of ['introuvable', 'manque']) {
+    const r = resumeEtatLMNP({ an: 2025, biens: [{ nom: 'Courbevoie', docs: [doc(etat)] }] });
+    assert.equal(r.manquants.length, 0, etat);
+    assert.equal(r.deja_tranche_ne_pas_redemander.length, 1, etat);
+  }
+});
+
+test('un point dit réglé à l\'oral (registre) sort des manquants ; un autre document reste demandé', () => {
+  const d = { an: 2026, biens: [{ nom: 'Arles', docs: [{ nom: 'Facture EDF', cases: [{ periode: '2026-03', etat: 'manque' }] }, { nom: 'Taxe foncière', cases: [{ periode: '2026', etat: 'manque' }] }] }] };
+  const r = resumeEtatLMNP(d, [{ id: 'x', mots: ['facture edf', 'arles'], statut: 'regle' }]);
+  assert.deepEqual(r.manquants.map((m) => m.document), ['Taxe foncière']);
+});

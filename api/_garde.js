@@ -118,9 +118,15 @@ export async function controle({ finA = Date.now() + 50000 } = {}) {
   await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
   await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
   if (at) {
-    const { etatLMNP } = await import('./_lmnp.js');
+    const { etatLMNP, resumeEtatLMNP, registreLMNP } = await import('./_lmnp.js');
+    const { correspond } = await import('./_reglees.js');
     const an = new Date().getFullYear();
-    for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, () => etatLMNP(at, { an: a }));
+    // 04/12 (Cleerz redemandé pendant 1 mois) : sur les vraies données, un point réglé ne doit jamais ressortir dans ce que Claude lit
+    for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, async () => {
+      const r = resumeEtatLMNP(await etatLMNP(at, { an: a }));
+      const ressort = r.manquants.filter((m) => registreLMNP().some((e) => correspond(m, e)));
+      return ressort.length ? { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') } : r;
+    });
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
     for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
   }

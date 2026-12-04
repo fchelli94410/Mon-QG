@@ -74,6 +74,7 @@ export const REGLES_INITIALES = [
   { sujet: 'Chauffe-eau Le Havre : déjà amorti par Fideliance, ligne marquée « déjà compté »', mots: ['chauffe-eau', 'le havre'], date: '2026-11-26', preuve: 'fiche Notion 26/11 + registre 2025 corrigé avec accord de Franck', decision: 'réglé' },
   { sujet: 'Courbevoie 2025 : Cleerz 1 182,84 € passé deux fois et facture de janvier 1 801,31 € oubliée (écart −618,47 €)', mots: ['cleerz', 'courbevoie', '2025'], date: '2026-11-26', preuve: 'fiche Notion 26/11 (grand livre Fideliance du 25/11, compte 706500)', decision: 'réglé' },
   { sujet: 'Airbnb « T1 Paix » (~23 787 €) compté à la fois pour Courbevoie et Saint-Maurice en 2025', mots: ['t1 paix', '2025'], date: '2026-10-26', preuve: 'discussion « Suivi LMNP 2026 Courbevoie » du 26/10 : confirmé par Franck, correction demandée au comptable', decision: 'réglé' },
+  { sujet: 'Courbevoie : pas de contrat de gestion Cleerz, Franck l\'assume (ne plus jamais le rappeler)', mots: ['contrat de gestion cleerz'], date: '2026-12-04', preuve: 'décision de Franck à l\'oral, répétée depuis novembre, écrite le 04/12', decision: 'assumé' },
   { sujet: 'Saint-Maurice : nuits et blocage des calendriers résolus', mots: ['saint-maurice', 'nuits'], date: '2026-10-30', preuve: 'mémoire « saint-maurice-120-nuits » et discussion du 26/10', decision: 'réglé' },
 ].map((e) => normaliserEntree(e).entree).filter(Boolean);
 
