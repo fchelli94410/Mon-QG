@@ -11,7 +11,7 @@ test('FEC : on lit l\'année de l\'exercice dans les écritures (le FEC 2025 ran
   const r = parseFEC([ent, ligne('20251231', '512000', '100,00', '0,00'), ligne('20251231', '706000', '0,00', '100,00')].join('\n'));
   assert.equal(r.annee, 2025);
   const src = fs.readFileSync(new URL('../api/_compta.js', import.meta.url), 'utf8');
-  assert.match(src, /r\.annee === Number\(an\)/);
+  assert.match(src, /r\.annee !== Number\(an\)/);
 });
 
 test('provisions : une provision lue deux fois (FEC, liste connue, fichier) ne compte qu\'une fois', () => {
