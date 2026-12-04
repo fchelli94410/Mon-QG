@@ -151,7 +151,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const [decisions, attendus] = await Promise.all([contenuJson(at, soc.decisions(an)).then((d) => d || {}), attendusMonQG(soc)]);
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
-  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
+  const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
   data.autocontrole = autocontroleGestion(data);

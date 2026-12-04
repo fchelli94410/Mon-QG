@@ -45,27 +45,27 @@ const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim()
 }
 // 04/12 : lecture directe de la mémoire (guichet des questions : fiches, journal)
 export const lireMemoire = (path, opts) => sb(path, opts);
-// 26/11 (Franck : « une case rouge ne doit vouloir dire qu'introuvable partout ») : tous les fichiers OneDrive dont le nom
-// cite une des années données, où qu'ils soient rangés. Sert à vérifier une case rouge avant de la montrer.
+// 26/11 (Franck : « case rouge = introuvable partout ») : tous les fichiers OneDrive dont le nom cite une des années, où qu'ils soient.
 export const PREFIXE_FICHIER = 'fichier:';
 const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
-export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
+const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 une fois la recherche réparée → même lecture gardée 10 min par instance
+export async function fichiersDesAnnees(ans, o = {}) { const k = ans.join(','), c = FICHIERS_CACHE.get(k); if (!o.frais && c && Date.now() - c.t < 600000) return c.l; const l = await fichiersLus(ans, o); FICHIERS_CACHE.set(k, { t: Date.now(), l }); return l; }
+async function fichiersLus(ans, { max = 20000 } = {}) {
   if (!memoireActive()) return [];
   const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');
   const out = [];
-  // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage : le décalage relisait toute la table à chaque page
-  // et la base coupait la requête (code 57014). En cas de coupure : même page en plus petit, jusqu'à 3 fois.
+  // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage (coupure 57014) ; coupure : même page plus petite, 3 fois.
   // 04/12 : les fichiers ont tous un identifiant « fichier:… » : on lit seulement cette tranche de la clé primaire
   // (index déjà là), au lieu de parcourir les ~130 000 éléments en filtrant « source = document » (coupure 57014 par moments).
-  let dernier = null, taille = 500;
+  let dernier = null, taille = 1000;
   while (out.length < max) {
     const apres = dernier === null ? `&id=gte.${encodeURIComponent(PREFIXE_FICHIER)}` : `&id=gt.${encodeURIComponent(dernier)}`;
     let page = null, essais = 0;
     for (;;) {
-      try { page = await sb(`qg_memoire?select=id,titre,lien,meta&source=eq.document&or=(${ou})${apres}&id=lt.${encodeURIComponent(FIN_FICHIER)}&order=id&limit=${taille}`); break; }
+      try { page = await sb(`qg_memoire?select=id,titre,lien,dossier:meta->>dossier&source=eq.document&or=(${ou})${apres}&id=lt.${encodeURIComponent(FIN_FICHIER)}&order=id&limit=${taille}`); break; }
       catch (e) { if (!/57014|timeout/i.test(String(e.message)) || ++essais > 3) throw e; taille = Math.max(50, Math.floor(taille / 2)); }
     }
-    out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: (x.meta && x.meta.dossier) || '' })));
+    out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: x.dossier || (x.meta && x.meta.dossier) || '' })));
     if (!page || page.length < taille) break;
     dernier = page[page.length - 1].id;
   }

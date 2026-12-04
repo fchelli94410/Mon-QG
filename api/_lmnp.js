@@ -436,7 +436,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 
   // 26/11 : index de tout OneDrive (mémoire Mon QG), pour vérifier chaque case rouge avant de la montrer
   let partoutErreur = null;
-  const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
+  const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
   const ENTITE = Object.fromEntries(CATALOGUE.filter((b) => b.entite).map((b) => [b.id, b.entite])); // config/lmnp.json « entite »
   const decisions = decisionsCorrigees(decisionsLues, [decAvant, decApres]);
   const biens = CATALOGUE.map((b) => {
