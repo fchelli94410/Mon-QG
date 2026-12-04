@@ -84,6 +84,7 @@ const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|registre|plaqu
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
+/** @param {any[]} liste @param {{ annee?: any, entite?: string }} [opts] */
 export function documentsCompta(liste, { annee, entite } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
@@ -112,7 +113,7 @@ async function trouverFichiers(at, requetes) {
       .filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: x.lastModifiedDateTime }))),
     ...requetes.map(async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map((x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: x.quand })))
   ]);
-  const err = lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect);
+  const err = /** @type {PromiseRejectedResult | undefined} */ (lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect));
   if (err) throw err.reason;
   return lots.flatMap((l) => (l.status === 'fulfilled' ? l.value : []));
 }
@@ -147,6 +148,7 @@ export async function texteDe(at, f) {
   return t;
 }
 
+/** @param {{ mots?: any, annee?: any, entite?: string }} [opts] */
 export async function verifierCompta({ mots, annee, entite } = {}) {
   const ws = motsCompta(mots);
   if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « maurice booking »).' };
@@ -180,6 +182,7 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
 }
 
 // FEC d'une année lu dans OneDrive (n'importe quelle année, n'importe quel nom contenant « FEC »). null si absent ou illisible : jamais une valeur inventée.
+/** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
 export async function fecAnnee(at, an, { entite } = {}) {
   try {
     const { parseFEC } = await import('./_fec.js');

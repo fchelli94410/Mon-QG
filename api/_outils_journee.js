@@ -65,7 +65,7 @@ export const OUTILS = [
     annotations: { readOnlyHint: true },
     async run() {
       const { lireVue } = await import('./_coeur/api.js');
-      const v = await lireVue('brief');
+      const v = /** @type {any} */ (await lireVue('brief'));
       return { brief: v.texte, ...(v.agenda !== 'ok' ? { note: 'Agenda Outlook non lu : rendez-vous peut-être incomplets.' } : {}), consigne: 'Recopie « brief » tel quel (lignes séparées), puis au plus une phrase de coach. Rien d’autre.' };
     }
   },

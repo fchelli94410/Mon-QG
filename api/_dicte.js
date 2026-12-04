@@ -47,7 +47,7 @@ export async function brouillonDicte(at, rowId, consigne) {
     model: MODELE, max_tokens: 600, system: STYLE,
     messages: [{ role: 'user', content: `Mail reçu de ${de.name || ''} <${de.address || ''}>, objet « ${m.subject || ''} » :\n\n${recu}\n\n---\nCe que Franck veut répondre : « ${dit} »\n\nÉcris sa réponse.` }]
   });
-  const texte = (rep.content || []).map((c) => c.text || '').join('').trim();
+  const texte = (rep.content || []).map((c) => /** @type {any} */ (c).text || '').join('').trim();
   if (!texte) throw Object.assign(new Error('Claude n’a pas réussi à écrire la réponse, réessaie.'), { status: 502 });
   // bloc « réponse » (sans cid) attendu par ecrireBrouillon, créé une seule fois
   if (!bs.some((j) => j && !j.cid && (j.did || j.texte !== undefined))) {

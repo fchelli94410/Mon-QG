@@ -66,6 +66,7 @@ export function controleFEC(r) {
 }
 
 // Compare les totaux du FEC à ceux de l'outil (centimes). Écart zéro exigé.
+/** @param {any} r @param {{ amort?: number, recettes?: number, charges?: number }} [opts] */
 export function comparerAvecOutil(r, { amort, recettes, charges } = {}) {
   const ecarts = [];
   const cmp = (nom, fec, outil) => { if (outil != null && fec !== outil) ecarts.push({ code: 'fec_ecart_outil', detail: `${nom} : FEC ${fec} c, outil ${outil} c (écart ${fec - outil} c)` }); };
@@ -75,6 +76,7 @@ export function comparerAvecOutil(r, { amort, recettes, charges } = {}) {
 
 // Provisions (comptes 408 : factures non parvenues) lues dans le FEC : solde créditeur par compte, en euros, pour provisionsRededuites.
 // Aucun montant codé en dur : tout vient des lignes du FEC de l'année N-1.
+/** @param {any} r @param {{ an?: number | string }} [opts] */
 export function provisionsDepuisFEC(r, { an } = {}) {
   if (!r || !r.comptes) return [];
   return Object.entries(r.comptes)
@@ -86,6 +88,7 @@ export function provisionsDepuisFEC(r, { an } = {}) {
 
 // Export FEC conforme (A.47 A-1 LPF) : 18 colonnes dans l'ordre, tabulation, dates AAAAMMJJ, virgule décimale, une écriture = débit total = crédit total.
 // ecritures : [{ journal, journalLib, num, date:'AAAA-MM-JJ', piece, pieceDate, lib, lignes:[{compte, compteLib, debit, credit}] }] (montants en centimes entiers)
+/** @param {any[]} ecritures @param {{ an?: number | string }} [opts] */
 export function genererFEC(ecritures, { an } = {}) {
   const erreurs = [];
   const d8 = (s) => String(s || '').replace(/-/g, '');

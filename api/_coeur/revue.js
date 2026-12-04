@@ -34,6 +34,10 @@ export function cEstDimancheSoir(d = new Date()) {
 }
 
 // lecteurs : { projets(), proposerObjectif(projet) } (remplaçables dans les tests)
+/**
+ * @param {any} c
+ * @param {{ lecteurs?: { projets?: () => Promise<any[]>, proposerObjectif?: (projet: any) => Promise<string | null> }, forcer?: boolean }} [opts]
+ */
 export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
   const auj = jourParis();
   const semaine = ajouterJours(auj, -jourSemaine(auj));

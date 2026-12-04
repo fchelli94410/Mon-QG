@@ -62,7 +62,7 @@ export function quandLisible(iso) {
   const s = String(iso);
   if (s.length <= 10) return jjmm(s);
   const d = new Date(s);
-  if (isNaN(d)) return jjmm(s);
+  if (isNaN(d.getTime())) return jjmm(s);
   const f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
   const p = Object.fromEntries(f.map((x) => [x.type, x.value]));
   return `${p.day}/${p.month} à ${p.hour} h ${p.minute}`;
@@ -430,7 +430,7 @@ export function guichet(k) {
         const traitees = anciennes.filter((x) => x.statut !== 'À valider');
         const repondues0 = await base.lire('qg_questions', { statut: 'repondue' }).catch(() => []);
         await enParallele(anciennes.filter((y) => y.statut === 'À valider'), 4, fin - 3000, async (x) => {
-          const d = depuisCoach(x);
+          const d = /** @type {any} */ (depuisCoach(x));
           // B4 pour l'ancien Coach : la même question (même titre) a déjà été traitée
           const meme = traitees.find((t) => t.id !== x.id && empreinte(t.titre) === empreinte(x.titre));
           let r = meme ? { raison: 'même question déjà traitée', preuve: `${court(meme.titre, 60)} (${jjmm(String(meme.quand || '').slice(0, 10))})` } : null;

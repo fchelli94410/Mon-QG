@@ -131,6 +131,7 @@ async function attendusMonQG(soc) {
 const caches = new Map(); // société|an → { t, data }
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
+/** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const soc = societeDe(societe);
   if (!soc) return { erreur: 'société inconnue' };
@@ -151,7 +152,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
-  const data = { ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } };
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
   data.autocontrole = autocontroleGestion(data);
   caches.set(cle, { t: Date.now(), data });

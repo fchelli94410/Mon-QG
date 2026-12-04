@@ -18,7 +18,7 @@ export const TOOLS = [...JOURNEE, ...NOTES, ...DOSSIERS];
 // 18/11 : chrono de chaque outil dans les journaux Vercel (temps total + appels réseau par service), pour voir où part le temps
 // chaque demande a son propre compteur (plusieurs discussions peuvent appeler en même temps la même instance)
 const COMPTEUR = new AsyncLocalStorage();
-if (typeof globalThis.fetch === 'function' && !globalThis.fetch.__chrono) {
+if (typeof globalThis.fetch === 'function' && !(/** @type {any} */ (globalThis.fetch)).__chrono) {
   const f0 = globalThis.fetch;
   const f = async (u, o) => {
     const cpt = COMPTEUR.getStore();

@@ -206,7 +206,7 @@ async function mailsEnCours() {
   // infos du coach (mails sans drapeau « rien à faire ») et phrases du journal, en même temps, 1,2 s au plus
   const [{ groupes: gi }, { groupes: gl, suite: suiteL }] = await Promise.all([
     resumer(regrouper(brut.filter((m) => !avecDrapeau.has(m.id))), envoi, 1200).catch(() => ({ groupes: [] })),
-    resumer(aLire.slice(0, 25).map((m) => ({ ...m, conv: m.id, ids: [m.id], nb: 1, _l: [m] })), envoi, 1200).catch(() => ({ groupes: [] }))
+    resumer(aLire.slice(0, 25).map((m) => ({ ...m, conv: m.id, ids: [m.id], nb: 1, _l: [m] })), envoi, 1200).catch(() => /** @type {any} */ ({ groupes: [] }))
   ]);
   if (suiteL) waitUntil(suiteL);
   const phrases = Object.fromEntries((gl || []).filter((g) => g.resume).map((g) => [g.id, String(g.resume).replace(/^[^:]{1,40}:\s*/, '')]));
@@ -542,7 +542,7 @@ export default async function handler(req, res) {
   }
   if (op === 'drapeaux') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const v = await mailsEnCours().catch((e) => ({ erreur: e.message }));
+    const v = await mailsEnCours().catch((e) => /** @type {any} */ ({ erreur: e.message }));
     return send(res, 200, v ? { nb: (v.aFaire || []).length, mails: (v.aFaire || []).map((m) => ({ de: m.de, sujet: m.sujet, resume: m.resume || '' })) } : { erreur: 'outlook' });
   }
   if (op === 'regrouper') {
@@ -601,7 +601,7 @@ export default async function handler(req, res) {
   }
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : await g.pageSauvegarde(u.get('table'), u.get('page'))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : await g.pageSauvegarde(u.get('table'), /** @type {any} */ (u.get('page')))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {
@@ -615,7 +615,7 @@ export default async function handler(req, res) {
       }
       // audit 03/12 (B11) : le rangement de nuit n'est lancé que par le robot Vercel ; sinon, tri ordinaire
       const nuit = (/[?&]nuit=1/.test(req.url || '') || String((req.query || {}).nuit || '') === '1') && /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
-      const r = await trierMails({ nuit });
+      const r = /** @type {any} */ (await trierMails({ nuit }));
       return send(res, 200, { ok: true, fait: r.fait, statut: r.statut || null, resume: r.resume || r.raison });
     } catch (e) {
       console.warn('tri :', e.message);

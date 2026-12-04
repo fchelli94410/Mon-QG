@@ -404,6 +404,7 @@ async function lirePointage(at, an) {
   return { maj: p.maj, compte: p.compte, aJustifier, parMois };
 }
 
+/** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] */
 export async function etatLMNP(at, { an, frais = false } = {}) {
   const auj = aujourdhuiParis();
   an = Number(an) || Number(auj.slice(0, 4));
@@ -763,6 +764,7 @@ export const TRANCHES = [0, 11, 30, 41, 45];
 
 // Projection au 31/12 + impôt dû au titre du LMNP.
 // plus : { [bien]: { recettes, charges } } en centimes, saisis par Franck ; sinon, rythme moyen des mois déjà connus.
+/** @param {any} ch @param {{ tmi?: number | string | null, plus?: Record<string, any> }} [opts] */
 export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const tauxIR = tmi !== null && tmi !== '' && TRANCHES.includes(Number(tmi)) ? Number(tmi) : 30;
   const biens = ch.biens.map((b) => {
@@ -851,6 +853,7 @@ export async function majReportLMNP(at, an, nature, montant, remarque) {
 }
 
 let cacheChiffres = null;
+/** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function chiffresLMNP(at, { an, frais = false } = {}) {
   an = Number(an) || Number(aujourdhuiParis().slice(0, 4));
   if (!frais && cacheChiffres && cacheChiffres.an === an && Date.now() - cacheChiffres.t < 5 * 60000) return cacheChiffres.data;
@@ -861,7 +864,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
   let coherence = [];
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
-  const data = { an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) };
+  const data = /** @type {any} */ ({ an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: liasseLMNP(ch, { immobilisations: immobilisations || [], bilan: bilan || [] }) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);

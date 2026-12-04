@@ -37,6 +37,10 @@ async function tacheDuCoeur(notionId) {
 }
 
 // Après modifier_tache : on reporte dans le cœur ce qui a changé (fait, abandon, date, titre).
+/**
+ * @param {string} notionId
+ * @param {{ fait?: boolean, abandon?: boolean, date?: string | null, titre?: string }} [modifs]
+ */
 export const tacheModifiee = (notionId, { fait, abandon, date, titre } = {}) => prudent(async () => {
   const k = c();
   const t = await tacheDuCoeur(notionId);

@@ -106,7 +106,7 @@ export function commentaireDe(sujet, texte) {
 
 async function g(at, url, opts = {}) {
   const r = await fetch(url.startsWith('http') ? url : G + url, { ...opts, headers: { Authorization: 'Bearer ' + at, ...(opts.headers || {}) } });
-  if (r.status === 401 || r.status === 403) { const e = new Error('droit refusé'); e.reconnect = true; throw e; }
+  if (r.status === 401 || r.status === 403) { throw Object.assign(new Error('droit refusé'), { reconnect: true }); }
   return r;
 }
 
@@ -130,7 +130,7 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(x.id)}/$value`);
       if (!rb.ok) continue;
       const buf = Buffer.from(await rb.arrayBuffer());
-      const lu = await lireContenu(x.type, buf, { fin: Date.now() + 25000 }).catch(() => ({}));
+      const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000 }).catch(() => ({})));
       const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
       const jour = dateDoc(lu, m.receivedDateTime);
       const d = destination(commentaire, texte, jour);

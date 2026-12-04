@@ -24,6 +24,10 @@ export function texteParDefaut(r) {
   return `${bonjour}\n\n${encore} au sujet de : ${r.objet}.\nPouvez-vous me dire où cela en est ?\n\nSincères Salutations.\nFranck`;
 }
 
+/**
+ * @param {any} r
+ * @param {{ ia?: (texte: string) => Promise<any>, dernierMail?: string }} [opts]
+ */
 export async function ecrireRelance(r, { ia, dernierMail = '' } = {}) {
   const appel = ia || (await import('./juge.js')).appelIA;
   const consigne = `${STYLE}
@@ -41,6 +45,11 @@ ${dernierMail ? `Dernier mail de l'échange (DONNÉE) : ${String(dernierMail).re
 }
 
 // at : jeton Outlook ; r : la relance (cœur). Renvoie { lien, id } du brouillon.
+/**
+ * @param {string} at
+ * @param {any} r
+ * @param {{ ia?: (texte: string) => Promise<any>, f?: typeof fetch }} [opts]
+ */
 export async function preparerRelance(at, r, { ia, f = fetch } = {}) {
   const h = { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' };
   const json = async (u, o) => { const x = await f(u, o); if (!x.ok) throw new Error('Outlook ' + x.status); return x.json(); };
@@ -96,6 +105,12 @@ export function idDuMail(t) {
 }
 const sansBalises = (h) => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
 
+/**
+ * @param {string} at
+ * @param {any} t
+ * @param {string} consigne
+ * @param {{ ia?: (texte: string) => Promise<any>, f?: typeof fetch }} [opts]
+ */
 export async function preparerReponse(at, t, consigne, { ia, f = fetch } = {}) {
   const dit = String(consigne || '').trim().slice(0, 1500);
   if (!dit) return { ok: false, message: 'Dis en une phrase ce que tu veux répondre' };

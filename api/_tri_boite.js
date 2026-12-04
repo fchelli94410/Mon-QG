@@ -81,7 +81,7 @@ export async function jetonMail(rt, scope = 'Mail.ReadWrite offline_access') {
 
 export const gget = async (at, url) => {
   const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
-  if (!r.ok) { const e = new Error('Outlook ' + r.status); e.status = r.status; throw e; }
+  if (!r.ok) { throw Object.assign(new Error('Outlook ' + r.status), { status: r.status }); }
   return r.json();
 };
 // Dossier Outlook par nom (créé s'il manque) ; « Sans intérêt » reprend l'ancien dossier « Pub » (renommé, rien perdu)
@@ -138,6 +138,7 @@ export async function viderSansInteret(at, id) {
 }
 // Regroupement des anciens dossiers (décision du 04/11) : leurs mails vont dans les 4 grands dossiers,
 // un peu à chaque passage de rangement. Les dossiers vides restent (jamais de suppression). Un dossier inconnu n'est pas touché.
+/** @type {Array<[string, RegExp]>} */
 const ANCIENS = [
   [IMMO, /immobilier|le havre|saint-maurice|courbevoie|arles|mont[ée]vrain|les3m|othenys|sleeping|nogent|suffren|raspail|airbnb|booking|location/i],
   [SOC, /\bsci\b|sas|fci|chelsy|soci[ée]t|compta|fideliance/i],

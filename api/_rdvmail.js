@@ -170,7 +170,7 @@ export async function eviterChevauchement(at, { debut, fin, id }) {
     .map((e) => { const a = parisDe(t(e.start)), b = parisDe(t(e.end)); return { jour: a.jour, debut: a.min, fin: b.jour === a.jour ? b.min : 24 * 60 }; });
   for (const e of dessous) {
     if (!bougeable(e)) { out.conflits.push({ id: e.id, titre: e.subject || 'Rendez-vous' }); continue; }
-    const a = parisDe(t(e.start)), duree = Math.round((t(e.end) - t(e.start)) / 60000);
+    const a = parisDe(t(e.start)), duree = Math.round((t(e.end).getTime() - t(e.start).getTime()) / 60000);
     const place = placerCreneau(occupes, { jour: a.jour, debut: a.min, duree });
     if (!place) { out.conflits.push({ id: e.id, titre: e.subject || 'Créneau', sans_place: true }); continue; }
     const st = { dateTime: `${place.jour}T${hhmm(place.debut)}:00`, timeZone: 'Europe/Paris' };

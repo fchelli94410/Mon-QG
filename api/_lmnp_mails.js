@@ -158,7 +158,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           const pdf = /\.pdf$/i.test(pj.nom || '') || /pdf/i.test(pj.type || '');
           if (peutLire && (pdf || /^image\//i.test(pj.type || ''))) {
             lectures++;
-            const r2 = await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000 });
+            const r2 = /** @type {any} */ (await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000 }));
             if (!r2.erreur) { lu = [r2.type, r2.emetteur, r2.bien_ou_sujet, r2.resume, r2.texte].join(' '); typeLu = r2.type || ''; }
           }
           // le contenu du document d'abord ; s'il ne tranche pas : le nom du fichier, le sujet, puis le texte du mail
@@ -351,6 +351,7 @@ export function nomCompta(m, pj, typeLu, quoi) {
 // 20/11 — « Mes comptes perso », étape 3 (accord de Franck) : les papiers utiles à la déclaration de revenus
 // (IFU, attestations fiscales, intérêts d'emprunt, reçus de dons, PER) vont tout seuls dans « 31 - Impôts/Revenus AAAA »,
 // avec un nom clair. Reçus de janvier à juin : revenus de l'année précédente ; ensuite : revenus de l'année en cours.
+/** @type {[RegExp, string][]} */
 const FISCAL = [
   [/\bifu\b|imprim[ée] fiscal unique|revenus mobiliers|2561/i, 'IFU (relevé fiscal)'],
   [/int[ée]r[êe]ts.{0,40}(pr[êe]t|emprunt|immobilier)|releveannueldinterets/i, 'Attestation intérêts d’emprunt'],

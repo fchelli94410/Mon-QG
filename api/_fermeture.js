@@ -155,6 +155,10 @@ export function demandeEnvoyee(el, { envoyes = [], depuisEnvoi, ctx }) {
 
 // Toute l'attente. r = relance Notion ({ id, dossier, contact, notes, envoye_le, nombre_relances, canal }).
 // sources : { fichiers, mails, envoyes (null = pas lus), aujourdhui }.
+/**
+ * @param {any} r
+ * @param {{ fichiers?: any[], mails?: any[], envoyes?: any[] | null, aujourdhui?: string }} [sources]
+ */
 export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, aujourdhui } = {}) {
   const { qui, elements } = elementsDe(r.dossier);
   const ctx = contexteAttente(r, qui);
@@ -168,6 +172,7 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const res = elements.map((el) => {
     const d = deja.get(sansAcc(el.libelle));
     if (d) return { ...el, etat: d, deja: true };
+    /** @type {any} */
     let v = evaluerElement(el, { depuis, fichiers, mails, ctx });
     // F4 : seulement pour une attente posée à la main (pas sur un mail envoyé repéré par le tri), après 2 jours
     if (v.etat === 'ouvert' && envoyes && parMail && vieux && !demandeEnvoyee(el, { envoyes, depuisEnvoi: decaler(depuis, -3), ctx })) {
@@ -257,6 +262,7 @@ export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, m
 }
 
 // Branchement réel : Notion (liste des attentes que Franck voit) + cœur (tâches, questions, copie de la fermeture).
+/** @param {{ max?: number, journal?: boolean, budgetMs?: number }} [opts] */
 export async function passerAttentes({ max, journal = false, budgetMs = 15000 } = {}) {
   const { openRelances, reponseRecue } = await import('./_relances.js');
   const { notion, withRetry } = await import('./_lib.js');

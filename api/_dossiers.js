@@ -15,7 +15,7 @@ export const MAX_COACH = 5;
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
 export const dayParis = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 export function plusJours(day, n) { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
+const ecart = (a, b) => Math.round((new Date(b + 'T12:00:00Z').getTime() - new Date(a + 'T12:00:00Z').getTime()) / 86400000);
 const jjmm = (day) => day.slice(8, 10) + '/' + day.slice(5, 7);
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 const txt = (p) => rich(p && (p.title || p.rich_text));
@@ -316,6 +316,11 @@ export function effetReponse(d, reponse, aujourdhui = dayParis()) {
   props['Détail'] = rt(ecrireFiche(f));
   return { props, brouillon };
 }
+/**
+ * @param {any} dossierId
+ * @param {any} reponse
+ * @param {{ creerBrouillon?: (brouillon: any) => Promise<any> }} [opts]
+ */
 export async function repondreDossier(dossierId, reponse, { creerBrouillon } = {}) {
   const page = await F.page(dossierId);
   const d = versDossier(page);

@@ -12,6 +12,11 @@ const CONSIGNE = `Franck attend une réponse de quelqu'un. Un mail vient d'arriv
 - "question" : la personne demande quelque chose à Franck (un document, une précision, une décision, un paiement) avant de pouvoir avancer.
 Réponds UNIQUEMENT en JSON : {"genre":"reponse"|"accuse"|"question","certitude":0-100,"demande":"si question : ce que Franck doit faire, 4 à 10 mots, à l'infinitif, sinon vide"}.`;
 
+/**
+ * @param {any} attente
+ * @param {any} mail
+ * @param {{ ia?: (texte: string) => Promise<any> }} [opts]
+ */
 export async function lireReponse(attente, mail, { ia } = {}) {
   const appel = ia || (await import('./juge.js')).appelIA;
   const texte = `${CONSIGNE}

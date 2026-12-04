@@ -1,5 +1,5 @@
 {
-  "//": "04/12 (bonne pratique 3.8) : contrôle des types sur les fichiers de calcul, sans compiler (JavaScript reste le code servi).",
+  "//": "04/12 (bonne pratique 3.8) : contrôle des types sur tout le code serveur (api/), sans compiler (JavaScript reste le code servi).",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -17,14 +17,6 @@
     ]
   },
   "include": [
-    "api/_controles.js",
-    "api/_perso.js",
-    "api/_fci.js",
-    "api/_chelsy.js",
-    "api/_commun.js",
-    "api/_config.js",
-    "api/_schema.js",
-    "api/_coeur/dates.js",
-    "api/_coeur/regles.js"
+    "api/**/*.js"
   ]
 }

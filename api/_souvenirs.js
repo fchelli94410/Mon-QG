@@ -32,7 +32,7 @@ const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------
-async function sb(path, { method = 'GET', body, prefer } = {}) {
+/** @param {string} path @param {{ method?: string, body?: any, prefer?: string }} [opts] */ async function sb(path, { method = 'GET', body, prefer } = {}) {
   if (!memoireActive()) throw Object.assign(new Error('mémoire pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY manquants sur Vercel)'), { pasBranchee: true });
   const r = await fetch(base() + '/rest/v1/' + path, {
     method,
@@ -116,14 +116,14 @@ const MOTS_VIDES = new Set('le la les un une des du de d l au aux et ou en est s
 export function motsForts(q) {
   const mots = [...new Set(String(q).toLowerCase().replace(/[«»"“”'’?!.,;:()\[\]📌📝🧵↩·…-]/g, ' ').split(/\s+/))]
     .filter((m) => m.length > 2 && !MOTS_VIDES.has(m) && !/^fil$|vercel|mon-qg/.test(m))
-    .sort((a, b) => (/\d/.test(b) - /\d/.test(a)) || b.length - a.length);
+    .sort((a, b) => (Number(/\d/.test(b)) - Number(/\d/.test(a))) || b.length - a.length);
   const out = [];
   for (const k of [3, 2, 1]) { const l = mots.slice(0, k).join(' '); if (l && l !== String(q).trim().toLowerCase() && !out.includes(l)) out.push(l); }
   return out;
 }
 // 26/11 : lien qui ouvre le mail dans Outlook du PC (Outlook web reste dans « lien »)
 const lienMailPC = (r) => (/^mail/.test(r.source || '') ? lienPC((r.meta && r.meta.mail_id) || r.lien) : null);
-export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
+/** @param {any} question @param {{ sources?: string[], depuis?: string, jusqua?: string, limite?: number }} [opts] */ export async function chercher(question, { sources, depuis, jusqua, limite = 15 } = {}) {
   const src = (Array.isArray(sources) && sources.length ? sources : SOURCES_DEFAUT).filter((s) => SOURCES.includes(s));
   const n = Math.min(Math.max(Number(limite) || 15, 1), 50);
   const q = String(question || '').trim();
@@ -220,7 +220,7 @@ export function ligneMail(m, dossiers = {}) {
   // 25/11 (base Supabase gratuite pleine, accord de Franck) : mail de plus de 3 ans = début du texte seulement (500 car.).
   // Sujet, personnes, date, pièces jointes et lien vers le mail entier dans Outlook restent.
   const date = (envoye ? m.sentDateTime : m.receivedDateTime) || m.receivedDateTime || '';
-  const vieux = date && Date.now() - new Date(date) > 3 * 365.25 * 86400000;
+  const vieux = date && Date.now() - +new Date(date) > 3 * 365.25 * 86400000;
   return {
     id: 'mail:' + m.id,
     source: envoye ? 'mail_envoye' : pub ? 'mail_pub' : 'mail_recu',
@@ -266,7 +266,7 @@ async function syncMails(fin, stats) {
   let curseur = e.depuis || '2000-01-01T00:00:00Z', sansPJ = !!e.sansPJ, n = 0;
   const sauver = () => etatEcrire('mails', { depuis: curseur, dossiers, dossiersLe, sansPJ });
   // 18/11 : la liste des dossiers (jusqu'à ~56 appels) est gardée tout de suite, pas seulement en fin d'historique
-  if (!dossiers || !dossiersLe || Date.now() - new Date(dossiersLe) > 86400000) {
+  if (!dossiers || !dossiersLe || Date.now() - +new Date(dossiersLe) > 86400000) {
     dossiers = await dossiersMail(at); dossiersLe = new Date().toISOString(); await sauver();
   }
   const PJ = '&$expand=' + encodeURIComponent('attachments($select=name)');
@@ -356,7 +356,7 @@ export function ligneNotion(page, genre) {
   const corps = Object.entries(props).filter(([, v]) => v && v.type !== 'title').map(([k, v]) => [k, valeur(v)]).filter(([, v]) => v).map(([k, v]) => k + ' : ' + v).join('\n');
   const quand = valeur(props.Quand) || valeur(props.Date) || page.last_edited_time;
   const archive = !!(props['Archivé'] && props['Archivé'].checkbox);
-  const meta = { notion_id: page.id, ...(type ? { type } : {}), ...(archive ? { clos: true } : {}), modifie: page.last_edited_time };
+  const meta = /** @type {any} */ ({ notion_id: page.id, ...(type ? { type } : {}), ...(archive ? { clos: true } : {}), modifie: page.last_edited_time });
   if (source === 'fiche') meta.dossier = versDossier(page);
   if (source === 'tache') {
     const parent = relId(props['Projet parent']);
@@ -400,7 +400,7 @@ export function relier(lignes, profils) {
     const fp = l.source === 'relance' && l.meta && l.meta.projet ? ficheDuProjet(l.meta.projet, profils) : null;
     if (fp) { l.fiche_id = fp.id; l.lien_score = 0.9; continue; }
     const el = { titre: [l.titre, l.meta && l.meta.projet].filter(Boolean).join(' · '), texte: l.source === 'journal' || l.source === 'discussion' ? String(l.texte || '').slice(0, 800) : l.texte, personnes: l.personnes };
-    const m = meilleureFiche(el, profils);
+    const m = /** @type {any} */ (meilleureFiche(el, profils));
     if (m.mode === 'auto') { l.fiche_id = m.fiche_id; l.lien_score = m.score; }
     // 17/11 19 h 45 (Franck : « que des informations avec de l'intérêt ») : le Coach ne demande un lien que si une PERSONNE
     // du sujet est dans l'élément (adresse, nom) ; jamais pour des mots du titre ou un numéro seuls (newsletters, pubs)
@@ -552,7 +552,7 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
 
 // ---------- Lecture rapide (un appel, sans Notion) ----------
 // Sujet complet : fiche + tâches ouvertes + relances + mails reliés + journal + discussions
-export async function sujetComplet({ recherche, id } = {}) {
+/** @param {{ recherche?: string, id?: string }} [opts] */ export async function sujetComplet({ recherche, id } = {}) {
   return sb('rpc/qg_sujet', { method: 'POST', body: { q: recherche || null, fid: id || null } });
 }
 // Fiches ouvertes (même forme que dossiersOuverts) pour le sommaire de lire_en_premier
@@ -617,7 +617,7 @@ export async function idFixe(at, id) {
   const d = r && r.ok ? await r.json().catch(() => ({})) : {};
   return ((d.value || [])[0] || {}).targetId || id;
 }
-export async function apresEnvoi(messageId, { at: atDonne } = {}) {
+/** @param {any} messageId @param {{ at?: string }} [opts] */ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   if (!memoireActive()) return { ok: false, erreur: 'mémoire pas branchée' };
   const at = atDonne || await jetonServeur();
   if (!at) return { ok: false, erreur: 'Outlook' };
@@ -634,7 +634,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   const l = ligneMail(m, dossiers);
   l.source = 'mail_envoye';
   const profils = await profilsFiches({ frais: true });
-  const lien = meilleureFiche({ titre: l.titre, texte: l.texte, personnes: l.personnes }, profils);
+  const lien = /** @type {any} */ (meilleureFiche({ titre: l.titre, texte: l.texte, personnes: l.personnes }, profils));
   if (lien.mode === 'auto') { l.fiche_id = lien.fiche_id; l.lien_score = lien.score; }
   await ecrire([l]);
   const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [], ...(brouillonLie ? { brouillon_lie: brouillonLie } : {}) };
@@ -679,7 +679,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   return out;
 }
 // Mail REÇU : copié et rattaché à sa fiche tout de suite (l'historique de la fiche reste noté par le tri, en direct lui aussi)
-export async function apresReception(messageId, { at: atDonne } = {}) {
+/** @param {any} messageId @param {{ at?: string }} [opts] */ export async function apresReception(messageId, { at: atDonne } = {}) {
   if (!memoireActive()) return { ok: false };
   const at = atDonne || await jetonServeur();
   if (!at) return { ok: false };

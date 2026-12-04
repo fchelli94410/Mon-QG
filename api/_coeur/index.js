@@ -198,7 +198,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       if (v.verdict === 'meme') return fusionnerTache(v.element.id, { ...d, date });
       if (v.verdict === 'doute') {
         // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
-        const j = await juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+        const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge({ titre, detail: d.detail, date }, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' })));
         if (j.verdict === 'meme') {
           const r = await fusionnerTache(v.element.id, { ...d, date });
           await trace('qg_taches', v.element.id, 'doublon-auto', null, { titre, raison: j.raison || '' });
@@ -310,7 +310,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         // même personne déjà attendue : on demande toujours avant d'ouvrir une seconde attente
         const proche = v.element || memePersonne.sort((a, b) => b.cree_le.localeCompare(a.cree_le))[0];
         // 03/12 : l'IA tranche d'abord ; Franck n'est dérangé que si elle n'est pas sûre à 90 %
-        const j = await juge({ objet, contact: d.contact, prochaine }, proche, { genre: 'relance' }).catch(() => ({ verdict: 'doute' }));
+        const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge({ objet, contact: d.contact, prochaine }, proche, { genre: 'relance' }).catch(() => ({ verdict: 'doute' })));
         if (j.verdict === 'meme') {
           const r = await fusionnerRelance(proche.id, { ...d, prochaine });
           await trace('qg_relances', proche.id, 'doublon-auto', null, { objet, raison: j.raison || '' });
@@ -396,7 +396,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   // mail : { id, internet_id, de, de_nom, objet, texte, lien }
   async function reponseLue(r, mail) {
     const cleMail = String(mail.id || mail.internet_id || '');
-    const l = await lire(r, mail).catch(() => ({ genre: 'inconnu' }));
+    const l = /** @type {{ genre: string, demande?: string }} */ (await lire(r, mail).catch(() => ({ genre: 'inconnu' })));
     if (l.genre === 'accuse') {
       if (cleMail) await base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: aujourdhui() });
       await trace('qg_relances', r.id, 'accuse-reception', null, { mail: cleMail, objet: mail.objet || null });
@@ -548,6 +548,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   // Chaque nuit : tâches et attentes ouvertes sans dossier. 1) lien déjà présent dans Notion ; 2) l'IA sûre à 90 % ;
   // 3) sinon une question (3 dossiers au plus + « Aucun dossier »), 5 questions par nuit au plus.
   // dossiers : [{ id, titre, ou, contact }] (fiches ouvertes) ; parentNotion(table, el) : id du dossier déjà lié dans Notion.
+  /** @param {{ dossiers?: any[], parentNotion?: (table: string, el: any) => Promise<any>, max?: number, maxQuestions?: number }} [opts] */
   async function rattacherDossiers({ dossiers = [], parentNotion = async () => null, max = 40, maxQuestions = 5 } = {}) {
     const bilan = { rattachees: [], questions: 0, aucun: 0 };
     if (!dossiers.length) return bilan;
@@ -572,7 +573,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         bilan.rattachees.push(`${nom} → ${(dossiers.find((d) => d.id === lie) || {}).titre}`);
         continue;
       }
-      const c = await choisir(el, dossiers).catch(() => ({ verdict: 'doute', choix: [] }));
+      const c = /** @type {{ verdict: string, dossier?: any, choix: any[] }} */ (await choisir(el, dossiers).catch(() => ({ verdict: 'doute', choix: [] })));
       if (c.verdict === 'sur' && c.dossier === 'aucun') { await base.etatEcrire('sans-dossier:' + el.id, { le: aujourdhui(), par: 'ia' }); bilan.aucun++; continue; }
       if (c.verdict === 'sur') { await rattacher(table, el.id, c.dossier.id, c.dossier.titre); bilan.rattachees.push(`${nom} → ${c.dossier.titre}`); continue; }
       if (bilan.questions >= maxQuestions || !c.choix.length) { if (!c.choix.length) await base.etatEcrire('rattacher-vu:' + el.id, { le: aujourdhui() }).catch(() => {}); continue; }
@@ -604,7 +605,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const v = comparer(t.titre, avant);
       if (v.verdict === 'nouveau' || vus[paire(t.id, v.element.id)]) continue;
       bilan.jugees++;
-      const j = await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' }));
+      const j = /** @type {{ verdict: string, raison?: string, certitude?: number }} */ (await juge(t, v.element, { genre: 'tache' }).catch(() => ({ verdict: 'doute' })));
       if (j.verdict !== 'meme') await noter(t.id, v.element.id, j.verdict);
       if (j.verdict === 'different') continue;
       if (j.verdict === 'meme') {
@@ -708,6 +709,7 @@ export function titreRendezVous(titre) {
 }
 
 // Corps du rendez-vous : toutes les infos utiles, une par ligne, liens cliquables (Outlook et iPhone).
+/** @param {{ detail?: string | null, contact?: string | null, telephone?: any, adresse?: string | null, notion?: string | null, mail?: { lien?: string, titre?: string } | null, visio?: string | null, autres?: any[] }} [infos] */
 export function corpsRendezVous({ detail, contact, telephone, adresse, notion, mail, visio, autres = [] } = {}) {
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const lien = (url, texte) => `<a href="${esc(url)}">${esc(texte)}</a>`;

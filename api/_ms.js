@@ -233,6 +233,7 @@ export async function createMsEvent(accessToken, { title, start, end, invites = 
     const p = new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d);
     return p.replace(' ', 'T');
   };
+  /** @type {Record<string, any>} */
   let body;
   if (allDay) {
     const s = String(start).slice(0, 10);

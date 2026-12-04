@@ -13,7 +13,7 @@ const IMAGE = /^image\//i;
 
 async function g(at, url, opts = {}) {
   const r = await fetch(url.startsWith('http') ? url : G + url, { ...opts, headers: { Authorization: 'Bearer ' + at, ...(opts.headers || {}) } });
-  if (r.status === 401 || r.status === 403) { const e = new Error('droit refusé'); e.reconnect = true; throw e; }
+  if (r.status === 401 || r.status === 403) { const e = Object.assign(new Error('droit refusé'), { reconnect: true }); throw e; }
   return r;
 }
 
@@ -261,6 +261,7 @@ async function ocrLocal(mime, buf, { complet, fin, causes }) {
 
 // Champs devinés dans le texte (les robots de nuit s'en servent pour nommer et ranger) : type, émetteur, date, montant.
 const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
+/** @type {[RegExp, string][]} */
 const EMETTEURS = [[/cr[ée]dit agricole|ca-paris/i, 'Crédit Agricole'], [/\bbred\b/i, 'BRED'], [/\blcl\b/i, 'LCL'], [/soci[ée]t[ée] g[ée]n[ée]rale/i, 'Société Générale'],
   [/\bcic\b/i, 'CIC'], [/\bbnp\b/i, 'BNP Paribas'], [/\bedf\b/i, 'EDF'], [/\bengie\b/i, 'Engie'], [/\baxa\b/i, 'AXA'], [/ag2r/i, 'AG2R'], [/\borange\b/i, 'Orange'],
   [/\bsfr\b/i, 'SFR'], [/bouygues/i, 'Bouygues'], [/\bfree\b/i, 'Free'], [/dgfip|imp[ôo]ts\.gouv|finances publiques/i, 'Finances publiques'], [/urssaf/i, 'URSSAF'],
@@ -294,6 +295,7 @@ export async function textePDF(buf) {
   } catch { return null; }
 }
 export const texteVrai = (t) => (String(t || '').match(/[A-Za-zÀ-ÿ]/g) || []).length >= 40;
+/** @type {[RegExp, string][]} */
 const TYPES_PDF = [
   [/grands?[- ]livres?/i, 'grand livre comptable'], [/tableau d.amortissement/i, 'tableau d’amortissement de prêt'],
   [/imprim[ée] fiscal unique|\bifu\b|2561/i, 'imprimé fiscal unique (IFU)'], [/int[ée]r[êe]ts.{0,40}(pr[êe]t|emprunt)/i, 'attestation d’intérêts d’emprunt'],
@@ -365,6 +367,7 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
 // Le zip reste en place ; son contenu va dans un dossier du même nom, à côté (« impot_revenu2025.zip » → « impot_revenu2025/ »).
 // Jamais d'écrasement (nom pris = renommé). Ensuite chaque fichier se lit avec lire_piece_jointe.
 const MAX_ZIP = 60 * 1024 * 1024;
+/** @param {any} at @param {any} fichier @param {{ dossier?: string }} [opts] */
 export async function dezipperOneDrive(at, fichier, { dossier } = {}) {
   const p = propre(String(fichier || '').replace(/^.*?\/Documents\//, '').replace(/%[0-9A-F]{2}/gi, (x) => { try { return decodeURIComponent(x); } catch { return x; } }));
   if (!/\.zip$/i.test(p)) return { erreur: 'Donne le chemin OneDrive d’un fichier .zip.' };

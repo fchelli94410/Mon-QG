@@ -1,12 +1,13 @@
-// 04/12 (bonne pratique 3.8) : les fichiers de calcul des 4 outils sont contrôlés par TypeScript (npm test lance « tsc »).
-// Ce test garde la liste : retirer un fichier de calcul du contrôle doit être un choix visible.
+// 04/12 (bonne pratique 3.8) : tout le code serveur (api/) est contrôlé par TypeScript (npm test lance « tsc »).
+// Ce test garde la portée : réduire le contrôle doit être un choix visible.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const cfg = JSON.parse(readFileSync(new URL('../tsconfig.json', import.meta.url), 'utf8'));
-test('contrôle des types : fichiers de calcul LMNP, perso, Chelsy Invest et FCI inclus', () => {
-  for (const f of ['api/_controles.js', 'api/_perso.js', 'api/_fci.js', 'api/_chelsy.js', 'api/_commun.js', 'api/_config.js']) assert.ok(cfg.include.includes(f), f + ' hors du contrôle des types');
+test('contrôle des types : tout le code serveur inclus, rien d\'exclu', () => {
+  assert.deepEqual(cfg.include, ['api/**/*.js']);
+  assert.equal(cfg.exclude, undefined);
   assert.equal(cfg.compilerOptions.checkJs, true);
   assert.equal(cfg.compilerOptions.noEmit, true);
 });

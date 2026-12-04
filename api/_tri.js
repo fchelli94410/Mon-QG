@@ -31,6 +31,7 @@ const A_RANGER = 'À ranger'; // 03/12 soir : mails déjà vus que Franck sort d
 // Règles de rangement (mails lus), dans l'ordre : la première qui correspond gagne.
 // Décision du 04/11 : 4 grands dossiers seulement (+ « Sans intérêt »). Mail sans règle = reste dans la boîte,
 // signalé « à classer » dans le résumé : Claude demande à Franck, sa réponse devient une règle ici.
+/** @type {Array<[string[], string, string?]>} */
 let REGLES = [
   [['pouletimmobilier.fr', 'cabinet poulet', 'youtrust'], IMMO],
   [['etcgestion.fr', 'kolimmo.com', 'tryba', 'kereisfrance.com', 'ville-saint-maurice.fr', 'neos-immo.com', 'satisfeco'], IMMO],
@@ -122,6 +123,7 @@ const REG = { le: 0, ok: false };
 const section = (md, titre) => { const i = md.indexOf('### ' + titre); if (i < 0) return ''; const r = md.slice(i).split('\n').slice(1); const k = r.findIndex((l) => /^#{1,3} /.test(l)); return (k < 0 ? r : r.slice(0, k)).join('\n').trim(); };
 export function lireRegles(md) {
   const dossiers = { immobilier: 'Immobilier', 'sociétés': 'Sociétés', 'pro et projets': 'Pro et projets', perso: 'Perso' };
+  /** @type {Array<[string[], string, string?]>} */
   const regles = [];
   for (const l of section(md, 'Rangement par expéditeur (lu par le code)').split('\n')) {
     const m = l.match(/^-\s*([^:]+?)\s*:\s*(.+)$/); if (!m) continue;
@@ -382,6 +384,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
   if (copiesRetirees) parDossier['Copies retirées (original dans Archive)'] = copiesRetirees;
   let vides = 0;
+  /** @type {any} */
   let regroupe = null;
   if (ranger) {
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);

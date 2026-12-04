@@ -459,7 +459,7 @@ async function deplacerRdv(a, auj) {
   if (candidats.length) return `Plusieurs rendez-vous possibles (${[v.element, ...candidats].slice(0, 3).map((e) => `${e.titre} le ${fmt(e.debut.slice(0, 10))}`).join(', ')}) : dis lequel`;
   const ev = v.element;
   const heure = a.heure || ev.debut.slice(11, 16);
-  const duree = ev.fin ? Math.round((new Date(ev.fin) - new Date(ev.debut)) / 60000) : 60;
+  const duree = ev.fin ? Math.round((new Date(ev.fin).getTime() - new Date(ev.debut).getTime()) / 60000) : 60;
   const autres = (await evenementsDu(at, a.date, a.date) || []).filter((e) => e.id !== ev.id);
   const libre = verifierRendezVous(autres, { titre: ev.titre + ' déplacé', date: a.date, heure, duree_min: duree });
   if (libre.action === 'chevauchement') return `Pas déplacé : « ${libre.evenement.titre} » occupe déjà ce créneau.${libre.libre ? ` Libre à ${hh(libre.libre)}.` : ''}`;
@@ -471,12 +471,18 @@ async function deplacerRdv(a, auj) {
   return `C'est fait : ${ev.titre} déplacé au ${fmt(a.date)} à ${hh(heure)}`;
 }
 
+/**
+ * @param {any} c
+ * @param {string} texte
+ * @param {string} auj
+ * @param {{ comprendreAvec?: any }} [opts]
+ */
 async function ajouter(c, texte, auj, { comprendreAvec } = {}) {
   texte = String(texte || '').trim();
   if (!texte) return { ok: false, message: 'Rien à ajouter' };
   const { comprendre } = await import('./oral.js');
   const { copierTache, copierRelance } = await import('./miroir.js');
-  const { actions } = await comprendre(texte, auj, comprendreAvec ? { ia: comprendreAvec } : {});
+  const { actions } = /** @type {{ actions: any[] }} */ (await comprendre(texte, auj, comprendreAvec ? { ia: comprendreAvec } : {}));
   const dits = [];
   let question = false;
   for (const a of actions) {

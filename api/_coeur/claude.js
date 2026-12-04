@@ -101,6 +101,10 @@ export async function lierNotion(table, id, notionId) {
 }
 
 // Modification par Claude : fait, abandon (effacée), date (null = « Un jour »), titre, détail.
+/**
+ * @param {any} t
+ * @param {{ fait?: boolean, abandon?: boolean, date?: string | null, titre?: string, detail?: string | null }} [modifs]
+ */
 export async function modifierTache(t, { fait, abandon, date, titre, detail } = {}) {
   const c = k();
   if (abandon === true) return (await c.supprimerTache(t.id)).tache;

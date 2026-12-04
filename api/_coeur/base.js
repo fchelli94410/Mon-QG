@@ -88,6 +88,10 @@ const url = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const cle = () => (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
 export const baseActive = () => !!(url() && cle());
 
+/**
+ * @param {string} chemin
+ * @param {{ method?: string, body?: any, prefer?: string }} [opts]
+ */
 async function rest(chemin, { method = 'GET', body, prefer } = {}) {
   if (!baseActive()) throw new Error('base pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY)');
   let dernier;
