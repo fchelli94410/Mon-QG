@@ -8,7 +8,23 @@
   let onglet = new URLSearchParams(location.search).get('o') || 'manque';
   const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
   let d = null, manque = null, estimation = null;
-  let gerant = 0;
+  let gerant = 0, erreurGerant = '';
+  // 04/12 (audit M5) : montant à la française (« 35 000,50 », « 6.392,00 ») ; illisible ou ambigu (« 6.392 ») → null,
+  // l'écran le dit au lieu de calculer avec 0 €. Même règle que lireMontantFr (api/_commun.js).
+  function lireMontant(v) {
+    const s = String(v == null ? '' : v).replace(/[\s\u00a0\u202f€]/g, '');
+    if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.'));
+    if (/^\d+,\d+$/.test(s)) return Number(s.replace(',', '.'));
+    if (/^\d{1,3}(\.\d{3}){2,}$/.test(s)) return Number(s.replace(/\./g, ''));
+    if (/^\d{1,3}\.\d{3}$/.test(s)) return null; // ambigu : milliers ou décimales ?
+    if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+    return null;
+  }
+  // 04/12 (audit M10) : années lues dans la réponse (d.annee = année estimée, d.anneeCloturee), plus écrites en dur
+  const anE = () => (d && d.annee) || AN, anC = () => (d && d.anneeCloturee) || AN - 1;
+  // 04/12 (audit M3) : OneDrive en panne ou absent : les chiffres montrés sont ceux de départ, l'écran le dit
+  const alerteOneDrive = (x) => (x && (x.incomplet || x.horsLigne) ? '<div class="bloc"><p class="erreur">OneDrive ne répond pas : tes corrections des chiffres communs n’ont pas pu être lues, les chiffres ci-dessous sont ceux de départ. Réessaie dans une minute.</p></div>' : '')
+    + (x && x.ignorees && x.ignorees.length ? `<div class="bloc"><p class="erreur">Correction ignorée (montant illisible ou ambigu) : ${x.ignorees.map((i) => `${esc(i.chemin)} = « ${esc(i.valeur)} »`).join(' ; ')}. Corrige-la dans « Chiffres communs ».</p></div>` : '');
 
   async function api(url) {
     const r = await fetch(url, { credentials: 'same-origin' });
@@ -45,7 +61,10 @@
   }
 
   // 26/11 (Franck) : mêmes onglets, même ordre dans les 4 outils : Ce qui manque, année en cours, année clôturée, …, Collecte
-  const ONGLETS = [['manque', 'Ce qui manque'], ['2026', '2026 en cours'], ['2025', '2025 clôturé'], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs'], ['collecte', 'Collecte']];
+  // 04/12 (audit M10) : noms des onglets d'année tirés des données (en janvier suivant : « AAAA à clôturer », pas « en cours »)
+  const ONGLETS = () => [['manque', 'Ce qui manque'], ['encours', `${anE()} ${new Date().getFullYear() > anE() ? 'à clôturer' : 'en cours'}`], ['cloture', `${anC()} clôturé`], ['courant', 'Au fil de l’eau'], ['commun', 'Chiffres communs'], ['collecte', 'Collecte']];
+  // anciens liens « ?o=2026 » / « ?o=2025 » : rattachés à l'onglet de la bonne année une fois les chiffres lus
+  const ongletAnnee = () => { if (/^\d{4}$/.test(onglet) && d && !d.erreur) onglet = Number(onglet) >= anE() ? 'encours' : 'cloture'; };
   // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
   let commun = null;
   async function chargerCommun() {
@@ -74,13 +93,22 @@
   }
   function entete() {
     return `<header class="entete"><h1>Mes comptes perso</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
-      <nav class="onglets">${ONGLETS.map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
+      <nav class="onglets">${ONGLETS().map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
   }
   function brancher() {
     app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/perso?o=' + onglet); if ((onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') && !manque) chargerManque(); if (onglet === 'commun' && !commun) chargerCommun(); rendu(); }; });
     app.querySelectorAll('[data-ch]').forEach((i) => { i.onkeydown = (ev) => { if (ev.key === 'Enter') i.blur(); }; i.onchange = () => corriger(i); });
     const f = document.getElementById('f-gerant');
-    if (f) f.onsubmit = async (ev) => { ev.preventDefault(); gerant = Number(f.querySelector('input').value.replace(/\s/g, '')) || 0; estimation = await api('/api/perso?gerant=' + gerant); rendu(); };
+    // 04/12 (audit M4/M5) : le montant saisi = revenu de gérant AVANT plan retraite, même sens que le premier affichage ;
+    // « 35 000,50 » est accepté, un montant illisible est signalé (plus de calcul avec 0 € en silence)
+    if (f) f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const brut = f.querySelector('input').value, n = lireMontant(brut);
+      if (n === null) { erreurGerant = `Montant illisible « ${brut} » : écris par exemple 35000 ou 35 000,50.`; rendu(); return; }
+      erreurGerant = ''; gerant = n;
+      try { estimation = await api('/api/perso?gerant=' + encodeURIComponent(String(n))); } catch (e) { if (e.message === 'connexion') return; erreurGerant = window.QG_lisible(e.message); }
+      rendu();
+    };
   }
 
   function vue2025() {
@@ -88,38 +116,44 @@
     // 04/12 : un point réglé (« regle » dans config/perso.json) n'est plus compté dans « À faire »
     const points = a.points.filter((p) => !p.regle).map((p) => `<div class="point"><b>${esc(p.titre)}</b>${p.gain ? ` — <b>${eur(p.gain)}</b> à récupérer${p.id === 'per' ? ' (estimation)' : ''}` : ''}<br>
       <span class="sous">${esc(p.detail)}</span><br><span>➜ ${esc(p.action)}</span></div>`).join('');
-    return `<div class="resume">
-      <div class="tuile" style="--c:var(--venir)"><div class="nb">${eur(a.avis.impot)}</div><div class="nom">Impôt 2025 payé</div></div>
+    return `${alerteOneDrive(d)}<div class="resume">
+      <div class="tuile" style="--c:var(--venir)"><div class="nb">${eur(a.avis.impot)}</div><div class="nom">Impôt ${anC()} payé</div></div>
       <div class="tuile" style="--c:var(--ok)"><div class="nb">${eur(a.avis.rembourse)}</div><div class="nom">Remboursé le ${dateFr(a.avis.rembourseLe)}</div></div>
       <div class="tuile" style="--c:var(--manque)"><div class="nb">${eur(a.avecPinel.utilisee)}</div><div class="nom">En trop (Pinel oublié)</div></div>
       <div class="tuile" style="--c:var(--verif)"><div class="nb">${a.avis.tmi} %</div><div class="nom">Taux de ta dernière tranche</div></div></div>
       <section class="bloc"><h2>À faire (${a.points.filter((p) => !p.regle).length})</h2>${points}${a.points.filter((p) => p.regle).map((p) => `<p class="sous">✓ ${esc(p.titre)} : ${esc(p.action)}</p>`).join('')}</section>
-      <section class="bloc"><h2>Le calcul de ton impôt 2025</h2><table class="calcul"><tbody>
+      <section class="bloc"><h2>Le calcul de ton impôt ${anC()}</h2><table class="calcul"><tbody>
       ${a.revenus.map((r) => `<tr><td>${esc(r.libelle)}</td><td>${eur(r.montant)}</td></tr>`).join('')}
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration 2025 (OneDrive, 31 - Impôts).</p></section>`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>`;
   }
 
   function vue2026() {
     const a = d.a2026, e = estimation || a.sansSalaire;
-    return `<section class="bloc"><h2>Ton impôt 2026 (estimation)</h2>
-      <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)} (déduits). Barème ${d.bareme} en attendant celui de 2026.</p>
-      <form id="f-gerant" class="champ"><label>Revenu de gérant 2026 (après cotisations) <input inputmode="numeric" value="${e.revenuGerant}"></label><button class="btn">Calculer</button></form>
+    const anS = anE() + 1; // la déclaration des revenus de l'année estimée se fait au printemps suivant
+    // 04/12 (audit M4) : le champ = revenu de gérant AVANT plan retraite ; premier affichage et « Calculer » donnent le même résultat
+    return `${alerteOneDrive(estimation || d)}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
+      <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
+      <form id="f-gerant" class="champ"><label>Revenu de gérant ${anE()} (après cotisations, avant plan retraite) <input inputmode="decimal" value="${String(e.revenuGerant).replace('.', ',')}"></label><button class="btn">Calculer</button></form>
+      ${erreurGerant ? `<p class="erreur">${esc(erreurGerant)}</p>` : ''}
       <table class="calcul"><tbody>
       <tr><td>Revenu imposable</td><td>${eur(e.revenuImposable)}</td></tr>
       <tr><td>Impôt avant Pinel</td><td>${eur(e.net)}</td></tr>
       <tr><td>Réduction Pinel utilisée</td><td>${eur(e.pinelUtilise)}</td></tr>
       <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
-      <tr><td>Impôt sur le revenu</td><td>${eur(e.impotFinal)}</td></tr>
-      <tr><td>Prélèvements sociaux sur les revenus fonciers</td><td>${eur(e.prelevementsSociaux)}</td></tr>
-      <tr class="tot"><td>Total à payer</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
-      <p class="phrase">Sans salaire de FCI (environ 1 500 € de revenu de gérant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
+      <tr><td>Impôt sur le revenu${e.nonRecouvre ? ` (${eur(e.impotCalcule)} calculés, sous le seuil de recouvrement : pas réclamé)` : ''}</td><td>${eur(e.impotFinal)}</td></tr>
+      ${e.revenusCapitaux ? `<tr><td>Impôt sur les revenus financiers (PFU)</td><td>${eur(e.impotCapitaux)}</td></tr>` : ''}
+      <tr><td>Prélèvements sociaux${e.revenusCapitaux ? ' (revenus fonciers et financiers)' : ' sur les revenus fonciers'}</td><td>${eur(e.prelevementsSociaux)}</td></tr>
+      <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
+      <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>
+      ${(a.aCompleter || []).map((t) => `<p class="erreur">⚠ ${esc(t)}</p>`).join('')}
+      <p class="phrase">Sans salaire de FCI (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
-      <section class="bloc"><h2>Pour la déclaration de mai 2027</h2><ul class="points">
+      <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? 'compte à l’étranger à déclarer (1 500 € d’amende sinon)' : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (4 340 €) à reporter.</li></ul></section>`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>`;
   }
 
   function vueManque() {
@@ -133,12 +167,16 @@
     return `${window.LMNPJeu && window.LMNPJeu.alerte ? '<p>' + window.LMNPJeu.alerte(manque) + '</p>' : ''}<p><button class="btn" id="jeu-go">🎯 On en est où ?</button></p><section class="bloc"><h2>Documents manquants ${AN}</h2><p class="sous">Comparés à ton OneDrive (31 - Impôts).</p>${lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Rien ne manque pour l’instant.</p>'}</section>`;
   }
 
-  // Étape 3 (20/11) : les papiers de la déclaration de mai 2027, reçus ou attendus, et l'impôt 2026 estimé
+  // Étape 3 (20/11) : les papiers de la déclaration du printemps suivant, reçus ou attendus, et l'impôt de l'année estimé
+  const RELANCE_FIDELIANCE = '2026-12-08'; // mention ponctuelle : n'est plus affichée après cette date
   const ICONE = { ok: '✅', a_venir: '⏳', manque: '⚠', a_verifier: '🔎', introuvable: '✖' };
   function vueCourant() {
     const e = d.a2026.sansSalaire;
-    const tete = `<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus 2026 », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
-      <p class="phrase">Impôt 2026 estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}). Ne pas te rémunérer en 2026 : à faire confirmer par Fideliance (relance du 08/12/2026).</p></section>`;
+    // 04/12 (audit M10) : la mention datée de la relance disparaît après sa date ; la phrase entière, après l'année estimée
+    const relance = new Date() <= new Date(RELANCE_FIDELIANCE + 'T23:59:59') ? ` (relance du ${dateFr(RELANCE_FIDELIANCE)})` : '';
+    const conseil = new Date().getFullYear() <= anE() ? ` Ne pas te rémunérer en ${anE()} : à faire confirmer par Fideliance${relance}.` : '';
+    const tete = `${alerteOneDrive(d)}<section class="bloc"><h2>Au fil de l’eau</h2><p class="sous">Chaque papier fiscal qui arrive par mail (relevé fiscal des banques, attestation PER, intérêts d’emprunt, reçu de don) est rangé tout seul dans « 31 - Impôts/Revenus ${anE()} », avec un nom clair. Les autres sont à télécharger : la liste dit où.</p>
+      <p class="phrase">Impôt ${anE()} estimé sans salaire de FCI : <b>${eur(e.impotFinal)}</b> (Pinel perdu : ${eur(e.pinelPerdu)}).${conseil}</p></section>`;
     if (!manque) return tete + '<p class="charge">Lecture de OneDrive…</p>';
     if (manque.erreur) return tete + `<div class="bloc"><p class="erreur">${esc(manque.erreur)}</p></div>`;
     const lignes = [];
@@ -146,7 +184,7 @@
       const c = doc.cases[0] || { etat: 'a_venir' };
       lignes.push(`<li><span class="bien">${ICONE[c.etat] || ''}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(c.etat === 'ok' ? 'reçu' : doc.ou)}</span></span><span class="quand">${c.etat === 'ok' ? '' : c.limite ? 'avant le ' + esc(dateFr(c.limite)) : ''}</span></li>`);
     }
-    return tete + `<section class="bloc"><h2>Papiers pour la déclaration de mai 2027</h2><ul class="afaire">${lignes.join('')}</ul></section>`;
+    return tete + `<section class="bloc"><h2>Papiers pour la déclaration de mai ${anE() + 1}</h2><ul class="afaire">${lignes.join('')}</ul></section>`;
   }
 
 
@@ -167,8 +205,10 @@
   const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
     let corps = '';
-    if (onglet === '2025') corps = chiffres(vue2025);
-    else if (onglet === '2026') corps = chiffres(vue2026);
+    ongletAnnee();
+    if (onglet === 'cloture') corps = chiffres(vue2025);
+    else if (onglet === 'encours') corps = chiffres(vue2026);
+    else if (/^\d{4}$/.test(onglet)) corps = chiffres(() => ''); // ancien lien : en attente des chiffres pour choisir l'année
     else if (onglet === 'manque') corps = vueManque();
     else if (onglet === 'collecte') corps = window.OuTrouver.html(manque, 'de tes impôts perso');
     else if (onglet === 'commun') corps = vueCommun();

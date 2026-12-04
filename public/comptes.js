@@ -95,24 +95,28 @@
   // 26/11 (Franck) : les mêmes lignes, dans le même ordre, sur chaque carte, pour comparer d'un coup d'œil :
   //   grand chiffre = Résultat de l'année ; puis Revenus de l'année, Impôt de l'année, Résultat de l'année d'avant.
   //   Résultat : bénéfice ou perte (LMNP : recettes − charges, avant amortissements ; perso : revenu imposable − impôts).
-  const memes = (resultat, libResultat, revenus, impot, avant, plus) => ({
-    nb: eur(resultat), lib: `résultat ${AN} ${libResultat}`,
-    lignes: [[`Revenus ${AN}`, eur(revenus)], [`Impôt ${AN}`, impot], [`Résultat ${AN - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
+  // 04/12 (audit M10) : l'année des libellés est celle des CHIFFRES montrés (d.annee pour perso, FCI, Chelsy : estimation 2026
+  // même en janvier 2027), plus l'année du calendrier. OneDrive en panne : la carte le dit (chiffres de départ).
+  const memes = (an, resultat, libResultat, revenus, impot, avant, plus) => ({
+    nb: eur(resultat), lib: `résultat ${an} ${libResultat}`,
+    lignes: [[`Revenus ${an}`, eur(revenus)], [`Impôt ${an}`, impot], [`Résultat ${an - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
   });
+  const horsLigne = (d) => (d.incomplet || d.horsLigne ? [['⚠ OneDrive indisponible', 'chiffres de départ']] : []);
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
       const s = d.a2026.sansSalaire;
       const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
       const alerte = new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? [['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)]] : [];
-      return memes(s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' (avec prélèvements)',
-        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), alerte);
+      // 04/12 (audit B4) : impôt DÛ pour l'année, pas le solde à payer (le prélèvement à la source n'est pas déduit)
+      return memes(d.annee || AN, s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' dû (avec prélèvements)',
+        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), [...alerte, ...horsLigne(d)]);
     }
-    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat);
+    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.annee || AN, d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat, horsLigne(d));
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
       const e = etat[o.id] || {};
       const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;
       const imposable = (d.fiscal ? d.fiscal.imposable : 0) / 100;
-      return memes(d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
+      return memes(d.an || AN, d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
         imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25);
     }
     return null;
