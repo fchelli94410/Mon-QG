@@ -1,5 +1,101 @@
 {
  "version": 1,
+ "annee2021": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2022 - Avis impot 2022 sur revenus 2021.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Salaires",
+    "montant": 4420
+   },
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 72500
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -7692
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -4169
+   },
+   {
+    "libelle": "CSG déductible",
+    "montant": -53
+   }
+  ],
+  "revenuImposable": 65006,
+  "avis": {
+   "impot": 5195,
+   "retenueSource": 902,
+   "acomptes": 13320,
+   "avance": 2376,
+   "rembourse": 8361,
+   "rembourseLe": "2022-08-02",
+   "rfr": 65568,
+   "tmi": 30
+  }
+ },
+ "annee2022": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2023 - Avis impot 2023 sur revenus 2022.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 43256
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4326
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -1764
+   }
+  ],
+  "revenuImposable": 37166,
+  "avis": {
+   "impot": 404,
+   "acomptes": 14804,
+   "avance": 4980,
+   "rembourse": 9508,
+   "rembourseLe": "2023-09-29",
+   "rfr": 37202,
+   "tmi": 30
+  }
+ },
+ "annee2023": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2024 - Avis impot 2024 sur revenus 2023.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 48021
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4802
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -1151
+   }
+  ],
+  "revenuImposable": 42068,
+  "avis": {
+   "impot": 1566,
+   "acomptes": 10629,
+   "avance": 2604,
+   "rembourse": 6459,
+   "rembourseLe": "2024-07-31",
+   "rfr": 42258,
+   "tmi": 30
+  }
+ },
  "annee2024": {
   "sources": [
    "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2025 - Avis impot 2025 sur revenus 2024.pdf"

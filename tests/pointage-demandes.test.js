@@ -73,3 +73,23 @@ test('lecture d’un avis d’impôt : consigne de noter les chiffres ; une fact
   assert.equal(avecConsigneChiffres({ type: 'Facture EDF' }).consigne_chiffres, undefined);
   assert.equal(avecConsigneChiffres({ erreur: 'x avis d’impôt' }).consigne_chiffres, undefined);
 });
+
+import { impotsNonLus } from '../api/_gestion.js';
+test('avis d’impôt rangé mais jamais lu : signalé « à lire » ; lu, d’un locataire ou hors « 31 - Impôts » : rien', () => {
+  const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
+  const l = impotsNonLus([
+    { nom: '2025 - Avis impot 2025 sur revenus 2024.pdf', dossier: D },
+    { nom: '2025 - Avis impot 2025 sur revenus 2024.pdf', dossier: D },
+    { nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D },
+    { nom: 'Avis d’impôt 2025 sur revenus 2024 (locataire).pdf', dossier: D },
+    { nom: '2024 - Avis d’impôt - Arles.pdf', dossier: '01 - Immobilier/11.LMNP/115-Arles/4 - Impôts' },
+    { nom: '2025-06-04 - Declaration revenus 2020.pdf', dossier: D }
+  ], { annee2025: { revenus: [{ libelle: 'x', montant: 1 }] } });
+  assert.deepEqual(l.map((f) => f.an), [2024, 2020]);
+});
+
+test('les avis déjà rangés (2021 à 2025) ont tous leurs chiffres dans perso.json', () => {
+  const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
+  const l = impotsNonLus([2021, 2022, 2023, 2024, 2025].map((a) => ({ nom: `${a + 1} - Avis impot ${a + 1} sur revenus ${a}.pdf`, dossier: D })));
+  assert.deepEqual(l, []);
+});

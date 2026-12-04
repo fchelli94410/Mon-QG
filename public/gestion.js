@@ -98,6 +98,7 @@
         ${statutDemande(manque)}</span>
         <span class="quand">${esc(manque.map((c) => c.libelle).join(', '))}</span></li>`);
     }
+    for (const f of d.impotsNonLus || []) lignes.push(`<li><span class="bien">À lire</span><span>${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a>` : esc(f.nom)}<br><span class="ou">Rangé mais chiffres jamais notés : demande à Claude de le lire</span></span><span class="quand">revenus ${esc(String(f.an))}</span></li>`);
     for (const a of d.attendus || []) lignes.push(`<li><span class="bien">Mon QG</span><span>${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">${esc(a.titre)}</a>` : esc(a.titre)}<br><span class="ou">${esc(a.source)}</span></span><span class="quand">${a.date ? esc(a.date.split('-').reverse().slice(0, 2).join('/')) : 'attendu'}</span></li>`);
     return lignes.length ? `<ul class="afaire">${lignes.join('')}</ul>` : '<p class="vide">Tout est là. Rien à récupérer pour le moment.</p>';
   }

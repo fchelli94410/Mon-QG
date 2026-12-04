@@ -103,6 +103,23 @@ export function noterChiffreDans(notes, { an, cle, libelle, montant, source }, d
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
+// 04/12 (avance de janvier 2025 loupée : l'avis 2025 était rangé depuis octobre, jamais lu) : tout avis d'impôt ou toute
+// déclaration de revenus rangé dans « 31 - Impôts » dont l'année n'a aucun chiffre connu devient « à lire par Claude »,
+// au lieu d'un oubli silencieux.
+const DOC_IMPOT = /avis.{0,4}imp[ôo]t|avis de situation d[ée]clarative|d[ée]claration (de |des )?revenus/i;
+export function impotsNonLus(fichiers, perso = PERSO) {
+  const vus = new Set();
+  return (fichiers || []).filter((f) => {
+    if (!f || !/31 - Imp[ôo]ts/i.test(String(f.dossier || '')) || !DOC_IMPOT.test(String(f.nom || '')) || /locataire|copie|doublon/i.test(`${f.nom} ${f.dossier}`)) return false;
+    const m = /revenus\D{0,12}(20\d\d)/i.exec(f.nom);
+    if (!m) return false;
+    const a = (perso || {})[`annee${m[1]}`];
+    const connu = a && ((Array.isArray(a.revenus) && a.revenus.length) || a.avis || (Array.isArray(a.notes) && a.notes.length));
+    if (connu || vus.has(f.nom)) return false;
+    vus.add(f.nom);
+    return true;
+  }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number((/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]) }));
+}
 // Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
 export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le .{5,80} a [ée]crit)/)[0];
 export function demandeDe(doc, c, envois, entite) {
@@ -221,6 +238,10 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const envois = await import('./_souvenirs.js').then((m) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=800`)).then((r) => r || []).catch((e) => { envoisErreur = e.message; return []; });
   const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch(() => ({}));
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, avecNotes(PERSO, notes)), verifDemandes: { mails: envois.length, erreur: envoisErreur }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
+  if (soc.id === 'perso') {
+    const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch(() => []);
+    data.impotsNonLus = impotsNonLus([...partout, ...anciens], avecNotes(PERSO, notes));
+  }
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
   data.autocontrole = autocontroleGestion(data);
   caches.set(cle, { t: Date.now(), data });
