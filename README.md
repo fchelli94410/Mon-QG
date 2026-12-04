@@ -5,6 +5,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 **Pour reprendre le projet, lire dans cet ordre :**
 1. `docs/CARTOGRAPHIE.md` : la carte complète (architecture, écrans, modules, robots, outils Claude, variables, tests, risques connus, conventions).
    `docs/INDEX-FICHIERS.md` : à quoi sert chaque fichier non cité dans la carte (la carte + l'index couvrent tous les fichiers ; un test le vérifie).
+   `docs/MATRICE-EXIGENCES.md` : les exigences de l'outil pour les 4 déclarations, leur état et leurs tests (un test vérifie que chaque test cité existe).
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.
 3. `docs/CAHIER-DES-CHARGES.md` : les exigences numérotées de la refonte (en cas de différence, `REGLES.md` gagne). Dernier audit : `docs/AUDIT-2026-12-03.md`.
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
