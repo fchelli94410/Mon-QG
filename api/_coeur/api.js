@@ -90,6 +90,7 @@ async function donnees(c) {
 const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
 // 04/12 (règle E) : chaque question dit qui a écrit, l'objet du mail, la date et l'heure, et ce que « Oui » et « Non » déclenchent.
+/** @returns {any} */
 export function presenter(q, d = {}) {
   const p = presenterBase(q, d);
   if (p.inutile) return p;
@@ -101,9 +102,21 @@ export function presenter(q, d = {}) {
   const e = effets(q);
   const on = ouiNon(q);
   // Oui / Non seulement (04/12) : la question fermée remplace l'ancienne phrase à plusieurs boutons
-  return { ...p, sous: (on && on.question) || p.sous, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le),
-    oui: (on && on.oui) || e.oui, non: (on && on.non) || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
+  const r = { ...p, sous: (on && on.question) || p.sous, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le),
+    oui: (on && on.oui) || p.oui || e.oui, non: (on && on.non) || p.non || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
+  // 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
+  if (!questionClaire(r)) return { titre: '', sous: '', inutile: true, pas_claire: true };
+  return r;
 }
+// Mots de la machine que Franck ne doit jamais lire dans une question (ni dans ce que Oui / Non déclenchent).
+const JARGON = /\b(attentes?|clos(e|es)?|cl[ôo]tur\w*|guichet|fusionn\w*|rattach\w*|coach|relances? (fermée|ouverte)s?|question close|id|null|undefined)\b|\(Oui ?=|\(Non ?=/i;
+export function questionClaire(r) {
+  const s = String(r.sous || '').trim();
+  if (!s) return !!String(r.titre || '').trim() && !JARGON.test(String(r.titre || '')); // question en une ligne : le titre doit être clair
+  if (s.length > 200) return false;
+  return ![s, r.oui, r.non].some((x) => JARGON.test(String(x || '')));
+}
+/** @returns {any} */
 function presenterBase(q, { taches = [], relances = [] } = {}) {
   const a = q.action || {};
   const parId = (liste, id) => liste.find((x) => x.id === id);
@@ -125,12 +138,12 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
   }
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
-    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que ta tâche « ${court(autre.titre, 40)} » ? (Oui = rien de nouveau ; Non = je l’ajoute)` : 'Déjà dans ta liste ? (Non = je l’ajoute)' };
+    return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Tu as déjà la tâche « ${court(autre.titre, 50)} ». C’est la même chose ?` : 'Tu as déjà cette tâche dans ta liste ?', oui: 'je n’ajoute rien', non: 'j’ajoute une nouvelle tâche' };
   }
   if (a.type === 'meme_relance') {
     const autre = parId(relances, a.existant);
     const qui = nom(a.donnees && a.donnees.contact);
-    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Même attente que « ${court(autre.objet, 40)} » ? (Oui = rien de nouveau ; Non = je la suis à part)` : 'Déjà suivie ? (Non = je la suis)' };
+    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur « ${court(autre.objet, 50)} ». C’est la même chose ?` : `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur ce sujet ?`, oui: 'je n’ajoute rien', non: 'je surveille aussi cette nouvelle réponse' };
   }
   if (a.type === 'fermer_relance') {
     // 03/12 (Franck) : on montre qui a écrit, l'objet, la date et l'attente concernée ; attente déjà close = question inutile
@@ -140,7 +153,9 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
     const qui = nom(m ? m[1] : '') || 'Un contact';
     const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';
-    return { titre: court(`Mail de ${qui}${objet}${le}`, 80), sous: `Ce mail répond-il à ton attente « ${court(r.objet, 50)} » ? (Oui = attente close)` };
+    // 04/12 (Franck) : une question qu'un enfant de 10 ans comprend : qui, quand, et ce que Franck attendait, en mots simples
+    return { titre: court(`Mail de ${qui}${objet}${le}`, 80), sous: `${qui} t’a écrit${le ? ' le ' + le.replace(/[() ]/g, '') : ''}. A-t-il fait ce que tu attendais : « ${court(r.objet, 70)} » ?`,
+      oui: 'c’est fait, je ne surveille plus ce sujet', non: 'je continue de surveiller sa réponse' };
   }
   if (q.contexte && q.contexte.titre) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' };
   return { titre: court(q.texte, 90), sous: '' };

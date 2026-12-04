@@ -151,23 +151,23 @@ const PERIODIQUES = new Set(['decider_relance', 'un_jour', 'etape_dossier', 'cre
 
 // Ce que déclenchent « Oui » et « Non » (E), en une phrase simple, par sorte de question.
 export const EFFETS = {
-  meme_tache: ['rien de nouveau : ta tâche déjà notée suffit', 'je l’ajoute comme nouvelle tâche'],
-  meme_relance: ['rien de nouveau : l’attente déjà suivie continue', 'je suis cette attente à part'],
-  reunir_taches: ['les deux tâches deviennent une seule', 'elles restent séparées'],
-  reunir_relances: ['les deux attentes deviennent une seule', 'elles restent séparées'],
-  fermer_relance: ['l’attente est close : la réponse est arrivée', 'j’attends encore'],
-  creer_relance: ['je suis l’attente et te rappelle de relancer', 'rien n’est suivi'],
-  creer_rdv: ['le rendez-vous est mis dans ton agenda Outlook', 'rien n’est ajouté à l’agenda'],
-  envoi_regle_tache: ['la tâche est cochée', 'la tâche reste à faire'],
-  coach_dossier: ['l’étape est notée « RÉGLÉ » sur la fiche du sujet', 'je note « pas encore » sur la fiche'],
-  coach_lien: ['le mail est rangé dans ce sujet', 'il n’y est pas rangé'],
-  coach_claude: ['c’est noté au journal et Claude s’en occupe', 'c’est noté au journal, rien de plus'],
-  regle_expediteur: ['ses mails seront rangés seuls', 'ils resteront dans ta boîte'],
-  objectif_projet: ['cet objectif de fin est gardé', 'tu l’écriras toi-même'],
-  rdv_ajoute: ['il reste dans l’agenda', 'il est retiré de l’agenda'],
-  creneau_deplace: ['il reste à sa nouvelle place', 'il revient à sa place d’avant'],
-  conflit_agenda: ['vu : tu déplaces toi-même l’un des deux', ''],
-  rattacher: ['la tâche est rangée dans ce dossier', 'elle reste sans dossier']
+  meme_tache: ['je n’ajoute rien', 'j’ajoute une nouvelle tâche'],
+  meme_relance: ['je n’ajoute rien', 'je surveille aussi cette nouvelle réponse'],
+  reunir_taches: ['je garde une seule tâche', 'je garde les deux tâches'],
+  reunir_relances: ['je garde un seul suivi', 'je garde les deux suivis'],
+  fermer_relance: ['c’est fait, je ne surveille plus ce sujet', 'je continue de surveiller sa réponse'],
+  creer_relance: ['je te rappellerai de relancer s’il ne répond pas', 'je ne surveille rien'],
+  creer_rdv: ['je mets le rendez-vous dans ton agenda', 'je ne mets rien dans l’agenda'],
+  envoi_regle_tache: ['je coche la tâche', 'la tâche reste à faire'],
+  coach_dossier: ['je note que c’est fait', 'je note que ce n’est pas encore fait'],
+  coach_lien: ['je range le mail dans ce sujet', 'je ne le range pas'],
+  coach_claude: ['Claude s’en occupe', 'je note, sans rien faire de plus'],
+  regle_expediteur: ['ses prochains mails seront rangés tout seuls', 'ils resteront dans ta boîte'],
+  objectif_projet: ['je garde ce but', 'tu l’écriras toi-même'],
+  rdv_ajoute: ['il reste dans l’agenda', 'je l’enlève de l’agenda'],
+  creneau_deplace: ['il reste à la nouvelle heure', 'il revient à l’heure d’avant'],
+  conflit_agenda: ['tu déplaces toi-même l’un des deux', 'rien ne bouge'],
+  rattacher: ['je la range dans ce dossier', 'elle reste sans dossier']
 };
 // Oui / Non seulement (Franck, 04/12) : chaque question à plusieurs boutons devient une question fermée, claire,
 // dont Oui et Non mènent à l'un des choix d'origine (le plus prudent pour Non : rien n'est jeté ni supprimé).
@@ -187,10 +187,10 @@ export function ouiNon(q) {
     case 'creneau_deplace':
       return { question: `« ${titre} » : ${sous || 'déplacé'}. Je le laisse à sa nouvelle place ?`, vrai: { Oui: 'OK', Non: 'Annuler' }, oui: 'il reste à sa nouvelle place', non: 'il revient à sa place d’avant' };
     case 'conflit_agenda':
-      return { question: `« ${titre} » : ${sous || 'deux rendez-vous en même temps'}. Tu déplaces toi-même l’un des deux ?`, vrai: { Oui: 'Vu', Non: 'Vu' }, oui: 'noté, rien n’est bougé', non: 'noté, rien n’est bougé' };
+      return { question: `« ${titre} » : ${sous || 'deux rendez-vous en même temps'}. Tu as vu ?`, vrai: { Oui: 'Vu', Non: 'Vu' }, oui: 'je ne bouge rien, tu t’en occupes', non: 'je ne bouge rien' };
     case 'decider_relance':
-      return { question: `${a.qui || 'Ton contact'} n’a pas répondu à « ${court(a.objet, 50)} » malgré plusieurs relances. Je te remets la relance à faire aujourd’hui ?`,
-        vrai: { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' }, oui: 'la relance revient aujourd’hui dans tes choses à faire', non: 'j’attends encore 2 semaines' };
+      return { question: `${a.qui || 'Ton contact'} n’a pas répondu à « ${court(a.objet, 50)} » malgré plusieurs relances. Tu veux le relancer aujourd’hui ?`,
+        vrai: { Oui: 'Relancer encore', Non: 'Attendre 2 semaines' }, oui: 'je te mets « relancer » dans ta liste du jour', non: 'j’attends encore 2 semaines' };
     case 'un_jour':
       return { question: `« ${titre} » attend dans « Un jour » depuis plus de 30 jours. Je la remets dans une semaine ?`,
         vrai: { Oui: 'Dans une semaine', Non: 'Garder' }, oui: 'elle revient dans 7 jours', non: 'elle reste dans « Un jour »' };
@@ -217,8 +217,8 @@ export function effets(q) {
   const ctx = q.contexte || {};
   const choix = q.choix || ['Oui', 'Non'];
   const e = EFFETS[(q.action || {}).type] || [];
-  const oui = ctx.oui || e[0] || 'c’est noté et la question est close';
-  const non = ctx.non || e[1] || 'c’est noté et la question est close';
+  const oui = ctx.oui || e[0] || 'c’est noté';
+  const non = ctx.non || e[1] || 'c’est noté';
   return { oui, non, premier: choix[0], second: choix[1] || null };
 }
 
