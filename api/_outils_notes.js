@@ -109,15 +109,15 @@ export const OUTILS = [
   {
     name: 'mail_traite',
     title: 'Mail traité',
-    description: "Mail réglé (Franck a répondu, décidé, ou dit que c'est réglé / qu'on n'en parle plus) : le fait sortir de l'accueil Mon QG TOUT DE SUITE. Met le drapeau « terminé » sur le mail dans Outlook (c'est ce qui définit « traité » ; lu ou non lu ne compte pas ; rien n'est supprimé) et passe la ligne « À valider » du Journal à « Traité ». Donne des mots de l'expéditeur et du sujet (ou l'id) ; sans rien, renvoie la liste. Si plusieurs mails correspondent, demande lequel.",
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’expéditeur ou du sujet.' } } },
+    description: "Mail réglé (Franck a répondu, décidé, ou dit que c'est réglé / qu'on n'en parle plus) : le fait sortir de l'accueil Mon QG TOUT DE SUITE. Met le drapeau « terminé » sur le mail dans Outlook (c'est ce qui définit « traité » ; lu ou non lu ne compte pas ; rien n'est supprimé) et passe la ligne « À valider » du Journal à « Traité ». Donne des mots de l'expéditeur et de l'objet (ou l'id) ; sans rien, renvoie la liste. Si plusieurs mails correspondent, demande lequel.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’expéditeur ou de l’objet.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) { return marquerTraite(a.id || a.recherche || ''); }
   },
   {
     name: 'brouillon_mail',
     title: 'Brouillon de mail',
-    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou du sujet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet, texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
+    description: "Range un mail en BROUILLON dans l'Outlook de Franck, toujours en Century Gothic 12. Jamais envoyé : c'est Franck qui envoie. À utiliser à la place du connecteur Microsoft 365 (qui ne garde pas la police). Réponse à un mail reçu : donne recherche (mots de l'expéditeur ou de l'objet) ou repondreA (id du mail) + texte. Nouveau mail : a (adresse), sujet (objet du mail), texte. Si plusieurs mails correspondent, renvoie la liste : demande alors lequel. copie : adresses en copie (séparées par des virgules). Pour des pièces jointes : ensuite joindre_fichier avec le brouillonId renvoyé.",
     inputSchema: { type: 'object', properties: { mail: MAIL_PARAM, texte: { type: 'string', description: 'Corps du mail, en texte simple (retours à la ligne gardés).' }, recherche: { type: 'string', description: 'Mots pour retrouver le mail auquel on répond.' }, repondreA: { type: 'string' }, a: { type: 'string' }, sujet: { type: 'string' }, copie: { type: 'string', description: 'Adresses en copie, séparées par des virgules.' }, tache: { type: 'string', description: "id de la tâche que ce mail règle (carte ouverte depuis Mon QG, ou vue dans ma_journee). Quand Franck enverra ce brouillon, la tâche sera cochée toute seule. Sans id, le lien se fait seul si le brouillon répond au mail de la tâche." } }, required: ['texte'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -182,7 +182,7 @@ export const OUTILS = [
   {
     name: 'ranger_piece_jointe',
     title: 'Ranger une pièce jointe dans OneDrive',
-    description: "Enregistre la ou les pièces jointes d'un mail Outlook dans un dossier OneDrive de Franck, SANS LIMITE DE TAILLE (zip, gros PDF…). À utiliser à la place du connecteur Microsoft 365, limité à 1 Mo. Donne recherche (mots de l'expéditeur ou du sujet) ou mailId, et dossier (chemin OneDrive existant, ex. « 03 - Immobilier/Le Havre »). Sans dossier : renvoie la liste des pièces jointes sans rien ranger. Le dossier doit déjà exister (en cas de doute sur le dossier, demander à Franck). seulement : mots du nom de fichier pour n'en ranger qu'une. nom : TOUJOURS donner un nom clair qui dit ce qu'est le document, en mots de tous les jours (« AAAA-MM-JJ - Quoi - Qui ou Bien », ex. « 2026-11-18 - Grand livre LMNP 2025 - comptable »), jamais le nom abrégé de l'expéditeur (« gd livre ») : c'est ce nom qui permet de le retrouver ensuite ; une pièce jointe par appel quand nom est donné. Rien n'est supprimé ni écrasé (nom déjà pris = renommé).",
+    description: "Enregistre la ou les pièces jointes d'un mail Outlook dans un dossier OneDrive de Franck, SANS LIMITE DE TAILLE (zip, gros PDF…). À utiliser à la place du connecteur Microsoft 365, limité à 1 Mo. Donne recherche (mots de l'expéditeur ou de l'objet) ou mailId, et dossier (chemin OneDrive existant, ex. « 03 - Immobilier/Le Havre »). Sans dossier : renvoie la liste des pièces jointes sans rien ranger. Le dossier doit déjà exister (en cas de doute sur le dossier, demander à Franck). seulement : mots du nom de fichier pour n'en ranger qu'une. nom : TOUJOURS donner un nom clair qui dit ce qu'est le document, en mots de tous les jours (« AAAA-MM-JJ - Quoi - Qui ou Bien », ex. « 2026-11-18 - Grand livre LMNP 2025 - comptable »), jamais le nom abrégé de l'expéditeur (« gd livre ») : c'est ce nom qui permet de le retrouver ensuite ; une pièce jointe par appel quand nom est donné. Rien n'est supprimé ni écrasé (nom déjà pris = renommé).",
     inputSchema: { type: 'object', properties: { recherche: { type: 'string', description: 'Mots pour retrouver le mail.' }, mailId: { type: 'string' }, dossier: { type: 'string', description: 'Chemin du dossier OneDrive, depuis la racine.' }, seulement: { type: 'string', description: 'Mots du nom de la pièce jointe à ranger (facultatif).' }, nom: { type: 'string', description: "Nom clair du fichier rangé : « AAAA-MM-JJ - Quoi - Qui ou Bien » (l'extension d'origine est gardée). Sans nom : la date du mail est mise devant le nom d'origine." } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -239,7 +239,7 @@ export const OUTILS = [
   {
     name: 'point_regle',
     title: 'Noter un point réglé ou assumé par Franck',
-    description: "Dès que Franck dit qu'un point est réglé, tranché ou assumé (ex. « pas de contrat Cleerz, je l'assume, ne me le rappelle plus ») : l'écrit dans le registre des points réglés (OneDrive « Points réglés.json » de l'année). etat_lmnp, l'écran et les questions ne le redemandent plus jamais. mots = 1 à 3 mots exacts du document ou du sujet tel qu'il apparaît (ex. « contrat de gestion cleerz »). Ajout seulement.",
+    description: "Dès que Franck dit qu'un point est réglé, tranché ou assumé (ex. « pas de contrat Cleerz, je l'assume, ne me le rappelle plus ») : l'écrit dans le registre des points réglés (OneDrive « Points réglés.json » de l'année). etat_lmnp, l'écran et les questions ne le redemandent plus jamais. mots = 1 à 3 mots exacts du document ou du point tel qu'il apparaît (ex. « contrat de gestion cleerz »). Ajout seulement.",
     inputSchema: { type: 'object', required: ['sujet', 'mots'], properties: { sujet: { type: 'string' }, mots: { type: 'array', items: { type: 'string' } }, decision: { type: 'string', description: 'Ex. réglé, assumé, sans objet.' }, an: { type: 'number' } } },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
@@ -297,8 +297,8 @@ export const OUTILS = [
   {
     name: 'joindre_fichier',
     title: 'Joindre un fichier OneDrive à un brouillon',
-    description: "Ajoute un ou plusieurs fichiers du OneDrive de Franck en pièce jointe d'un BROUILLON Outlook, sans limite de taille. Jamais d'envoi : c'est Franck qui envoie. Donne brouillonId (renvoyé par brouillon_mail) ou recherche (mots du sujet ou du destinataire du brouillon), et fichiers = chemins OneDrive complets depuis la racine (ex. « 01 - Immobilier/…/fichier.pdf », trouvés avec la recherche OneDrive). Si plusieurs brouillons correspondent, renvoie la liste : demande alors lequel.",
-    inputSchema: { type: 'object', properties: { brouillonId: { type: 'string' }, recherche: { type: 'string', description: 'Mots du sujet ou du destinataire du brouillon.' }, fichiers: { type: 'array', items: { type: 'string' }, description: 'Chemins OneDrive complets des fichiers à joindre.' } }, required: ['fichiers'] },
+    description: "Ajoute un ou plusieurs fichiers du OneDrive de Franck en pièce jointe d'un BROUILLON Outlook, sans limite de taille. Jamais d'envoi : c'est Franck qui envoie. Donne brouillonId (renvoyé par brouillon_mail) ou recherche (mots de l'objet ou du destinataire du brouillon), et fichiers = chemins OneDrive complets depuis la racine (ex. « 01 - Immobilier/…/fichier.pdf », trouvés avec la recherche OneDrive). Si plusieurs brouillons correspondent, renvoie la liste : demande alors lequel.",
+    inputSchema: { type: 'object', properties: { brouillonId: { type: 'string' }, recherche: { type: 'string', description: 'Mots de l’objet ou du destinataire du brouillon.' }, fichiers: { type: 'array', items: { type: 'string' }, description: 'Chemins OneDrive complets des fichiers à joindre.' } }, required: ['fichiers'] },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
@@ -323,7 +323,7 @@ export const OUTILS = [
   {
     name: 'memoire',
     title: 'Mémoire totale (tout retrouver en 1 s)',
-    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des sujets (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + sujet). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
+    description: "Cherche en une seconde dans la mémoire de Mon QG : mails reçus et envoyés, fiches des dossiers (même closes), tâches, journal, relances, fichiers OneDrive et discussions passées avec Claude. Plusieurs mots = mieux (nom + dossier). Sans question : les plus récents de la période (ex. sources = discussion, depuis = date du jour). Pour lire un élément en entier : rappelle avec son id. Lecture seule.",
     inputSchema: { type: 'object', properties: {
       question: { type: 'string', description: "Mots à chercher (ex. « facture Saur Arles », « Sylvain Orange résiliation », « trajet Bercy »). Vide = les plus récents d'abord (avec sources / depuis)." },
       sources: { type: 'array', items: { type: 'string', enum: ['mail_recu', 'mail_envoye', 'mail_pub', 'fiche', 'tache', 'journal', 'relance', 'document', 'discussion'] }, description: 'Facultatif : limiter à certaines sources (par défaut tout sauf les pubs).' },

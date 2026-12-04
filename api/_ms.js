@@ -285,7 +285,7 @@ export async function getInboxMails(accessToken, { top = 10, nonLus = false, rec
   const fmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (d.value || []).map((m) => ({
     de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || 'Inconnu',
-    sujet: m.subject || '(sans sujet)',
+    sujet: m.subject || '(sans objet)',
     recu: m.receivedDateTime ? fmt.format(new Date(m.receivedDateTime)) : '',
     lu: !!m.isRead,
     piece_jointe: !!m.hasAttachments,
@@ -332,7 +332,7 @@ export async function searchMails(accessToken, { recherche = '', du = '', au = '
       de: nomAdr(m.from),
       a: (m.toRecipients || []).map(nomAdr).join(', '),
       copie: (m.ccRecipients || []).map(nomAdr).join(', '),
-      sujet: m.subject || '(sans sujet)',
+      sujet: m.subject || '(sans objet)',
       piece_jointe: !!m.hasAttachments,
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 250)
     }));

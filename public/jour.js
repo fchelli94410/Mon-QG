@@ -351,7 +351,7 @@ function actionsDe(li) {
       return;
     }
     if (a === 'note') {
-      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es : noté sur la fiche du sujet, que Claude lit. Ne ferme pas la tâche.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
+      feuille(`<p class="ft">${esc(titre)}</p><p class="exemple">Où tu en es : noté sur la fiche du dossier, que Claude lit. Ne ferme pas la tâche.</p><form id="fn">${champDicte('texte', 'Ex. : injoignable, rappeler la semaine prochaine')}<button class="valider">Noter</button></form>`);
       brancherDicte('texte');
       $('#fn').onsubmit = async (ev) => { ev.preventDefault(); const texte = $('#texte').value.trim(); if (!texte) return; fermerFeuille(); await action({ action: 'commentaire', id, genre, texte }); };
       return;

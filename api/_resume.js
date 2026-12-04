@@ -21,7 +21,7 @@ Réponds UNIQUEMENT en JSON : [{"id":"...","phrase":"...","afaire":true}], une e
 async function demander(liste) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key || !liste.length) return null;
-  const txt = liste.map((g) => `- id=${g.k} | de : ${g.de} | sujet : ${g.sujet}${g.franck ? ' | Franck a déjà écrit dans cette conversation le ' + g.franck.slice(0, 16).replace('T', ' ') : ''}${g.drapeau ? ' | drapeau posé' : ''}\n  ${g.mails.map((m) => '[' + m.recu.slice(0, 16).replace('T', ' ') + '] ' + m.texte).join('\n  ')}`).join('\n');
+  const txt = liste.map((g) => `- id=${g.k} | de : ${g.de} | objet : ${g.sujet}${g.franck ? ' | Franck a déjà écrit dans cette conversation le ' + g.franck.slice(0, 16).replace('T', ' ') : ''}${g.drapeau ? ' | drapeau posé' : ''}\n  ${g.mails.map((m) => '[' + m.recu.slice(0, 16).replace('T', ' ') + '] ' + m.texte).join('\n  ')}`).join('\n');
   for (const model of [process.env.GEMINI_RESUME_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean)) {
     try {
       const r = await withTimeout(fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

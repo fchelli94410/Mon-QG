@@ -203,7 +203,7 @@ async function classer(mails) {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key || !mails.length) return null;
   const appris = await importantsAppris();
-  const liste = mails.map((m) => `- id=${m.k} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | sujet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
+  const liste = mails.map((m) => `- id=${m.k} | reçu le ${String(m.receivedDateTime || '').slice(0, 16)} | de : ${nomDe(m)} <${((m.from || {}).emailAddress || {}).address || ''}> | objet : ${m.subject || ''} | texte : ${String(m.texte || m.bodyPreview || '').replace(/\s+/g, ' ').slice(0, 1500)}`).join('\n');
   // Flash normal d'abord (comprend mieux les mails, décision du 03/11) ; Lite seulement en secours
   const modeles = [process.env.GEMINI_TRI_MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'].filter(Boolean); // 28/11 : gemini-2.5-flash retiré (404)
   for (const model of [...new Set(modeles)]) {
@@ -531,7 +531,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }).catch((e) => console.warn('documents attendus', e.message));
   // 03/12 : les questions du Coach (Journal Notion) ne sont plus posées quand le cœur est branché : l'accueil ne les montre pas ;
   // les dossiers immobiles sont traités par la revue du dimanche (etape_dossier) et le rattachement de nuit.
-  if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
+  if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach dossiers', e.message));
   // 04/12 (règles B, C) : à chaque tri, le guichet des questions relit toutes les questions ouvertes (et les anciennes du Coach
   // Notion) : réponse déjà écrite → « Traité » avec une ligne au journal ; doublons (même mail, fil, attente) réunis.
   if (coeurActif() && finEnRetard) await sauter('questions');
