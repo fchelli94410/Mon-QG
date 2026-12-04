@@ -48,3 +48,13 @@ test('comparaison avec la vraie base : écart trouvé dans les deux sens, rien s
   assert.match(e, /table qg_inconnue pas décrite/);
   assert.match(e, /fonction qg_chercher absente/);
 });
+
+test('texte complet des fonctions de recherche (docs/fonctions-memoire.sql) : même signature que le schéma', () => {
+  const sql = readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8');
+  for (const f of ['qg_chercher', 'qg_sujet']) {
+    const m = new RegExp(`CREATE OR REPLACE FUNCTION public\\.${f}\\(([^)]*)\\)\\n`).exec(sql);
+    assert.ok(m, f + ' écrite en entier');
+    assert.deepEqual(m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).sort(), FONCTIONS[f]);
+  }
+  assert.equal((sql.match(/end \$function\$;/g) || []).length, 2, 'les 2 fonctions sont complètes');
+});

@@ -26,7 +26,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | 2.2 | Un seul point d'écriture pour les données | Conforme | `api/_coeur/index.js` (REGLES S2, P1) |
 | 2.3 | Données de l'utilisateur séparées du code (configuration) | Conforme (corrigé le 04/12) | `config/*.json`, `api/_config.js`, `docs/CONFIGURATION.md`. Avant : 7 biens, sociétés, bilans, barèmes écrits dans le code |
 | 2.4 | Configuration vérifiée au démarrage | Conforme (corrigé le 04/12) | `verifierLmnp`, `verifierGestion` ; test « configuration fausse refusée » |
-| 2.5 | Schéma de base de données versionné | Conforme (corrigé le 04/12) | `docs/schema-coeur.sql`, `docs/schema-memoire.sql` (avec la signature de `qg_chercher` et `qg_sujet`), `api/_schema.js` ; chaque nuit la vraie base est comparée au schéma écrit (contrôle « schéma de la base », `api/_garde.js`) et son schéma est gardé avec la sauvegarde ; `tests/schema.test.js`. Limite : le corps SQL des 2 fonctions n'est que dans Supabase (signature comparée, pas le corps) |
+| 2.5 | Schéma de base de données versionné | Conforme (corrigé le 04/12) | `docs/schema-coeur.sql`, `docs/schema-memoire.sql` (avec la signature de `qg_chercher` et `qg_sujet`), `api/_schema.js` ; chaque nuit la vraie base est comparée au schéma écrit (contrôle « schéma de la base », `api/_garde.js`) et son schéma est gardé avec la sauvegarde ; `tests/schema.test.js`. texte complet de `qg_chercher` et `qg_sujet` dans `docs/fonctions-memoire.sql` (copié de la base le 04/12) |
 | 2.6 | Calculs déterministes, sans IA | Conforme | README « l'IA propose, une règle fixe écrit » ; tous les calculs dans `api/_lmnp.js`, `_perso.js`, `_fci.js`, `_chelsy.js` |
 | 2.7 | Argent en centimes entiers | Conforme | `api/_controles.js` `versCentimes`, `quotePart` ; `api/_autocontrole.js` `centimes_non_entiers` |
 | 2.8 | Règles fiscales sourcées | Conforme | `config/fiscalite.json` (champ `source` pour chaque valeur) |
@@ -90,5 +90,5 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 ## Bilan
 
 - **Conformes : 51** (dont 22 corrigés le 04/12).
-- **Écarts : 0**. Limites connues : corps SQL de `qg_chercher`/`qg_sujet` seulement dans Supabase (signature vérifiée chaque nuit) ; contrôle des types strict sauf 2 règles (types des paramètres non écrits, erreurs attrapées non typées).
+- **Écarts : 0**. Limites connues : le texte des fonctions n'est comparé à la base que par leur signature (le recopier après une modification dans Supabase) ; contrôle des types strict sauf 2 règles (types des paramètres non écrits, erreurs attrapées non typées).
 - **Non concerné : 1** (2.11).

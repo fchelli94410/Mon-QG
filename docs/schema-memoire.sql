@@ -56,9 +56,9 @@ create table if not exists qg_etat (
 
 -- Fonctions appelées par le code. Leur signature (nom et paramètres) est comparée à la vraie base après chaque mise
 -- en ligne et chaque nuit (api/_schema.js FONCTIONS, contrôle « schéma de la base ») : tout écart = alerte.
--- Le corps SQL de ces fonctions n'est lisible que dans Supabase (Database › Functions) : pas d'accès depuis le dépôt.
+-- Texte complet de qg_chercher et qg_sujet : docs/fonctions-memoire.sql (copié de la vraie base le 04/12).
 -- create or replace function qg_chercher(q text, sources text[], depuis timestamptz, jusqua timestamptz, limite int)
---   returns setof record (id, source, titre, personnes, quand, lien, meta, extrait) : recherche plein texte, plus récents d'abord
+--   returns table (id, source, titre, personnes, quand, lien, extrait, meta, score) : recherche plein texte, plus récents d'abord
 -- create or replace function qg_sujet(q text, fid text)
 --   returns jsonb : fiche + tâches ouvertes + relances + mails reliés + journal + discussions d'un sujet
 -- Vues dans la base le 04/12 (pas appelées par le code du dépôt aujourd'hui) :
