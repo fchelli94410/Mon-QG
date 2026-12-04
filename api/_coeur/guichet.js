@@ -79,7 +79,7 @@ export function motsSens(s, retirer = []) {
 }
 // aucun mot de sens commun (racines de 5 lettres) entre deux textes
 // mots trop généraux pour relier deux choses (le nom d'un outil ou un verbe d'action)
-const GENERAUX = new Set('lmnp chelsy invest perso outil outils mettre faire decider envoyer verifier demander reponse objet'.split(' '));
+const GENERAUX = new Set('lmnp chelsy invest perso outil outils mettre faire decider envoyer envoie valider verifier demander reponse objet message airbnb booking abritel'.split(' '));
 export function sansRapport(a, b) {
   const r = (x) => new Set([...motsSens(String(x || '').replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, ''))].filter((w) => !GENERAUX.has(w)).map((w) => w.slice(0, 5)));
   const ra = r(a), rb = r(b);

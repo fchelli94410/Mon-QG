@@ -349,3 +349,9 @@ test('B : « même chose que… ? » entre deux tâches sans aucun mot commun es
     assert.equal(base.tables.qg_relances[0].statut, 'ouverte', 'l’attente reste suivie');
   } finally { brancherGuichet(null); }
 });
+
+test('B : deux tâches qui ne partagent qu’un nom de plateforme (Airbnb) n’ont pas de rapport', async () => {
+  const { sansRapport } = await import('../api/_coeur/guichet.js');
+  assert.equal(sansRapport('Envoie un message à Nicolas pour l’arrivée (Airbnb)', 'Valider enregistrement Airbnb Saint-Maurice'), true);
+  assert.equal(sansRapport('Envoie un message à Nicolas pour l’arrivée (Airbnb)', 'Arrivée de Nicolas samedi'), false);
+});
