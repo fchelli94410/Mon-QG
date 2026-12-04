@@ -37,6 +37,9 @@
    "groupes": [
     {
      "id": "othenys",
+     "attendu": {
+      "re": "othenys"
+     },
      "nom": "Othenys (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -80,6 +83,9 @@
     },
     {
      "id": "sleepingparis",
+     "attendu": {
+      "re": "sleeping ?paris"
+     },
      "nom": "SleepingParis (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -123,6 +129,9 @@
     },
     {
      "id": "les3m",
+     "attendu": {
+      "re": "les ?3 ?m\\b|les trois m\\b"
+     },
      "nom": "Les 3M (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -166,6 +175,9 @@
     },
     {
      "id": "freeriders",
+     "attendu": {
+      "re": "free ?riders"
+     },
      "nom": "Freeriders (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -209,6 +221,9 @@
     },
     {
      "id": "boostinvest",
+     "attendu": {
+      "re": "boost ?invest"
+     },
      "nom": "Boost Invest (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -252,6 +267,9 @@
     },
     {
      "id": "les5fantastiques",
+     "attendu": {
+      "re": "5 ?fantastiques|cinq fantastiques"
+     },
      "nom": "Les 5 Fantastiques (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -295,6 +313,9 @@
     },
     {
      "id": "letrident",
+     "attendu": {
+      "re": "trident"
+     },
      "nom": "Le Trident (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -347,6 +368,9 @@
    "resume": "Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)",
    "attendu": {
     "re": "\\bfci\\b|chrisland"
+   },
+   "comptable": {
+    "re": "fideliance"
    },
    "decisions": "{FCI}/217 - Bilans et impôts/Gestion FCI {an} - décisions.json",
    "groupes": [
@@ -727,6 +751,9 @@
    "attendu": {
     "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
    },
+   "comptable": {
+    "re": "fideliance"
+   },
    "decisions": "{CI}/223 - Bilans et impôts/Gestion Chelsy Invest {an} - décisions.json",
    "groupes": [
     {
@@ -903,6 +930,17 @@
        "ou": "Fideliance (liasse due mi-mai)"
       },
       {
+       "id": "fec",
+       "nom": "Fichier des écritures comptables (FEC) ou grand livre",
+       "freq": "an-1",
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bfec\\b|[ée]critures comptables|grand livre|gd livre)"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (le grand livre vaut le FEC)"
+      },
+      {
        "id": "appro",
        "nom": "PV d’assemblée générale (approbation des comptes)",
        "freq": "an",
@@ -1014,6 +1052,16 @@
      "gestion": "Documents à garder tant que la société existe",
      "dossiers": ["{CI}/221 - Juridique"],
      "docs": [
+      {
+       "id": "kbis",
+       "nom": "Extrait Kbis",
+       "freq": "unique",
+       "mots": {
+        "re": "kbis"
+       },
+       "collecte": "toi",
+       "ou": "infogreffe.fr ou monidenum (gratuit pour le dirigeant)"
+      },
       {
        "id": "statuts",
        "nom": "Statuts à jour",

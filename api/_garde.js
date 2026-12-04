@@ -113,29 +113,34 @@ export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slic
   const l = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
   for (const d of etats || []) for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) for (const c of doc.cases || []) {
     const nom = `${d.nom} · ${d.id === 'participations' ? g.nom + ' · ' : ''}${doc.nom}${c.periode && !/^\d{4}$/.test(c.periode) ? ' (' + c.periode + ')' : ''}`;
-    if (c.aDemander) l.push(nom);
-    else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) l.push(`${nom} : demandé le ${String(c.demande.date).split('-').reverse().join('/')}, pas reçu → relancer`);
+    const jj = (x) => String(x).split('-').reverse().join('/');
+    if (c.aDemander) l.push(doc.collecte === 'toi' ? `${nom} : à récupérer toi-même (${doc.ou || '?'})` : nom);
+    else if (c.malAdresse) l.push(`${nom} : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`);
+    else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) l.push(`${nom} : demandé le ${jj(c.demande.date)}, pas reçu → relancer`);
   }
   return l;
 }
-export function textePapiers(liste, quand) {
+/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
+export function textePapiers(liste, quand, an = '') {
   return {
-    titre: `${liste.length} papier${liste.length > 1 ? 's' : ''} à demander ou relancer (brouillons par Claude)`,
+    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
     detail: (liste.join(' ; ') + '. Dire à Claude : « prépare les demandes des papiers manquants ».').slice(0, 1000),
-    source_id: `papiers:${String(quand || '').slice(0, 10)}`
+    source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };
 }
-export async function papiers() {
+/** @param {{ annee?: string | number | null }} [o] */
+export async function papiers({ annee } = {}) {
   const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const { jetonServeur } = await import('./_tri.js');
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
   if (!at) return { ok: false, erreur: 'connexion OneDrive indisponible' };
   const { etatGestion, SOCIETES } = await import('./_gestion.js');
-  const an = Number(quand.slice(0, 4)) - 1, etats = [];
+  // 04/12 : le robot appelle l'année passée puis l'année en cours (les papiers pas encore dus restent « à venir », hors liste)
+  const y = Number(quand.slice(0, 4)), an = Number(annee) === y ? y : y - 1, etats = [];
   for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
-  const liste = papiersJamaisDemandes(etats, quand);
+  const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
   if (!liste.length) return { ok: true, papiers: 0 };
-  const t = textePapiers(liste, quand);
+  const t = textePapiers(liste, quand, an);
   const { coeurActif } = await import('./_coeur/robots.js');
   if (coeurActif()) try {
     const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });

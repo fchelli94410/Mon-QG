@@ -22,6 +22,10 @@
    "groupes": [
     {
      "id": "othenys",
+     "attendu": {
+      "re": "othenys",
+      "f": "i"
+     },
      "nom": "Othenys (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -71,6 +75,10 @@
     },
     {
      "id": "sleepingparis",
+     "attendu": {
+      "re": "sleeping ?paris",
+      "f": "i"
+     },
      "nom": "SleepingParis (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -120,6 +128,10 @@
     },
     {
      "id": "les3m",
+     "attendu": {
+      "re": "les ?3 ?m\\b|les trois m\\b",
+      "f": "i"
+     },
      "nom": "Les 3M (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -169,6 +181,10 @@
     },
     {
      "id": "freeriders",
+     "attendu": {
+      "re": "free ?riders",
+      "f": "i"
+     },
      "nom": "Freeriders (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -218,6 +234,10 @@
     },
     {
      "id": "boostinvest",
+     "attendu": {
+      "re": "boost ?invest",
+      "f": "i"
+     },
      "nom": "Boost Invest (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -267,6 +287,10 @@
     },
     {
      "id": "les5fantastiques",
+     "attendu": {
+      "re": "5 ?fantastiques|cinq fantastiques",
+      "f": "i"
+     },
      "nom": "Les 5 Fantastiques (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -316,6 +340,10 @@
     },
     {
      "id": "letrident",
+     "attendu": {
+      "re": "trident",
+      "f": "i"
+     },
      "nom": "Le Trident (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -374,6 +402,10 @@
    "resume": "Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)",
    "attendu": {
     "re": "\\bfci\\b|chrisland",
+    "f": "i"
+   },
+   "comptable": {
+    "re": "fideliance",
     "f": "i"
    },
    "decisions": {
@@ -921,6 +953,10 @@
    "domaine": "Immobilier",
    "resume": "Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)",
    "attendu": "TEST",
+   "comptable": {
+    "re": "fideliance",
+    "f": "i"
+   },
    "decisions": {
     "fn": [
      "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/Gestion Chelsy Invest 2024 - décisions.json",
@@ -1157,6 +1193,18 @@
        "ou": "Fideliance (liasse due mi-mai)"
       },
       {
+       "id": "fec",
+       "nom": "Fichier des écritures comptables (FEC) ou grand livre",
+       "freq": "an-1",
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bfec\\b|[ée]critures comptables|grand livre|gd livre)",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (le grand livre vaut le FEC)"
+      },
+      {
        "id": "appro",
        "nom": "PV d’assemblée générale (approbation des comptes)",
        "freq": "an",
@@ -1298,6 +1346,17 @@
       "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
      ],
      "docs": [
+      {
+       "id": "kbis",
+       "nom": "Extrait Kbis",
+       "freq": "unique",
+       "mots": {
+        "re": "kbis",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "infogreffe.fr ou monidenum (gratuit pour le dirigeant)"
+      },
       {
        "id": "statuts",
        "nom": "Statuts à jour",
