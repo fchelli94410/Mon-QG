@@ -577,9 +577,18 @@ async function noterSurFiche(ficheId, m, sens) {
   await ecrirePageFiche(ficheId, props);
   return true;
 }
+// 04/12 : tâches ouvertes lues dans le cœur (la vérité) ; l'index de la mémoire seulement sans base.
+// id = id de la copie Notion s'il y en a une (anciens appelants), sinon id du cœur ; coeur_id toujours donné.
+async function tachesDuCoeur() {
+  const QG = await import('./_coeur/claude.js');
+  if (!QG.actif()) return null;
+  return (await QG.k().base.lire('qg_taches', { statut: 'ouverte' })).map((x) => ({ id: x.notion_id || x.id, coeur_id: x.id, notion_id: x.notion_id || null, titre: x.titre, detail: x.detail || '',
+    cree: x.cree_le || null, id_outlook: String(x.source_id || '').startsWith('outlook:') ? x.source_id.slice(8) : null, fiche_id: x.dossier_id || null }));
+}
 export async function tachesOuvertes() {
-  const r = await sb('qg_memoire?select=id,titre,texte,quand,meta,fiche_id&source=eq.tache&meta->>clos=is.null&limit=1000');
-  const t = (r || []).map((x) => ({ id: x.id.replace(/^notion:/, ''), titre: x.titre, detail: (String(x.texte || '').match(/Détail : ([^\n]*)/) || [])[1] || '', cree: (x.meta || {}).cree || null, id_outlook: (x.meta || {}).id_outlook || null, fiche_id: x.fiche_id || (x.meta || {}).parent || null }));
+  const duCoeur = await tachesDuCoeur().catch((e) => { console.warn('tâches du cœur', e.message); return null; });
+  const r = duCoeur ? [] : await sb('qg_memoire?select=id,titre,texte,quand,meta,fiche_id&source=eq.tache&meta->>clos=is.null&limit=1000');
+  const t = duCoeur || (r || []).map((x) => ({ id: x.id.replace(/^notion:/, ''), titre: x.titre, detail: (String(x.texte || '').match(/Détail : ([^\n]*)/) || [])[1] || '', cree: (x.meta || {}).cree || null, id_outlook: (x.meta || {}).id_outlook || null, fiche_id: x.fiche_id || (x.meta || {}).parent || null }));
   // conversation du mail de chaque tâche « mail » (lue dans l'index, sans Outlook)
   const ids = t.filter((x) => x.id_outlook).map((x) => '"mail:' + x.id_outlook.replace(/"/g, '') + '"');
   if (ids.length) {
@@ -636,8 +645,13 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   if (sures.length <= 3) { // garde-fou : plus de 3 d'un coup = règle qui s'emballe, rien coché
     const { modifierItem } = await import('./_cascade.js');
     for (const x of sures) {
-      await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) });
-      await (await import('./_coeur/pont.js')).tacheModifiee(x.t.id, { fait: true }).catch(() => null); // le cœur aussi, tout de suite
+      if (x.t.coeur_id) { // 04/12 : cochée dans le cœur d'abord, la copie Notion suit (s'il y en a une)
+        await (await import('./_coeur/claude.js')).k().terminerTache(x.t.coeur_id);
+        if (x.t.notion_id) await modifierItem(x.t.notion_id, { archived: true, faitLe: dayParis(new Date()) }).catch((e) => console.warn('copie Notion tâche', e.message));
+      } else {
+        await modifierItem(x.t.id, { archived: true, faitLe: dayParis(new Date()) });
+        await (await import('./_coeur/pont.js')).tacheModifiee(x.t.id, { fait: true }).catch(() => null); // le cœur aussi, tout de suite
+      }
       out.taches_cochees.push({ titre: x.t.titre, score: x.score, pourquoi: x.pourquoi });
     }
   }

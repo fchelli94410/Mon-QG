@@ -146,9 +146,20 @@ async function copieNotionDuMail(m, action, date = null) {
   return { id: page.id };
 }
 // 28/11 : identifiants des mails qui ont une tâche ouverte dans Mon QG (colonne « Id Outlook »)
+// 04/12 : lus d'abord dans le cœur (tâches ouvertes nées d'un mail : source « outlook:<id> ») ; la colonne Notion complète
+// tant que la copie existe (mails ajoutés à une tâche groupée) ; Notion en panne = le cœur suffit.
 export async function mailsAvecTache() {
-  const ds = liste();
   const out = new Set();
+  const QG = await import('./_coeur/claude.js');
+  if (QG.actif()) {
+    for (const t of await QG.k().base.lire('qg_taches', { statut: 'ouverte' })) if (String(t.source_id || '').startsWith('outlook:')) out.add(t.source_id.slice(8));
+    await mailsAvecTacheNotion(out).catch((e) => console.warn('mails avec tâche (copie Notion)', e.message));
+    return out;
+  }
+  return mailsAvecTacheNotion(out);
+}
+async function mailsAvecTacheNotion(out) {
+  const ds = liste();
   let curseur;
   for (let i = 0; i < 3; i++) {
     const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 100, ...(curseur ? { start_cursor: curseur } : {}), filter: { and: [{ property: 'Id Outlook', rich_text: { is_not_empty: true } }, { property: 'Archivé', checkbox: { equals: false } }] } }));

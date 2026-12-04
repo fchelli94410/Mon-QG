@@ -98,3 +98,13 @@ test('fiches : sans base, lecture Notion (liste null)', async () => {
   if (!F.coeurActif()) assert.equal(await F.liste(), null);
   F.brancher();
 });
+
+test('04/12 : mails avec tâche lus dans le cœur (Notion en panne = le cœur suffit)', async () => {
+  const QG = await import('../api/_coeur/claude.js');
+  QG.brancherBase(baseMemoire());
+  await QG.k().creerTache({ titre: 'Répondre à Durand', source_id: 'outlook:AAA1', source: 'tri', forcer: true });
+  const { mailsAvecTache } = await import('../api/_mailtache.js');
+  const ids = await mailsAvecTache();
+  assert.ok(ids.has('AAA1'));
+  QG.brancherBase(null);
+});
