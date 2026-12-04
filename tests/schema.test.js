@@ -56,7 +56,7 @@ test('texte complet des fonctions de recherche (docs/fonctions-memoire.sql) : m�
     assert.ok(m, f + ' écrite en entier');
     assert.deepEqual(m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).sort(), FONCTIONS[f]);
   }
-  assert.equal((sql.match(/end \$function\$;/g) || []).length, 2, 'les 2 fonctions sont complètes');
+  assert.deepEqual(Object.keys(blocsFonctions(sql)).sort(), Object.keys(FONCTIONS).sort(), 'toutes les fonctions de la base écrites en entier');
 });
 
 test('texte des fonctions : identique malgré espaces de fin et « ; », écart signalé dans les deux sens', () => {

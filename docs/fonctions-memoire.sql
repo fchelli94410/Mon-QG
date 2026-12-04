@@ -1,7 +1,7 @@
--- Texte complet des 2 fonctions de recherche de la mémoire (Supabase / Postgres), copié de la vraie base le 04/12/2026
--- (SQL Editor : select pg_get_functiondef(oid) from pg_proc where proname in ('qg_chercher','qg_sujet');).
--- Leur nom et leurs paramètres sont comparés à la vraie base après chaque mise en ligne et chaque nuit (api/_schema.js) ;
--- tests/schema.test.js vérifie que ce fichier garde la même signature. Pour recréer les fonctions : exécuter ce fichier
+-- Texte complet de toutes les fonctions qg_* de la base (Supabase / Postgres), copié de la vraie base le 04/12/2026.
+-- Chaque nuit, le robot de sauvegarde compare ce fichier au texte renvoyé par la base (fonction qg_definitions,
+-- scripts/comparer-fonctions.mjs) : la moindre différence = tâche « Robot en panne », avec le texte de la base à recopier ici.
+-- tests/schema.test.js vérifie aussi que les signatures restent celles de api/_schema.js. Pour recréer les fonctions : exécuter ce fichier
 -- dans Supabase › SQL Editor (create or replace : rien n'est effacé). Après une modification dans Supabase, recopier ici.
 
 CREATE OR REPLACE FUNCTION public.qg_chercher(q text, sources text[] DEFAULT NULL::text[], depuis timestamp with time zone DEFAULT NULL::timestamp with time zone, jusqua timestamp with time zone DEFAULT NULL::timestamp with time zone, limite integer DEFAULT 15)
@@ -75,4 +75,51 @@ begin
         from public.qg_memoire d where d.source = 'discussion' and d.fiche_id = nid order by d.quand desc nulls last limit 4) s), '[]'::jsonb),
     'autres_sujets_possibles', (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(cands) x where x->>'id' <> f.id)
   );
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.qg_compte()
+ RETURNS json
+ LANGUAGE sql
+ STABLE
+AS $function$ select coalesce(json_object_agg(source, n), $j${}$j$::json) from (select source, count(*) n from qg_memoire group by source) t $function$;
+
+CREATE OR REPLACE FUNCTION public.qg_definitions()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+AS $function$ select jsonb_object_agg(proname, pg_get_functiondef(oid)) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'qg\_%' $function$;
+
+CREATE OR REPLACE FUNCTION public.qg_immutable_unaccent(text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE PARALLEL SAFE STRICT
+ SET search_path TO 'public', 'extensions'
+AS $function$ select extensions.unaccent('extensions.unaccent'::regdictionary, $1) $function$;
+
+CREATE OR REPLACE FUNCTION public.qg_enregistrer_discussion(j jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  did text := j->>'id';
+  d public.qg_discussions;
+  txt text;
+begin
+  insert into public.qg_discussions(id, titre, resume, echanges, sujets, debut, maj, origine)
+  values (did, coalesce(j->>'titre',''), coalesce(j->>'resume',''), coalesce(j->'echanges','[]'::jsonb), coalesce(j->>'sujets',''),
+          coalesce((j->>'debut')::timestamptz, now()), now(), coalesce(j->>'origine','claude-code'))
+  on conflict (id) do update set
+    titre = case when excluded.titre <> '' then excluded.titre else qg_discussions.titre end,
+    resume = case when excluded.resume <> '' then excluded.resume else qg_discussions.resume end,
+    echanges = excluded.echanges, maj = now()
+  returning * into d;
+  select string_agg('[' || left(coalesce(e->>'quand',''),16) || '] Franck : ' || coalesce(e->>'franck','') || E'\nClaude : ' || coalesce(e->>'claude',''), E'\n')
+    into txt from (select e from jsonb_array_elements(d.echanges) e offset greatest(jsonb_array_length(d.echanges) - 40, 0)) s;
+  insert into public.qg_memoire(id, source, titre, texte, personnes, quand, lien, meta, maj)
+  values ('discussion:' || d.id, 'discussion', d.titre,
+          left(concat_ws(E'\n', nullif(d.resume,''), (select string_agg('- ' || f, E'\n') from jsonb_array_elements_text(d.faits) f), txt), 12000),
+          d.sujets, d.maj, j->>'lien', jsonb_build_object('discussion_id', d.id, 'debut', d.debut, 'origine', d.origine), now())
+  on conflict (id) do update set titre = excluded.titre, texte = excluded.texte, quand = excluded.quand, lien = coalesce(excluded.lien, qg_memoire.lien), meta = excluded.meta, maj = now();
+  return d.id;
 end $function$;
