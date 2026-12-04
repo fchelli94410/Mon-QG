@@ -1,7 +1,40 @@
 {
  "version": 1,
+ "annee2024": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2025 - Avis impot 2025 sur revenus 2024.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 49071
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4907
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": 2404
+   }
+  ],
+  "revenuImposable": 46568,
+  "avis": {
+   "impot": 2796,
+   "acomptes": 5043,
+   "avance": 2604,
+   "solde": 357,
+   "prelevementsSociaux": 413,
+   "rfr": 48404,
+   "tmi": 30
+  }
+ },
  "annee2025": {
-  "sources": ["03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"],
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf",
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf",
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"
+  ],
   "revenus": [
    {
     "libelle": "Revenus de gérant (case 1GB)",
