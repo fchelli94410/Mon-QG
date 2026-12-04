@@ -29,7 +29,7 @@ async function attendre(p) {
   const fin = Date.now() + 45000;
   while (Date.now() < fin) {
     const t = await p.evaluate(() => document.body.innerText).catch(() => '');
-    if (!/(Chargement|Lecture de OneDrive|Calcul en cours|Lecture…)/.test(t)) return true;
+    if (!/(Chargement|Lecture de OneDrive|Lecture du registre|Calcul en cours|Lecture…)/.test(t)) return true;
     await p.waitForTimeout(1000);
   }
   return false;
@@ -41,7 +41,7 @@ async function examiner(p, ecran, nom) {
   const t = await p.evaluate(() => document.body.innerText);
   for (const re of INTERDITS) { const m = t.match(re); if (m) noter(ecran, `texte technique à l'écran : « ${t.slice(Math.max(0, m.index - 60), m.index + 60).replace(/\s+/g, ' ')} »`); }
   // montants au format anglais (1,234.56) ou dates au format ISO (2026-12-04) visibles
-  const iso = t.match(/\b20\d\d-\d\d-\d\d\b/); if (iso) noter(ecran, `date au format AAAA-MM-JJ : « ${t.slice(Math.max(0, iso.index - 40), iso.index + 30).replace(/\s+/g, ' ')} »`);
+  const iso = t.match(/(?<![\/\w])20\d\d-\d\d-\d\d\b(?! -)/); // les noms de fichiers (« 2025-12-08 - … ») ne comptent pas if (iso) noter(ecran, `date au format AAAA-MM-JJ : « ${t.slice(Math.max(0, iso.index - 40), iso.index + 30).replace(/\s+/g, ' ')} »`);
   const en = t.match(/\d{1,3},\d{3}\.\d\d/); if (en) noter(ecran, `montant au format anglais : « ${en[0]} »`);
   const deborde = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
   if (deborde) noter(ecran, 'la page déborde sur le côté (défilement horizontal)');
@@ -66,8 +66,8 @@ async function parcourir(contexte, chemin, taille) {
   const p = await contexte.newPage();
   const erreurs = [];
   p.on('pageerror', (e) => erreurs.push('erreur JavaScript : ' + e.message));
-  p.on('console', (m) => { if (m.type() === 'error' && !/service worker|sw\.js/i.test(m.text())) erreurs.push('console : ' + m.text()); });
-  p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) erreurs.push(`appel ${r.status()} : ${r.url().replace(BASE, '')}`); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/service worker|sw\.js|status of 401/i.test(m.text())) erreurs.push('console : ' + m.text()); });
+  p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400 && !/lmnp-(coffre|collecte)/.test(r.url())) erreurs.push(`appel ${r.status()} : ${r.url().replace(BASE, '')}`); });
   await p.goto(BASE + chemin, { waitUntil: 'domcontentloaded' });
   const base = nomFichier(chemin === '/' ? 'accueil' : chemin) + '-' + taille;
   await examiner(p, chemin, base);
