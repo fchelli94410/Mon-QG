@@ -14,7 +14,7 @@ import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
-import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, dejaCompte, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
  import { fermerAnnee } from './_annee_close.js';
@@ -160,7 +160,7 @@ export function fichierCouvreCase(doc, c, f) {
   const ex = /^exercice (20\d\d)/.exec(lib), rv = /^revenus (20\d\d)/.exec(lib);
   const y = ex ? +ex[1] : rv ? +rv[1] : Number(per.slice(0, 4));
   const mois = /^\d{4}-\d{2}$/.test(per), trim = /^\d{4}-T\d$/.test(per);
-  const sorte = ex ? { freq: 'an-1' } : rv ? { freq: 'an', apres: doc.apres || 6 } : /^reçu en/.test(lib) ? { freq: 'an+1' }
+  const sorte = ex ? { freq: 'an-1', anneeEvenement: !!doc.anneeEvenement } : rv ? { freq: 'an', apres: doc.apres || 6 } : /^reçu en/.test(lib) ? { freq: 'an+1' }
     : mois ? { ...doc, freq: 'mois', cloture: false, apres: undefined } : trim ? { freq: 'trimestre' } : { freq: 'an' };
   const r = periodeDuDocument(nom, d, sorte, n ? 'nom' : 'cite');
   if (!r || r.annee !== y) return false;
@@ -583,12 +583,14 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (!b) return;
     const traitement = traitementDe(c.Traitement);
     if (!traitement) { erreurs.push(`${ou} : traitement inconnu « ${c.Traitement ?? ''} » (Charge, À amortir, Perso, Exclu, À venir ou Manquant)`); return; }
-    const date = dateLigne(c.Date, ou, traitement === 'Exclu' || traitement === 'Perso' || (traitement === 'À amortir' && dejaCompte(c.Remarque)));
+    // 04/12 (audit 4, C) : horsTotaux (règle unique) : pas d'erreur de date, pas d'achat de l'année, rien dans la 2033-C
+    const hors = horsTotaux(traitement, c.Remarque, c.Date, an), date = dateLigne(c.Date, ou, hors);
     if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
     b.lignesCharges.push({ date: date || String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
     if (traitement === 'À amortir') {
+      if (hors) return;
       // 04/12 (audit LMNP-H10) : bien à usage mixte : seule la quote-part professionnelle s'amortit
       const part = quotePartLigne(c.Remarque, d, m);
       const base = Math.round(m * part);

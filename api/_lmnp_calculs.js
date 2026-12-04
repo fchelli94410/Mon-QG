@@ -77,6 +77,15 @@ export function dureeAmortissement(remarque, colonne, traitement = '') {
 // « déjà compté » dans la remarque d'une ligne À amortir : sa dotation est dans l'onglet Amortissements (la ligne n'entre pas
 // dans les totaux) ; même condition pour le moteur et pour l'exemption « hors de l'année » (04/12, audit 3)
 export const dejaCompte = (remarque) => /d[ée]j[àa] compt/i.test(String(remarque || ''));
+// 04/12 (audit 4, C) : règle unique « la ligne de charge n'entre dans aucun total » (date d'une autre année permise, pas d'achat
+// de l'année, rien dans la 2033-C) : Exclu, Perso, ou À amortir « déjà compté » daté d'une autre année (achat d'une année passée,
+// déjà dans les immobilisations de début). Un « déjà compté » de l'année reste une augmentation de la 2033-C (dotation 0).
+export function horsTotaux(traitement, remarque, date, an) {
+  if (traitement === 'Exclu' || traitement === 'Perso') return true;
+  if (traitement !== 'À amortir' || !dejaCompte(remarque)) return false;
+  const d = dateRegistre(date);
+  return !!d && !d.vide && d.an !== an;
+}
 // Dotation de la première année d'un achat à amortir (prorata au jour près à partir de la date d'achat)
 // 04/12 (audit LMNP-H9) : date « 20/11/2026 » ou nombre de série Excel lue ; date illisible ou hors de l'année : erreur (dotation 0)
 /** @returns {{ duree: number, jours: number, dotation: number, erreur?: string }} */

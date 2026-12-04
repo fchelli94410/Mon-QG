@@ -135,8 +135,25 @@ export function impotsNonLus(fichiers, perso = PERSO) {
 // Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
 // 04/12 (audit 3) : en-tête « Le mar. 4 nov. 2026 à 10:12, X <\nx@y.fr> a écrit : » coupé sur deux lignes (Gmail, Apple Mail)
 // et lignes citées « > … » : retirés aussi
-export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le [^\n]{5,160}(?:\n[^\n]{0,160})? a [ée]crit|On [^\n]{5,160}(?:\n[^\n]{0,160})? wrote)/)[0]
+// 04/12 (audit 4, B) : coupé seulement sur un VRAI en-tête de citation (« Le » + jour de la semaine ou numéro du jour … « a écrit : »,
+// éventuellement sur 2 lignes) ; « Le dossier FCI n'avance pas.\nVanessa a écrit … » est du texte écrit, gardé
+const EN_TETE_FR = /Le\s+(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?,?\s+)?\d{1,2}(?:er)?[\s/.-][^\n]{2,160}(?:\n[^\n]{0,160})?\sa\s+[ée]crit\s*:/;
+const EN_TETE_EN = /On\s+(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+|\d)[^\n]{3,160}(?:\n[^\n]{0,160})?\swrote\s*:/;
+const COUPE_CITATION = new RegExp(`\\n\\s*(?:De\\s*:|From\\s*:|-{3,}|_{5,}|${EN_TETE_FR.source}|${EN_TETE_EN.source})`);
+export const texteEcrit = (t) => String(t || '').split(COUPE_CITATION)[0]
   .split('\n').filter((l) => !/^\s*>/.test(l)).join('\n');
+// 04/12 (audit 4, B) : signature retirée avant de lire les années et les sociétés citées (« Président — FCI SASU » sous une demande
+// perso, « Tél. 06 20 26 14 15 ») : tout ce qui suit « -- », « Cordialement », « Bien à vous », « Sincères salutations »… (sauf un
+// « PS » écrit après), et les lignes courtes de téléphone, SIRET ou titre (Président, Gérant…) qui ne demandent rien
+const FIN_MAIL = /^\s*(?:--\s*|(?:tr[eè]s\s+|bien\s+)?cordialement\b.*|bien\s+(?:[àa]\s+(?:vous|toi)|amicalement)\b.*|sinc[eè]res\s+salutations\b.*|salutations\s+distingu[ée]es\b.*|(?:je\s+vous\s+prie\s+d.agr[ée]er|veuillez\s+agr[ée]er)\b.*)$/i;
+const LIGNE_SIGNATURE = /(?:\+33|(?<!\d)0)\s?[1-9](?:[\s.-]?\d\d){4}(?!\d)|\bSIRE[NT]\b|\bRCS\b|^\s*(?:Pr[ée]sidente?|G[ée]rante?|Directeur|Directrice|PDG|CEO|DG|Associ[ée]e? unique)\b/i;
+export function sansSignature(t) {
+  const l = String(t || '').split('\n');
+  const i = l.findIndex((x) => FIN_MAIL.test(x));
+  const ps = i >= 0 ? l.findIndex((x, k) => k > i && /^\s*P\.?\s?S\.?\b/i.test(x)) : -1;
+  const garde = i < 0 ? l : [...l.slice(0, i), ...(ps > 0 ? l.slice(ps) : [])];
+  return garde.filter((x) => !(x.trim().length <= 80 && LIGNE_SIGNATURE.test(x) && !VERBE_DEMANDE.test(sansAcc(x)))).join('\n');
+}
 // 04/12 (audit) : date d'un mail (quand en UTC) en date de Paris (un mail du 1er janvier 0 h 30 était daté du 31 décembre)
 export function jourParis(quand) {
   const s = String(quand || '');
@@ -170,18 +187,26 @@ export function demandeDe(doc, c, envois, entite) {
     const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
     if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
     // 04/12 (audit) : la ligne « Pièces jointes : … » ajoutée par la mémoire = Franck ENVOIE le papier, pas une demande
-    const ecrit = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
+    const avecSignature = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
+    // 04/12 (audit 4, B) : signature retirée (années, sociétés citées, mots du papier lus sur le texte de la demande seul)
+    const ecrit = sansSignature(avecSignature);
     if (/^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit))) return false;
     // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
     const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
+    const tAvec = `${e.titre || ''} ${avecSignature}`.replace(/\s+/g, ' ');
     if (reMois && !reMois.test(sansAcc(t))) return false;
     // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
     // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
     // 04/12 (audit 3) : seulement les années collées aux mots du papier (« bilan 2024 », « revenus 2025 »), jamais une année
     // ailleurs dans le mail (vœux, échéance « avant le 15 mai 2026 », « ma demande du 4 novembre 2026 », signature)
+    // 04/12 (audit 4, B) : refus seulement si une année est collée aux mots de CE papier (doc.mail / doc.mots) et donne une autre
+    // période (mêmes règles que les noms, exceptions par document : « PV de l'AGO 2026 » = exercice 2025) ; toute autre année
+    // (« pour ma déclaration d'impôts 2026 », montant « 2040 € », signature) est ignorée
     if (anPeriode) { const a = anneesDemandees(`${e.titre || ''}\n${ecrit}`, doc); if (a.length && !a.includes(anPeriode)) return false; }
     // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
-    return (re.test(t) || re.test(sansAcc(t))) && (!entite || entite.test(t) || entite.test(sansAcc(t)));
+    // 04/12 (audit 4) : une société exigée (expression) peut aussi être lue dans la signature ; un filtre « hors sociétés » (perso), jamais
+    const soc = (x) => entite.test(x) || entite.test(sansAcc(x));
+    return (re.test(t) || re.test(sansAcc(t))) && (!entite || soc(t) || (entite instanceof RegExp && soc(tAvec)));
   });
   if (!m) return null;
   const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');

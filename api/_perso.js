@@ -59,7 +59,7 @@ export function annee2026(base = BASE_COMMUNE) {
   return {
     connus: [
       { ...P26.allocation },
-      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE) }
+      { libelle: `Loyers Montévrain F2 et parking (estimation : comme ${ANNEE_CLOSE}, mais presque sans intérêts d’emprunt en ${ANNEE_ESTIMEE})`, montant: loyersMontevrain(base, ANNEE_ESTIMEE), abattement: false, interetsEmprunt: interetsMontevrain(base, ANNEE_ESTIMEE), loyersBruts: Number(/** @type {any} */ (P26).loyersBrutsMontevrain2025) || 0 }
     ],
     // 20/11 : en 2025, FCI a versé 2 578 € de salaire mais 26 439 € de cotisations, comptées aussi dans le revenu de gérant (27 655 €)
     noteGerant: `Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En ${ANNEE_CLOSE} : ${valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE).toLocaleString('fr-FR')} € de salaire et ${valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE).toLocaleString('fr-FR')} € de cotisations payées par FCI, pour ${String(P26.revenuGerantDeclare2025).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} € déclarés (écart de ${(valeur(base, 'gerant_fci_salaire', ANNEE_CLOSE) + valeur(base, 'gerant_fci_cotisations', ANNEE_CLOSE) - P26.revenuGerantDeclare2025).toLocaleString('fr-FR')} €, une partie des cotisations étant déductible). Sans salaire en ${ANNEE_ESTIMEE}, il resterait environ ${fr(P26.revenuGerantSansSalaire)} € de revenu de gérant après le plan retraite (cotisations non déductibles), soit ${fr(P26.revenuGerantSansSalaire + per)} € avant.`,
@@ -89,9 +89,12 @@ export function tauxPfu(an = ANNEE_ESTIMEE) {
 }
 // Déficit foncier (CGI art. 156, I, 3°) : la part due aux intérêts d'emprunt ne réduit pas le revenu global, elle se reporte
 // sur les revenus fonciers des 10 années suivantes ; le reste réduit le revenu global jusqu'à 10 700 €, l'excédent se reporte aussi.
-export function deficitFoncier(resultat, interets = 0) {
+// 04/12 (audit 4, D) : les loyers BRUTS s'imputent d'abord sur les intérêts : seule la part des intérêts qui dépasse les loyers
+// est un « déficit d'intérêts » (BOI-RFPI-BASE-30-20-10) ; loyers 6 000, intérêts 2 000, autres charges 7 000 → 3 000 sur le revenu global.
+// Loyers inconnus (0) : tous les intérêts sont comptés comme part « intérêts » (estimation prudente, rien de trop déduit).
+export function deficitFoncier(resultat, interets = 0, loyers = 0) {
   if (resultat >= 0) return { total: 0, dontInterets: 0, imputeRevenuGlobal: 0, reporte: 0, reporteInterets: 0 };
-  const total = -resultat, dontInterets = Math.min(total, Math.max(0, interets));
+  const total = -resultat, dontInterets = Math.min(total, Math.max(0, (Number(interets) || 0) - Math.max(0, Number(loyers) || 0)));
   const imputeRevenuGlobal = Math.min(total - dontInterets, FISCALITE.deficitFoncier.plafondRevenuGlobal);
   return { total, dontInterets, imputeRevenuGlobal, reporte: total - imputeRevenuGlobal, reporteInterets: dontInterets };
 }
@@ -110,7 +113,9 @@ export function estimer2026(revenuGerant, d = ANNEE_2026, { perDeduit = false } 
   const fonciers = d.connus.filter((x) => !x.abattement);
   const sans = fonciers.reduce((s, x) => s + x.montant, 0);
   // 04/12 (audit 2) : un résultat foncier négatif ne s'ajoute plus tel quel au revenu (CGI art. 156, I, 3°) : part « intérêts » reportée
-  const deficit = deficitFoncier(sans, fonciers.reduce((s, x) => s + (Number(/** @type {any} */ (x).interetsEmprunt) || 0), 0));
+  // 04/12 (audit 4, D) : loyers bruts (loyersBruts) passés pour imputer d'abord les loyers sur les intérêts
+  const somme = (k) => fonciers.reduce((s, x) => s + (Number(/** @type {any} */ (x)[k]) || 0), 0);
+  const deficit = deficitFoncier(sans, somme('interetsEmprunt'), somme('loyersBruts'));
   // 04/12 (audit M6) : la déduction de 10 % a un plafond (CGI art. 83, 3°), en plus de son minimum
   const deduction = avecAbattement > 0 ? Math.min(avecAbattement, DEDUCTION_10.plafond, Math.max(DEDUCTION_10.minimum, Math.round(avecAbattement * DEDUCTION_10.taux))) : 0;
   const revenuImposable = Math.round(avecAbattement - deduction + (sans >= 0 ? sans : -deficit.imputeRevenuGlobal));

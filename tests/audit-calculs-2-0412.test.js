@@ -19,16 +19,19 @@ test('F1 : plafond de la déduction de 10 % (revenus 2025) = 14 555 €, source 
 });
 
 // ---------- F2 : déficit foncier (CGI art. 156, I, 3°) ----------
-test('F2 : un déficit foncier dû aux intérêts d’emprunt ne réduit pas le revenu global, il est reporté et visible', () => {
+// 04/12 (audit 4, D) : les loyers bruts (8 452 €) s'imputent d'abord sur les intérêts : seule la part des intérêts au-delà
+// des loyers est reportée, le reste du déficit réduit le revenu global (avant : tout le déficit était mis sur les intérêts)
+test('F2 : la part du déficit foncier due aux intérêts au-delà des loyers est reportée, le reste réduit le revenu global', () => {
   const base = C.fusion(C.BASE, { 'flux.lcl_montevrain_interets.annees.2026': 15000 });
   const d = P.annee2026(base);
   assert.ok(d.connus[1].montant < 0 && d.connus[1].interetsEmprunt > -d.connus[1].montant);
+  assert.equal(d.connus[1].loyersBruts, 8452);
   const r = P.estimer2026(70000, d);
-  assert.equal(r.revenuImposable, 63989);
-  assert.equal(r.impotFinal, 7961);
-  assert.equal(r.deficitFoncier.imputeRevenuGlobal, 0);
-  assert.equal(r.deficitFoncier.reporteInterets, -d.connus[1].montant);
-  assert.equal(r.deficitFoncier.reporte, -d.connus[1].montant);
+  const partInterets = d.connus[1].interetsEmprunt - d.connus[1].loyersBruts;
+  assert.equal(r.deficitFoncier.reporteInterets, partInterets);
+  assert.equal(r.deficitFoncier.imputeRevenuGlobal, -d.connus[1].montant - partInterets);
+  assert.equal(r.deficitFoncier.reporte, partInterets);
+  assert.equal(r.revenuImposable, 63989 - r.deficitFoncier.imputeRevenuGlobal);
   assert.equal(r.prelevementsSociaux, 0); // pas de prélèvements sociaux sur un déficit
 });
 test('F2 : part hors intérêts imputée sur le revenu global dans la limite de 10 700 €, excédent reporté', () => {

@@ -48,6 +48,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -101,6 +102,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -154,6 +156,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -207,6 +210,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -260,6 +264,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -313,6 +318,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -366,6 +372,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -785,6 +792,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "Décisions de l’associé unique (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -805,6 +813,7 @@
       },
       {
        "id": "greffe",
+       "anneeEvenement": true,
        "nom": "Dépôt des comptes au greffe",
        "freq": "an",
        "cloture": true,
@@ -1214,6 +1223,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’assemblée générale (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -1234,6 +1244,7 @@
       },
       {
        "id": "affectation",
+       "anneeEvenement": true,
        "nom": "Décision d’affectation du résultat",
        "freq": "an",
        "cloture": true,
@@ -1250,6 +1261,7 @@
       },
       {
        "id": "greffe",
+       "anneeEvenement": true,
        "nom": "Dépôt des comptes au greffe",
        "freq": "an",
        "cloture": true,
@@ -4038,7 +4050,8 @@
      "libelle": "Loyers Montévrain F2 et parking (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)",
      "montant": 5030,
      "abattement": false,
-     "interetsEmprunt": 255
+     "interetsEmprunt": 255,
+     "loyersBruts": 8452
     }
    ],
    "noteGerant": "Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : 2 578 € de salaire et 26 439 € de cotisations payées par FCI, pour 27 655 € déclarés (écart de 1 362 €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant après le plan retraite (cotisations non déductibles), soit 5 188 € avant.",

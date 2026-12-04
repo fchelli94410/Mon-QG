@@ -58,6 +58,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -104,6 +105,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -150,6 +152,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -196,6 +199,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -242,6 +246,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -288,6 +293,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -334,6 +340,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -613,6 +620,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "Décisions de l’associé unique (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -627,6 +635,7 @@
       },
       {
        "id": "greffe",
+       "anneeEvenement": true,
        "nom": "Dépôt des comptes au greffe",
        "freq": "an",
        "cloture": true,
@@ -954,6 +963,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’assemblée générale (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -968,6 +978,7 @@
       },
       {
        "id": "affectation",
+       "anneeEvenement": true,
        "nom": "Décision d’affectation du résultat",
        "freq": "an",
        "cloture": true,
@@ -981,6 +992,7 @@
       },
       {
        "id": "greffe",
+       "anneeEvenement": true,
        "nom": "Dépôt des comptes au greffe",
        "freq": "an",
        "cloture": true,
