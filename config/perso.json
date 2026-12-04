@@ -209,7 +209,8 @@
    {
     "nom": "Binance",
     "ouvert": 2025,
-    "aDeclarer": true
+    "aDeclarer": true,
+    "crypto": true
    },
    {
     "nom": "Trade Republic (IBAN français)",

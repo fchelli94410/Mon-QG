@@ -144,15 +144,16 @@
       <tr><td>Réduction Pinel utilisée</td><td>${eur(e.pinelUtilise)}</td></tr>
       <tr class="tot"><td>Réduction Pinel perdue</td><td>${eur(e.pinelPerdu)}</td></tr>
       <tr><td>Impôt sur le revenu${e.nonRecouvre ? ` (${eur(e.impotCalcule)} calculés, sous le seuil de recouvrement : pas réclamé)` : ''}</td><td>${eur(e.impotFinal)}</td></tr>
-      ${e.revenusCapitaux ? `<tr><td>Impôt sur les revenus financiers (PFU)</td><td>${eur(e.impotCapitaux)}</td></tr>` : ''}
-      <tr><td>Prélèvements sociaux${e.revenusCapitaux ? ' (revenus fonciers et financiers)' : ' sur les revenus fonciers'}</td><td>${eur(e.prelevementsSociaux)}</td></tr>
+      ${e.revenusCapitaux || e.plusValuesCapitaux ? `<tr><td>Impôt sur les revenus financiers (PFU)</td><td>${eur(e.impotCapitaux)}</td></tr>` : ''}
+      <tr><td>Prélèvements sociaux${e.revenusCapitaux || e.plusValuesCapitaux ? ' (revenus fonciers et financiers)' : ' sur les revenus fonciers'}${e.psPatrimoineNonRecouvre ? ' (moins de 61 € sur les revenus fonciers et plus-values : pas réclamés)' : ''}</td><td>${eur(e.prelevementsSociaux)}</td></tr>
+      ${e.deficitFoncier && e.deficitFoncier.total ? `<tr><td>Déficit foncier : ${eur(e.deficitFoncier.imputeRevenuGlobal)} déduits du revenu, ${eur(e.deficitFoncier.reporte)} reportés sur les loyers des 10 prochaines années (dont ${eur(e.deficitFoncier.reporteInterets)} d’intérêts d’emprunt)</td><td>${eur(e.deficitFoncier.total)}</td></tr>` : ''}
       <tr class="tot"><td>Impôt dû pour ${anE()}</td><td>${eur(e.totalAPayer)}</td></tr></tbody></table>
       <p class="sous">Impôt dû pour l’année, avant ce qui est déjà prélevé à la source ou versé en acompte : le solde à payer (ou rembourser) sera sur l’avis.</p>
       ${(a.aCompleter || []).map((t) => `<p class="erreur">⚠ ${esc(t)}</p>`).join('')}
       <p class="phrase">Sans salaire de FCI (environ ${eur(a.revenuGerantSansSalaire)} de revenu de gérant après plan retraite, ${eur(a.sansSalaire.revenuGerant)} avant), tu perds ${eur(a.sansSalaire.pinelPerdu)} de Pinel. Il faudrait environ <b>${eur(a.cible)}</b> de revenu de gérant avant le 31/12 pour tout utiliser, mais les cotisations dépasseraient sans doute le gain.</p>
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
-      ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? 'compte à l’étranger à déclarer (1 500 € d’amende sinon)' : 'rien à déclarer'}</li>`).join('')}
+      ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
       <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>`;
   }
 
