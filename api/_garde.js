@@ -105,6 +105,55 @@ export async function alerte({ robot, lien }) {
   return { ok: true, ...t };
 }
 
+// 04/12 (récépissé du greffe jamais demandé pendant 1 mois) : chaque nuit, les papiers attendus qu'on n'a jamais
+// demandés (aucun mail envoyé qui en parle) deviennent UNE tâche du jour pour Franck, avec la liste.
+/** @param {any[]} etats états etatGestion @returns {string[]} */
+// 04/12 : aussi les papiers demandés il y a plus de 30 jours et toujours pas reçus (compte courant Freeriders demandé le 27/10)
+export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slice(0, 10)) {
+  const l = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
+  for (const d of etats || []) for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) for (const c of doc.cases || []) {
+    const nom = `${d.nom} · ${d.id === 'participations' ? g.nom + ' · ' : ''}${doc.nom}${c.periode && !/^\d{4}$/.test(c.periode) ? ' (' + c.periode + ')' : ''}`;
+    const jj = (x) => String(x).split('-').reverse().join('/');
+    if (c.aDemander) l.push(doc.collecte === 'toi' ? `${nom} : à récupérer toi-même (${doc.ou || '?'})` : nom);
+    else if (c.malAdresse) l.push(`${nom} : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`);
+    else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) l.push(`${nom} : demandé le ${jj(c.demande.date)}, pas reçu → relancer`);
+  }
+  return l;
+}
+/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
+export function textePapiers(liste, quand, an = '') {
+  return {
+    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
+    detail: (liste.join(' ; ') + '. Dire à Claude : « prépare les demandes des papiers manquants ».').slice(0, 1000),
+    source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
+  };
+}
+/** @param {{ annee?: string | number | null }} [o] */
+export async function papiers({ annee } = {}) {
+  const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const { jetonServeur } = await import('./_tri.js');
+  const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
+  if (!at) return { ok: false, erreur: 'connexion OneDrive indisponible' };
+  const { etatGestion, SOCIETES } = await import('./_gestion.js');
+  // 04/12 : le robot appelle l'année passée puis l'année en cours (les papiers pas encore dus restent « à venir », hors liste)
+  const y = Number(quand.slice(0, 4)), an = Number(annee) === y ? y : y - 1, etats = [];
+  for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
+  const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
+  if (!liste.length) return { ok: true, papiers: 0 };
+  const t = textePapiers(liste, quand, an);
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (coeurActif()) try {
+    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
+    if (r && r.action === 'cree' && r.tache) {
+      const { copierTache } = await import('./_coeur/miroir.js');
+      const n = await copierTache(r.tache, 'creee').catch(() => null);
+      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
+    }
+  } catch (e) { console.warn('tâche papiers', e.message); }
+  return { ok: true, papiers: liste.length, liste };
+}
+
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,
 // les calculs des 4 outils et « ce qui manque » (LMNP 2025 et 2026, sociétés) répondent sans erreur et en temps réel.
 export const TEMPS_REEL_MS = 20000;

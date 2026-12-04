@@ -126,24 +126,40 @@ export function demandeDe(doc, c, envois, entite) {
   if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
   const re = doc.mail || doc.mots;
   if (!(re instanceof RegExp) || String(re) === '/./') return null;
-  const y = Number(String(c.periode || '').slice(0, 4)) || 0;
+  // 04/12 : un papier qui n'existe qu'après la fin de l'année (approbation, greffe, attestation annuelle) ne se demande
+  // qu'à partir de l'année suivante (un mail de mars 2025 parlait de l'attestation 2024, pas de celle de 2025)
+  const y = (Number(String(c.periode || '').slice(0, 4)) || 0) + (doc.apres || doc.cloture ? 1 : 0);
+  // papier du mois (« 2025-08 ») : un mail d'avant ce mois ne le demande pas
+  const debut = /^\d{4}-\d\d$/.test(String(c.periode)) && !(doc.apres || doc.cloture) ? `${c.periode}-01` : `${y}-01-01`;
   const m = envois.find((e) => {
-    if (!e || String(e.quand || '') < `${y}-01-01`) return false;
-    const t = `${e.titre || ''}\n${texteEcrit(e.texte)}`;
-    return re.test(t) && (!entite || entite.test(sansAcc(t)));
+    if (!e || String(e.quand || '') < debut) return false;
+    // un mail envoyé à soi-même (note, pense-bête) n'est pas une demande
+    const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
+    if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
+    // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
+    const t = `${e.titre || ''} ${texteEcrit(e.texte)}`.replace(/\s+/g, ' ');
+    return (re.test(t) || re.test(sansAcc(t))) && (!entite || entite.test(sansAcc(t)));
   });
   if (!m) return null;
   const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');
   return { date: String(m.quand || '').slice(0, 10), a, objet: m.titre || '', lien: m.lien || null };
 }
-export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO) {
+// 04/12 (attestation Urssaf demandée à Fideliance alors qu'elle se télécharge sur urssaf.fr) : demande au mauvais endroit
+export function malAdresse(doc, d, comptable) {
+  if (!d) return null;
+  if (doc.collecte === 'toi') return `ce papier se récupère toi-même : ${doc.ou || '?'}`;
+  if (doc.collecte === 'comptable' && comptable instanceof RegExp && !comptable.test(sansAcc(d.a))) return `demandé à ${d.a || '?'}, pas au comptable`;
+  return null;
+}
+export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO, comptable = null) {
   if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
     const v = valeurConnue(doc, an, perso);
     if (v) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.libelle} : ${v.montant} € (déjà connu)`, lien: null }] };
   }
   if (c.etat !== 'manque') return c;
   const d = demandeDe(doc, c, envois, entite);
-  return d ? { ...c, demande: d } : { ...c, aDemander: true };
+  const mal = malAdresse(doc, d, comptable);
+  return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
 export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO) {
@@ -170,7 +186,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
         .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entite) : null; return t ? marquerAilleurs(c, t) : c; })
-        .map((c) => marquerConnuEtDemande(doc, c, an, envois, soc.id === 'perso' ? null : soc.attendu, perso));
+        .map((c) => marquerConnuEtDemande(doc, c, an, envois, soc.id === 'perso' ? null : gr.attendu || soc.attendu, perso, soc.comptable || null));
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
@@ -235,7 +251,16 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null;
-  const envois = await import('./_souvenirs.js').then((m) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=800`)).then((r) => r || []).catch((e) => { envoisErreur = e.message; return []; });
+  // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
+  const envois = await import('./_souvenirs.js').then(async (m) => {
+    const tous = [];
+    for (let p = 0; p < 10; p++) {
+      const r = (await m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=1000&offset=${p * 1000}`)) || [];
+      tous.push(...r);
+      if (r.length < 1000) break;
+    }
+    return tous;
+  }).catch((e) => { envoisErreur = e.message; return []; });
   const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch(() => ({}));
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, avecNotes(PERSO, notes)), verifDemandes: { mails: envois.length, erreur: envoisErreur }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
   if (soc.id === 'perso') {

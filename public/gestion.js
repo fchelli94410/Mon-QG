@@ -81,7 +81,7 @@
   const jjmm = (d) => String(d || '').split('-').reverse().slice(0, 2).join('/');
   function statutDemande(manque) {
     const dem = manque.filter((c) => c.demande).sort((a, b) => String(b.demande.date).localeCompare(String(a.demande.date)))[0];
-    if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}`; return `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
+    if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; return `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
     return '<br><span class="ou" style="color:var(--manque)">Pas encore demandé</span>';
   }
 
