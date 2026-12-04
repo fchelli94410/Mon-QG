@@ -49,7 +49,7 @@ export const lireMemoire = (path, opts) => sb(path, opts);
 export const PREFIXE_FICHIER = 'fichier:';
 const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
 const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 une fois la recherche réparée → même lecture gardée 10 min par instance
-export async function fichiersDesAnnees(ans, o = {}) { const k = ans.join(','), c = FICHIERS_CACHE.get(k); if (!o.frais && c && Date.now() - c.t < 600000) return c.l; const l = await fichiersLus(ans, o); FICHIERS_CACHE.set(k, { t: Date.now(), l }); return l; }
+export async function fichiersDesAnnees(ans, o = {}) { const k = ans.join(','), c = FICHIERS_CACHE.get(k); if (!o.frais && c && Date.now() - c.t < 600000) return c.l; const l = fichiersLus(ans, o); FICHIERS_CACHE.set(k, { t: Date.now(), l }); l.catch(() => FICHIERS_CACHE.delete(k)); return l; }
 async function fichiersLus(ans, { max = 20000 } = {}) {
   if (!memoireActive()) return [];
   const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');

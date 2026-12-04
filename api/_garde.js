@@ -105,6 +105,8 @@ export async function controle({ finA = Date.now() + 50000 } = {}) {
     try { const r = await fn(); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
   };
+  // 04/12 : la liste des fichiers OneDrive (recherche partout) se charge pendant les autres contrôles (sinon 60 s dépassées)
+  import('./_souvenirs.js').then((m) => { const y = new Date().getFullYear(); for (const a of [y - 1, y, y + 1]) m.fichiersDesAnnees([a]).catch(() => {}); }).catch(() => {});
   await essai('schéma de la base', async () => { const { ecartsSchema } = await import('./_schema.js'); const e = ecartsSchema(await schemaEnLigne()); return e.length ? { erreur: e.join(' ; ') } : {}; });
   const { lireVue } = await import('./_coeur/api.js');
   for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
