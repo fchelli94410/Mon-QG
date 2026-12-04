@@ -1122,7 +1122,7 @@ export const TOOLS = [
   {
     name: 'mes_relances',
     title: 'Mes relances',
-    description: "Attentes (Franck attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule.",
+    description: "Attentes (Franck attend une réponse) et échéances (date butoir) en cours : celles à relancer aujourd'hui ou en retard d'abord, puis les autres. Lecture seule. Avant d'en parler à Franck : cherche les éléments de l'attente (chercher_document, memoire), coche ce que tu trouves (modifier_relance avec la preuve) et ne lui demande que ce qui reste introuvable.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -1135,7 +1135,7 @@ export const TOOLS = [
   {
     name: 'ajouter_relance',
     title: 'Suivre une relance',
-    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (Franck doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ».",
+    description: "Ajoute une attente (Franck attend une réponse de quelqu'un, ou veut retenter plus tard). Par défaut : envoyé aujourd'hui, prochaine relance dans 5 jours ouvrés. Si la relance remplace une tâche (Franck en parle depuis la carte de la tâche, ou dit « relance-moi demain » pour une tâche du jour), donne son id dans tache : la tâche est rangée (pas comptée faite) et sort de sa journée, la relance prend le relais. ÉCHÉANCE (Franck doit agir avant une date butoir, ex. « je dois vider Binance avant le 31/12 ») : donne date_limite ; elle entre dans sa journée la veille, « Continuer » ou « Finir ». ÉLÉMENTS : écris dossier « Qui : A, B et C » (une chose attendue par élément) ; chaque élément reçu (fichier rangé, mail de la même société, autre fil compris) se coche seul et l'attente se ferme quand tout est coché. Signer ou payer = ajouter_tache, pas une attente. Jamais d'attente sur un mail non envoyé (brouillon) : tâche « envoyer ».",
     inputSchema: {
       type: 'object', required: ['dossier'],
       properties: { mail: MAIL_PARAM,

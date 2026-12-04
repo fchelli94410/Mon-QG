@@ -16,6 +16,7 @@ tout a été migré tel quel, avec les mêmes résultats avant et après (preuve
 | `config/perso.json` | déclaration et avis 2025, revenus connus 2026 | `api/_perso.js` |
 | `config/fiscalite.json` | barème de l'impôt sur le revenu, impôt sur les sociétés, déduction 10 %, prélèvements sociaux ; chaque valeur avec sa source | `api/_perso.js`, `api/_chelsy.js`, `api/_lmnp.js` |
 | `config/pointage.json` | règles du pointage bancaire (sans facture, fournisseurs, enseignes, villes, comptes mixtes…) | `robots/pointage.mjs` |
+| `config/fermeture.json` | fermeture seule des attentes : seuils, mots vides, synonymes, accusés, promesses, texte cité, domaines grand public | `api/_fermeture.js` |
 
 `api/_config.js` lit ces fichiers, les **vérifie** (bien sans id, bien en double, document sans fréquence, expression illisible…) et les compile.
 Une configuration fausse **arrête le chargement** avec un message clair : jamais un écran faux en silence.

@@ -288,6 +288,13 @@ export function guichet(k) {
       // (« est-ce la réponse ? » et « même attente ? » viennent de la même personne : un objet différent peut être la vraie réponse)
       if (x && y && sansRapport(x, y)) return { raison: 'rapprochement sans rapport (aucun mot commun)', preuve: `« ${court(x, 45)} » ≠ « ${court(y, 45)} »` };
     }
+    // 04/12 (fermeture automatique, api/_fermeture.js) : l'attente visée est déjà fermée → la question n'a plus lieu d'être
+    if (['fermer_relance', 'decider_relance', 'reunir_relances'].includes(type) || (type === 'rattacher' && (q.action || {}).table === 'qg_relances')) {
+      for (const id of l.relances) {
+        const x = await base.un('qg_relances', 'id', id).catch(() => null);
+        if (x && x.statut !== 'ouverte') return { raison: 'attente déjà fermée', preuve: court(x.objet, 80) };
+      }
+    }
     const fiche = await ficheDe(q, l).catch(() => null);
     const theme = themeSens(q, fiche);
     const depuis = String(q.posee_le || q.cree_le || aujourdhui()).slice(0, 10);

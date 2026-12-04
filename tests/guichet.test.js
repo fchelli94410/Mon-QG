@@ -378,3 +378,18 @@ test('Oui / Non seulement : une question à plusieurs boutons devient une questi
     assert.match(vv.sous, /Je le garde dans l’agenda \?/);
   } finally { brancherGuichet(null); }
 });
+
+// 04/12 (fermeture automatique) : la question « c'est la réponse pour… ? » d'une attente fermée seule n'est jamais montrée.
+test('B : attente déjà fermée (fermeture automatique) → sa question est traitée seule, jamais montrée', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+    const r = await c.creerRelance({ objet: 'Fideliance : FEC 2025, accusé de dépôt', contact: 'Vanessa Soubrier', forcer: true });
+    const { question } = await c.poserQuestion({ cle: 'fermeture:test', texte: 'Fichier « FEC 2025 » le 02/12 : ça règle « FEC 2025 » ?', action: { type: 'fermer_relance', relance: r.relance.id } });
+    assert.equal(question.statut, 'ouverte');
+    await c.fermerRelance(r.relance.id, 'reponse');
+    const b = await c.guichet().trier({ notion: false, budgetMs: 60000 });
+    assert.ok(b.fermees.some((x) => x.raison === 'attente déjà fermée'), JSON.stringify(b.fermees));
+    assert.ok(!b.ouvertes.some((x) => x.id === question.id));
+  } finally { brancherGuichet(null); }
+});

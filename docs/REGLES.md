@@ -40,6 +40,12 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | R6 | Échéance : « Continuer » (mail, appel, déplacement, attendre une réponse, autre → tâche demain dans le même dossier, échéance à J+7) ou « Finir ». « Attendre une réponse » ne ferme l'échéance que si l'attente est vraiment créée. | `_coeur/api.js` `continuer` |
 | R7 | Ne plus suivre une attente = **Abandonner**. | `public/jour.js`, `_coeur/api.js` `relance_abandon` |
 | R8 | Brouillons « Préparer la relance » / « Préparer la réponse » : brouillon Outlook dans le fil, Century Gothic 12, style Franck, **jamais envoyé**. | `_coeur/relanceBrouillon.js`, `_coeur/brouillons.js`, `relance.js` |
+| F1 | Une attente = des **éléments** pris dans son titre « Qui : A, B et C » (un par chose attendue). Signer ou payer = tâche, jamais un élément attendu. | `_fermeture.js` `elementsDe`, `mcp.js` `ajouter_relance` |
+| F2 | Un élément est **coché seul**, quel que soit le fil : fichier rangé (OneDrive) portant ses mots, daté après l'envoi ; ou mail de la même société (même adresse ou domaine, jamais gmail/orange…) avec la pièce ou la réponse complète. Accusé de réception, promesse (« je vous l'envoie demain »), texte cité ou logo seul ne cochent rien. | `_fermeture.js` `evaluerElement`, `config/fermeture.json` |
+| F3 | Chaque élément coché est écrit dans les Notes de l'attente (« ☑ élément — preuve (jj/mm) ») ; tous cochés → attente fermée seule + ligne de journal « Attente fermée seule ». | `_fermeture.js` `passerAttentes` |
+| F4 | Attente sur un mail jamais envoyé (rien dans Éléments envoyés, ni téléphone/site) → tâche « Envoyer … », pas d'attente. | `_fermeture.js` `evaluerAttente` |
+| F5 | Doute (preuve partielle) → **une** question qui cite le fichier ou le mail trouvé et sa date : « Fichier « X » le jj/mm : ça règle « élément » ? ». Jamais « c'est la même attente que… ». | `_fermeture.js`, `_coeur/guichet.js` |
+| F6 | Question encore ouverte sur une attente déjà fermée → « Traité » seule, jamais montrée. Passe chaque heure (6h–24h) sur 12 attentes (`op=attentes`). | `_coeur/guichet.js` `reponseExistante`, `.github/workflows/memoire.yml` |
 
 ### Questions
 | # | Règle | Où |
@@ -92,6 +98,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |
 |---|---|---|---|
+| Attente fermée seulement par une réponse dans le **même fil** de mails (`reponseFerme`, `certitudeReponse`) : un document ou une réponse dans un autre fil laissait l'attente ouverte | — | F1–F6 (éléments cochés quel que soit le fil) | 04/12 (code du même fil gardé, complété par `_fermeture.js`) |
 | Tolérance d'1 € dans le contrôle des chiffres communs (`<= 100` centimes) | 20/11 | C1 (zéro écart, cause écrite) | 04/12 |
 | Bilan FCI juste « à 1 € près » | 20/11 | C1 | 04/12 |
 | Biens, contrats et chiffres écrits dans le code (`BIENS`, `SOCIETES`, `ANNEE_2025`…) | — | C2 (`config/*.json`) | 04/12 |

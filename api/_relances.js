@@ -21,7 +21,8 @@ export function relance(page) {
   return {
     id: page.id, dossier: txt(p.Dossier), contact: txt(p.Contact) || null, statut: sel(p.Statut) || null, canal: sel(p.Canal) || null,
     envoye_le: day(p['Envoyé le']), prochaine_relance: day(p['Prochaine relance']),
-    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url, lienQG: txt(p['Lien QG']) || ''
+    nombre_relances: num(p['Nombre de relances']) || 0, projet: txt(p.Projet) || null, notes: txt(p.Notes) || null, lien: page.url, lienQG: txt(p['Lien QG']) || '',
+    cree_le: page.created_time ? String(page.created_time).slice(0, 10) : null // 04/12 : vraie date de départ (« Envoyé le » avance à chaque relance)
   };
 }
 

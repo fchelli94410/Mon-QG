@@ -14,7 +14,8 @@ const req = createRequire(import.meta.url);
 const FICHIERS = {
   'lmnp.json': () => req('../config/lmnp.json'), 'gestion.json': () => req('../config/gestion.json'), 'commun.json': () => req('../config/commun.json'),
   'fci.json': () => req('../config/fci.json'), 'chelsy.json': () => req('../config/chelsy.json'), 'perso.json': () => req('../config/perso.json'),
-  'fiscalite.json': () => req('../config/fiscalite.json'), 'pointage.json': () => req('../config/pointage.json')
+  'fiscalite.json': () => req('../config/fiscalite.json'), 'pointage.json': () => req('../config/pointage.json'),
+  'fermeture.json': () => req('../config/fermeture.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -114,3 +115,4 @@ const fisc = chiffres('fiscalite.json');
 fisc.baremeIR = { ...fisc.baremeIR, tranches: fisc.baremeIR.tranches.map(([haut, taux]) => [haut === null ? Infinity : haut, taux]) };
 export const FISCALITE = fisc;
 export const POINTAGE = chiffres('pointage.json');
+export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique des attentes (04/12)

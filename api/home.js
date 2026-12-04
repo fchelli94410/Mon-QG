@@ -593,6 +593,12 @@ export default async function handler(req, res) {
     try { return send(res, 200, await synchroniser({ budgetMs: 38000 }) /* 26/11 : 50 s + dernier paquet de mails dépassait les 60 s de Vercel */); }
     catch (e) { console.warn('mémoire', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  // 04/12 : fermeture automatique des attentes (api/_fermeture.js), juste après chaque mise à jour de la mémoire (robot GitHub, toutes les heures)
+  if (op === 'attentes') {
+    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
+    try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000 })); }
+    catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
+  }
   if (op === 'tri') {
     try {
       // 03/12 : entretien de la liste (doublons, petits dossiers, rattachement, sites) : son propre passage de nuit (cron Vercel)

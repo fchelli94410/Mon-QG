@@ -1,0 +1,176 @@
+{
+  "_doc": "Fermeture automatique des attentes (04/12/2026). Une attente = des éléments (« A, B et C » dans son titre). Un élément se coche seul sur preuve : fichier rangé, mail ou pièce jointe de la même société, dans n'importe quel fil. Voir docs/REGLES.md F1-F6.",
+  "seuils": {
+    "partDocument": 0.66,
+    "motsDocumentMin": 2,
+    "relancesParPassage": 6
+  },
+  "motsVides": [
+    "reponses",
+    "questions",
+    "question",
+    "validation",
+    "valider",
+    "demande",
+    "demandes",
+    "envoi",
+    "envoyer",
+    "dernieres",
+    "derniers",
+    "point",
+    "points",
+    "sujet",
+    "infos",
+    "information",
+    "informations",
+    "precisions",
+    "confirmation",
+    "retour",
+    "retours",
+    "concernant",
+    "suite",
+    "chelli",
+    "franck"
+  ],
+  "motsDocument": [
+    "fec",
+    "attestation",
+    "facture",
+    "factures",
+    "releve",
+    "releves",
+    "accuse",
+    "liasse",
+    "bilan",
+    "contrat",
+    "avis",
+    "certificat",
+    "devis",
+    "bail",
+    "baux",
+    "quittance",
+    "kbis",
+    "plaquette",
+    "tableau",
+    "echeancier",
+    "justificatif",
+    "justificatifs",
+    "livre",
+    "declaration",
+    "formulaire",
+    "proces",
+    "mandat",
+    "statuts",
+    "decompte",
+    "etat",
+    "copie",
+    "pv"
+  ],
+  "synonymes": [
+    [
+      "ar",
+      "accuse",
+      "depot",
+      "deposee",
+      "depose",
+      "teledeclaration"
+    ],
+    [
+      "rectif",
+      "rectificatif",
+      "rectificative",
+      "corrige",
+      "corrigee",
+      "corriges",
+      "corrigees",
+      "modifie",
+      "modifiee",
+      "modifs",
+      "modifications"
+    ],
+    [
+      "impot",
+      "impots",
+      "declaration",
+      "fiscal",
+      "fiscale",
+      "2042",
+      "revenus"
+    ],
+    [
+      "liasse",
+      "plaquette",
+      "comptes",
+      "annuels"
+    ],
+    [
+      "contrat",
+      "mandat",
+      "convention"
+    ],
+    [
+      "bail",
+      "baux",
+      "location"
+    ],
+    [
+      "abandon",
+      "abandons",
+      "renonciation"
+    ],
+    [
+      "pv",
+      "proces",
+      "verbal"
+    ]
+  ],
+  "accuse": {
+    "re": "^\\s*(bien re[cç]u|je regarde|je reviens vers vous|je vous r[ée]ponds|merci,? (c'est )?not[ée])",
+    "f": "i"
+  },
+  "actionFranck": {
+    "re": "\\b([àa] signer|signer votre|vous invite [àa] signer|signature (requise|en attente|[ée]lectronique)|[àa] payer|payer votre|r[ée]gler votre facture)\\b",
+    "f": "i"
+  },
+  "generiques": [
+    "gmail.com",
+    "googlemail.com",
+    "hotmail.com",
+    "hotmail.fr",
+    "outlook.com",
+    "outlook.fr",
+    "live.com",
+    "live.fr",
+    "yahoo.com",
+    "yahoo.fr",
+    "icloud.com",
+    "me.com",
+    "orange.fr",
+    "wanadoo.fr",
+    "free.fr",
+    "sfr.fr",
+    "laposte.net",
+    "bbox.fr",
+    "neuf.fr",
+    "gmx.fr",
+    "gmx.com",
+    "proton.me",
+    "protonmail.com"
+  ],
+  "moi": {
+    "re": "^(fchelli(\\+[\\w-]+)?@altedis\\.com|chellifranck@gmail\\.com)$",
+    "f": "i"
+  },
+  "citation": {
+    "re": "(\\n|^)\\s*(De|From|Envoyé|Sent)\\s?:|-----\\s*(Original|Message d'origine)|\\bLe .{5,80} a écrit\\s?:|\\nObjet\\s?:",
+    "f": "i"
+  },
+  "promesse": {
+    "re": "\\b(je (vous )?(l'|les )?envoie (demain|bient[oô]t|d[eè]s que)|je reviens vers vous|je regarde (et|ça)|je vous tiens au courant|la semaine prochaine|en cours de traitement)\\b",
+    "f": "i"
+  },
+  "pieceVide": {
+    "re": "^(image\\d*|outlook-|logo|signature)[\\w.-]*\\.(png|jpe?g|gif)$",
+    "f": "i"
+  }
+}
