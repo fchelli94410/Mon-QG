@@ -445,6 +445,8 @@ export function guichet(k) {
         const fiche = await ficheDe(q, l).catch(() => null);
         const memeSujet = dossier && fiche && id(fiche.id) === id(dossier);
         if (memeSujet && clos) raison = 'sujet clos dans une discussion avec Claude';
+        // « ne plus demander » sur ce sujet (Franck, 04/12) : toutes ses questions se ferment
+        else if (memeSujet && /ne plus (me )?(le )?(demander|poser)|plus (aucune|de) question/i.test(norm(texte).replace(/[̀-ͯ]/g, ''))) raison = 'Franck : ne plus demander sur ce sujet';
         else if ((memeSujet || !dossier) && CONCLU.test(texte) && couvre(texte, themeSens(q, fiche), { strict: !memeSujet })) raison = 'réponse donnée à Claude';
       }
       if (!raison) continue;

@@ -301,3 +301,15 @@ test('B : un rendez-vous déjà passé n’est plus demandé (OK / Annuler)', as
   const futur = { ...q, action: { type: 'rdv_ajoute', rdv: { titre: 'Foot', jour: '2099-12-01' } } };
   assert.ok(!presenter(futur, { taches: [], relances: [] }).inutile);
 });
+
+test('F : « ne plus demander » dit à Claude sur un sujet ferme toutes ses questions', async () => {
+  brancherGuichet({ fiches: async () => [{ id: 'f-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: '' }], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const base = baseMemoire({ qg_questions: [{ id: 'q-c', cle: 'coach:c', statut: 'ouverte', posee_le: '2026-11-27', cree_le: '2026-11-27T04:11:00Z', choix: ['Oui', 'Non'],
+      texte: 'Cleerz Courbevoie : dégâts + contrat 2027 : Fabien a-t-il répondu à ton mail du 09/11 ?', action: { type: 'coach_dossier', dossier: 'f-cleerz' }, contexte: { dossier_id: 'f-cleerz' } }] });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const f = await c.guichet().fermerParClaude({ dossier: 'f-cleerz', texte: 'RÉGLÉ 04/12 : Franck : je l’ai déjà dit, ne plus demander.' });
+    assert.equal(f.length, 1);
+    assert.equal(base.tables.qg_questions[0].statut, 'repondue');
+  } finally { brancherGuichet(null); }
+});
