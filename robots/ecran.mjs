@@ -96,6 +96,17 @@ async function parcourir(contexte, chemin, taille) {
   await p.close();
 }
 
+// Contrôles de calcul lus tels quels (mêmes données que l'écran) : écarts, cohérence avec la base commune, FEC
+for (const an of [2025, 2026]) {
+  try {
+    const r = await fetch(`${BASE}/api/lmnp?vue=chiffres&an=${an}&frais=1`, { headers: { Authorization: 'Bearer ' + (await jwt()) } });
+    const c = await r.json();
+    for (const a of (c.autocontrole && c.autocontrole.anomalies) || []) noter(`/lmnp › ${an} › calculs`, `écart : ${JSON.stringify(a).slice(0, 600)}`);
+    for (const x of (c.coherence || []).filter((x) => !x.ok)) noter(`/lmnp › ${an} › cohérence`, `${x.bien} — ${x.libelle} : base ${x.attendu / 100} € · registre ${x.registre / 100} € · écart ${x.ecart / 100} € (${x.lignes} lignes)`);
+    console.log(`CHIFFRES ${an} : ${JSON.stringify({ total: c.total, fiscal: c.fiscal, coherence: c.coherence, second_moteur: c.autocontrole && c.autocontrole.second_moteur }).slice(0, 4000)}`);
+  } catch (e) { noter(`/lmnp › ${an} › calculs`, 'lecture impossible : ' + e.message); }
+}
+
 const navigateur = await chromium.launch();
 const TAILLES = { telephone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, pc: { viewport: { width: 1440, height: 900 } }, sombre: { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } };
 const PAGES = (process.env.PAGES || '/lmnp').split(',');
