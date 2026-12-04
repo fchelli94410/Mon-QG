@@ -20,7 +20,7 @@ import { ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP } from './_l
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
-import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite } from './_coeur/pont.js';
+import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
 
 const TZ = 'Europe/Paris';
 const PROTOCOL = '2025-06-18';
@@ -311,8 +311,9 @@ export const TOOLS = [
       const notionDec = () => q({ and: [{ property: 'Type', select: { equals: 'Décision' } }, { property: 'Quand', date: { on_or_after: since } }] }, 20).then((d) => (d.results || []).map(line)).catch(() => []);
       // 17/11 15 h 50 (Franck : « rien n'est à jour ») : une question du Coach restait sur l'accueil 5 h 30 après sa décision prise
       // avec Claude. Claude voit maintenant les questions ouvertes (avec id) et les ferme dans noter_journal (regle_coach).
-      const coachP = q({ and: [{ property: 'Type', select: { equals: 'Coach' } }, { property: 'Statut', select: { equals: 'À valider' } }] }, 30)
-        .then((d) => (d.results || []).map((r) => ({ id: r.id, ...line(r) }))).catch(() => null);
+      // 04/12 (règles A, D) : plus de liste « questions du Coach » ni de file de 5 : le guichet vérifie toutes les questions
+      // (et reprend les anciennes du Coach Notion), puis UNE seule est donnée à Claude, la plus urgente.
+      const qmqP = questionsOuvertes(1, { notion: true, budgetMs: 9000 }).catch(() => ({ liste: [], en_attente: 0 }));
       const [dec, dos, disc] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
         (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
@@ -326,22 +327,19 @@ export const TOOLS = [
       const som = dos ? sommaire(dos) : null;
       const dus = som ? som.en_cours.filter((d) => d.prochain_point && d.prochain_point <= auj) : [];
       const autres = som ? som.en_cours.filter((d) => !dus.includes(d)).map((d) => d.ligne.split(' · ')[0]) : [];
-      const coach = await coachP;
-      // 28/11 refonte : les questions Oui/Non de Mon QG (doublons, rendez-vous trouvés dans les mails, réponses probables…)
-      const qmq = await questionsOuvertes(5).catch(() => []);
+      const qmq = await qmqP;
       const dpc = await demandesPourClaude().catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
         sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
         autres_sujets: autres,
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
-        ...(Array.isArray(coach) && coach.length ? { questions_coach_ouvertes: coach.map((c) => ({ id: c.id, titre: c.titre })) } : {}),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
-        ...(Array.isArray(qmq) && qmq.length ? { questions_mon_qg: qmq } : {}),
+        ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
-        consigne: "Question du Coach réglée par une décision : noter_journal avec regle_coach = son id."
+        consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? " Demandes pour Claude (dites par Franck au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait." : '')
-          + (Array.isArray(qmq) && qmq.length ? " Questions Mon QG : après avoir répondu à Franck, pose-lui la première (sujet en gras, question courte, ses choix), UNE seule à la fois ; sa réponse = repondre_question (id, choix exact). Jamais de réponse à sa place." : '')
+          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (sujet en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
       };
     }
   },
@@ -367,8 +365,8 @@ export const TOOLS = [
   {
     name: 'repondre_question',
     title: 'Répondre à une question de Mon QG',
-    description: "Enregistre la réponse de Franck à une question Oui/Non de Mon QG (questions_mon_qg de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que Franck a lui-même donnée, jamais devinée.",
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (questions_mon_qg)' }, choix: { type: 'string', description: 'Le choix de Franck, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler)' } }, required: ['id', 'choix'] },
+    description: "Enregistre la réponse de Franck à une question Oui/Non de Mon QG (question_du_moment de lire_en_premier) : même effet qu'un appui sur l'accueil (rendez-vous posé dans l'agenda, doublon réuni, relance fermée…). Seulement avec la réponse que Franck a lui-même donnée, jamais devinée.",
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'id de la question (question_du_moment)' }, choix: { type: 'string', description: 'Le choix de Franck, exactement comme dans la liste choix (ex. Oui, Non, OK, Annuler)' } }, required: ['id', 'choix'] },
     async run(a) { return repondreQuestion(String(a.id || ''), String(a.choix || '')); }
   },
   {
@@ -696,7 +694,7 @@ export const TOOLS = [
   {
     name: 'noter_journal',
     title: 'Noter dans le journal',
-    description: "Écrit une ligne dans le Journal Mon QG : une Décision (Franck vient de décider quelque chose : Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question du Coach (Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée par ligne). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
+    description: "Écrit une ligne dans le Journal Mon QG : une Décision (Franck vient de décider quelque chose : Titre = la décision en une phrase, Résumé = le contexte), une Activité (ce qui vient d'être fait), un Objectif (nouvelle mission : Statut En cours, Étape 1 à 4, Tour 1 à 3, Résumé = où on en est), ou une question (type Coach : Titre = la question courte à laquelle Franck répond Oui ou Non sur l'accueil, Résumé = ce que tu feras s'il dit Oui ; une seule idée ; elle passe par le guichet unique : pas posée si la réponse est déjà écrite, une seule à la fois sur l'accueil). Pour mettre à jour un objectif existant, donne son id (vu dans mon_journal) ; Statut Terminé à la fin.",
     inputSchema: {
       type: 'object', required: ['type'],
       properties: {
@@ -707,15 +705,28 @@ export const TOOLS = [
         statut: { type: 'string', enum: ['En cours', 'Terminé'] },
         etape: { type: 'integer', minimum: 1, maximum: 4 },
         tour: { type: 'integer', minimum: 1, maximum: 3 },
-        regle_coach: { type: 'array', items: { type: 'string' }, description: "Id des questions du Coach (questions_coach_ouvertes de lire_en_premier) que cette ligne règle : elles passent « Traité » et quittent l'accueil tout de suite. Sans titre : ferme seulement ces questions." },
+        regle_coach: { type: 'array', items: { type: 'string' }, description: "Id des questions (question_du_moment de lire_en_premier) que cette ligne règle : elles passent « Traité » et quittent l'accueil tout de suite. Sans titre : ferme seulement ces questions." },
         reponse: { type: 'string', enum: ['Oui', 'Non', 'Autre'], description: 'Réponse claire de Franck à ces questions, si elle existe.' }
       }
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
       const ds = journalDs();
-      const coach = await fermerCoach(a.regle_coach, a.reponse, ds);
+      // 04/12 (règle F) : les ids peuvent être ceux du guichet (cœur) ou d'anciennes questions du Coach (Notion)
+      const ids = Array.isArray(a.regle_coach) ? a.regle_coach : [];
+      const viaCoeur = await reglerParClaude({ ids, reponse: a.reponse || null, texte: a.type === 'Coach' ? '' : [a.titre, a.resume].filter(Boolean).join(' — ') });
+      const restent = ids.filter((id) => !(viaCoeur || []).some((f) => cleanId(f.id) === cleanId(id)));
+      const coachN = restent.length ? await fermerCoach(restent, a.reponse, ds) : null;
+      const coach = (viaCoeur && viaCoeur.length) || coachN ? [...(viaCoeur || []).map((f) => ({ id: f.id, ok: true, titre: f.texte })), ...(coachN || [])] : null;
       if (coach && !a.titre && !a.id) return { ok: coach.every((c) => c.ok), questions_coach_fermees: coach };
+      // 04/12 (règle A) : une question écrite par Claude passe par le guichet (plus de ligne « Coach » dans le Journal)
+      if (a.type === 'Coach' && !a.id) {
+        if (!a.titre) throw new Error('Il faut un titre.');
+        const p = await poserParClaude({ cle: 'claude:' + Date.now().toString(36) + ':' + clip(a.titre).slice(0, 60), texte: clip(a.titre), action: { type: 'coach_claude' },
+          contexte: { titre: clip(a.titre).slice(0, 80), sous: a.resume ? clip(a.resume).slice(0, 160) : '', qui: 'Claude', quand: new Date().toISOString(), oui: a.resume ? clip(a.resume).slice(0, 120) : null, source: 'claude' } });
+        if (!p) return { ok: false, erreur: 'Le cœur de Mon QG ne répond pas : question pas posée.' };
+        return { ok: true, ...(p.evitee ? { pas_posee: 'réponse déjà connue : ' + p.evitee.raison } : p.fusionnee ? { reunie: 'même question déjà en attente' } : { question: p.question && p.question.id }) };
+      }
       const avecCoach = (r) => (coach ? { ...r, questions_coach_fermees: coach } : r);
       const props = {};
       if (a.titre) props.Titre = { title: [{ text: { content: clip(a.titre) } }] };
@@ -734,7 +745,6 @@ export const TOOLS = [
       props.Type = { select: { name: a.type } };
       props.Quand = { date: { start: new Date().toISOString() } };
       if (a.type === 'Objectif' && !a.statut) props.Statut = { select: { name: 'En cours' } };
-      if (a.type === 'Coach') props.Statut = { select: { name: 'À valider' } };
       const created = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props }));
       return avecCoach({ ok: true, id: created.id, ligne: 'créée' });
     }
@@ -966,7 +976,10 @@ export const TOOLS = [
     } },
     async run(a) {
       if (!memoireActive()) return { ok: false, erreur: 'mémoire pas encore branchée : rien enregistré (le dire à Franck une fois).' };
-      return retenirDiscussion(a);
+      const r = await retenirDiscussion(a);
+      // 04/12 (règle F) : un fait retenu qui règle une question ouverte la ferme
+      const f = await reglerParClaude({ texte: [...(Array.isArray(a.faits) ? a.faits : []), a.resume || ''].join(' — ') });
+      return f && f.length ? { ...r, questions_fermees: f.map((x) => x.texte) } : r;
     }
   },
   {
@@ -1087,7 +1100,9 @@ export const TOOLS = [
           if (a.clos) fin = await k.finirDossier(n.id, n.titre);
         }
       } catch (e) { console.warn('dossier cœur :', e.message); }
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: fin.taches_ouvertes.map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+      // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
+      const qf = await reglerParClaude({ dossier: n.id, clos: !!a.clos, texte: [a.ou, a.note].filter(Boolean).join(' — ') });
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: fin.taches_ouvertes.map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {

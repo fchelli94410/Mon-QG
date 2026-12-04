@@ -250,22 +250,29 @@ export function aPoser(dossiers, dejaPosees, aujourdhui = dayParis(), max = MAX_
     .sort((a, b) => String(a.echeance || '9').localeCompare(String(b.echeance || '9')) || String(a.prochain).localeCompare(String(b.prochain)))
     .slice(0, max);
 }
-export async function questionsDuJour() {
+// 04/12 (règle A) : la question du matin sur un sujet passe par le guichet unique (api/_coeur/guichet.js) : réponse déjà écrite
+// (journal, fiche « RÉGLÉ », sujet clos) → pas de question ; sinon elle entre dans la file (une seule question à la fois).
+// Plus aucune question « Coach » écrite dans le Journal Notion.
+export async function questionsDuJour({ k = null } = {}) {
   const aujourdhui = dayParis();
-  const [dossiers, ouvertes] = await Promise.all([dossiersOuverts(), coachEnCours()]);
-  const deja = new Set(ouvertes.map((r) => txt(r.properties.Question)).filter((q) => q.startsWith(MARQUE)).map((q) => q.slice(MARQUE.length).replace(/-/g, '')));
-  const place = Math.max(0, MAX_COACH - deja.size);
-  const liste = aPoser(dossiers, deja, aujourdhui, place);
+  const { baseActive } = await import('./_coeur/base.js');
+  if (!k && !baseActive()) return { posees: 0, en_attente: 0 };
+  const c = k || (await import('./_coeur/index.js')).coeur({ qui: 'coach' });
+  const dossiers = await dossiersOuverts();
+  const ouvertes = await c.base.lire('qg_questions', { statut: 'ouverte' });
+  const deja = new Set(ouvertes.filter((q) => (q.action || {}).type === 'coach_dossier').map((q) => String(q.action.dossier).replace(/-/g, '')));
+  const liste = aPoser(dossiers, deja, aujourdhui, Math.max(0, MAX_COACH - deja.size));
+  let posees = 0;
   for (const d of liste) {
-    await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
-      Titre: { title: [{ text: { content: texteQuestion(d).slice(0, 200) } }] },
-      Type: { select: { name: 'Coach' } }, Statut: { select: { name: 'À valider' } },
-      Quand: { date: { start: new Date().toISOString() } },
-      Question: rt(MARQUE + d.id),
-      'Résumé': rt([d.fiche.ou, d.fiche.attend && 'On attend : ' + d.fiche.attend].filter(Boolean).join(' · ') || null)
-    } }));
+    const r = await c.poserQuestion({
+      cle: `coach:${d.id.replace(/-/g, '')}:${d.prochain}`,
+      texte: texteQuestion(d),
+      action: { type: 'coach_dossier', dossier: d.id },
+      contexte: { dossier_id: d.id, titre: d.titre, sous: d.relances >= 3 && d.contact ? texteQuestion(d).slice(d.titre.length + 3) : d.question, qui: d.contact ? d.contact.replace(MAIL_RE, '').replace(/[()<>,;]/g, ' ').trim() : null, echeance: d.echeance || null, source: 'coach' }
+    });
+    if (r.nouvelle) posees++;
   }
-  return { posees: liste.length, en_attente: deja.size };
+  return { posees, en_attente: deja.size };
 }
 
 // ---------- Réponse de Franck à une question du Coach ----------

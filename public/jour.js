@@ -89,8 +89,15 @@ function ligne(l, { date = false } = {}) {
 const rdv = (e) => `<li class="rdv"><span class="h">${e.journee ? 'Journée' : esc(heure(e.debut))}</span><span class="t">${esc(e.titre)}</span></li>`;
 const projet = (p) => `<li class="projet"><a href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="t">${esc(p.titre)}</span>${p.detail ? `<span class="s">${esc(p.detail)}</span>` : ''}</a></li>`;
 
-const questions = (qs, enPlus) => qs.map((q) => `<div class="question" data-q="${esc(q.id)}"><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')
-  + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} ensuite</p>` : '');
+// 04/12 (règles D, E) : UNE seule question à la fois ; elle dit qui a écrit, l'objet, la date et l'heure,
+// et ce que « Oui » et « Non » déclenchent. Les autres attendent, rangées par urgence.
+const questionHTML = (q) => {
+  const origine = [q.qui ? `De ${q.qui}` : 'Question de Mon QG', q.objet ? `« ${q.objet} »` : '', q.quand ? `le ${q.quand}` : ''].filter(Boolean).join(' · ');
+  const eff = [q.oui ? `<b>${esc(q.choix_oui || 'Oui')}</b> : ${esc(q.oui)}` : '', q.non && q.choix_non ? `<b>${esc(q.choix_non)}</b> : ${esc(q.non)}` : ''].filter(Boolean).join('<br>');
+  return `<div class="question" data-q="${esc(q.id)}"><p class="qo">${esc(origine)}</p><p class="qt">${esc(q.titre || q.texte)}</p>${q.sous ? `<p class="qs">${esc(q.sous)}</p>` : ''}${eff ? `<p class="qe">${eff}</p>` : ''}<div class="choix">${(q.choix || ['Oui', 'Non']).map((c) => `<button data-choix="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`;
+};
+const questions = (qs, enPlus) => qs.slice(0, 1).map(questionHTML).join('')
+  + (enPlus ? `<p class="vide-l">${enPlus} autre${enPlus > 1 ? 's' : ''} en attente : la suivante viendra après ta réponse</p>` : '');
 
 // Groupe repliable (onglets) : fermé par défaut, sauf le premier
 const groupe = (titre, n, corps, ouvert) => `<details class="groupe"${ouvert ? ' open' : ''}><summary><span class="g-t">${esc(titre)}</span><span class="nb">${n}</span></summary>${corps}</details>`;
@@ -128,7 +135,7 @@ const VUES = {
     // Le plus important, ce sont les tâches (Franck, 27/11) : la liste du jour est affichée tout de suite sur l'accueil
     return resume + (reperes ? `<div class="reperes">${reperes}</div>` : '')
       + bloc('À faire aujourd’hui', lignes.length, lignes.length ? `<ul class="liste" id="liste-jour">${lignes.map((l) => ligne(l)).join('')}</ul>` : '<p class="fini-l">Tout est fait pour aujourd’hui.</p>', 'programme', 'b-faire', 'c-faire')
-      + (qs.length ? bloc('Questions', qs.length + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
+      + (qs.length ? bloc('Question', 1 + (d.questions_en_attente || 0), questions(qs, d.questions_en_attente), null, 'b-q', 'c-q') : '')
       + '<p class="ancien"><a href="/siri.html">Parler avec Siri</a></p>';
   },
   // Pages ouvertes depuis les compteurs

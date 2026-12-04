@@ -9,6 +9,7 @@ import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
 import { lireReponse, titreRepondre } from './lecteur.js';
+import { guichet, brancheCoach } from './guichet.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
   const trace = async (table, element, action, avant, apres, par = qui) => {
@@ -30,14 +31,15 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   // ---------- Questions Oui/Non ----------
-  // Une question n'est jamais posée deux fois : sa clé est unique pour toujours dans la base.
-  async function poserQuestion({ cle, texte, action, choix = ['Oui', 'Non'], contexte = null }) {
-    const { ligne, cree } = await insererOuRetrouver('qg_questions', {
-      cle, texte, choix, action, contexte, statut: 'ouverte', posee_le: aujourdhui()
-    });
-    if (cree) await trace('qg_questions', ligne.id, 'posee', null, { texte });
-    return { question: ligne, nouvelle: cree };
+  // 04/12 (règle A) : TOUTE question passe par le guichet (guichet.js) : réponse déjà connue → pas de question ;
+  // même mail / fil / attente → une seule ; réponse → journal + fiche. insererQuestion est l'écriture brute, réservée au guichet.
+  async function insererQuestion(q) {
+    const { ligne, cree } = await insererOuRetrouver('qg_questions', q);
+    return { ligne, cree };
   }
+  let g = null;
+  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch) }));
+  const poserQuestion = (d) => leGuichet().poser(d);
 
   async function repondre(idQuestion, choix, { avant = null } = {}) {
     const q = await base.un('qg_questions', 'id', idQuestion);
@@ -51,6 +53,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       const avantRes = avant ? await avant(q, choix) : null;
       const resultat = await executer(q.action, choix);
       await trace('qg_questions', q.id, 'repondue', null, { choix });
+      // F : réponse notée tout de suite au journal et sur la fiche du sujet ; vaut aussi pour les questions rattachées
+      await leGuichet().apresReponse(prise, choix, { par: qui === 'claude' ? 'Franck (via Claude)' : 'Franck' }).catch((e) => console.warn('après réponse', e.message));
       return { question: prise, resultat, avant: avantRes };
     } catch (e) {
       // l'action a échoué : la question est rendue, Franck pourra répondre à nouveau
@@ -123,6 +127,14 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         if (/attends/.test(choix) && action.relance) { const rel = await creerRelance({ ...action.relance, forcer: true }); return { ...r, relance: rel.relance, relance_action: rel.action }; }
         return r;
       }
+      // 04/12 : anciennes questions du Coach reprises dans la file unique
+      case 'coach_dossier':
+        return /^(Oui|Non)$/.test(choix) ? (await brancheCoach()).repondreDossier(action.dossier, choix) : { rien: true };
+      case 'coach_lien':
+        return oui && action.mail && action.fiche ? (await brancheCoach()).lierFiche(action.mail, action.fiche) : { rien: true };
+      case 'coach_claude':
+      case 'info':
+        return { rien: true };
       default:
         return { rien: true };
     }
@@ -394,7 +406,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         cle: `reponse:${r.id}:${cleMail.toLowerCase()}`,
         texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : est-ce la vraie réponse pour « ${court(r.objet)} » ? (Non = j'attends encore)`,
         action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
-        contexte: { mail_lien: mail.lien || null }
+        contexte: { mail_lien: mail.lien || null, qui: mail.de_nom || mail.de || null, objet: mail.objet || null, quand: mail.recu || mail.quand || null, echeance: r.prochaine || null }
       });
       return { fait: 'doute', question: nouvelle ? question.id : null };
     }
@@ -428,7 +440,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
           cle: `reponse:${r.id}:${String(mail.internet_id || mail.id || '').toLowerCase()}`,
           texte: `${mail.de_nom || mail.de} a écrit « ${court(mail.objet)} » : c'est la réponse pour « ${court(r.objet)} » ?`,
           action: { type: 'fermer_relance', relance: r.id, mail: mail.internet_id || null },
-          contexte: { mail_lien: mail.lien || null }
+          contexte: { mail_lien: mail.lien || null, qui: mail.de_nom || mail.de || null, objet: mail.objet || null, quand: mail.recu || mail.quand || null, echeance: r.prochaine || null }
         });
         if (nouvelle) questions.push(question.id);
       }
@@ -653,7 +665,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   return {
-    base, poserQuestion, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
+    base, poserQuestion, guichet: leGuichet, executer, repondre, commenter, commentaires, reunirTaches, reunirRelances, nettoyerDoublons, rattacher, rattacherDossiers,
     demanderAClaude, demandesPourClaude, demandeFaite,
     creerTache, terminerTache, supprimerTache, rouvrirTache, deplacerTache, ordonnerTache,
     creerRelance, fermerRelance, reporterRelance, relanceEnvoyee, mailRecu, reponseLue,

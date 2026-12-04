@@ -43,10 +43,13 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 ### Questions
 | # | Règle | Où |
 |---|---|---|
-| Q1 | **Une seule question à la fois** sur l'accueil (`MAX_QUESTIONS = 1`). | `_coeur/api.js` |
-| Q2 | Jamais une question dont la réponse existe déjà : elle est passée en « expirée » avant l'affichage. | `_coeur/api.js` `presenter` / `INUTILE` |
-| Q3 | Question claire : qui a écrit, objet, date, ce que « Oui » déclenche. | `_coeur/api.js` `presenter` |
-| Q4 | Une seule source de questions : le cœur (l'ancien « coach » Notion se tait quand le cœur est actif). | `_souvenirs.js` `questionCoach`, `_tri.js` étape coach |
+| QA | **Un seul guichet** (04/12) : toute question de l'accueil (cœur, tri des mails, robots, fiches du matin, Claude, anciennes questions du Coach Notion) passe par `guichet().poser`. Aucun autre module n'écrit dans `qg_questions` ni ne crée de ligne Coach dans Notion (test de contournement). | `_coeur/guichet.js`, `_coeur/index.js` `poserQuestion`, `tests/guichet.test.js` |
+| QB | **Avant de poser, chercher la réponse** : journal (ligne qui cite la question, ou décision sur le même sujet), fiche (« RÉGLÉ jj/mm », sujet clos), mail envoyé ou tâche cochée sur le même mail / fil, fil Outlook qui a avancé, même question déjà répondue. Réponse trouvée → pas posée ; déjà ouverte → « Traité » seule + ligne de journal qui dit pourquoi. Exceptions : rendez-vous et questions périodiques (relance après 2 essais, « Un jour », étape du jour) peuvent revenir. | `_coeur/guichet.js` `reponseExistante`, `trier` |
+| QC | **Doublons réunis** : même mail, même fil ou même attente → une seule question ; la réponse vaut pour toutes. | `_coeur/guichet.js` `clesFusion`, `apresReponse` |
+| QD | **Une seule question à la fois**, file triée par urgence (échéance, puis date) ; « N autres en attente ». | `_coeur/api.js` `fileQuestions`, `public/jour.js` `questions` |
+| QE | **Question claire** : qui a écrit, objet du mail, date et heure, ce que Oui et Non déclenchent, mots simples. | `_coeur/guichet.js` `preparer` / `effets`, `_coeur/api.js` `presenter` |
+| QF | **Réponse enregistrée tout de suite** : journal (Décision), fiche « RÉGLÉ jj/mm : … », étape retirée ; jamais reposée. Une réponse donnée à Claude (`retenir`, `maj_dossier`, `noter_journal`) ferme aussi la question. | `_coeur/guichet.js` `apresReponse`, `fermerParClaude`, `mcp.js` |
+| QG | **Ne demander que l'introuvable** ; un sujet « RÉGLÉ » n'est jamais rouvert par une question. | `_coeur/guichet.js` |
 | Q5 | Revue du dimanche 18 h : expéditeurs douteux, « Un jour » > 30 j, objectifs de fin, dossiers immobiles ; 5 au plus. | `_coeur/revue.js` |
 
 ### Mails
@@ -76,8 +79,10 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 |---|---|---|---|
 | Dossiers triés en « Projets / Suivis / À trier » (`genre` d'un dossier, `suivisAFermer`) | 27/11 | M1, M6 (03/12) | 03/12 |
 | `creerDossier` / `cloreDossier` / table `qg_dossiers` comme porte d'écriture | 26/11 | M2, M3 (`objectifDossier`, `finirDossier`) | 03/12 (table gardée vide) |
-| Jusqu'à 3 questions sur l'accueil | 26/11 | Q1 (une seule) | 03/12 |
-| Questions posées par le coach Notion en plus du cœur | 26/11 | Q4 | 03/12 |
+| Jusqu'à 3 questions sur l'accueil | 26/11 | QD (une seule) | 03/12 |
+| Questions posées par le coach Notion en plus du cœur | 26/11 | QA (guichet unique) | 04/12 |
+| Q1–Q4 du 03/12 (une à la fois, « expirée » avant affichage, présentation, coach muet si cœur actif) : contournées par le Coach du matin, les fiches et Claude | 03/12 | QA–QG | 04/12 |
+| Question du Coach écrite dans le journal Notion (Type Coach, Statut « À valider ») | — | QA : `noter_journal` type Coach → guichet | 04/12 |
 | Prochaine relance à 7 jours (outils de Claude, ancienne base) | — | R1 (5 jours ouvrés) | 03/12 |
 | Cases 1-4 (Tout de suite / Important pas pressé / Vite fait / Peut attendre) comme classement principal | — | T1 (3 états). Le champ reste dans Notion, facultatif | descriptions 03/12 |
 | « Jamais de tâche pour répondre à un mail » (outil `ajouter_tache`) | — | E1 (tâche « Préparer la réponse » créée par le tri) | 03/12 |

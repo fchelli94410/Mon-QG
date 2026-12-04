@@ -1,6 +1,6 @@
 # Plan de travail — Outil LMNP autonome (suivi tenu à jour à chaque étape)
 
-Dernière mise à jour : 03/12/2026 15h. Règle : ce fichier et la fiche Notion « Outils Gestion LMNP » sont mis à jour à chaque étape, et lus avant toute réponse sur l'avancement.
+Dernière mise à jour : 04/12/2026. Règle : ce fichier et la fiche Notion « Outils Gestion LMNP » sont mis à jour à chaque étape, et lus avant toute réponse sur l'avancement.
 
 | # | Livrable | Statut | Preuve |
 |---|----------|--------|--------|
@@ -18,4 +18,6 @@ Dernière mise à jour : 03/12/2026 15h. Règle : ce fichier et la fiche Notion 
 | 12 | Tests de non-régression de chaque incident passé | À FAIRE | tests/ |
 | 13 | Mise en ligne des étapes 8 à 12 + vérification en réel | À FAIRE (accord de Franck pour chaque envoi en production) | Vercel |
 
-Tests : 424 verts (npm test). Critère de fin : autocontrôle vert en réel pour LMNP, FCI, Chelsy et perso, tests verts, documentation à jour, tout enregistré dans Notion.
+| 14 | Questions de l'accueil : guichet unique (entrées : cœur, robots, Coach du matin, fiches, Claude, ancien Coach Notion ; contrôles : journal, fiche « RÉGLÉ », mail / tâche du même fil, doublons) — une seule question claire à la fois | EN LIGNE 04/12 | api/_coeur/guichet.js, tests/guichet.test.js |
+
+Tests : 480 verts (npm test). Critère de fin : autocontrôle vert en réel pour LMNP, FCI, Chelsy et perso, tests verts, documentation à jour, tout enregistré dans Notion.

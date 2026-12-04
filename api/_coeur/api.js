@@ -3,6 +3,7 @@
 // Écriture : POST ?op=coeur { action, ... } — toujours par le point d'écriture unique (index.js).
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
+import { effets, quandLisible } from './guichet.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
@@ -88,7 +89,19 @@ async function donnees(c) {
 // Une question en deux lignes (Franck, 27/11) : le sujet en gras, et dessous ce que Mon QG demande, en court.
 const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 const nom = (c) => String(c || '').replace(/\s*[(;–,].*$/, '').trim();
-export function presenter(q, { taches = [], relances = [] } = {}) {
+// 04/12 (règle E) : chaque question dit qui a écrit, l'objet du mail, la date et l'heure, et ce que « Oui » et « Non » déclenchent.
+export function presenter(q, d = {}) {
+  const p = presenterBase(q, d);
+  if (p.inutile) return p;
+  const ctx = q.contexte || {};
+  const a = q.action || {};
+  const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
+  const qui = ctx.qui || nom(m ? m[1] : '') || (a.mail && a.mail.from && a.mail.from.emailAddress && (a.mail.from.emailAddress.name || a.mail.from.emailAddress.address)) || null;
+  const objet = ctx.objet || (m ? m[2] : null) || (a.mail && a.mail.subject) || null;
+  const e = effets(q);
+  return { ...p, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le), oui: e.oui, non: e.non, choix_oui: e.premier, choix_non: e.second };
+}
+function presenterBase(q, { taches = [], relances = [] } = {}) {
   const a = q.action || {};
   const parId = (liste, id) => liste.find((x) => x.id === id);
   const ouverte = (liste, id) => !!parId(liste, id); // donnees() ne lit que ce qui est ouvert
@@ -123,16 +136,31 @@ export function presenter(q, { taches = [], relances = [] } = {}) {
   return { titre: court(q.texte, 90), sous: '' };
 }
 
+// La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
+let dernierTri = 0;
+export async function fileQuestions(c, d = null, { force = false, notion = false, budgetMs = 4000 } = {}) {
+  const dd = d || await donnees(c);
+  const pres = (x) => presenter(x, dd);
+  if (force || Date.now() - dernierTri > 5 * 60000) {
+    dernierTri = Date.now();
+    try {
+      const b = await c.guichet().trier({ notion, budgetMs, presenter: pres });
+      return b.ouvertes.filter((x) => !pres(x).inutile);
+    } catch (e) { console.warn('tri des questions', e.message); }
+  }
+  const ouvertes = (await c.base.lire('qg_questions', { statut: 'ouverte' })).filter((x) => !pres(x).inutile);
+  return ouvertes.sort(c.guichet().rang);
+}
+export const remettreTriAZero = () => { dernierTri = 0; };
+
 export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   const auj = jourParis();
   const synchro = vue === 'jour' && params.attendre ? synchroSiBesoin(c, { attendre: params.attendre }) : null;
   const d = await donnees(c);
-  const questions = d.questions.sort((a, b) => String(a.cree_le).localeCompare(String(b.cree_le)));
-  const vues = questions.map((x) => ({ x, p: presenter(x, d) }));
-  // une question devenue sans objet est rangée « expirée » (plus jamais montrée, ni comptée)
-  for (const { x } of vues.filter(({ p }) => p.inutile)) c.base.modifier('qg_questions', x.id, { statut: 'expiree' }, x.version).catch(() => {});
-  const utiles = vues.filter(({ p }) => !p.inutile);
-  const q = { questions: utiles.slice(0, MAX_QUESTIONS).map(({ x, p }) => ({ id: x.id, texte: x.texte, choix: x.choix, ...p })), questions_en_attente: Math.max(0, utiles.length - MAX_QUESTIONS) };
+  // 04/12 (règles B, C, D) : le guichet vérifie chaque question ouverte (réponse déjà écrite → « Traité », doublons réunis)
+  // puis la file est rangée par urgence ; UNE seule question est montrée, la suivante vient après la réponse.
+  const file = ['notes', 'mois', 'metriques', 'programme', 'projets', 'idees'].includes(vue) ? [] : await fileQuestions(c, d);
+  const q = { questions: file.slice(0, MAX_QUESTIONS).map((x) => ({ id: x.id, texte: x.texte, choix: x.choix, ...presenter(x, d) })), questions_en_attente: Math.max(0, file.length - MAX_QUESTIONS) };
   if (vue === 'notes') return { aujourdhui: auj, notes: params.id ? await c.commentaires(params.id) : [] };
   if (vue === 'mois') {
     const mois = /^\d{4}-\d{2}$/.test(params.mois || '') ? params.mois : auj.slice(0, 7);
@@ -148,7 +176,7 @@ export async function lireVue(vue, params = {}, c = coeur({ qui: 'ecran' })) {
   if (vue === 'brief') {
     const { fabriquerBrief } = await import('./brief.js');
     const rv = await rendezVous(auj, ajouterJours(auj, 7));
-    return { aujourdhui: auj, agenda: rv.agenda, ...fabriquerBrief({ ...d, evenements: rv.evenements, questions }, auj) };
+    return { aujourdhui: auj, agenda: rv.agenda, ...fabriquerBrief({ ...d, evenements: rv.evenements, questions: file }, auj) };
   }
   if (vue === 'programme') {
     return { aujourdhui: auj, ...programme(d, auj, params.periode || 'semaine') };

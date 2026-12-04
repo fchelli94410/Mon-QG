@@ -77,16 +77,21 @@ export const relanceModifiee = (notionId, action, prochaine) => prudent(async ()
   return null;
 });
 
-// 28/11 : Claude (appli Claude) voit les questions Oui/Non de Mon QG dans lire_en_premier et y répond
-// pour Franck avec repondre_question : mêmes questions, même effet que sur l'écran (rendez-vous posé, doublon réuni…).
-export const questionsOuvertes = (n = 5) => prudent(async () => {
-  const { presenter } = await import('./api.js');
+// 04/12 (règle D) : Claude voit UNE question à la fois, la plus urgente de la file vérifiée par le guichet, avec qui / objet / date
+// et ce que chaque choix déclenche ; il la pose à Franck et y répond avec repondre_question.
+export const questionsOuvertes = (n = 1, { notion = false, budgetMs = 4000 } = {}) => prudent(async () => {
+  const { presenter, fileQuestions } = await import('./api.js');
   const k = c();
-  const [qs, taches, relances] = await Promise.all([k.base.lire('qg_questions', { statut: 'ouverte' }), k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
-  return qs.sort((a, b) => String(a.cree_le || a.posee_le).localeCompare(String(b.cree_le || b.posee_le)))
-    .map((q) => ({ q, p: presenter(q, { taches, relances }) })).filter(({ p }) => !p.inutile).slice(0, n)
-    .map(({ q, p }) => ({ id: q.id, sujet: p.titre, question: p.sous || q.texte, choix: q.choix || ['Oui', 'Non'] }));
-}, []);
+  const [taches, relances] = await Promise.all([k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
+  const file = await fileQuestions(k, { taches, relances, questions: [] }, { force: true, notion, budgetMs });
+  const vue = (q) => { const p = presenter(q, { taches, relances }); return { id: q.id, sujet: p.titre, question: p.sous || q.texte, de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: q.choix || ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
+  return { liste: file.slice(0, n).map(vue), en_attente: Math.max(0, file.length - n) };
+}, { liste: [], en_attente: 0 });
+
+// 04/12 (règle F) : une réponse donnée à Claude dans une discussion (retenir, maj_dossier, noter_journal) ferme la question
+// correspondante (texte qui règle son point, sujet clos, ou id nommé). Jamais bloquant pour l'outil.
+export const reglerParClaude = (args) => prudent(() => c().guichet().fermerParClaude(args), []);
+export const poserParClaude = (d) => prudent(() => c().poserQuestion(d), null);
 
 export async function repondreQuestion(id, choix) {
   if (!actif()) return { ok: false, message: 'Le cœur de Mon QG ne répond pas : réponds depuis l’accueil de l’appli.' };

@@ -1,0 +1,278 @@
+// Guichet unique des questions (décision du 04/12/2026, règles A à G) : aucun réseau, base en mémoire, branchements simulés.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { coeur } from '../api/_coeur/index.js';
+import { baseMemoire } from '../api/_coeur/base.js';
+import { brancherGuichet, couvre, motsSens, morceauxFiche, depuisCoach } from '../api/_coeur/guichet.js';
+
+const JOUR = '2026-12-04';
+
+// ---------- A : aucun générateur ne contourne le guichet ----------
+function fichiers(dir, out = []) {
+  for (const n of fs.readdirSync(dir)) {
+    const p = path.join(dir, n);
+    if (n === 'node_modules' || n.startsWith('.git')) continue;
+    if (fs.statSync(p).isDirectory()) fichiers(p, out);
+    else if (/\.(js|mjs|cjs|py|ps1|sh)$/.test(n)) out.push(p);
+  }
+  return out;
+}
+const RACINE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const MODULES = ['api', 'pc', 'robots', 'outils', '.github'].map((d) => path.join(RACINE, d)).filter((d) => fs.existsSync(d)).flatMap((d) => fichiers(d));
+
+test('A : aucun module n’écrit une question sans passer par le guichet (qg_questions, Coach Notion)', () => {
+  assert.ok(MODULES.length > 40, 'les modules sont bien parcourus');
+  const fautes = [];
+  for (const f of MODULES) {
+    const rel = path.relative(RACINE, f);
+    const s = fs.readFileSync(f, 'utf8');
+    const guichet = /api\/_coeur\/guichet(Prod)?\.js$/.test(rel);
+    const lignes = s.split('\n');
+    lignes.forEach((l, i) => {
+      // écriture directe dans la table des questions (insertion), hors de l'écriture brute réservée au guichet
+      if (/(inserer|insererOuRetrouver)\(\s*['"]qg_questions['"]/.test(l) && !(rel === 'api/_coeur/index.js' && /async function insererQuestion/.test(lignes.slice(Math.max(0, i - 3), i + 1).join('\n')))) fautes.push(`${rel}:${i + 1} insère dans qg_questions`);
+      if (/qg_questions/.test(l) && /method:\s*['"]POST['"]/.test(l)) fautes.push(`${rel}:${i + 1} POST sur qg_questions`);
+      // ligne « Coach » créée dans le Journal Notion (les filtres « equals: 'Coach' » ne font que lire)
+      if (/name:\s*['"]Coach['"]/.test(l) && !guichet) fautes.push(`${rel}:${i + 1} crée une question Coach dans Notion`);
+      if (/insererQuestion/.test(l) && rel !== 'api/_coeur/index.js') fautes.push(`${rel}:${i + 1} utilise l’écriture brute des questions`);
+    });
+  }
+  assert.deepEqual(fautes, []);
+  // l'unique fonction poserQuestion du cœur délègue au guichet
+  const idx = fs.readFileSync(path.join(RACINE, 'api/_coeur/index.js'), 'utf8');
+  assert.match(idx, /const poserQuestion = \(d\) => leGuichet\(\)\.poser\(d\)/);
+  assert.equal((idx.match(/insererQuestion\(/g) || []).length, 1, 'insererQuestion n’est appelée que par le guichet (passée en paramètre)');
+  // tous les générateurs connus passent par poserQuestion (donc par le guichet)
+  const generateurs = MODULES.filter((f) => /poserQuestion\(|questionCoach\(|poserParClaude\(/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(RACINE, f));
+  for (const g of ['api/_coeur/robots.js', 'api/_coeur/revue.js', 'api/_coeur/brouillons.js', 'api/_coeur/index.js', 'api/_dossiers.js', 'api/_souvenirs.js', 'api/mcp.js']) assert.ok(generateurs.includes(g), `${g} passe par le guichet`);
+});
+
+test('A : une question posée par n’importe quel générateur porte la marque du guichet (thème, liens, effets)', async () => {
+  brancherGuichet({ fiches: async () => [], journal: async () => [], filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+    const r = await c.creerRelance({ objet: 'Facture originale', contact: 'Elsan', forcer: true });
+    await c.deciderRelances();
+    const { question } = await c.poserQuestion({ cle: 'test:x', texte: 'Test ?', action: { type: 'fermer_relance', relance: r.relance.id } });
+    assert.ok(question.contexte.theme && question.contexte.lien && Array.isArray(question.contexte.fusion));
+  } finally { brancherGuichet(null); }
+});
+
+// ---------- B : vérifications ----------
+test('B : un morceau « RÉGLÉ » de fiche ne règle que son propre point (Pinel reste ouvert)', () => {
+  const fiche = 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\n03/12 RÉGLÉ : PER non déduit, Binance seul, pertes LMNP confirmées (mail Fideliance 30/11). Ne plus les redemander.';
+  const { regles, ouverts } = morceauxFiche(fiche);
+  assert.equal(regles.length, 2);
+  assert.equal(ouverts.length, 1);
+  const pinel = motsSens('Fideliance a corrigé la déclaration 2025 (Pinel) ?');
+  assert.ok(!regles.some((x) => couvre(x, pinel)), 'Pinel n’est pas réglé');
+  assert.ok(ouverts.some((x) => couvre(x, motsSens('correction Pinel déclaration'))));
+  const per = motsSens('Le PER est-il déjà déduit au bilan FCI ?');
+  assert.ok(regles.some((x) => couvre(x, per)), 'le PER est réglé : la question ne serait pas posée');
+});
+
+// ---------- Cas réels du 04/12 rejoués ----------
+const FICHES = [
+  { id: 'fiche-binance', titre: '· Binance : nouveaux frais sur le compte', clos: true, texte: 'Où on en est : 19/11 : Franck choisit de transférer ses cryptos vers Trade Republic.' },
+  { id: 'fiche-perso', titre: 'Mes comptes perso (outil compta et impôts)', clos: false, texte: 'Où on en est : ÉTAT AU 03/12. RÉGLÉ (Fideliance 30/11) : PER 3 005 € non déduit des 27 655 € car déjà déduit au bilan FCI ; compte étranger 2025 = Binance seulement ; pertes LMNP reportables confirmées. OUVERT : correction Pinel 7JW 4 340 € de la déclaration 2025 : pas de confirmation écrite (relance 08/12).\nQuestion : Fideliance a confirmé la correction Pinel 2025 ?' },
+  { id: 'fiche-lmnp', titre: 'Outils Gestion LMNP', clos: false, texte: 'Où on en est : outil en ligne.' },
+  { id: 'fiche-cleerz', titre: 'Cleerz Courbevoie : dégâts + contrat 2027', clos: false, texte: 'Où on en est : le 09/11, Franck a posé des questions à Fabien.' }
+];
+const coachRow = (id, titre, statut = 'À valider', question = '', quand = '2026-11-27T04:11:00Z') => ({ id, titre, statut, question, resume: '', quand });
+const COACH = [
+  coachRow('n-lmnp-1', '« RE: LMNP 2025 – charges à ajouter au grand livre (justificatifs joint… » concerne-t-il le sujet « Outils Gestion LMNP » ?'),
+  coachRow('n-lmnp-2', 'Ton mail « Re: Dernières Questions 2025 – FCI et ma déclaration » concerne-t-il « Outils Gestion LMNP » ?'),
+  coachRow('n-lmnp-3', 'Ton mail « Re: LMNP 2025 – Courbevoie : recette Cleerz de janvier manq… » concerne-t-il « Outils Gestion LMNP » ?'),
+  coachRow('n-lmnp-4', 'Ton mail « Re: espace impotgouv pro » concerne-t-il « Outils Gestion LMNP » ?'),
+  coachRow('n-cleerz', 'Cleerz Courbevoie : dégâts + contrat 2027 : Fabien a-t-il répondu à ton mail du 09/11 ?', 'À valider', 'dossier:fiche-cleerz'),
+  coachRow('n-pinel', 'Mes comptes perso (outil compta et impôts) : Fideliance a corrigé la déclaration 2025 (Pinel) ?', 'À valider', 'dossier:fiche-perso'),
+  coachRow('n-binance', '· Binance : nouveaux frais sur le compte : Compte Binance vidé avant le 29/11 ?', 'À valider', 'dossier:fiche-binance'),
+  coachRow('n-binance-ancien', '· Binance : nouveaux frais sur le compte : Compte Binance vidé avant le 29/11 ?', 'Traité', 'dossier:fiche-binance', '2026-11-26T07:42:00Z')
+];
+// les mails des liens : tous déjà répondus (le fil a avancé) ou envoyés par Franck
+const MAILS = {
+  'RE: LMNP 2025 – charges à ajouter au grand livre (justificatifs joint': { id: 'm-charges', fil: 'fil-charges', envoye: false, quand: '2026-11-28T09:00:00Z', de: 'Vanessa SOUBRIER' }
+};
+
+function monde({ filsAvances = new Set(['fil-charges', 'fil-v1', 'fil-v2', 'fil-s1', 'fil-s2', 'fil-binance']) } = {}) {
+  const journal = [];
+  const fichesNotees = [];
+  const coach = COACH.map((x) => ({ ...x }));
+  brancherGuichet({
+    fiches: async () => FICHES,
+    journal: async () => [],
+    filAvance: async (fil) => filsAvances.has(fil),
+    mailParObjet: async (o) => MAILS[Object.keys(MAILS).find((k) => k.startsWith(o.slice(0, 30)))] || null,
+    noterJournal: async (l) => { journal.push(l); return 'j' + journal.length; },
+    noterFiche: async (id, e) => { fichesNotees.push({ id, ...e }); return true; },
+    coachNotion: async () => coach,
+    coachNotionTraiter: async (id, raison) => { const x = coach.find((y) => y.id === id); x.statut = 'Traité'; x.raison = raison; return true; },
+    repondreDossier: async () => ({ ok: true })
+  });
+  return { journal, fichesNotees, coach };
+}
+// état de l'accueil le 04/12 au matin : 5 questions Mon QG ouvertes (réécrites telles qu'elles étaient dans la base)
+function base0412() {
+  const relances = [
+    { id: 'r-vanessa', genre: 'attente', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée, contrat Pennylane FCI, réponses impôts perso', contact: 'Vanessa Soubrier (Fideliance)', statut: 'ouverte', cle: 'a:v', prochaine: '2026-12-08' },
+    { id: 'r-marie', genre: 'attente', objet: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Soubise (Fideliance)', statut: 'ouverte', cle: 'a:m', prochaine: '2026-12-08' }
+  ];
+  const taches = [{ id: 't-binance', titre: 'Vider le compte Binance avant le 29/11', statut: 'ouverte', date: '2026-11-28', dossier_id: 'fiche-binance', cle: 't:b' }];
+  const mr = (id, existant, contact, objet, fil) => ({ id, cle: 'meme_relance:' + id, statut: 'ouverte', posee_le: '2026-12-03', cree_le: '2026-12-03T10:00:00Z', choix: ['Oui', 'Non'], texte: `${contact} : « ${objet} », c'est la même attente ?`,
+    action: { type: 'meme_relance', existant, donnees: { contact, objet, conversation_id: fil, envoye_a_instant: '2026-12-03T09:00:00Z' } } });
+  const questions = [
+    mr('q-v1', 'r-vanessa', 'Vanessa SOUBRIER', 'Confirmation du solde du compte Courbevoie', 'fil-v1'),
+    mr('q-v2', 'r-vanessa', 'Vanessa SOUBRIER', 'Espace impots.gouv pro : création bloquée', 'fil-v2'),
+    mr('q-s1', 'r-marie', 'Madame Soubise', 'Abandons FCI : pièces', 'fil-s1'),
+    mr('q-s2', 'r-marie', 'Marie SOUBISE', 'Baux des bureaux', 'fil-s2'),
+    { id: 'q-envoi', cle: 'envoi-tache:x', statut: 'ouverte', posee_le: '2026-12-01', cree_le: '2026-12-01T10:00:00Z', choix: ['Oui, j’attends sa réponse', 'Oui', 'Non'], texte: 'Vider le compte Binance avant le 29/11 : Ton mail à Marie SOUBISE (« Re: Dernières Questions 2025 – FCI et m… ») la règle-t-il ?',
+      action: { type: 'envoi_regle_tache', tache: 't-binance', relance: { objet: 'Re: Dernières Questions 2025 – FCI et ma déclaration', contact: 'Marie SOUBISE', conversation_id: 'fil-binance', envoye_a_instant: '2026-12-01T09:00:00Z' } } }
+  ];
+  return baseMemoire({ qg_relances: relances, qg_taches: taches, qg_questions: questions });
+}
+
+test('Cas réels du 04/12 : 14 questions ouvertes → seules restent celles sans réponse écrite (Pinel, Cleerz)', async () => {
+  const m = monde();
+  try {
+    const base = base0412();
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const avant = base.tables.qg_questions.filter((q) => q.statut === 'ouverte').length + m.coach.filter((x) => x.statut === 'À valider').length;
+    assert.equal(avant, 12, '5 questions Mon QG + 7 du Coach encore « À valider » dans ce jeu');
+    const b = await c.guichet().trier({ notion: true, budgetMs: 60000 });
+    const restent = b.ouvertes.map((q) => q.texte);
+    assert.equal(restent.length, 2, 'restent : ' + restent.join(' | '));
+    assert.ok(restent.some((t) => /Pinel/.test(t)), 'Pinel : aucun mail ne confirme la correction → la question reste');
+    assert.ok(restent.some((t) => /Fabien a-t-il répondu/.test(t)), 'Cleerz : aucune trace écrite → la question reste');
+    // Binance (sujet clos, même question déjà traitée), Soubrier / Soubise (fils déjà répondus), liens LMNP (mails répondus ou envoyés)
+    for (const re of [/Binance vidé/, /charges à ajouter/, /espace impotgouv/, /Dernières Questions 2025 – FCI et ma déclaration » concerne/]) {
+      assert.ok(b.fermees.some((f) => re.test(f.texte)), 'close seule : ' + re);
+    }
+    assert.equal(base.tables.qg_questions.filter((q) => /^q-[vs]/.test(q.id) && q.statut === 'ouverte').length, 0, 'plus aucune « Même attente que… »');
+    assert.equal(base.tables.qg_questions.find((q) => q.id === 'q-envoi').statut, 'repondue', '« Ton mail à Marie SOUBISE la règle-t-il ? » : close (sujet Binance clos)');
+    // une ligne au journal dit pourquoi, pour chacune
+    assert.ok(m.journal.length >= b.fermees.length);
+    assert.ok(m.journal.every((l) => /Question close seule/.test(l.titre) && l.resume.length > 5));
+    // le Journal Notion ne garde plus aucune question ouverte
+    assert.equal(m.coach.filter((x) => x.statut === 'À valider').length, 0);
+  } finally { brancherGuichet(null); }
+});
+
+test('C : deux questions pour la même attente (mêmes mails de Vanessa) = une seule ; la réponse vaut pour les deux', async () => {
+  monde({ filsAvances: new Set() });
+  try {
+    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Fideliance : FEC 2025', contact: 'Vanessa Soubrier', statut: 'ouverte', cle: 'a:1' }] });
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const a = await c.poserQuestion({ cle: 'mr:1', texte: 'Même attente ? (1)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa SOUBRIER', objet: 'Solde Courbevoie', conversation_id: 'f1' } } });
+    const b = await c.poserQuestion({ cle: 'mr:2', texte: 'Même attente ? (2)', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa SOUBRIER', objet: 'Espace pro', conversation_id: 'f2' } } });
+    assert.equal(a.nouvelle, true);
+    assert.equal(b.fusionnee, true);
+    assert.equal(base.tables.qg_questions.filter((q) => q.statut === 'ouverte').length, 1);
+    await c.repondre(a.question.id, 'Oui');
+    assert.equal(base.tables.qg_questions.filter((q) => q.statut === 'ouverte').length, 0);
+    assert.equal(base.tables.qg_questions.find((q) => q.cle === 'mr:2').statut, 'repondue', 'la question rattachée a la même réponse');
+  } finally { brancherGuichet(null); }
+});
+
+// ---------- D, E : affichage ----------
+test('D, E : une seule question visible, la plus urgente, avec qui / objet / date et ce que Oui et Non déclenchent', async () => {
+  monde({ filsAvances: new Set() });
+  const api = await import('../api/_coeur/api.js');
+  const projets = api.lecteurs.projets;
+  api.lecteurs.projets = async () => [];
+  try {
+    const base = baseMemoire({ qg_relances: [{ id: 'r1', genre: 'attente', objet: 'Facture originale', contact: 'Elsan', statut: 'ouverte', cle: 'a:1', prochaine: '2026-12-10' }, { id: 'r2', genre: 'attente', objet: 'Taxe habitation', contact: 'SIP Arles', statut: 'ouverte', cle: 'a:2', prochaine: '2026-12-05' }] });
+    const c = coeur({ base, aujourdhui: () => JOUR, qui: 'ecran' });
+    await c.poserQuestion({ cle: 'rep:1', texte: 'Elsan a écrit « Votre facture » : c’est la réponse pour « Facture originale » ?', action: { type: 'fermer_relance', relance: 'r1' }, contexte: { qui: 'Elsan', objet: 'Votre facture', quand: '2026-12-03T13:05:00Z', echeance: '2026-12-10' } });
+    await c.poserQuestion({ cle: 'rep:2', texte: 'Ornella Fournier a écrit « Votre réclamation » : c’est la réponse pour « Taxe habitation » ?', action: { type: 'fermer_relance', relance: 'r2' }, contexte: { qui: 'Ornella Fournier', objet: 'Votre réclamation', quand: '2026-12-02T09:30:00Z', echeance: '2026-12-05' } });
+    await c.poserQuestion({ cle: 'objectif:1', texte: 'Objectif de fin : « Taxe payée au bon montant » ?', action: { type: 'objectif_projet', projet: 'p1', texte: 'Taxe payée' } });
+    api.remettreTriAZero();
+    const v = await api.lireVue('jour', {}, c);
+    assert.equal(v.questions.length, 1, 'une seule question à l’écran');
+    assert.equal(v.questions_en_attente, 2, 'les autres attendent');
+    const q = v.questions[0];
+    assert.equal(q.qui, 'Ornella Fournier', 'la plus urgente d’abord (échéance du 05/12)');
+    assert.equal(q.objet, 'Votre réclamation');
+    assert.equal(q.quand, '02/12 à 10 h 30', 'date et heure de Paris');
+    assert.match(q.oui, /attente est close/);
+    assert.match(q.non, /attends encore/);
+    // l'écran affiche ces informations
+    const js = fs.readFileSync(path.join(RACINE, 'public/jour.js'), 'utf8');
+    assert.match(js, /qs\.slice\(0, 1\)\.map\(questionHTML\)/, 'l’écran ne dessine qu’une question');
+    for (const champ of ['q.qui', 'q.objet', 'q.quand', 'q.oui', 'q.non']) assert.ok(js.includes(champ), 'l’écran montre ' + champ);
+    // après la réponse, la suivante apparaît
+    await api.agir({ action: 'repondre', id: q.id, choix: 'Non' }, c);
+    api.remettreTriAZero();
+    const v2 = await api.lireVue('jour', {}, c);
+    assert.equal(v2.questions.length, 1);
+    assert.equal(v2.questions[0].qui, 'Elsan');
+    assert.equal(v2.questions_en_attente, 1);
+  } finally { api.lecteurs.projets = projets; brancherGuichet(null); }
+});
+
+// ---------- F, G : réponse enregistrée, jamais reposée ----------
+test('F, G : après une réponse, journal + fiche « RÉGLÉ » ; relancer le tri ou reposer la question ne la fait pas revenir', async () => {
+  const m = monde({ filsAvances: new Set() });
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const d = depuisCoach(COACH.find((x) => x.id === 'n-pinel'));
+    const p = await c.poserQuestion(d);
+    assert.equal(p.nouvelle, true, 'Pinel : pas de réponse écrite, la question est posée');
+    await c.repondre(p.question.id, 'Oui');
+    assert.ok(m.journal.some((l) => l.type === 'Décision' && /Pinel/.test(l.titre) && /Oui/.test(l.titre)), 'réponse notée au journal');
+    const f = m.fichesNotees.find((x) => x.id === 'fiche-perso');
+    assert.ok(f && f.regle && /^RÉGLÉ 04\/12 : /.test(f.ligne), 'fiche passée en « RÉGLÉ 04/12 : … »');
+    // non-retour : le tri relancé ne rouvre rien ; la même question (autre clé, même sujet) n'est pas reposée
+    const b = await c.guichet().trier({ notion: false, budgetMs: 60000 });
+    assert.equal(b.ouvertes.length, 0);
+    const encore = await c.poserQuestion({ ...d, cle: 'coach:fiche-perso:2026-12-11' });
+    assert.ok(!encore.nouvelle && encore.evitee, 'même question déjà répondue : pas reposée');
+    assert.equal(base.tables.qg_questions.filter((q) => q.statut === 'ouverte').length, 0);
+  } finally { brancherGuichet(null); }
+});
+
+test('F : une réponse donnée à Claude (maj_dossier, retenir, noter_journal) ferme la question correspondante', async () => {
+  monde({ filsAvances: new Set() });
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const p = await c.poserQuestion(depuisCoach(COACH.find((x) => x.id === 'n-pinel')));
+    const autre = await c.poserQuestion(depuisCoach(COACH.find((x) => x.id === 'n-cleerz')));
+    // un fait sans rapport ne ferme rien
+    assert.equal((await c.guichet().fermerParClaude({ texte: 'Rendez-vous chez le dentiste confirmé jeudi' })).length, 0);
+    const f = await c.guichet().fermerParClaude({ dossier: 'fiche-perso', texte: 'RÉGLÉ 04/12 : Fideliance a confirmé par mail la correction de la déclaration 2025 (Pinel 7JW).' });
+    assert.equal(f.length, 1);
+    assert.equal(base.tables.qg_questions.find((q) => q.id === p.question.id).statut, 'repondue');
+    assert.equal(base.tables.qg_questions.find((q) => q.id === autre.question.id).statut, 'ouverte', 'l’autre question reste');
+    // id nommé (noter_journal regle_coach) avec la réponse de Franck
+    const g = await c.guichet().fermerParClaude({ ids: [autre.question.id], reponse: 'Non' });
+    assert.equal(g.length, 1);
+    assert.equal(base.tables.qg_questions.find((q) => q.id === autre.question.id).reponse, 'Non');
+  } finally { brancherGuichet(null); }
+});
+
+test('B : la réponse déjà au journal ou un point RÉGLÉ sur la fiche empêche la question', async () => {
+  const journal = [{ id: 'j1', titre: 'Fideliance a confirmé la correction Pinel de la déclaration 2025', texte: 'Type : Décision', quand: '2026-12-04T08:00:00Z', fiche_id: 'notion:fiche-perso', type: 'Décision' }];
+  brancherGuichet({ fiches: async () => FICHES, journal: async () => journal, filAvance: async () => null, noterJournal: async () => null, noterFiche: async () => null });
+  try {
+    const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR });
+    const p = await c.poserQuestion(depuisCoach(COACH.find((x) => x.id === 'n-pinel')));
+    assert.ok(p.evitee && /journal/.test(p.evitee.raison), 'réponse trouvée au journal');
+    const per = await c.poserQuestion({ cle: 'per', texte: 'Mes comptes perso (outil compta et impôts) : le PER est-il déjà déduit au bilan FCI ?', action: { type: 'coach_dossier', dossier: 'fiche-perso' }, contexte: { dossier_id: 'fiche-perso' } });
+    assert.ok(per.evitee && /RÉGLÉ/.test(per.evitee.raison), 'point marqué RÉGLÉ : jamais rouvert');
+  } finally { brancherGuichet(null); }
+});
+
+test('G sans excès : un rendez-vous ou une décision qui revient exprès (R5) est reposé ; jamais bloqué par une ancienne réponse', async () => {
+  monde({ filsAvances: new Set() });
+  try {
+    const base = baseMemoire();
+    const c = coeur({ base, aujourdhui: () => JOUR });
+    const a = await c.poserQuestion({ cle: 'rdv:m1:nouveau:2026-12-05:11:00', texte: 'Dentiste : Ajouter à l’agenda le 05/12 à 11 h ?', action: { type: 'creer_rdv', rdv: { titre: 'Dentiste', jour: '2026-12-05' } } });
+    await c.repondre(a.question.id, 'Non');
+    const b = await c.poserQuestion({ cle: 'rdv:m2:nouveau:2027-01-09:11:00', texte: 'Dentiste : Ajouter à l’agenda le 05/12 à 11 h ?', action: { type: 'creer_rdv', rdv: { titre: 'Dentiste', jour: '2027-01-09' } } });
+    assert.equal(b.nouvelle, true, 'autre mail, autre rendez-vous : la question est posée');
+  } finally { brancherGuichet(null); }
+});

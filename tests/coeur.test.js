@@ -422,7 +422,9 @@ test('Sorte de tâche : action, ou action liée à un mail (Franck, 27/11)', asy
 test('Question en deux lignes : le sujet en gras, dessous la question courte', async () => {
   const { presenter } = await import('../api/_coeur/api.js');
   const p = presenter({ texte: 'x', action: { type: 'meme_tache', existant: 't1', donnees: { titre: 'Terminer le cycle intensif' } } }, { taches: [{ id: 't1', titre: 'Terminer le cycle préparatoire' }] });
-  assert.deepEqual(p, { titre: 'Terminer le cycle intensif', sous: 'Même chose que ta tâche « Terminer le cycle préparatoire » ? (Oui = rien de nouveau ; Non = je l’ajoute)' });
+  assert.equal(p.titre, 'Terminer le cycle intensif');
+  assert.equal(p.sous, 'Même chose que ta tâche « Terminer le cycle préparatoire » ? (Oui = rien de nouveau ; Non = je l’ajoute)');
+  assert.ok(p.oui && p.non, '04/12 : ce que Oui et Non déclenchent est dit');
   const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
   assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
   assert.match(r.sous, /Oui = rien de nouveau/, 'la question dit ce que Oui déclenche');
@@ -654,15 +656,17 @@ test('Claude (appli Claude) : voit les questions de Mon QG et y répond comme su
     const c = coeur({ base });
     const t = await c.creerTache({ titre: 'Appeler le notaire', date: JOUR });
     await c.poserQuestion({ cle: 'test:claude', texte: 'Même chose ?', action: { type: 'meme_tache', existant: t.tache.id, donnees: { titre: 'Téléphoner au notaire', date: JOUR } } });
-    const qs = await pont.questionsOuvertes();
-    assert.ok(qs.length >= 1);
+    const { liste: qs, en_attente } = await pont.questionsOuvertes();
+    assert.equal(qs.length, 1, '04/12 : une seule question à la fois pour Claude');
+    assert.equal(en_attente, 0);
+    assert.ok(qs[0].si_oui && qs[0].de, 'dit qui et ce que Oui déclenche');
     assert.ok(qs[0].id && qs[0].sujet && qs[0].question && qs[0].choix.includes('Oui'));
     const mauvais = await pont.repondreQuestion(qs[0].id, 'Peut-être');
     assert.equal(mauvais.ok, false, 'choix inconnu refusé');
     const r = await pont.repondreQuestion(qs[0].id, 'Oui');
     assert.equal(r.ok, true);
     assert.equal((await pont.repondreQuestion(qs[0].id, 'Oui')).message, 'Déjà répondu');
-    assert.equal((await pont.questionsOuvertes()).length, qs.length - 1);
+    assert.equal((await pont.questionsOuvertes()).liste.length, 0, 'répondue : ne revient pas');
   } finally { pont.brancherBase(null); }
 });
 

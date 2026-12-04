@@ -1,0 +1,440 @@
+// Cœur de Mon QG — LE point de passage unique de toute question posée à Franck (décision du 04/12/2026, règles A à G).
+// Coach (sujets du matin), Mon QG (doublons, attentes, rendez-vous), revue du dimanche, liens mail → fiche, « même attente que »,
+// échéances, relances, questions écrites par Claude : tout passe par poser(). Aucun autre module n'écrit une question
+// (tests/guichet.test.js échoue si un module écrit dans qg_questions ou crée une question « Coach » dans Notion sans lui).
+//
+// Avant de créer une question, on cherche si la réponse existe déjà, dans cet ordre :
+//   1. le journal (décisions, activités) ;  2. la fiche du sujet (close, ou point marqué « RÉGLÉ jj/mm ») ;
+//   3. un mail envoyé ou une tâche cochée liée au même mail ou au même fil ;  4. la même question déjà répondue.
+// Réponse trouvée → la question n'est pas créée ; une question déjà ouverte est passée « Traité » avec une ligne au journal.
+// Deux questions pour le même mail, le même fil ou la même attente → une seule (les autres lui sont rattachées).
+// Une seule question à l'écran, rangée par urgence ; chaque question dit qui a écrit, l'objet, la date et l'heure,
+// et ce que « Oui » et « Non » déclenchent. Une réponse (écran, Claude, discussion) est notée au journal et sur la fiche.
+
+import { empreinte, sansAccents } from './texte.js';
+
+// ---------- Branchements (production par défaut ; remplacés dans les tests) ----------
+const PROD = {
+  // fiches des sujets : [{ id, titre, clos, texte }] (texte = où on en est + attend + étape + historique)
+  fiches: async () => (await import('./guichetProd.js')).fiches(),
+  // lignes du journal depuis une date : [{ id, titre, texte, quand, fiche_id, type }]
+  journal: async (depuis) => (await import('./guichetProd.js')).journal(depuis),
+  // le fil du mail a-t-il avancé (un autre mail, reçu ou envoyé, après « apres ») ? true / false / null (inconnu)
+  filAvance: async (fil, apres, mail) => (await import('./guichetProd.js')).filAvance(fil, apres, mail),
+  // mail retrouvé par son objet (questions anciennes) : { id, fil, envoye (par Franck), quand, de } | null
+  mailParObjet: async (objet) => (await import('./guichetProd.js')).mailParObjet(objet),
+  // une ligne au journal (Type Activité ou Décision)
+  noterJournal: async (ligne) => (await import('./guichetProd.js')).noterJournal(ligne),
+  // fiche du sujet : « RÉGLÉ jj/mm : … », étape retirée, ligne d'historique
+  noterFiche: async (ficheId, effet) => (await import('./guichetProd.js')).noterFiche(ficheId, effet),
+  // anciennes questions du Coach (Journal Notion) encore « À valider », et celles déjà traitées
+  coachNotion: async () => (await import('./guichetProd.js')).coachNotion(),
+  coachNotionTraiter: async (id, raison) => (await import('./guichetProd.js')).coachNotionTraiter(id, raison),
+  // réponse à une question du Coach sur un sujet (fiche Notion) : Oui = étape franchie, Non = reprogrammée
+  repondreDossier: async (dossierId, choix) => (await import('../_dossiers.js')).repondreDossier(dossierId, choix),
+  lierFiche: async (mailId, ficheId) => (await import('./guichetProd.js')).lierFiche(mailId, ficheId)
+};
+let B = { ...PROD };
+export const brancheCoach = async () => B;
+export function brancherGuichet(b = null) { B = b ? { ...PROD, ...b } : { ...PROD }; CACHE.clear(); }
+
+// petites mémoires de quelques minutes (fiches, journal) : l'accueil reste rapide
+const CACHE = new Map();
+async function enCache(cle, ms, fn) {
+  const c = CACHE.get(cle);
+  if (c && Date.now() - c.at < ms) return c.v;
+  const v = await fn();
+  CACHE.set(cle, { at: Date.now(), v });
+  return v;
+}
+export const viderCache = () => CACHE.clear();
+
+// ---------- Textes ----------
+const court = (s, n = 48) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+const nomSeul = (c) => String(c || '').replace(/<[^>]*>/g, '').replace(/\s*[(;–,].*$/, '').replace(/["«»]/g, '').trim();
+const norm = (s) => sansAccents(String(s || '')).toLowerCase();
+export const jjmm = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}`;
+// date et heure de Paris lisibles : « 03/12 à 14 h 05 »
+export function quandLisible(iso) {
+  if (!iso) return '';
+  const s = String(iso);
+  if (s.length <= 10) return jjmm(s);
+  const d = new Date(s);
+  if (isNaN(d)) return jjmm(s);
+  const f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  const p = Object.fromEntries(f.map((x) => [x.type, x.value]));
+  return `${p.day}/${p.month} à ${p.hour} h ${p.minute}`;
+}
+
+// Mots qui portent le sens d'une question (sans les mots vides, les chiffres, les mots de question)
+const NEUTRES = new Set(('avec sans pour dans chez vers depuis avant apres encore toujours deja fait faite faits faites est sont etait '
+  + 'question questions reponse repondu repondre attente attend attends mail mails ton tes mon mes son ses leur leurs cette celui '
+  + 'concerne concernent sujet regle reglee regler tu il elle vous nous ils rien nouveau meme chose quoi quand comment').split(' '));
+export function motsSens(s, retirer = []) {
+  const sans = new Set(retirer.flatMap((x) => [...motsSens(x)]));
+  return new Set(norm(s).replace(/[^a-z0-9]+/g, ' ').split(' ')
+    .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !NEUTRES.has(w) && !sans.has(w)));
+}
+const CONCLU = /(?<![A-Za-zÀ-ÿ])(r[ée]gl[ée]e?s?|fait|faite|re[çc]ue?|confirm[ée]e?|r[ée]pondu|termin[ée]e?|vid[ée]|pay[ée]e?|envoy[ée]e?|clos|close|abandonn[ée]e?|annul[ée]e?|oui|non)(?![A-Za-zÀ-ÿ])/i;
+
+// Un texte (fiche, journal, phrase de Claude) règle-t-il ce thème ? ≥ 2 mots du thème et au moins la moitié d'entre eux.
+// strict (aucun sujet connu) : ≥ 3 mots et 60 % du thème.
+export function couvre(texte, theme, { strict = false } = {}) {
+  const t = [...theme];
+  if (!t.length) return false;
+  const m = motsSens(texte);
+  const n = t.filter((w) => m.has(w)).length;
+  if (strict) return t.length >= 3 && n >= 3 && n >= Math.ceil(t.length * 0.6);
+  return n >= Math.min(2, t.length) && n >= Math.ceil(t.length / 2);
+}
+// Les morceaux « RÉGLÉ … » d'une fiche (jusqu'au prochain « OUVERT », « EN COURS » ou fin de ligne) et les morceaux ouverts.
+export function morceauxFiche(texte) {
+  const regles = [], ouverts = [];
+  for (const ligne of String(texte || '').split('\n')) {
+    const parts = ligne.split(/(?=(?:R[ÉE]GL[ÉE]|OUVERTS?|EN COURS|RESTE)(?![A-Za-zÀ-ÿ]))/);
+    for (const p of parts) {
+      if (/^R[ÉE]GL[ÉE]/.test(p)) regles.push(p);
+      else if (/^(OUVERTS?|EN COURS|RESTE)(?![A-Za-zÀ-ÿ])/.test(p)) ouverts.push(p);
+    }
+  }
+  return { regles, ouverts };
+}
+
+// ---------- Ce que vise une question ----------
+// Mail, fil, attente, tâche, dossier : lus dans l'action (chaque générateur garde ses champs) et le contexte.
+export function liens(action = {}, contexte = {}) {
+  const a = action || {}, d = a.donnees || {}, ctx = contexte || {};
+  const rel = a.relance && typeof a.relance === 'object' ? a.relance : null;
+  const l = { relances: [], taches: [], mails: [], fils: [], dossier: null };
+  const ajouter = (k, v) => { if (v && !l[k].includes(String(v))) l[k].push(String(v)); };
+  if (a.type === 'meme_relance') ajouter('relances', a.existant);
+  if (typeof a.relance === 'string') ajouter('relances', a.relance);
+  if (a.type === 'reunir_relances') { ajouter('relances', a.garder); ajouter('relances', a.retirer); }
+  if (a.type === 'meme_tache') ajouter('taches', a.existant);
+  if (a.type === 'reunir_taches') { ajouter('taches', a.garder); ajouter('taches', a.retirer); }
+  if (a.tache) ajouter('taches', a.tache);
+  if (a.type === 'rattacher') ajouter(a.table === 'qg_relances' ? 'relances' : 'taches', a.id);
+  ajouter('mails', typeof a.mail === 'string' ? a.mail : null);
+  ajouter('mails', d.mail_internet_id); ajouter('mails', rel && rel.mail_internet_id); ajouter('mails', ctx.mail_id);
+  ajouter('fils', d.conversation_id); ajouter('fils', rel && rel.conversation_id); ajouter('fils', ctx.fil);
+  l.dossier = ctx.dossier_id || a.dossier || d.dossier_id || null;
+  return l;
+}
+
+// Types dont deux questions sur le même mail, le même fil ou la même attente sont la même question (C).
+const FUSIONNABLES = new Set(['meme_relance', 'fermer_relance', 'creer_relance', 'envoi_regle_tache', 'decider_relance', 'coach_lien']);
+export function clesFusion(type, l) {
+  if (!FUSIONNABLES.has(type)) return [];
+  return [...l.relances.map((x) => 'attente:' + x), ...l.mails.map((x) => 'mail:' + norm(x)), ...l.fils.map((x) => 'fil:' + x)];
+}
+// Thème : la même question sur le même sujet et le même mail (règle B4 : déjà répondue = jamais reposée)
+export function themeDe(q) {
+  const ctx = q.contexte || {};
+  if (ctx.theme) return ctx.theme;
+  const l = ctx.lien || liens(q.action, ctx);
+  const sujet = empreinte(String(q.texte || '')) || '';
+  return `${(q.action && q.action.type) || 'q'}:${l.dossier || ''}:${l.mails[0] || l.fils[0] || ''}:${sujet}`.slice(0, 400);
+}
+
+const AGENDA = new Set(['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
+const PERIODIQUES = new Set(['decider_relance', 'un_jour', 'etape_dossier', 'creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda']);
+
+// Ce que déclenchent « Oui » et « Non » (E), en une phrase simple, par sorte de question.
+export const EFFETS = {
+  meme_tache: ['rien de nouveau : ta tâche déjà notée suffit', 'je l’ajoute comme nouvelle tâche'],
+  meme_relance: ['rien de nouveau : l’attente déjà suivie continue', 'je suis cette attente à part'],
+  reunir_taches: ['les deux tâches deviennent une seule', 'elles restent séparées'],
+  reunir_relances: ['les deux attentes deviennent une seule', 'elles restent séparées'],
+  fermer_relance: ['l’attente est close : la réponse est arrivée', 'j’attends encore'],
+  creer_relance: ['je suis l’attente et te rappelle de relancer', 'rien n’est suivi'],
+  creer_rdv: ['le rendez-vous est mis dans ton agenda Outlook', 'rien n’est ajouté à l’agenda'],
+  envoi_regle_tache: ['la tâche est cochée', 'la tâche reste à faire'],
+  coach_dossier: ['l’étape est notée « RÉGLÉ » sur la fiche du sujet', 'je note « pas encore » sur la fiche'],
+  coach_lien: ['le mail est rangé dans ce sujet', 'il n’y est pas rangé'],
+  coach_claude: ['c’est noté au journal et Claude s’en occupe', 'c’est noté au journal, rien de plus'],
+  regle_expediteur: ['ses mails seront rangés seuls', 'ils resteront dans ta boîte'],
+  objectif_projet: ['cet objectif de fin est gardé', 'tu l’écriras toi-même'],
+  rdv_ajoute: ['il reste dans l’agenda', 'il est retiré de l’agenda'],
+  creneau_deplace: ['il reste à sa nouvelle place', 'il revient à sa place d’avant'],
+  conflit_agenda: ['vu : tu déplaces toi-même l’un des deux', ''],
+  rattacher: ['la tâche est rangée dans ce dossier', 'elle reste sans dossier']
+};
+export function effets(q) {
+  const ctx = q.contexte || {};
+  const choix = q.choix || ['Oui', 'Non'];
+  const e = EFFETS[(q.action || {}).type] || [];
+  const oui = ctx.oui || e[0] || 'c’est noté et la question est close';
+  const non = ctx.non || e[1] || 'c’est noté et la question est close';
+  return { oui, non, premier: choix[0], second: choix[1] || null };
+}
+
+// ---------- Le guichet ----------
+// k = le cœur ({ base, trace, aujourdhui, inserer (écriture brute, réservée au guichet), executer })
+export function guichet(k) {
+  const { base, trace, aujourdhui } = k;
+
+  // la fiche du sujet : dossier écrit sur la question, ou dossier de la tâche / de l'attente, ou titre de fiche en tête du texte
+  async function ficheDe(q, l) {
+    const fiches = await enCache('fiches', 5 * 60000, () => B.fiches()).catch(() => []);
+    const par = (id) => fiches.find((f) => String(f.id).replace(/-/g, '') === String(id).replace(/-/g, ''));
+    if (l.dossier && par(l.dossier)) return par(l.dossier);
+    for (const t of l.taches) { const x = await base.un('qg_taches', 'id', t).catch(() => null); if (x && x.dossier_id && par(x.dossier_id)) return par(x.dossier_id); }
+    for (const r of l.relances) { const x = await base.un('qg_relances', 'id', r).catch(() => null); if (x && x.dossier_id && par(x.dossier_id)) return par(x.dossier_id); }
+    const t = norm(q.texte);
+    const tete = fiches.filter((f) => f.titre && t.startsWith(norm(f.titre).trim()) && norm(f.titre).trim().length >= 6)
+      .sort((a, b) => b.titre.length - a.titre.length)[0];
+    return tete || null;
+  }
+
+  // Le thème de sens : les mots de la question, sans ceux du titre de la fiche ni le nom de la personne.
+  const themeSens = (q, fiche) => motsSens(`${q.texte} ${(q.contexte || {}).sous || ''}`, [fiche ? fiche.titre : '', (q.contexte || {}).qui || '']);
+
+  // B : la réponse existe-t-elle déjà ? → { raison, preuve } ou null
+  async function reponseExistante(q, { questions = null } = {}) {
+    const ctx = q.contexte || {};
+    const l = ctx.lien || liens(q.action, ctx);
+    const type = (q.action || {}).type;
+    // l'agenda Outlook fait foi pour les rendez-vous : jamais « déjà répondu » par ressemblance de texte
+    if (AGENDA.has(type)) return null;
+    const fiche = await ficheDe(q, l).catch(() => null);
+    const theme = themeSens(q, fiche);
+    const depuis = String(q.posee_le || q.cree_le || aujourdhui()).slice(0, 10);
+
+    // 1. Journal : une ligne qui cite la question, ou une décision / activité du même sujet qui la règle
+    const journal = await enCache('journal:' + depuis, 5 * 60000, () => B.journal(depuis)).catch(() => []);
+    for (const j of journal) {
+      const tx = `${j.titre || ''}\n${j.texte || ''}`;
+      if (q.id && tx.includes(String(q.id))) return { raison: 'réglée au journal', preuve: court(j.titre, 90) };
+      if (/^(Coach|Mail)$/.test(j.type || '')) continue;
+      const memeSujet = fiche && j.fiche_id && String(j.fiche_id).replace(/^notion:/, '').replace(/-/g, '') === String(fiche.id).replace(/-/g, '');
+      if ((memeSujet || !fiche) && CONCLU.test(tx) && couvre(tx, theme, { strict: !memeSujet })) return { raison: 'réponse déjà au journal', preuve: court(j.titre, 90) };
+    }
+    // 2. Fiche du sujet : close, ou le point est marqué « RÉGLÉ » (et pas encore ouvert ailleurs dans la fiche)
+    if (fiche) {
+      if (fiche.clos) return { raison: 'sujet clos', preuve: court(fiche.titre, 70) };
+      const { regles, ouverts } = morceauxFiche(fiche.texte);
+      const r = regles.find((x) => couvre(x, theme));
+      if (r && !ouverts.some((x) => couvre(x, theme))) return { raison: 'marqué RÉGLÉ sur la fiche', preuve: court(r, 90) };
+    }
+    // 3. Mail envoyé ou tâche cochée liée au même mail ou au même fil
+    if (['meme_relance', 'creer_relance', 'envoi_regle_tache', 'coach_lien', 'meme_tache'].includes(type)) {
+      for (const t of l.taches) {
+        const x = await base.un('qg_taches', 'id', t).catch(() => null);
+        if (x && x.statut !== 'ouverte' && type !== 'meme_tache') return { raison: 'tâche déjà cochée', preuve: court(x.titre, 70) };
+      }
+      for (const m of l.mails) {
+        const x = (await base.lire('qg_taches', { source_id: 'mail:' + m }).catch(() => []))[0];
+        if (x && x.statut !== 'ouverte') return { raison: 'tâche du mail déjà cochée', preuve: court(x.titre, 70) };
+      }
+      if (type === 'coach_lien' && ctx.mail_envoye) return { raison: 'mail envoyé par toi : déjà traité', preuve: court(ctx.objet, 70) };
+      for (const f of l.fils) {
+        const av = await B.filAvance(f, ctx.quand || q.cree_le, l.mails[0]).catch(() => null);
+        if (av) return { raison: 'mail déjà répondu (le fil a avancé)', preuve: court(ctx.objet || q.texte, 70) };
+      }
+    }
+    // 4. La même question (même sujet + même mail) a déjà une réponse. Sauf les rendez-vous et les décisions qui reviennent
+    //    exprès après un délai (R5 : attente relancée 2 fois, revue « Un jour », dossier immobile) : leur clé porte la date.
+    if (PERIODIQUES.has(type)) return null;
+    const theme4 = themeDe(q);
+    const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }).catch(() => []);
+    const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && themeDe(x) === theme4);
+    if (deja) return { raison: 'même question déjà répondue', preuve: `${court(deja.texte, 60)} → ${deja.reponse}` };
+    return null;
+  }
+
+  // Contexte affiché (E) et clés de passage, calculés une fois à la création
+  function preparer(d) {
+    const action = d.action || { type: 'info' };
+    const ctx = { ...(d.contexte || {}) };
+    const l = liens(action, ctx);
+    ctx.lien = l;
+    const don = action.donnees || {};
+    const rel = action.relance && typeof action.relance === 'object' ? action.relance : {};
+    if (!ctx.qui) ctx.qui = nomSeul(d.qui || don.contact || rel.contact || '') || null;
+    if (!ctx.objet) ctx.objet = d.objet || don.objet || (action.mail && action.mail.subject) || rel.objet || null;
+    if (!ctx.quand) ctx.quand = d.quand || don.envoye_a_instant || rel.envoye_a_instant || don.envoye_le || null;
+    if (d.oui) ctx.oui = d.oui;
+    if (d.non) ctx.non = d.non;
+    if (d.echeance || !ctx.echeance) ctx.echeance = d.echeance || (action.rdv && action.rdv.jour) || don.prochaine || null;
+    if (d.source) ctx.source = d.source;
+    ctx.fusion = clesFusion(action.type, l);
+    const q = { cle: d.cle, texte: d.texte, action, choix: d.choix || ['Oui', 'Non'], contexte: ctx };
+    ctx.theme = themeDe({ ...q, contexte: { ...ctx, theme: null } });
+    return q;
+  }
+
+  // A : la seule porte d'entrée. Renvoie { question, nouvelle, evitee?, fusionnee? }.
+  async function poser(d) {
+    if (!d || !d.cle || !d.texte) throw new Error('question sans clé ou sans texte');
+    // même clé = même question, jamais posée deux fois (la base le garantit aussi)
+    const deja = (await base.lire('qg_questions', { cle: d.cle }))[0];
+    if (deja) return { question: deja, nouvelle: false };
+    const q = preparer(d);
+    // B : réponse déjà connue → pas de question
+    const r = await reponseExistante({ ...q, posee_le: aujourdhui() }).catch(() => null);
+    if (r) {
+      await trace('qg_questions', d.cle, 'evitee', null, { texte: d.texte, raison: r.raison, preuve: r.preuve });
+      return { question: null, nouvelle: false, evitee: r };
+    }
+    // C : même mail, même fil ou même attente → une seule question
+    if (q.contexte.fusion.length) {
+      const ouvertes = await base.lire('qg_questions', { statut: 'ouverte' });
+      const sœur = ouvertes.find((x) => (x.action || {}).type === q.action.type && ((x.contexte || {}).fusion || clesFusion(x.action.type, liens(x.action, x.contexte))).some((c) => q.contexte.fusion.includes(c)));
+      if (sœur) {
+        // la nouvelle est gardée (clé jamais reposée) mais rangée sous la première : une réponse vaut pour les deux
+        const { ligne } = await k.inserer({ ...q, statut: 'expiree', posee_le: aujourdhui(), contexte: { ...q.contexte, fusionnee_dans: sœur.id } });
+        const autres = [...((sœur.contexte || {}).autres || []), { id: ligne.id, action: q.action }];
+        await base.modifier('qg_questions', sœur.id, { contexte: { ...(sœur.contexte || {}), autres } }, sœur.version).catch(() => {});
+        await trace('qg_questions', sœur.id, 'fusionnee', null, { avec: ligne.id, texte: d.texte });
+        return { question: sœur, nouvelle: false, fusionnee: true };
+      }
+    }
+    const { ligne, cree } = await k.inserer({ ...q, statut: 'ouverte', posee_le: aujourdhui() });
+    if (cree) await trace('qg_questions', ligne.id, 'posee', null, { texte: d.texte });
+    return { question: ligne, nouvelle: cree };
+  }
+
+  // Une question passe « Traité » toute seule (réponse trouvée) : jamais montrée, une ligne au journal dit pourquoi.
+  async function traiter(q, r, { journal = true } = {}) {
+    try {
+      await base.modifier('qg_questions', q.id, { statut: 'repondue', reponse: 'Traité', repondu_le: aujourdhui(), contexte: { ...(q.contexte || {}), traitee: r } }, q.version);
+    } catch (e) { if (e.concurrence) return false; throw e; }
+    await trace('qg_questions', q.id, 'traitee', null, r);
+    if (journal) await B.noterJournal({ type: 'Activité', titre: `Question close seule : ${court(q.texte, 120)}`, resume: `${r.raison}${r.preuve ? ' — ' + r.preuve : ''}. (question ${q.id})` }).catch((e) => console.warn('journal question', e.message));
+    return true;
+  }
+
+  // Ordre de la file (D) : échéance la plus proche d'abord, puis la plus ancienne.
+  const urgence = (q) => String((q.contexte || {}).echeance || '9999-12-31');
+  const rang = (a, b) => urgence(a).localeCompare(urgence(b)) || String(a.cree_le || a.posee_le).localeCompare(String(b.cree_le || b.posee_le));
+
+  // B + C sur tout ce qui est ouvert ; anciennes questions du Coach (Journal Notion) vérifiées puis reprises ici.
+  // Renvoie { fermees, fusionnees, reprises, ouvertes } (ouvertes = la file, dans l'ordre).
+  async function trier({ notion = true, budgetMs = 20000, presenter = null } = {}) {
+    const fin = Date.now() + budgetMs;
+    const bilan = { fermees: [], fusionnees: [], reprises: 0, ouvertes: [] };
+    if (notion) {
+      const anciennes = await B.coachNotion().catch((e) => { console.warn('coach notion', e.message); return null; });
+      if (anciennes) {
+        const traitees = anciennes.filter((x) => x.statut !== 'À valider');
+        for (const x of anciennes.filter((y) => y.statut === 'À valider')) {
+          if (Date.now() > fin) break;
+          const d = depuisCoach(x);
+          // B4 pour l'ancien Coach : la même question (même titre) a déjà été traitée
+          const meme = traitees.find((t) => t.id !== x.id && empreinte(t.titre) === empreinte(x.titre));
+          let r = meme ? { raison: 'même question déjà traitée', preuve: `${court(meme.titre, 60)} (${jjmm(String(meme.quand || '').slice(0, 10))})` } : null;
+          if (!r && d.action.type === 'coach_lien') {
+            const m = await B.mailParObjet(d.objet_mail).catch(() => null);
+            if (m) { d.contexte.fil = m.fil; d.contexte.mail_id = m.id; d.contexte.quand = m.quand; d.contexte.mail_envoye = !!m.envoye; if (m.de) d.contexte.qui = nomSeul(m.de); }
+          }
+          if (!r) r = await reponseExistante({ ...preparer(d), posee_le: String(x.quand || '').slice(0, 10) }).catch(() => null);
+          if (r) {
+            await B.coachNotionTraiter(x.id, `Close seule : ${r.raison}`).catch(() => {});
+            await B.noterJournal({ type: 'Activité', titre: `Question close seule : ${court(x.titre, 120)}`, resume: `${r.raison}${r.preuve ? ' — ' + r.preuve : ''}.` }).catch(() => {});
+            bilan.fermees.push({ texte: x.titre, ...r });
+            continue;
+          }
+          // pas de réponse écrite : la question est reprise dans la file unique (le Journal Notion n'en garde aucune ouverte)
+          const p = await poser(d).catch((e) => { console.warn('reprise coach', e.message); return null; });
+          if (p) { await B.coachNotionTraiter(x.id, 'Reprise sur l’accueil (une seule question à la fois)').catch(() => {}); bilan.reprises++; if (p.evitee) bilan.fermees.push({ texte: x.titre, ...p.evitee }); }
+        }
+      }
+    }
+    const toutes = await base.lire('qg_questions');
+    const repondues = toutes.filter((x) => x.statut === 'repondue');
+    let ouvertes = toutes.filter((x) => x.statut === 'ouverte').sort(rang);
+    const vues = new Map();
+    for (const q of ouvertes) {
+      if (Date.now() > fin) { bilan.ouvertes.push(q); continue; }
+      if (presenter && presenter(q).inutile) { await base.modifier('qg_questions', q.id, { statut: 'expiree' }, q.version).catch(() => {}); continue; }
+      const r = await reponseExistante(q, { questions: repondues }).catch(() => null);
+      if (r) { if (await traiter(q, r)) bilan.fermees.push({ id: q.id, texte: q.texte, ...r }); continue; }
+      // C : doublon d'une question déjà gardée (même type + même mail / fil / attente)
+      const fus = (q.contexte || {}).fusion || clesFusion((q.action || {}).type, liens(q.action, q.contexte));
+      const type = (q.action || {}).type;
+      const sœur = fus.map((c) => vues.get(type + '|' + c)).find(Boolean);
+      if (sœur) {
+        await base.modifier('qg_questions', q.id, { statut: 'expiree', contexte: { ...(q.contexte || {}), fusionnee_dans: sœur.id } }, q.version).catch(() => {});
+        const frais = await base.un('qg_questions', 'id', sœur.id);
+        const autres = [...((frais.contexte || {}).autres || []), { id: q.id, action: q.action }];
+        await base.modifier('qg_questions', sœur.id, { contexte: { ...(frais.contexte || {}), autres } }, frais.version).catch(() => {});
+        await trace('qg_questions', sœur.id, 'fusionnee', null, { avec: q.id });
+        bilan.fusionnees.push(q.id);
+        continue;
+      }
+      for (const c of fus) vues.set(type + '|' + c, q);
+      bilan.ouvertes.push(q);
+    }
+    bilan.ouvertes.sort(rang);
+    return bilan;
+  }
+
+  // F : la réponse de Franck est enregistrée tout de suite (journal + fiche « RÉGLÉ jj/mm » + étape retirée), et vaut
+  // pour les questions fusionnées avec elle. Appelé par le cœur après repondre().
+  async function apresReponse(q, choix, { par = 'Franck' } = {}) {
+    const ctx = q.contexte || {};
+    // questions rattachées (même mail / fil / attente) : la même réponse s'applique
+    for (const a of ctx.autres || []) {
+      await k.executer(a.action, choix).catch((e) => console.warn('question rattachée', e.message));
+      const x = await base.un('qg_questions', 'id', a.id).catch(() => null);
+      if (x) await base.modifier('qg_questions', x.id, { statut: 'repondue', reponse: choix, repondu_le: aujourdhui() }, x.version).catch(() => {});
+    }
+    const l = ctx.lien || liens(q.action, ctx);
+    const fiche = await ficheDe(q, l).catch(() => null);
+    const negatif = /^(Non|Annuler)\b/i.test(choix);
+    const e = effets(q);
+    const effet = choix === e.premier ? e.oui : choix === e.second ? e.non : choix;
+    await B.noterJournal({ type: 'Décision', titre: `${court(q.texte, 120)} → ${choix}`, resume: `Réponse de ${par} : ${choix} (${effet}).${fiche ? ' Sujet : ' + fiche.titre + '.' : ''} (question ${q.id})` }).catch((x) => console.warn('journal réponse', x.message));
+    if (fiche && !fiche.clos) {
+      const ligne = `${negatif ? '' : 'RÉGLÉ '}${jjmm(aujourdhui())} : ${court(q.texte, 110)} → ${choix}`;
+      await B.noterFiche(fiche.id, { ligne, regle: !negatif, theme: [...themeSens(q, fiche)] }).catch((x) => console.warn('fiche réponse', x.message));
+      CACHE.delete('fiches');
+    }
+    return { fiche: fiche ? fiche.titre : null };
+  }
+
+  // F : une réponse donnée à Claude dans une discussion (retenir, maj_dossier, noter_journal) ferme la question correspondante.
+  // texte = ce que Claude a noté ; dossier = fiche touchée (facultatif) ; ids = questions nommées explicitement.
+  async function fermerParClaude({ texte = '', dossier = null, ids = [], reponse = null, clos = false } = {}) {
+    const fermees = [];
+    const ouvertes = await base.lire('qg_questions', { statut: 'ouverte' });
+    const id = (x) => String(x || '').replace(/-/g, '');
+    for (const q of ouvertes) {
+      const nomme = ids.some((x) => id(x) === id(q.id));
+      let raison = null;
+      if (nomme) raison = 'réglée dans une discussion avec Claude';
+      else if (texte || clos) {
+        const l = (q.contexte || {}).lien || liens(q.action, q.contexte);
+        const fiche = await ficheDe(q, l).catch(() => null);
+        const memeSujet = dossier && fiche && id(fiche.id) === id(dossier);
+        if (memeSujet && clos) raison = 'sujet clos dans une discussion avec Claude';
+        else if ((memeSujet || !dossier) && CONCLU.test(texte) && couvre(texte, themeSens(q, fiche), { strict: !memeSujet })) raison = 'réponse donnée à Claude';
+      }
+      if (!raison) continue;
+      if (nomme && reponse && (q.choix || []).includes(reponse)) {
+        const r = await k.repondre(q.id, reponse).catch(() => null);
+        if (r) { fermees.push({ id: q.id, texte: q.texte, reponse }); continue; }
+      }
+      if (await traiter(q, { raison, preuve: court(texte, 90) })) fermees.push({ id: q.id, texte: q.texte, raison });
+    }
+    return fermees;
+  }
+
+  return { poser, trier, traiter, reponseExistante, apresReponse, fermerParClaude, preparer, rang };
+}
+
+// Ancienne question du Coach (ligne du Journal Notion) → demande au guichet.
+// « dossier:<id> » dans Question = question du matin sur un sujet ; « … concerne-t-il … » = lien mail → fiche.
+export function depuisCoach(x) {
+  const titre = String(x.titre || '').trim();
+  const lienM = /^(?:Ton mail )?« (.+?) » concerne-t-il (?:le sujet )?« (.+?) » \?/.exec(titre);
+  const dossier = /^dossier:/.test(x.question || '') ? x.question.slice(8).trim() : (x.dossier || null);
+  const base = { cle: 'coach-notion:' + String(x.id).replace(/-/g, ''), texte: titre, source: 'coach' };
+  if (lienM) {
+    const envoye = /^Ton mail/.test(titre);
+    return { ...base, objet_mail: lienM[1].replace(/…$/, ''), action: { type: 'coach_lien', fiche_titre: lienM[2] },
+      contexte: { titre: court(`Mail « ${lienM[1]} »`, 80), sous: `Ce mail concerne-t-il le sujet « ${court(lienM[2], 50)} » ?`, objet: lienM[1], mail_envoye: envoye, ...(envoye ? { qui: 'toi' } : {}), quand: x.quand || null } };
+  }
+  if (dossier) return { ...base, action: { type: 'coach_dossier', dossier }, contexte: { dossier_id: dossier, titre: court(titre, 80), sous: x.resume ? court(x.resume, 140) : '', quand: x.quand || null, source: 'coach' } };
+  return { ...base, action: { type: 'coach_claude', notion_id: x.id }, contexte: { titre: court(titre, 80), sous: x.resume ? court(x.resume, 140) : '', quand: x.quand || null, source: 'coach' } };
+}

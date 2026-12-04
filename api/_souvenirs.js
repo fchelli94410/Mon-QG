@@ -43,6 +43,8 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
+// 04/12 : lecture directe de la mémoire (guichet des questions : fiches, journal)
+export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « une case rouge ne doit vouloir dire qu'introuvable partout ») : tous les fichiers OneDrive dont le nom
 // cite une des années données, où qu'ils soient rangés. Sert à vérifier une case rouge avant de la montrer.
 export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
@@ -406,22 +408,20 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id)).catch(() => {});
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
   return n;
 }
-// Question du Coach (Journal Notion), une seule fois par élément.
-// 03/12 : remplacée par les questions du cœur (une seule à la fois sur l'accueil ; rattachement aux dossiers chaque nuit).
-// Elle n'est plus écrite quand le cœur est branché : l'accueil ne lit pas le Journal.
-export async function questionCoach(titre, resume, cleUnique) {
-  if ((await import('./_coeur/base.js')).baseActive()) return false;
-  const k = 'coach:' + cleUnique;
-  const deja = await etatLire(k).catch(() => ({}));
-  if (deja.le) return false;
-  await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
-    Titre: { title: [{ text: { content: coupe(titre, 190) } }] }, 'Résumé': { rich_text: [{ text: { content: coupe(resume, 1900) } }] },
-    Type: { select: { name: 'Coach' } }, Statut: { select: { name: 'À valider' } }, Quand: { date: { start: new Date().toISOString() } } } }));
-  await etatEcrire(k, { le: new Date().toISOString() });
-  return true;
+// Question « ce mail / cet élément concerne-t-il ce sujet ? » : 04/12 (règle A) elle passe par le guichet unique
+// (api/_coeur/guichet.js) ; plus rien n'est écrit dans le Journal Notion. Sans cœur branché : pas de question.
+export async function questionCoach(titre, resume, cleUnique, lien = {}) {
+  const { baseActive } = await import('./_coeur/base.js');
+  if (!baseActive()) return false;
+  const { coeur } = await import('./_coeur/index.js');
+  const r = await coeur({ qui: 'memoire' }).poserQuestion({
+    cle: 'coach:' + cleUnique, texte: titre, action: { type: lien.type || 'coach_lien', fiche: lien.fiche || null, mail: lien.mail || null },
+    contexte: { titre: coupe(titre, 80), sous: coupe(resume, 160), objet: lien.objet || null, qui: lien.qui || null, quand: lien.quand || null, fil: lien.fil || null, mail_id: lien.mail || null, mail_envoye: !!lien.envoye, source: 'lien' }
+  });
+  return !!r.nouvelle;
 }
 
 // ---------- Index tenu à jour à CHAQUE écriture Notion faite par Mon QG (appli, Claude, tri) ----------
@@ -626,7 +626,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
   await ecrire([l]);
   const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [], ...(brouillonLie ? { brouillon_lie: brouillonLie } : {}) };
   if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
-  else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id)).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
+  else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id), { fiche: lien.fiche_id, mail: m.id, fil: m.conversationId, objet: m.subject, qui: 'toi', quand: m.sentDateTime, envoye: true }).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
   // tâches réglées par ce mail
   const envoi = { ...m, texte: (m.body && m.body.content) || m.bodyPreview || '' };
   const notes = (await tachesOuvertes()).map((t) => ({ t, ...tacheRegleeParEnvoi(t, envoi) })).filter((x) => x.score >= SEUIL_COACH).sort((a, b) => b.score - a.score);
@@ -652,7 +652,7 @@ export async function apresEnvoi(messageId, { at: atDonne } = {}) {
     }
   } catch (e) { console.warn('question envoi → tâche', e.message); }
   if (!parCoeur) for (const x of notes.filter((y) => y.score < SEUIL_COCHER).slice(0, 2)) {
-    if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
+    if (await questionCoach(`Ton mail à ${coupe(((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact', 30)} règle-t-il « ${coupe(x.t.titre, 60)} » ?`, `Proposé à ${Math.round(x.score * 100)} % (${x.pourquoi}). Oui = je coche la tâche.`, 'tache:' + x.t.id + ':' + m.id, { type: 'coach_claude', mail: m.id, fil: m.conversationId, objet: m.subject, qui: 'toi', quand: m.sentDateTime, envoye: true }).catch(() => false)) out.questions.push('tâche ' + x.t.titre);
   }
   if (out.taches_cochees.length) await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: {
     Titre: { title: [{ text: { content: coupe(`Tâche cochée seule : mail envoyé à ${((((m.toRecipients || [])[0] || {}).emailAddress || {}).name) || 'ton contact'}`, 190) } }] },

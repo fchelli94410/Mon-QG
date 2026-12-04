@@ -28,7 +28,7 @@ export async function questionRdv(m, r) {
     cle: `rdv:${m.internetMessageId || m.id}:${r.etat || 'nouveau'}:${r.jour}:${r.heure || ''}`,
     texte: `${r.titre} : ${sous}`,
     action: { type: 'creer_rdv', rdv: r, mail: { subject: m.subject || '', from: m.from || null } },
-    contexte: { titre: court(r.titre), sous: `${sous}${de ? ` (mail de ${court(de, 30)})` : ''}` }
+    contexte: { titre: court(r.titre), sous: `${sous}${de ? ` (mail de ${court(de, 30)})` : ''}`, qui: de || null, objet: m.subject || null, quand: m.receivedDateTime || null, echeance: r.jour || null, mail_id: m.id || null, fil: m.conversationId || null }
   });
 }
 
@@ -93,7 +93,7 @@ export async function questionEnvoiTache(m, tacheNotion, pourquoi = '') {
       envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime || Date.now())), envoye_a_instant: m.sentDateTime || null,
       mail_internet_id: m.internetMessageId || null, conversation_id: m.conversationId || null, source: 'envoi'
     } },
-    contexte: { titre: court(t.titre), sous }
+    contexte: { titre: court(t.titre), sous, qui: `toi (à ${qui})`, objet: m.subject || null, quand: m.sentDateTime || null, echeance: t.date || null, mail_id: m.internetMessageId || m.id || null, fil: m.conversationId || null }
   });
   return question;
 }
@@ -125,7 +125,7 @@ export async function questionReponse(r, rep) {
     cle: `reponse:${rc.id}:${rep.id}`,
     texte: `${de} a écrit « ${court(rep.subject)} » : c'est la réponse pour « ${court(rc.objet)} » ?`,
     action: { type: 'fermer_relance', relance: rc.id, mail: rep.id },
-    contexte: { titre: court(`Mail de ${de}`), sous: `Est-ce la réponse pour « ${court(rc.objet, 40)} » ?` }
+    contexte: { titre: court(`Mail de ${de}`), sous: `Est-ce la réponse pour « ${court(rc.objet, 40)} » ?`, qui: de, objet: rep.subject || null, quand: rep.receivedDateTime || null, echeance: rc.prochaine || null, mail_id: rep.id || null, fil: rep.conversationId || null }
   });
 }
 
