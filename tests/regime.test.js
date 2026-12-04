@@ -30,3 +30,15 @@ test('entrée inconnue ou invalide : erreur claire, jamais un résultat inventé
   assert.throws(() => regimeDepot(-1, 'services', 2026), /invalide/);
   assert.throws(() => regimeDepot('abc', 'services', 2026), /invalide/);
 });
+
+test('2033-E : exigée seulement au-dessus de 152 500 € de chiffre d’affaires (notice officielle)', async () => {
+  const { exige2033E } = await import('../api/_regime.js');
+  assert.match(FISCALITE.formulairesRSI.source, /2033-NOT-SD/);
+  assert.equal(exige2033E(88955), false); // LMNP 2025
+  assert.equal(exige2033E(42055), false); // FCI 2025
+  assert.equal(exige2033E(152500), false);
+  assert.equal(exige2033E(152501), true);
+  assert.equal(exige2033E(80000, 6), true); // 6 mois : ramené à 12 mois = 160 000 €
+  assert.throws(() => exige2033E(-1), /invalide/);
+  assert.throws(() => exige2033E(1000, 0), /invalide/);
+});
