@@ -93,6 +93,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C7 | Document, fait passé : **chercher d'abord** (`chercher_document`, `memoire`), jamais répondre de mémoire. | `api/_regles.js`, `tests/carte.test.js` |
 | C8 | Un seul exemplaire du code (pas de copie `code/`, `pb/`…) ; un fichier de code ne dépasse pas 700 lignes, les gros existants ne grossissent plus. | `tests/garde-fous.test.js` |
 | C9 | Mise en ligne seulement par `main` (les branches `claude/` ne créent pas de version Vercel) ; 12 fonctions au plus. | `vercel.json`, `tests/garde-fous.test.js` |
+| C11 | **Carte toujours complète** : tout fichier ajouté dans `api/`, `public/`, `robots/`, `pc/`, `scripts/`, `outils/`, `config/` ou `.github/workflows/`, et tout outil Claude, est écrit dans `docs/CARTOGRAPHIE.md` ou `docs/INDEX-FICHIERS.md` (une ligne de rôle) dans le même changement ; une ligne d'index qui désigne un fichier disparu est retirée. | `tests/cartographie.test.js` |
 | C10 | Avant toute nouvelle règle : chercher l'ancienne règle (ce fichier, code, tests) et la rayer en section 2 dans le même changement. | ce fichier |
 
 ## 2. Règles remplacées (ne plus appliquer)

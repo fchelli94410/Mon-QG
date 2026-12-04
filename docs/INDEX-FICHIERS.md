@@ -1,0 +1,125 @@
+# Mon QG — Index des fichiers (complément de la cartographie)
+
+À jour du 04/12/2026. `docs/CARTOGRAPHIE.md` décrit l'ensemble (couches, écrans, modules, outils Claude, robots) ; cet index dit **à quoi sert chaque fichier** qui n'y est pas cité par son nom. Ensemble, les deux documents couvrent **tous** les fichiers de `api/`, `public/`, `robots/`, `pc/`, `scripts/`, `outils/`, `config/` et `.github/workflows/`.
+
+**Règle (C11 de `docs/REGLES.md`)** : tout fichier ajouté dans ces dossiers est écrit ici (ou dans la cartographie) dans le même changement, avec une ligne de rôle. `tests/cartographie.test.js` échoue sinon, et aussi si une ligne d'ici désigne un fichier qui n'existe plus.
+
+## api/ — fonctions du serveur
+| Fichier | Rôle |
+|---|---|
+| `api/_annee_close.js` | Année close (ex. 2025) : plus rien n'est demandé à Franck, les cases manquantes passent en « introuvable » grisée |
+| `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
+| `api/_controles.js` | Contrôles comptables en centimes entiers, second regard indépendant du moteur, tolérance zéro |
+| `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
+| `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité |
+| `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
+| `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits) |
+| `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
+| `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
+| `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
+| `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
+| `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |
+| `api/_ranger.js` | Rangement automatique des tâches du jour (case 1–4 et domaine) par Gemini |
+| `api/_rappels.js` | Rappels des tâches à heure fixe : double dans le calendrier Outlook, rappel 15 min avant |
+| `api/_rdvmail.js` | Un mail qui prend, déplace ou annule un rendez-vous va seul dans l'agenda Outlook |
+| `api/_reglees.js` | Registre des points réglés : un point réglé ne ressort plus (empreinte bien + document + période + code + montant) |
+| `api/_reglees_ecrire.js` | Écriture du registre « Points réglés.json » dans OneDrive (outil `point_regle`), ajout seulement |
+| `api/_relances.js` | Base Notion « Relances » (ancien système) : relances en cours, jamais de suppression |
+| `api/_scans.js` | Texte des scans du portable déposé dans la mémoire de Mon QG |
+| `api/_schema.js` | Schéma attendu de la base, comparé chaque nuit à la vraie base |
+| `api/_titres.js` | Titres trop longs ou confus résumés en 60 caractères (Gemini), texte d'origine gardé |
+| `api/batch.js` | POST : plusieurs modifications d'un coup (nouvel ordre d'une liste) |
+| `api/event.js` | POST : crée un rendez-vous dans l'agenda Outlook |
+| `api/item.js` | PATCH : modifie une fiche (aucune suppression, « archiver » seulement) |
+| `api/items.js` | GET / POST : liste des fiches de la base et création |
+| `api/journal.js` | PATCH / GET : statut d'une ligne du Journal Mon QG, brouillon de réponse |
+| `api/login.js` | Connexion à l'appli (mot de passe, cookie 1 an), déconnexion |
+| `api/relance.js` | PATCH : action sur une attente (relancé, répondu) depuis l'accueil |
+| `api/auth/callback.js` | Retour de Microsoft après la connexion Outlook (codes rangés en cookies protégés) |
+| `api/auth/login.js` | Adresse de connexion Microsoft, déconnexion Outlook de l'appareil |
+
+## api/_coeur/ — le cœur (Supabase)
+| Fichier | Rôle |
+|---|---|
+| `api/_coeur/api.js` | Ce que l'écran « Ma journée » lit et écrit (route `/api/home?op=coeur`), toujours par le point d'écriture unique |
+| `api/_coeur/base.js` | Accès unique à la base ; index unique = anti-doublon physique |
+| `api/_coeur/brief.js` | Brief du matin fabriqué par Mon QG à partir du cœur et de l'agenda (8 lignes, sans IA) |
+| `api/_coeur/brouillons.js` | Lien brouillon préparé par Claude ↔ tâche, réglée quand le brouillon part |
+| `api/_coeur/dates.js` | Dates à l'heure de Paris, lecture rapide des phrases courtes dites à l'oral (sans IA) |
+| `api/_coeur/juge.js` | Doublons : l'IA juge chaque ressemblance, seuil de certitude 90 % |
+| `api/_coeur/lecteur.js` | Avant de fermer une attente, l'IA lit la réponse (vraie réponse ou simple accusé) |
+| `api/_coeur/notion.js` | Lecture complète des bases Notion pour le transfert |
+| `api/_coeur/oral.js` | Comprendre une phrase dite ou écrite : règles d'abord, un seul appel IA ensuite |
+| `api/_coeur/petits.js` | Les petits dossiers « · » deviennent une tâche ou une attente |
+| `api/_coeur/pont.js` | Pont entre les outils de Claude et le cœur (anti-doublon avant d'écrire) |
+| `api/_coeur/relanceBrouillon.js` | Bouton « Préparer la relance » : brouillon Outlook Century Gothic 12, jamais envoyé |
+| `api/_coeur/revue.js` | Revue du dimanche soir : questions qui améliorent Mon QG |
+| `api/_coeur/robots.js` | Les robots du tri des mails passent par le cœur : rendez-vous = question Oui/Non, relance fermée seulement si la réponse est certaine |
+| `api/_coeur/siri.js` | Clé du raccourci Siri, tirée du mot de passe de l'appli |
+| `api/_coeur/sites.js` | Réponses déposées sur un site (impots.gouv, Ameli…) : tâche « aller voir », jamais en double |
+| `api/_coeur/texte.js` | Reconnaître la même chose formulée autrement (empreinte de mots, similarité) |
+| `api/_coeur/transfert.js` | Transfert unique des fiches Notion vers le cœur, relançable sans risque |
+
+## public/ — écrans
+| Fichier | Rôle |
+|---|---|
+| `public/depenses.js` | Onglet « Dépenses du mois » de FCI et Chelsy (écarts à régler, notes de frais) |
+| `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
+| `public/lmnp.css` | Styles de l'écran LMNP |
+| `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
+| `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
+
+## robots/ — GitHub Actions
+| Fichier | Rôle |
+|---|---|
+| `robots/commun.mjs` | Outils communs : jeton GitHub → Mon QG, fichiers déjà rangés, dépôt d'une facture, traces |
+| `robots/ecran.mjs` | Robot d'écran en lecture seule : ouvre l'appli en ligne, rapporte erreurs et débordements |
+| `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
+| `robots/package.json` | Dépendances des robots |
+| `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
+| `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
+| `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
+
+## scripts/, pc/, outils/
+| Fichier | Rôle |
+|---|---|
+| `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
+| `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
+| `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
+| `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
+| `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
+| `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
+| `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
+| `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
+| `pc/scans-vers-qg.py` | Dépose le texte des scans du portable dans OneDrive pour la mémoire de Mon QG |
+| `outils/lien-outlook-pc.bat` | Branche les liens de mail sur Outlook classique du PC |
+
+## config/ — biens, sociétés, chiffres (jamais dans le code)
+| Fichier | Rôle |
+|---|---|
+| `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
+| `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
+| `config/fci.json` | FCI : bilan 2025 et références |
+| `config/fiscalite.json` | Règles fiscales par année (source écrite à côté) |
+| `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
+| `config/perso.json` | Impôt du foyer : déclarations et avis par année |
+| `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
+
+## .github/workflows/ — robots planifiés
+| Fichier | Rôle |
+|---|---|
+| `.github/workflows/ecran.yml` | Robot d'écran, à la demande |
+| `.github/workflows/lmnp-point.yml` | Point des documents LMNP manquants, à la demande |
+| `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
+| `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
+| `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
+| `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
+| `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
+| `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
+| `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
+| `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
+| `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours |
+| `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
+| `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
+| `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
+| `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
