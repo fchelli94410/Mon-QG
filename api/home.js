@@ -473,6 +473,8 @@ export default async function handler(req, res) {
       if (q.get('vue') === 'impot') {
         const ch = await chiffresLMNP(at, opts);
         if (ch.absent) return send(res, 200, ch);
+        // 04/12 (audit 2) : onglet du registre illisible = pas d'impôt calculé sur des données partielles
+        if (ch.liasseBloquee) return send(res, 200, { an: ch.an, registre: ch.registre, bloque: ch.liasseBloquee, erreur: `Impôt non calculé : ${ch.liasseBloquee.join(' ; ')}` });
         // 04/12 (audit LMNP-B5) : montants saisis en euros (« 1.234,56 » compris) → centimes ; une saisie illisible est dite, jamais ignorée
         const { plus, illisibles } = (await import('./_lmnp.js')).saisiesProjection(q.get('plus'));
         return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }), saisiesIllisibles: illisibles });
