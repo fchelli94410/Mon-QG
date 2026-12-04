@@ -127,7 +127,9 @@ test('L-M3 : appel trimestriel « T2 2026 » reçu en mars = T2 2026', () => {
 test('règle unique : années citées, formulaires, dates complètes, PV AGO', () => {
   assert.equal(periodeDuDocument('2026-01-12 - Greffe - dépôt des comptes 2024.pdf', { an: 2026, mois: 1, jour: 12 }, { freq: 'an', cloture: true }).annee, 2024);
   assert.equal(periodeDuDocument('2026-04-10 - Liasse 2033.pdf', { an: 2026, mois: 4, jour: 10 }, { freq: 'an-1' }).annee, 2025, '2033 est un formulaire');
-  assert.equal(periodeDuDocument('2026-06-20 - PV AGO 2026.pdf', { an: 2026, mois: 6, jour: 20 }, { freq: 'an', cloture: true }).annee, 2025, 'année de l’AGO');
+  // 04/12 (audit 4, M4) : exception « année de l'événement » seulement pour les papiers marqués anneeEvenement (config/gestion.json)
+  assert.equal(periodeDuDocument('2026-06-20 - PV AGO 2026.pdf', { an: 2026, mois: 6, jour: 20 }, { freq: 'an', cloture: true, anneeEvenement: true }).annee, 2025, 'année de l’AGO');
+  assert.equal(periodeDuDocument('2027-03-15 - Acompte IS 2027 n°1.pdf', { an: 2027, mois: 3, jour: 15 }, { freq: 'an', cloture: true }).annee, 2027, 'acompte de l’exercice cité');
   assert.equal(periodeDuDocument('2026-06-20 - comptes clos le 31_12_2025.pdf', { an: 2026, mois: 6, jour: 20 }, { freq: 'an-1' }).annee, 2025);
   assert.deepEqual(periodeDuDocument('2025 - Relevé n°12 du 02_01_2026.pdf', { an: 2025, mois: 12, jour: null }, { freq: 'mois', mois: [12] }), { annee: 2025, mois: 12 });
   assert.deepEqual(periodeDuDocument('2026-03-20 - AF T2 2026.pdf', { an: 2026, mois: 3, jour: 20 }, { freq: 'trimestre' }), { annee: 2026, trimestre: 2 });
@@ -144,6 +146,7 @@ test('propriétés : cases, fichierCouvreCase et trouverAilleurs d’accord ; un
   const MOIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   const types = {
     cloture: { id: 't', freq: 'an', cloture: true, mots: /papier/i },
+    evenement: { id: 't', freq: 'an', cloture: true, anneeEvenement: true, mots: /papier/i },
     apres: { id: 't', freq: 'an', apres: 4, mots: /papier/i },
     an: { id: 't', freq: 'an', mots: /papier/i },
     'an-1': { id: 't', freq: 'an-1', mots: /papier/i },
@@ -180,14 +183,64 @@ test('propriétés : cases, fichierCouvreCase et trouverAilleurs d’accord ; un
           assert.equal(fichierCouvreCase(doc, vide, f), compte, `fichierCouvreCase ≠ cases : ${ici}`);
           assert.equal(!!trouverAilleurs(doc, vide, [f], /fci/), compte, `trouverAilleurs ≠ cases : ${ici}`);
           if (!compte || seule === null) continue;
-          // exception voulue : papier de clôture daté AAAA-MM qui cite seulement l'année de sa date sans « exercice »
-          // (« 2026-06-20 - PV AGO 2026 » approuve l'exercice 2025) : année de l'événement, pas l'exercice
+          // exception voulue, seulement pour un papier marqué anneeEvenement (04/12, audit 4) : daté AAAA-MM, il cite seulement
+          // l'année de sa date sans « exercice » (« 2026-06-20 - PV AGO 2026 » approuve l'exercice 2025) : année de l'événement
           const anDate = Number(date.slice(0, 4));
-          if (/^\d{4}-\d\d/.test(date) && !exercice && seule === anDate && (type === 'cloture' || type === 'an-1')) continue;
+          if (/^\d{4}-\d\d/.test(date) && !exercice && seule === anDate && type === 'evenement') continue;
+          // 04/12 (audit 4, G1) : papier du mois / du trimestre qui cite une année SANS mois ni trimestre à côté : la date seule
+          // (année ET mois), jamais l'année du nom avec le mois de la date
+          if (/^mois|trimestre/.test(type) && !(type === 'trimestre' && / T2 /.test(corps))) {
+            const sans = periodeDuDocument(`${date} - Papier - FCI.pdf`, L.dateDuNom(date), doc, 'nom');
+            assert.ok(sans && String(c.periode) === `${sans.annee}-${sans.mois ? String(sans.mois).padStart(2, '0') : 'T' + sans.trimestre}`, `période mélangée : ${ici}`);
+            continue;
+          }
           assert.equal(Number(String(c.periode).slice(0, 4)), seule, `compté pour une autre année que celle citée : ${ici}`);
         }
       }
     }
   }
   assert.ok(essais > 1000, `${essais} essais`);
+});
+
+// 04/12 (audit 4, G1) : papier du mois / du trimestre qui cite sa période (« décembre 2026 », « 12/2026 », « 1er trimestre 2027 »,
+// « T1 2027 ») et daté du mois ou de l'année d'après : toujours la période citée, dans cases, fichierCouvreCase et trouverAilleurs
+test('propriétés : mois ou trimestre cité avec son année = cette période, même daté du mois ou de l’année suivante', () => {
+  const MOIS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const NOMS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const p2 = (n) => String(n).padStart(2, '0');
+  const docs = { mois: { id: 't', freq: 'mois', mois: MOIS, mots: /papier/i }, moisSuivant: { id: 't', freq: 'mois', mois: MOIS, moisSuivant: true, mots: /papier/i }, couvrePrecedent: { id: 't', freq: 'mois', mois: MOIS, couvrePrecedent: true, mots: /papier/i } };
+  let essais = 0;
+  for (const an of [2025, 2026]) for (const m of MOIS) {
+    const suiv = m === 12 ? [an + 1, 1] : [an, m + 1];
+    const dates = [`${suiv[0]}-${p2(suiv[1])}-03`, `${suiv[0]}-${p2(suiv[1])}-20`, `${an + 1}-${p2(m)}-02`, `${an}-${p2(m)}-28`];
+    const ecrits = [`${NOMS[m - 1]} ${an}`, `${p2(m)}/${an}`, `${an}-${p2(m)}`, `${NOMS[m - 1][0].toUpperCase()}${NOMS[m - 1].slice(1)} ${an}`];
+    for (const [type, doc] of Object.entries(docs)) for (const date of dates) for (const ec of ecrits) {
+      const f = { id: 'p1abcd', nom: `${date} - Banque - Papier ${ec} - 1 234,56 € - FCI.pdf`, lien: 'L', dossier: 'X/FCI' };
+      const ici = `${type} « ${f.nom} »`;
+      assert.deepEqual(periodeDuDocument(f.nom, L.dateDuNom(f.nom), doc, 'nom'), { annee: an, mois: m }, ici);
+      for (const a of [an - 1, an, an + 1]) for (const c of casesGestion(doc, [f], a, '2030-01-01')) {
+        essais++;
+        const bon = c.periode === `${an}-${p2(m)}`;
+        assert.equal(c.etat === 'ok', bon, `${ici} case ${c.periode}`);
+        assert.equal(fichierCouvreCase(doc, { ...c, etat: 'manque' }, f), bon, `fichierCouvreCase : ${ici} case ${c.periode}`);
+        assert.equal(!!trouverAilleurs(doc, { ...c, etat: 'manque' }, [f], /fci/), bon, `trouverAilleurs : ${ici} case ${c.periode}`);
+      }
+    }
+  }
+  const tri = { id: 't', freq: 'trimestre', mots: /papier/i };
+  for (const an of [2025, 2026]) for (const q of [1, 2, 3, 4]) {
+    const dates = [`${q === 1 ? an - 1 : an}-${p2(q === 1 ? 12 : q * 3 - 3)}-15`, `${q === 4 ? an + 1 : an}-${p2(q === 4 ? 1 : q * 3 + 1)}-05`, `${an + 1}-${p2(q * 3)}-10`];
+    const ecrits = [`T${q} ${an}`, `${q}${q === 1 ? 'er' : 'e'} trimestre ${an}`, `${['premier', 'deuxième', 'troisième', 'quatrième'][q - 1]} trimestre ${an}`, `${q}${q === 1 ? 'er' : 'ème'} trimestre ${an}`];
+    for (const date of dates) for (const ec of ecrits) {
+      const f = { id: 'q1abcd', nom: `${date} - Syndic - Papier appel de fonds ${ec} - 1 980,40 € - FCI.pdf`, lien: 'L', dossier: 'X/FCI' };
+      assert.deepEqual(periodeDuDocument(f.nom, L.dateDuNom(f.nom), tri, 'nom'), { annee: an, trimestre: q }, f.nom);
+      for (const a of [an - 1, an, an + 1]) for (const c of casesGestion(tri, [f], a, '2030-01-01')) {
+        essais++;
+        const bon = c.periode === `${an}-T${q}`;
+        assert.equal(c.etat === 'ok', bon, `${f.nom} case ${c.periode}`);
+        assert.equal(fichierCouvreCase(tri, { ...c, etat: 'manque' }, f), bon, `fichierCouvreCase : ${f.nom} case ${c.periode}`);
+      }
+    }
+  }
+  assert.ok(essais > 3000, `${essais} essais`);
 });
