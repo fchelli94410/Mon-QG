@@ -85,7 +85,10 @@ export function memeSociete(adresse, ctx) {
   if ((ctx.adresses || []).includes(a)) return true;
   if (GENERIQUES.has(d)) return false;
   if ((ctx.domaines || []).includes(d)) return true;
-  return (ctx.motsContact || []).some((w) => w.length >= 5 && d.includes(w));
+  // nom de la société (entre parenthèses dans le contact, sinon le « Qui » du titre) = un morceau entier du nom de domaine
+  // (crowe-fideliance.fr) ; un nom de personne ou de ville ne suffit pas (ville-arles.fr n'est pas « SIP Arles (impots.gouv) »)
+  const morceaux = (d.split('.').slice(-2, -1)[0] || '').split('-');
+  return (ctx.motsSociete || []).some((w) => w.length >= 5 && morceaux.includes(w));
 }
 // Contexte d'une attente : adresses et noms du contact (contact « Vanessa Soubrier (Fideliance) <v.s@x.fr> » + qui du titre).
 export function contexteAttente(r, qui = '') {
@@ -93,7 +96,9 @@ export function contexteAttente(r, qui = '') {
   const adresses = [...new Set((texte.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || []).map((x) => x.toLowerCase()).filter((x) => !estMoi(x)))];
   const domaines = [...new Set(adresses.map(domaine).filter((d) => d && !GENERIQUES.has(d)))];
   const motsContact = [...jetons(`${qui} ${String(r.contact || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig, ' ')}`)].filter((w) => !VIDES.has(w) && !/^\d+$/.test(w));
-  return { adresses, domaines, motsContact };
+  const paren = (String(r.contact || '').match(/\(([^)]*)\)/g) || []).join(' ');
+  const motsSociete = [...jetons(paren || qui)].filter((w) => !VIDES.has(w) && !/^\d+$/.test(w));
+  return { adresses, domaines, motsContact, motsSociete };
 }
 
 // Le texte propre d'un mail : sans la partie citée (« De : … », « Le … a écrit »), où sont souvent les mots de la question de Franck.
@@ -155,7 +160,10 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const ctx = contexteAttente(r, qui);
   const depuis = debutAttente(r);
   const deja = reglesDansNotes(r.notes);
-  const parMail = !/t[ée]l[ée]phone|oral|sms|whatsapp|site/i.test(r.canal || '') && !/envoi:|\bcid:/i.test(r.notes || '');
+  // F4 seulement si l'attente dit elle-même que le mail est resté en brouillon : la mémoire ne voit ni les envois
+  // par un site (impots.gouv), ni les lettres, ni tous les mails envoyés (rattrapage du 04/12 : 3 attentes fermées à tort)
+  const parMail = /brouillon|pas (encore )?envoy|jamais envoy|non envoy/i.test(`${r.notes || ''} ${r.dossier || ''}`)
+    && !/t[ée]l[ée]phone|oral|sms|whatsapp|site/i.test(r.canal || '') && !/envoi:|\bcid:/i.test(r.notes || '');
   const vieux = !!(depuis && aujourdhui && decaler(depuis, 2) <= aujourdhui);
   const res = elements.map((el) => {
     const d = deja.get(sansAcc(el.libelle));

@@ -85,7 +85,7 @@ test('promesse, citation de la question, logo seul : rien n’est coché', () =>
 });
 
 test('attente posée sur un mail jamais envoyé (brouillon) : tâche « Envoyer », jamais « on attend »', () => {
-  const r = { id: 'rel-fid-2', dossier: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Soubise (Fideliance)', notes: '', envoye_le: '2026-11-25', nombre_relances: 0, canal: 'Mail' };
+  const r = { id: 'rel-fid-2', dossier: 'Fideliance : abandons FCI (1 800 €) et validation des baux des bureaux', contact: 'Marie Soubise (Fideliance)', notes: 'mail resté en brouillon', envoye_le: '2026-11-25', nombre_relances: 0, canal: 'Mail' };
   const envoyes = [{ objet: 'Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant FCI 1 800 € : comment les passer ?', a: ['m.soubise@crowe-fideliance.fr'], quand: '2026-11-29' }];
   const mails = [{ objet: 'RE: Dernières Questions 2025 – FCI et ma déclaration', texte: 'Abandons de compte courant Dormez Bien 1 100 € et 5 Fantastiques 700 €, les charges sont déduites fiscalement.', de: 'm.soubise@crowe-fideliance.fr', de_nom: 'Marie SOUBISE', quand: '2026-11-30 12:59' }];
   const v = evaluerAttente(r, { mails, envoyes, aujourdhui: '2026-12-04' });
@@ -95,6 +95,12 @@ test('attente posée sur un mail jamais envoyé (brouillon) : tâche « Envoyer 
   assert.equal(v.fermer, true);
   // posée par le tri sur un mail réellement envoyé (marqueur « envoi: ») : jamais « pas envoyé »
   assert.notEqual(evaluerAttente({ ...r, notes: 'envoi:<abc@x>' }, { mails, envoyes, aujourdhui: '2026-12-04' }).elements[1].etat, 'a_envoyer');
+  // rattrapage du 04/12 : sans mention « brouillon », ne pas trouver le mail envoyé ne prouve rien (site impots.gouv, lettre)
+  const sip = { ...r, notes: '', dossier: 'TH Arles 2026 : réponse du SIP à la nouvelle réclamation', contact: 'SIP Arles (impots.gouv) – Mme Verlhac' };
+  const vs = evaluerAttente(sip, { mails: [], envoyes: [], aujourdhui: '2026-12-04' });
+  assert.equal(vs.fermer, false, 'attente envoyée par le site : jamais fermée faute de mail envoyé');
+  assert.ok(vs.elements.every((e) => e.etat !== 'a_envoyer'));
+  assert.equal(memeSociete('taxe-sejour@ville-arles.fr', contexteAttente(sip, 'TH Arles 2026')), false, 'la mairie d\'Arles n\'est pas le SIP Arles');
   // par téléphone : jamais « pas envoyé »
   assert.notEqual(evaluerAttente({ ...r, canal: 'Téléphone' }, { mails, envoyes, aujourdhui: '2026-12-04' }).elements[1].etat, 'a_envoyer');
   // sans liste des envois (lecture ratée) : on ne conclut rien
