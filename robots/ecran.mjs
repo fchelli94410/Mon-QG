@@ -5,6 +5,7 @@
 // Lancé par .github/workflows/ecran.yml ; les captures sortent dans le journal (blocs base64) et en pièce jointe.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const BASE = process.env.QG_URL || 'https://mon-qg.vercel.app';
 const DOSSIER = 'captures';
@@ -12,6 +13,7 @@ fs.mkdirSync(DOSSIER, { recursive: true });
 
 let jeton = '', jetonLe = 0;
 async function jwt() {
+  if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL) return '';
   if (jeton && Date.now() - jetonLe < 4 * 60000) return jeton;
   const r = await fetch(process.env.ACTIONS_ID_TOKEN_REQUEST_URL + '&audience=mon-qg', { headers: { Authorization: 'bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
   jeton = (await r.json()).value; jetonLe = Date.now();
@@ -112,6 +114,8 @@ const TAILLES = { telephone: { viewport: { width: 390, height: 844 }, deviceScal
 const PAGES = (process.env.PAGES || '/lmnp').split(',');
 for (const [taille, opts] of Object.entries(TAILLES)) {
   const c = await navigateur.newContext({ ...opts, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block' });
+  // 04/12 : session lecture seule (secret ROBOT_LECTURE, jamais affiché) pour ouvrir tous les écrans ; le serveur refuse toute écriture
+  if (process.env.ROBOT_LECTURE) await c.addCookies([{ name: 'qg_lecture', value: crypto.createHmac('sha256', process.env.ROBOT_LECTURE).update('mon-qg-lecture-v1').digest('hex'), url: BASE }]);
   await c.route('**/*', async (route) => {
     const req = route.request();
     if (!req.url().startsWith(BASE)) return route.continue();
@@ -121,7 +125,8 @@ for (const [taille, opts] of Object.entries(TAILLES)) {
     if (/\/api\/tri\b/.test(req.url())) return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     // jeton GitHub seulement pour /api/lmnp, la seule lecture déjà ouverte au robot de Franck (point LMNP) ; rien d'autre
     if (!/\/api\/lmnp(\?|$)/.test(req.url())) return route.continue();
-    return route.continue({ headers: { ...req.headers(), authorization: 'Bearer ' + (await jwt()) } });
+    const j = await jwt(); if (!j) return route.continue();
+    return route.continue({ headers: { ...req.headers(), authorization: 'Bearer ' + j } });
   });
   for (const chemin of PAGES) {
     if (taille === 'sombre' && !['/', '/lmnp', '/comptes'].includes(chemin)) continue;
