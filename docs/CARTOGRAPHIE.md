@@ -100,7 +100,7 @@ Accès : OAuth signé (bouton « Connecter ») ou clé `MCP_KEY`. Règles inject
 Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `mes_projets`, `mon_dossier`, `maj_dossier`, `mes_relances`, `ajouter_relance`, `modifier_relance`, `ajouter_tache`, `modifier_tache`, `demande_faite`, `repondre_question`.
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
 Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
-Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
+Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »), `etat_gestion` (même chose pour FCI, Chelsy, Perso, Participations), `noter_chiffre` (enregistre un chiffre lu dans une déclaration ou un avis d'impôt), `point_regle` (inscrit au registre un point que Franck dit réglé ou assumé : il ne ressort plus).
 Écriture (phase 2, 03/12) : les outils de tâches, d'attentes et de journée lisent et écrivent d'abord dans le cœur (`api/_coeur/claude.js`), puis copient dans Notion ; `maj_dossier`, `mon_dossier`, `mes_projets` lisent et écrivent la fiche dans le cœur (04/12), Notion reçoit une copie. Le tri lit aussi le cœur pour les mails qui ont une tâche (`mailsAvecTache`) et les tâches réglées par un mail envoyé (`tachesOuvertes`).
 Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
 
@@ -162,3 +162,4 @@ Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lectur
 4. Boucler `npm test` jusqu'à zéro échec avant chaque mise en ligne.
 5. Toute décision enregistrée dans Mon QG (retenir + journal) et dans Notion.
 6. Documentation à jour dans ce fichier à chaque ajout de module.
+7. **Carte complète, contrôlée (04/12)** : chaque fichier de `api/`, `public/`, `robots/`, `pc/`, `scripts/`, `outils/`, `config/`, `.github/workflows/` et chaque outil Claude est cité ici ou dans `docs/INDEX-FICHIERS.md` (une ligne de rôle). `tests/cartographie.test.js` échoue sinon.
