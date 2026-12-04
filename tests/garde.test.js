@@ -56,3 +56,13 @@ test('contrôle de bout en bout : raté si une étape échoue ou dépasse le tem
   assert.match(v, /quoi=controle/, 'contrôle lancé après chaque mise en ligne');
   assert.match(readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /quoi=controle/, 'et chaque nuit');
 });
+
+test('recette : une correction ne va dans l’appli de Franck (main) qu’après tous les tests réussis', () => {
+  const r = readFileSync(new URL('../.github/workflows/recette.yml', import.meta.url), 'utf8');
+  assert.match(r, /branches: \[recette\]/);
+  assert.match(r, /needs: tests/);
+  assert.match(r, /run: npm test/);
+  assert.match(r, /merge-base --is-ancestor origin\/main HEAD/);
+  assert.match(r, /git push origin HEAD:main/);
+  assert.match(readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /'Recette \(tests avant mise en ligne\)'/);
+});

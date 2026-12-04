@@ -3,7 +3,7 @@ name: Surveillance (robots et mise en ligne)
 # devient une tâche du jour pour Franck (« le faire réparer par Claude »), une seule par robot et par jour.
 on:
   workflow_run:
-    workflows: ['Tri des mails', 'Mémoire totale (mails, Notion, OneDrive)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base']
+    workflows: ['Tri des mails', 'Mémoire totale (mails, Notion, OneDrive)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Recette (tests avant mise en ligne)']
     types: [completed]
   deployment_status:
 permissions:
