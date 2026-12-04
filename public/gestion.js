@@ -80,12 +80,18 @@
   // 04/12 : pour chaque manquant, déjà demandé (à qui, quand) ou encore à demander
   const jjmm = (d) => String(d || '').split('-').reverse().slice(0, 2).join('/');
   // 04/12 (audit) : un papier à télécharger soi-même n'est pas « pas encore demandé » (en rouge) mais « à récupérer toi-même »
+  // 04/12 (audit 2) : plusieurs périodes manquantes dont une seule demandée : la demande dit les périodes qu'elle couvre,
+  // et les autres restent « Pas encore demandé (sept., oct., nov.) »
   function statutDemande(manque, doc) {
     if (!manque.length) return '';
-    const dem = manque.filter((c) => c.demande).sort((a, b) => String(b.demande.date).localeCompare(String(a.demande.date)))[0];
-    if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; return `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
-    if (doc && doc.collecte === 'toi') return '<br><span class="ou">À récupérer toi-même</span>';
-    return '<br><span class="ou" style="color:var(--manque)">Pas encore demandé</span>';
+    const plusieurs = manque.length > 1, lib = (l) => (plusieurs && l.length ? ` (${l.map((c) => c.libelle).join(', ')})` : '');
+    const demandees = manque.filter((c) => c.demande), reste = manque.filter((c) => !c.demande);
+    const dem = [...demandees].sort((a, b) => String(b.demande.date).localeCompare(String(a.demande.date)))[0];
+    let h = '';
+    if (dem) { const d = dem.demande; const t = `Demandé${d.a ? ' à ' + d.a : ''} le ${jjmm(d.date)}${lib(demandees)}${dem.malAdresse ? ' ⚠ ' + dem.malAdresse : ''}`; h = `<br><span class="ou">${d.lien ? `<a href="${esc(d.lien)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span>`; }
+    if (!reste.length) return h;
+    if (doc && doc.collecte === 'toi') return h + `<br><span class="ou">${esc('À récupérer toi-même' + (dem ? lib(reste) : ''))}</span>`;
+    return h + `<br><span class="ou" style="color:var(--manque)">${esc('Pas encore demandé' + (dem ? lib(reste) : ''))}</span>`;
   }
 
   // Liste « à récupérer » : un document manquant par ligne, périodes regroupées, avec les 2 réponses possibles

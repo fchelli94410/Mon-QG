@@ -13,7 +13,7 @@ import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement,
 import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
-import { dateDuNom, dateModif, nfc, anneesCitees, anneeDuNom, moisCouvert, recuPour, exerciceDe, PREFIXE_DATE, anValide } from './_lmnp_dates.js';
+import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
@@ -88,15 +88,13 @@ export function cases(doc, fichiers, an, auj) {
   }
   // f.pour : fichier classé à la main par Franck (« À classer ») : il compte même si son nom n'a pas les bons mots
   // 04/12 (audit) : noms comparés en NFC ; nom sans date au début mais qui cite une seule année : cette année (gestion-M7) ;
-  // document annuel qui cite son exercice (« Décompte de charges exercice 2025 » reçu en 2026) : année de l'exercice (LMNP-H1)
+  // 04/12 (audit 2) : la période de chaque fichier vient de la règle unique periodeDuDocument (_lmnp_dates.js), la même
+  // que la recherche partout (fichierCouvreCase), les revenus des sociétés (anneeRevenus) et les mails de demande (demandeDe)
   const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom))))
     .map((f) => {
       const n = dateDuNom(f.nom), m = !n && f.pour === doc.id ? dateModif(f.modifie) : null, c = !n && !m ? anneeDuNom(f.nom) : null;
-      let d = n || m || c;
-      const ex = doc.freq === 'an' && /\bexercice\s+(20\d\d)(?!\d)/i.exec(nfc(f.nom).replace(PREFIXE_DATE, ''));
-      if (d && ex) d = { an: +ex[1], mois: null, jour: null };
-      return { ...f, d, source: n ? 'nom' : m ? 'modif' : 'cite' };
-    }).filter((f) => f.d);
+      return { ...f, d: n || m || c, source: n ? 'nom' : m ? 'modif' : 'cite', p: periodeDuDocument(f.nom, n || m || c, doc, n ? 'nom' : m ? 'modif' : 'cite') };
+    }).filter((f) => f.d || anneesDuNom(f.nom).annee !== null);
   const etat = (trouves, limite) => {
     if (trouves.length) return { etat: 'ok', fichiers: trouves.map((f) => ({ nom: f.nom, lien: f.lien })) };
     if (auj <= limite) return { etat: 'a_venir', limite };
@@ -105,7 +103,7 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
       // couvrePrecedent et moisSuivant : voir moisCouvert (même règle que la recherche partout)
-      const t = bons.filter((f) => { const c = moisCouvert(doc, f.d, f.nom); return c.an === an && c.mois === m; });
+      const t = bons.filter((f) => f.p && f.p.annee === an && f.p.mois === m);
       // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
       const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
       const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
@@ -115,12 +113,13 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'trimestre') {
     return [1, 2, 3, 4].map((q) => {
       const ms = [q * 3 - 2, q * 3 - 1, q * 3];
-      const t = bons.filter((f) => f.d.an === an && ms.includes(f.d.mois));
+      const t = bons.filter((f) => f.p && f.p.annee === an && f.p.trimestre === q);
       return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), MARGE_JOURS)) };
     });
   }
   if (doc.freq === 'an') {
-    const t = bons.filter((f) => f.d.an === an);
+    // papier de clôture (exerciceVu : appelé avec an = exercice + 1) : exercice an - 1
+    const t = bons.filter((f) => f.p && f.p.annee === (doc.exerciceVu ? an - 1 : an));
     return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
@@ -130,18 +129,18 @@ export function cases(doc, fichiers, an, auj) {
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
   }
   if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : règle de exerciceDe (même que la recherche partout)
-    const t = bons.filter((f) => exerciceDe(f.nom, f.d, f.source) === an - 1);
+    const t = bons.filter((f) => f.p && f.p.annee === an - 1);
     return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
   }
   if (doc.freq === 'cumul') { // export sur période : à jour si le plus récent date de moins de 40 jours
     const iso = (d) => `${d.an}-${p2(d.mois || 1)}-${p2(d.jour || 1)}`;
-    const t = bons.filter((f) => f.source !== 'cite' && f.d.an >= an).sort((a, b) => iso(b.d).localeCompare(iso(a.d)));
+    const t = bons.filter((f) => f.d && f.source !== 'cite' && f.d.an >= an).sort((a, b) => iso(b.d).localeCompare(iso(a.d)));
     const recent = t.length && iso(t[0].d) >= ajoute(auj, -40);
     return [{ periode: String(an), libelle: t.length ? `à jour au ${iso(t[0].d).slice(8, 10)}/${iso(t[0].d).slice(5, 7)}` : 'à jour', ...(recent ? { etat: 'ok', fichiers: [{ nom: t[0].nom, lien: t[0].lien }] } : { etat: 'manque', limite: auj }) }];
   }
   if (doc.freq === 'an+1') {
     // reçu au 1er semestre de l'année suivante, ou plus tard si le nom cite l'année (« 2026-11 - BRED - Attestation intérêts prêt 2025 »)
-    const t = bons.filter((f) => recuPour(f.nom, f.d, f.source) === an);
+    const t = bons.filter((f) => f.p && f.p.annee === an);
     return [{ periode: String(an), libelle: `reçu en ${an + 1}`, ...etat(t, finMois(an + 1, doc.limite || 3)) }];
   }
   return [];
@@ -156,29 +155,18 @@ const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, 
 export function fichierCouvreCase(doc, c, f) {
   const nom = nfc(f.nom);
   if (c.periode === 'unique') return true;
-  const lib = String(c.libelle || '');
-  const n = dateDuNom(nom), cite = n ? null : anneeDuNom(nom);
-  const d = n || cite, source = n ? 'nom' : 'cite';
-  const cites = anneesCitees(nom);
-  const ex = /^exercice (20\d\d)/.exec(lib);
-  if (ex) return exerciceDe(nom, d, source) === +ex[1];
-  const y = Number(String(c.periode || '').slice(0, 4));
-  if (/^reçu en/.test(lib)) return recuPour(nom, d, source) === y;
-  const rv = /^revenus (20\d\d)/.exec(lib);
-  if (rv) { // document des revenus d'une année (IFU, attestations) : reçu jusqu'au mois « apres » (juin par défaut) de l'année suivante
-    const N = +rv[1];
-    const r = /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)\b/i.exec(nom);
-    if (r) return +r[1] === N;
-    if (!n) return !!cite && cite.an === N;
-    if (cites.length) return cites.includes(N) && n.an >= N;
-    const lim = Number(doc.apres) || 6;
-    return (n.mois && n.mois <= lim ? n.an - 1 : n.an) === N;
-  }
-  if (/^\d{4}-\d{2}$/.test(c.periode)) { if (!n) return false; const m = moisCouvert(doc, n, nom); return m.an === y && m.mois === Number(c.periode.slice(5, 7)); }
-  if (/^\d{4}-T\d$/.test(c.periode)) return !!n && n.an === y && (c.mois || []).includes(n.mois);
-  if (!d) return false;
-  const exAn = /\bexercice\s+(20\d\d)(?!\d)/i.exec(nom.replace(PREFIXE_DATE, ''));
-  return (exAn ? +exAn[1] : d.an) === y;
+  const lib = String(c.libelle || ''), per = String(c.periode || '');
+  const n = dateDuNom(nom), d = n || anneeDuNom(nom);
+  const ex = /^exercice (20\d\d)/.exec(lib), rv = /^revenus (20\d\d)/.exec(lib);
+  const y = ex ? +ex[1] : rv ? +rv[1] : Number(per.slice(0, 4));
+  const mois = /^\d{4}-\d{2}$/.test(per), trim = /^\d{4}-T\d$/.test(per);
+  const sorte = ex ? { freq: 'an-1' } : rv ? { freq: 'an', apres: doc.apres || 6 } : /^reçu en/.test(lib) ? { freq: 'an+1' }
+    : mois ? { ...doc, freq: 'mois', cloture: false, apres: undefined } : trim ? { freq: 'trimestre' } : { freq: 'an' };
+  const r = periodeDuDocument(nom, d, sorte, n ? 'nom' : 'cite');
+  if (!r || r.annee !== y) return false;
+  if (mois) return r.mois === Number(per.slice(5, 7));
+  if (trim) return per === `${y}-T${r.trimestre}`;
+  return true;
 }
 export function trouverAilleurs(doc, c, fichiers, entite) {
   if (!doc || !doc.mots || String(doc.mots) === '/./' || !(c.etat === 'manque' || c.etat === 'introuvable')) return null;
@@ -187,7 +175,9 @@ export function trouverAilleurs(doc, c, fichiers, entite) {
     if (EXCLU.test(nom) || !doc.mots.test(nom)) return false;
     // le bien ou la société : celui du dossier ou de la fin du nom (« … - Arles.pdf »), pas un mot au milieu (« était dans Arles »)
     const fin = nom.replace(/\.[a-z0-9]+$/i, '').split(' - ').pop();
-    if (entite && !entite.test(sansAccents(`${f.dossier}/${fin}`))) return false;
+    // 04/12 (audit 2) : nom brut, sans accents (casse gardée) et en minuscules : « dossier/CI » (Chelsy) se perdait en minuscules
+    const ou = nfc(`${f.dossier}/${fin}`);
+    if (entite && !entite.test(ou) && !entite.test(ou.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !entite.test(sansAccents(ou))) return false;
     return fichierCouvreCase(doc, c, f);
   }) || null;
 }

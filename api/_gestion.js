@@ -7,7 +7,7 @@ import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
-import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs } from './_lmnp.js';
+import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDuNom } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
@@ -22,16 +22,19 @@ const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).get
 //   « revenus AAAA » dans le nom → AAAA ; nom daté avec un mois, reçu au plus tard à la limite (mois « apres ») → année précédente ;
 //   sinon l'année du nom (« 2025 - IFU … » = revenus 2025).
 const dateModifIso = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
+// 04/12 (audit 2) : règle unique periodeDuDocument (_lmnp_dates.js) : année citée (« revenus 2025 », « cotisations 2025 », une seule
+// année) d'abord, puis la date (reçu au plus tard fin du mois « apres » → année précédente) ; plus de règle à part ici.
 export function anneeRevenus(f, apres) {
-  const r = /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)\b/i.exec(f.nom || '');
-  if (r) return +r[1];
-  const d0 = dateDuNom(f.nom);
+  const sorte = { freq: 'an', apres };
+  const n = dateDuNom(f.nom);
+  const p0 = periodeDuDocument(f.nom, n, sorte, 'nom');
+  if (n || p0) return p0 ? p0.annee : null;
   // 20/11 (contre-audit) : sans date dans le nom, rangé dans « Revenus AAAA » → revenus AAAA
-  if (!d0) { const dos = /\bRevenus (20\d\d)\b/.exec(String(f.dossier || '')); if (dos) return +dos[1]; }
-  const d = d0 || (f.pour ? dateModifIso(f.modifie) : null);
-  if (!d) return null;
-  if (d.mois && `${d.an}-${p2(d.mois)}-${p2(d.jour || 1)}` <= finMois(d.an, apres)) return d.an - 1;
-  return d.an;
+  const dos = /\bRevenus (20\d\d)\b/.exec(String(f.dossier || ''));
+  if (dos) return +dos[1];
+  const m = f.pour ? dateModifIso(f.modifie) : null;
+  const p1 = m ? periodeDuDocument(f.nom, m, sorte, 'modif') : null;
+  return p1 ? p1.annee : null;
 }
 // Cases d'un document : moteur LMNP, plus « apres » (document des revenus d'une année, reçu l'année suivante)
 // et « siDossier » ([dossier, nom]) : dans un dossier dont le chemin dit déjà le bien, un nom plus court suffit
@@ -154,8 +157,12 @@ export function demandeDe(doc, c, envois, entite) {
   const mm = /^\d{4}-\d\d$/.test(periode) ? periode.slice(5, 7) : null;
   const reMois = mm ? new RegExp(`${MOIS_MAIL[Number(mm) - 1]}|(?<!\\d)0?${Number(mm)}[/.-](?:${periode.slice(0, 4)}|${periode.slice(2, 4)})(?!\\d)|${periode}`) : null;
   const debut = mm ? `${periode}-01` : `${y}-01-01`;
+  // 04/12 (audit 2) : papier du mois : mail envoyé avant le même mois de l'année suivante (« relevé de janvier » en février 2026
+  // parle de janvier 2026, pas de janvier 2025)
+  const fin = mm ? `${Number(periode.slice(0, 4)) + 1}-${mm}-01` : null;
+  const anPeriode = Number(periode.slice(0, 4)) || null;
   const m = envois.find((e) => {
-    if (!e || jourParis(e.quand) < debut) return false;
+    if (!e || jourParis(e.quand) < debut || (fin && jourParis(e.quand) >= fin)) return false;
     // un mail envoyé à soi-même (note, pense-bête) n'est pas une demande
     const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
     if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
@@ -165,6 +172,9 @@ export function demandeDe(doc, c, envois, entite) {
     // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
     const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
     if (reMois && !reMois.test(sansAcc(t))) return false;
+    // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
+    // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
+    if (anPeriode) { const { annee, cites } = anneesDuNom(t); if (annee !== null ? annee !== anPeriode : cites.length && !cites.includes(anPeriode)) return false; }
     // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
     return (re.test(t) || re.test(sansAcc(t))) && (!entite || entite.test(t) || entite.test(sansAcc(t)));
   });
@@ -218,7 +228,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
         .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entiteGr) : null; return t ? marquerAilleurs(c, t) : c; })
-        .map((c) => marquerConnuEtDemande(doc, c, an, envois, entiteMails, perso, soc.comptable || null));
+        // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
+        .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };

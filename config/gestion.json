@@ -749,7 +749,7 @@
    "domaine": "Immobilier",
    "resume": "Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)",
    "attendu": {
-    "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+    "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
    },
    "comptable": {
     "re": "fideliance"
@@ -759,7 +759,7 @@
     {
      "id": "banque",
      "attendu": {
-      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
      },
      "nom": "Banque",
      "gestion": "Crédit Agricole (compte courant, compte excédent, dépôt à terme)",
@@ -924,7 +924,7 @@
     {
      "id": "comptes",
      "attendu": {
-      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
      },
      "nom": "Comptes annuels et impôts",
      "gestion": "Exercice du 1er janvier au 31 décembre",
@@ -1062,7 +1062,7 @@
     {
      "id": "juridique",
      "attendu": {
-      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
      },
      "nom": "Juridique (une fois)",
      "gestion": "Documents à garder tant que la société existe",
@@ -1300,6 +1300,7 @@
         "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
        },
        "collecte": "comptable",
+       "horsMails": false,
        "connu": ["1GB", "CSG d[ée]ductible|\\b6DE\\b"],
        "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
