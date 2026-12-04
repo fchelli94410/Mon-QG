@@ -7,6 +7,7 @@ import {
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
+import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 
 export const OUTILS = [
   {
@@ -124,6 +125,7 @@ export const OUTILS = [
       const at = await jetonServeur();
       if (!at) return { erreur: "Outlook non connecté côté serveur : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
       let id = a.repondreA || '';
+      let dest = String(a.a || '').split(/[,;]/)[0].trim();
       if (!id && a.recherche) {
         const q = encodeURIComponent('"' + String(a.recherche).replace(/"/g, ' ') + '"');
         const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$search=${q}&$top=10&$select=id,subject,from,receivedDateTime,isDraft`, { headers: { Authorization: 'Bearer ' + at } });
@@ -135,6 +137,10 @@ export const OUTILS = [
         const sujets = new Set(l.map((m) => String(m.subject || '').replace(/^((re|tr|fw|fwd)\s*:\s*)+/i, '').trim().toLowerCase()));
         if (sujets.size > 1) return { trouve: l.length, choix, message: 'Plusieurs conversations correspondent : demande laquelle, puis rappelle avec repondreA.' };
         id = l[0].id;
+        dest = dest || (((l[0].from || {}).emailAddress || {}).address || '');
+      }
+      if (id && !dest) {
+        try { const m = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?$select=from`, { headers: { Authorization: 'Bearer ' + at } }); if (m.ok) dest = (((await m.json()).from || {}).emailAddress || {}).address || ''; } catch { /* sans destinataire, pas d'historique */ }
       }
       if (!id && !a.a) return { erreur: 'Donne recherche ou repondreA (réponse), ou a + sujet (nouveau mail).' };
       const r = await createDraft(at, { repondreA: id, a: a.a, sujet: a.sujet, texte: a.texte, copie: a.copie });
@@ -148,7 +154,9 @@ export const OUTILS = [
           lien = await (await import('./_coeur/brouillons.js')).lierBrouillon(coeur({ qui: 'claude' }), at, { brouillonId: r.brouillonId, tache: a.tache, repondreA: id });
         }
       } catch (e) { console.warn('lien brouillon :', e.message); }
-      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false, ...(lien && lien.lie ? { tache_liee: lien.tache, quand_envoye: 'la tâche sera cochée toute seule' } : {}) });
+      // 04/12 garde-fou : les derniers échanges avec le destinataire, à relire avant d'en parler à Franck (api/_echanges.js)
+      const deja = await chercherEchanges(at, dest);
+      return avecMail(a, { ...r, police: 'Century Gothic 12', envoye: false, ...(deja.length ? { deja_echange: deja, consigne_echanges: CONSIGNE_ECHANGES } : {}), ...(lien && lien.lie ? { tache_liee: lien.tache, quand_envoye: 'la tâche sera cochée toute seule' } : {}) });
     }
   },
   {
