@@ -313,7 +313,7 @@ export const TOOLS = [
       // avec Claude. Claude voit maintenant les questions ouvertes (avec id) et les ferme dans noter_journal (regle_coach).
       // 04/12 (règles A, D) : plus de liste « questions du Coach » ni de file de 5 : le guichet vérifie toutes les questions
       // (et reprend les anciennes du Coach Notion), puis UNE seule est donnée à Claude, la plus urgente.
-      const qmqP = questionsOuvertes(1, { notion: true, budgetMs: 9000 }).catch(() => ({ liste: [], en_attente: 0 }));
+      const qmqP = questionsOuvertes(1, { notion: false, budgetMs: 8000 }).catch(() => ({ liste: [], en_attente: 0 }));
       const [dec, dos, disc] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
         (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),

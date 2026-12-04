@@ -1055,10 +1055,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (!nuit && !coeurActif() && hParis >= 5 && hParis < 11) await etape('coach', 22000, () => questionsDuJour()).catch((e) => console.warn('coach sujets', e.message));
   // 04/12 (règles B, C) : à chaque tri, le guichet des questions relit toutes les questions ouvertes (et les anciennes du Coach
   // Notion) : réponse déjà écrite → « Traité » avec une ligne au journal ; doublons (même mail, fil, attente) réunis.
-  if (coeurActif()) await etape('questions', 20000, async () => {
+  if (coeurActif()) await etape('questions', 18000, async () => {
     const { coeur } = await import('./_coeur/index.js');
     const { fileQuestions } = await import('./_coeur/api.js');
-    await fileQuestions(coeur({ qui: 'tri' }), null, { force: true, notion: true, budgetMs: 15000 });
+    // temps borné : l'étape finit au plus tard à 42 s du début du tri (la fin du tri doit toujours être enregistrée, E9)
+    await fileQuestions(coeur({ qui: 'tri' }), null, { force: true, notion: true, budgetMs: Math.max(4000, Math.min(15000, 42000 - (Date.now() - debut))) });
   }).catch((e) => console.warn('questions', e.message));
   // 27/11 refonte (Q6) : revue du dimanche soir (expéditeurs douteux, « Un jour » de plus de 30 jours, objectifs de fin)
   if (!nuit && coeurActif()) await etape('revue', 22000, async () => {

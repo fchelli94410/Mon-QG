@@ -168,6 +168,23 @@ export function effets(q) {
   return { oui, non, premier: choix[0], second: choix[1] || null };
 }
 
+// Plusieurs vérifications à la fois (chaque lecture de la mémoire prend ~1 s) ; aucune ne démarre après « fin »,
+// et une vérification encore en cours à « fin » est laissée de côté (la question reste ouverte, revue au tri suivant).
+async function enParallele(items, n, fin, fn) {
+  const out = new Array(items.length).fill(undefined);
+  let i = 0;
+  const reste = () => Math.max(0, fin - Date.now());
+  const borne = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r(undefined), reste()))]);
+  const ouvrier = async () => {
+    while (i < items.length && Date.now() < fin) {
+      const k = i++;
+      out[k] = await borne(Promise.resolve().then(() => fn(items[k], k)).catch((e) => { console.warn('guichet', e.message); return undefined; }));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, ouvrier));
+  return out;
+}
+
 // ---------- Le guichet ----------
 // k = le cœur ({ base, trace, aujourdhui, inserer (écriture brute, réservée au guichet), executer })
 export function guichet(k) {
@@ -264,14 +281,14 @@ export function guichet(k) {
   }
 
   // A : la seule porte d'entrée. Renvoie { question, nouvelle, evitee?, fusionnee? }.
-  async function poser(d) {
+  async function poser(d, { verifiee = false } = {}) {
     if (!d || !d.cle || !d.texte) throw new Error('question sans clé ou sans texte');
     // même clé = même question, jamais posée deux fois (la base le garantit aussi)
     const deja = (await base.lire('qg_questions', { cle: d.cle }))[0];
     if (deja) return { question: deja, nouvelle: false };
     const q = preparer(d);
     // B : réponse déjà connue → pas de question
-    const r = await reponseExistante({ ...q, posee_le: aujourdhui() }).catch(() => null);
+    const r = verifiee ? null : await reponseExistante({ ...q, posee_le: aujourdhui() }).catch(() => null);
     if (r) {
       await trace('qg_questions', d.cle, 'evitee', null, { texte: d.texte, raison: r.raison, preuve: r.preuve });
       return { question: null, nouvelle: false, evitee: r };
@@ -317,8 +334,8 @@ export function guichet(k) {
       const anciennes = await B.coachNotion().catch((e) => { console.warn('coach notion', e.message); return null; });
       if (anciennes) {
         const traitees = anciennes.filter((x) => x.statut !== 'À valider');
-        for (const x of anciennes.filter((y) => y.statut === 'À valider')) {
-          if (Date.now() > fin) break;
+        const repondues0 = await base.lire('qg_questions', { statut: 'repondue' }).catch(() => []);
+        await enParallele(anciennes.filter((y) => y.statut === 'À valider'), 4, fin - 3000, async (x) => {
           const d = depuisCoach(x);
           // B4 pour l'ancien Coach : la même question (même titre) a déjà été traitée
           const meme = traitees.find((t) => t.id !== x.id && empreinte(t.titre) === empreinte(x.titre));
@@ -327,28 +344,36 @@ export function guichet(k) {
             const m = await B.mailParObjet(d.objet_mail).catch(() => null);
             if (m) { d.contexte.fil = m.fil; d.contexte.mail_id = m.id; d.contexte.quand = m.quand; d.contexte.mail_envoye = !!m.envoye; if (m.de) d.contexte.qui = nomSeul(m.de); }
           }
-          if (!r) r = await reponseExistante({ ...preparer(d), posee_le: String(x.quand || '').slice(0, 10) }).catch(() => null);
+          if (!r) r = await reponseExistante({ ...preparer(d), posee_le: String(x.quand || '').slice(0, 10) }, { questions: repondues0 }).catch(() => null);
           if (r) {
-            await B.coachNotionTraiter(x.id, `Close seule : ${r.raison}`).catch(() => {});
-            await B.noterJournal({ type: 'Activité', titre: `Question close seule : ${court(x.titre, 120)}`, resume: `${r.raison}${r.preuve ? ' — ' + r.preuve : ''}.` }).catch(() => {});
+            await Promise.all([
+              B.coachNotionTraiter(x.id, `Close seule : ${r.raison}`).catch(() => {}),
+              B.noterJournal({ type: 'Activité', titre: `Question close seule : ${court(x.titre, 120)}`, resume: `${r.raison}${r.preuve ? ' — ' + r.preuve : ''}.` }).catch(() => {})
+            ]);
             bilan.fermees.push({ texte: x.titre, ...r });
-            continue;
+            return;
           }
           // pas de réponse écrite : la question est reprise dans la file unique (le Journal Notion n'en garde aucune ouverte)
-          const p = await poser(d).catch((e) => { console.warn('reprise coach', e.message); return null; });
+          const p = await poser(d, { verifiee: true }).catch((e) => { console.warn('reprise coach', e.message); return null; });
           if (p) { await B.coachNotionTraiter(x.id, 'Reprise sur l’accueil (une seule question à la fois)').catch(() => {}); bilan.reprises++; if (p.evitee) bilan.fermees.push({ texte: x.titre, ...p.evitee }); }
-        }
+        });
       }
     }
     const toutes = await base.lire('qg_questions');
     const repondues = toutes.filter((x) => x.statut === 'repondue');
     let ouvertes = toutes.filter((x) => x.statut === 'ouverte').sort(rang);
-    const vues = new Map();
-    for (const q of ouvertes) {
-      if (Date.now() > fin) { bilan.ouvertes.push(q); continue; }
-      if (presenter && presenter(q).inutile) { await base.modifier('qg_questions', q.id, { statut: 'expiree' }, q.version).catch(() => {}); continue; }
+    // B en parallèle (lectures), puis C dans l'ordre de la file (la plus urgente est gardée, les doublons s'y rangent)
+    const verdicts = await enParallele(ouvertes, 6, fin, async (q) => {
+      if (presenter && presenter(q).inutile) { await base.modifier('qg_questions', q.id, { statut: 'expiree' }, q.version).catch(() => {}); return { fait: 'inutile' }; }
       const r = await reponseExistante(q, { questions: repondues }).catch(() => null);
-      if (r) { if (await traiter(q, r)) bilan.fermees.push({ id: q.id, texte: q.texte, ...r }); continue; }
+      if (r && await traiter(q, r)) { bilan.fermees.push({ id: q.id, texte: q.texte, ...r }); return { fait: 'fermee' }; }
+      return { fait: 'ouverte' };
+    });
+    const vues = new Map();
+    for (const [i, q] of ouvertes.entries()) {
+      const v = verdicts[i];
+      if (v && v.fait !== 'ouverte') continue;
+      if (!v) { bilan.ouvertes.push(q); continue; }
       // C : doublon d'une question déjà gardée (même type + même mail / fil / attente)
       const fus = (q.contexte || {}).fusion || clesFusion((q.action || {}).type, liens(q.action, q.contexte));
       const type = (q.action || {}).type;
