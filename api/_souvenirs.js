@@ -487,7 +487,7 @@ async function syncNotion(fin, stats) {
 // 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
 // ~34 000 lignes qui encombraient les recherches. Les fichiers restent dans OneDrive.
 // 25/11 : + caches de navigateur (25 000 fichiers « browser_profile/…/Code Cache » de My Trading IA, ~45 Mo de base).
-const DOSSIER_TECH = /(^|\/)(browser_profile|User Data|Code Cache|Cache|Cache_Data|GPUCache|ShaderCache|GrShaderCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|Service Worker|IndexedDB|Local Storage|Session Storage|blob_storage|Crashpad|node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*)(\/|$)|_(fichiers|files)(\/|$)/i;
+const DOSSIER_TECH = /(^|\/)(browser_profile|User Data|Code Cache|Cache|Cache_Data|GPUCache|ShaderCache|GrShaderCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|Service Worker|IndexedDB|Local Storage|Session Storage|blob_storage|Crashpad|node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*|vers-qg)(\/|$)|_(fichiers|files)(\/|$)/i;
 const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
 export function fichierTechnique(f) {
   const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
@@ -518,7 +518,7 @@ async function syncOneDrive(fin, stats) {
     if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
     else { await etatEcrire('onedrive', { suite: null, delta: d['@odata.deltaLink'] || null }); url = null; }
   }
-  stats.documents = n;
+  stats.documents = n; if (!suite && Date.now() < fin - 5000) suite = await (await import('./_scans.js')).etapeScans({ at, fin, lire: sb, ecrire, stats }); // 04/12 : texte des scans du portable
   return suite;
 }
 
