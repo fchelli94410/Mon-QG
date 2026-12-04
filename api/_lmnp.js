@@ -880,13 +880,16 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
   // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
-  const fecPrec = await fecAnnee(at, an - 1).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecPrecLu = await fecAnnee(at, an - 1, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecPrec = fecPrecLu && !fecPrecLu.rejete ? fecPrecLu : null; // 04/12 (audit) : FEC du LMNP seulement, jamais celui de FCI
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
-  const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null;
+  const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
-  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
+  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };

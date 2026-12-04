@@ -24,17 +24,19 @@ export function parseFEC(texte) {
   const ix = Object.fromEntries(en.map((k, i) => [k, i]));
   const manque = OBLIGATOIRES.filter((k) => !(k in ix));
   if (manque.length) return { erreurs: [`colonnes manquantes : ${manque.join(', ')}`], lignes: 0 };
-  const comptes = {}; const ecritures = {}; const ans = {}; let debit = 0, credit = 0, n = 0;
+  const comptes = {}; const ecritures = {}; const ans = {}; let debit = 0, credit = 0, n = 0, derniere = '';
   lignes.slice(1).forEach((l, i) => {
     const c = l.split(sep);
     if (c.length < en.length - 2) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length}`); return; }
+    // 04/12 (audit) : un « | » dans un libellé décale les colonnes → montants faux acceptés ; une colonne de trop = ligne refusée
+    if (c.length > en.length) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length} (séparateur dans un libellé ?)`); return; }
     const d = montantCentimes(c[ix.Debit]), k = montantCentimes(c[ix.Credit]);
     if (d === null || k === null) { erreurs.push(`ligne ${i + 2} : montant illisible`); return; }
     const num = String(c[ix.CompteNum] || '').trim();
     if (!/^\d{3,}$/.test(num)) { erreurs.push(`ligne ${i + 2} : numéro de compte illisible « ${num} »`); return; }
     if (d && k) erreurs.push(`ligne ${i + 2} : débit et crédit renseignés ensemble`);
     n++; debit += d; credit += k;
-    const y = 'EcritureDate' in ix ? String(c[ix.EcritureDate] || '').trim().slice(0, 4) : ''; if (/^20\d\d$/.test(y)) ans[y] = (ans[y] || 0) + 1; // 04/12 : exercice du FEC
+    const dt = 'EcritureDate' in ix ? String(c[ix.EcritureDate] || '').trim() : '', y = dt.slice(0, 4); if (/^20\d\d$/.test(y)) { ans[y] = (ans[y] || 0) + 1; if (dt > derniere) derniere = dt; } // 04/12 : exercice du FEC
     const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0 }); o.debit += d; o.credit += k;
     const cle = `${c[ix.JournalCode]}|${c[ix.EcritureNum]}`; const e = ecritures[cle] || (ecritures[cle] = { debit: 0, credit: 0 }); e.debit += d; e.credit += k;
   });
@@ -45,7 +47,8 @@ export function parseFEC(texte) {
   const chargesHorsAmort = somme('6', 'D', ['68']);
   const fnp = comptes['408100'] || null;
   return {
-    lignes: n, erreurs, annee: Number(Object.entries(ans).sort((a, b) => b[1] - a[1]).map(([y]) => y)[0]) || null,
+    // 04/12 (audit) : exercice = année de la dernière écriture (un exercice juillet-juin a autant de lignes sur 2 années)
+    lignes: n, erreurs, annee: Number(derniere.slice(0, 4)) || null,
     equilibre: { debit, credit, ok: debit === credit },
     ecrituresDesequilibrees: desequilibrees,
     comptes,

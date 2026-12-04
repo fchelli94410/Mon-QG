@@ -15,7 +15,8 @@ const PAGE = /^=== (?:Page|Feuille) (.+?) ===$/;
 const TOTAL = /^\s*(sous[- ]?)?(totaux|total)\b/i;
 // En-tête de compte : « Compte 622620 HONORAIRES GESTION » ou « 622620 HONORAIRES GESTION » (libellé sans date ni montant)
 function enTete(l) {
-  const m = l.match(/^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i) || l.match(/^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/);
+  // 04/12 (audit) : « 2025 EXERCICE COMPLET » n'est pas un compte (une année n'est pas un numéro de compte)
+  const m = l.match(/^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i) || (/^\s*(19|20)\d\d\s/.test(l) ? null : l.match(/^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/));
   return m ? ('Compte ' + m[1] + (m[2].trim() ? ' ' + m[2].trim() : '')).replace(/\s+/g, ' ') : null;
 }
 
@@ -79,8 +80,12 @@ export function texteXlsx(buf) {
   }).join('\n');
 }
 
-const ENTITES = { lmnp: /lmnp|immobili|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/ };
-const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|registre|plaquette|comptes annuels|bilan/;
+// 04/12 (audit) : « immobili » ramassait aussi « 01 - Immobilier/13.SCI & SAS » (compta d'une SCI prise pour celle du LMNP)
+const ENTITES = { lmnp: /lmnp|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
+const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
+// 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
+export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
+const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|registre|plaquette|comptes annuels|bilan/;
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
@@ -88,15 +93,17 @@ const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 export function documentsCompta(liste, { annee, entite } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
-  const ordre = (n) => (/livre/.test(n) ? 0 : /\bfec\b/.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
+  const ordre = (n) => (/livre/.test(n) ? 0 : FEC_NOM.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
   return liste.filter((x) => {
     const n = sansAccent(x.nom), tout = sansAccent((x.dossier || '') + '/' + x.nom);
     // 04/12 : la date de rangement en tête du nom (« 2026-11-18 - … grand livre 2025 ») ne dit pas l'exercice
-    const ans = /** @type {string[]} */ (sansAccent(x.nom).replace(/^\d{4}-\d{2}(-\d{2})?\s*-\s*/, '').match(/20\d\d/g) || []);
+    const sansDate = sansAccent(x.nom).replace(/^\d{4}-\d{2}(-\d{2})?\s*-\s*/, '');
+    const off = /\d{9}fec(20\d\d)\d{4}/.exec(sansDate); // nom officiel : l'exercice est la date de clôture
+    const ans = /** @type {string[]} */ (off ? [off[1]] : sansDate.match(/20\d\d/g) || []);
     if (annee && ans.length && !ans.includes(String(annee))) return false;
     const k = tout;
     if (vus.has(k) || !LISIBLE.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
-    if (ent && !ent.test(tout)) return false;
+    if (ent && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
   }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
 }
@@ -118,6 +125,8 @@ async function trouverFichiers(at, requetes) {
   ]);
   const err = /** @type {PromiseRejectedResult | undefined} */ (lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect));
   if (err) throw err.reason;
+  // 04/12 (audit) : toutes les recherches en panne ≠ « introuvable »
+  if (lots.length && lots.every((l) => l.status === 'rejected')) throw new Error('recherche OneDrive et mémoire en panne : réessayer (ne pas conclure « introuvable »)');
   return lots.flatMap((l) => (l.status === 'fulfilled' ? l.value : []));
 }
 
@@ -162,7 +171,8 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
   const e = entite ? ' ' + entite : '';
   const requetes = [`grand livre ${an}${e}`, `gd livre ${an}${e}`, `FEC ${an}${e}`, `registre ${an}${e}`, `plaquette ${an}${e}`];
   let docs;
-  try { docs = documentsCompta(await trouverFichiers(at, requetes), { annee: an, entite }).slice(0, 6); }
+  let nonLus = 0;
+  try { const tous = documentsCompta(await trouverFichiers(at, requetes), { annee: an, entite }); docs = tous.slice(0, 6); nonLus = tous.length - docs.length; }
   catch (err) { return { erreur: err.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : err.message }; }
   if (!docs.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], consigne: `Aucun grand livre, FEC, registre ni plaquette ${an}${e} trouvé dans OneDrive : dis « document comptable ${an} introuvable », jamais « pas déduit ». Retrouve-le avec chercher_document puis rappelle.` };
   const lus = await Promise.allSettled(docs.map((d) => texteDe(at, d)));
@@ -176,7 +186,7 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
   });
   const noms = documents_lus.filter((d) => !d.erreur).map((d) => d.nom).join(', ') || 'les documents';
   return {
-    cherche: ws, annee: an, entite: entite || null, documents_lus,
+    cherche: ws, annee: an, entite: entite || null, documents_lus, ...(nonLus ? { documents_non_lus: `${nonLus} autre(s) document(s) comptable(s) pas lus (6 au plus) : précise l'entité` } : {}),
     lignes: lignes.slice(0, MAX_LIGNES), ...(lignes.length > MAX_LIGNES ? { tronque: `${lignes.length} lignes, ${MAX_LIGNES} montrées : précise les mots` } : {}),
     consigne: lignes.length
       ? 'Réponds avec ces lignes (document, page, compte, montant), jamais avec un résumé, une fiche ou un mail.'
@@ -189,11 +199,18 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
 export async function fecAnnee(at, an, { entite } = {}) {
   try {
     const { parseFEC } = await import('./_fec.js');
-    const docs = documentsCompta(await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]), { annee: an, entite }).filter((d) => /\bfec\b/.test(sansAccent(d.nom)));
+    const { controleFEC } = await import('./_fec.js');
+    const docs = documentsCompta(await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]), { annee: an, entite }).filter((d) => FEC_NOM.test(sansAccent(d.nom)));
+    let rejete = null;
     for (const d of docs) {
       const r = parseFEC(await texteDe(at, d));
-      if (r.equilibre && (!r.annee || r.annee === Number(an))) return { nom: d.nom, ...r }; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
+      if (!r.equilibre || (r.annee && r.annee !== Number(an))) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
+      // 04/12 (audit) : un FEC déséquilibré ou avec des lignes illisibles n'est plus pris pour juste : il est signalé
+      const anomalies = controleFEC(r);
+      if (!anomalies.length) return { nom: d.nom, ...r };
+      rejete = rejete || { rejete: true, nom: d.nom, anomalies };
     }
+    if (rejete) return rejete;
   } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); }
   return null;
 }
