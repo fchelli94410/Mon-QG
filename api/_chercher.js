@@ -41,7 +41,7 @@ async function notionCherche(q) {
 // et le dossier qu'elle indique est fouillé en premier : plus de recherche large à l'aveugle.
 const CARTE = '00 - Claude/CARTE.md';
 // L'index des documents (texte des scans, lu par OCR) vit sur le PC de Franck, pas dans le nuage : Mon QG ne peut pas le lire d'ici.
-export const INDEX_PC = "Index des documents du PC (seul à lire le texte des scans) : sur le PC, python -I cherche.py \"%LOCALAPPDATA%\\IndexDocs\\index.db\" <mots> (mode d'emploi : 00 - Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
+export const INDEX_PC = "Index des documents du PC (seul à lire le texte des scans) : sur le PC, python -I cherche.py \"%USERPROFILE%\\IndexDocs\\index.db\" <mots> (mode d'emploi : 00 - Claude/Index documents/LISEZ-MOI.md) ; ailleurs, dis en une ligne qu'il n'est pas joignable d'ici";
 // Pure : un fichier de la mémoire (source document) -> ligne de résultat
 export const ligneFichier = (x) => ({ nom: x.titre, dossier: (x.infos && x.infos.dossier) || '', lien: x.lien, modifie: String(x.quand || '').slice(0, 10) });
 const sansAccent = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
