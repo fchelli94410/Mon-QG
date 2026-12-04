@@ -886,7 +886,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
   const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; });
   const fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null;
-  const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
+  const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => /** @type {any} */ (f)).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
