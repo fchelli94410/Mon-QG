@@ -19,13 +19,13 @@ test('chaque société qui clôt ses comptes a toute la liste de clôture (rien 
 test('un papier attendu jamais demandé devient une ligne de la tâche du jour, un papier déjà demandé non', async () => {
   const { papiersJamaisDemandes, textePapiers } = await import('../api/_garde.js');
   const etats = [
-    { id: 'fci', nom: 'FCI', groupes: [{ nom: 'Comptes', docs: [{ nom: 'Dépôt des comptes au greffe', cases: [{ periode: '2025', aDemander: true }] }, { nom: 'Avis de CFE', cases: [{ periode: '2025', demande: { date: '2026-11-05' } }] }] }] },
+    { id: 'fci', nom: 'FCI', groupes: [{ nom: 'Comptes', docs: [{ nom: 'Dépôt des comptes au greffe', cases: [{ periode: '2025', aDemander: true }] }, { nom: 'Avis de CFE', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-11-20' } }] }, { nom: 'Solde CC', cases: [{ periode: '2025', etat: 'manque', demande: { date: '2026-10-27' } }] }] }] },
     { id: 'participations', nom: 'Sociétés', groupes: [{ nom: 'Le Trident', docs: [{ nom: 'PV d’AG', cases: [{ periode: '2025', aDemander: true }] }] }, { nom: 'Les 3M', docs: [{ nom: 'Bilan', cases: [{ periode: '2025', etat: 'ok' }] }] }] }
   ];
-  const l = papiersJamaisDemandes(etats);
-  assert.deepEqual(l, ['FCI · Dépôt des comptes au greffe', 'Sociétés · Le Trident · PV d’AG']);
+  const l = papiersJamaisDemandes(etats, '2026-12-05');
+  assert.deepEqual(l, ['FCI · Dépôt des comptes au greffe', 'FCI · Solde CC : demandé le 27/10/2026, pas reçu → relancer', 'Sociétés · Le Trident · PV d’AG']);
   const t = textePapiers(l, '2026-12-05');
-  assert.match(t.titre, /^2 papiers attendus jamais demandés/);
+  assert.match(t.titre, /^3 papiers à demander ou relancer/);
   assert.equal(t.source_id, 'papiers:2026-12-05');
   assert.deepEqual(papiersJamaisDemandes([]), []);
 });

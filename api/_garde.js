@@ -108,15 +108,19 @@ export async function alerte({ robot, lien }) {
 // 04/12 (récépissé du greffe jamais demandé pendant 1 mois) : chaque nuit, les papiers attendus qu'on n'a jamais
 // demandés (aucun mail envoyé qui en parle) deviennent UNE tâche du jour pour Franck, avec la liste.
 /** @param {any[]} etats états etatGestion @returns {string[]} */
-export function papiersJamaisDemandes(etats) {
-  const l = [];
-  for (const d of etats || []) for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) for (const c of doc.cases || [])
-    if (c.aDemander) l.push(`${d.nom} · ${d.id === 'participations' ? g.nom + ' · ' : ''}${doc.nom}${c.periode && !/^\d{4}$/.test(c.periode) ? ' (' + c.periode + ')' : ''}`);
+// 04/12 : aussi les papiers demandés il y a plus de 30 jours et toujours pas reçus (compte courant Freeriders demandé le 27/10)
+export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slice(0, 10)) {
+  const l = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
+  for (const d of etats || []) for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) for (const c of doc.cases || []) {
+    const nom = `${d.nom} · ${d.id === 'participations' ? g.nom + ' · ' : ''}${doc.nom}${c.periode && !/^\d{4}$/.test(c.periode) ? ' (' + c.periode + ')' : ''}`;
+    if (c.aDemander) l.push(nom);
+    else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) l.push(`${nom} : demandé le ${String(c.demande.date).split('-').reverse().join('/')}, pas reçu → relancer`);
+  }
   return l;
 }
 export function textePapiers(liste, quand) {
   return {
-    titre: `${liste.length} papier${liste.length > 1 ? 's' : ''} attendu${liste.length > 1 ? 's' : ''} jamais demandé${liste.length > 1 ? 's' : ''} : les demander (brouillons par Claude)`,
+    titre: `${liste.length} papier${liste.length > 1 ? 's' : ''} à demander ou relancer (brouillons par Claude)`,
     detail: (liste.join(' ; ') + '. Dire à Claude : « prépare les demandes des papiers manquants ».').slice(0, 1000),
     source_id: `papiers:${String(quand || '').slice(0, 10)}`
   };
@@ -129,7 +133,7 @@ export async function papiers() {
   const { etatGestion, SOCIETES } = await import('./_gestion.js');
   const an = Number(quand.slice(0, 4)) - 1, etats = [];
   for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
-  const liste = papiersJamaisDemandes(etats);
+  const liste = papiersJamaisDemandes(etats, quand);
   if (!liste.length) return { ok: true, papiers: 0 };
   const t = textePapiers(liste, quand);
   const { coeurActif } = await import('./_coeur/robots.js');
