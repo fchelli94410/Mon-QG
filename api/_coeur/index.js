@@ -645,7 +645,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         cle: `reunir-r:${[r.id, v.element.id].sort().join(':')}`,
         texte: `« ${court(r.objet)} » : c'est la même attente que « ${court(v.element.objet)} » ?`,
         action: { type: 'reunir_relances', garder: v.element.id, retirer: r.id },
-        contexte: { titre: court(r.objet), sous: `Même attente que « ${court(v.element.objet)} » ? (Oui = réunies en une)` }
+        contexte: { titre: court(r.objet), sous: `Tu attends aussi une réponse sur « ${court(v.element.objet)} ». C’est la même chose ?` }
       });
       if (nouvelle) bilan.questions++;
     }
