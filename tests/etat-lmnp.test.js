@@ -22,6 +22,7 @@ test('etat_lmnp ne redemande jamais un document tranché par Franck (contrat Cle
     const r = resumeEtatLMNP({ an: 2025, biens: [{ nom: 'Courbevoie', docs: [doc(etat)] }] });
     assert.equal(r.manquants.length, 0, etat);
     assert.equal(r.deja_tranche_ne_pas_redemander.length, 1, etat);
+    assert.equal(r.total, undefined);
   }
 });
 
@@ -29,4 +30,5 @@ test('un point dit réglé à l\'oral (registre) sort des manquants ; un autre d
   const d = { an: 2026, biens: [{ nom: 'Arles', docs: [{ nom: 'Facture EDF', cases: [{ periode: '2026-03', etat: 'manque' }] }, { nom: 'Taxe foncière', cases: [{ periode: '2026', etat: 'manque' }] }] }] };
   const r = resumeEtatLMNP(d, [{ id: 'x', mots: ['facture edf', 'arles'], statut: 'regle' }]);
   assert.deepEqual(r.manquants.map((m) => m.document), ['Taxe foncière']);
+  assert.equal(resumeEtatLMNP({ ...d, total: { ok: 0, manque: 2, introuvable: 0 } }, [{ id: 'x', mots: ['facture edf'], statut: 'regle' }]).total.manque, 1); // le total suit la liste
 });

@@ -347,9 +347,11 @@ export function appliquerDecisions(bienId, doc, cs, decisions, auj) {
 // 16/11 : ces 4 documents avaient été marqués « sans objet » alors qu'ils existent mais restent introuvables
 // (contrat Cleerz, DPE d'Arles, factures des meubles d'Arles et de Saint-Maurice) : ils passent en « introuvable ».
 export const INTROUVABLES = CONFIG_LMNP.introuvables || []; // config/lmnp.json
-export function decisionsCorrigees(decisions) {
+// 04/12 : Arles DPE et meubles « introuvable » en 2026 mais rouges en 2025 : la décision d'un document unique vaut pour toutes les années.
+export function decisionsCorrigees(decisions, autresAnnees = []) {
   const d = { ...(decisions || {}) };
-  for (const k of INTROUVABLES) if (d[k] === 'sansobjet') d[k] = 'introuvable';
+  for (const o of autresAnnees) for (const [k, v] of Object.entries(o || {})) if (/\|unique$/.test(k) && !(k in d)) d[k] = v;
+  for (const k of INTROUVABLES) if (!d[k] || d[k] === 'sansobjet') d[k] = 'introuvable';
   return d;
 }
 // « À classer » : fichiers de l'année rangés dans les dossiers d'un bien qui ne correspondent à aucun document attendu
@@ -415,7 +417,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   // 03/12 audit : une lecture qui échoue ne doit pas passer sous silence (sinon les décisions de Franck disparaissent de l'écran sans alerte)
   const erreursLecture = [];
   const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
-  const [reglages, decisionsLues, reglesLues] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an))]);
+  const [reglages, decisionsLues, reglesLues, decAvant, decApres] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an)), contenuJson(at, decisionsChemin(an - 1)).catch(() => null), contenuJson(at, decisionsChemin(an + 1)).catch(() => null)]);
   if (Array.isArray(reglesLues)) reglesCache = reglesLues;
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
@@ -436,7 +438,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
   const ENTITE = Object.fromEntries(CATALOGUE.filter((b) => b.entite).map((b) => [b.id, b.entite])); // config/lmnp.json « entite »
-  const decisions = decisionsCorrigees(decisionsLues);
+  const decisions = decisionsCorrigees(decisionsLues, [decAvant, decApres]);
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     // fichier classé à la main par Franck : fic|<id> = '<bien>|<doc>'
@@ -497,7 +499,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP()) {
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total, manquants, a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length }, manquants, a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
 }
 
 // =====================================================================

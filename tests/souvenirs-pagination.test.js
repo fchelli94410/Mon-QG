@@ -19,5 +19,10 @@ test('coupure répétée : l\'erreur remonte (jamais un faux « tout est bon »)
 });
 test('04/12 : lecture limitée à la tranche « fichier: » de la clé (jamais toute la table)', async () => {
   const urls = faux(); await fichiersDesAnnees([2025]);
-  for (const u of urls) { const ids = new URL(u).searchParams.getAll('id'); assert.ok(ids.includes('lt.fichier;'), u); assert.ok(ids.some((x) => x === 'gte.fichier:' || x.startsWith('gt.fichier:')), u); }
+  for (const u of urls) { const ids = new URL(u).searchParams.getAll('id'); assert.ok(ids.includes('lt.fichies'), u); assert.ok(ids.some((x) => x === 'gte.fichier:' || x.startsWith('gt.fichier:')), u); }
+});
+test('04/12 : la borne de fin reste après tous les « fichier:… » même si la base ignore la ponctuation (0 fichier lu en ligne)', async () => {
+  const urls = faux(); await fichiersDesAnnees([2025]);
+  const fin = new URL(urls[0]).searchParams.getAll('id').find((x) => x.startsWith('lt.')).slice(3);
+  for (const c of [new Intl.Collator('fr', { ignorePunctuation: true }), new Intl.Collator('fr')]) for (const id of ['fichier:01ABC', 'fichier:zzz', 'fichier:!']) assert.ok(c.compare(id, fin) < 0, `${id} < ${fin}`);
 });

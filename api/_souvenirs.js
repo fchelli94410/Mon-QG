@@ -48,7 +48,7 @@ export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « une case rouge ne doit vouloir dire qu'introuvable partout ») : tous les fichiers OneDrive dont le nom
 // cite une des années données, où qu'ils soient rangés. Sert à vérifier une case rouge avant de la montrer.
 export const PREFIXE_FICHIER = 'fichier:';
-const FIN_FICHIER = 'fichier;'; // « ; » suit « : » dans l'ordre des caractères : fin de la tranche
+const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
 export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
   if (!memoireActive()) return [];
   const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');

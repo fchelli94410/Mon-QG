@@ -166,6 +166,12 @@ assert.equal(beaucoup.impot.total, 30000 + 18600);
   const d = decisionsCorrigees({ 'doc|courbevoie|mandat|unique': 'sansobjet', 'doc|arles|box|2026-09': 'sansobjet' });
   assert.equal(d['doc|courbevoie|mandat|unique'], 'introuvable');
   assert.equal(d['doc|arles|box|2026-09'], 'sansobjet');
+  // 04/12 : DPE / meubles d'Arles gris en 2026, rouges en 2025 — une décision de Franck sur un document unique vaut pour toutes les années
+  const d25 = decisionsCorrigees({}, [{ 'doc|lehavre|origine|unique': 'depose|2026-11-20', 'doc|arles|box|2026-09': 'sansobjet' }]);
+  assert.equal(d25['doc|lehavre|origine|unique'], 'depose|2026-11-20');
+  assert.equal(d25['doc|arles|box|2026-09'], undefined);
+  assert.equal(d25['doc|arles|diag|unique'], 'introuvable');
+  assert.equal(decisionsCorrigees({ 'doc|lehavre|origine|unique': 'sansobjet' }, [{ 'doc|lehavre|origine|unique': 'introuvable' }])['doc|lehavre|origine|unique'], 'sansobjet');
   assert.ok(decisionValide('doc|arles|diag|unique', 'introuvable'));
   assert.ok(decisionValide('fic|01ABCDEF2345', 'montevrain|copro'));
   assert.ok(decisionValide('fic|01ABCDEF2345', 'ignore'));

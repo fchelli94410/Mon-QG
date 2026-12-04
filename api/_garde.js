@@ -125,7 +125,9 @@ export async function controle({ finA = Date.now() + 50000 } = {}) {
     for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, async () => {
       const r = resumeEtatLMNP(await etatLMNP(at, { an: a }));
       const ressort = r.manquants.filter((m) => registreLMNP().some((e) => correspond(m, e)));
-      return ressort.length ? { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') } : r;
+      if (ressort.length) return { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') };
+      // 04/12 : la vérification « partout dans OneDrive » lisait 0 fichier sans le dire (cases rouges pour des documents rangés ailleurs)
+      return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
     });
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
     for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
