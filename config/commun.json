@@ -230,5 +230,9 @@
    }
   }
  ],
- "ecartsExpliques": []
+ "ecartsExpliques": [
+  {"libelle": "Intérêts du prêt LCL (part du studio)", "an": 2025, "ecart": -101575, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie. Grand livre 2025 : intérêts LCL 2 119,31 €."},
+  {"libelle": "Assurance du prêt LCL (part du studio)", "an": 2025, "ecart": 3143, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie. Grand livre 2025 : assurance LCL 327,85 €."},
+  {"libelle": "Charges de copropriété (part du studio)", "an": 2025, "ecart": 17157, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie."}
+ ]
 }

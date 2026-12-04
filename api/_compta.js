@@ -189,7 +189,7 @@ export async function fecAnnee(at, an, { entite } = {}) {
     const docs = documentsCompta(await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]), { annee: an, entite }).filter((d) => /\bfec\b/.test(sansAccent(d.nom)));
     for (const d of docs) {
       const r = parseFEC(await texteDe(at, d));
-      if (r.equilibre) return { nom: d.nom, ...r };
+      if (r.equilibre && (!r.annee || r.annee === Number(an))) return { nom: d.nom, ...r }; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
     }
   } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); }
   return null;

@@ -885,9 +885,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
   const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
-  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...ecartsFEC, ...provisionsRededuites([...fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), ...(Array.isArray(provLues) ? provLues : [])], charges)], registre).affiches;
+  const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
-  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges } };
+  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
   cacheChiffres = { an, t: Date.now(), data };

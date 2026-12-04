@@ -24,7 +24,7 @@ export function parseFEC(texte) {
   const ix = Object.fromEntries(en.map((k, i) => [k, i]));
   const manque = OBLIGATOIRES.filter((k) => !(k in ix));
   if (manque.length) return { erreurs: [`colonnes manquantes : ${manque.join(', ')}`], lignes: 0 };
-  const comptes = {}; const ecritures = {}; let debit = 0, credit = 0, n = 0;
+  const comptes = {}; const ecritures = {}; const ans = {}; let debit = 0, credit = 0, n = 0;
   lignes.slice(1).forEach((l, i) => {
     const c = l.split(sep);
     if (c.length < en.length - 2) { erreurs.push(`ligne ${i + 2} : ${c.length} colonnes au lieu de ${en.length}`); return; }
@@ -34,6 +34,7 @@ export function parseFEC(texte) {
     if (!/^\d{3,}$/.test(num)) { erreurs.push(`ligne ${i + 2} : numéro de compte illisible « ${num} »`); return; }
     if (d && k) erreurs.push(`ligne ${i + 2} : débit et crédit renseignés ensemble`);
     n++; debit += d; credit += k;
+    const y = 'EcritureDate' in ix ? String(c[ix.EcritureDate] || '').trim().slice(0, 4) : ''; if (/^20\d\d$/.test(y)) ans[y] = (ans[y] || 0) + 1; // 04/12 : exercice du FEC
     const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0 }); o.debit += d; o.credit += k;
     const cle = `${c[ix.JournalCode]}|${c[ix.EcritureNum]}`; const e = ecritures[cle] || (ecritures[cle] = { debit: 0, credit: 0 }); e.debit += d; e.credit += k;
   });
@@ -44,7 +45,7 @@ export function parseFEC(texte) {
   const chargesHorsAmort = somme('6', 'D', ['68']);
   const fnp = comptes['408100'] || null;
   return {
-    lignes: n, erreurs,
+    lignes: n, erreurs, annee: Number(Object.entries(ans).sort((a, b) => b[1] - a[1]).map(([y]) => y)[0]) || null,
     equilibre: { debit, credit, ok: debit === credit },
     ecrituresDesequilibrees: desequilibrees,
     comptes,
