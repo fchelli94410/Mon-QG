@@ -243,7 +243,9 @@ assert.equal(destination(mail('inconnu@exemple.fr', 'Facture'), 'parle de LMNP d
 assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
 const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
 assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
-assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'ok'); // reconnu par « Ce qui manque »
+// 04/12 (audit LMNP-H1) : relevé de gérance reçu le 12/11 et qui cite « 10-2026 » = relevé d'OCTOBRE (moisSuivant), plus novembre
+assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[9].etat, 'ok'); // reconnu par « Ce qui manque »
+assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'manque');
 
 
 // Encaissé par mois

@@ -82,22 +82,27 @@ async function dansDossier(at, dossier, q) {
   return (d.value || []).filter((x) => x.file).map((x) => ({ nom: x.name, dossier: ((x.parentReference && x.parentReference.path) || '').replace(/^\/drive\/root:\/?/, ''), lien: x.webUrl, modifie: (x.lastModifiedDateTime || '').slice(0, 10) }));
 }
 
+export const MAX_RESULTATS = 20;
+export const listeCoupee = (n) => `liste coupée (au moins ${n} trouvés, ${Math.min(n, MAX_RESULTATS)} montrés) : précise les mots (nom de la société, du bien, année)`;
+// Pure : résultats des formulations d'une source → une ligne de source sans doublon.
+// Audit 04/12 (M11) : une page pleine (25 OneDrive, 15 Outlook / mémoire / Notion) ou plus de 20 résultats gardés
+// = liste coupée : on le dit (« au moins N »), au lieu de laisser croire que c'est tout.
+export function fusionner(nom, qs, lots, plein = 0) {
+  const vus = new Set(), res = [], erreurs = [];
+  let pagePleine = false;
+  lots.forEach((l, i) => {
+    if (l.status === 'rejected') { erreurs.push(`${qs[i]} : ${l.reason && l.reason.message}`); return; }
+    if (plein && l.value.length >= plein) pagePleine = true;
+    for (const x of l.value) { const k = x.lien || JSON.stringify(x); if (!vus.has(k)) { vus.add(k); res.push(x); } }
+  });
+  return { source: nom, cherche: qs, trouve: res.length, resultats: res.slice(0, MAX_RESULTATS), ...(pagePleine || res.length > MAX_RESULTATS ? { liste_coupee: listeCoupee(res.length) } : {}), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
+}
 // requetes : 1 à 4 formulations (ex. ["facture eau ACCM", "ACCM", "Saur"]) — chaque source est fouillée avec chacune
 export async function chercherDocument(requetes) {
   const qs = [...new Set((Array.isArray(requetes) ? requetes : [requetes]).map(net).filter(Boolean))].slice(0, 4);
   if (!qs.length) throw new Error('Donne au moins un mot à chercher.');
   const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
-  const fouille = async (nom, fn) => {
-    const vus = new Set(), res = [];
-    const erreurs = [];
-    // 18/11 (audit) : les formulations en même temps, pas l'une après l'autre
-    const lots = await Promise.allSettled(qs.map((q) => fn(q)));
-    lots.forEach((l, i) => {
-      if (l.status === 'rejected') { erreurs.push(`${qs[i]} : ${l.reason && l.reason.message}`); return; }
-      for (const x of l.value) { const k = x.lien || JSON.stringify(x); if (!vus.has(k)) { vus.add(k); res.push(x); } }
-    });
-    return { source: nom, cherche: qs, trouve: res.length, resultats: res.slice(0, 20), ...(erreurs.length ? { erreur: erreurs.join(' ; ') } : {}) };
-  };
+  const fouille = async (nom, fn, plein = 0) => fusionner(nom, qs, await Promise.allSettled(qs.map((q) => fn(q))), plein); // 18/11 (audit) : les formulations en même temps
   // 1. CARTE.md : le bon dossier, et la fouille dedans (toutes les sources partent en même temps : 18/11, audit)
   const nomC = 'CARTE.md → bon dossier';
   const carteP = (async () => {
@@ -110,7 +115,7 @@ export async function chercherDocument(requetes) {
         if (r.every((x) => x.status === 'rejected')) throw r[0].reason;
         return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
       };
-      const res = plan.dossiers.length ? await fouille(nomC, dansLaCarte) : { source: nomC, trouve: 0, resultats: [] };
+      const res = plan.dossiers.length ? await fouille(nomC, dansLaCarte, 25) : { source: nomC, trouve: 0, resultats: [] };
       return { ...res, lu: CARTE, lignes_de_la_carte: plan.lignes, dossiers: plan.dossiers, ...(plan.dossiers.length ? {} : { note: 'aucun thème de la carte ne correspond à ces mots : reformule avec le nom de la société, du bien ou de la personne' }) };
     } catch (e) { return { source: nomC, erreur: e.message + ' : lis CARTE.md (00 - Claude) avec ton connecteur avant de chercher ailleurs', trouve: null }; }
   })();
@@ -118,10 +123,10 @@ export async function chercherDocument(requetes) {
   //    (raté « bilans FCI » du 17/11 : « 2025 - Bilan - FCI.pdf » y était, noyé sous les mails de « bilans holdings »).
   const [carte, fichiers, od, ol, no] = await Promise.all([
     carteP,
-    fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier)),
-    at ? fouille('OneDrive', (q) => oneDrive(at, q)) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
-    at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q)) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
-    fouille('Notion (tâches, relances, journal, pages)', notionCherche)
+    fouille('Mémoire : tous les fichiers OneDrive', async (q) => (await chercher(q, { sources: ['document'], limite: 15 })).map(ligneFichier), 15),
+    at ? fouille('OneDrive', (q) => oneDrive(at, q), 25) : { source: 'OneDrive', erreur: 'connexion Outlook/OneDrive à refaire dans Mon QG', trouve: null },
+    at ? fouille('Outlook (mails et pièces jointes)', (q) => outlook(at, q), 15) : { source: 'Outlook', erreur: 'connexion à refaire', trouve: null },
+    fouille('Notion (tâches, relances, journal, pages)', notionCherche, 15)
   ]);
   const sources = [carte, fichiers, od, ol, no];
   return {

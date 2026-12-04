@@ -12,7 +12,12 @@ import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, RE
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js'; import { fermerAnnee } from './_annee_close.js';
+import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
+import { dateDuNom, dateModif, nfc, anneesCitees, anneeDuNom, moisCouvert, recuPour, exerciceDe, PREFIXE_DATE, anValide } from './_lmnp_dates.js';
+import { centimes, ligneLiasse, categorieImmo, dateRegistre, isoRegistre, dotationAchat, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
+export * from './_lmnp_dates.js';
+export * from './_lmnp_calculs.js';
+ import { fermerAnnee } from './_annee_close.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LMNP = CONFIG_LMNP.chemins.LMNP;
@@ -36,34 +41,6 @@ const ajoute = (iso, jours) => { const d = new Date(iso + 'T12:00:00Z'); d.setUT
 const p2 = (n) => String(n).padStart(2, '0');
 const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).getUTCDate())}`;
 
-// Date de dernière modification (fichier classé à la main dont le nom n'a pas de date)
-const dateModif = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
-// Date lue au début du nom : « 2026-05-19 - … », « 2026-05 - … », « 2026 - … »
-// 20/11 (audit) : nom avec l'année seule (« 2025 - Relevé n°12 du 31_12_2025 - … ») : le mois est lu dans
-// « du JJ_MM_AAAA », « du JJ/MM/AAAA » ou « daté du JJ mois » (relevé du 31_12 = décembre).
-const MOIS_LONGS = ['janvier', 'f[ée]vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao[ûu]t', 'septembre', 'octobre', 'novembre', 'd[ée]cembre'];
-const DU_DATE = /\bdu\s+(0?[1-9]|[12]\d|3[01])[_/.-](0?[1-9]|1[0-2])[_/.-](20\d\d)(?!\d)/i;
-const DATE_DU_MOIS = new RegExp(`\\bdat[ée]e? du\\s+(0?[1-9]|[12]\\d|3[01])(?:er)?\\s+(${MOIS_LONGS.join('|')})(?:\\s+(20\\d\\d))?`, 'i');
-export function dateDuNom(nom) {
-  const s = String(nom || '');
-  const m = /^\s*(20\d\d)(?:[-_. ](0[1-9]|1[0-2]))?(?:[-_. ](0[1-9]|[12]\d|3[01]))?(?!\d)/.exec(s);
-  if (!m) return null;
-  if (!m[2]) {
-    const d = DU_DATE.exec(s);
-    // 20/11 (contre-audit) : « 2025 - Relevé n°12 du 02_01_2026 » = relevé de décembre 2025 arrêté début janvier
-    if (d && +d[3] === +m[1] + 1 && +d[2] === 1) return { an: +m[1], mois: 12, jour: null };
-    if (d) return { an: +d[3], mois: +d[2], jour: +d[1] };
-    const t = DATE_DU_MOIS.exec(s);
-    if (t) return { an: t[3] ? +t[3] : +m[1], mois: MOIS_LONGS.findIndex((x) => new RegExp(`^${x}$`, 'i').test(t[2])) + 1, jour: +t[1] };
-  }
-  return { an: +m[1], mois: m[2] ? +m[2] : null, jour: m[3] ? +m[3] : null };
-}
-// Année passée par l'appli (route ou outil) : un entier de 2015 à 2100, sinon null
-export function anValide(an) {
-  const t = typeof an === 'number' ? String(an) : String(an == null ? '' : an).trim();
-  return /^\d{4}$/.test(t) && +t >= 2015 && +t <= 2100 ? +t : null;
-}
-
 // ---------- OneDrive (lecture seule) ----------
 // 20/11 (contre-audit) : g, cheminApi et lireJsonStrict vivent dans _jsonsur.js (sans dépendance), partagés avec _commun.js
 export { g, cheminApi, lireJsonStrict };
@@ -79,7 +56,12 @@ export async function fichiersDe(at, dossier) {
     const res = await Promise.all(lot.map(async (d) => {
       const out = [];
       let url = `/me/drive/items/${d.id}/children?$top=999&$select=id,name,folder,file,webUrl,lastModifiedDateTime`;
-      while (url) { const r = await g(at, url); if (!r) break; out.push(...(r.value || [])); url = r['@odata.nextLink'] || null; }
+      // 04/12 (audit LMNP-M7) : une page qui disparaît pendant la lecture (404) = lecture incomplète, jamais une liste « complète »
+      while (url) {
+        const r = await g(at, url);
+        if (!r) throw Object.assign(new Error(`lecture incomplète de « ${d.chemin} » (page introuvable pendant la lecture)`), { incomplet: true });
+        out.push(...(r.value || [])); url = r['@odata.nextLink'] || null;
+      }
       return { d, out };
     }));
     for (const { d, out } of res) {
@@ -105,8 +87,16 @@ export function cases(doc, fichiers, an, auj) {
     return cases(suivant, fichiers, an + 1, auj).map((c) => ({ ...c, periode: String(an), libelle: `exercice ${an}` }));
   }
   // f.pour : fichier classé à la main par Franck (« À classer ») : il compte même si son nom n'a pas les bons mots
-  const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(f.nom) && !EXCLU.test(f.nom)))
-    .map((f) => ({ ...f, d: dateDuNom(f.nom) || (f.pour === doc.id ? dateModif(f.modifie) : null) })).filter((f) => f.d);
+  // 04/12 (audit) : noms comparés en NFC ; nom sans date au début mais qui cite une seule année : cette année (gestion-M7) ;
+  // document annuel qui cite son exercice (« Décompte de charges exercice 2025 » reçu en 2026) : année de l'exercice (LMNP-H1)
+  const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom))))
+    .map((f) => {
+      const n = dateDuNom(f.nom), m = !n && f.pour === doc.id ? dateModif(f.modifie) : null, c = !n && !m ? anneeDuNom(f.nom) : null;
+      let d = n || m || c;
+      const ex = doc.freq === 'an' && /\bexercice\s+(20\d\d)(?!\d)/i.exec(nfc(f.nom).replace(PREFIXE_DATE, ''));
+      if (d && ex) d = { an: +ex[1], mois: null, jour: null };
+      return { ...f, d, source: n ? 'nom' : m ? 'modif' : 'cite' };
+    }).filter((f) => f.d);
   const etat = (trouves, limite) => {
     if (trouves.length) return { etat: 'ok', fichiers: trouves.map((f) => ({ nom: f.nom, lien: f.lien })) };
     if (auj <= limite) return { etat: 'a_venir', limite };
@@ -114,9 +104,8 @@ export function cases(doc, fichiers, an, auj) {
   };
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
-      // couvrePrecedent (26/11, LCL) : relevé daté des premiers jours du mois (5 février) = relevé du mois précédent (janvier)
-      const moisCouvert = (d) => (doc.couvrePrecedent && d.jour && d.jour <= 12 ? (d.mois === 1 ? { an: d.an - 1, mois: 12 } : { an: d.an, mois: d.mois - 1 }) : d);
-      const t = bons.filter((f) => moisCouvert(f.d).an === an && moisCouvert(f.d).mois === m);
+      // couvrePrecedent et moisSuivant : voir moisCouvert (même règle que la recherche partout)
+      const t = bons.filter((f) => { const c = moisCouvert(doc, f.d, f.nom); return c.an === an && c.mois === m; });
       // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
       const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
       const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
@@ -135,37 +124,24 @@ export function cases(doc, fichiers, an, auj) {
     return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
-    const t = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(`${f.dossier || ''}/${f.nom}`) && !EXCLU.test(f.nom)));
+    // 04/12 (audit LMNP-M8) : les mots sont cherchés dans le nom du fichier ; le nom du dossier ne compte que si le document
+    // le permet (dansDossier) : une photo rangée dans « Bail et état des lieux » n'est pas le bail
+    const t = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(doc.dansDossier ? nfc(`${f.dossier || ''}/${f.nom}`) : nfc(f.nom)) && !EXCLU.test(nfc(f.nom))));
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
   }
-  if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse)
-    // 20/11 (audit) : nom daté avec un mois (AAAA-MM…) = date de réception → compte pour l'exercice an-1 s'il est reçu dans l'année an ;
-    // nom avec l'année seule (« 2025 - Bilan … ») = année de l'exercice
-    // 20/11 (contre-audit) : reçu de janvier à juillet de l'année an (un tableau d'amortissement de prêt reçu en
-    // septembre n'est pas la liasse), plus tard seulement si le nom cite l'exercice ; nom daté au 31/12 (« 2025-12-31 - Bilan FCI 2025 ») = date de clôture de l'exercice
-    const date = (f) => /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(f.nom);
-    const exercice = (f) => {
-      if (!dateDuNom(f.nom)) return f.d.an - 1; // sans date dans le nom (classé par Franck) : date de modification
-      if (!date(f)) return f.d.an; // année seule : année de l'exercice
-      if (f.d.mois === 12 && f.d.jour === 31) return f.d.an;
-      if (f.d.mois <= 7) return f.d.an - 1;
-      // reçu après juillet : compte seulement si le nom cite l'exercice (« 2026-09-10 - Liasse … (liasse 2025) », liasse en retard)
-      const reste = f.nom.replace(/^\s*20\d\d[-_. ]\d\d(?:[-_. ]\d\d)?/, '');
-      return new RegExp(`(?<!\\d)${f.d.an - 1}(?!\\d)`).test(reste) ? f.d.an - 1 : null;
-    };
-    const t = bons.filter((f) => exercice(f) === an - 1);
+  if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : règle de exerciceDe (même que la recherche partout)
+    const t = bons.filter((f) => exerciceDe(f.nom, f.d, f.source) === an - 1);
     return [{ periode: String(an), libelle: `exercice ${an - 1}`, ...etat(t, finMois(an, doc.limite || 6)) }];
   }
   if (doc.freq === 'cumul') { // export sur période : à jour si le plus récent date de moins de 40 jours
     const iso = (d) => `${d.an}-${p2(d.mois || 1)}-${p2(d.jour || 1)}`;
-    const t = bons.filter((f) => f.d.an >= an).sort((a, b) => iso(b.d).localeCompare(iso(a.d)));
+    const t = bons.filter((f) => f.source !== 'cite' && f.d.an >= an).sort((a, b) => iso(b.d).localeCompare(iso(a.d)));
     const recent = t.length && iso(t[0].d) >= ajoute(auj, -40);
     return [{ periode: String(an), libelle: t.length ? `à jour au ${iso(t[0].d).slice(8, 10)}/${iso(t[0].d).slice(5, 7)}` : 'à jour', ...(recent ? { etat: 'ok', fichiers: [{ nom: t[0].nom, lien: t[0].lien }] } : { etat: 'manque', limite: auj }) }];
   }
   if (doc.freq === 'an+1') {
     // reçu au 1er semestre de l'année suivante, ou plus tard si le nom cite l'année (« 2026-11 - BRED - Attestation intérêts prêt 2025 »)
-    const citeAn = (f) => new RegExp(`(?<!\\d)${an}(?!\\d)`).test(f.nom.replace(/^\s*20\d\d[-_. ]\d\d(?:[-_. ]\d\d)?/, ''));
-    const t = bons.filter((f) => f.d.an === an + 1 && ((f.d.mois || 1) <= 6 || citeAn(f)));
+    const t = bons.filter((f) => recuPour(f.nom, f.d, f.source) === an);
     return [{ periode: String(an), libelle: `reçu en ${an + 1}`, ...etat(t, finMois(an + 1, doc.limite || 3)) }];
   }
   return [];
@@ -175,25 +151,61 @@ export function cases(doc, fichiers, an, auj) {
 // Une case rouge n'est montrée que si le document est introuvable dans TOUT OneDrive (index de la mémoire Mon QG) :
 // même mots que le document attendu, même période, et le nom ou le dossier cite le bien / la société.
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// 04/12 (audit LMNP-H3, gestion-H1/H2, chain-H5) : mêmes règles de période que les cases (exercice, reçu en N+1, revenus N,
+// moisSuivant / couvrePrecedent) ; un nom sans date au début qui cite l'année compte aussi.
+export function fichierCouvreCase(doc, c, f) {
+  const nom = nfc(f.nom);
+  if (c.periode === 'unique') return true;
+  const lib = String(c.libelle || '');
+  const n = dateDuNom(nom), cite = n ? null : anneeDuNom(nom);
+  const d = n || cite, source = n ? 'nom' : 'cite';
+  const cites = anneesCitees(nom);
+  const ex = /^exercice (20\d\d)/.exec(lib);
+  if (ex) return exerciceDe(nom, d, source) === +ex[1];
+  const y = Number(String(c.periode || '').slice(0, 4));
+  if (/^reçu en/.test(lib)) return recuPour(nom, d, source) === y;
+  const rv = /^revenus (20\d\d)/.exec(lib);
+  if (rv) { // document des revenus d'une année (IFU, attestations) : reçu jusqu'au mois « apres » (juin par défaut) de l'année suivante
+    const N = +rv[1];
+    const r = /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)\b/i.exec(nom);
+    if (r) return +r[1] === N;
+    if (!n) return !!cite && cite.an === N;
+    if (cites.length) return cites.includes(N) && n.an >= N;
+    const lim = Number(doc.apres) || 6;
+    return (n.mois && n.mois <= lim ? n.an - 1 : n.an) === N;
+  }
+  if (/^\d{4}-\d{2}$/.test(c.periode)) { if (!n) return false; const m = moisCouvert(doc, n, nom); return m.an === y && m.mois === Number(c.periode.slice(5, 7)); }
+  if (/^\d{4}-T\d$/.test(c.periode)) return !!n && n.an === y && (c.mois || []).includes(n.mois);
+  if (!d) return false;
+  const exAn = /\bexercice\s+(20\d\d)(?!\d)/i.exec(nom.replace(PREFIXE_DATE, ''));
+  return (exAn ? +exAn[1] : d.an) === y;
+}
 export function trouverAilleurs(doc, c, fichiers, entite) {
   if (!doc || !doc.mots || String(doc.mots) === '/./' || !(c.etat === 'manque' || c.etat === 'introuvable')) return null;
-  const y = Number(String(c.periode || '').slice(0, 4));
   return fichiers.find((f) => {
-    if (EXCLU.test(f.nom) || !doc.mots.test(f.nom)) return false;
+    const nom = nfc(f.nom);
+    if (EXCLU.test(nom) || !doc.mots.test(nom)) return false;
     // le bien ou la société : celui du dossier ou de la fin du nom (« … - Arles.pdf »), pas un mot au milieu (« était dans Arles »)
-    const fin = String(f.nom).replace(/\.[a-z0-9]+$/i, '').split(' - ').pop();
+    const fin = nom.replace(/\.[a-z0-9]+$/i, '').split(' - ').pop();
     if (entite && !entite.test(sansAccents(`${f.dossier}/${fin}`))) return false;
-    if (c.periode === 'unique') return true;
-    const d = dateDuNom(f.nom);
-    if (!d) return false;
-    if (/^exercice/.test(c.libelle || '')) return d.an === y || (d.an === y + 1 && new RegExp(`(?<!\\d)${y}(?!\\d)`).test(f.nom.slice(4)));
-    if (/^reçu en/.test(c.libelle || '')) return d.an === y + 1;
-    if (/^\d{4}-\d{2}$/.test(c.periode)) return d.an === y && d.mois === Number(c.periode.slice(5, 7));
-    if (/^\d{4}-T\d$/.test(c.periode)) return d.an === y && (c.mois || []).includes(d.mois);
-    return d.an === y;
+    return fichierCouvreCase(doc, c, f);
   }) || null;
 }
 export const marquerAilleurs = (c, f) => ({ ...c, etat: 'ok', fichiers: [{ nom: f.nom, lien: f.lien }], ailleurs: f.dossier });
+
+// Dossiers lus pour un bien : ceux de l'année, plus ceux de l'année suivante quand le chemin dépend de l'année (audit chain-B6)
+export function dossiersLus(b, an) {
+  const out = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
+  for (const d of b.dossiers) if (typeof d === 'function' && !out.includes(d(an + 1))) out.push(d(an + 1));
+  return out;
+}
+// 04/12 (audit LMNP-H4) : un dossier commun (« Comptabilité & Fiscalité LMNP », lu avec ses sous-dossiers) ne garde que ses propres
+// fichiers : ceux rangés dans le dossier d'un bien (LMNPaa/Le Havre…) sont à ce bien (un échéancier de prêt n'est pas la liasse)
+export function fichiersPropres(b, fichiers, catalogue, an) {
+  if (b.type === 'bien') return fichiers;
+  const autres = catalogue.filter((x) => x.id !== b.id).flatMap((x) => [an - 1, an, an + 1].flatMap((a) => x.dossiers.map((d) => (typeof d === 'function' ? d(a) : d))));
+  return fichiers.filter((f) => !autres.some((d) => f.dossier === d || String(f.dossier || '').startsWith(d + '/')));
+}
 
 // ---------- Documents attendus (09/11, décision de Franck) ----------
 // Tout document qu'on attend (tâche ou relance Mon QG ouverte qui parle d'un document) apparaît dans « Ce qui manque »
@@ -366,14 +378,21 @@ export function nonReconnus(docs, fichiers, an, decisions = {}) {
   return fichiers.filter((f) => {
     if (!f.id || vus.has(f.id)) return false;
     vus.add(f.id);
-    if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(f.nom) || EXCLU.test(f.nom) || MONTANT.test(f.nom) || PAS_JUSTIFICATIF.test(f.nom)) return false;
-    const d = dateDuNom(f.nom);
+    const nom = nfc(f.nom);
+    if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(nom) || EXCLU.test(nom) || MONTANT.test(nom) || PAS_JUSTIFICATIF.test(nom)) return false;
+    const d = dateDuNom(nom) || anneeDuNom(nom); // 04/12 (audit gestion-M7) : un nom sans date mais qui cite l'année n'est plus invisible
     if (!d || d.an !== an) return false;
-    return !docs.some((doc) => doc.mots && (doc.mots.test(f.nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${f.nom}`))));
+    return !docs.some((doc) => doc.mots && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
-let reglesCache = null; // registre « Points réglés.json » du dernier état lu (alimenté par etatLMNP)
+// 04/12 (audit LMNP-M11) : registre « Points réglés.json » par année (alimenté par etatLMNP), vidé dès qu'un point est noté
+const reglesCache = new Map();
+/** @param {number|null} [an] @param {any[]|null} [registre] */
+export function oublierCaches(an = null, registre = null) {
+  cache = null; cacheChiffres = null;
+  if (an != null) { if (Array.isArray(registre)) reglesCache.set(Number(an), registre); else reglesCache.delete(Number(an)); } else reglesCache.clear();
+}
 export async function questionsLMNP() {
   try {
     const d = await withRetry(() => notion(`data_sources/${(process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim()}/query`, 'POST', {
@@ -386,9 +405,11 @@ export async function questionsLMNP() {
     // + lignes « RÉGLÉ » des fiches Notion (lecture seule ; si Notion ne répond pas, le registre fixe suffit)
     let deFiches = [];
     try { const { dossiersOuverts } = await import('./_dossiers.js'); deFiches = entreesDepuisFiches([...(await dossiersOuverts()), ...(await dossiersOuverts({ archives: true }))], { annee: Number(aujourdhuiParis().slice(0, 4)) }); } catch { /* registre fixe */ }
-    const registre = [...REGLES_INITIALES, ...deFiches, ...(reglesCache || [])];
+    const registre = [...REGLES_INITIALES, ...deFiches, ...registreLMNP(Number(aujourdhuiParis().slice(0, 4)))];
     return toutes.filter((q) => peutPoserQuestion({ texte: `${q.texte} ${q.detail}` }, registre).poser);
-  } catch { return []; }
+  } catch (e) { // 04/12 (audit LMNP-B6) : Notion en panne ≠ « aucune question » : l'erreur remonte (erreurs de lecture de l'écran)
+    throw Object.assign(new Error('questions LMNP illisibles : ' + e.message), { reconnect: false });
+  }
 }
 async function lirePointage(at, an) {
   const p = await contenuJson(at, pointageChemin(an));
@@ -418,12 +439,12 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const erreursLecture = [];
   const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
   const [reglages, decisionsLues, reglesLues, decAvant, decApres] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an)), contenuJson(at, decisionsChemin(an - 1)).catch(() => null), contenuJson(at, decisionsChemin(an + 1)).catch(() => null)]);
-  if (Array.isArray(reglesLues)) reglesCache = reglesLues;
+  if (Array.isArray(reglesLues)) reglesCache.set(an, reglesLues);
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
   const chemins = new Set();
   for (const b of CATALOGUE) {
-    for (const d of b.dossiers) chemins.add(typeof d === 'function' ? d(an) : d);
+    for (const d of dossiersLus(b, an)) chemins.add(d);
     for (const doc of b.docs) if (doc.dossier) { chemins.add(`${doc.dossier}/${an}`); chemins.add(`${doc.dossier}/${an + 1}`); }
   }
   const lus = new Map();
@@ -431,7 +452,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   for (let i = 0; i < liste.length; i += 4) {
     const lot = liste.slice(i, i + 4);
     const r = await Promise.all(lot.map((c) => fichiersDe(at, c).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
-    lot.forEach((c, k) => lus.set(c, r[k]));
+    lot.forEach((c, k) => { const x = /** @type {any} */ (r[k]); lus.set(c, x); if (x.erreur) erreursLecture.push(`${c} : ${x.erreur}`); }); // 04/12 (audit LMNP-M7) : jamais en silence
   }
 
   // 26/11 : index de tout OneDrive (mémoire Mon QG), pour vérifier chaque case rouge avant de la montrer
@@ -443,10 +464,13 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     // fichier classé à la main par Franck : fic|<id> = '<bien>|<doc>'
     const classe = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(b.id + '|') ? { ...f, pour: v.slice(b.id.length + 1) } : f; };
-    const fichiersBien = dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe);
+    const fichiersBien = fichiersPropres(b, dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []), CATALOGUE, an).map(classe);
+    // 04/12 (audit chain-B6) : la collecte range par date de RÉCEPTION (relevé de décembre reçu en janvier → dossier de l'année suivante) :
+    // les cases lisent aussi le dossier N+1 du bien (les règles de période trient) ; « à classer » ne regarde que l'année
+    const fichiersCases = [...fichiersBien, ...fichiersPropres(b, dossiersLus(b, an).filter((c) => !dossiersBien.includes(c)).flatMap((c) => (lus.get(c) || {}).fichiers || []), CATALOGUE, an).map(classe)];
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
     const docs = b.docs.map((doc) => {
-      const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersBien;
+      const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersCases;
       const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj)
         .map((c) => { const t = ENTITE[b.id] ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, ENTITE[b.id]) : null; return t ? marquerAilleurs(c, t) : c; });
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
@@ -457,7 +481,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
-  const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP()]);
+  const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP().catch((e) => { erreursLecture.push(e.message); return []; })]);
   // Dépenses ponctuelles (achats, travaux, réparations, notes de frais) : contrôlées par le pointage des relevés, mois par mois
   const banques = biens.find((b) => b.id === 'banques');
   // 26/11 : année passée sans pointage (2025, comptes faits et vérifiés avec Fideliance) : pas de ligne « à venir » pour rien
@@ -489,13 +513,13 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
 // Résumé lisible de l'écran « Ce qui manque » (outil MCP etat_lmnp) : mêmes cases que l'écran, rien d'inventé.
 // 04/12 (Franck : « contrat Cleerz : je l'assume, ne plus me le rappeler », redemandé pendant 1 mois) : une case « introuvable »
 // ou un point du registre des points réglés (dit à l'oral → outil point_regle) n'est jamais dans « manquants » ; vérifié en ligne par le robot.
-export const registreLMNP = () => [...REGLES_INITIALES, ...(reglesCache || [])];
-export function resumeEtatLMNP(d, registre = registreLMNP()) {
+export const registreLMNP = (/** @type {number|null} */ an = null) => [...REGLES_INITIALES, ...(an != null ? (reglesCache.get(Number(an)) || []) : [...reglesCache.values()].flat())];
+export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
     const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null };
     if (c.etat === 'introuvable') (c.close ? manquants : introuvables).push(ligne); // close : Claude la cherche lui-même (a_clore)
-    else if (c.etat === 'manque') (registre.some((e) => correspond(ligne, e)) ? introuvables : manquants).push(ligne);
+    else if (c.etat === 'manque') (registre.some((e) => correspond({ ...ligne, manque: true }, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
@@ -512,15 +536,6 @@ const ORDRE_BIENS = BIENS.filter((b) => b.type === 'bien').map((b) => b.nomCourt
 // Charges qui reviennent chaque mois (servent à prévoir la fin d'année) ; les autres (taxe foncière, assurance, achats…) sont déjà payées ou ponctuelles
 const RECURRENTES = new Set(['Gestion', 'Commissions', 'Énergie', 'Internet']);
 
-// Montant Excel (nombre, ou texte « 1 234,56 € ») → centimes entiers ; null si illisible
-export function centimes(v) {
-  if (typeof v === 'number' && isFinite(v)) return Math.round(v * 100);
-  const s = String(v == null ? '' : v).replace(/[\s  €]/g, '').replace(',', '.');
-  if (!s) return 0;
-  if (!/^-?\d+(\.\d{1,2})?$/.test(s)) return null;
-  return Math.round(Number(s) * 100);
-}
-
 // Lignes d'un onglet → objets { titre de colonne: valeur }
 function enObjets(values) {
   const [tete, ...lignes] = values || [];
@@ -529,59 +544,13 @@ function enObjets(values) {
   return lignes.filter((l) => l.some((x) => x !== '' && x != null)).map((l) => Object.fromEntries(cols.map((c, i) => [c, l[i]])));
 }
 
-// Ligne de la liasse 2033-B pour une charge déductible : 244 impôts et taxes, 294 intérêts d'emprunt, 242 tout le reste
-export function ligneLiasse(categorie, objet) {
-  const c = String(categorie || '').trim();
-  if (/^imp[ôo]ts?/i.test(c)) return 244;
-  if (/^pr[êe]t/i.test(c) && /int[ée]r[êe]t/i.test(String(objet || ''))) return 294;
-  return 242;
-}
-// Catégorie d'immobilisation (tableau 2033-C) d'après le nom du composant
-export function categorieImmo(texte) {
-  const t = String(texte || '');
-  if (/mobilier|meuble/i.test(t)) return 'Mobilier';
-  if (/agencement|install|chauffe|ballon|volet|travaux/i.test(t)) return 'Agencements';
-  if (/terrain/i.test(t)) return 'Terrains';
-  return 'Constructions';
-}
-// Dotation de la première année d'un achat à amortir (prorata au jour près, durée lue dans la remarque « N ans », sinon 10 ans)
-export function dotationAchat(montant, date, remarque, an) {
-  const m = /(\d+)\s*ans?\b/i.exec(String(remarque || ''));
-  const duree = m && Number(m[1]) > 0 ? Number(m[1]) : 10; // « 0 an » illisible : durée par défaut
-  if (/d[ée]j[àa] compt/i.test(String(remarque || ''))) return { duree, jours: 0, dotation: 0 }; // dotation déjà dans l'onglet Amortissements
-  const d = dateDuNom(String(date || ''));
-  const debut = d && d.an === an ? Date.UTC(an, (d.mois || 1) - 1, d.jour || 1) : Date.UTC(an, 0, 1);
-  const fin = Date.UTC(an, 11, 31);
-  const nbJours = Math.round((fin - debut) / 86400000) + 1;
-  const jAn = (Date.UTC(an + 1, 0, 1) - Date.UTC(an, 0, 1)) / 86400000;
-  return { duree, jours: nbJours, dotation: Math.round(montant * nbJours / (jAn * duree)) };
-}
-
-// Encaissé par mois : chaque recette comptée est rangée dans son mois.
-// Ligne « N x M » (ex. « Loyers janv.-sept. (9 x 620) ») : M chaque mois, calcul exact.
-// Ligne qui couvre plusieurs mois sans détail (ex. « Booking janv.-sept. ») : pas inventée, rangée dans « à détailler ».
-const MOIS_RE = [/janv/i, /f[ée]vr/i, /mars/i, /avr/i, /\bmai\b/i, /juin/i, /juil/i, /ao[ûu]t/i, /sept/i, /\boct/i, /\bnov/i, /d[ée]c/i];
-export function moisCites(texte) {
-  const t = String(texte || ''); const vus = [];
-  MOIS_RE.forEach((re, i) => { const m = re.exec(t); if (m) vus.push({ mois: i + 1, pos: m.index }); });
-  return vus.sort((a, b) => a.pos - b.pos).map((x) => x.mois);
-}
-export function repartirParMois(date, objet, montant) {
-  const d = dateDuNom(String(date || '')); const fin = d && d.mois ? d.mois : null;
-  const cites = moisCites(objet);
-  const nxm = /\((\d+)\s*x\s*([\d\s.,]+)\)/i.exec(String(objet || ''));
-  if (nxm && fin) {
-    const n = Number(nxm[1]); const m = centimes(nxm[2].trim());
-    const debut = cites.length >= 2 ? cites[0] : fin - n + 1;
-    if (m !== null && n >= 1 && n * m === montant && debut >= 1 && debut + n - 1 <= 12) return { mois: Array.from({ length: n }, (_, k) => ({ mois: debut + k, montant: m })) };
-  }
-  if (fin && (cites.length === 1 ? cites[0] === fin : (cites.length === 0 && d?.jour))) return { mois: [{ mois: fin, montant }] };
-  return { mois: [], periode: cites.length >= 2 ? `${cites[0]}-${cites[cites.length - 1]}` : null };
-}
-
 // Calcul pur (testable sans réseau) à partir des onglets déjà lus
+// 04/12 (audit) : tout ce qui ne se lit pas (montant, date, traitement, compté) ou qui sort de l'année est une erreur
+// (ch.erreurs → anomalie « ligne_registre_illisible », jamais masquable), jamais un 0 ou une ligne écartée en silence.
+const A_VERIFIER = /à vérifier|à confirmer|non comptée|pr[ée]vision|estimation|estim[ée]e?\b/i;
 export function calculerChiffres({ charges, recettes, amortissements, reports, an = 2026 }) {
   const erreurs = [];
+  const infos = [];
   const parLigne = { 242: 0, 244: 0, 294: 0 };
   const acquisitions = [];
   const dotationsParCategorie = {};
@@ -591,59 +560,95 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     if (!biens.has(n)) { erreurs.push(`${ou} : bien inconnu « ${n} »`); return null; }
     return biens.get(n);
   };
+  // date de la ligne : illisible ou hors de l'année = erreur (la ligne reste comptée, l'écran le signale)
+  const dateLigne = (v, ou) => {
+    const d = dateRegistre(v);
+    if (d === null) { erreurs.push(`${ou} : date illisible « ${v} »`); return ''; }
+    if (!d.vide && d.an !== an) erreurs.push(`${ou} : date ${isoRegistre(d)} hors de l'année ${an}`);
+    return isoRegistre(d);
+  };
   recettes.forEach((r, i) => {
-    const b = bien(r.Bien, `Recettes ligne ${i + 2}`); const m = centimes(r.Montant);
-    if (m === null) { erreurs.push(`Recettes ligne ${i + 2} : montant illisible`); return; }
+    const ou = `Recettes ligne ${i + 2}`;
+    const b = bien(r.Bien, ou); const m = centimes(r.Montant);
+    if (m === null) { erreurs.push(`${ou} : montant illisible`); return; }
     if (!b) return;
-    const compte = String(r['Compté'] || '').trim().toLowerCase() === 'oui';
-    if (compte) { b.recettes += m; const d = dateDuNom(String(r.Date || '')); if (d && d.mois) b.moisCouverts = Math.max(b.moisCouverts, d.mois); 
-      const rep = repartirParMois(r.Date, r.Objet, m);
+    const compte = compteDe(r['Compté']);
+    if (compte === null) { erreurs.push(`${ou} : « Compté » doit être Oui ou Non (lu : « ${r['Compté'] ?? ''} »)`); return; }
+    const date = dateLigne(r.Date, ou);
+    if (compte) { b.recettes += m; const d = dateDuNom(date); if (d && d.mois && d.an === an) b.moisCouverts = Math.max(b.moisCouverts, d.mois);
+      const rep = repartirParMois(date, r.Objet, m);
       if (rep.mois.length) rep.mois.forEach((x) => { b.parMois[x.mois - 1] += x.montant; });
       else b.aDetailler.push({ source: r.Source || '', objet: r.Objet || '', montant: m });
     }
-    b.lignesRecettes.push({ date: String(r.Date || ''), source: r.Source, objet: r.Objet, montant: m, compte, remarque: r.Remarque || '' });
-    if (/à vérifier|à confirmer|non comptée/i.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
+    b.lignesRecettes.push({ date: date || String(r.Date || ''), source: r.Source, objet: r.Objet, montant: m, compte, remarque: r.Remarque || '' });
+    if (A_VERIFIER.test(r.Remarque || '')) b.aVerifier.push(`${r.Source} : ${r.Remarque}`);
   });
   charges.forEach((c, i) => {
-    const b = bien(c.Bien, `Charges ligne ${i + 2}`); const d = centimes(c['Déductible']); const m = centimes(c['Montant TTC']);
-    if (d === null || m === null) { erreurs.push(`Charges ligne ${i + 2} : montant illisible`); return; }
+    const ou = `Charges ligne ${i + 2}`;
+    const b = bien(c.Bien, ou); const m = centimes(c['Montant TTC']);
+    // 04/12 (audit LMNP-B1) : Déductible vide = montant TTC (même règle que l'ajout d'une ligne et que le second moteur)
+    const d = c['Déductible'] === '' || c['Déductible'] == null ? m : centimes(c['Déductible']);
+    if (d === null || m === null) { erreurs.push(`${ou} : montant illisible`); return; }
     if (!b) return;
-    if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '')) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque}`);
-    const traitement = String(c.Traitement || '').trim();
+    const traitement = traitementDe(c.Traitement);
+    if (!traitement) { erreurs.push(`${ou} : traitement inconnu « ${c.Traitement ?? ''} » (Charge, À amortir, Perso, Exclu, À venir ou Manquant)`); return; }
+    const date = dateLigne(c.Date, ou);
+    if (/à vérifier|à confirmer|double paiement/i.test(c.Remarque || '') || /pr[ée]vision|estimation|estim[ée]e?\b/i.test(`${c.Remarque || ''} ${c.Objet || ''}`)) b.aVerifier.push(`${c.Fournisseur} (${c.Objet}) : ${c.Remarque || 'prévision'}`);
     const cat = String(c['Catégorie'] || 'Divers').trim();
     const ligne = traitement === 'Charge' ? ligneLiasse(cat, c.Objet) : null;
-    b.lignesCharges.push({ date: String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
-    if (/^[àa] amortir$/i.test(traitement)) {
-      const r = dotationAchat(m, c.Date, c.Remarque, an);
+    b.lignesCharges.push({ date: date || String(c.Date || ''), categorie: cat, fournisseur: c.Fournisseur || '', objet: c.Objet || '', montant: m, deductible: traitement === 'Charge' ? d : 0, traitement, remarque: c.Remarque || '', ligne });
+    if (traitement === 'À amortir') {
+      // 04/12 (audit LMNP-H10) : bien à usage mixte : seule la quote-part professionnelle s'amortit
+      const part = quotePartLigne(c.Remarque, d, m);
+      const base = Math.round(m * part);
+      const dureeCol = c[Object.keys(c).find((k) => /^dur[ée]e/i.test(k)) || ''];
+      const r = dotationAchat(base, date || c.Date, `${c.Remarque || ''} ${/\(/.test(String(c.Traitement)) ? String(c.Traitement).trim() : ''}`.trim(), an, dureeCol);
+      if (r.erreur) erreurs.push(`${ou} : ${r.erreur}`);
       const categorie = categorieImmo(`${cat} ${c.Objet}`);
-      acquisitions.push({ bien: b.nom, date: String(c.Date || ''), objet: c.Objet || '', montant: m, categorie, ...r });
+      acquisitions.push({ bien: b.nom, date: date || String(c.Date || ''), objet: c.Objet || '', montant: base, ...(part < 1 ? { montantTTC: m, quotePart: Math.round(part * 10000) / 100 } : {}), categorie, duree: r.duree, jours: r.jours, dotation: r.dotation });
       b.amort += r.dotation;
       dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + r.dotation;
       return;
     }
     if (traitement !== 'Charge') return;
-    if (Math.abs(d) > Math.abs(m)) erreurs.push(`Charges ligne ${i + 2} : déductible plus grand que le montant`);
+    if (Math.abs(d) > Math.abs(m)) erreurs.push(`${ou} : déductible plus grand que le montant`);
     b.charges += d;
     parLigne[ligne] += d;
     if (RECURRENTES.has(cat)) b.recurrentes += d;
     b.parCategorie[cat] = (b.parCategorie[cat] || 0) + d;
   });
+  // 04/12 (audit LMNP-M4/H5) : colonne « Montant AAAA » de l'année, sinon la seule colonne « Montant… » qui n'est pas une valeur brute
+  const colonneMontant = (a) => {
+    const ks = Object.keys(a);
+    return ks.find((k) => k.trim().toLowerCase() === `montant ${an}`) || ks.find((k) => /^montant\b/i.test(k.trim()) && !/brut|origine|acquisition|valeur|cumul|total/i.test(k));
+  };
   amortissements.forEach((a, i) => {
-    const b = bien(a.Bien, `Amortissements ligne ${i + 2}`); const cle = Object.keys(a).find((k) => /^montant/i.test(k)); const m = centimes(cle ? a[cle] : null);
-    if (m === null) { erreurs.push(`Amortissements ligne ${i + 2} : montant illisible`); return; }
+    const ou = `Amortissements ligne ${i + 2}`;
+    const b = bien(a.Bien, ou); const cle = colonneMontant(a); const m = montantObligatoire(cle ? a[cle] : null);
+    if (m === null) { erreurs.push(`${ou} : montant illisible ou vide`); return; }
     if (!b) return;
     b.amort += m;
     const categorie = categorieImmo(a.Composant);
     dotationsParCategorie[categorie] = (dotationsParCategorie[categorie] || 0) + m;
   });
-  let deficits = 0, ard = 0;
+  // Reports : déficits (par année d'origine si la ligne la donne, « Déficits antérieurs (2019) ») et amortissements reportés
+  const deficitsParAn = []; let ard = 0, sansAnnee = 0;
   const alertes = [];
-  reports.forEach((r) => {
-    const m = centimes(r.Montant) || 0;
+  reports.forEach((r, i) => {
+    const ou = `Reports ligne ${i + 2}`;
+    const m = montantObligatoire(r.Montant);
+    if (m === null) { erreurs.push(`${ou} : montant illisible ou vide (« ${r.Montant ?? ''} »)`); return; }
     const rem = String(r.Remarque || '');
     if (/provisoire/i.test(rem) && !alertes.length) alertes.push(rem.replace(/\s*—.*$/, '').replace(/^PROVISOIRE\s*:\s*/i, ''));
-    if (/d[ée]ficit/i.test(r.Nature)) deficits += m; else if (/amortissement/i.test(r.Nature)) ard += m;
+    if (/d[ée]ficit/i.test(r.Nature)) {
+      const y = /(?<!\d)(20\d\d)(?!\d)/.exec(String(r.Nature || ''));
+      if (!y) { sansAnnee += m; deficitsParAn.push({ an: null, montant: m }); return; }
+      // 04/12 (audit LMNP-H7) : un déficit s'impute sur les 10 années qui suivent ; au-delà, il est perdu
+      if (an - Number(y[1]) > 10) { if (m) infos.push(`Déficit de ${y[1]} (${(m / 100).toLocaleString('fr-FR')} €) perdu : plus imputable en ${an} (règle des 10 ans).`); return; }
+      deficitsParAn.push({ an: Number(y[1]), montant: m });
+    } else if (/amortissement/i.test(r.Nature)) ard += m;
   });
+  if (sansAnnee > 0) infos.push("Année d'origine des déficits à préciser : écrire une ligne par année dans l'onglet Reports (« Déficits antérieurs (2019) »…) pour appliquer la règle des 10 ans.");
 
   const liste = [...biens.values()].map((b) => ({
     ...b, avantAmort: b.recettes - b.charges, apresAmort: b.recettes - b.charges - b.amort,
@@ -653,13 +658,14 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
   const C = liste.reduce((s, b) => s + b.charges, 0);
   const A = liste.reduce((s, b) => s + b.amort, 0);
 
-  const fiscal = fiscalite(R - C, A, deficits, ard);
+  const fiscal = fiscalite(R - C, A, deficitsParAn, ard, an);
   return {
     biens: liste,
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
     parLigne, acquisitions, dotationsParCategorie,
     reportsProvisoires: alertes[0] || null,
+    infos,
     erreurs
   };
 }
@@ -735,35 +741,10 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
   if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Fideliance a fait l'inverse en 2025 (déficits d'abord). Le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec Fideliance.");
   if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec Fideliance.`);
   if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec Fideliance.');
+  points.push(...(ch.infos || []));
   return { b: l, c: C, a: A, d: D, d2031, d2042, controles, points };
 }
 
-
-// Règles LMNP au réel (une seule activité pour tous les biens), en centimes :
-// 1) l'amortissement ne peut pas créer de déficit (art. 39 C du CGI) : il est limité au résultat avant amortissement ;
-// 2) les amortissements reportés des années passées s'utilisent ensuite, dans la même limite (sans limite de durée) ;
-// 3) les déficits des années passées (10 ans) s'imputent sur le bénéfice qui reste.
-export function fiscalite(avant, A, deficits, ard) {
-  const etapes = [];
-  let res = avant;
-  const amortDeduit = Math.max(0, Math.min(A, res)); res -= amortDeduit;
-  etapes.push({ libelle: "Amortissements de l'année déduits", montant: -amortDeduit || 0 });
-  const ardUtilise = Math.max(0, Math.min(ard, res)); res -= ardUtilise;
-  etapes.push({ libelle: 'Amortissements reportés utilisés', montant: -ardUtilise || 0 });
-  let defUtilise = 0;
-  if (res > 0) { defUtilise = Math.min(deficits, res); res -= defUtilise; }
-  etapes.push({ libelle: 'Déficits passés utilisés', montant: -defUtilise || 0 });
-  const nouveauDeficit = avant < 0 ? -avant : 0;
-  const ardFin = ard - ardUtilise + (A - amortDeduit);
-  const deficitsFin = deficits - defUtilise + nouveauDeficit;
-  return {
-    etapes, imposable: Math.max(0, res),
-    reportsDebut: { deficits, ard },
-    reportsFin: { deficits: deficitsFin, ard: ardFin },
-    // Bénéfice (recettes − charges) qu'il est encore possible de faire sans résultat imposable
-    marge: res > 0 ? 0 : ardFin + deficitsFin
-  };
-}
 
 // Prélèvements sociaux sur les revenus LMNP perçus en 2026 : 18,6 % (LFSS 2026, CSG 10,6 % + CRDS 0,5 % + solidarité 7,5 %)
 export const PRELEVEMENTS_SOCIAUX = FISCALITE.prelevementsSociauxLMNP.pourcent; // config/fiscalite.json
@@ -788,7 +769,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const dR = biens.reduce((s, b) => s + b.recettes, 0);
   const dC = biens.reduce((s, b) => s + b.charges, 0);
   const R = ch.total.recettes + dR, C = ch.total.charges + dC;
-  const f = fiscalite(R - C, ch.total.amort, ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard);
+  const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard);
   const impotIR = Math.round(f.imposable * tauxIR / 100);
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
@@ -811,11 +792,16 @@ async function lireOnglet(at, chemin, onglet) {
 export function ligneChargeValide(l) {
   const n = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.'));
   if (!ORDRE_BIENS.includes(String(l.bien || ''))) return { erreur: 'Bien inconnu : ' + ORDRE_BIENS.join(', ') };
-  if (!/^20\d\d-\d\d(-\d\d)?$/.test(String(l.date || ''))) return { erreur: 'Date AAAA-MM ou AAAA-MM-JJ.' };
+  // 04/12 (audit LMNP-B8) : une vraie date (« 2026-13-45 » refusée)
+  const dl = /^20\d\d-\d\d(-\d\d)?$/.test(String(l.date || '')) ? dateRegistre(String(l.date)) : null;
+  if (!dl || dl.vide) return { erreur: 'Date AAAA-MM ou AAAA-MM-JJ.' };
+  // 04/12 (audit LMNP-H6) : traitement dans la liste fermée (sinon la ligne serait écartée des calculs sans le dire)
+  const traitement = l.traitement == null || l.traitement === '' ? 'Charge' : traitementDe(l.traitement);
+  if (!traitement) return { erreur: 'Traitement : ' + Object.values(TRAITEMENTS).join(', ') + '.' };
   const ttc = n(l.montant), ded = l.deductible == null || l.deductible === '' ? ttc : n(l.deductible);
   if (!isFinite(ttc) || !isFinite(ded) || Math.abs(ded) > Math.abs(ttc) + 0.01) return { erreur: 'Montants illisibles (déductible ≤ montant).' };
   if (!String(l.objet || '').trim() || !String(l.fournisseur || '').trim()) return { erreur: 'Fournisseur et objet obligatoires.' };
-  return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, String(l.traitement || 'Charge'), String(l.justificatif || ''), String(l.remarque || '')] };
+  return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, traitement, String(l.justificatif || ''), String(l.remarque || '')] };
 }
 export async function ajouterChargeLMNP(at, an, l) {
   const v = /** @type {{ erreur?: string, valeurs: any[] }} */ (ligneChargeValide(l)); // valeurs présent dès qu'il n'y a pas d'erreur
@@ -875,19 +861,19 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);
-  const sm = deuxiemeMoteur({ charges, recettes }, ch);
+  const sm = deuxiemeMoteur({ charges, recettes, amortissements: amortissements || [], an }, ch);
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
   // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
-  const fecPrec = await fecAnnee(at, an - 1).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecPrecLu = await fecAnnee(at, an - 1, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecPrec = fecPrecLu && !fecPrecLu.rejete ? fecPrecLu : null; // 04/12 (audit) : FEC du LMNP seulement
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
-  // 03/12 (B7) : si un FEC de l'année existe, ses totaux doivent égaler ceux de l'outil, au centime
-  const fecAn = await fecAnnee(at, an).catch((e) => { if (e.reconnect) throw e; return null; });
+  const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null; // 03/12 (B7) : FEC de l'année = totaux de l'outil au centime
+  const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => /** @type {any} */ (f)).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges }, { amort: (amortissements || []).length }).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
-  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux];
-  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
+  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
+  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
   cacheChiffres = { an, t: Date.now(), data };

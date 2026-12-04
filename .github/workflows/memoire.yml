@@ -1,6 +1,8 @@
 name: Mémoire totale (mails, Notion, OneDrive)
 # 17/11 : copie cherchable de tout. 29/11 : toutes les heures (toutes les 10 min épuisait les 2 000 minutes gratuites de GitHub ; Franck ne veut aucun paiement en plus). Tant qu'il reste du retard (premier remplissage),
 # on rappelle tout de suite, jusqu'à 25 fois par passage.
+# Audit 04/12 (M14) : les journaux de GitHub n'affichent plus la réponse entière (elle pouvait contenir du texte de mails ou de
+# documents) : seulement les compteurs, et le NOM des erreurs (jamais leur détail).
 on:
   schedule:
     - cron: '7 5-22 * * *' # 03/12 : de 6 h à minuit seulement (heure de Paris), pour rester sous les 2 000 minutes gratuites
@@ -18,10 +20,11 @@ jobs:
     steps:
       - name: Mettre la mémoire à jour
         run: |
+          COMPTEURS='{ok, suite, deja_en_cours, duree_s, notion, documents, mails, relies, lignes_refusees, scans: (if (.scans|type)=="object" then (.scans|{lots, textes, sans_fichier, suite, erreur: (if .erreur then "oui" else null end)}) else null end), erreurs: [to_entries[] | select(.key|test("erreur")) | .key]}'
           for i in $(seq 1 25); do
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=memoire" || echo '{}')
-            echo "$i : $R"
+            echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
             if [ "$(echo "$R" | jq -r '.suite // false' 2>/dev/null)" != "true" ] && [ "$(echo "$R" | jq -r '.deja_en_cours // false' 2>/dev/null)" != "true" ]; then break; fi
             sleep 5
           done
@@ -29,4 +32,5 @@ jobs:
       - name: Fermer les attentes réglées
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=attentes" || echo 'attentes : pas de réponse'
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=attentes" || echo '')
+          if [ -z "$R" ]; then echo 'attentes : pas de réponse'; else echo "attentes : $(echo "$R" | jq -c '[to_entries[] | select(.value|type=="number" or type=="boolean") | {(.key): .value}] | add' 2>/dev/null || echo 'réponse illisible')"; fi

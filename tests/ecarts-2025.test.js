@@ -11,7 +11,7 @@ test('FEC : on lit l\'année de l\'exercice dans les écritures (le FEC 2025 ran
   const r = parseFEC([ent, ligne('20251231', '512000', '100,00', '0,00'), ligne('20251231', '706000', '0,00', '100,00')].join('\n'));
   assert.equal(r.annee, 2025);
   const src = fs.readFileSync(new URL('../api/_compta.js', import.meta.url), 'utf8');
-  assert.match(src, /r\.annee === Number\(an\)/);
+  assert.match(src, /r\.annee !== Number\(an\)/);
 });
 
 test('provisions : une provision lue deux fois (FEC, liste connue, fichier) ne compte qu\'une fois', () => {
@@ -39,7 +39,8 @@ test('documents comptables : « 2026-11-18 - Grand livre LMNP 2025 » est un doc
 test('provision N-1 : une extourne du même montant l\'annule, plus d\'alerte', async () => {
   const { provisionsRededuites } = await import('../api/_controles.js');
   const prov = [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100' }];
-  const ch = Array.from({ length: 10 }, () => ({ Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': 104.4, Bien: 'Le Havre', Date: '2026-02-01' }));
+  // 04/12 (audit B6) : 10 × 103,20 = 1 032 € exactement (une somme qui DÉPASSE la provision n'est plus une alerte)
+  const ch = Array.from({ length: 10 }, () => ({ Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': 103.2, Bien: 'Le Havre', Date: '2026-02-01' }));
   assert.equal(provisionsRededuites(prov, ch).length, 1);
   assert.equal(provisionsRededuites(prov, [...ch, { Traitement: 'Charge', Fournisseur: 'Fideliance', 'Déductible': -1032, Bien: 'Le Havre', Date: '2026-01-01' }]).length, 0);
 });

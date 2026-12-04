@@ -16,7 +16,7 @@ import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
 import { etatPerso, estimer2026, annee2026 } from './_perso.js';
-import { BASE as BASE_COMMUNE, lireCommun, modifierCommun, vueCommun } from './_commun.js';
+import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
 import { etatFci } from './_fci.js';
 import { entryIdHex, pageOuvrir } from './_outlookpc.js';
@@ -392,10 +392,12 @@ export default async function handler(req, res) {
   if (op === 'perso') {
     if (!guard(req, res)) return;
     // les chiffres partagés viennent de la base commune (corrections de Franck comprises) ; sans OneDrive, valeurs de départ
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
+    // 04/12 (audit M3) : l'état de la lecture (horsLigne / incomplet / corrections écartées) part avec la réponse, l'écran l'affiche
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access'));
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
-    return send(res, 200, g != null ? estimer2026(g, annee2026(base)) : etatPerso(base));
+    if (g == null) return send(res, 200, { ...etatPerso(base), ...etat });
+    // 04/12 (audit M5) : montant illisible ou ambigu : refusé avec un message, jamais calculé comme 0 €
+    try { return send(res, 200, { ...estimer2026(g, annee2026(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)
@@ -410,16 +412,14 @@ export default async function handler(req, res) {
   }
   if (op === 'chelsy') {
     if (!guard(req, res)) return;
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
-    return send(res, 200, etatChelsy(base));
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
+    return send(res, 200, { ...etatChelsy(base), ...etat });
   }
   // Outil FCI (page /fci, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   if (op === 'fci') {
     if (!guard(req, res)) return;
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
-    return send(res, 200, etatFci(base));
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
+    return send(res, 200, { ...etatFci(base), ...etat });
   }
   // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
   if (op === 'commun') {
@@ -434,8 +434,9 @@ export default async function handler(req, res) {
         return send(res, r.erreur ? 400 : 200, r);
       }
       // lecture en échec : base par défaut affichée, signalée « incomplet » (les corrections de Franck n'ont pas pu être lues)
-      const { base, modifs, incomplet } = await lireCommun(at);
-      return send(res, 200, { ...vueCommun(base), modifs, ...(incomplet ? { incomplet: true } : {}) });
+      // 04/12 (audit B8) : une correction illisible ou ambiguë (« 6.392 ») est écartée ET signalée (ignorees)
+      const { base, modifs, incomplet, ignorees } = await lireCommun(at);
+      return send(res, 200, { ...vueCommun(base), modifs, ...(incomplet ? { incomplet: true } : {}), ...(ignorees ? { ignorees } : {}) });
     } catch (e) { console.warn('commun', e.message); const r = reponseErreur(e, 'OneDrive ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
@@ -472,12 +473,9 @@ export default async function handler(req, res) {
       if (q.get('vue') === 'impot') {
         const ch = await chiffresLMNP(at, opts);
         if (ch.absent) return send(res, 200, ch);
-        let plus = {};
-        try { // montants saisis en euros → centimes
-          const brut = JSON.parse(q.get('plus') || '{}');
-          for (const [nom, v] of Object.entries(brut)) plus[nom] = Object.fromEntries(['recettes', 'charges'].filter((k) => v[k] !== '' && v[k] != null && isFinite(Number(v[k]))).map((k) => [k, Math.round(Number(v[k]) * 100)]));
-        } catch { plus = {}; }
-        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }) });
+        // 04/12 (audit LMNP-B5) : montants saisis en euros (« 1.234,56 » compris) → centimes ; une saisie illisible est dite, jamais ignorée
+        const { plus, illisibles } = (await import('./_lmnp.js')).saisiesProjection(q.get('plus'));
+        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }), saisiesIllisibles: illisibles });
       }
       return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
     } catch (e) {

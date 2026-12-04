@@ -132,7 +132,9 @@ test('mots : autres faux positifs et vrais noms', () => {
   assert.ok(!m('chelsy', 'comptes', 'droits').test("2026-02 - Certificat d'enregistrement marque INPI - Chelsy Invest.pdf"));
   assert.ok(m('chelsy', 'comptes', 'droits').test("2025-07-01 - Droits d'enregistrement - Chelsy Invest.pdf"));
   assert.ok(!m('chelsy', 'sci', 'les3m').test('2025-06 - Les3M - ménage parties communes.pdf'));
-  assert.ok(m('chelsy', 'sci', 'les3m').test('2026-06-30 - Les3M - PV AG 2025.pdf'));
+  // 04/12 (audit M15) : un PV ou une convocation d'AG n'est pas le bilan des 3M (\bag\b retiré)
+  assert.ok(!m('chelsy', 'sci', 'les3m').test('2026-06-30 - Les3M - PV AG 2025.pdf'));
+  assert.ok(m('chelsy', 'sci', 'les3m').test('2026-06-30 - Les3M - Plaquette 2025.pdf'));
   assert.ok(!m('chelsy', 'sci', 'freeriders').test('2025-10-01 - Appel de fonds - Freeriders.pdf'));
   assert.ok(m('chelsy', 'sci', 'freeriders').test('2025 - Bilan - Freeriders.pdf'));
   assert.ok(m('fci', 'frais', 'claude').test('2026-11-14 - Anthropic (abonnement Claude) - 21,60 EUR - FCI.pdf'));

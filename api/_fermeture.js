@@ -107,6 +107,16 @@ const piecesUtiles = (m) => (m.pieces || []).filter((p) => !C.pieceVide.test(Str
 const texteMail = (m) => `${m.objet || ''} ${sansCitation(m.texte)}`;
 // Simple accusé de réception ou promesse (« je vous l'envoie demain ») : ne règle rien.
 const estAccuse = (m) => { const t = sansCitation(m.texte).trim(); return (C.accuse.test(t) && t.length < 300) || C.promesse.test(t); };
+// 04/12 (audit LMNP-H8 / chain-H1) : une année citée dans l'élément doit être EXACTEMENT dans la preuve (« liasse 2025 » n'est pas
+// réglée par « liasse 2024 », ni l'attestation 2025 par celle de 2026) ; sinon la preuve n'est qu'un doute (question), jamais une fermeture.
+const anneesDe = (el) => el.mots.filter((w) => /^(19|20)\d\d$/.test(w));
+const memesAnnees = (el, texte) => { const a = anneesDe(el); if (!a.length) return true; const vus = jetons(texte); return a.every((y) => vus.has(y)); };
+// Noms propres d'un élément : mots écrits en capitales (FCI, BRED) ou avec une majuscule ailleurs qu'en tête (Urssaf, Chelsy)
+export function nomsPropres(el) {
+  const mots = String(el.libelle || '').split(/[^A-Za-zÀ-ÿ0-9]+/).filter(Boolean);
+  return [...new Set(mots.filter((w, i) => /^[A-Z]{2,}$/.test(w) || (i > 0 && /^[A-ZÀ-Ý][a-zà-ÿ]+/.test(w))).map(sansAcc))].filter((w) => el.mots.includes(w));
+}
+const nomsPropresPresents = (el, texte) => { const vus = new Set([...jetons(texte)].map(cle)); return nomsPropres(el).every((w) => vus.has(cle(w))); };
 const assez = (cv, el) => (el.type === 'document'
   ? cv.trouves === cv.total || (cv.trouves >= C.seuils.motsDocumentMin && cv.part >= C.seuils.partDocument)
   : cv.trouves === cv.total);
@@ -129,8 +139,11 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   // F2 : fichier rangé (documents seulement), daté d'après l'envoi
   if (el.type === 'document') {
     for (const f of fichiers.filter((x) => apres(x.quand))) {
-      const cv = couverture(el.mots, f.nom);
-      if (assez(cv, el)) return { etat: 'coche', preuve: preuveFichier(f) };
+      // 04/12 (audit LMNP-H8) : un fichier ne ferme seul que s'il porte les noms propres de l'élément (société, bien, organisme :
+      // FCI, BRED, Urssaf…), dans son nom ou son dossier ; sinon c'est une question (« Attestation Urssaf 2025 - Chelsy Invest »
+      // ne règle pas celle de FCI). Le seuil de mots reste celui du cas réel du 04/12 (accusé « ar lmnp … rectif »).
+      const cv = couverture(el.mots, `${f.nom} ${f.dossier || ''}`);
+      if (memesAnnees(el, f.nom) && nomsPropresPresents(el, `${f.nom} ${f.dossier || ''}`) && assez(cv, el)) return { etat: 'coche', preuve: preuveFichier(f) };
       if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveFichier(f) };
     }
   }
@@ -138,10 +151,11 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   //    document : le nom de la pièce jointe le prouve, ou l'objet / le texte avec une vraie pièce jointe (pas un logo)
   for (const m of recus.filter((x) => memeSociete(x.de, ctx))) {
     const pj = piecesUtiles(m);
+    const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
     const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, part: 0 };
     const cvTx = couverture(el.mots, texteMail(m));
     const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
-    if (ok) return { etat: 'coche', preuve: preuveMail(m) };
+    if (ok && bonneAnnee) return { etat: 'coche', preuve: preuveMail(m) };
     const cv = cvPj.part > cvTx.part ? cvPj : cvTx;
     if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveMail(m) };
   }

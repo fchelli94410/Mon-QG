@@ -26,7 +26,7 @@ test('provision : somme exacte, somme supérieure, somme inférieure, ligne uniq
   const P = [{ fournisseur: 'Fideliance', montant: 1000 }];
   assert.equal(provisionsRededuites(P, [L(1000)]).length, 1);                 // unique égal
   assert.equal(provisionsRededuites(P, [L(600), L(400)]).length, 1);          // somme = provision
-  assert.equal(provisionsRededuites(P, [L(600), L(600)]).length, 1);          // somme > provision
+  assert.equal(provisionsRededuites(P, [L(600), L(600)]).length, 0);          // somme > provision : plus d'alerte (audit B6, 04/12)
   assert.equal(provisionsRededuites(P, [L(600), L(300)]).length, 0);          // somme < provision
   assert.equal(provisionsRededuites(P, [L(1000, 'Autre')]).length, 0);        // autre fournisseur
   assert.equal(provisionsRededuites(P, []).length, 0);
