@@ -178,24 +178,21 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   const recusUtiles = (recus || []).filter((m) => !lus[m.id]);
   const trouvees = [];
   for (const r of ouvertes) {
-    const c = String(r.notes || '').match(CID);
-    const adresses = c ? await adressesDe(at, env, c[1]) : [];
-    const rep = reponsePour(r, recusUtiles, adresses);
-    if (rep) trouvees.push([r, rep]);
-  }
-  // garde-fou (05/11) : plus de 3 « réponses » d'un coup = règle qui s'emballe -> on ne touche à rien et on le signale
-  if (trouvees.length > 3) {
-    console.warn('réponses aux relances : ' + trouvees.length + ' d’un coup, rien appliqué (garde-fou)');
-    trouvees.length = 0;
-    etat.gardeFou = (etat.gardeFou || 0) + 1;
-  }
-  for (const [r, rep] of trouvees) {
-    // 27/11 refonte (R4/R5) : fermeture seule SEULEMENT si la réponse est certaine (même fil ET d'une personne à qui Franck
-    // a écrit). Même adresse ou même société dans un autre fil : une question Oui/Non, jamais de fermeture seule.
-    // Le cœur ne répond pas : on ne ferme rien (on réessaie au passage suivant).
     const c = (String(r.notes || '').match(CID) || [])[1];
     const adresses = c ? await adressesDe(at, env, c) : [];
-    const v = certitudeReponse(r, rep, adresses, c);
+    const rep = reponsePour(r, recusUtiles, adresses);
+    // 27/11 refonte (R4/R5) : fermeture seule SEULEMENT si la réponse est certaine (même fil ET d'une personne à qui Franck
+    // a écrit). Même adresse ou même société dans un autre fil : une question Oui/Non, jamais de fermeture seule.
+    if (rep) trouvees.push({ r, rep, v: certitudeReponse(r, rep, adresses, c) });
+  }
+  // garde-fou (05/11) : plus de 3 « réponses » d'un coup = règle qui s'emballe.
+  // Audit 04/12 (M8) : avant, TOUT était annulé, à chaque passage, pour toujours (les mêmes réponses revenaient).
+  // Maintenant seules les réponses « probables » (questions) sont bloquées ; les « certaines » (même fil, même personne)
+  // passent une à une (et l'IA relit chacune avant de fermer).
+  const { appliquer, bloquees } = gardeFouReponses(trouvees);
+  if (bloquees) { console.warn('réponses aux relances : ' + trouvees.length + ' d’un coup, ' + bloquees + ' probable(s) bloquée(s) (garde-fou)'); etat.gardeFou = (etat.gardeFou || 0) + 1; }
+  for (const { r, rep, v } of appliquer) {
+    // Le cœur ne répond pas : on ne ferme rien (on réessaie au passage suivant).
     // cœur muet : seule une réponse certaine ferme la relance ; aucune question (elle ne pourrait pas être posée)
     if (!coeurActif()) { if (v === 'certain') await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message)); continue; }
     if (v === 'certain') {
@@ -252,9 +249,17 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     }).catch((e) => console.warn('relance auto', e.message));
   }
   // 2. nouveaux mails envoyés (au plus 20 par passage ; la 1re fois, seulement les dernières 24 h)
+  // Audit 04/12 (H7) : avant, les 20 PLUS RÉCENTS des 30 derniers étaient pris et le curseur sautait au plus récent :
+  // au-delà de 20 envois entre deux passages, les plus anciens n'étaient jamais classés. Maintenant : les plus anciens
+  // d'abord, lus directement après le curseur (pas limité aux 30 derniers), et le curseur n'avance que jusqu'au dernier traité.
   const depuis = etat.envoisJusqua ? new Date(etat.envoisJusqua) : new Date(debut - 24 * 3600 * 1000);
-  const neufs = env.filter((m) => new Date(m.sentDateTime) > depuis && (m.toRecipients || []).length).slice(0, 20).reverse();
-  if (!neufs.length) return { ajoutees, recues, relancees };
+  let apres = env;
+  try {
+    const f = encodeURIComponent(`sentDateTime gt ${depuis.toISOString()}`);
+    apres = (await gget(at, `/me/mailFolders/sentitems/messages?$select=id,subject,toRecipients,sentDateTime,bodyPreview,conversationId,internetMessageId,webLink&$filter=${f}&$orderby=sentDateTime asc&$top=${ENVOIS_MAX}`)).value || env;
+  } catch (e) { console.warn('envois après le curseur', e.message); }
+  const { neufs, jusqua } = envoisATraiter(apres, depuis);
+  if (!neufs.length) { if (jusqua) etat.envoisJusqua = jusqua; return { ajoutees, recues, relancees }; }
   neufs.forEach((m, k) => { m.k = String(k + 1); });
   let dossiers = [];
   try { dossiers = await projetsListe(); } catch { /* sans dossiers */ }
@@ -291,6 +296,23 @@ export async function suivreEnvois(at, etat, inbox, debut) {
       notes: 'Ajouté par Claude (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
     }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => console.warn('attente auto', e.message));
   }
-  etat.envoisJusqua = neufs[neufs.length - 1].sentDateTime;
+  etat.envoisJusqua = jusqua;
   return { ajoutees, recues, relancees };
+}
+
+// Pure (audit 04/12, H7) : envoyés à classer ce passage = les plus ANCIENS après le curseur (20 au plus), dans l'ordre.
+// jusqua = date du dernier mail examiné (même sans destinataire : on ne bute pas dessus) → nouveau curseur.
+export const ENVOIS_MAX = 20;
+export function envoisATraiter(env, depuis, max = ENVOIS_MAX) {
+  const d = +new Date(depuis);
+  const vus = (env || []).filter((m) => m && m.sentDateTime && +new Date(m.sentDateTime) > d)
+    .sort((a, b) => String(a.sentDateTime).localeCompare(String(b.sentDateTime))).slice(0, max);
+  return { neufs: vus.filter((m) => (m.toRecipients || []).length), jusqua: vus.length ? vus[vus.length - 1].sentDateTime : null };
+}
+
+// Pure (audit 04/12, M8) : au-delà de 3 réponses d'un coup, seules les « certaines » sont appliquées.
+export function gardeFouReponses(trouvees, max = 3) {
+  if (trouvees.length <= max) return { appliquer: trouvees, bloquees: 0 };
+  const appliquer = trouvees.filter((t) => t.v === 'certain');
+  return { appliquer, bloquees: trouvees.length - appliquer.length };
 }

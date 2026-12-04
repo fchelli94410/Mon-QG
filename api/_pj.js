@@ -10,6 +10,11 @@ const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
 const MORCEAU = 320 * 1024 * 10; // 3,2 Mo (multiple de 320 Kio, exigé par OneDrive)
 // Vrais documents seulement (pas les logos ni les images de signature)
 const IMAGE = /^image\//i;
+// Audit 04/12 (M2) : une pièce jointe « inline » n'est écartée que si c'est une image (logo, signature) :
+// un PDF inline (certains logiciels de facturation) est un vrai document.
+const DOC = /pdf|msword|officedocument|excel|spreadsheet|zip|text\/|rtf/i;
+const DOC_NOM = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|zip|rtf)$/i;
+const estImage = (x) => IMAGE.test(x.contentType || '') || (!!x.isInline && !DOC.test(x.contentType || '') && !DOC_NOM.test(x.name || ''));
 
 async function g(at, url, opts = {}) {
   const r = await fetch(url.startsWith('http') ? url : G + url, { ...opts, headers: { Authorization: 'Bearer ' + at, ...(opts.headers || {}) } });
@@ -28,7 +33,7 @@ export async function listerPJ(at, messageId) {
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status + ' (pièces jointes)');
   return ((await r.json()).value || [])
     .filter((x) => String(x['@odata.type'] || '').endsWith('fileAttachment'))
-    .map((x) => ({ id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: IMAGE.test(x.contentType || '') || !!x.isInline, inline: !!x.isInline }));
+    .map((x) => ({ id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline }));
 }
 
 // Vérifie que le dossier existe (on ne crée pas de dossier au hasard : règle « en cas de doute, demander »)
@@ -42,13 +47,37 @@ export async function dossierExiste(at, dossier) {
   return { ok: !!d.folder, webUrl: d.webUrl };
 }
 
+// Audit 04/12 (M12) : un fichier rangé est mis dans la mémoire tout de suite (sinon invisible jusqu'à la synchro
+// de l'heure suivante : etat_lmnp le redemandait). Jamais bloquant.
+async function indexer(item, dossier) {
+  try {
+    if (!item || !item.id) return;
+    const S = await import('./_souvenirs.js');
+    if (!S.memoireActive()) return;
+    const pr = item.parentReference || {};
+    await S.indexerFichier({ ...item, parentReference: { ...pr, path: pr.path || '/drive/root:/' + propre(dossier) } });
+  } catch (e) { console.warn('mémoire du fichier rangé :', e.message); }
+}
+
+// Audit 04/12 (M1) : ranger deux fois le même mail donnait « facture.pdf » et « facture 1.pdf ». Même nom et même
+// taille déjà dans le dossier = déjà rangé : rien n'est envoyé.
+async function dejaLa(at, cible, taille) {
+  const r = await g(at, cible + '?$select=id,name,size,webUrl,file').catch(() => null);
+  if (!r || !r.ok) return null;
+  const d = await r.json().catch(() => null);
+  return d && d.file && Number(d.size) === taille ? d : null;
+}
+
 // Envoie un contenu (Buffer) dans OneDrive, quelle que soit sa taille
 export async function envoyerOneDrive(at, dossier, nom, buf) {
   const cible = chemin(dossier, nomPropre(nom));
+  const ancien = await dejaLa(at, cible, buf.length);
+  if (ancien) return { nom: ancien.name, webUrl: ancien.webUrl, taille_ko: Math.round(buf.length / 1024), deja_range: true };
   if (buf.length <= PETIT) {
     const r = await g(at, cible + ':/content?@microsoft.graph.conflictBehavior=rename', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: buf });
     if (!r.ok) throw new Error('OneDrive a refusé le fichier (' + r.status + ')');
     const d = await r.json();
+    await indexer(d, dossier);
     return { nom: d.name, webUrl: d.webUrl, taille_ko: Math.round((d.size || buf.length) / 1024) };
   }
   const s = await g(at, cible + ':/createUploadSession', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) });
@@ -68,6 +97,7 @@ export async function envoyerOneDrive(at, dossier, nom, buf) {
     if (r.status === 200 || r.status === 201) fin = await r.json();
   }
   if (!fin) throw new Error('OneDrive : envoi pas confirmé');
+  await indexer(fin, dossier);
   return { nom: fin.name, webUrl: fin.webUrl, taille_ko: Math.round((fin.size || buf.length) / 1024) };
 }
 
@@ -79,7 +109,9 @@ export async function rangerPJ(at, { messageId, dossier, seulement, avecImages =
   const tout = await listerPJ(at, messageId);
   const mots = String(seulement || '').toLowerCase().split(/\s+/).filter(Boolean);
   const choix = tout.filter((x) => (mots.length ? mots.every((m) => String(x.nom).toLowerCase().includes(m)) : (avecImages || !x.image)));
-  if (!choix.length) return { ranges: [], pieces_jointes: tout, message: 'Aucune pièce jointe ne correspond.' };
+  // Audit 04/12 (M2) : ce qui n'est pas rangé est toujours dit (avant : images écartées sans un mot)
+  const ignorees = tout.filter((x) => !choix.includes(x)).map((x) => ({ nom: x.nom, type: x.type, pourquoi: mots.length ? 'ne contient pas « ' + mots.join(' ') + ' »' : 'image ou logo (avecImages = true pour la ranger)' }));
+  if (!choix.length) return { ranges: [], pieces_jointes: tout, ignorees, message: 'Aucune pièce jointe ne correspond.' };
   if (nom && choix.length > 1) return { ranges: [], pieces_jointes: tout, message: 'Un nom = une seule pièce jointe : précise « seulement ».' };
   let jour = '';
   if (!nom) {
@@ -99,7 +131,8 @@ export async function rangerPJ(at, { messageId, dossier, seulement, avecImages =
       echecs.push({ nom: x.nom, erreur: e.message });
     }
   }
-  return { ranges, echecs, dossier: propre(dossier) };
+  const deja = ranges.filter((x) => x.deja_range).map((x) => x.nom);
+  return { ranges, echecs, dossier: propre(dossier), ...(ignorees.length ? { ignorees } : {}), ...(deja.length ? { deja_range: deja, message: 'Déjà rangé (même nom, même taille) : ' + deja.join(', ') + '. Rien envoyé en double.' } : {}) };
 }
 
 // Nom final : le nom clair donné (extension d'origine gardée), sinon « AAAA-MM-JJ - nom d'origine »
@@ -316,7 +349,8 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
       const lu_par = 'texte du PDF (gratuit)';
       if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par };
       const tout = pages.join('\n');
-      return { type: typeDuTexte(tout), emetteur: '', date: '', montant: '', bien_ou_sujet: '', resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
+      // Audit 04/12 (B3) : date, émetteur et montant devinés aussi pour un PDF à texte (avant : vides, seul l'OCR les donnait)
+      return { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
     }
   }
   const causes = [];
@@ -330,8 +364,10 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
   const fin = Date.now() + BUDGET_MS;
   const tout = await listerPJ(at, messageId);
   const mots = String(seulement || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const choix = tout.filter((x) => !x.inline && LISIBLE.test(mimeOk(x.type)) && (!mots.length || mots.every((m) => String(x.nom).toLowerCase().includes(m)))).slice(0, complet ? 1 : 5);
-  if (!choix.length) return { lus: [], pieces_jointes: tout, message: 'Aucune pièce jointe PDF ou image à lire.' };
+  const lisibles = tout.filter((x) => (!x.inline || /pdf/i.test(x.type)) && LISIBLE.test(mimeOk(x.type)) && (!mots.length || mots.every((m) => String(x.nom).toLowerCase().includes(m))));
+  const max = complet ? 1 : 5;
+  const choix = lisibles.slice(0, max);
+  if (!choix.length) return { lus: [], pieces_jointes: tout, autres_pieces_jointes: tout.map((x) => x.nom), message: 'Aucune pièce jointe PDF ou image à lire.' };
   const lus = [];
   for (const x of choix) {
     if (x.taille_ko * 1024 > MAX_LECTURE) { lus.push({ nom: x.nom, erreur: 'Trop gros pour la lecture (plus de 15 Mo).' }); continue; }
@@ -340,8 +376,10 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
     if (!r.ok) { lus.push({ nom: x.nom, erreur: 'téléchargement Outlook ' + r.status }); continue; }
     lus.push({ nom: x.nom, ...(await lireContenu(x.type, Buffer.from(await r.arrayBuffer()), { complet, fin })) });
   }
-  const autres = complet ? tout.filter((x) => !x.inline && LISIBLE.test(mimeOk(x.type)) && !choix.includes(x)).map((x) => x.nom) : [];
-  return autres.length ? { lus, autres_pieces_jointes: autres } : { lus };
+  // Audit 04/12 (M3) : au-delà de 5 (ou 1 en complet), les pièces jointes non lues sont TOUJOURS listées (avant : oubliées sans un mot)
+  const autres = tout.filter((x) => !choix.includes(x)).map((x) => x.nom);
+  const reste = lisibles.length - choix.length;
+  return { lus, autres_pieces_jointes: autres, ...(reste > 0 ? { non_lues: reste, message: reste + ' autre(s) pièce(s) jointe(s) lisible(s) pas lue(s) : rappelle avec seulement = mots de son nom.' } : {}) };
 }
 
 // Lit un fichier OneDrive (chemin depuis la racine, ex. « 01 - Immobilier/…/scan.pdf »)

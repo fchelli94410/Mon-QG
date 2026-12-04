@@ -8,6 +8,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } f
 //    Action → ligne « Mail » À valider sur l'accueil ; pub → dossier « Sans intérêt » (jamais la corbeille).
 // 4. Lignes « Mail » À valider dont Franck s'est occupé (répondu, supprimé) → « Traité ».
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
+import crypto from 'node:crypto';
 import { notion, withRetry } from './_lib.js';
 import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, gget, dossierNom, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
@@ -224,6 +225,21 @@ async function classer(mails) {
 }
 
 const MOI = /fchelli@altedis\.com|@fci-consulting\.fr|chelli/i;
+
+// Audit 04/12 (H9) : même clé que api/_lmnp_mails.js (cleMail) pour savoir si la collecte a déjà pris le mail.
+export const cleCollecte = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
+// Pure : déplacements gardés quand la collecte n'a pas tourné : un mail récent (14 jours, fenêtre de la collecte) avec pièce
+// jointe, pas encore collecté, ne bouge pas (la corbeille des avis de connexion non plus : il réessaiera au passage suivant).
+export function retenirSansCollecte(moves, mails, faits, maintenant = Date.now()) {
+  const pris = new Set(faits || []);
+  const parId = new Map((mails || []).map((m) => [String(m.id), m]));
+  const garde = (mv) => {
+    const m = parId.get(String(mv.id));
+    return !!(m && m.hasAttachments && maintenant - new Date(m.receivedDateTime).getTime() < 14 * 86400000 && !pris.has(cleCollecte(m)));
+  };
+  const reste = (moves || []).filter((mv) => !garde(mv));
+  return { moves: reste, retenus: (moves || []).length - reste.length };
+}
 
 // Étapes placées après le rangement : si l'une est reportée, le passage suivant leur laisse la place (04/12)
 export const ETAPES_DE_FIN = new Set(['revue', 'à ranger', 'rappels', 'drapeaux', 'tâches répondues', 'mails à valider', 'abonnement']);
@@ -489,6 +505,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
 
   // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
   let lmnp = /** @type {any} */ ({ ranges: [], aClasser: [], autres: [], echecs: [] });
+  let collecteFaite = false; // audit 04/12 (H9) : la collecte a-t-elle vraiment tourné ce passage ?
   await etape('pièces jointes', 28000, async () => { try {
     const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
     if (jf && jf.at) {
@@ -496,6 +513,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       const immoId = await dossierNom(j.at, IMMO).catch(() => null);
       const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
       lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat, { debutTri: debut });
+      collecteFaite = true;
       // 26/11 : documents que Franck s'envoie à l'adresse de rangement (fchelli+ranger@altedis.com) : lus, renommés, rangés
       try {
         const b = await import('./_boite.js').then((x) => x.rangerEnvoisAMoi(jf.at));
@@ -594,6 +612,13 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   // rappels de l'iPhone après « À ranger » (03/12 soir : le rangement demandé par Franck passe avant)
   if (!nuit) await etape('rappels', 20000, () => import('./_rappels.js').then((r) => r.syncRappels())).then((x) => { if (x) console.log(x); }).catch((e) => console.warn('rappels rdv', e.message));
 
+  // Audit 04/12 (H9) : la collecte des pièces jointes est reportée après 17 s, le rangement jamais : un mail avec pièce
+  // jointe partait dans son dossier avant d'être collecté (la collecte ne lit que la boîte et « Immobilier »). Collecte pas
+  // faite ce passage → ces mails restent où ils sont jusqu'au passage suivant.
+  if (!collecteFaite) {
+    const r = retenirSansCollecte(moves, inbox, L.etat.lmnpFaits || [], debut);
+    if (r.retenus) { moves.length = 0; moves.push(...r.moves); console.log('rangement : ' + r.retenus + ' mail(s) avec pièce jointe gardé(s), collecte pas faite ce passage'); }
+  }
   const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
   await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));

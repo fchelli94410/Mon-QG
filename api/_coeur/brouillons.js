@@ -67,17 +67,33 @@ export async function envoiTraite(c, immId, m) {
   return { tache_cochee: lien.titre, question: question.id };
 }
 
+// Audit 04/12 (M13) : un brouillon de demande préparé par Claude puis jamais envoyé laissait croire que la demande était
+// partie. Plus de 2 jours sans envoi → une seule question sur l'accueil (« pas encore envoyé »), jamais répétée.
+export const OUBLI_JOURS = 2;
+export const brouillonOublie = (lien, maintenant = Date.now()) => !!(lien && lien.cree && !lien.traite && !lien.abandonne && !lien.alerte && maintenant - +new Date(lien.cree) > OUBLI_JOURS * 86400000);
+
 // Filet de sécurité (appelé par la synchro) : relit chaque brouillon lié pas encore traité.
-export async function verifierBrouillons(c, at) {
+export async function verifierBrouillons(c, at, { maintenant = Date.now() } = {}) {
   const liens = await c.base.etats(PREFIXE);
-  const bilan = { envoyes: 0, supprimes: 0 };
+  const bilan = /** @type {{ envoyes: number, supprimes: number, oublies?: number }} */ ({ envoyes: 0, supprimes: 0 });
   for (const [imm, lien] of Object.entries(liens)) {
     if (lien.traite || lien.abandonne) continue;
     const r = await fetch(`${G}/me/messages/${encodeURIComponent(imm)}?$select=isDraft,toRecipients,sentDateTime,internetMessageId,conversationId,subject`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'IdType="ImmutableId"' } });
     if (r.status === 404) { await c.base.etatEcrire(PREFIXE + imm, { ...lien, abandonne: new Date().toISOString() }); bilan.supprimes++; continue; }
     if (!r.ok) continue;
     const m = await r.json();
-    if (!m.isDraft) { await envoiTraite(c, imm, m); bilan.envoyes++; }
+    if (!m.isDraft) { await envoiTraite(c, imm, m); bilan.envoyes++; continue; }
+    if (brouillonOublie(lien, maintenant)) {
+      const jours = Math.floor((maintenant - +new Date(lien.cree)) / 86400000);
+      await c.poserQuestion({
+        cle: 'brouillon_oublie:' + imm,
+        texte: `Brouillon pour « ${String(lien.titre || 'ta demande').slice(0, 80)} » pas encore envoyé (depuis ${jours} jours).`,
+        action: { type: 'info' },
+        contexte: { titre: String(lien.titre || 'Brouillon pas envoyé').slice(0, 80), sous: `Le brouillon attend dans Outlook depuis ${jours} jours : envoie-le ou supprime-le.`, source: 'brouillon' }
+      }).catch((e) => console.warn('brouillon oublié :', e.message));
+      await c.base.etatEcrire(PREFIXE + imm, { ...lien, alerte: new Date(maintenant).toISOString() });
+      bilan.oublies = (bilan.oublies || 0) + 1;
+    }
   }
   return bilan;
 }
