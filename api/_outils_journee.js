@@ -10,7 +10,7 @@ export const OUTILS = [
   {
     name: 'lire_en_premier',
     title: 'À lire en premier',
-    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les sujets à traiter aujourd'hui, le titre des autres sujets, les dernières décisions et discussions. Détail d'un sujet : mon_dossier. Lecture seule.",
+    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les dossiers à traiter aujourd'hui, le titre des autres dossiers, les dernières décisions et discussions. Détail d'un dossier : mon_dossier. Vocabulaire : on dit « dossier », jamais « sujet ». Lecture seule.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -45,15 +45,15 @@ export const OUTILS = [
       const dpc = await demandesPourClaude().catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
-        sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
-        autres_sujets: autres,
+        dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
+        autres_dossiers: autres,
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
         ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? " Demandes pour Claude (dites par Franck au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait." : '')
-          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (sujet en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
+          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (titre en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
       };
     }
   },

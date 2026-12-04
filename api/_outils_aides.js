@@ -127,7 +127,7 @@ export async function contexteRdv(atCal, evs) {
     }));
     if (!personnes.length && !d.bodyPreview) return;
     out[e.id] = { description: String(d.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 300) || null, personnes,
-      consigne: "Pour dire « à quel sujet » : description, puis derniers mails, puis sujet lié ; si rien, ouvre le site de la société (ou cherche la personne sur Internet) et dis qui elle est et ce qu'elle fait, sans demander." };
+      consigne: "Pour dire « à quel dossier » : description, puis derniers mails, puis dossier lié ; si rien, ouvre le site de la société (ou cherche la personne sur Internet) et dis qui elle est et ce qu'elle fait, sans demander." };
   }));
   if (errs.length && !Object.keys(out).length) out._erreur = errs.slice(0, 3).join(' | ');
   return out;
@@ -246,7 +246,7 @@ export async function decalerEcheance(cle, jour) {
   return { ok: true, id: l[0].id, dossier: l[0].dossier, prochaine_relance: j };
 }
 export const avecEcheance = async (a, jour, res) => { if (!a.echeance) return res; let e; try { e = await decalerEcheance(a.echeance, jour); } catch (er) { e = { ok: false, erreur: er.message }; } return { ...res, echeance: e }; };
-export const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et du sujet (ou id du mail). Pour une tâche pas encore faite, le mail RESTE dans la boîte de réception (drapeau à suivre) jusqu'à ce que la tâche soit cochée ; sinon il est marqué traité dans la même action." };
+export const MAIL_PARAM = { type: 'string', description: "Si cette action vient d'un mail reçu : mots de l'expéditeur et de l'objet (ou id du mail). Pour une tâche pas encore faite, le mail RESTE dans la boîte de réception (drapeau à suivre) jusqu'à ce que la tâche soit cochée ; sinon il est marqué traité dans la même action." };
 export const avecMail = async (a, res, opts = {}) => { if (!a.mail) return res; let t; try { t = await marquerTraite(a.mail, opts); } catch (e) { t = { ok: false, erreur: e.message }; } return { ...res, mail_traite: t }; };
 
 // « 2026-11-03T14:00 » (heure de Paris) -> date Notion avec le bon décalage horaire.
