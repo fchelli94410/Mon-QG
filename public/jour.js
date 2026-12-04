@@ -78,7 +78,9 @@ function sousTitre(l, date) {
   }
   const retard = l.retard > 0 ? ` <span class="rouge">· en retard de ${l.retard} j</span>` : '';
   const texte = bouts.filter(Boolean).join(' · ');
-  return `<span class="genre g-${k}">${GENRE[k]}</span>${retard}${texte ? ` <span class="ctx">· ${esc(texte)}</span>` : ''}`;
+  // 04/12 (test écran) : « Action » est le cas normal, l'étiquette n'apparaît que pour ce qui sort de l'ordinaire (relance, mail, échéance)
+  const etiquette = k === 'action' ? '' : `<span class="genre g-${k}">${GENRE[k]}</span>`;
+  return `${etiquette}${retard}${texte ? ` <span class="ctx">${etiquette || retard ? '· ' : ''}${esc(texte)}</span>` : ''}`;
 }
 
 function ligne(l, { date = false } = {}) {

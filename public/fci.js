@@ -18,16 +18,16 @@
   }
   async function charger() {
     try { d = await api('/api/fci'); }
-    catch (e) { if (e.message === 'connexion') return; d = { erreur: e.message }; }
+    catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
   }
   async function chargerManque() {
     // 20/11 (audit) : après un 401, le formulaire de connexion reste affiché (pas de re-rendu)
-    try { manque = await api('/api/gestion?s=fci&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: e.message }; }
+    try { manque = await api('/api/gestion?s=fci&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'manque' || onglet === 'collecte') rendu();
   }
   async function chargerDep() {
-    try { dep = await api('/api/fci?vue=depenses&an=' + AN); } catch (e) { if (e.message === 'connexion') return; dep = { erreur: e.message }; }
+    try { dep = await api('/api/fci?vue=depenses&an=' + AN); } catch (e) { if (e.message === 'connexion') return; dep = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'depenses') rendu();
   }
   function connexion(msg) {

@@ -38,7 +38,7 @@
 html, body { margin: 0; background: var(--fond); color: var(--texte); }
 body {
   font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-  padding: env(safe-area-inset-top) 20px calc(96px + env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 20px calc(160px + env(safe-area-inset-bottom)); /* 04/12 : le bouton micro ne cache plus la dernière ligne */
   max-width: 640px; margin: 0 auto; min-height: 100vh;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -246,3 +246,14 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 
 .ecrire-obj { margin: -6px 0 12px; color: var(--accent); font-size: 14px; font-weight: 700; }
 .projet { flex-wrap: wrap; }
+
+/* 04/12 (test écran) : sur grand écran, les onglets passent dans une colonne à gauche (comme les applis de bureau), plus en bas comme sur téléphone */
+@media (min-width: 1100px) {
+  body { max-width: none; margin: 0; padding-left: 248px; padding-right: 48px; padding-bottom: 64px; }
+  body > * { max-width: 1000px; }
+  .onglets { top: 0; bottom: 0; right: auto; width: 216px; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 32px 12px; border-top: 0; border-right: 1px solid var(--trait); background: var(--carte); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .onglets button, .onglets .pc { flex: none; max-width: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; font-size: 15px; border-radius: 10px; text-align: left; }
+  .onglets button:hover { background: var(--doux-fond); }
+  .onglets button[aria-current="true"] { background: var(--accent-doux); }
+  .ajouter { right: 48px; bottom: 40px; }
+}

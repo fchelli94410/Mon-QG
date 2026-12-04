@@ -1,23 +1,23 @@
 /* Outil LMNP — page séparée de Mon QG */
 :root {
-  --fond: #F3F3EF; --carte: #FFFFFF; --texte: #15171A; --doux: #5D6168; --trait: #E3E3DD;
+  --fond: #F4F4F7; --carte: #FFFFFF; --texte: #111114; --doux: #5F5F69; --trait: #EDEDF0;
   --ok: #1F7A45; --ok-fond: #E3F3E8; --manque: #C2261D; --manque-fond: #FCE8E6;
-  --verif: #B45309; --verif-fond: #FDF0DC; --venir: #5F656B; --venir-fond: #F0F0EC; --accent: #14532D;
+  --verif: #B45309; --verif-fond: #FDF0DC; --venir: #5F656B; --venir-fond: #EEEEF2; --accent: #4B47E6; /* 04/12 : même violet que l'appli (un seul style) */
   /* 20/11 (audit) : --venir assombri (texte « À venir » ≥ 4,5:1 sur blanc) ; texte posé sur un fond --accent */
-  --sur-accent: #FFFFFF; --accent-2: #1F7A45;
+  --sur-accent: #FFFFFF; --accent-2: #6D6AF0;
   --introuvable: #6B7280; --introuvable-fond: #E5E7EB;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fond: #111312; --carte: #1B1E1C; --texte: #ECEDEA; --doux: #A3A8A4; --trait: #2C302D;
+    --fond: #111113; --carte: #1A1A1E; --texte: #F2F2F3; --doux: #9A9AA3; --trait: #26262B;
     --ok: #4ADE80; --ok-fond: #183324; --manque: #F87171; --manque-fond: #3A1D1B;
-    --verif: #FBBF24; --verif-fond: #3A2C12; --venir: #9AA09C; --venir-fond: #232724; --accent: #4ADE80;
-    --sur-accent: #0B1F14; --accent-2: #22C55E;
+    --verif: #FBBF24; --verif-fond: #3A2C12; --venir: #9AA09C; --venir-fond: #1C1C20; --accent: #8B88FF;
+    --sur-accent: #111113; --accent-2: #A5A3FF;
     --introuvable: #9CA3AF; --introuvable-fond: #2A2D30;
   }
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; }
+html, body { margin: 0; background: var(--fond); color: var(--texte); font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--accent); }
@@ -186,3 +186,11 @@ table.docs select, table.docs input[data-ou] { width: 100%; min-width: 170px; pa
 form.ajout { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end; }
 form.ajout label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 form.ajout input, form.ajout select { padding: 9px 10px; border: 1px solid var(--trait); border-radius: 9px; background: var(--carte); font-weight: 400; }
+
+/* 04/12 (test écran) : sur téléphone, boutons sous le titre et onglets qui défilent avec un fondu (on voit qu'il y en a d'autres) */
+@media (max-width: 640px) {
+  .entete .droite { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 8px; }
+  .onglets { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); scrollbar-width: none; padding-right: 32px; }
+  .onglets::-webkit-scrollbar { display: none; }
+}
+.qg-secours { border-left: 4px solid var(--manque); }

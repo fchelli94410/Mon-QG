@@ -20,12 +20,12 @@
   async function charger() {
     // 20/11 (audit) : le revenu de gérant affiché d'abord est celui « sans salaire » (environ 1 500 €), pas la cible pour tout utiliser le Pinel
     try { d = await api('/api/perso'); gerant = d.a2026.sansSalaire.revenuGerant || 0; estimation = null; }
-    catch (e) { if (e.message === 'connexion') return; d = { erreur: e.message }; }
+    catch (e) { if (e.message === 'connexion') return; d = { erreur: window.QG_lisible(e.message) }; }
     rendu();
   }
   async function chargerManque() {
     // 20/11 (audit) : après un 401, le formulaire de connexion reste affiché (pas de re-rendu)
-    try { manque = await api('/api/gestion?s=perso&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: e.message }; }
+    try { manque = await api('/api/gestion?s=perso&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'manque' || onglet === 'courant' || onglet === 'collecte') rendu();
   }
   function connexion(msg) {
@@ -49,7 +49,7 @@
   // Base commune (20/11) : chiffres partagés avec LMNP, FCI et Chelsy Invest ; une correction ici vaut pour tous les outils
   let commun = null;
   async function chargerCommun() {
-    try { commun = await api('/api/commun'); } catch (e) { if (e.message === 'connexion') return; commun = { erreur: e.message }; }
+    try { commun = await api('/api/commun'); } catch (e) { if (e.message === 'connexion') return; commun = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'commun') rendu();
   }
   const OUTIL = { lmnp: 'LMNP', perso: 'Perso', fci: 'FCI', chelsy: 'Chelsy Invest' };

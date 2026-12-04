@@ -192,10 +192,10 @@
     rendu();
     let bloque = false;
     const prendre = (o, cle, url) => api(url).then((j) => { etat[o.id] = { ...(etat[o.id] || {}), [cle]: j }; rendu(); })
-      .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: e.message } }; rendu(); });
+      .catch((e) => { if (e.connexion) { if (!bloque) { bloque = true; connexion(); } return; } etat[o.id] = { ...(etat[o.id] || {}), [cle]: { erreur: window.QG_lisible(e.message) } }; rendu(); });
     for (const o of OUTILS) { prendre(o, 'manque', o.manque); if (o.chiffres) prendre(o, 'chiffres', o.chiffres); }
     prendre(OUTILS[0], 'chiffres25', '/api/lmnp?vue=chiffres&an=' + (AN - 1)); // résultat de l'année d'avant (LMNP)
-    for (const o of OUTILS) api(o.manque.replace('an=' + AN, 'an=' + (AN - 1))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: e.message }; rendu(); });
+    for (const o of OUTILS) api(o.manque.replace('an=' + AN, 'an=' + (AN - 1))).then((j) => { avant[o.id] = j; rendu(); }).catch((e) => { avant[o.id] = { erreur: window.QG_lisible(e.message) }; rendu(); });
   }
   demarrer();
 })();

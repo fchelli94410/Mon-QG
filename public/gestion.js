@@ -23,7 +23,7 @@
       donnees = d;
       rendu();
     } catch (e) {
-      app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
+      app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(window.QG_lisible(e.message))}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
       brancher();
     }
   }

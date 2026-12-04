@@ -26,7 +26,7 @@
       donnees = d;
       rendu();
     } catch (e) {
-      app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
+      app.innerHTML = entete() + `<div class="bloc"><p class="erreur">${esc(window.QG_lisible(e.message))}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
       brancher();
     }
   }
@@ -45,7 +45,7 @@
   }
 
   function entete() {
-    const maj = donnees ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const maj = donnees && donnees.maj && !isNaN(new Date(donnees.maj)) ? new Date(donnees.maj).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
     const ans = [an - 1, an, an + 1].filter((x) => x >= 2025 && x <= new Date().getFullYear());
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
@@ -200,7 +200,7 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
       chiffres = d;
-    } catch (e) { chiffres = { an, erreur: e.message }; }
+    } catch (e) { chiffres = { an, erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'chiffres' || onglet === 'tout' || onglet === 'declaration') rendu();
   }
 
@@ -371,7 +371,7 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
       impot = d;
-    } catch (e) { impot = { an, erreur: e.message }; }
+    } catch (e) { impot = { an, erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'impot') rendu();
   }
 
@@ -424,7 +424,7 @@
       if (r.status === 401) return connexion();
       coffre = await r.json();
       if (Array.isArray(coffre.catalogue)) SITES_ROBOTS = coffre.catalogue;
-    } catch (e) { coffre = { erreur: e.message }; }
+    } catch (e) { coffre = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'acces' || onglet === 'collecte') rendu();
   }
   async function enregistrerCoffre(site) {
@@ -470,7 +470,7 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || 'Erreur ' + r.status);
       collecteEtat = d;
-    } catch (e) { collecteEtat = { erreur: e.message }; }
+    } catch (e) { collecteEtat = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'collecte') rendu();
   }
   async function envoyerCollecte(corps) {
@@ -483,12 +483,12 @@
   async function tester(id, site, b) {
     b.disabled = true; b.textContent = 'Lancement…';
     try { await envoyerCollecte({ action: 'tester', id, site }); b.textContent = '✅ Lancé : résultat dans 3 à 5 min'; setTimeout(chargerCollecte, 90000); }
-    catch (e) { b.disabled = false; b.textContent = '❌ ' + e.message; }
+    catch (e) { b.disabled = false; b.textContent = '❌ ' + window.QG_lisible(e.message); }
   }
   async function regler(corps, b) {
     if (b) { b.disabled = true; b.dataset.t = b.textContent; b.textContent = '…'; }
     try { await envoyerCollecte(corps); await Promise.all([chargerCollecte(), charger(true)]); }
-    catch (e) { if (b) { b.disabled = false; b.textContent = '❌ ' + e.message; } }
+    catch (e) { if (b) { b.disabled = false; b.textContent = '❌ ' + window.QG_lisible(e.message); } }
   }
   function changerMethode(cle, b) {
     const ligne = b.closest('tr');

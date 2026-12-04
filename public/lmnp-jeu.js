@@ -1,6 +1,20 @@
 // Outil LMNP — mode « On en est où ? » : les documents qui manquent, les paiements sans justificatif et les questions,
 // une carte à la fois, avec de gros boutons. Écran de victoire (confettis) quand tout est réglé.
 // Appelé par lmnp.js : window.LMNPJeu.ouvrir({ donnees, an, recharger })
+// 04/12 (test écran) : jamais de message technique en anglais (« Cannot read properties… », « Invalid Date ») ni de
+// « Lecture de OneDrive… » sans fin : une panne d'affichage montre un message clair et un bouton « Réessayer ».
+window.QG_lisible = (m) => (/cannot read|undefined|null|is not (iterable|a function|defined)|unexpected (token|end)|json|failed to fetch|networkerror|load failed|invalid date/i.test(String(m || ''))
+  ? 'Mon QG n’a pas reçu une réponse complète. Réessaie dans un instant.' : String(m || 'Problème inconnu, réessaie.'));
+(function () {
+  const secours = () => {
+    const app = document.getElementById('app');
+    if (!app || app.querySelector('.qg-secours')) return;
+    app.querySelectorAll('.charge').forEach((x) => x.remove());
+    app.insertAdjacentHTML('afterbegin', '<div class="bloc qg-secours"><p class="erreur">Une partie de l’écran n’a pas pu s’afficher. Réessaie dans un instant.</p><button class="btn" onclick="location.reload()">Réessayer</button></div>');
+  };
+  window.addEventListener('error', secours);
+  window.addEventListener('unhandledrejection', secours);
+})();
 (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const calme = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
