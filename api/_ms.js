@@ -190,7 +190,7 @@ export async function getMsAuthUrl(state) {
   if (c.error) return { error: c.error };
 
   const params = new URLSearchParams({
-    client_id: c.clientId,
+    client_id: /** @type {string} */ (c.clientId), // présent : sinon c.error
     response_type: 'code',
     redirect_uri: REDIRECT,
     scope: MS_LOGIN_SCOPE,

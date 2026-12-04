@@ -32,7 +32,7 @@ export function lienMail(t) {
 
 // Ma journée = une seule liste : tâches du jour (et en retard) + relances et échéances arrivées à date.
 // Une chose faite ou effacée n'y figure jamais et n'est jamais comptée.
-export function maJournee({ taches = [], relances = [], evenements = [] }, aujourdhui) {
+export function maJournee({ taches = /** @type {any[]} */ ([]), relances = /** @type {any[]} */ ([]), evenements = /** @type {any[]} */ ([]) }, aujourdhui) {
   const lignes = [];
   for (const t of taches) {
     if (t.statut !== 'ouverte' || !t.date || t.date > aujourdhui) continue;
@@ -287,7 +287,7 @@ export function programme(donnees, aujourdhui, periode = 'semaine') {
   // 03/12 (Franck) : « Tout » = tout ce qui n'est pas fermé, daté ou non, pour vérifier que rien n'est oublié
   const tout = periode === 'tout';
   const fin = sansDate || tout ? null : ajouterJours(aujourdhui, (PERIODES[periode] || 7) - 1);
-  const dans = toutes.filter((c) => (tout ? true : sansDate ? !c.date : c.date && c.date <= fin));
+  const dans = toutes.filter((c) => (tout ? true : sansDate ? !c.date : c.date && c.date <= /** @type {string} */ (fin)));
   const genre = (c) => (c.genre === 'tache' ? 'actions' : c.genre === 'echeance' ? 'echeances' : 'relances');
   const compteurs = { actions: 0, echeances: 0, relances: 0 };
   for (const c of dans) compteurs[genre(c)]++;
@@ -326,7 +326,7 @@ export function moisDetail(donnees, mois, aujourdhui) {
 
 // ---------- Métriques (PC, cahier des charges § 0 et § 2.2) ----------
 const lundiDe = (j) => ajouterJours(j, -jourSemaine(j));
-export function metriques({ taches = [], relances = [], historique = [], questions = [] }, aujourdhui) {
+export function metriques({ taches = /** @type {any[]} */ ([]), relances = /** @type {any[]} */ ([]), historique = /** @type {any[]} */ ([]), questions = /** @type {any[]} */ ([]) }, aujourdhui) {
   const jourDe = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
   // tâches faites par semaine (8 dernières semaines, de la plus ancienne à la plus récente)
   const lundi = lundiDe(aujourdhui);

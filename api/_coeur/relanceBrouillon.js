@@ -26,7 +26,7 @@ export function texteParDefaut(r) {
 
 /**
  * @param {any} r
- * @param {{ ia?: (texte: string) => Promise<any>, dernierMail?: string }} [opts]
+ * @param {{ ia?: (texte: string, o?: { maxTokens?: number }) => Promise<any>, dernierMail?: string }} [opts]
  */
 export async function ecrireRelance(r, { ia, dernierMail = '' } = {}) {
   const appel = ia || (await import('./juge.js')).appelIA;
@@ -109,7 +109,7 @@ const sansBalises = (h) => String(h || '').replace(/<style[\s\S]*?<\/style>/gi, 
  * @param {string} at
  * @param {any} t
  * @param {string} consigne
- * @param {{ ia?: (texte: string) => Promise<any>, f?: typeof fetch }} [opts]
+ * @param {{ ia?: (texte: string, o?: { maxTokens?: number }) => Promise<any>, f?: typeof fetch }} [opts]
  */
 export async function preparerReponse(at, t, consigne, { ia, f = fetch } = {}) {
   const dit = String(consigne || '').trim().slice(0, 1500);

@@ -41,7 +41,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch) }));
   const poserQuestion = (d) => leGuichet().poser(d);
 
-  async function repondre(idQuestion, choix, { avant = null } = {}) {
+  async function repondre(idQuestion, choix, { avant = /** @type {Function | null} */ (null) } = {}) {
     const q = await base.un('qg_questions', 'id', idQuestion);
     if (!q) throw new Error('question introuvable');
     choix = choixReel(q, choix); // Oui / Non → le choix d'origine que l'action comprend
@@ -550,7 +550,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   // dossiers : [{ id, titre, ou, contact }] (fiches ouvertes) ; parentNotion(table, el) : id du dossier déjà lié dans Notion.
   /** @param {{ dossiers?: any[], parentNotion?: (table: string, el: any) => Promise<any>, max?: number, maxQuestions?: number }} [opts] */
   async function rattacherDossiers({ dossiers = [], parentNotion = async () => null, max = 40, maxQuestions = 5 } = {}) {
-    const bilan = { rattachees: [], questions: 0, aucun: 0 };
+    const bilan = { rattachees: /** @type {string[]} */ ([]), questions: 0, aucun: 0 };
     if (!dossiers.length) return bilan;
     const ids = new Set(dossiers.map((d) => d.id));
     const sans = await base.etats('sans-dossier:').catch(() => ({}));
@@ -593,7 +593,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   async function nettoyerDoublons({ max = 20, evenements = [] } = {}) {
     const ouvertes = (await base.lire('qg_taches', { statut: 'ouverte' })).sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')));
     const retirees = new Set();
-    const bilan = { reunies: [], questions: 0, jugees: 0 };
+    const bilan = { reunies: /** @type {string[]} */ ([]), questions: 0, jugees: 0 };
     // 03/12 : une paire déjà jugée (différentes, ou question déjà posée) n'est plus renvoyée à l'IA à chaque passage
     const vus = await base.etats('juge:').catch(() => ({}));
     const paire = (a, b) => [a, b].sort().join(':');

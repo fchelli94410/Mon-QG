@@ -35,7 +35,7 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = true } = {}
 
 // Les points « identique à la base commune » sont recalculés : une correction dans la base les fait passer en rouge
 function pointsChelsy(base) {
-  const loyerBilan = ANNEE_2025.charges.find((c) => c.commun === 'loyer_bureau_sm_chelsy').montant;
+  const loyerBilan = /** @type {{ montant: number }} */ (ANNEE_2025.charges.find((c) => c.commun === 'loyer_bureau_sm_chelsy')).montant;
   const loyerBase = valeur(base, 'loyer_bureau_sm_chelsy', 2025);
   return ANNEE_2025.points.map((p) => (p.titre === 'Loyer du bureau'
     ? { ...p, ok: loyerBase === loyerBilan, detail: loyerBase === loyerBilan ? p.detail : `Bilan : ${loyerBilan.toLocaleString('fr-FR')} € ; base commune : ${loyerBase.toLocaleString('fr-FR')} €. À vérifier.` } : p));

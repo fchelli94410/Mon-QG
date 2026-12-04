@@ -72,7 +72,7 @@ Données (tâches et rendez-vous Notion d'aujourd'hui et en retard, tâches d'hi
 Réponds UNIQUEMENT en JSON : {"brief":"ligne1\\nligne2\\nligne3","priorite":"...","bilan":"..."}`;
 export async function briefSecours({ force = false } = {}) {
   if (!force && await briefFaitAujourdhui()) return { fait: false, raison: 'brief déjà fait par Claude' };
-  const outil = (n) => TOOLS.find((t) => t.name === n);
+  const outil = (n) => /** @type {any} */ (TOOLS.find((t) => t.name === n)); // outils connus de TOOLS
   const auj = dayParis(new Date());
   const hier = dayParis(new Date(Date.now() - 86400000));
   const [jour, veille, relances] = await Promise.all([

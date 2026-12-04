@@ -38,7 +38,7 @@ const PROD = {
 };
 let B = { ...PROD };
 export const brancheCoach = async () => B;
-export function brancherGuichet(b = null) { B = b ? { ...PROD, ...b } : { ...PROD }; CACHE.clear(); }
+export function brancherGuichet(b = /** @type {any} */ (null)) { B = b ? { ...PROD, ...b } : { ...PROD }; CACHE.clear(); }
 
 // petites mémoires de quelques minutes (fiches, journal) : l'accueil reste rapide
 const CACHE = new Map();
@@ -421,9 +421,9 @@ export function guichet(k) {
 
   // B + C sur tout ce qui est ouvert ; anciennes questions du Coach (Journal Notion) vérifiées puis reprises ici.
   // Renvoie { fermees, fusionnees, reprises, ouvertes } (ouvertes = la file, dans l'ordre).
-  async function trier({ notion = true, budgetMs = 20000, presenter = null } = {}) {
+  async function trier({ notion = true, budgetMs = 20000, presenter = /** @type {Function | null} */ (null) } = {}) {
     const fin = Date.now() + budgetMs;
-    const bilan = { fermees: [], fusionnees: [], reprises: 0, ouvertes: [] };
+    const bilan = { fermees: /** @type {any[]} */ ([]), fusionnees: /** @type {any[]} */ ([]), reprises: 0, ouvertes: /** @type {any[]} */ ([]) };
     if (notion) {
       const anciennes = await B.coachNotion().catch((e) => { console.warn('coach notion', e.message); return null; });
       if (anciennes) {

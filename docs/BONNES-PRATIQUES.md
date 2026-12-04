@@ -45,7 +45,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | 3.5 | Peu de dépendances, versions figées | Conforme | 6 dépendances (`package.json`), `package-lock.json` |
 | 3.6 | Aucun secret dans le code | Conforme | variables Vercel (`CARTOGRAPHIE.md` §7) ; robots lisent les secrets GitHub |
 | 3.7 | Vérification automatique du code (linter) | Conforme (corrigé le 04/12) | ESLint (`eslint.config.js`, seulement les règles qui trouvent de vrais bugs), lancé par `npm test` ; a trouvé un bloc mort dans `api/journal.js` (retiré) |
-| 3.8 | Typage | Conforme (corrigé le 04/12) | Contrôle des types TypeScript sans compiler (`tsconfig.json`, `checkJs`) sur **tout le code serveur** (`api/`, 86 fichiers ; 193 points relevés, tous corrigés sans changer le comportement, aucun vrai bug) ; `_config.js` typé depuis les fichiers JSON ; lancé par `npm test` ; `tests/types.test.js` garde la portée |
+| 3.8 | Typage | Conforme (corrigé le 04/12) | Contrôle des types TypeScript **strict** sans compiler (`tsconfig.json`, `checkJs`, `strict`) sur tout le code serveur (`api/`, 86 fichiers) : 193 + 143 points relevés, tous corrigés sans changer le comportement, aucun vrai bug (1 garde ajoutée par prudence) ; 2 règles coupées avec leur raison (types de ~2 500 paramètres, erreurs attrapées) ; lancé par `npm test` ; `tests/types.test.js` garde la portée et le mode strict |
 | 3.9 | Rien d'écrit en dur (noms de biens, montants) | Conforme (corrigé le 04/12) | test « aucun nom de bien ni montant de Franck écrit en dur » |
 
 ## 4. Tests
@@ -90,5 +90,5 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 ## Bilan
 
 - **Conformes : 51** (dont 22 corrigés le 04/12).
-- **Écarts : 0**. Limites connues : corps SQL de `qg_chercher`/`qg_sujet` seulement dans Supabase (signature vérifiée chaque nuit) ; contrôle des types non strict (les valeurs vides ne sont pas vérifiées).
+- **Écarts : 0**. Limites connues : corps SQL de `qg_chercher`/`qg_sujet` seulement dans Supabase (signature vérifiée chaque nuit) ; contrôle des types strict sauf 2 règles (types des paramètres non écrits, erreurs attrapées non typées).
 - **Non concerné : 1** (2.11).

@@ -114,7 +114,7 @@ export async function creerRelance(a) {
 // 10/11 : passe par la porte unique (api/_cascade.js) -> la tâche « relancer X » liée est rangée aussi ;
 // la carte est créée AVANT le statut « Répondu » (avant : si la carte ratait, elle n'était jamais recréée).
 const marquerRepondu = async (row) => { const { changerRelance } = await import('./_cascade.js'); return changerRelance(row.id, 'recu', { row }); };
-export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail = null } = {}) {
+export async function reponseRecue(row, via = 'Reçu', { sansCarte = false, mail = /** @type {any} */ (null) } = {}) {
   if (sansCarte) { const r = await marquerRepondu(row); console.log('réponse reçue, Franck a déjà répondu :', row.dossier); return { carte: false, effets: r.effets }; }
   let projet = null;
   try { projet = projetDe(row.projet, await projetsListe()); } catch (e) { console.warn('reçu projets', e.message); }

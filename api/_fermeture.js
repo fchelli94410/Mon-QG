@@ -114,7 +114,7 @@ const preuveFichier = (f) => ({ texte: `fichier « ${court(f.nom, 90)} »`, quan
 const preuveMail = (m) => ({ texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
-export function evaluerElement(el, { depuis, fichiers = [], mails = [], ctx }) {
+export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
   const apres = (q) => !depuis || !jour(q) || jour(q) >= depuis;
   const recus = mails.filter((m) => apres(m.quand) && m.de && !estMoi(m.de));
   // F3 : un mail demande à Franck de signer ou payer ce qui était attendu (« votre mandat reste à signer »)
@@ -148,7 +148,7 @@ export function evaluerElement(el, { depuis, fichiers = [], mails = [], ctx }) {
 }
 
 // F4 : l'élément a-t-il été demandé ? (un mail de Franck à la même société, après la création, qui en parle)
-export function demandeEnvoyee(el, { envoyes = [], depuisEnvoi, ctx }) {
+export function demandeEnvoyee(el, { envoyes = /** @type {any[]} */ ([]), depuisEnvoi, ctx }) {
   return envoyes.some((m) => (!depuisEnvoi || jour(m.quand) >= depuisEnvoi)
     && (m.a || []).some((x) => memeSociete(x, ctx)) && couverture(el.mots, `${m.objet || ''} ${m.texte || ''} ${(m.pieces || []).join(' ')}`).trouves >= 1);
 }
@@ -223,7 +223,7 @@ export async function preuvesDe(r, chercher, { budget = 12 } = {}) {
   const depuis = debutAttente(r) ? decaler(debutAttente(r), -1) : undefined;
   let reste = budget;
   // une lecture ratée des envois rend null (« on ne sait pas »), jamais [] (« rien envoyé ») : F4 ne conclut alors rien
-  const lire = async (q, sources, d = depuis, limite = 20, siRate = []) => { if (!q || reste-- <= 0) return siRate; const x = await chercher(q, { sources, depuis: d, limite }).catch(() => null); return x ? x.map(depuisMemoire) : siRate; };
+  const lire = async (q, sources, d = depuis, limite = 20, siRate = /** @type {any[] | null} */ ([])) => { if (!q || reste-- <= 0) return siRate; const x = await chercher(q, { sources, depuis: d, limite }).catch(() => null); return x ? x.map(depuisMemoire) : siRate; };
   const nom = ctx.motsContact.filter((w) => w.length >= 5).sort((a, b) => b.length - a.length)[0] || '';
   // toutes les recherches en même temps (le tri a un temps compté)
   const pEnvois = nom ? lire(nom, ['mail_envoye'], depuis ? decaler(depuis, -2) : undefined, 50, null) : Promise.resolve(null);
@@ -240,7 +240,7 @@ export async function preuvesDe(r, chercher, { budget = 12 } = {}) {
 // Passe sur les attentes ouvertes. agir = { noter(r, lignes), fermer(r, resume), tache(r, el), question(r, q) }.
 // Renvoie le bilan (fermées, cochées, tâches, questions) ; jamais plus de `max` attentes par passage.
 export async function verifierAttentes({ ouvertes, chercher, agir, aujourdhui, max = C.seuils.relancesParPassage, vues = {}, finA = Infinity }) {
-  const bilan = { vues: 0, fermees: [], cochees: [], taches: [], questions: [] };
+  const bilan = { vues: 0, fermees: /** @type {string[]} */ ([]), cochees: /** @type {string[]} */ ([]), taches: /** @type {any[]} */ ([]), questions: /** @type {any[]} */ ([]) };
   const ordre = [...ouvertes].sort((a, b) => String(vues[a.id] || '').localeCompare(String(vues[b.id] || '')) || String(a.envoye_le || '').localeCompare(String(b.envoye_le || '')));
   for (const r of ordre.slice(0, max)) {
     if (Date.now() > finA) break;

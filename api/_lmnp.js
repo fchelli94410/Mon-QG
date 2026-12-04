@@ -568,7 +568,7 @@ export function repartirParMois(date, objet, montant) {
     const debut = cites.length >= 2 ? cites[0] : fin - n + 1;
     if (m !== null && n >= 1 && n * m === montant && debut >= 1 && debut + n - 1 <= 12) return { mois: Array.from({ length: n }, (_, k) => ({ mois: debut + k, montant: m })) };
   }
-  if (fin && (cites.length === 1 ? cites[0] === fin : (cites.length === 0 && d.jour))) return { mois: [{ mois: fin, montant }] };
+  if (fin && (cites.length === 1 ? cites[0] === fin : (cites.length === 0 && d?.jour))) return { mois: [{ mois: fin, montant }] };
   return { mois: [], periode: cites.length >= 2 ? `${cites[0]}-${cites[cites.length - 1]}` : null };
 }
 
@@ -811,7 +811,7 @@ export function ligneChargeValide(l) {
   return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, String(l.traitement || 'Charge'), String(l.justificatif || ''), String(l.remarque || '')] };
 }
 export async function ajouterChargeLMNP(at, an, l) {
-  const v = ligneChargeValide(l);
+  const v = /** @type {{ erreur?: string, valeurs: any[] }} */ (ligneChargeValide(l)); // valeurs présent dès qu'il n'y a pas d'erreur
   if (v.erreur) return v;
   const chemin = registreChemin(Number(an) || Number(String(l.date).slice(0, 4)));
   const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Charges')`;
@@ -821,7 +821,7 @@ export async function ajouterChargeLMNP(at, an, l) {
   const used = await u.json();
   const deja = (used.values || []).some((r) => String(r[0]) === v.valeurs[0] && r[1] === v.valeurs[1] && String(r[4]).trim().toLowerCase() === v.valeurs[4].trim().toLowerCase());
   if (deja) return { erreur: 'Cette ligne existe déjà dans le registre.' };
-  const derniere = Number((/(\d+)$/.exec(String(used.address || '').split(':').pop()) || [])[1]) || (used.values || []).length;
+  const derniere = Number((/(\d+)$/.exec(/** @type {string} */ (String(used.address || '').split(':').pop())) || [])[1]) || (used.values || []).length;
   const n = derniere + 1;
   const r = await fetch(`${ws}/range(address='A${n}:J${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [v.valeurs] }) });
   if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')');

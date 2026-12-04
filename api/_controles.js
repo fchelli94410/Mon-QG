@@ -35,7 +35,7 @@ export function doublonsCharges(charges = []) {
     if (x.bien !== y.bien || x.f !== y.f || x.m !== y.m) continue;
     if (x.j === null || y.j === null || Math.abs(x.j - y.j) > 5) continue;
     if (/d[ée]j[àa] compt|doublon [ée]cart|non compt|pas un doublon|2 paiements|deux paiements/i.test(`${x.c.Remarque || ''} ${y.c.Remarque || ''}`)) continue;
-    constats.push({ code: 'doublon_possible', bien: x.c.Bien, document: x.c.Fournisseur, periode: String(x.c.Date).slice(0, 7), montant: x.m / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même fournisseur, même montant, à moins de 5 jours` });
+    constats.push({ code: 'doublon_possible', bien: x.c.Bien, document: x.c.Fournisseur, periode: String(x.c.Date).slice(0, 7), montant: /** @type {number} */ (x.m) / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même fournisseur, même montant, à moins de 5 jours` });
   }
   return constats;
 }
@@ -87,7 +87,7 @@ export function recetteDeuxBiens(recettes = []) {
     const x = lignes[a], y = lignes[b];
     if (x.bien === y.bien || x.s !== y.s || x.p !== y.p || x.m !== y.m) continue;
     if (/pas un doublon|deux biens distincts|2 s[ée]jours/i.test(`${x.r.Remarque || ''} ${y.r.Remarque || ''}`)) continue;
-    constats.push({ code: 'recette_deux_biens', bien: x.r.Bien, document: x.r.Source, periode: x.p, montant: x.m / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même recette (${x.m / 100} €, ${x.r.Source}, ${x.p}) comptée pour ${x.r.Bien} et ${y.r.Bien}` });
+    constats.push({ code: 'recette_deux_biens', bien: x.r.Bien, document: x.r.Source, periode: x.p, montant: /** @type {number} */ (x.m) / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même recette (${/** @type {number} */ (x.m) / 100} €, ${x.r.Source}, ${x.p}) comptée pour ${x.r.Bien} et ${y.r.Bien}` });
   }
   return constats;
 }

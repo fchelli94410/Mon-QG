@@ -161,7 +161,7 @@ export async function eviterChevauchement(at, { debut, fin, id }) {
   };
   const t = (g) => new Date(String(g.dateTime).slice(0, 19) + 'Z');
   const dessous = (await lire(debut, fin)).filter((e) => t(e.start) < fin && debut < t(e.end));
-  const out = { deplaces: [], conflits: [] };
+  const out = { deplaces: /** @type {any[]} */ ([]), conflits: /** @type {any[]} */ ([]) };
   if (!dessous.length) return out;
   const bougeable = (e) => e.isOrganizer !== false && !(e.attendees || []).length && !(e.categories || []).some((c) => c === CAT_RDV || c === 'Rdv Mon QG');
   // ce qui occupe les 10 jours à venir (le nouveau rendez-vous compris) : là où un créneau ne peut pas aller

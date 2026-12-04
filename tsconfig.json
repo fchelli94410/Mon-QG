@@ -1,12 +1,11 @@
 {
-  "//": "04/12 (bonne pratique 3.8) : contrôle des types sur tout le code serveur (api/), sans compiler (JavaScript reste le code servi).",
+  "//": "04/12 (bonne pratique 3.8) : contrôle des types strict sur tout le code serveur (api/), sans compiler. Deux règles du mode strict restent coupées : noImplicitAny (écrire le type de ~2 500 paramètres, aucun bug attrapé) et useUnknownInCatchVariables (les erreurs attrapées sont toujours des Error).",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "strict": false,
+    "strict": true,
     "noImplicitAny": false,
-    "strictNullChecks": false,
     "resolveJsonModule": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
@@ -14,7 +13,8 @@
     "skipLibCheck": true,
     "types": [
       "node"
-    ]
+    ],
+    "useUnknownInCatchVariables": false
   },
   "include": [
     "api/**/*.js"

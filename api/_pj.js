@@ -272,7 +272,7 @@ export function champs(t) {
   const d1 = /\b(\d{1,2})[\/.](\d{1,2})[\/.](20\d{2})\b/.exec(s);
   const d2 = /\b(\d{1,2})(?:er)? (janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre) (20\d{2})\b/i.exec(s);
   const pos = (m) => (m ? m.index : Infinity);
-  if (pos(d2) < pos(d1)) date = `${d2[3]}-${String(MOIS[d2[2].toLowerCase()]).padStart(2, '0')}-${d2[1].padStart(2, '0')}`;
+  if (d2 && pos(d2) < pos(d1)) date = `${d2[3]}-${String(MOIS[d2[2].toLowerCase()]).padStart(2, '0')}-${d2[1].padStart(2, '0')}`;
   else if (d1 && +d1[2] <= 12 && +d1[1] <= 31) date = `${d1[3]}-${d1[2].padStart(2, '0')}-${d1[1].padStart(2, '0')}`;
   const somme = /((?:\d{1,3}(?:[ . ]\d{3})+|\d+),\d{2}) ?(?:€|eur\b|euros?\b)/gi;
   const cle = /(total|montant|à payer|a payer|net|reste|solde)[^\n]{0,60}?((?:\d{1,3}(?:[ . ]\d{3})+|\d+),\d{2}) ?(?:€|eur\b|euros?\b)/i.exec(s);

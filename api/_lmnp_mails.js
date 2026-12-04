@@ -102,7 +102,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
     try {
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
       if (!r.ok) throw new Error('mail ' + r.status);
-      const f = fraisConnu(m);
+      const f = /** @type {any} */ (fraisConnu(m)); // non nul : filtré juste au-dessus
       // 20/11 (audit) : abonnements de FCI (Anthropic, OpenAI, OVH, Microsoft, Hostinger) : la facture PDF jointe si elle existe,
       // sinon le mail entier (.eml), comme Navigo
       const pdfs = f.pj && m.hasAttachments ? (await listerPJ(at, m.id)).filter((pj) => !pj.inline && /\.pdf$/i.test(pj.nom || '')) : [];
@@ -193,7 +193,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           ranges.push(nom);
           chemins.push(`${fac.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         } else if (fiscalPerso(m, pj)) {
-          const fp = fiscalPerso(m, pj);
+          const fp = /** @type {any} */ (fiscalPerso(m, pj)); // non nul : testé dans le else if
           const nom = nomFiscal(m, pj, fp);
           await envoyerOneDrive(at, fp.dossier, nom, buf);
           ranges.push(nom);
@@ -250,7 +250,7 @@ export const fraisConnu = (m) => {
   const vu = `${sujet} ${m.bodyPreview || ''}`;
   const direct = FRAIS.find((f) => f.de.test(de));
   if (direct) {
-    if (!direct.pj) return direct.sujet.test(sujet) && !PAS_FACTURE.test(sujet) && (!INFO_FACTURE.test(sujet) || /justificatif|attestation|re[çc]u/i.test(sujet)) ? direct : null; // Navigo : le mail est le justificatif (pas les infos trafic)
+    if (!direct.pj) return /** @type {RegExp} */ (direct.sujet).test(sujet) && !PAS_FACTURE.test(sujet) && (!INFO_FACTURE.test(sujet) || /justificatif|attestation|re[çc]u/i.test(sujet)) ? direct : null; // Navigo : le mail est le justificatif (pas les infos trafic)
     return estFacture(sujet) && (!direct.verifie || direct.verifie(vu)) ? direct : null;
   }
   // PayPal : un reçu de paiement ENVOYÉ à l'un des 5 fournisseurs (« … à OVH SAS »), jamais un remboursement
@@ -292,7 +292,7 @@ export function montantMail(texte) {
   return lire(apres && suivi(apres.index) ? t0.slice(apres.index) : t0);
 }
 // « AAAA-MM-JJ - Navigo - justificatif d'achat - FCI.eml » ; abonnements : « AAAA-MM-JJ - OVH - 4,79 EUR - FCI.pdf »
-export function nomFrais(m, pj, f, detail = null) {
+export function nomFrais(m, pj, f, detail = /** @type {any} */ (null)) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
   if (!f.pj) return `${jourParis(m.receivedDateTime)} - ${f.libelle} - justificatif d'achat - ${f.societe}${ext}`;
   const montant = montantMail(`${m.subject || ''} ${m.bodyPreview || ''}`);

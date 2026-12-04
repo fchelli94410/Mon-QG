@@ -101,7 +101,7 @@ export async function liste({ archives = false } = {}) {
   const b = await base();
   if (!b) return null; // l'appelant lit Notion
   if (!(await b.etats(IMPORT))['']) await importer();
-  return Object.values(await b.etats(CLE)).filter((v) => v && v.id && estProjet(v) && archivee(v) === !!archives).map(versPage);
+  return Object.values(await b.etats(CLE)).filter((v) => v && v.id && estProjet(v) && archivee(v) === !!archives).map((v) => /** @type {NonNullable<ReturnType<typeof versPage>>} */ (versPage(v)));
 }
 
 // Fiche changée directement dans Notion (écran : renommer, archiver, nouveau dossier) : recopiée dans le cœur (références gardées)

@@ -77,7 +77,7 @@ export async function tachesParDossier() {
 
 // Création par Claude : la vérification « déjà là ? » est faite avant (verdictTache / verdictRelance) ; ici on crée.
 // Une tâche identique ouverte au même instant est retrouvée (clé unique) : { cree: false, tache }.
-export async function creerTache({ titre, detail = null, date = null, heure = null, dossier_id = null, mail_lien = null }) {
+export async function creerTache({ titre, detail = null, date = null, heure = /** @type {string | null} */ (null), dossier_id = null, mail_lien = null }) {
   const r = await k().creerTache({
     titre, detail: [detail, heure ? `Prévu à ${heure.replace(':', ' h ')}` : ''].filter(Boolean).join(' · ') || null,
     date: jour(date), dossier_id, mail_lien, source: 'claude', forcer: true

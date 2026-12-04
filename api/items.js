@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         if (rt && !ms.expired) await Promise.race([garderConnexion(rt).catch((e) => console.warn('tri connexion :', e.message)), new Promise((r) => setTimeout(r, 2500))]);
         if (ms.expired) { clearMsCookies(res); outlook = 'expired'; }
         else if (ms.error) outlook = 'error';
-        else { outlook = 'ok'; items.push(...ms.events); }
+        else { outlook = 'ok'; items.push(...(ms.events || [])); }
       }
 
       // titres illisibles : raccourcis (Outlook à l'affichage, Notion en arrière-plan avec le texte d'origine gardé dans la fiche)

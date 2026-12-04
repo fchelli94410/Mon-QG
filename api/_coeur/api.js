@@ -148,7 +148,7 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
 
 // La file des questions : vérifiée par le guichet (au plus toutes les 5 minutes en entier ; sinon simple rangement).
 let dernierTri = 0;
-export async function fileQuestions(c, d = null, { force = false, notion = false, budgetMs = 4000 } = {}) {
+export async function fileQuestions(c, d = /** @type {any} */ (null), { force = false, notion = false, budgetMs = 4000 } = {}) {
   const dd = d || await donnees(c);
   const pres = (x) => presenter(x, dd);
   if (force || Date.now() - dernierTri > 5 * 60000) {

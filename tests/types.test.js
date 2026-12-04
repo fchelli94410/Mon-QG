@@ -9,6 +9,9 @@ test('contrôle des types : tout le code serveur inclus, rien d\'exclu', () => {
   assert.deepEqual(cfg.include, ['api/**/*.js']);
   assert.equal(cfg.exclude, undefined);
   assert.equal(cfg.compilerOptions.checkJs, true);
+  assert.equal(cfg.compilerOptions.strict, true, 'mode strict');
+  // seules 2 règles du mode strict restent coupées, avec leur raison écrite dans tsconfig.json
+  for (const k of ['strictNullChecks', 'strictFunctionTypes', 'strictBindCallApply', 'noImplicitThis', 'alwaysStrict']) assert.notEqual(cfg.compilerOptions[k], false, k + ' coupé');
   assert.equal(cfg.compilerOptions.noEmit, true);
 });
 test('contrôle des types : le script de test lance tsc', () => {

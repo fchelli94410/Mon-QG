@@ -28,7 +28,7 @@ export const MAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 // Échéance ≤ 2 j : chaque jour ; ≤ 14 j : tous les 2 jours ; ≤ 60 j : chaque semaine ; plus loin : toutes les 3 semaines.
 // On attend quelqu'un : 4 jours, puis 7, puis 14 (puis chaque semaine, avec la proposition d'appeler).
 // Objectif long (anglais…) : toutes les 3 semaines. Sinon : chaque semaine. Jamais après la veille de l'échéance.
-export function prochainPoint({ aujourdhui = dayParis(), echeance = null, attente = false, relances = 0, long = false } = {}) {
+export function prochainPoint({ aujourdhui = dayParis(), echeance = /** @type {string | null} */ (null), attente = false, relances = 0, long = false } = {}) {
   const jours = [];
   if (echeance) {
     const d = ecart(aujourdhui, echeance.slice(0, 10));
@@ -59,7 +59,7 @@ export function motsForts(s) {
 export function lireDoc(l) {
   const recu = l.startsWith('☑');
   const parts = l.slice(1).split(' | ').map((x) => x.trim());
-  const doc = { libelle: parts[0] || '', mots: [], depuis: '', recu, quand: '', fichier: '' };
+  const doc = { libelle: parts[0] || '', mots: /** @type {string[]} */ ([]), depuis: '', recu, quand: '', fichier: '' };
   for (const x of parts.slice(1)) {
     if (x.startsWith('mots:')) doc.mots = x.slice(5).trim().split(/\s+/).filter(Boolean);
     else if (x.startsWith('depuis ')) doc.depuis = x.slice(7).trim();
@@ -73,7 +73,7 @@ export function ecrireDoc(d) {
   return [(d.recu ? '☑ ' : '☐ ') + d.libelle, 'mots: ' + d.mots.join(' '), d.depuis && 'depuis ' + d.depuis, d.recu && d.quand && 'reçu ' + d.quand, d.recu && d.fichier && String(d.fichier).slice(0, 90)].filter(Boolean).join(' | ');
 }
 export function lireFiche(detail) {
-  const f = { ou: '', attend: '', etape: '', documents: [], histo: [] };
+  const f = { ou: '', attend: '', etape: '', documents: /** @type {any[]} */ ([]), histo: /** @type {string[]} */ ([]) };
   let dansHisto = false;
   for (const ligne of String(detail || '').split('\n')) {
     const l = ligne.trim();
@@ -222,7 +222,7 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
   // un fait nouveau (nouvel état, nouvelle attente, nouvelle question) remet le compteur à zéro
   const neuf = ['ou', 'attend', 'etape', 'question'].some((k) => typeof champs[k] === 'string') || !!(liste(champs.documents_attendus).length || liste(champs.cocher).length);
   const relances = neuf ? 0 : d.relances;
-  const props = {
+  const props = /** @type {Record<string, any>} */ ({
     'Détail': rt(ecrireFiche(f)),
     Contact: rt(contact),
     'Question de Claude': rt(question),
@@ -230,7 +230,7 @@ export function propsMiseAJour(d, champs, aujourdhui = dayParis()) {
     'Envoyé le': { date: { start: neuf ? aujourdhui : (d.dernierFait || aujourdhui) } },
     Date: { date: echeance ? { start: echeance } : null },
     'Reporté au': { date: { start: prochainPoint({ aujourdhui, echeance, attente, relances, long: !!champs.long }) } }
-  };
+  });
   props['État projet'] = { select: { name: champs.etat || (attente ? 'En attente' : 'En cours') } };
   // 12/11 : simple ajout (références ou note) -> le prochain point du Coach ne bouge pas
   const change = neuf || ['contact', 'echeance', 'long', 'clos'].some((k) => champs[k] !== undefined);

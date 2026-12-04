@@ -28,7 +28,7 @@ const court = (s, n = 60) => { s = String(s || '').trim(); return s.length > n ?
 // A. k : le cœur ; mail : { id, de, objet, texte, lien }. Renvoie les tâches créées.
 export async function avisDeSite(k, mail, aujourdhui) {
   if (!estAvisSite(mail)) return [];
-  const site = siteDeMail(mail.de);
+  const site = /** @type {NonNullable<ReturnType<typeof siteDeMail>>} */ (siteDeMail(mail.de)); // non nul : estAvisSite
   const ouvertes = (await k.base.lire('qg_relances', { statut: 'ouverte' })).filter((a) => a.genre === 'attente' && siteDeAttente(a) === site);
   const faites = [];
   for (const a of ouvertes) {

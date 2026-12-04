@@ -307,7 +307,7 @@ export async function rdvOutlookFait(a, id) {
   if (typeof fait !== 'boolean') return { modifie: false, raison: "Pour un rendez-vous Outlook, seul « fait » (ou abandon) se fait ici ; pour changer l'heure ou le titre, passe par Outlook." };
   const r = await finirRdv(await jetonAgenda(), id, fait);
   if (r.erreur) return { modifie: false, raison: r.erreur };
-  const it = r.item;
+  const it = /** @type {any} */ (r.item); // présent quand pas d'erreur
   return avecMail(a, await avecEcheance(a, null, { modifie: true, id: it.id, titre: it.title, type: 'Rendez-vous Outlook', fait: fait && a.abandon !== true, ...(a.abandon === true ? { abandonnee: true } : {}),
     date: it.date ? it.date.start : null, outlook: fait ? 'Catégorie « ' + CAT_FAIT + ' » posée : sorti de Mon QG, toujours dans l’agenda Outlook (rien supprimé).' : 'Catégorie « ' + CAT_FAIT + ' » retirée : il revient dans Mon QG.' }), { garder: !fait });
 }

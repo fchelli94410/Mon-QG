@@ -126,7 +126,7 @@ export const OUTILS = [
       } catch (e) { console.warn('dossier cœur :', e.message); }
       // 04/12 (règle F) : le point réglé sur la fiche (ou le sujet clos) ferme la question ouverte qui le concernait
       const qf = await reglerParClaude({ dossier: n.id, clos: !!a.clos, texte: [a.ou, a.note].filter(Boolean).join(' — ') });
-      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: fin.taches_ouvertes.map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
+      return { ok: true, id: n.id, titre: n.titre, clos: !!a.clos, ...(qf && qf.length ? { questions_fermees: qf.map((x) => x.texte) } : {}), ...(fin ? { attentes_fermees: fin.attentes_fermees, taches_encore_ouvertes: (fin.taches_ouvertes || []).map((t) => t.titre) } : {}), prochain_point: n.prochain, question_du_coach: n.question || null, documents: etatDocuments(n.fiche), lien: n.url };
     }
   },
   {

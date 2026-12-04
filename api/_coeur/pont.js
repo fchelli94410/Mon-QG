@@ -13,7 +13,7 @@ let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
 const c = () => coeur({ qui: 'claude', ...(baseImposee ? { base: baseImposee } : {}) });
 const actif = () => (baseImposee || baseActive()) && !process.env.COEUR_SANS_PONT;
-const prudent = async (fn, defaut = null) => { if (!actif()) return defaut; try { return await fn(); } catch (e) { console.warn('cœur (pont) :', e.message); return defaut; } };
+const prudent = async (fn, defaut = /** @type {any} */ (null)) => { if (!actif()) return defaut; try { return await fn(); } catch (e) { console.warn('cœur (pont) :', e.message); return defaut; } };
 const jour = (d) => (d ? String(d).slice(0, 10) : null);
 
 // Avant de créer une tâche : { verdict: 'meme' | 'doute' | 'nouveau', proche: { id, titre, date, notion_id } }

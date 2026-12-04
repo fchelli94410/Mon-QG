@@ -78,7 +78,7 @@ async function mailsImportants() {
 
 // Adresses des dossiers fixes : [inbox, sentitems, drafts, deleteditems, junkemail, outbox, archive, « Sans intérêt »].
 // Lues 3 par 3 (limite Outlook : 4 demandes à la fois), gardées 6 h en mémoire.
-const DOSSIERS = { le: 0, ids: null, noms: {} };
+const DOSSIERS = { le: 0, ids: /** @type {any[] | null} */ (null), noms: {} };
 const DOSSIERS_INBOX = () => (DOSSIERS.ids || [])[0] || '';
 const NOMS_FIXES = ['inbox', 'sentitems', 'drafts', 'deleteditems', 'junkemail', 'outbox', 'archive'];
 async function dossiersFixes(h) {
@@ -453,7 +453,7 @@ export default async function handler(req, res) {
       }
       const q = new URL(req.url, 'http://x').searchParams;
       if (q.get('an') != null && !anValide(q.get('an'))) return send(res, 400, { erreur: 'année illisible' });
-      const d = await etatGestion(at, { societe: q.get('s'), an: q.get('an'), frais: q.get('frais') === '1' });
+      const d = await etatGestion(at, { societe: /** @type {any} */ (q.get('s')), an: /** @type {any} */ (q.get('an')), frais: q.get('frais') === '1' });
       return send(res, d.erreur ? 400 : 200, d);
     } catch (e) {
       console.warn(op, e.message);
@@ -780,7 +780,7 @@ export default async function handler(req, res) {
     });
     const rows = (d.results || []).map((r) => Object.assign(r.properties || {}, { __id: r.id }));
     const pjParMail = {}, pjChemins = [];
-    const home = { maj: rows.length ? true : null, mails: { liste: [] }, coach: [], activite: [], routines: {}, bilan: {}, objectif: {} };
+    const home = { maj: rows.length ? true : null, mails: { liste: /** @type {any[]} */ ([]) }, coach: /** @type {any[]} */ ([]), activite: /** @type {any[]} */ ([]), routines: {}, bilan: {}, objectif: {} };
     for (const p of rows) {
       const type = sel(p.Type);
       const quand = date(p.Quand);

@@ -77,7 +77,7 @@ const ALIAS = 'alias:';
 async function alias(c, notionId) { return (await c.base.etats(ALIAS + notionId))[''] || null; }
 
 export async function transferer(c, { items, relances }, aujourdhui = jourParis()) {
-  const bilan = { taches: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, relances: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, rendezVous: [], ignores: 0 };
+  const bilan = { taches: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, relances: { creees: 0, fusionnees: 0, questions: 0, deja: 0 }, rendezVous: /** @type {any[]} */ ([]), ignores: 0 };
   const { taches, rendezVous, ignores } = planifierTaches(items, aujourdhui);
   bilan.rendezVous = rendezVous;
   bilan.ignores = ignores.length;

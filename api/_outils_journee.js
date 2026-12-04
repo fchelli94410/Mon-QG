@@ -128,7 +128,7 @@ export const OUTILS = [
         case: i.case ? `${i.case} ${CASE_NAMES[i.case]}` : null,
         duree_min: i.duration, projet: i.parent ? (projets[i.parent] || null) : null, lien: i.url
       });
-      const dated = items.filter((i) => i.date && ['Tâche', 'Agenda', 'À trier'].includes(i.type));
+      const dated = /** @type {any[]} */ (items.filter((i) => i.date && ['Tâche', 'Agenda', 'À trier'].includes(i.type)));
       const ofDay = dated.filter((i) => i.date.start.slice(0, 10) === day).sort((a, b) => (a.case || 9) - (b.case || 9));
       const late = dated.filter((i) => i.type !== 'Agenda' && i.date.start.slice(0, 10) < day);
       // Rendez-vous Outlook du jour (acceptés et provisoires), avec le jeton gardé côté serveur

@@ -341,7 +341,7 @@ export async function entretienListe({ max = 40 } = {}) {
   const { jourParis, ajouterJours } = await import('./_coeur/dates.js');
   const aj = jourParis();
   const rv = await rendezVous(aj, ajouterJours(aj, 14)).catch(() => ({ evenements: [] }));
-  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: rv.evenements || [] }))
+  await import('./_coeur/index.js').then(({ coeur }) => coeur({ qui: 'nuit' }).nettoyerDoublons({ evenements: /** @type {any} */ (rv.evenements || []) }))
     .then((b) => { if (b && (b.reunies.length || b.questions)) console.log('doublons :', JSON.stringify(b)); bilan.doublons = b; })
     .catch((e) => console.warn('doublons', e.message));
   return bilan;

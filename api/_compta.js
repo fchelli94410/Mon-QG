@@ -66,7 +66,7 @@ export function texteXlsx(buf) {
   const ent = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
   const partages = [...xml('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => ent([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join('')));
   const noms = [...xml('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]*)"/g)].map((m) => ent(m[1]));
-  const feuilles = fichiers.filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f.nom)).sort((a, b) => parseInt(a.nom.match(/\d+/)[0]) - parseInt(b.nom.match(/\d+/)[0]));
+  const feuilles = fichiers.filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f.nom)).sort((a, b) => parseInt(/** @type {RegExpMatchArray} */ (a.nom.match(/\d+/))[0]) - parseInt(/** @type {RegExpMatchArray} */ (b.nom.match(/\d+/))[0]));
   return feuilles.map((f, i) => {
     const rangees = [...f.donnees.toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((r) =>
       [...r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((c) => {

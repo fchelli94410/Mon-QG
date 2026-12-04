@@ -178,7 +178,7 @@ export function consigneTri(appris = []) {
   return c;
 }
 // ---------- Apprentissage (10/11) : Franck monte un mail « À lire » avec un drapeau -> son expéditeur devient important ----------
-const APPRIS = { at: 0, liste: [] };
+const APPRIS = { at: 0, liste: /** @type {string[]} */ ([]) };
 export async function importantsAppris() {
   if (Date.now() - APPRIS.at < 10 * 60000) return APPRIS.liste;
   try {
@@ -390,7 +390,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     L.etat.nuitLe = debut; vides = await viderSansInteret(j.at, PUB).catch(() => 0);
     // 03/12 : l'entretien de la liste (doublons, dossiers) a son propre passage de nuit (/api/tri?entretien=1) : ensemble, ça dépassait 60 s
     if (false && !L.etat.regroupeFini) { // 08/11 : remplacé par le regroupement manuel (regrouperTout), pour ne jamais toucher à « 90 - Archives » sans accord
-      regroupe = await regrouper(j.at).catch((e) => { console.warn('regroupement', e.message); return null; });
+      regroupe = await regrouper(/** @type {any} */ (j).at).catch((e) => { console.warn('regroupement', e.message); return null; });
       if (regroupe && regroupe.deplaces === 0) L.etat.regroupeFini = debut;
     }
   }
@@ -488,7 +488,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   }
 
   // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
-  let lmnp = { ranges: [], aClasser: [], autres: [], echecs: [] };
+  let lmnp = /** @type {any} */ ({ ranges: [], aClasser: [], autres: [], echecs: [] });
   await etape('pièces jointes', 28000, async () => { try {
     const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
     if (jf && jf.at) {

@@ -13,7 +13,7 @@ export const BAREME = FISCALITE.baremeIR; // config/fiscalite.json
 // Impôt au barème pour 1 part, en euros arrondis (même arrondi que l'avis)
 export function impotBareme(revenuImposable, b = BAREME) {
   let brut = 0, bas = 0;
-  for (const [haut, taux] of b.tranches) { if (revenuImposable > bas) brut += (Math.min(revenuImposable, haut) - bas) * taux; bas = haut; }
+  for (const [haut, taux] of /** @type {[number, number][]} */ (b.tranches)) { if (revenuImposable > bas) brut += (Math.min(revenuImposable, haut) - bas) * taux; bas = haut; }
   brut = Math.round(brut);
   const decote = brut < b.decote.seuil ? Math.min(brut, Math.round(b.decote.base - b.decote.taux * brut)) : 0;
   return { brut, decote: Math.max(0, decote), net: Math.max(0, brut - Math.max(0, decote)) };

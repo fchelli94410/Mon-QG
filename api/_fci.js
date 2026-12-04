@@ -36,7 +36,7 @@ export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = false, miss
 export function etatFci(base = BASE_COMMUNE) {
   const a = ANNEE_2025;
   const totC = a.charges.reduce((s, x) => s + x.montant, 0), totP = a.produits.reduce((s, x) => s + x.montant, 0);
-  const ligne = (id) => a.charges.find((c) => c.commun === id).montant;
+  const ligne = (id) => /** @type {{ montant: number }} */ (a.charges.find((c) => c.commun === id)).montant;
   const communOk = ['gerant_fci_cotisations', 'gerant_fci_salaire', 'loyer_bureau_sm_fci'].every((id) => valeur(base, id, 2025) === ligne(id));
   const points = a.points.map((p) => (p.titre.startsWith('Loyer, salaire') ? { ...p, ok: communOk, detail: communOk ? p.detail : 'Un chiffre de la base commune ne correspond plus au bilan : à vérifier dans « Chiffres communs ».' } : p));
   return {

@@ -35,7 +35,7 @@ async function toutes(ds, filter) {
 
 // Ce que les règles ont besoin de voir. Lu seulement si le changement peut avoir des dominos (sinon 0 appel en plus).
 async function monde({ items = false, relances = false, fermeesAvec = null } = {}) {
-  const m = { items: [], relances: [], aujourdhui: dayParis(new Date()) };
+  const m = { items: /** @type {any[]} */ ([]), relances: /** @type {any[]} */ ([]), aujourdhui: dayParis(new Date()) };
   const jobs = [];
   if (items) jobs.push(toutes(config().dataSource, { property: 'Archivé', checkbox: { equals: false } }).then((l) => { m.items = l.map(toItem); }));
   if (relances) {

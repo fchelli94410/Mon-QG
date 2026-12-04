@@ -112,7 +112,7 @@ export async function tacheDuMail(m, action, limite = null) {
   return { id: r.tache.id, ...(r.raison === 'groupe' ? { groupe: r.tache.nb_groupe } : {}), ...(echeance ? { echeance } : {}) };
 }
 
-async function copieNotionDuMail(m, action, date = null) {
+async function copieNotionDuMail(m, action, date = /** @type {string | null} */ (null)) {
   const ds = liste();
   const deja = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', { page_size: 1, filter: { and: [{ property: 'Id Outlook', rich_text: { contains: String(m.id).slice(0, 1900) } }, { property: 'Archivé', checkbox: { equals: false } }] } })).catch(() => ({ results: [] }));
   if ((deja.results || []).length) return { deja: true, id: deja.results[0].id };

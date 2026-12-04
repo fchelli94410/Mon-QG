@@ -15,7 +15,7 @@ async function idFixe(at, id) {
 }
 
 // Trouve la tâche du cœur : par son id (cœur ou Notion), sinon par le mail auquel le brouillon répond.
-async function trouverTache(c, { tache, mailIds = [] }) {
+async function trouverTache(c, { tache, mailIds = /** @type {any[]} */ ([]) }) {
   if (tache) {
     const t = (await c.base.un('qg_taches', 'id', tache)) || (await c.base.lire('qg_taches', { notion_id: tache }))[0];
     if (t) return t;

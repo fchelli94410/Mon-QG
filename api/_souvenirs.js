@@ -302,7 +302,7 @@ async function syncMails(fin, stats) {
     }
   } else { rec.haut = debut; await etatEcrire('mails_recents', rec); }
   if (!rec.fini) {
-    let u = requete(`lastModifiedDateTime lt ${rec.bas || debut}`, 'desc');
+    let u = /** @type {string | null} */ (requete(`lastModifiedDateTime lt ${rec.bas || debut}`, 'desc'));
     while (u && Date.now() < fin) {
       const { der, suiv } = await lot(u);
       if (der && der.lastModifiedDateTime) rec.bas = der.lastModifiedDateTime;
@@ -383,7 +383,7 @@ async function refsDeFiche(id) {
 }
 
 // ---------- Liens fiche <-> éléments (calculés à l'écriture) ----------
-let PROFILS = { at: 0, l: null };
+let PROFILS = { at: 0, l: /** @type {any} */ (null) };
 export async function profilsFiches({ frais = false } = {}) {
   if (!frais && PROFILS.l && Date.now() - PROFILS.at < 30000) return PROFILS.l;
   const r = await sb('qg_memoire?select=id,titre,refs,meta&source=eq.fiche&limit=2000');
@@ -637,7 +637,7 @@ export async function idFixe(at, id) {
   const lien = /** @type {any} */ (meilleureFiche({ titre: l.titre, texte: l.texte, personnes: l.personnes }, profils));
   if (lien.mode === 'auto') { l.fiche_id = lien.fiche_id; l.lien_score = lien.score; }
   await ecrire([l]);
-  const out = { ok: true, mail: m.subject, fiche: null, taches_cochees: [], questions: [], ...(brouillonLie ? { brouillon_lie: brouillonLie } : {}) };
+  const out = { ok: true, mail: m.subject, fiche: /** @type {any} */ (null), taches_cochees: /** @type {any[]} */ ([]), questions: /** @type {string[]} */ ([]), ...(brouillonLie ? { brouillon_lie: brouillonLie } : {}) };
   if (lien.mode === 'auto') { out.fiche = { id: lien.fiche_id, titre: lien.titre, score: lien.score, pourquoi: lien.pourquoi }; await noterSurFiche(lien.fiche_id, m, 'envoyé').catch((e) => console.warn('fiche envoi', e.message)); }
   else if (lien.mode === 'coach' && QUESTION_UTILE.test(lien.pourquoi || '')) { if (await questionCoach(`Ton mail « ${coupe(m.subject, 60)} » concerne-t-il « ${coupe(lien.titre, 50)} » ?`, `Lien proposé à ${Math.round(lien.score * 100)} % (${lien.pourquoi}).`, cleLien(m.subject, lien.fiche_id), { fiche: lien.fiche_id, mail: m.id, fil: m.conversationId, objet: m.subject, qui: 'toi', quand: m.sentDateTime, envoye: true }).catch(() => false)) out.questions.push('fiche ' + lien.titre); }
   // tâches réglées par ce mail
