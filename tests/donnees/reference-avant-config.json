@@ -3053,7 +3053,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "liasse|plaquette|\\b203[13]\\b|bilan",
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(liasse|plaquette|\\b203[13]\\b|bilan)",
       "f": "i"
      },
      "collecte": "mail",
@@ -3065,7 +3065,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "amortissements?|d[ée]ficits?|plaquette|liasse",
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(amortissements?|d[ée]ficits?|plaquette|liasse)",
       "f": "i"
      },
      "collecte": "mail",

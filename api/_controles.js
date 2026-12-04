@@ -14,26 +14,46 @@ export function versCentimes(v) {
 }
 
 // Second moteur : recalcule recettes et charges directement sur les lignes du registre et compare au moteur principal.
-export function deuxiemeMoteur({ charges = [], recettes = [] }, principal) {
-  let R = 0, C = 0; const illisibles = [];
-  recettes.forEach((r, i) => { const m = versCentimes(r.Montant); if (m === null) { illisibles.push(`Recettes ligne ${i + 2}`); return; } if (String(r['Compté'] || '').trim().toLowerCase() === 'oui') R += m; });
-  charges.forEach((c, i) => { const d = versCentimes(c['Déductible']); if (d === null) { illisibles.push(`Charges ligne ${i + 2}`); return; } if (String(c.Traitement || '').trim() === 'Charge') C += d; });
+// 04/12 (audit LMNP-M6/H6/B1) : compte les lignes par traitement (une valeur hors liste est signalée, jamais écartée en silence),
+// « Compté » et « Traitement » comparés sans majuscules ni accents, Déductible vide = TTC ; recalcule aussi la somme de l'onglet Amortissements.
+const TRAITEMENTS_CONNUS = new Set(['charge', 'a amortir', 'perso', 'exclu', 'a venir', 'manquant']);
+export function deuxiemeMoteur({ charges = [], recettes = [], amortissements = [], an = null }, principal) {
+  let R = 0, C = 0, Aonglet = 0; const illisibles = []; const parTraitement = {};
+  recettes.forEach((r, i) => {
+    const m = versCentimes(r.Montant); if (m === null) { illisibles.push(`Recettes ligne ${i + 2}`); return; }
+    const k = norm(r['Compté']); if (k !== 'oui' && k !== 'non') { illisibles.push(`Recettes ligne ${i + 2} : « Compté » inconnu « ${r['Compté'] ?? ''} »`); return; }
+    if (k === 'oui') R += m;
+  });
+  charges.forEach((c, i) => {
+    const vide = c['Déductible'] === '' || c['Déductible'] == null;
+    const d = vide ? versCentimes(c['Montant TTC']) : versCentimes(c['Déductible']); if (d === null) { illisibles.push(`Charges ligne ${i + 2}`); return; }
+    const t = norm(c.Traitement).replace(/^a amortir\s*\(.*\)$/, 'a amortir');
+    parTraitement[t || '(vide)'] = (parTraitement[t || '(vide)'] || 0) + 1;
+    if (!TRAITEMENTS_CONNUS.has(t)) { illisibles.push(`Charges ligne ${i + 2} : traitement inconnu « ${c.Traitement ?? ''} »`); return; }
+    if (t === 'charge') C += d;
+  });
+  amortissements.forEach((a) => { const k = Object.keys(a).find((x) => an && norm(x) === `montant ${an}`) || Object.keys(a).find((x) => /^montant\b/i.test(String(x).trim()) && !/brut|origine|acquisition|valeur|cumul|total/i.test(x)); const m = k ? versCentimes(a[k]) : null; if (m !== null) Aonglet += m; });
   const constats = illisibles.map((x) => ({ code: 'ligne_registre_illisible', detail: x }));
   const t = (principal && principal.total) || {};
   if (t.recettes !== R) constats.push({ code: 'ecart_second_moteur', detail: `recettes : moteur ${t.recettes} c, second moteur ${R} c (écart ${t.recettes - R} c)` });
   if (t.charges !== C) constats.push({ code: 'ecart_second_moteur', detail: `charges : moteur ${t.charges} c, second moteur ${C} c (écart ${t.charges - C} c)` });
-  return { recettes: R, charges: C, constats };
+  // amortissements : total du moteur = onglet Amortissements + dotations des achats de l'année
+  const dotAchats = ((principal && principal.acquisitions) || []).reduce((s, x) => s + (x.dotation || 0), 0);
+  if (principal && principal.acquisitions && Number.isInteger(t.amort) && t.amort !== Aonglet + dotAchats) constats.push({ code: 'ecart_second_moteur', detail: `amortissements : moteur ${t.amort} c, onglet + achats ${Aonglet + dotAchats} c (écart ${t.amort - Aonglet - dotAchats} c)` });
+  return { recettes: R, charges: C, amortissements: Aonglet + dotAchats, parTraitement, constats };
 }
 
 // Doublons possibles : même bien + fournisseur + montant TTC, à moins de 5 jours ; ignoré si la remarque dit déjà « compté / doublon écarté ».
+// 04/12 (audit LMNP-M5) : une date au mois seulement (« 2026-10 ») : même mois = doublon possible
 export function doublonsCharges(charges = []) {
   const jours = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d)) || /^(\d\d)\/(\d\d)\/(\d{4})/.exec(String(d)); if (!m) return null; return m[1].length === 4 ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5; };
-  const lignes = charges.map((c, i) => ({ i, bien: norm(c.Bien), f: norm(c.Fournisseur), m: versCentimes(c['Montant TTC']), j: jours(c.Date), c })).filter((x) => x.m !== null && x.m !== 0 && x.f);
+  const moisDe = (d) => { const m = /^(\d{4})-(\d\d)(?!\d)/.exec(String(d)) || /^\d\d\/(\d\d)\/(\d{4})/.exec(String(d)); return m ? (m[1].length === 4 ? `${m[1]}-${m[2]}` : `${m[2]}-${m[1]}`) : null; };
+  const lignes = charges.map((c, i) => ({ i, bien: norm(c.Bien), f: norm(c.Fournisseur), m: versCentimes(c['Montant TTC']), j: jours(c.Date), mo: moisDe(c.Date), c })).filter((x) => x.m !== null && x.m !== 0 && x.f);
   const constats = [];
   for (let a = 0; a < lignes.length; a++) for (let b = a + 1; b < lignes.length; b++) {
     const x = lignes[a], y = lignes[b];
     if (x.bien !== y.bien || x.f !== y.f || x.m !== y.m) continue;
-    if (x.j === null || y.j === null || Math.abs(x.j - y.j) > 5) continue;
+    if (x.j !== null && y.j !== null ? Math.abs(x.j - y.j) > 5 : (!x.mo || x.mo !== y.mo)) continue;
     if (/d[ée]j[àa] compt|doublon [ée]cart|non compt|pas un doublon|2 paiements|deux paiements/i.test(`${x.c.Remarque || ''} ${y.c.Remarque || ''}`)) continue;
     constats.push({ code: 'doublon_possible', bien: x.c.Bien, document: x.c.Fournisseur, periode: String(x.c.Date).slice(0, 7), montant: /** @type {number} */ (x.m) / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même fournisseur, même montant, à moins de 5 jours` });
   }
@@ -98,7 +118,7 @@ export function recetteDeuxBiens(recettes = []) {
 export function doubleAmortissement(amortissements = []) {
   const vus = new Map(); const constats = [];
   amortissements.forEach((a, i) => {
-    const m = versCentimes(a['Montant 2026']); if (!m) return;
+    const cle = Object.keys(a).find((k) => /^montant\b/i.test(String(k).trim()) && !/brut|origine|acquisition|valeur|cumul|total/i.test(k)); const m = cle ? versCentimes(a[cle]) : null; if (!m) return; // 04/12 (audit LMNP-M4) : « Montant AAAA » de n'importe quelle année
     const k = `${norm(a.Bien)}|${norm(a.Composant)}|${m}`;
     if (vus.has(k) && !/pas un doublon|distincts/i.test(String(a.Remarque || ''))) constats.push({ code: 'double_amortissement', bien: a.Bien, document: a.Composant, montant: m / 100, detail: `lignes ${vus.get(k) + 2} et ${i + 2} : ${a.Composant} (${a.Bien}) amorti deux fois pour ${m / 100} €` });
     else vus.set(k, i);

@@ -472,12 +472,9 @@ export default async function handler(req, res) {
       if (q.get('vue') === 'impot') {
         const ch = await chiffresLMNP(at, opts);
         if (ch.absent) return send(res, 200, ch);
-        let plus = {};
-        try { // montants saisis en euros → centimes
-          const brut = JSON.parse(q.get('plus') || '{}');
-          for (const [nom, v] of Object.entries(brut)) plus[nom] = Object.fromEntries(['recettes', 'charges'].filter((k) => v[k] !== '' && v[k] != null && isFinite(Number(v[k]))).map((k) => [k, Math.round(Number(v[k]) * 100)]));
-        } catch { plus = {}; }
-        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }) });
+        // 04/12 (audit LMNP-B5) : montants saisis en euros (« 1.234,56 » compris) → centimes ; une saisie illisible est dite, jamais ignorée
+        const { plus, illisibles } = (await import('./_lmnp.js')).saisiesProjection(q.get('plus'));
+        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }), saisiesIllisibles: illisibles });
       }
       return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
     } catch (e) {
