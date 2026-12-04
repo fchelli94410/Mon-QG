@@ -72,7 +72,7 @@ async function mailsImportants() {
     .map((m) => {
       const doc = (m.attachments || []).find(vraiDoc);
       const de = (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '';
-      return { de, sujet: m.subject || '(sans sujet)', doc: doc ? doc.name : '', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '' };
+      return { de, sujet: m.subject || '(sans objet)', doc: doc ? doc.name : '', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '' };
     });
 }
 
@@ -165,7 +165,7 @@ async function mailsEnCours() {
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({
       id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
-      sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+      sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), lu: !!m.isRead,
       conv: m.conversationId || '', adresse: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '', dossier: m.parentFolderId || ''
     }));
@@ -175,7 +175,7 @@ async function mailsEnCours() {
   if (!rfr || !rfr.ok) { console.warn('drapeaux outlook :', rfr ? rfr.status : 'réseau'); return null; } // Outlook ne répond pas : l'appli le dit (jamais « 0 » faux)
   const versLigne = (m) => ({
     id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
-    sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+    sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
     apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: true, lu: !!m.isRead, conv: m.conversationId || ''
   });
   const drapeaux = ((await rfr.json()).value || []).filter((m) => !jamais.has(m.parentFolderId))
@@ -197,7 +197,7 @@ async function mailsEnCours() {
     .filter((m) => !(m.internetMessageHeaders || []).some((x) => /^list-unsubscribe$/i.test(x.name) || (/^precedence$/i.test(x.name) && /bulk|list/i.test(x.value))))
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({ id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '', adresse: adr(m),
-      sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+      sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), lu: !!m.isRead,
       rangeDans: m.parentFolderId && m.parentFolderId !== DOSSIERS_INBOX() ? ((DOSSIERS.noms || {})[m.parentFolderId] || 'un dossier') : '' }));
   const aLire = mailsALire(infos, avecDrapeau);

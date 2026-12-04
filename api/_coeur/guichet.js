@@ -155,12 +155,12 @@ export const EFFETS = {
   meme_relance: ['je n’ajoute rien', 'je surveille aussi cette nouvelle réponse'],
   reunir_taches: ['je garde une seule tâche', 'je garde les deux tâches'],
   reunir_relances: ['je garde un seul suivi', 'je garde les deux suivis'],
-  fermer_relance: ['c’est fait, je ne surveille plus ce sujet', 'je continue de surveiller sa réponse'],
+  fermer_relance: ['c’est fait, je ne surveille plus ce dossier', 'je continue de surveiller sa réponse'],
   creer_relance: ['je te rappellerai de relancer s’il ne répond pas', 'je ne surveille rien'],
   creer_rdv: ['je mets le rendez-vous dans ton agenda', 'je ne mets rien dans l’agenda'],
   envoi_regle_tache: ['je coche la tâche', 'la tâche reste à faire'],
   coach_dossier: ['je note que c’est fait', 'je note que ce n’est pas encore fait'],
-  coach_lien: ['je range le mail dans ce sujet', 'je ne le range pas'],
+  coach_lien: ['je range le mail dans ce dossier', 'je ne le range pas'],
   coach_claude: ['Claude s’en occupe', 'je note, sans rien faire de plus'],
   regle_expediteur: ['ses prochains mails seront rangés tout seuls', 'ils resteront dans ta boîte'],
   objectif_projet: ['je garde ce but', 'tu l’écriras toi-même'],
@@ -310,7 +310,7 @@ export function guichet(k) {
     }
     // 2. Fiche du sujet : close, ou le point est marqué « RÉGLÉ » (et pas encore ouvert ailleurs dans la fiche)
     if (fiche) {
-      if (fiche.clos) return { raison: 'sujet clos', preuve: court(fiche.titre, 70) };
+      if (fiche.clos) return { raison: 'dossier clos', preuve: court(fiche.titre, 70) };
       const { regles, ouverts } = morceauxFiche(fiche.texte);
       const r = regles.find((x) => couvre(x, theme));
       if (r && !ouverts.some((x) => couvre(x, theme))) return { raison: 'marqué RÉGLÉ sur la fiche', preuve: court(r, 90) };
@@ -503,7 +503,7 @@ export function guichet(k) {
     const negatif = /^(Non|Annuler)\b/i.test(choix);
     const e = effets(q);
     const effet = choix === e.premier ? e.oui : choix === e.second ? e.non : choix;
-    await B.noterJournal({ type: 'Décision', titre: `${court(q.texte, 120)} → ${choix}`, resume: `Réponse de ${par} : ${choix} (${effet}).${fiche ? ' Sujet : ' + fiche.titre + '.' : ''} (question ${q.id})` }).catch((x) => console.warn('journal réponse', x.message));
+    await B.noterJournal({ type: 'Décision', titre: `${court(q.texte, 120)} → ${choix}`, resume: `Réponse de ${par} : ${choix} (${effet}).${fiche ? ' Dossier : ' + fiche.titre + '.' : ''} (question ${q.id})` }).catch((x) => console.warn('journal réponse', x.message));
     if (fiche && !fiche.clos) {
       const ligne = `${negatif ? '' : 'RÉGLÉ '}${jjmm(aujourdhui())} : ${court(q.texte, 110)} → ${choix}`;
       await B.noterFiche(fiche.id, { ligne, regle: !negatif, theme: [...themeSens(q, fiche)] }).catch((x) => console.warn('fiche réponse', x.message));
@@ -526,9 +526,9 @@ export function guichet(k) {
         const l = (q.contexte || {}).lien || liens(q.action, q.contexte);
         const fiche = await ficheDe(q, l).catch(() => null);
         const memeSujet = dossier && fiche && id(fiche.id) === id(dossier);
-        if (memeSujet && clos) raison = 'sujet clos dans une discussion avec Claude';
+        if (memeSujet && clos) raison = 'dossier clos dans une discussion avec Claude';
         // « ne plus demander » sur ce sujet (Franck, 04/12) : toutes ses questions se ferment
-        else if (memeSujet && /ne plus (me )?(le )?(demander|poser)|plus (aucune|de) question/i.test(norm(texte).replace(/[̀-ͯ]/g, ''))) raison = 'Franck : ne plus demander sur ce sujet';
+        else if (memeSujet && /ne plus (me )?(le )?(demander|poser)|plus (aucune|de) question/i.test(norm(texte).replace(/[̀-ͯ]/g, ''))) raison = 'Franck : ne plus demander sur ce dossier';
         else if ((memeSujet || !dossier) && CONCLU.test(texte) && couvre(texte, themeSens(q, fiche), { strict: !memeSujet })) raison = 'réponse donnée à Claude';
       }
       if (!raison) continue;
@@ -548,13 +548,13 @@ export function guichet(k) {
 // « dossier:<id> » dans Question = question du matin sur un sujet ; « … concerne-t-il … » = lien mail → fiche.
 export function depuisCoach(x) {
   const titre = String(x.titre || '').trim();
-  const lienM = /^(?:Ton mail )?« (.+?) » concerne-t-il (?:le sujet )?« (.+?) » \?/.exec(titre);
+  const lienM = /^(?:Ton mail )?« (.+?) » concerne-t-il (?:le (?:sujet|dossier) )?« (.+?) » \?/.exec(titre);
   const dossier = /^dossier:/.test(x.question || '') ? x.question.slice(8).trim() : (x.dossier || null);
   const base = { cle: 'coach-notion:' + String(x.id).replace(/-/g, ''), texte: titre, source: 'coach' };
   if (lienM) {
     const envoye = /^Ton mail/.test(titre);
     return { ...base, objet_mail: lienM[1].replace(/…$/, ''), action: { type: 'coach_lien', fiche_titre: lienM[2] },
-      contexte: { titre: court(`Mail « ${lienM[1]} »`, 80), sous: `Ce mail concerne-t-il le sujet « ${court(lienM[2], 50)} » ?`, objet: lienM[1], mail_envoye: envoye, ...(envoye ? { qui: 'toi' } : {}), quand: x.quand || null } };
+      contexte: { titre: court(`Mail « ${lienM[1]} »`, 80), sous: `Ce mail concerne-t-il le dossier « ${court(lienM[2], 50)} » ?`, objet: lienM[1], mail_envoye: envoye, ...(envoye ? { qui: 'toi' } : {}), quand: x.quand || null } };
   }
   if (dossier) return { ...base, action: { type: 'coach_dossier', dossier }, contexte: { dossier_id: dossier, titre: court(titre, 80), sous: x.resume ? court(x.resume, 140) : '', quand: x.quand || null, source: 'coach' } };
   return { ...base, action: { type: 'coach_claude', notion_id: x.id }, contexte: { titre: court(titre, 80), sous: x.resume ? court(x.resume, 140) : '', quand: x.quand || null, source: 'coach' } };

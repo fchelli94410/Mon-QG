@@ -16,7 +16,7 @@ const decrire = (x) => [
 const CONSIGNE = (genre) => `Tu aides Franck à ne pas avoir deux fois la même ${genre === 'relance' ? 'attente (réponse attendue de quelqu’un)' : 'tâche'} dans sa liste.
 Deux lignes sont « la même » si faire l'une rend l'autre inutile (même but, même personne ou organisme), même formulées autrement
 (ex. « Retire tes actifs de Binance avant le 31/12 » et « Vider le compte Binance avant le 29/11 » = même chose).
-Elles sont « différentes » si ce sont deux actions distinctes, même sur le même sujet (ex. « Payer la taxe d'habitation Arles » et
+Elles sont « différentes » si ce sont deux actions distinctes, même dans le même dossier (ex. « Payer la taxe d'habitation Arles » et
 « Contester la taxe d'habitation Arles » = différentes).
 Réponds UNIQUEMENT en JSON : {"verdict":"meme"|"different","certitude":0-100,"raison":"une phrase courte"}.`;
 

@@ -159,7 +159,7 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
   if (a.type === 'meme_relance') {
     const autre = parId(relances, a.existant);
     const qui = nom(a.donnees && a.donnees.contact);
-    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur « ${court(autre.objet, 50)} ». C’est la même chose ?` : `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur ce sujet ?`, oui: 'je n’ajoute rien', non: 'je surveille aussi cette nouvelle réponse' };
+    return { titre: court(`${qui ? qui + ' · ' : ''}${a.donnees && a.donnees.objet}`), sous: autre ? `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur « ${court(autre.objet, 50)} ». C’est la même chose ?` : `Tu attends déjà une réponse${qui ? ' de ' + qui : ''} sur ce dossier ?`, oui: 'je n’ajoute rien', non: 'je surveille aussi cette nouvelle réponse' };
   }
   if (a.type === 'fermer_relance') {
     // 04/12 (Franck) : la question cite LE document trouvé (fichier ou mail), avec SA date — jamais « un contact »
@@ -171,7 +171,7 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     const attendu = court((q.contexte && q.contexte.attendu) || r.objet, 70);
     const jour = doc.quand ? jjmmCourt(doc.quand) : '';
     const le = jour ? ` le ${jour}` : '';
-    const oui = 'c’est réglé, je ne surveille plus ce sujet', non = 'je continue de surveiller';
+    const oui = 'c’est réglé, je ne surveille plus ce dossier', non = 'je continue de surveiller';
     if (doc.genre === 'fichier') {
       return { titre: court(`Fichier reçu${le}`, 80), sous: `Un fichier est arrivé${le} : « ${court(doc.nom, 80)} ». Est-ce ce que tu attendais : « ${attendu} » ?`,
         oui, non, qui: null, objet: court(doc.nom, 90), quand_doc: doc.quand, lien: doc.lien || null };
@@ -429,7 +429,7 @@ export async function agir(corps, c = coeur({ qui: 'ecran' })) {
       const { element } = await c.commenter(table, a.id, a.texte);
       const { copierCommentaire } = await import('./miroir.js');
       const { fiche } = await copierCommentaire(table, element, String(a.texte).trim(), fmt(auj));
-      return { ok: true, message: fiche ? `Noté sur la fiche « ${fiche} »` : 'Noté sur la tâche (aucun sujet relié)' };
+      return { ok: true, message: fiche ? `Noté sur la fiche « ${fiche} »` : 'Noté sur la tâche (aucun dossier relié)' };
     }
     case 'reunir': {
       const { garde, retiree } = await c.reunirTaches(a.avec, a.id);

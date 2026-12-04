@@ -412,7 +412,7 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le dossier « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
   return n;
 }
 // Question « ce mail / cet élément concerne-t-il ce sujet ? » : 04/12 (règle A) elle passe par le guichet unique

@@ -670,7 +670,7 @@ test('Claude (appli Claude) : voit les questions de Mon QG et y répond comme su
     assert.equal(qs.length, 1, '04/12 : une seule question à la fois pour Claude');
     assert.equal(en_attente, 0);
     assert.ok(qs[0].si_oui && qs[0].de, 'dit qui et ce que Oui déclenche');
-    assert.ok(qs[0].id && qs[0].sujet && qs[0].question && qs[0].choix.includes('Oui'));
+    assert.ok(qs[0].id && qs[0].titre && qs[0].question && qs[0].choix.includes('Oui'));
     const mauvais = await pont.repondreQuestion(qs[0].id, 'Peut-être');
     assert.equal(mauvais.ok, false, 'choix inconnu refusé');
     const r = await pont.repondreQuestion(qs[0].id, 'Oui');
@@ -787,7 +787,7 @@ test('Commentaire écrit ou dicté sur une tâche : noté daté, relu dans la fe
   const c = coeur({ base: baseMemoire() });
   const t = await c.creerTache({ titre: 'Appeler l’hôpital Rothschild', date: JOUR });
   const r = await agir({ action: 'commentaire', id: t.tache.id, genre: 'tache', texte: 'Injoignable, il faut se déplacer ou rappeler plus tard' }, c);
-  assert.equal(r.message, 'Noté sur la tâche (aucun sujet relié)'); // sans fiche Notion reliée
+  assert.equal(r.message, 'Noté sur la tâche (aucun dossier relié)'); // sans fiche Notion reliée
   const v = await lireVue('notes', { id: t.tache.id }, c);
   assert.equal(v.notes.length, 1);
   assert.match(v.notes[0].texte, /Injoignable/);
