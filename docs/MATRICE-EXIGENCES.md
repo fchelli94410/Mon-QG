@@ -22,7 +22,8 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | T1 | Date limite de chaque déclaration, rappel automatique | manque | | calendrier testé contre impots.gouv.fr |
 | T2 | Règles fiscales avec source et date de contrôle | manque | | échoue si la valeur de l'année est absente ou non contrôlée |
 | T3 | Écran de contrôle avant dépôt : ce qui a changé depuis l'an dernier | manque | | maquette validée par Franck |
-| T4 | Dépôt en ligne de la liasse (télétransmission) | manque | | à définir après choix (service payant : accord de Franck) |
+| T4 | Dépôt gratuit en ligne de la liasse : écran qui donne chaque chiffre case par case (choix de Franck, 05/12) | manque | | chaque case des 2033, 2031 et 2065 de 2025 est sortie et égale à la liasse déposée |
+| T8 | Contrôle du plafond du réel simplifié (dépôt gratuit possible) | fait | tests/regime.test.js | chiffre d'affaires aux bornes : 80 %, plafond, plafond + 1 € |
 | T5 | Restauration de la sauvegarde testée | manque | | restaurer dans une base vide et comparer |
 | T6 | Aucun test ne s'appuie sur un chiffre périmé | partiel | tests/ecarts-2025.test.js | même test que L3 |
 | T7 | Double lecture de tout chiffre tiré d'un scan avant de l'enregistrer | manque | | enregistrer un chiffre lu une seule fois doit être refusé ou signalé |
