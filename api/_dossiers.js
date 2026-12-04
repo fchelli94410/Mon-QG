@@ -7,6 +7,7 @@
 // - Nombre de relances : nombre de « Non » d'affilée ; Envoyé le : date du dernier fait nouveau.
 // Jamais de suppression : un sujet clos = case Archivé cochée.
 import { notion, withRetry, config, DEFAULT_JOURNAL } from './_lib.js';
+import * as F from './_coeur/fiches.js'; // 04/12 : fiches lues et écrites dans le cœur, copie Notion ensuite
 
 const TZ = 'Europe/Paris';
 export const MARQUE = 'dossier:';
@@ -138,6 +139,9 @@ export function versDossier(page) {
   };
 }
 export async function dossiersOuverts({ archives = false } = {}) {
+  // 04/12 : fiches lues dans le cœur ; Notion seulement si la base n'est pas branchée ou ne répond pas
+  const duCoeur = await F.liste({ archives }).catch((e) => { console.warn('fiches du cœur', e.message); return null; });
+  if (duCoeur) return duCoeur.map(versDossier);
   const { dataSource } = config();
   const out = [];
   let cursor, n = 0;
@@ -152,6 +156,9 @@ export async function dossiersOuverts({ archives = false } = {}) {
   } while (cursor && ++n < 10);
   return out;
 }
+// 04/12 : une fiche (cœur d'abord) et son écriture (cœur, puis copie Notion)
+export const lirePageFiche = (id) => F.page(id);
+export const ecrirePageFiche = (id, props) => F.modifier(id, props);
 
 // Une ligne par sujet, pour le démarrage d'une discussion (court : lu à chaque fois).
 export function ligneSommaire(d, aujourdhui = dayParis()) {
@@ -310,7 +317,7 @@ export function effetReponse(d, reponse, aujourdhui = dayParis()) {
   return { props, brouillon };
 }
 export async function repondreDossier(dossierId, reponse, { creerBrouillon } = {}) {
-  const page = await withRetry(() => notion('pages/' + dossierId));
+  const page = await F.page(dossierId);
   const d = versDossier(page);
   const { props, brouillon } = effetReponse(d, reponse);
   let lien = null;
@@ -318,7 +325,7 @@ export async function repondreDossier(dossierId, reponse, { creerBrouillon } = {
     const r = await creerBrouillon(brouillon).catch((e) => { console.warn('brouillon relance dossier', e.message); return null; });
     lien = (r && r.lien) || null;
   }
-  await withRetry(() => notion('pages/' + dossierId, 'PATCH', { properties: props }));
+  await F.modifier(dossierId, props);
   return { ok: true, brouillon: lien };
 }
 
@@ -358,10 +365,10 @@ export async function suivreEnvoisDossiers(envoyes) {
     const jour = dayParis(new Date(m.sentDateTime));
     const f = noter(d.fiche, jour, `mail envoyé à ${a.name || a.address || 'contact'} : « ${String(m.subject || '').slice(0, 80)} »`);
     const dans4 = dayParis(new Date(new Date(m.sentDateTime).getTime() + 4 * 86400000));
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: {
+    await F.modifier(d.id, {
       'Détail': rt(ecrireFiche(f)), 'Envoyé le': { date: { start: jour } },
       'Nombre de relances': { number: 0 }, 'Reporté au': { date: { start: dans4 } }
-    } }));
+    });
   }
   return touches.length;
 }
@@ -395,13 +402,13 @@ export async function suivreDocumentsDossiers(chemins) {
     if (!coches.length) continue;
     let f = noter(fiche, aujourdhui, '☑ reçu : ' + coches.join(', ').slice(0, 120));
     if (f.documents.every((x) => x.recu)) f = noter(f, aujourdhui, 'tous les documents attendus sont reçus');
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } } }));
+    await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } });
     dejaTouches.add(d.id); n++;
   }
   // 2. Fiches sans liste : simple signalement si le nom ressemble au « On attend »
   for (const [d, nom] of documentsPourDossiers(ouverts.filter((x) => !dejaTouches.has(x.id) && !(x.fiche.documents || []).length), chemins).slice(0, 10)) {
     const f = noter(d.fiche, aujourdhui, `document reçu : « ${nom.slice(0, 90)} » → vérifier « On attend »`);
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } } }));
+    await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)), 'Reporté au': { date: { start: aujourdhui } } });
     n++;
   }
   return n;
@@ -418,7 +425,7 @@ export async function verifierDocumentsDossiers(chercherFichiers) {
     const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
     if (!coches.length) continue;
     const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: { 'Détail': rt(ecrireFiche(f)) } }));
+    await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });
     n++;
   }
   return n;
@@ -429,10 +436,10 @@ export async function suivreMailsDossiers(recus) {
   for (const [d, m] of touches.slice(0, 10)) {
     const de = ((m.from || {}).emailAddress || {}).name || 'contact';
     const f = noter(d.fiche, dayParis(new Date(m.receivedDateTime)), `mail reçu de ${de} : « ${String(m.subject || '').slice(0, 80)} »`);
-    await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: {
+    await F.modifier(d.id, {
       'Détail': rt(ecrireFiche(f)), 'Envoyé le': { date: { start: dayParis(new Date(m.receivedDateTime)) } },
       'Nombre de relances': { number: 0 }, 'Reporté au': { date: { start: aujourdhui } }
-    } }));
+    });
   }
   return touches.length;
 }

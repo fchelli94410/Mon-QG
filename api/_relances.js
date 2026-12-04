@@ -69,6 +69,9 @@ const dayParis = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Par
 
 // Projets non archivés de la base « Liste » (id, titre, état)
 export async function projetsListe() {
+  // 04/12 : fiches du cœur d'abord
+  const duCoeur = await (await import('./_coeur/fiches.js')).liste().catch(() => null);
+  if (duCoeur) return duCoeur.map((r) => ({ id: r.id, title: txt((r.properties || {})['Élément']), etat: sel((r.properties || {})['État projet']) }));
   const ds = (process.env.NOTION_DATA_SOURCE_ID || '53bab60e-ece1-4f9e-b5fd-c5f0b4957d0f').trim();
   const d = await withRetry(() => notion(`data_sources/${ds}/query`, 'POST', {
     page_size: 100,

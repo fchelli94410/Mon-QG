@@ -80,13 +80,12 @@ export async function ficheDe(table, el, ficheId = null) {
 async function noterSurFiche(table, el, texte, ficheId) {
   const id = await ficheDe(table, el, ficheId);
   if (!id) return null;
-  const { notion, withRetry } = await import('../_lib.js');
-  const { versDossier, propsMiseAJour } = await import('../_dossiers.js');
-  const d = versDossier(await withRetry(() => notion('pages/' + id)));
+  const { versDossier, propsMiseAJour, lirePageFiche, ecrirePageFiche } = await import('../_dossiers.js');
+  const d = versDossier(await lirePageFiche(id));
   const quoi = String((table === 'qg_taches' ? el.titre : el.objet) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const props = propsMiseAJour(d, { note: `${quoi ? quoi + ' : ' : ''}${texte}` });
   delete props['État projet']; // une note ne change pas l'état du sujet
-  await withRetry(() => notion('pages/' + id, 'PATCH', { properties: props }));
+  await ecrirePageFiche(id, props);
   return d.titre;
 }
 

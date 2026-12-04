@@ -105,6 +105,7 @@ export default async function handler(req, res) {
         parent: { type: 'data_source_id', data_source_id: dataSource },
         properties: toProperties(input)
       });
+      if (input.type === 'Projet') await (await import('./_coeur/fiches.js')).recopier(created.id).catch((e) => console.warn('fiche cœur', e.message)); // 04/12
       if (input.date && String(input.date.start || '').length > 10) waitUntil(syncRappels({ force: true }).catch((e) => console.warn('rappels :', e.message)));
       return send(res, 201, { item: toItem(created) });
     }

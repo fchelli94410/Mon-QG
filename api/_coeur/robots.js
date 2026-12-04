@@ -78,7 +78,9 @@ export async function signalerChevauchement(ch, titreRdv, k = c()) {
 // tacheNotion = tâche lue dans Notion ({ id, titre }) ; le cœur la retrouve par son identifiant Notion.
 export async function questionEnvoiTache(m, tacheNotion, pourquoi = '') {
   const k = c();
-  const t = (await k.base.lire('qg_taches', { notion_id: tacheNotion.id })).find((x) => x.statut === 'ouverte');
+  // 04/12 : tâche donnée par son id de copie Notion ou par son id du cœur (tâche sans copie Notion)
+  const t = (await k.base.lire('qg_taches', { notion_id: tacheNotion.id })).find((x) => x.statut === 'ouverte')
+    || (tacheNotion.coeur_id ? await k.base.un('qg_taches', 'id', tacheNotion.coeur_id).then((x) => (x && x.statut === 'ouverte' ? x : null)).catch(() => null) : null);
   if (!t) return null;
   const dest = ((m.toRecipients || [])[0] || {}).emailAddress || {};
   const qui = court(dest.name || dest.address || 'ton contact', 30);

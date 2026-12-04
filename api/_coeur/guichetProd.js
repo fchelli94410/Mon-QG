@@ -81,7 +81,8 @@ export async function noterJournal({ type = 'Activité', titre, resume }) {
 export async function noterFiche(ficheId, { ligne, regle, theme = [] }) {
   if (!notionOk()) return false;
   const { versDossier, noter, ecrireFiche, dayParis } = await import('../_dossiers.js');
-  const page = await withRetry(() => notion('pages/' + ficheId));
+  const F = await import('./fiches.js'); // 04/12 : fiche lue et écrite dans le cœur, copie Notion ensuite
+  const page = await F.page(ficheId);
   const d = versDossier(page);
   let f = noter(d.fiche, dayParis(), ligne);
   const n = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -93,7 +94,7 @@ export async function noterFiche(ficheId, { ligne, regle, theme = [] }) {
     if (d.question && touche(d.question)) props['Question de Claude'] = rt('');
   }
   props['Détail'] = rt(ecrireFiche(f));
-  const apres = await withRetry(() => notion('pages/' + ficheId, 'PATCH', { properties: props }));
+  const apres = await F.modifier(ficheId, props);
   try { await (await mem()).indexerPage(apres); } catch {}
   return true;
 }

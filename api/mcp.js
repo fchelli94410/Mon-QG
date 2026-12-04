@@ -19,6 +19,7 @@ import { verifierCompta } from './_compta.js';
 import { ajouterChargeLMNP, majReportLMNP, etatLMNP, resumeEtatLMNP } from './_lmnp.js';
 import { memoireActive, chercher, elementComplet, etatMemoire, synchroniser, retenirDiscussion, dernieresDiscussions, discussionComplete, sujetComplet, dossiersRapides, journalRapide } from './_souvenirs.js';
 import { dossiersOuverts, sommaire, versDossier, propsMiseAJour, etatDocuments, dayParis as jourP } from './_dossiers.js';
+import * as Fiches from './_coeur/fiches.js'; // 04/12 : fiches dossiers dans le cœur, copie Notion ensuite
 import * as QG from './_coeur/claude.js'; // 03/12 phase 2 : Claude lit et écrit d'abord dans le cœur
 import { verdictTache, tacheCreee, tacheModifiee, verdictRelance, relanceCreee, relanceModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, reglerParClaude, poserParClaude } from './_coeur/pont.js';
 
@@ -83,7 +84,8 @@ async function contexteRdv(atCal, evs) {
   // à relier, d'abord dans l'index (comme lire_en_premier), Notion seulement si l'index ne répond pas
   const atMailP = jetonServeur().catch(() => null);
   let dossiersP = null;
-  const lesDossiers = () => (dossiersP = dossiersP || (memoireActive() ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts()).catch(() => []));
+  // 04/12 : fiches du cœur d'abord (la vérité) ; l'index de la mémoire seulement sans base
+  const lesDossiers = () => (dossiersP = dossiersP || ((memoireActive() && !Fiches.coeurActif()) ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts()).catch(() => []));
   const errs = [];
   const g = async (at, path) => { const r = await fetch('https://graph.microsoft.com/v1.0' + path, { headers: { Authorization: 'Bearer ' + at } }); if (!r.ok) errs.push(r.status + ' ' + path.split('?')[0].slice(0, 40)); return r.ok ? r.json() : null; };
   const out = {};
@@ -124,7 +126,15 @@ async function contexteRdv(atCal, evs) {
 }
 
 // Références d'un sujet (n° client, contrats, téléphones…) : rangées dans le CORPS de la fiche Notion, sans limite de taille
+// 04/12 : références lues dans le cœur ; pas encore recopiées → lues dans le corps de la page Notion puis gardées dans le cœur
 async function referencesDe(id) {
+  const c = await Fiches.references(id).catch(() => null);
+  if (c !== null) return c;
+  const txt = await referencesNotion(id);
+  await Fiches.garderReferences(id, txt).catch(() => {});
+  return txt;
+}
+async function referencesNotion(id) {
   const out = [];
   let cursor, n = 0;
   do {
@@ -137,6 +147,9 @@ async function referencesDe(id) {
 async function ajouterReferences(id, texte) {
   const lignes = String(texte).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 60);
   const jour = new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date());
+  // 04/12 : d'abord dans le cœur (la vérité), puis copie dans le corps de la page Notion
+  if ((await Fiches.references(id).catch(() => null)) === null) await Fiches.garderReferences(id, await referencesNotion(id).catch(() => '')).catch(() => {});
+  await Fiches.garderReferences(id, ['Références (' + jour + ')', ...lignes].join('\n'), { ajouter: true }).catch((e) => console.warn('références cœur', e.message));
   await notion(`blocks/${id}/children`, 'PATCH', { children: [
     { object: 'block', type: 'heading_3', heading_3: { rich_text: [{ type: 'text', text: { content: 'Références (' + jour + ')' } }] } },
     ...lignes.map((l) => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: [{ type: 'text', text: { content: l.slice(0, 1900) } }] } }))
@@ -316,7 +329,7 @@ export const TOOLS = [
       const qmqP = questionsOuvertes(1, { notion: false, budgetMs: 8000 }).catch(() => ({ liste: [], en_attente: 0 }));
       const [dec, dos, disc] = await Promise.all([
         vite ? journalRapide('Décision', since, 20).then((l) => (l.length ? l : notionDec())).catch(notionDec) : notionDec(),
-        (vite ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
+        ((vite && !Fiches.coeurActif()) ? dossiersRapides().catch(() => null) : Promise.resolve(null)).then((l) => l || dossiersOuverts().catch(() => null)),
         vite ? dernieresDiscussions(10).catch(() => null) : Promise.resolve(null)
       ]);
       // 17/11 : chaque début de discussion rafraîchit la mémoire en arrière-plan (mails, Notion, OneDrive) sans ralentir la réponse
@@ -391,8 +404,9 @@ export const TOOLS = [
       agendaP.catch(() => {});
       // 03/12 phase 2 : les tâches viennent du cœur (la vérité) ; Notion ne sert plus qu'au nom des dossiers
       if (QG.actif()) {
-        const [fiches, j] = await Promise.all([allItems({ property: 'Type', select: { equals: 'Projet' } }).catch(() => []), QG.journee(day)]);
-        const dossiers = Object.fromEntries(fiches.map((i) => [i.id, i.title]));
+        // 04/12 : noms des dossiers lus dans le cœur (fiches), plus dans Notion
+        const [fiches, j] = await Promise.all([dossiersOuverts().catch(() => []), QG.journee(day)]);
+        const dossiers = Object.fromEntries(fiches.map((d) => [d.id, d.titre]));
         let outlook = [], note = null;
         try {
           const { r, duJour, ctx } = await agendaP;
@@ -441,9 +455,10 @@ export const TOOLS = [
     async run() {
       if (QG.actif()) {
         // 03/12 phase 2 : les tâches restantes viennent du cœur (rattachées au dossier par son id)
-        const [fiches, parDossier] = await Promise.all([allItems({ property: 'Type', select: { equals: 'Projet' } }), QG.tachesParDossier()]);
-        return { dossiers: fiches.filter((p) => !p.archived).map((p) => ({ titre: p.title, etat: p.projState || null, domaine: p.domain || null, lien: p.url, id: p.id,
-          taches_restantes: (parDossier[p.id] || []).map((t) => ({ id: t.id, titre: t.titre, date: t.date || null })) })) };
+        // 04/12 : fiches lues dans le cœur
+        const [fiches, parDossier] = await Promise.all([dossiersOuverts(), QG.tachesParDossier()]);
+        return { dossiers: fiches.map((d) => ({ titre: d.titre, etat: d.etat || null, domaine: d.domaine || null, lien: d.url, id: d.id,
+          taches_restantes: (parDossier[d.id] || []).map((t) => ({ id: t.id, titre: t.titre, date: t.date || null })) })) };
       }
       const items = await allItems();
       const projets = items.filter((i) => i.type === 'Projet');
@@ -1072,8 +1087,7 @@ export const TOOLS = [
         const proche = trouverDossier(tous, { recherche: a.titre });
         const motsT = norm(a.titre).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
         if (!Array.isArray(proche) && motsT.filter((w) => norm(proche.titre).includes(w)).length >= 2) return { existe_deja: { id: proche.id, titre: proche.titre }, consigne: 'Mets à jour celui-ci (id) au lieu d’en créer un autre.' };
-        const { dataSource } = config();
-        const page = await withRetry(() => notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: dataSource }, properties: toProperties({ title: a.titre, type: 'Projet', projState: 'En cours', ...(a.domaine ? { domain: a.domaine } : {}) }) }));
+        const page = await Fiches.creer(toProperties({ title: a.titre, type: 'Projet', projState: 'En cours', ...(a.domaine ? { domain: a.domaine } : {}) }));
         d = versDossier(page);
       } else {
         d = trouverDossier(tous, a);
@@ -1087,7 +1101,7 @@ export const TOOLS = [
       }
       const props = propsMiseAJour(d, a, aujourdhui);
       if (a.titre && !a.nouveau) Object.assign(props, toProperties({ title: a.titre }));
-      const page = await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: props }));
+      const page = await Fiches.modifier(d.id, props);
       if (a.references) await ajouterReferences(d.id, a.references).catch((e) => console.warn('références', e.message));
       const n = versDossier(page);
       // 03/12 : objectif de fin et fin du dossier gardés dans le cœur (là où l'écran Dossiers et la revue les lisent)

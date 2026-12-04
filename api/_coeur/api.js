@@ -3,7 +3,7 @@
 // Écriture : POST ?op=coeur { action, ... } — toujours par le point d'écriture unique (index.js).
 
 import { coeur, preparerRendezVous, verifierRendezVous } from './index.js';
-import { effets, quandLisible } from './guichet.js';
+import { effets, quandLisible, ouiNon } from './guichet.js';
 import { jourParis, lirePhraseRapide, ajouterJours } from './dates.js';
 import { tableau, programme, maJournee, pointsDuMois, moisDetail, metriques, unJourAReproposer, relancesADecider, prochaineRelanceParDefaut } from './regles.js';
 
@@ -99,7 +99,10 @@ export function presenter(q, d = {}) {
   const qui = ctx.qui || nom(m ? m[1] : '') || (a.mail && a.mail.from && a.mail.from.emailAddress && (a.mail.from.emailAddress.name || a.mail.from.emailAddress.address)) || null;
   const objet = ctx.objet || (m ? m[2] : null) || (a.mail && a.mail.subject) || null;
   const e = effets(q);
-  return { ...p, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le), oui: e.oui, non: e.non, choix_oui: e.premier, choix_non: e.second };
+  const on = ouiNon(q);
+  // Oui / Non seulement (04/12) : la question fermée remplace l'ancienne phrase à plusieurs boutons
+  return { ...p, sous: (on && on.question) || p.sous, qui: qui || null, objet: objet ? court(objet, 90) : null, quand: quandLisible(ctx.quand || q.cree_le || q.posee_le),
+    oui: (on && on.oui) || e.oui, non: (on && on.non) || e.non, choix: ['Oui', 'Non'], choix_oui: 'Oui', choix_non: 'Non' };
 }
 function presenterBase(q, { taches = [], relances = [] } = {}) {
   const a = q.action || {};
