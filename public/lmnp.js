@@ -330,7 +330,7 @@
     const ko = l.filter((x) => !x.ok).length;
     return `<section class="bloc"><h2>Chiffres communs avec les autres outils ${ko ? `(${ko} écart${ko > 1 ? 's' : ''})` : '✅'}</h2>
       <p class="sous">Ce que le registre compte, comparé à la base commune (prêts, copropriété, loyers partagés avec les autres outils). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
-      <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok ? '✅' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? '' : ` · écart ${eur(x.ecart)}`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
+      <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok ? '✅' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? (x.cause ? ` · écart ${eur(x.ecart)} expliqué : ${esc(x.cause)}` : '') : ` · écart ${eur(x.ecart)} sans cause écrite`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
   }
   function vueChiffres() {
     const c = chiffres;

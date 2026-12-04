@@ -1,9 +1,9 @@
-# Mon QG — Registre des règles (à jour du 03/12/2026)
+# Mon QG — Registre des règles (à jour du 04/12/2026)
 
 Une seule liste : ce qui est **en vigueur** et ce qui a été **remplacé**. Quand deux décisions se contredisent, la plus récente gagne.
 **Avant d'ajouter ou de changer une règle** : chercher l'ancienne partout (moteur `api/_coeur/`, `api/_tri.js`, écrans `public/jour.js`, outils de Claude `api/mcp.js` + `api/_regles.js`, tests, ce fichier) et la retirer dans le même changement. Puis mettre ce fichier à jour.
 
-Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont leurs propres règles dans `docs/LMNP-*.md` et `docs/CARTOGRAPHIE.md` §11.
+Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en section « Comptabilité et méthode » ci-dessous ; le détail métier reste dans `docs/LMNP-*.md` et `docs/CARTOGRAPHIE.md` §11. Chaque incident et son test : `tests/garde-fous.test.js` (liste INCIDENTS).
 
 ## 1. Règles en vigueur
 
@@ -74,9 +74,26 @@ Hors périmètre : les outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) ont
 | P4 | Pas de limite muette : une limite atteinte est dite (voir audit, points restants). | — |
 | P5 | Vercel gratuit (60 s, crons 1×/jour), GitHub Actions 2 000 min/mois. Aucun paiement. | `vercel.json`, `.github/workflows/` |
 
+### Comptabilité et méthode (04/12)
+| # | Règle | Où |
+|---|---|---|
+| C1 | **Zéro écart** : un chiffre qui ne tombe pas juste est signalé, même d'1 centime. Un écart n'est accepté qu'avec sa cause écrite (`ecartsExpliques` : libellé, année, montant en centimes, cause). | `api/_commun.js` `controleCommun`, `api/_fci.js`, `config/commun.json` |
+| C2 | Les biens, sociétés, dossiers, documents attendus et chiffres de référence sont de la **configuration** (`config/*.json`), jamais du code. Ajouter un bien = l'ajouter dans `config/lmnp.json`. | `api/_config.js`, `tests/config.test.js` (garde « écrit en dur ») |
+| C3 | Le **relevé bancaire fait foi** : un montant lu sur un scan qui diffère du relevé est remplacé par celui du relevé, l'écart est tracé. | `api/_controles.js` `retenirMontant` |
+| C4 | Une case « reçu » a toujours sa **preuve** (fichier, pointage ou décision écrite) ; sinon anomalie `recu_sans_preuve`. | `api/_autocontrole.js` |
+| C5 | Un point réglé ne ressort jamais ; une question dont la réponse existe n'est pas posée. | `api/_reglees.js` |
+| C6 | Toute **décision** de Franck (écrite ou dite à l'oral) est notée par `noter_journal` avant la réponse, et `retenir` est appelé avant la réponse finale. | `api/mcp.js` (instructions), `lire_en_premier` |
+| C7 | Document, fait passé : **chercher d'abord** (`chercher_document`, `memoire`), jamais répondre de mémoire. | `api/_regles.js`, `tests/carte.test.js` |
+| C8 | Un seul exemplaire du code (pas de copie `code/`, `pb/`…) ; un fichier de code ne dépasse pas 700 lignes, les gros existants ne grossissent plus. | `tests/garde-fous.test.js` |
+| C9 | Mise en ligne seulement par `main` (les branches `claude/` ne créent pas de version Vercel) ; 12 fonctions au plus. | `vercel.json`, `tests/garde-fous.test.js` |
+| C10 | Avant toute nouvelle règle : chercher l'ancienne règle (ce fichier, code, tests) et la rayer en section 2 dans le même changement. | ce fichier |
+
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |
 |---|---|---|---|
+| Tolérance d'1 € dans le contrôle des chiffres communs (`<= 100` centimes) | 20/11 | C1 (zéro écart, cause écrite) | 04/12 |
+| Bilan FCI juste « à 1 € près » | 20/11 | C1 | 04/12 |
+| Biens, contrats et chiffres écrits dans le code (`BIENS`, `SOCIETES`, `ANNEE_2025`…) | — | C2 (`config/*.json`) | 04/12 |
 | Dossiers triés en « Projets / Suivis / À trier » (`genre` d'un dossier, `suivisAFermer`) | 27/11 | M1, M6 (03/12) | 03/12 |
 | `creerDossier` / `cloreDossier` / table `qg_dossiers` comme porte d'écriture | 26/11 | M2, M3 (`objectifDossier`, `finirDossier`) | 03/12 (table gardée vide) |
 | Jusqu'à 3 questions sur l'accueil | 26/11 | QD (une seule) | 03/12 |

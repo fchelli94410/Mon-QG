@@ -42,7 +42,7 @@ export function etatFci(base = BASE_COMMUNE) {
   return {
     maj: new Date().toISOString(),
     a2025: { ...a, points, totalCharges: totC, totalProduits: totP,
-      controleOk: Math.abs(totP - totC - a.resultat) <= 1, // arrondis du bilan à l'euro
+      controleOk: totP - totC === a.resultat, // 04/12 (zéro écart) : le bilan tombe juste à l'euro, sans tolérance
       controleFiscal: a.resultat + a.fiscal.reintegre - a.fiscal.deduit === a.fiscal.resultat,
       communOk },
     a2026: estimer2026(base), a2026LoyerContinue: estimer2026(base, { loyerToutLAnnee: true })

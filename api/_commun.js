@@ -83,6 +83,7 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
 // ---------- Contrôle de cohérence : le registre LMNP utilise-t-il les mêmes chiffres que la base ? ----------
 // ch = chiffres LMNP (montants en centimes, lignes par bien). Rend une ligne par chiffre partagé connu pour l'année.
 const CONTROLES = CONFIG_COMMUN.controles; // config/commun.json
+const ECARTS_EXPLIQUES = CONFIG_COMMUN.ecartsExpliques || []; // écarts acceptés, chacun avec sa cause écrite
 export function controleCommun(ch, base, an) {
   const out = [];
   for (const c of CONTROLES) {
@@ -92,7 +93,11 @@ export function controleCommun(ch, base, an) {
     const lignes = (c.sens === 'charges' ? b.lignesCharges : b.lignesRecettes) || [];
     const vues = lignes.filter((l) => { const t = `${l.fournisseur || l.source || ''} ${l.objet || ''} ${l.categorie || ''}`; return c.mots.test(t) && !(c.sauf && c.sauf.test(t)); });
     const registre = vues.reduce((s, l) => s + (c.sens === 'charges' ? (l.deductible || 0) : (l.compte === false ? 0 : l.montant || 0)), 0);
-    out.push({ libelle: c.libelle, bien: c.bien, attendu, registre, ecart: registre - attendu, ok: Math.abs(registre - attendu) <= 100, lignes: vues.length });
+    // 04/12 (règle « zéro écart ») : plus de tolérance d'1 €. Un écart n'est accepté que s'il a sa cause écrite
+    // dans config/commun.json (ecartsExpliques : même libellé, même année, même montant en centimes).
+    const ecart = registre - attendu;
+    const explique = ecart !== 0 ? ECARTS_EXPLIQUES.find((e) => e.libelle === c.libelle && e.an === an && e.ecart === ecart) : null;
+    out.push({ libelle: c.libelle, bien: c.bien, attendu, registre, ecart, ok: ecart === 0 || !!explique, ...(explique ? { cause: explique.cause } : {}), lignes: vues.length });
   }
   return out;
 }
