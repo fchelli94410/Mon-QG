@@ -216,6 +216,7 @@ h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .legende span { display: inline-flex; align-items: center; gap: 6px; }
 .legende .pt { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .mois-grille { display: grid; gap: 16px; }
+.mois-grille > * { min-width: 0; } .mois-detail { overflow-wrap: anywhere; } /* 04/12 : un long lien ne fait plus déborder la page (robot écran) */
 @media (min-width: 900px) { .mois-grille { grid-template-columns: 1.4fr 1fr; align-items: start; } .mois-detail .bloc { margin-top: 0; } }
 .grille { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; background: var(--carte); border-radius: 18px; padding: 10px; box-shadow: var(--ombre); }
 .jsem { text-align: center; font-size: 12px; color: var(--doux); font-weight: 700; padding: 4px 0; }

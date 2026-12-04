@@ -64,3 +64,11 @@ test('alerte robot : un passage réussi ferme la tâche « en panne » de ce rob
   assert.deepEqual(alertesAFermer(taches, 'Tests à la mise en ligne').map((x) => x.id), [1]);
   assert.match(fs.readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /quoi=retabli/);
 });
+
+test('accueil Mois : un long texte ne fait plus déborder la page ; date de l\'alerte en JJ/MM/AAAA', async () => {
+  assert.match(fs.readFileSync(new URL('../public/jour.css', import.meta.url), 'utf8'), /\.mois-grille > \* \{ min-width: 0; \}/);
+  const { texteAlerte } = await import('../api/_garde.js');
+  const t = texteAlerte({ robot: 'X', lien: '', quand: '2026-12-04' });
+  assert.match(t.detail, /le 04\/12\/2026/);
+  assert.match(t.source_id, /2026-12-04/);
+});

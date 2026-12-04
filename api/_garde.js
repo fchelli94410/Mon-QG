@@ -67,7 +67,7 @@ export function texteAlerte({ robot, lien, quand }) {
   const nom = String(robot || 'robot').slice(0, 60);
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
-    detail: `Passage raté le ${quand || '?'}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
+    detail: `Passage raté le ${String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
     source_id: `alerte:${nom}:${String(quand || '').slice(0, 10)}`
   };
 }
