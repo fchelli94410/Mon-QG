@@ -25,10 +25,12 @@ const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 
 export const REGLES = CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }));
 
 const BIEN_DOSSIER = { ...Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.nomCourt])), Commun: 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
-const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt)$/i.test(pj.nom || '');
 // 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.
 // Hors règles LMNP : « 04 - Quotidien/Pièces jointes reçues/AAAA-MM » (photos de tickets comprises, pas les logos ni signatures)
-const PJ_TOUT = (pj) => !pj.inline && (/\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt|heic)$/i.test(pj.nom || '') || (pj.image && (pj.taille_ko || 0) >= 30));
+// Audit 3 (M-1) : la liste d'extensions écartait .pptx, .eml, .rtf, .odp, .pages, .7z… et le mail était noté collecté quand même.
+// Plus de liste : tout est rangé sauf les images de logo et de signature (image incrustée, ou image jointe de moins de 30 Ko).
+const PJ_TOUT = (pj) => (pj.image ? !pj.inline && (pj.taille_ko || 0) >= 30 : true);
+const VRAI_DOC = (pj) => PJ_TOUT(pj) && !pj.image; // documents (pas les photos) : lus par les comptables, cités pour la règle LMNP
 export const RECUES = '04 - Quotidien/Pièces jointes reçues';
 export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
@@ -154,7 +156,8 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
     try {
       let texte = String(m.bodyPreview || '');
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
-      if (r.ok) texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
+      if (!r.ok) throw new Error('texte du mail ' + r.status); // audit 3 : texte illisible ≠ texte vide (le bien se lit parfois dans le corps)
+      texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
       const toutes = await listerPJ(at, m.id);
       const pjsLmnp = toutes.filter(VRAI_DOC);
       const nomsPJ = pjsLmnp.map((p) => p.nom).join(' ');
@@ -163,7 +166,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
         // une pièce jointe lue par passage au plus (lire un PDF prend 10 à 30 s) ; les autres aux passages suivants
         // après 3 passages sans pouvoir lire : rangée d'après son nom, le sujet et le texte du mail (jamais en boucle)
         let reste = 0;
-        for (const pj of pjsLmnp) {
+        for (const pj of toutes.filter(PJ_TOUT)) { // audit 3 : toutes les pièces du mail (photos comprises), pas seulement les documents
           const cle = cleMail(m) + crypto.createHash('sha1').update(String(pj.id)).digest('base64').slice(0, 6);
           if (comptaFaits.has(cle)) continue;
           const essais = comptaEssais[cle] || 0;
@@ -193,7 +196,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
       }
       const dest = destination(m, texte + ' ' + nomsPJ, nomsPJ);
       const fac = dest ? null : facC;
-      const pjs = dest || fac ? pjsLmnp : toutes.filter(PJ_TOUT);
+      const pjs = toutes.filter(PJ_TOUT); // audit 3 : mail LMNP aussi : toutes ses pièces (photos comprises), pas seulement les documents
       faits.add(cleMail(m));
       if (!pjs.length) continue;
       for (const pj of pjs) {

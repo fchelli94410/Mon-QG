@@ -88,11 +88,12 @@ export async function ecrire(lignes) {
     const opts = { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal' };
     for (let i = 0; i < g.length; i += 200) {
       const paquet = g.slice(i, i + 200);
-      // 18/11 : une seule ligne refusée faisait échouer tout le paquet, et la synchro butait dessus à chaque passage :
-      // en cas de refus, on réécrit ligne par ligne et on saute seulement la fautive.
+      // 18/11 : refus → ligne par ligne, seule la fautive sautée ; audit 3 (G-1) : refusée SEULE dans son paquet, elle levait (curseur bloqué) : REFUS aussi
+      const refusee = (x, e1) => { REFUS.n++; REFUS.lignes.set(x.id, x); REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); };
       try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; for (const x of paquet) REFUS.lignes.delete(x.id); } catch (e) {
-        if (e.pasBranchee || paquet.length === 1) throw e;
-        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lignes.delete(x.id); } catch (e1) { REFUS.n++; REFUS.lignes.set(x.id, x); REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); } }
+        if (e.pasBranchee) throw e;
+        if (paquet.length === 1) { refusee(paquet[0], e); continue; }
+        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lignes.delete(x.id); } catch (e1) { refusee(x, e1); } }
       }
     }
   }
