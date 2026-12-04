@@ -60,7 +60,7 @@ Légende : **FAIT** = codé et testé ; **PARTIEL** = une partie codée ; **À F
 |---|---|---|
 | D1 Centimes entiers, arrondis tracés | FAIT | `centimes`, `quotePart` (arrondi gardé) |
 | D2 Second moteur indépendant | FAIT | Recettes et charges recalculées sur les lignes du registre, écart zéro sur le registre 2026 réel |
-| D3 Quote-part | PARTIEL | `quotePart` écrit et testé ; à brancher sur les lignes à quote-part (Montévrain 27,94 %, Saint-Maurice 33 %) |
+| D3 Quote-part | PARTIEL | `quotePart` écrit et testé ; à brancher sur les lignes à quote-part (Montévrain 27,94 %, Saint-Maurice 64,1 % (taux des lignes « Mixte 64,1 % » du registre, réglé le 04/12 : ne plus demander)) |
 | D4 Amortissements (double immobilisation…) | PARTIEL | Incident du chauffe-eau couvert par le registre ; contrôle automatique « même objet amorti deux fois » à faire |
 | D5 Reports, article 39 C | FAIT (existant) | `fiscalite()` testée |
 | D6 Recette sur deux biens | À FAIRE | Contrôle « même source de recette sur deux biens » |
