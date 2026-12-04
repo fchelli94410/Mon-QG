@@ -70,7 +70,7 @@ function boiteLMNP({ ko = (u) => u.includes('Document 3') } = {}) {
     const u = decodeURIComponent(String(url));
     if (u.includes('/rest/v1/')) return o.method === 'POST' ? new Response('', { status: 201 }) : json([]);
     if (u.includes('?$select=body')) return json({ body: { content: 'ci-joint le document' } });
-    if (u.endsWith('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: [{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'a', name: 'piece.pdf', size: 10, contentType: 'application/pdf', isInline: false }] });
+    if (u.includes('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: [{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'a', name: 'piece.pdf', size: 10, contentType: 'application/pdf', isInline: false }] });
     if (u.endsWith('/$value')) return new Response(Buffer.from('%PDF-1.4 abc'));
     if (u.includes('?$select=id,name,size,webUrl,file')) return json({}, 404);
     if (o.method === 'PUT') return ko(u) ? json({ error: 'busy' }, 503) : json({ id: 'I', name: 'x.pdf', webUrl: 'w', size: 10 });

@@ -219,8 +219,8 @@ const mailPJ = (pieces, opts = {}) => {
   const puts = [];
   const fetch = async (url, o = {}) => {
     const u = decodeURIComponent(String(url));
-    if (u.includes('?$select=body')) return opts.corps ? json({}, opts.corps) : json({ body: { content: 'voir la pièce jointe' } });
-    if (u.endsWith('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: pieces });
+    if (u.includes('?$select=body')) return opts.corps ? json({}, opts.corps) : json({ body: { content: /html/.test(String((o.headers || {}).Prefer || '')) ? (opts.html || '') : 'voir la pièce jointe' } });
+    if (u.includes('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: pieces });
     if (u.endsWith('/$value')) return new Response(Buffer.alloc(9000, 1));
     if (u.includes('?$select=id,name,size,webUrl,file')) return json({}, 404);
     if (o.method === 'PUT') { puts.push(u); return json({ id: 'x', name: u.split('/').pop(), size: 9000 }); }
@@ -250,7 +250,7 @@ test('M-1 : un mail joint (itemAttachment) est listé et rangé en .eml ; le mai
   assert.equal(retenirSansCollecte([{ id: 'M1', vers: 'Perso' }], [c.m], etat2.lmnpFaits).moves.length, 0);
 });
 
-test('M-1 : plus de liste d’extensions (.pptx .eml .rtf .odp .pages .7z rangés) ; logos et signatures toujours écartés', async () => {
+test('M-1 : plus de liste d’extensions (.pptx .eml .rtf .odp .pages .7z rangés) ; logos cités dans le mail toujours écartés (audit 4 : pas les petites photos)', async () => {
   for (const nom of ['Contrat signé.pptx', 'Mail du notaire.eml', 'Etat des lieux.rtf', 'Plan.odp', 'Devis.pages', 'Scans.7z', 'Facture.pdf', 'Sans extension']) {
     const b = mailPJ([{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'A', name: nom, size: 90000, contentType: 'application/octet-stream', isInline: false }], { cle: nom });
     const etat = /** @type {any} */ ({});
@@ -258,11 +258,12 @@ test('M-1 : plus de liste d’extensions (.pptx .eml .rtf .odp .pages .7z rangé
     assert.equal(b.puts.length, 1, nom + ' rangé'); assert.equal(r.echecs.length, 0);
   }
   const b = mailPJ([
-    { '@odata.type': '#microsoft.graph.fileAttachment', id: 'L', name: 'logo.png', size: 4000, contentType: 'image/png', isInline: true },
+    { '@odata.type': '#microsoft.graph.fileAttachment', id: 'L', name: 'logo.png', size: 4000, contentType: 'image/png', isInline: true, contentId: 'logo1@x' },
     { '@odata.type': '#microsoft.graph.fileAttachment', id: 'S', name: 'signature.jpg', size: 9000, contentType: 'image/jpeg', isInline: false },
-    { '@odata.type': '#microsoft.graph.fileAttachment', id: 'P', name: 'ticket.jpg', size: 400000, contentType: 'image/jpeg', isInline: false }], { cle: 'img' });
-  await avecFetch(b.fetch, () => rangerMailsLMNP('AT', [b.m], {}));
-  assert.equal(b.puts.length, 1, 'seule la photo du ticket est rangée');
+    { '@odata.type': '#microsoft.graph.fileAttachment', id: 'P', name: 'ticket.jpg', size: 400000, contentType: 'image/jpeg', isInline: false }], { cle: 'img', html: '<p>Bonjour</p><img src="cid:logo1@x">' });
+  const r = await avecFetch(b.fetch, () => rangerMailsLMNP('AT', [b.m], {}));
+  assert.equal(b.puts.length, 2, 'le logo cité dans le mail est écarté ; la petite image jointe (pas citée) et la photo du ticket sont rangées');
+  assert.deepEqual(r.ignores.map((x) => x.nom), ['logo.png'], 'le logo écarté est dit');
 });
 
 test('M-1 : texte du mail illisible → échec (pas de classement sur l’aperçu), mail pas collecté', async () => {

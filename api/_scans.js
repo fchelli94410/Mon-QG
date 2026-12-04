@@ -13,7 +13,10 @@ const G = 'https://graph.microsoft.com/v1.0';
 const FIN_FICHIER = 'fichies'; // même borne que api/_souvenirs.js (tranche des ids « fichier:… »)
 
 const plat = (s) => String(s || '').replace(/\u0000/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
-const couper = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+// Audit 4 (F1) : couper au milieu d'un emoji laissait un demi-caractère : la base refusait la ligne (« Unicode low surrogate »,
+// comme le 18/11 pour les mails). Les demi-caractères isolés sont retirés, comme coupe() de api/_souvenirs.js.
+export const sansDemi = (s) => String(s || '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const couper = (s, n) => sansDemi(s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 /**
  * Lot déposé par le portable → éléments propres (chemin OneDrive coupé en dossier + nom, texte nettoyé).
@@ -62,6 +65,21 @@ export async function garderOcr(lignes, lire) {
     const x = parId.get(l.id); if (!x) return l;
     const m = x.meta || {}; const ocr = m.ocr_texte || String(x.texte || '').split('\n').slice(1).join('\n'); // anciennes lignes : texte après le chemin
     return ocr ? { ...l, texte: couper(String(l.texte || '') + '\n' + ocr, TEXTE_MAX), meta: { ...(l.meta || {}), ocr: m.ocr, ocr_texte: ocr } } : l;
+  });
+}
+
+/**
+ * Audit 4 (F1) : une ligne de scan refusée attend dans la file (REFUS.lignes, « a_reecrire ») ; la synchro OneDrive réécrivait la
+ * ligne du même fichier sans texte lu, ce qui l'effaçait de la file : le texte du scan était perdu. Le texte en attente est
+ * maintenant fusionné dans la ligne écrite (qui garde meta.ocr_texte, et lève donc l'attente sans rien perdre).
+ * @param {any[]} lignes @param {Map<string, any> | undefined} attente
+ */
+export function fusionnerOcr(lignes, attente) {
+  return lignes.map((l) => {
+    const q = attente && attente.get(l.id); const m = (q && q.meta) || {};
+    if (!m.ocr_texte || (l.meta || {}).ocr_texte) return l;
+    const ocr = couper(String(m.ocr_texte), TEXTE_MAX);
+    return { ...l, texte: couper(String(l.texte || '') + '\n' + ocr, TEXTE_MAX), meta: { ...(l.meta || {}), ocr: m.ocr, ocr_texte: ocr } };
   });
 }
 

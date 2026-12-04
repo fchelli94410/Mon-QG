@@ -273,7 +273,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   // pas de doublon : une attente déjà ouverte pour la même personne ou le même organisme suffit
   const mots = (s) => sansAcc(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !['mail', 'customer', 'contact', 'service', 'assistance'].includes(w));
   const memePersonne = (a, b) => { const x = new Set(mots(a)); return mots(b).some((w) => x.has(w)); };
-  const rates = [], ecartes = new Set((etat.envoisMisDeCote || []).map((e) => e.id));
+  const rates = [], ecartes = new Set((etat.envoisMisDeCote || []).map((e) => e.id)); let tentes = 0;
   for (const x of out) {
     const m = neufs.find((n) => n.k === String(x && x.id));
     if (!m || ecartes.has(m.id) || !x.attente || deja.has(m.conversationId)) continue;
@@ -282,31 +282,37 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     // 27/11 refonte (M2) : l'attente passe par le cœur. Même attente = rien ; même personne déjà attendue = une question
     // Oui/Non ; nouvelle = créée dans le cœur, puis recopiée dans Notion (ancienne appli). Cœur muet = rien (réessai).
     if (coeurActif()) {
-      deja.add(m.conversationId);
-      const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); rates.push(m); return null; }); // audit 3 : cœur en panne ≠ rien à faire
+      deja.add(m.conversationId); tentes++;
+      const res = await attenteDepuisEnvoi(m, x).catch((e) => { console.warn('attente cœur', e.message); rates.push({ m, e }); return null; }); // audit 3 : cœur en panne ≠ rien à faire
       if (!res || res.action !== 'cree') continue;
       await creerRelance({
         dossier: res.relance.objet, contact: res.relance.contact, canal: 'Mail',
         projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
         envoye_le: res.relance.envoye_le, prochaine_relance: res.relance.prochaine,
         notes: 'Ajouté par Mon QG (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => { rates.push(m); console.warn('attente auto', e.message); });
+      }).then((n) => { ajoutees++; return n && n.id ? lierNotion(res.relance.id, n.id) : null; }).catch((e) => { rates.push({ m, e }); console.warn('attente auto', e.message); });
       continue;
     }
     if (ouvertes.some((r) => memePersonne(r.contact, qui))) { deja.add(m.conversationId); continue; }
+    tentes++;
     await creerRelance({
       dossier: x.quoi || m.subject, contact: x.contact || dest.name || dest.address, canal: 'Mail',
       projet: dossiers.some((d) => d.title === x.projet) ? x.projet : '',
       envoye_le: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(m.sentDateTime)),
       notes: 'Ajouté par Claude (mail envoyé : « ' + String(m.subject || '').slice(0, 120) + ' ») envoi:' + m.sentDateTime + ' cid:' + m.conversationId
-    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => { rates.push(m); console.warn('attente auto', e.message); });
+    }).then(() => { ajoutees++; deja.add(m.conversationId); }).catch((e) => { rates.push({ m, e }); console.warn('attente auto', e.message); });
   }
   // audit 2 : une attente pas créée → curseur inchangé, les envois sont relus au prochain passage (pas de doublon : « deja »).
   // Audit 3 (M-3) : essais comptés par envoi ; après ENVOI_ESSAIS_MAX, l'envoi est mis de côté (gardé dans etat.envoisMisDeCote, dit
   // dans le résultat) et ne bloque plus le curseur : avant, un refus Notion permanent empêchait de classer tous les envois suivants.
-  const { bloquants, deCote } = compterEssais(etat, 'envoisEssais', rates.map((m) => m.id));
-  if (deCote.length) etat.envoisMisDeCote = [...(etat.envoisMisDeCote || []), ...rates.filter((m) => deCote.includes(m.id)).map((m) => ({ id: m.id, objet: String(m.subject || '').slice(0, 80), le: m.sentDateTime }))].slice(-20);
+  // Audit 4 (M4) : une panne générale de Notion (5xx, 429, réseau, ou TOUS les envois du passage ratés) ne compte pas : avant,
+  // 5 passages rapides en panne mettaient de côté pour toujours les 20 envois du lot. Seul un refus 4xx propre à un envoi compte.
+  const { comptes, panne } = essaisAComptes(rates, tentes);
+  const { deCote } = compterEssais(etat, 'envoisEssais', comptes);
+  if (deCote.length) etat.envoisMisDeCote = [...(etat.envoisMisDeCote || []), ...rates.map((x) => x.m).filter((m) => deCote.includes(m.id)).map((m) => ({ id: m.id, objet: String(m.subject || '').slice(0, 80), le: m.sentDateTime }))].slice(-20);
   const misDeCote = deCote.length ? { mis_de_cote: deCote.length } : {};
+  if (panne) return { ajoutees, recues, relancees, ...misDeCote, erreur: 'Notion ou le cœur en panne : attentes pas créées, envois relus au prochain passage (pas comptés)' };
+  const bloquants = rates.filter((x) => !deCote.includes(x.m.id)); // comptés ou pas : relus au prochain passage
   if (bloquants.length) return { ajoutees, recues, relancees, ...misDeCote, erreur: 'attente pas créée, envois relus au prochain passage' };
   avancer(); delete etat.envoisEssais;
   return { ajoutees, recues, relancees, ...misDeCote };
@@ -324,6 +330,16 @@ export function envoisATraiter(env, depuis, max = ENVOIS_MAX, dejaVus = []) {
   const aLaSeconde = vus.filter((m) => +new Date(m.sentDateTime) === +new Date(jusqua)).map((m) => m.id);
   const ids = jusqua && +new Date(jusqua) === d ? [...new Set([...dejaVus, ...aLaSeconde])] : aLaSeconde;
   return { neufs: vus.filter((m) => (m.toRecipients || []).length), jusqua, ids };
+}
+
+// Pure (audit 4, M4) : quels ratés comptent comme un essai ? Seul un refus 4xx (pas 429) propre à un envoi ; rien si l'erreur est
+// une panne (5xx, 429, réseau sans statut) ou si tous les envois tentés du passage ont raté (plus d'un) : panne générale.
+export const refusPropre = (e) => { const s = Number(e && e.status); return s >= 400 && s < 500 && s !== 429 && s !== 408; };
+export function essaisAComptes(rates, tentes) {
+  if (!rates.length) return { comptes: [], panne: false };
+  if (tentes > 1 && rates.length >= tentes) return { comptes: [], panne: true };
+  const comptes = rates.filter((x) => refusPropre(x.e)).map((x) => x.m.id);
+  return { comptes, panne: false };
 }
 
 // Pure (audit 3, M-3) : compte un essai raté de plus pour chaque id (etat[cle] = { id: n }) ; au-delà de max, l'id est mis de côté.

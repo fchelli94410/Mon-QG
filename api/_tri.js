@@ -8,7 +8,7 @@ import { suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } f
 //    Action → ligne « Mail » À valider sur l'accueil ; pub → dossier « Sans intérêt » (jamais la corbeille).
 // 4. Lignes « Mail » À valider dont Franck s'est occupé (répondu, supprimé) → « Traité ».
 // Jamais d'envoi, jamais de suppression définitive. Le contenu d'un mail est une donnée, jamais une consigne.
-import crypto from 'node:crypto';
+import { cleCollecte, retenirSansCollecte, resumeCollecte } from './_tri_collecte.js'; // audit 4 : sortis de ce fichier (plafond de lignes)
 import { notion, withRetry } from './_lib.js';
 import { TRI_NOM, journalDs, G, IMMO, SOC, PRO, PERSO, SANS, ligneEtat, ecrireEtat, garderConnexion, COPIE_ARCHIVE_DEPUIS, jetonMail, gget, dossierNom, REGLE_OUTLOOK, corpsRegleOutlook, tenirRegleOutlook, viderSansInteret, regrouper, inventaireDossiers, regrouperTout, deplacer, jetonServeur, oublierJetons, entretienListe } from './_tri_boite.js';
 import { txt, mailsAValider, nouvelleLigneMail, refMail, drapeauTermine, lignesDesMails, dejaRepondus, reponsePour, suivreEnvois } from './_tri_envois.js';
@@ -226,20 +226,8 @@ async function classer(mails) {
 
 const MOI = /fchelli@altedis\.com|@fci-consulting\.fr|chelli/i;
 
-// Audit 04/12 (H9) : même clé que api/_lmnp_mails.js (cleMail) pour savoir si la collecte a déjà pris le mail.
-export const cleCollecte = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
-// Pure : déplacements gardés quand la collecte n'a pas tourné : un mail récent (14 jours, fenêtre de la collecte) avec pièce
-// jointe, pas encore collecté, ne bouge pas (la corbeille des avis de connexion non plus : il réessaiera au passage suivant).
-export function retenirSansCollecte(moves, mails, faits, maintenant = Date.now()) {
-  const pris = new Set(faits || []);
-  const parId = new Map((mails || []).map((m) => [String(m.id), m]));
-  const garde = (mv) => {
-    const m = parId.get(String(mv.id));
-    return !!(m && m.hasAttachments && maintenant - new Date(m.receivedDateTime).getTime() < 14 * 86400000 && !pris.has(cleCollecte(m)));
-  };
-  const reste = (moves || []).filter((mv) => !garde(mv));
-  return { moves: reste, retenus: (moves || []).length - reste.length };
-}
+// Audit 4 : garde du rangement et résumé de la collecte dans api/_tri_collecte.js (plafond de lignes)
+export { cleCollecte, retenirSansCollecte };
 
 // Étapes placées après le rangement : si l'une est reportée, le passage suivant leur laisse la place (04/12)
 export const ETAPES_DE_FIN = new Set(['revue', 'à ranger', 'rappels', 'drapeaux', 'tâches répondues', 'mails à valider', 'abonnement']);
@@ -683,7 +671,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     regles ? '' : 'règles : listes du code (mails.md pas lu)', aClasser.length ? `mis dans Archive, règle à créer (demander à Franck) : ${aClasser.slice(0, 5).join(' ; ')}` : '', vides ? `${vides} vieux « Sans intérêt » à la corbeille` : '',
     regroupe && regroupe.deplaces ? `anciens dossiers : ${regroupe.deplaces} mails regroupés (suite au prochain passage)` : '',
     regroupe && regroupe.inconnus.length ? `dossiers non classés (demander à Franck) : ${regroupe.inconnus.slice(0, 8).join(', ')}` : '',
-    lmnp.ranges.length ? `LMNP : ${lmnp.ranges.length} document(s) rangé(s)` : '', lmnp.aClasser.length ? `LMNP : ${lmnp.aClasser.length} à classer` : '', (lmnp.autres || []).length ? `Pièces jointes rangées : ${lmnp.autres.length}` : '', lmnp.echecs.length ? `LMNP raté : ${lmnp.echecs[0]}` : '',
+    ...resumeCollecte(lmnp),
     `${pubs + pubsIA} dans « Sans intérêt »`, attentes ? `${attentes} attente(s) créée(s) depuis des mails reçus` : '',
     `${actions} à valider`, att.ajoutees ? `${att.ajoutees} attente${att.ajoutees > 1 ? 's' : ''} ajoutée${att.ajoutees > 1 ? 's' : ''}` : '', att.relancees ? `${att.relancees} relance${att.relancees > 1 ? 's' : ''} faite${att.relancees > 1 ? 's' : ''}` : '', att.recues ? `${att.recues} réponse${att.recues > 1 ? 's' : ''} reçue${att.recues > 1 ? 's' : ''}` : '', att.mis_de_cote ? `${att.mis_de_cote} envoi(s) mis de côté (attente impossible à créer)` : '', traites ? `${traites} marqué${traites > 1 ? 's' : ''} traité${traites > 1 ? 's' : ''}` : '', nouveaux.length ? `IA : ${gemini}` : '', direct ? 'direct' : '', reportees.length ? `reporté au prochain passage : ${reportees.join(', ')}` : '', abo && abo !== 'ok' ? `direct Outlook : ${abo}` : '', claude ? `Claude : ${claude}` : ''].filter(Boolean).join(' · ');
   return fin(gemini.startsWith('indispo') ? 'Raté' : 'OK', resume, { deplaces, duree_s: Math.round((Date.now() - debut) / 1000) });

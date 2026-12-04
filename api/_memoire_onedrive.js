@@ -2,7 +2,7 @@
 // des documents : _souvenirs.js ne doit plus grossir). _souvenirs.js ré-exporte ligneFichier et appelle ces fonctions.
 import { jetonServeur } from './_tri.js';
 import { ecrire, effacer, etatLire, etatEcrire, lireMemoire as sb, REFUS, PREFIXE_FICHIER, coupe } from './_souvenirs.js';
-import { fichierTechnique, garderOcr } from './_scans.js';
+import { fichierTechnique, garderOcr, fusionnerOcr, sansDemi } from './_scans.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const DELTA = '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size';
@@ -35,7 +35,8 @@ export async function syncOneDrive(fin, stats, { jeton = jetonServeur } = {}) {
     }
     const v = d.value || [];
     // audit 2 (M1) : texte des scans gardé ; (F1) une ligne refusée part dans la file « a_reecrire » avant que le curseur avance
-    n += await ecrire(await garderOcr(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier), sb));
+    // audit 4 (F1) : texte d'un scan encore en attente (ligne refusée) fusionné, pas effacé
+    n += await ecrire(fusionnerOcr(await garderOcr(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier), sb), REFUS.lignes));
     const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
     if (sup.length) await effacer(sup);
     if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
@@ -47,8 +48,10 @@ export async function syncOneDrive(fin, stats, { jeton = jetonServeur } = {}) {
 
 // Audit 2 (F1) : une ligne refusée par la base n'est plus perdue quand le curseur (delta OneDrive, Notion, mails) avance :
 // elle est gardée dans qg_etat « a_reecrire » et réessayée au début de chaque synchro ; abandon après 20 essais (compté).
+const propreLigne = (l) => (l && typeof l.texte === 'string' ? { ...l, texte: sansDemi(l.texte), ...(l.meta && typeof l.meta.ocr_texte === 'string' ? { meta: { ...l.meta, ocr_texte: sansDemi(l.meta.ocr_texte) } } : {}) } : l);
 export async function reecrireRefus() {
-  const f = (await etatLire('a_reecrire')).l || [];
+  // audit 4 (F1) : demi-caractères (emoji coupé) retirés des lignes en attente, sinon refusées à chaque essai
+  const f = ((await etatLire('a_reecrire')).l || []).map((x) => ({ ...x, l: propreLigne(x.l) }));
   const essais = new Map(f.map((x) => [x.l.id, x.n || 0]));
   if (f.length) { for (const x of f) REFUS.lignes.set(x.l.id, x.l); await ecrire(f.map((x) => x.l)).catch(() => 0); }
   return essais;

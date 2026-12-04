@@ -174,7 +174,7 @@ function oneDrive(existants = {}) {
     const u = decodeURIComponent(String(url));
     if (u.includes('/rest/v1/qg_memoire?on_conflict')) { ecritsMemoire.push(...JSON.parse(o.body)); return new Response('', { status: 201 }); }
     if (u.includes('/rest/v1/qg_memoire?select=id,texte,meta')) return json([]); // audit 2 (M1) : texte des scans déjà lu ? (aucun ici)
-    if (u.endsWith('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: [
+    if (u.includes('/attachments?$select=id,name,size,contentType,isInline')) return json({ value: [
       { '@odata.type': '#microsoft.graph.fileAttachment', id: 'a1', name: 'Facture Saur.pdf', size: 8, contentType: 'application/pdf', isInline: false },
       { '@odata.type': '#microsoft.graph.fileAttachment', id: 'a2', name: 'Ticket travaux Arles.jpg', size: 8, contentType: 'image/jpeg', isInline: false },
       { '@odata.type': '#microsoft.graph.fileAttachment', id: 'a3', name: 'Devis plombier.pdf', size: 8, contentType: 'application/pdf', isInline: true },

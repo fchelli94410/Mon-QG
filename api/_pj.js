@@ -28,9 +28,9 @@ const nomPropre = (n) => String(n || 'piece-jointe').replace(/[\\/:*?"<>|#%]/g, 
 const chemin = (dossier, nom) => '/me/drive/root:/' + [...propre(dossier).split('/'), nom].filter(Boolean).map(encodeURIComponent).join('/');
 
 export const nomMailJoint = (n) => { const b = String(n || 'mail joint').trim() || 'mail joint'; return /\.(eml|msg)$/i.test(b) ? b : b + '.eml'; };
-// Liste des pièces jointes d'un mail (sans le contenu)
+// Liste des pièces jointes d'un mail (sans le contenu). Audit 4 (M2) : cid = contentId (image citée dans le corps HTML par « cid: »)
 export async function listerPJ(at, messageId) {
-  const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,contentType,isInline`);
+  const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,contentType,isInline,contentId`);
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status + ' (pièces jointes)');
   // Audit 3 (M-1) : un mail joint (itemAttachment, « transférer en pièce jointe ») était écarté sans un mot ; il est gardé
   // et rangé en .eml (Graph rend son contenu MIME par /$value). Seuls les liens vers un fichier en ligne (referenceAttachment) restent hors liste.
@@ -38,7 +38,7 @@ export async function listerPJ(at, messageId) {
     .filter((x) => /(file|item)Attachment$/.test(String(x['@odata.type'] || '')))
     .map((x) => String(x['@odata.type']).endsWith('itemAttachment')
       ? { id: x.id, nom: nomMailJoint(x.name), taille_ko: Math.round((x.size || 0) / 1024), type: 'message/rfc822', image: false, inline: false, mail_joint: true }
-      : { id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline });
+      : { id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline, ...(x.contentId ? { cid: String(x.contentId).replace(/^<|>$/g, '') } : {}) });
 }
 
 // Vérifie que le dossier existe (on ne crée pas de dossier au hasard : règle « en cas de doute, demander »)

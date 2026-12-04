@@ -74,8 +74,8 @@ async function fichiersLus(ans, { max = 20000 } = {}) {
   }
   return out;
 }
-// audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites
-export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()) };
+// audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites. Audit 4 (F1) : levée seulement par la même ligne, une ligne qui garde meta.ocr_texte, ou si elle n'avait pas de texte lu
+export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
   const parId = new Map();
   for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...x, maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
@@ -90,10 +90,10 @@ export async function ecrire(lignes) {
       const paquet = g.slice(i, i + 200);
       // 18/11 : refus → ligne par ligne, seule la fautive sautée ; audit 3 (G-1) : refusée SEULE dans son paquet, elle levait (curseur bloqué) : REFUS aussi
       const refusee = (x, e1) => { REFUS.n++; REFUS.lignes.set(x.id, x); REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); };
-      try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; for (const x of paquet) REFUS.lignes.delete(x.id); } catch (e) {
+      try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; for (const x of paquet) REFUS.lever(x); } catch (e) {
         if (e.pasBranchee) throw e;
         if (paquet.length === 1) { refusee(paquet[0], e); continue; }
-        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lignes.delete(x.id); } catch (e1) { refusee(x, e1); } }
+        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lever(x); } catch (e1) { refusee(x, e1); } }
       }
     }
   }
