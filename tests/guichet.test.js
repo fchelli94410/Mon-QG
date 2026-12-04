@@ -293,3 +293,11 @@ test('B : question ancienne sans mail noté (« Même attente que… ? ») : le 
     assert.equal(b.ouvertes.length, 0);
   } finally { brancherGuichet(null); }
 });
+
+test('B : un rendez-vous déjà passé n’est plus demandé (OK / Annuler)', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const q = { id: 'r', texte: 'Foot : Ajouté à l’agenda le 01/12 à 19 h', choix: ['OK', 'Annuler'], action: { type: 'rdv_ajoute', rdv: { titre: 'Foot', jour: '2020-12-01' } }, contexte: {} };
+  assert.equal(presenter(q, { taches: [], relances: [] }).inutile, true);
+  const futur = { ...q, action: { type: 'rdv_ajoute', rdv: { titre: 'Foot', jour: '2099-12-01' } } };
+  assert.ok(!presenter(futur, { taches: [], relances: [] }).inutile);
+});

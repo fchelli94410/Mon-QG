@@ -114,6 +114,12 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
   if (a.type === 'un_jour') { const t = parId(taches, a.tache); if (!t || t.date) return INUTILE; }
   if ((a.type === 'decider_relance') && !ouverte(relances, a.relance)) return INUTILE;
   if (a.type === 'envoi_regle_tache' && !ouverte(taches, a.tache)) return INUTILE;
+  // 04/12 : rendez-vous déjà passé (OK / Annuler, créneau déplacé, conflit) : plus rien à décider
+  if (['creer_rdv', 'rdv_ajoute', 'creneau_deplace', 'conflit_agenda'].includes(a.type)) {
+    const jour = (a.rdv && a.rdv.jour) || a.jour || null;
+    const auj = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    if (jour && String(jour).slice(0, 10) < auj) return INUTILE;
+  }
   if (a.type === 'meme_tache') {
     const autre = parId(taches, a.existant);
     return { titre: court(a.donnees && a.donnees.titre), sous: autre ? `Même chose que ta tâche « ${court(autre.titre, 40)} » ? (Oui = rien de nouveau ; Non = je l’ajoute)` : 'Déjà dans ta liste ? (Non = je l’ajoute)' };
