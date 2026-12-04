@@ -17,6 +17,8 @@ import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, 
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
+import { liasseLMNP } from './_lmnp_liasse.js';
+export { liasseLMNP };
  import { fermerAnnee } from './_annee_close.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -624,6 +626,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
   });
   // Reports : déficits (par année d'origine si la ligne la donne, « Déficits antérieurs (2019) ») et amortissements reportés
   const deficitsParAn = []; let ard = 0, sansAnnee = 0;
+  const ardParBien = {}; // 05/12 : colonne « Bien » facultative des amortissements reportés (état 39 C par bien)
   const alertes = [];
   reports.forEach((r, i) => {
     const ou = `Reports ligne ${i + 2}`;
@@ -637,7 +640,11 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
       // 04/12 (audit LMNP-H7) : un déficit s'impute sur les 10 années qui suivent ; au-delà, il est perdu
       if (an - Number(y[1]) > 10) { if (m) infos.push(`Déficit de ${y[1]} (${(m / 100).toLocaleString('fr-FR')} €) perdu : plus imputable en ${an} (règle des 10 ans).`); return; }
       deficitsParAn.push({ an: Number(y[1]), montant: m });
-    } else if (/amortissement/i.test(r.Nature)) ard += m;
+    } else if (/amortissement/i.test(r.Nature)) {
+      ard += m;
+      const nb = String(r.Bien || '').trim();
+      if (nb) { if (biens.has(nb)) ardParBien[nb] = (ardParBien[nb] || 0) + m; else erreurs.push(`${ou} : bien inconnu « ${nb} »`); }
+    }
     else erreurs.push(`${ou} : nature inconnue « ${r.Nature ?? ''} » (« Déficits antérieurs (AAAA) » ou « Amortissements reportés »)`); // 04/12 (audit 2, G4)
   });
   if (sansAnnee > 0) infos.push("Année d'origine des déficits à préciser : écrire une ligne par année dans l'onglet Reports (« Déficits antérieurs (2019) »…) pour appliquer la règle des 10 ans.");
@@ -655,87 +662,14 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
     biens: liste,
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
-    parLigne, acquisitions, dotationsParCategorie,
+    parLigne, acquisitions, dotationsParCategorie, ardParBien,
     reportsProvisoires: alertes[0] || null,
     infos,
     erreurs
   };
 }
 
-// =====================================================================
-// Déclaration : cases de la liasse 2031 / 2033 et de la 2042 C PRO, calculées à partir des chiffres (en centimes).
-// Modèle : la liasse 2025 de Fideliance (mêmes numéros de lignes). immobilisations / bilan = onglets du registre (fin N-1, en euros).
-// =====================================================================
-const CATS_IMMO = ['Terrains', 'Constructions', 'Agencements', 'Mobilier'];
-export function liasseLMNP(ch, { immobilisations = [], bilan = [] } = {}) {
-  const f = ch.fiscal, t = ch.total, L = ch.parLigne;
-  const etape = (re) => -((f.etapes.find((e) => re.test(e.libelle)) || { montant: 0 }).montant) || 0;
-  const amortDeduit = etape(/de l'année/), ardUtilise = etape(/reportés/), defUtilise = etape(/[Dd]éficits/);
-  const l = {};
-  l[218] = t.recettes; l[232] = t.recettes;
-  l[242] = L[242]; l[244] = L[244]; l[254] = t.amort;
-  l[264] = l[242] + l[244] + l[254];
-  l[270] = l[232] - l[264];
-  l[294] = L[294];
-  l[310] = l[270] - l[294];
-  l[318] = t.amort - amortDeduit;         // amortissements non déductibles cette année (art. 39 C)
-  l[350] = ardUtilise;                    // amortissements des années passées déduits maintenant
-  const fiscalAvantDef = l[310] + l[318] - l[350];
-  l[352] = Math.max(0, fiscalAvantDef); l[354] = Math.max(0, -fiscalAvantDef);
-  l[360] = defUtilise;
-  l[370] = Math.max(0, l[352] - l[360]); l[372] = l[354];
-
-  // 2033-C : immobilisations et amortissements par catégorie
-  // 04/12 (audit 2, G5) : valeur illisible ou catégorie inconnue = erreur (liasse.erreurs), jamais 0 ni « Constructions »
-  const lu = immobilisationsDebut(immobilisations, CATS_IMMO);
-  const immo = Object.fromEntries(CATS_IMMO.map((c) => [c, { ...lu.parCategorie[c], augmentations: 0, dotations: ch.dotationsParCategorie[c] || 0 }]));
-  for (const a of ch.acquisitions) immo[a.categorie].augmentations += a.montant;
-  const c2033 = CATS_IMMO.map((c) => ({ nom: c, ...immo[c], brutFin: immo[c].brutDebut + immo[c].augmentations, amortFin: immo[c].amortDebut + immo[c].dotations }));
-  const somme = (k) => c2033.reduce((s, x) => s + x[k], 0);
-  const C = { lignes: c2033, brutDebut: somme('brutDebut'), augmentations: somme('augmentations'), brutFin: somme('brutFin'), amortDebut: somme('amortDebut'), dotations: somme('dotations'), amortFin: somme('amortFin') };
-
-  // 2033-A : bilan simplifié (seulement ce que l'outil sait calculer ; le reste est indiqué « à compléter »)
-  const poste = (re) => { const r = bilan.find((x) => re.test(String(x.Poste || ''))); return r ? centimes(r.Montant) : null; };
-  const A = { brut: C.brutFin, amort: C.amortFin, net: C.brutFin - C.amortFin, resultat: l[310], empruntsN1: poste(/emprunt/i), fournisseursN1: poste(/fournisseur/i) };
-
-  // 2033-D : déficits reportables ; suivi des amortissements différés
-  const D = { 982: f.reportsDebut.deficits, 983: l[360], 860: l[372], 870: f.reportsFin.deficits, perdus: f.deficitsPerdus || 0, // 04/12 (audit 2, M4)
-    ard: { debut: f.reportsDebut.ard, utilises: l[350], nouveaux: l[318], fin: f.reportsFin.ard } };
-
-  // 2031 (ligne 7, BIC non professionnels) et 2042 C PRO (résultat avant déficits passés, que les impôts retirent eux-mêmes)
-  const d2031 = { benefice: l[352], deficit: l[354] };
-  const d2042 = { '5NA': l[352], '5NY': l[354], deficitsPasses: f.reportsDebut.deficits };
-
-  // Contrôles de cohérence (tous doivent être vrais)
-  const sommeBiens = (k) => ch.biens.reduce((s, b) => s + b[k], 0);
-  const lignesRec = ch.biens.reduce((s, b) => s + b.lignesRecettes.filter((x) => x.compte).reduce((u, x) => u + x.montant, 0), 0);
-  const lignesChg = ch.biens.reduce((s, b) => s + b.lignesCharges.reduce((u, x) => u + x.deductible, 0), 0);
-  const controles = [
-    ['Les recettes des biens font le total', sommeBiens('recettes') === t.recettes],
-    ['Les charges des biens font le total', sommeBiens('charges') === t.charges],
-    ['La liste de toutes les recettes fait le même total', lignesRec === t.recettes],
-    ['La liste de toutes les dépenses fait le même total', lignesChg === t.charges],
-    ['Charges = lignes 242 + 244 + 294', l[242] + l[244] + l[294] === t.charges],
-    ['Amortissements des biens = ligne 254 = dotations du 2033-C', sommeBiens('amort') === l[254] && l[254] === C.dotations],
-    ['Résultat comptable (310) = recettes − charges − amortissements', l[310] === t.recettes - t.charges - t.amort],
-    ['Résultat fiscal (352/354) = 310 + 318 − 350', l[352] - l[354] === l[310] + l[318] - l[350]],
-    ['Résultat après déficits (370) = résultat imposable', l[370] === f.imposable],
-    ['2033-C : valeur brute fin = début + achats', C.brutFin === C.brutDebut + C.augmentations],
-    ['2033-C : amortissements fin = début + dotations', C.amortFin === C.amortDebut + C.dotations],
-    ['Déficits fin = début − utilisés + nouveaux − perdus (10 ans)', D[870] === D[982] - D[983] + D[860] - D.perdus],
-    ['Amortissements différés fin = début − utilisés + nouveaux', D.ard.fin === D.ard.debut - D.ard.utilises + D.ard.nouveaux],
-    ...(lu.erreurs.length ? [['Onglet Immobilisations lisible (2033-C)', false]] : [])
-  ].map(([libelle, ok]) => ({ libelle, ok: !!ok }));
-  // Points comptables à trancher avec le comptable (pas des erreurs de calcul)
-  const points = [];
-  if (f.reportsDebut.ard > 0 && f.reportsDebut.deficits > 0) points.push("Ordre d'utilisation des reports : l'outil applique la règle du Conseil d'État (15/04/2015) — d'abord les amortissements reportés, ensuite les déficits. Fideliance a fait l'inverse en 2025 (déficits d'abord). Le total reporté est le même, mais les déficits disparaissent au bout de 10 ans : à confirmer avec Fideliance.");
-  if (ch.acquisitions.some((a) => a.dotation > 0)) points.push(`Achats à amortir : ${ch.acquisitions.filter((a) => a.dotation > 0).map((a) => `${a.objet} (${a.bien}, ${a.duree} ans à partir de ${a.date})`).join(' ; ')}. Durée et date de mise en service à confirmer avec Fideliance.`);
-  if (D.perdus) points.push(`Déficits perdus en fin d'année (règle des 10 ans) : ${(D.perdus / 100).toLocaleString('fr-FR')} €, hors du restant à reporter (ligne 870).`);
-  if (l[350] > 0) points.push('Ligne 350 : la déduction des amortissements reportés est placée en « déductions diverses » ; à confirmer avec Fideliance.');
-  points.push(...(ch.infos || []));
-  return { b: l, c: C, a: A, d: D, d2031, d2042, controles, points, erreurs: lu.erreurs };
-}
-
+// Déclaration (liasse 2031 / 2033, 2031 bis, état 39 C, 2042 C PRO) : api/_lmnp_liasse.js (05/12/2026, fichier trop gros)
 
 // Prélèvements sociaux sur les revenus LMNP perçus en 2026 : 18,6 % (LFSS 2026, CSG 10,6 % + CRDS 0,5 % + solidarité 7,5 %)
 export const PRELEVEMENTS_SOCIAUX = FISCALITE.prelevementsSociauxLMNP.pourcent; // config/fiscalite.json
@@ -844,13 +778,15 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const chemin = registreChemin(an);
   // 04/12 (audit 2, G2) : un onglet qui ne se lit pas (OneDrive en panne, onglet absent) n'est jamais pris pour un onglet vide :
   // erreur, liasse bloquée, rien gardé en cache. Seul un onglet présent et vide vaut []. Charges / Recettes en échec : l'erreur remonte.
-  const lus = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o) => lireOnglet(at, chemin, o).then((v) => ({ v, e: null }), (e) => { if (e.reconnect || /Charges|Recettes/.test(o)) throw e; return { v: null, e }; })));
+  const lus = await Promise.all(['Charges', 'Recettes', 'Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'].map((o) => lireOnglet(at, chemin, o).then((v) => ({ v, e: null }), (e) => { if (e.reconnect || /Charges|Recettes/.test(o)) throw e; return { v: null, e }; })));
   const [charges, recettes] = [lus[0].v, lus[1].v];
   if (!charges || !recettes) return { an, absent: true, registre: chemin };
   const illisibles = [];
-  const [amortissements, reports, immobilisations, bilan] = ['Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1'].map((o, i) => {
+  const [amortissements, reports, immobilisations, bilan, bilanN] = ['Amortissements', 'Reports', 'Immobilisations', 'Bilan N-1', 'Bilan N'].map((o, i) => {
     const x = lus[i + 2];
     if (x.v) return x.v;
+    // « Bilan N » (05/12) : facultatif, absent = bilan 2033-A « à compléter » (jamais bloquant pour le reste de la liasse)
+    if (o === 'Bilan N' && !x.e) return [];
     if (x.e || o !== 'Bilan N-1') illisibles.push(`Onglet « ${o} » ${x.e ? `illisible (${x.e.message})` : 'introuvable'} : liasse bloquée, réessaie dans une minute`);
     return [];
   });
@@ -859,7 +795,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
   let coherence = [];
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
-  const liasse = liasseLMNP(ch, { immobilisations, bilan });
+  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN });
   ch.erreurs.push(...liasse.erreurs);
   const data = /** @type {any} */ ({ an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
