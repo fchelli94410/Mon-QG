@@ -101,6 +101,8 @@ export async function modifierItem(id, body, { dominos = true } = {}) {
   if (relancesP) relancesP.catch(() => {});
   const item = await withRetry(() => patchItem(id, body, out));
   const avant = out.avant;
+  // 04/12 : un dossier changé depuis l'écran est recopié dans le cœur (les fiches y sont lues)
+  if (item && item.type === 'Projet') await (await import('./_coeur/fiches.js')).recopier(id).catch((e) => console.warn('fiche cœur', e.message));
   // 18/11 : « Abandonner » = rangée (Archivé) sans « Fait le » ; la fiche le dit en clair pour que Claude ne la croie pas faite
   if (body && body.abandon === true && item.archived) {
     await withRetry(() => notion(`blocks/${id}/children`, 'PATCH', { children: [{ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: 'Mon QG ' + dayParis(new Date()) + ' : abandonnée par Franck, PAS faite (plus d’actualité).' } }] } }] })).catch((e) => console.warn('note abandon', e.message));

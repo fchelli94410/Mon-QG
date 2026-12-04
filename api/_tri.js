@@ -1242,6 +1242,8 @@ async function jetonNeuf(scope) {
 // Ne touche pas aux mails (le rangement de la boîte reste la nuit).
 export async function entretienListe({ max = 40 } = {}) {
   const bilan = {};
+  // 04/12 : fiches créées à la main dans Notion recopiées dans le cœur (celles déjà dans le cœur ne sont pas écrasées)
+  bilan.fiches = await (await import('./_coeur/fiches.js')).importer().catch((e) => ({ erreur: e.message }));
   // 03/12 (Franck) : chaque tâche et attente rattachée à son dossier (lien Notion, sinon l'IA sûre, sinon une question)
   await (async () => {
     const { dossiersOuverts } = await import('./_dossiers.js');
@@ -1251,15 +1253,14 @@ export async function entretienListe({ max = 40 } = {}) {
     const tous = await dossiersOuverts();
     // 03/12 (Franck) : les petits dossiers « · » (une seule chose à suivre) deviennent des tâches ; fiche archivée
     const { transformerPetitsDossiers, estPetit } = await import('./_coeur/petits.js');
-    const { propsMiseAJour } = await import('./_dossiers.js');
-    const { notion, withRetry } = await import('./_lib.js');
+    const { propsMiseAJour, ecrirePageFiche } = await import('./_dossiers.js');
     const { jourParis } = await import('./_coeur/dates.js');
-    const devenus = await transformerPetitsDossiers(k, tous, (d, note) => withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note, clos: true }) })), jourParis());
+    const devenus = await transformerPetitsDossiers(k, tous, (d, note) => ecrirePageFiche(d.id, propsMiseAJour(d, { note, clos: true })), jourParis());
     bilan.petits = devenus; if (devenus.length) console.log('petits dossiers :', JSON.stringify(devenus));
     // 03/12 : dossiers déclarés finis à la revue du dimanche → fiche Notion archivée (rien n'est supprimé)
     const finis = await k.base.etats('dossier-fini:').catch(() => ({}));
     for (const d of tous.filter((x) => finis[x.id] && !finis[x.id].archive)) {
-      await withRetry(() => notion('pages/' + d.id, 'PATCH', { properties: propsMiseAJour(d, { note: 'Dossier fini (revue du dimanche)', clos: true }) }))
+      await ecrirePageFiche(d.id, propsMiseAJour(d, { note: 'Dossier fini (revue du dimanche)', clos: true }))
         .then(() => k.base.etatEcrire('dossier-fini:' + d.id, { ...finis[d.id], archive: jourParis() })).catch((e) => console.warn('dossier fini', e.message));
     }
     const dossiers = tous.filter((d) => !estPetit(d)).map((d) => ({ id: d.id, titre: d.titre, ou: d.fiche && d.fiche.ou, contact: d.contact }));

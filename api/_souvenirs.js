@@ -10,7 +10,7 @@
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
-import { versDossier, noter, ecrireFiche, dayParis } from './_dossiers.js';
+import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
 import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
@@ -565,7 +565,7 @@ export async function journalRapide(type, depuis, n = 25) {
 // ---------- Mail ENVOYÉ par Franck : rattaché à sa fiche et tâche cochée, dès l'envoi ----------
 const rt = (s) => ({ rich_text: s ? [{ type: 'text', text: { content: String(s).slice(0, 1990) } }] : [] });
 async function noterSurFiche(ficheId, m, sens) {
-  const page = await withRetry(() => notion('pages/' + ficheId));
+  const page = await lirePageFiche(ficheId); // 04/12 : fiche du cœur, copie Notion ensuite
   const d = versDossier(page);
   const quand = sens === 'envoyé' ? m.sentDateTime : m.receivedDateTime;
   const jour = dayParis(new Date(quand));
@@ -574,7 +574,7 @@ async function noterSurFiche(ficheId, m, sens) {
   const f = noter(d.fiche, jour, `mail ${sens} ${sens === 'envoyé' ? 'à' : 'de'} ${qui.name || qui.address || 'contact'} : « ${String(m.subject || '').slice(0, 80)} »`);
   const props = { 'Détail': rt(ecrireFiche(f)), 'Envoyé le': { date: { start: jour } }, 'Nombre de relances': { number: 0 } };
   if (sens === 'envoyé') props['Reporté au'] = { date: { start: dayParis(new Date(new Date(quand).getTime() + 4 * 86400000)) } };
-  await withRetry(() => notion('pages/' + ficheId, 'PATCH', { properties: props }));
+  await ecrirePageFiche(ficheId, props);
   return true;
 }
 export async function tachesOuvertes() {
