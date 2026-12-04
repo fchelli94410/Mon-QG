@@ -1193,6 +1193,26 @@
        "ou": "Fideliance"
       },
       {
+       "id": "greffe",
+       "nom": "Dépôt des comptes au greffe",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
+       ],
+       "dossiersMots": {
+        "re": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (dans le mois après l’approbation)"
+      },
+      {
        "id": "is",
        "nom": "Impôt sur les sociétés (solde et acomptes)",
        "freq": "an",

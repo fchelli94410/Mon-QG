@@ -930,6 +930,18 @@
        "ou": "Fideliance"
       },
       {
+       "id": "greffe",
+       "nom": "Dépôt des comptes au greffe",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": "@GREFFE",
+       "dossiers": ["{CI}/221 - Juridique"],
+       "dossiersMots": "@DEPOT_JURIDIQUE",
+       "collecte": "comptable",
+       "ou": "Fideliance (dans le mois après l’approbation)"
+      },
+      {
        "id": "is",
        "nom": "Impôt sur les sociétés (solde et acomptes)",
        "freq": "an",
