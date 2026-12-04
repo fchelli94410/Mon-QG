@@ -22,4 +22,4 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A13 | Copie de test du registre 2026 périmée (7 841 € et 13 292 € « provisoires ») | test périmé | L3 | ouverte | tests/registre-2026.json |
 | A14 | Sauvegarde de nuit jamais restaurée en test | reprise non testée | T5 | ouverte | .github/workflows/sauvegarde.yml |
 | A15 | Pas d'écran de contrôle avant dépôt | fonction absente | T3 | ouverte | |
-| A16 | Pas de dépôt en ligne de la liasse (choix payant : accord de Franck) | fonction absente | T4 | ouverte | |
+| A16 | Dépôt gratuit en ligne choisi (05/12) : pas encore d'écran qui donne chaque chiffre case par case | fonction absente | T4 | ouverte | seuil du réel simplifié contrôlé (T8) |
