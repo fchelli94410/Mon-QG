@@ -450,6 +450,14 @@ test('Question « réponse reçue » : dit le mail et l’attente ; inutile si l
   assert.equal(presenter(q, { relances: [] }).inutile, true);
 });
 
+test('Question de la fermeture seule : montre la preuve trouvée (fichier ou mail, date), pas « Mail de Un contact »', async () => {
+  const { presenter } = await import('../api/_coeur/api.js');
+  const texte = 'Fichier « 2026-11-24 - La Poste - Avis de réception » le 24/11 : ça règle « Accusé réception réclamation amende » ?';
+  const p = presenter({ texte, action: { type: 'fermer_relance', relance: 'r1' }, contexte: { preuve: true, titre: 'Accusé réception réclamation amende', sous: texte } }, { relances: [{ id: 'r1', objet: 'Accusé réception réclamation amende' }] });
+  assert.equal(p.sous, texte);
+  assert.ok(!/Un contact/.test(p.titre));
+});
+
 test('Programme : actions, échéances et relances sur la semaine, le mois, l’année ; retard en tête', async () => {
   const { programme } = await import('../api/_coeur/regles.js');
   const d = {

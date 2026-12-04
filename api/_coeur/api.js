@@ -136,6 +136,7 @@ function presenterBase(q, { taches = [], relances = [] } = {}) {
     // 03/12 (Franck) : on montre qui a écrit, l'objet, la date et l'attente concernée ; attente déjà close = question inutile
     const r = parId(relances, a.relance);
     if (!r) return INUTILE;
+    if (q.contexte && q.contexte.preuve) return { titre: court(q.contexte.titre, 70), sous: q.contexte.sous || '' }; // F5 : la question cite la preuve trouvée
     const m = /^(.*?) a écrit « (.*?) »/.exec(q.texte || '');
     const qui = nom(m ? m[1] : '') || 'Un contact';
     const objet = m && m[2] ? ` : « ${court(m[2], 40)} »` : '';

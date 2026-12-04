@@ -288,7 +288,7 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
       const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
       if (!rc || rc.statut !== 'ouverte') return;
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 40)}`, texte: q.texte, action: { type: 'fermer_relance', relance: rc.id },
-        contexte: { titre: court(r.dossier, 60), sous: q.texte, qui: r.contact || null, echeance: rc.prochaine || null } });
+        contexte: { preuve: true, titre: court(r.dossier, 60), sous: q.texte, qui: r.contact || null, echeance: rc.prochaine || null } });
     }
   };
   const bilan = await verifierAttentes({ ouvertes: await openRelances(), chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });
