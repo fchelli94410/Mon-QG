@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "annee2025": {
+  "sources": ["03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 27655
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -2766
+   },
+   {
+    "libelle": "Loyers Montévrain (revenus fonciers nets)",
+    "montant": 15
+   },
+   {
+    "libelle": "CSG déductible",
+    "montant": -163
+   }
+  ],
+  "revenuImposable": 24741,
+  "avis": {
+   "impot": 1203,
+   "acomptes": 6219,
+   "avance": 2604,
+   "rembourse": 2514,
+   "rembourseLe": "2026-07-24",
+   "rfr": 26749,
+   "tmi": 11
+  },
+  "pinel": 4340,
+  "points": [
+   {
+    "id": "pinel",
+    "titre": "Réduction Pinel oubliée",
+    "detail": "4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).",
+    "gain": 1203,
+    "action": "Corriger en ligne sur impots.gouv avant le 30/11/2026 (Espace particulier > Correction en ligne > case 7JW : 4 340 €).",
+    "echeance": "2026-11-30",
+    "qui": "Toi"
+   },
+   {
+    "id": "per",
+    "titre": "Plan retraite AG2R 2025",
+    "detail": "3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ? Une fois le Pinel corrigé, l’impôt 2025 tombe à 0 : le PER ne ferait plus rien gagner en 2025.",
+    "gain": 0,
+    "action": "Question posée à Fideliance (visio du 25/11).",
+    "qui": "Fideliance"
+   },
+   {
+    "id": "deficits",
+    "titre": "Anciennes pertes LMNP",
+    "detail": "L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration 2025 n’en reprenait que 7 841 €.",
+    "gain": null,
+    "action": "Faire confirmer par Fideliance les cases à remplir dans la correction en ligne (visio du 25/11).",
+    "qui": "Fideliance"
+   }
+  ]
+ },
+ "annee2026": {
+  "allocation": {
+   "libelle": "Allocation France Travail (travailleur indépendant), versée le 23/03/2026",
+   "montant": 4787,
+   "abattement": true
+  },
+  "loyersMontevrain2025": 15,
+  "revenuGerantDeclare2025": 27655,
+  "revenuGerantSansSalaire": 1500,
+  "pinel": 4340,
+  "comptesEtranger": [
+   {
+    "nom": "bunq (Pays-Bas)",
+    "ouvert": 2026,
+    "aDeclarer": true
+   },
+   {
+    "nom": "Binance",
+    "ouvert": 2025,
+    "aDeclarer": true
+   },
+   {
+    "nom": "Trade Republic (IBAN français)",
+    "ouvert": 2026,
+    "aDeclarer": false
+   }
+  ]
+ }
+}

@@ -10,7 +10,7 @@
   const remettre = (cle) => { try { const t = lire(); t[cle] = plusJours(2); localStorage.setItem('lmnp_tard', JSON.stringify(t)); } catch { /* rien */ } };
   const remis = (cle) => { const d = lire()[cle]; return d && d > auj(); };
   const eur = (n) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-  const COUL = { 'Le Havre': '#1D5FD8', 'Montévrain': '#C2255C', 'Saint-Maurice': '#1F7A45', 'Arles': '#C2410C', 'Courbevoie': '#6741D9' };
+  // Couleur de chaque bien : config/lmnp.json (champ couleur), envoyée avec les données
   const ENCOURAGE = ['Bien joué !', 'Et une de moins !', 'Ça avance !', 'Super !', 'Parfait !', 'Tu gères !'];
 
   // Les cartes à passer, dans l'ordre : documents, paiements, questions
@@ -24,7 +24,7 @@
       if (!cs.length) continue;
       const cle = pref + `doc|${b.id}|${doc.id}|${cs.map((c) => c.periode).join(',')}`;
       if (remis(cle)) continue;
-      out.push({ type: 'doc', cle, bien: b.id === 'banques' ? 'Banques' : b.id === 'fiscal' ? 'Impôts' : b.nom, titre: doc.nom,
+      out.push({ type: 'doc', cle, coul: b.couleur, bien: b.id === 'banques' ? 'Banques' : b.id === 'fiscal' ? 'Impôts' : b.nom, titre: doc.nom,
         quand: cs.map((c) => c.libelle).join(', '), ou: doc.ou, collecte: doc.collecte || doc.source, decisions: cs.map((c) => `doc|${b.id}|${doc.id}|${c.periode}`) });
     }
     // Fichiers rangés que l'outil ne reconnaît pas : Franck dit quel document c'est
@@ -100,7 +100,7 @@
     const ico = c.type === 'question' ? '❓' : c.type === 'paiement' ? '💳' : c.type === 'fichier' ? '🗂️' : '📄';
     const reste = etat.total - etat.faits - etat.tard;
     const motiv = reste === 1 ? 'Dernière carte !' : reste <= 3 ? `Plus que ${reste} !` : '';
-    ov.innerHTML = barre() + `<div class="jeu-scene"><article class="jeu-carte ${calme() ? '' : 'entre'}" style="--b:${COUL[c.bien] || '#14532D'}">
+    ov.innerHTML = barre() + `<div class="jeu-scene"><article class="jeu-carte ${calme() ? '' : 'entre'}" style="--b:${c.coul || '#14532D'}">
       <div class="jeu-tete"><span class="jeu-ico">${ico}</span><span class="jeu-bien">${esc(c.bien)}</span>${motiv ? `<span class="jeu-motiv">${motiv}</span>` : ''}</div>
       <h2>${esc(c.titre)}</h2>
       ${c.type === 'doc' ? `<p class="jeu-quand">Manque : <b>${esc(c.quand)}</b></p><p class="jeu-ou">Où le trouver : ${esc(c.ou)}</p><p class="jeu-aide">${esc(aide(c))}</p>` : ''}

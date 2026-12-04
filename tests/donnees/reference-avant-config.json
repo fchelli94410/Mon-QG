@@ -1,0 +1,4101 @@
+{
+ "SOCIETES": {
+  "participations": {
+   "id": "participations",
+   "nom": "Sociétés (contrôle)",
+   "titre": "Contrôle des sociétés",
+   "couleur": "#475569",
+   "domaine": "Immobilier",
+   "resume": "Sociétés où Franck a des intérêts : comptes faits par l’expert-comptable, ici seulement le contrôle (bilan, PV d’AG, compte courant)",
+   "attendu": {
+    "re": "othenys|sleeping ?paris|les ?3 ?m\\b|les trois m\\b|free ?riders|boost ?invest|5 ?fantastiques|cinq fantastiques|trident",
+    "f": "i"
+   },
+   "decisions": {
+    "fn": [
+     "01 - Immobilier/13.SCI & SAS/999.Comptabilité et Fiscalité/Contrôle des sociétés 2024 - décisions.json",
+     "01 - Immobilier/13.SCI & SAS/999.Comptabilité et Fiscalité/Contrôle des sociétés 2025 - décisions.json",
+     "01 - Immobilier/13.SCI & SAS/999.Comptabilité et Fiscalité/Contrôle des sociétés 2026 - décisions.json",
+     "01 - Immobilier/13.SCI & SAS/999.Comptabilité et Fiscalité/Contrôle des sociétés 2027 - décisions.json"
+    ]
+   },
+   "groupes": [
+    {
+     "id": "othenys",
+     "nom": "Othenys (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)",
+      "01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "sleepingparis",
+     "nom": "SleepingParis (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/132.SleepingParis (SAS)",
+      "01 - Immobilier/13.SCI & SAS/132.SleepingParis (SAS)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "les3m",
+     "nom": "Les 3M (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)",
+      "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "freeriders",
+     "nom": "Freeriders (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)",
+      "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "boostinvest",
+     "nom": "Boost Invest (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)",
+      "01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "les5fantastiques",
+     "nom": "Les 5 Fantastiques (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/136.Les5Fantastiques (SAS)",
+      "01 - Immobilier/13.SCI & SAS/136.Les5Fantastiques (SAS)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "letrident",
+     "nom": "Le Trident (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": [
+      "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)",
+      "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:compte courant|\\bcca?\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    }
+   ]
+  },
+  "fci": {
+   "id": "fci",
+   "nom": "FCI",
+   "titre": "Gestion FCI",
+   "couleur": "#1E3A8A",
+   "domaine": "Professionnel",
+   "resume": "Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)",
+   "attendu": {
+    "re": "\\bfci\\b|chrisland",
+    "f": "i"
+   },
+   "decisions": {
+    "fn": [
+     "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/Gestion FCI 2024 - décisions.json",
+     "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/Gestion FCI 2025 - décisions.json",
+     "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/Gestion FCI 2026 - décisions.json",
+     "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/Gestion FCI 2027 - décisions.json"
+    ]
+   },
+   "groupes": [
+    {
+     "id": "banque",
+     "nom": "Banque",
+     "gestion": "Crédit Agricole (compte courant FCI)",
+     "dossiers": [
+      "02 - Activités Professionnelles/21.FCI/215 - Banque"
+     ],
+     "docs": [
+      {
+       "id": "releve",
+       "nom": "Relevé du compte courant",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 28,
+       "mots": {
+        "re": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (code SMS)"
+      },
+      {
+       "id": "frais",
+       "nom": "Relevé annuel des frais bancaires",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (documents)"
+      },
+      {
+       "id": "titres",
+       "nom": "Historique des opérations du compte-titres (avis d’opéré)",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "historique des op[ée]rations|avis (d.)?op[ée]r",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres, documents)"
+      },
+      {
+       "id": "portefeuille",
+       "nom": "Relevé du portefeuille titres au 31 décembre",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "portefeuille",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres)"
+      },
+      {
+       "id": "ifu",
+       "nom": "IFU (dividendes et cessions de l’année)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (février-mars)"
+      }
+     ]
+    },
+    {
+     "id": "frais",
+     "nom": "Factures et notes de frais",
+     "gestion": "Un dossier par mois dans 214 (FRAIS AAAA/MMAA)",
+     "dossiers": [
+      {
+       "fn": [
+        "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2024",
+        "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2025",
+        "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026",
+        "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2027"
+       ]
+      }
+     ],
+     "docs": [
+      {
+       "id": "note",
+       "nom": "Factures et justificatifs du mois",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 28,
+       "mots": {
+        "re": ".",
+        "f": ""
+       },
+       "collecte": "toi",
+       "ou": "factures, tickets et notes de frais du mois"
+      },
+      {
+       "id": "free",
+       "nom": "Box internet Free (payée par FCI depuis août 2025)",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 5,
+       "mots": {
+        "re": "\\bfree\\b(?![ -]?mobile)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Free (espace abonné)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "navigo",
+       "nom": "Navigo",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 10,
+       "activite": true,
+       "mots": {
+        "re": "navigo|iledefrance|ratp",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "Île-de-France Mobilités (seulement les mois où tu en achètes)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "claude",
+       "nom": "Abonnement Claude (Anthropic)",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 14,
+       "mots": {
+        "re": "anthropic|claude\\.ai|abonnement claude|(?<![\\w-])claude (?:pro|max|team)\\b|re[çc]u claude\\b|(?:^|\\s)-\\s*claude\\s*-",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "reçu Anthropic par mail (abonnement depuis août 2026)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        },
+        "2026": {
+         "mois": [
+          8,
+          9,
+          10,
+          11,
+          12
+         ]
+        }
+       }
+      },
+      {
+       "id": "openai",
+       "nom": "Abonnement ChatGPT (OpenAI)",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 28,
+       "mots": {
+        "re": "openai|chatgpt",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "reçu OpenAI ou PayPal par mail",
+       "activite": true,
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "ovh",
+       "nom": "Nom de domaine OVH",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bovh\\b",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "facture OVH par mail",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "microsoft",
+       "nom": "Microsoft 365",
+       "freq": "an",
+       "limite": 11,
+       "mots": {
+        "re": "^(?!.*(?:\\bstore\\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\\bm365\\b|microsoft\\b.*\\bfci\\b)",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "facture Microsoft par mail"
+      },
+      {
+       "id": "hostinger",
+       "nom": "Hébergement Hostinger (site et mail FCI)",
+       "freq": "an",
+       "limite": 5,
+       "mots": {
+        "re": "hostinger",
+        "f": "i"
+       },
+       "collecte": "mail",
+       "ou": "facture Hostinger ou PayPal par mail",
+       "parAn": {
+        "2025": {
+         "absent": true
+        },
+        "2026": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "fideliance",
+       "nom": "Facture d’honoraires Fideliance",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "fideliance",
+        "f": "i"
+       },
+       "dossiers": [
+        {
+         "fn": [
+          "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2025",
+          "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2026",
+          "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2027",
+          "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS 2028"
+         ]
+        }
+       ],
+       "collecte": "mail",
+       "ou": "Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "comptes",
+     "nom": "Comptes annuels et impôts",
+     "gestion": "Exercice du 1er janvier au 31 décembre",
+     "dossiers": [
+      "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse",
+       "freq": "an-1",
+       "limite": 5,
+       "mots": {
+        "re": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (liasse due mi-mai)"
+      },
+      {
+       "id": "fec",
+       "nom": "Fichier des écritures comptables (FEC) ou grand livre",
+       "freq": "an-1",
+       "limite": 6,
+       "mots": {
+        "re": "\\bfec\\b|[ée]critures comptables|grand livre|gd livre",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (le grand livre vaut le FEC)"
+      },
+      {
+       "id": "appro",
+       "nom": "Décisions de l’associé unique (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b|affectation (du )?r[ée]sultat",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/21.FCI/211 - Juridique"
+       ],
+       "dossiersMots": {
+        "re": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (avant le 30 juin)"
+      },
+      {
+       "id": "greffe",
+       "nom": "Dépôt des comptes au greffe",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/21.FCI/211 - Juridique"
+       ],
+       "dossiersMots": {
+        "re": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (dans le mois après l’approbation)"
+      },
+      {
+       "id": "is",
+       "nom": "Impôt sur les sociétés (solde et acomptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 5,
+       "mots": {
+        "re": "imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "cfe",
+       "nom": "Avis de CFE",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bcfe\\b|cotisation fonci[èe]re des entreprises",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)"
+      }
+     ]
+    },
+    {
+     "id": "social",
+     "nom": "Urssaf du gérant",
+     "gestion": "Cotisations du gérant payées par FCI (compte indépendant urssaf.fr)",
+     "dossiers": [
+      "02 - Activités Professionnelles/21.FCI/216 - Rémunération et social"
+     ],
+     "docs": [
+      {
+       "id": "echeancier",
+       "nom": "Échéancier des cotisations Urssaf du gérant",
+       "freq": "an",
+       "limite": 3,
+       "mots": {
+        "re": "^(?=.*urssaf)(?=.*(?:[ée]ch[ée]ancier|appel|cotisations?))(?!.*attestation)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "urssaf.fr (compte indépendant, documents)"
+      },
+      {
+       "id": "attestation",
+       "nom": "Attestation annuelle des cotisations Urssaf versées",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "^(?=.*urssaf)(?=.*attestation)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "urssaf.fr (compte indépendant, attestations)"
+      }
+     ]
+    },
+    {
+     "id": "juridique",
+     "nom": "Juridique (une fois)",
+     "gestion": "Documents à garder tant que la société existe",
+     "dossiers": [
+      "02 - Activités Professionnelles/21.FCI/211 - Juridique"
+     ],
+     "docs": [
+      {
+       "id": "statuts",
+       "nom": "Statuts à jour",
+       "freq": "unique",
+       "mots": {
+        "re": "statuts",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "greffe ou Fideliance"
+      },
+      {
+       "id": "kbis",
+       "nom": "Extrait Kbis",
+       "freq": "unique",
+       "mots": {
+        "re": "kbis",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "infogreffe.fr ou monidenum (gratuit pour le dirigeant)"
+      },
+      {
+       "id": "rbe",
+       "nom": "Déclaration des bénéficiaires effectifs",
+       "freq": "unique",
+       "mots": {
+        "re": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "convention",
+       "nom": "Convention de location du bureau à Saint-Maurice",
+       "freq": "unique",
+       "mots": {
+        "re": "convention|pr[êe]t [àa] usage",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "toi (2013 + avenants)"
+      }
+     ]
+    }
+   ]
+  },
+  "chelsy": {
+   "id": "chelsy",
+   "nom": "Chelsy Invest",
+   "titre": "Gestion Chelsy Invest",
+   "couleur": "#7C2D12",
+   "domaine": "Immobilier",
+   "resume": "Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)",
+   "attendu": "TEST",
+   "decisions": {
+    "fn": [
+     "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/Gestion Chelsy Invest 2024 - décisions.json",
+     "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/Gestion Chelsy Invest 2025 - décisions.json",
+     "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/Gestion Chelsy Invest 2026 - décisions.json",
+     "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/Gestion Chelsy Invest 2027 - décisions.json"
+    ]
+   },
+   "groupes": [
+    {
+     "id": "banque",
+     "nom": "Banque",
+     "gestion": "Crédit Agricole (compte courant, compte excédent, dépôt à terme)",
+     "dossiers": [
+      "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque"
+     ],
+     "docs": [
+      {
+       "id": "releve",
+       "nom": "Relevé du compte courant",
+       "freq": "mois",
+       "mois": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "jour": 28,
+       "mots": {
+        "re": "compte courant",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (code SMS)"
+      },
+      {
+       "id": "frais",
+       "nom": "E-relevé des frais bancaires",
+       "freq": "mois",
+       "mois": [
+        1,
+        4,
+        7,
+        10
+       ],
+       "jour": 28,
+       "moisSuivant": true,
+       "mots": {
+        "re": "e.relev[ée]|frais bancaires",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (documents)",
+       "parAn": {
+        "2025": {
+         "mois": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+         ]
+        }
+       }
+      },
+      {
+       "id": "excedent",
+       "nom": "Relevé du compte excédent",
+       "freq": "trimestre",
+       "mots": {
+        "re": "exc[ée]dent",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      },
+      {
+       "id": "dat",
+       "nom": "Relevé du dépôt à terme",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bDAT\\b|d[ée]p[ôo]t [àa] terme|compte [àa] terme",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      },
+      {
+       "id": "ifu",
+       "nom": "IFU (revenus de placement de l’année)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (février-mars)"
+      },
+      {
+       "id": "epargne",
+       "nom": "Relevé annuel épargne professionnelle",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "[ée]pargne professionnelle",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      }
+     ]
+    },
+    {
+     "id": "sci",
+     "sansClasser": true,
+     "nom": "Les SCI détenues",
+     "gestion": "Comptes de l’exercice précédent, envoyés par Fideliance",
+     "dossiers": [
+      "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts",
+      "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif",
+      "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif",
+      "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif"
+     ],
+     "docs": [
+      {
+       "id": "les3m",
+       "nom": "Les 3M : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "les ?3 ?m.{0,40}(plaquette|bilan|comptes|\\bag\\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cc3m",
+       "nom": "Les 3M : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*les ?3 ?m\\b)(?=.*(?:compte courant.{0,30}chelsy|\\bcc\\b.{0,10}chelsy))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "freeriders",
+       "nom": "Les Freeriders : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\\bcomptes\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "trident",
+       "nom": "Le Trident : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\\bcomptes\\b))",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "ccfreeriders",
+       "nom": "Les Freeriders : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cctrident",
+       "nom": "Le Trident : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "comptes",
+     "nom": "Comptes annuels et impôts",
+     "gestion": "Exercice du 1er janvier au 31 décembre",
+     "dossiers": [
+      "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts"
+     ],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse",
+       "freq": "an-1",
+       "limite": 5,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|comptes annuels)",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (liasse due mi-mai)"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’assemblée générale (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b)",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
+       ],
+       "dossiersMots": {
+        "re": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (avant le 30 juin)"
+      },
+      {
+       "id": "affectation",
+       "nom": "Décision d’affectation du résultat",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:affectation (du )?r[ée]sultat|approbation (des )?comptes)",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
+       ],
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "is",
+       "nom": "Impôt sur les sociétés (solde et acomptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 5,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d))",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "cfe",
+       "nom": "Avis de CFE",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bcfe\\b|cotisation fonci[èe]re des entreprises)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)"
+      },
+      {
+       "id": "fideliance",
+       "nom": "Factures d’honoraires Fideliance (bilan et AG)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:fideliance)",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais"
+       ],
+       "collecte": "mail",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "recudon",
+       "nom": "Reçu fiscal du don (réduction mécénat)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:re[çc]u fiscal|re[çc]u.{0,20}don|cerfa.{0,10}11580|saint.?amour)",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais"
+       ],
+       "collecte": "toi",
+       "ou": "association bénéficiaire (Saint-Amour)"
+      },
+      {
+       "id": "droits",
+       "nom": "Justificatif des droits d’enregistrement (240 € en 2025)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:^(?!.*\\binpi\\b)(?!.*\\bmarque\\b).*(?:droits? d.enregistrement|(?<!certificat d.)enregistrement))",
+        "f": "i"
+       },
+       "dossiers": [
+        "02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais"
+       ],
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel) ou Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "juridique",
+     "nom": "Juridique (une fois)",
+     "gestion": "Documents à garder tant que la société existe",
+     "dossiers": [
+      "02 - Activités Professionnelles/22.Chelsy Invest/221 - Juridique"
+     ],
+     "docs": [
+      {
+       "id": "statuts",
+       "nom": "Statuts à jour",
+       "freq": "unique",
+       "mots": {
+        "re": "statuts",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "greffe ou Fideliance"
+      },
+      {
+       "id": "rbe",
+       "nom": "Déclaration des bénéficiaires effectifs",
+       "freq": "unique",
+       "mots": {
+        "re": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cession",
+       "nom": "Actes de cession de parts (Chrisland, FCI, Krisscorp)",
+       "freq": "unique",
+       "mots": {
+        "re": "cession de parts|cession.{0,20}parts",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "convention",
+       "nom": "Convention de location du bureau à Saint-Maurice",
+       "freq": "unique",
+       "mots": {
+        "re": "convention|pr[êe]t [àa] usage",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "toi (2013 + avenants)"
+      }
+     ]
+    }
+   ]
+  },
+  "perso": {
+   "id": "perso",
+   "nom": "Compta perso",
+   "titre": "Compta et impôts perso",
+   "couleur": "#5B21B6",
+   "domaine": "Personnel",
+   "resume": "Impôt sur le revenu du foyer : déclaration de mai, avis d’août, justificatifs reçus en début d’année",
+   "attendu": {
+    "re": "imp[ôo]ts? (sur le revenu|perso)|\\bIR\\b|d[ée]claration de revenus|\\bifu\\b|ag2r|\\bper\\b|pinel|madelin|pr[ée]l[èe]vement [àa] la source",
+    "f": "i"
+   },
+   "decisions": {
+    "fn": [
+     "03 - Finances personnelles/31 - Impôts/Gestion perso 2024 - décisions.json",
+     "03 - Finances personnelles/31 - Impôts/Gestion perso 2025 - décisions.json",
+     "03 - Finances personnelles/31 - Impôts/Gestion perso 2026 - décisions.json",
+     "03 - Finances personnelles/31 - Impôts/Gestion perso 2027 - décisions.json"
+    ]
+   },
+   "groupes": [
+    {
+     "id": "declaration",
+     "nom": "Déclaration et avis de l’année",
+     "gestion": "Déclaration en mai (revenus de l’an passé), avis en août",
+     "dossiers": [
+      "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026",
+      {
+       "fn": [
+        "03 - Finances personnelles/31 - Impôts/Revenus 2023",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2024",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2025",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2026"
+       ]
+      },
+      {
+       "fn": [
+        "03 - Finances personnelles/31 - Impôts/Revenus 2024",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2025",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2026",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2027"
+       ]
+      }
+     ],
+     "docs": [
+      {
+       "id": "avance",
+       "nom": "Avance de janvier (réductions et crédits d’impôt)",
+       "freq": "an",
+       "limite": 2,
+       "mots": {
+        "re": "avance de r[ée]ductions|avance.{0,20}cr[ée]dits? d.imp[ôo]t",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (messagerie)"
+      },
+      {
+       "id": "decla",
+       "nom": "Déclaration de revenus (copie et accusé de réception)",
+       "freq": "an",
+       "limite": 6,
+       "mots": {
+        "re": "d[ée]claration.{0,20}revenus|\\b2042\\b|accus[ée] de r[ée]ception.{0,40}(d[ée]claration|imp[ôo]t|revenus)|(d[ée]claration|imp[ôo]t|revenus).{0,40}accus[ée] de r[ée]ception",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (Mes documents)"
+      },
+      {
+       "id": "avis",
+       "nom": "Avis d’impôt sur le revenu",
+       "freq": "an",
+       "limite": 9,
+       "mots": {
+        "re": "^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (Mes documents, fin juillet)"
+      }
+     ]
+    },
+    {
+     "id": "justificatifs",
+     "nom": "Justificatifs des revenus de l’année",
+     "gestion": "Reçus en début d’année suivante, pour la déclaration de mai",
+     "sansClasser": true,
+     "dossiers": [
+      {
+       "fn": [
+        "03 - Finances personnelles/31 - Impôts/Revenus 2024",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2025",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2026",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2027"
+       ]
+      },
+      {
+       "fn": [
+        "03 - Finances personnelles/31 - Impôts/Revenus 2025",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2026",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2027",
+        "03 - Finances personnelles/31 - Impôts/Revenus 2028"
+       ]
+      },
+      "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/3 - Taxe foncière et assurance"
+     ],
+     "docs": [
+      {
+       "id": "ifu",
+       "nom": "IFU des banques et de la bourse",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "chaque banque (février-mars)"
+      },
+      {
+       "id": "cessions",
+       "nom": "Relevé annuel des cessions (plus-values bourse)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "cessions?.{0,20}valeurs|plus.values|instruments financiers",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "banque ou courtier"
+      },
+      {
+       "id": "per",
+       "nom": "Attestation fiscale PER / retraite AG2R",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|[ée]pargne retraite)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "AG2R La Mondiale (espace client)"
+      },
+      {
+       "id": "pinel",
+       "nom": "Justificatifs Pinel (loyers et charges du bien)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "pinel",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "gestionnaire du bien Pinel"
+      },
+      {
+       "id": "francetravail",
+       "nom": "Attestation fiscale France Travail",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "france ?travail|p[ôo]le emploi",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "francetravail.fr (Mes attestations)"
+      },
+      {
+       "id": "interetslcl",
+       "nom": "Attestation des intérêts du prêt LCL (Montévrain)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier|emprunt)|RELEVEANNUELDINTERETS",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "LCL (espace client, documents, février)"
+      },
+      {
+       "id": "recapbaltard",
+       "nom": "Récapitulatif annuel de gérance Baltard (F2 Pinel)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "baltard|r[ée]capitulatif annuel|\\bcrg\\b.{0,20}annuel",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Immo Baltard (à demander à Karine Lerman)"
+      },
+      {
+       "id": "tfmontevrain",
+       "nom": "Taxe foncière Montévrain (F2 et parking, revenus fonciers)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "taxe fonci[èe]re.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}taxe fonci[èe]re|\\bMTV\\b.{0,10}taxe fonci[èe]re",
+        "f": "i"
+       },
+       "siDossier": [
+        {
+         "re": "mont[ée]vrain",
+         "f": "i"
+        },
+        {
+         "re": "taxe fonci[èe]re",
+         "f": "i"
+        }
+       ],
+       "collecte": "toi",
+       "ou": "impots.gouv (espace particulier, avis de taxe foncière)"
+      },
+      {
+       "id": "copromontevrain",
+       "nom": "Relevé annuel des charges de copropriété Montévrain",
+       "freq": "an",
+       "apres": 6,
+       "mots": {
+        "re": "r[ée]capitulatif de charges|charges? de copro.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}charges? de copro|matera|\\basl\\b",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "syndic ASL Immobilier (avant : Matera)"
+      },
+      {
+       "id": "gerant",
+       "nom": "Montant du revenu de gérant FCI et de la CSG déductible (cases 1GB et 6DE)",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant",
+        "f": "i"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (avec le bilan FCI)"
+      },
+      {
+       "id": "etranger",
+       "nom": "Relevés annuels des comptes à l’étranger (Binance, bunq) pour le formulaire 3916",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "binance|bunq|\\b3916\\b",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Binance et bunq (relevé annuel ou attestation)"
+      },
+      {
+       "id": "plateformes",
+       "nom": "Récapitulatifs annuels des plateformes (Airbnb, Booking) pour la rubrique économie collaborative",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "airbnb.{0,40}(annuel|r[ée]capitulatif|rapport)|booking.{0,40}(annuel|r[ée]capitulatif)|(annuel|rapport).{0,30}(airbnb|booking)",
+        "f": "i"
+       },
+       "collecte": "toi",
+       "ou": "Airbnb et Booking (espace hôte, janvier)"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "attendus": {
+  "participations": [
+   false,
+   false,
+   false,
+   true,
+   false,
+   false
+  ],
+  "fci": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "chelsy": [
+   true,
+   true,
+   false,
+   true,
+   false,
+   true
+  ],
+  "perso": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ]
+ },
+ "BIENS": [
+  {
+   "id": "lehavre",
+   "nom": "Le Havre",
+   "gestion": "Agence Poulet (longue durée)",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/111-Le Havre - Raspail",
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Le Havre",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Le Havre",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Le Havre",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Le Havre"
+     ]
+    }
+   ],
+   "docs": [
+    {
+     "id": "crg",
+     "nom": "Relevé de gérance Poulet",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "poulet|g[ée]rance",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Cabinet Poulet"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété (YS)",
+     "freq": "trimestre",
+     "mots": {
+      "re": "syndic|appel de fonds|appels? (de )?provisions?|\\bAF T\\d|copro|charges de copro",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "eau",
+     "nom": "Facture d'eau",
+     "freq": "an",
+     "limite": 6,
+     "mots": {
+      "re": "\\beau\\b",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Le Havre Métropole"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "taxe fonci|\\bTF\\b|avis.*fonci",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance propriétaire (PNO)",
+     "freq": "an",
+     "limite": 6,
+     "mots": {
+      "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL (Pacifica)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt LCL",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": {
+      "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "bail",
+     "nom": "Bail en cours",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bbail\\b",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Cabinet Poulet"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": {
+      "re": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Mandat de gestion Poulet",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Cabinet Poulet"
+    }
+   ]
+  },
+  {
+   "id": "montevrain",
+   "nom": "Montévrain (studio)",
+   "gestion": "Immo Baltard (longue durée)",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM",
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Montévrain",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Montévrain",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Montévrain",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Montévrain"
+     ]
+    }
+   ],
+   "docs": [
+    {
+     "id": "crg",
+     "nom": "Compte rendu de gérance Baltard",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": {
+      "re": "baltard|\\bcrg\\b",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Immo Baltard"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété",
+     "freq": "trimestre",
+     "mots": {
+      "re": "matera|citya|syndic|appel de fonds|appels? (de )?provisions?|copro",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "taxe fonci|\\bTF\\b|avis.*fonci",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+      "f": "i"
+     },
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er octobre)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt LCL",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": {
+      "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "bail",
+     "nom": "Bail en cours",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bbail\\b",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Immo Baltard"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "programme",
+     "nom": "Clé de répartition studio / F2 (document du programme)",
+     "freq": "unique",
+     "mots": {
+      "re": "programme|cl[ée] de r[ée]partition|modulable",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "promoteur ou notaire"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": {
+      "re": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Mandat de gestion Baltard",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Immo Baltard"
+    }
+   ]
+  },
+  {
+   "id": "saintmaurice",
+   "nom": "Saint-Maurice",
+   "gestion": "Toi (courte durée)",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/113-Saint-Maurice - Résidence principale",
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Saint-Maurice",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Saint-Maurice",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Saint-Maurice",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Saint-Maurice"
+     ]
+    },
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Recettes"
+     ]
+    }
+   ],
+   "docs": [
+    {
+     "id": "booking",
+     "nom": "Facture commission Booking",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": "booking.*commission|commission.*booking",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Booking (extranet, code SMS)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "mois": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ]
+      }
+     }
+    },
+    {
+     "id": "airbnb",
+     "nom": "Export annuel Airbnb (revenus et frais)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "airbnb",
+      "f": "i"
+     },
+     "collecte": "robot:airbnb",
+     "ou": "Airbnb (historique des transactions)",
+     "activite": true
+    },
+    {
+     "id": "abritel",
+     "nom": "Export annuel Abritel (paiements)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "abritel",
+      "f": "i"
+     },
+     "collecte": "robot:abritel",
+     "ou": "Abritel (paiements)",
+     "activite": true
+    },
+    {
+     "id": "elec",
+     "nom": "Électricité (échéancier OHM + régularisation annuelle)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier",
+      "f": "i"
+     },
+     "collecte": "robot:ohm",
+     "ou": "OHM Énergie (mensualisé : pas de facture mensuelle)"
+    },
+    {
+     "id": "box",
+     "nom": "Box internet Free (part perso)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "jour": 2,
+     "mots": {
+      "re": "\\bfree\\b",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Free (payée par FCI depuis août 2025)",
+     "absent": true,
+     "parAn": {
+      "2025": {
+       "absent": false
+      }
+     }
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété (ETC Gestion)",
+     "freq": "trimestre",
+     "mots": {
+      "re": "syndic|appel de fonds|appels? (de )?provisions?|\\bAF T\\d|copro|charges de copro",
+      "f": "i"
+     },
+     "collecte": "robot:etcgestion",
+     "ou": "ETC Gestion (Orchestra)"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro",
+      "f": "i"
+     },
+     "collecte": "robot:etcgestion",
+     "ou": "ETC Gestion (exercice au 30/09)"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "taxe fonci|\\bTF\\b|avis.*fonci",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance habitation",
+     "freq": "an",
+     "limite": 3,
+     "mots": {
+      "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+      "f": "i"
+     },
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er mars)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt BRED",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": {
+      "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "ETC Gestion"
+    },
+    {
+     "id": "conventions",
+     "nom": "Conventions de location FCI et Chelsy Invest",
+     "freq": "unique",
+     "mots": {
+      "re": "convention|pr[êe]t [àa] usage",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "toi (2013 + avenants)"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": {
+      "re": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ]
+  },
+  {
+   "id": "arles",
+   "nom": "Arles",
+   "gestion": "Conciergerie arlésienne (courte durée)",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/115-Arles - André Benoît",
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Arles",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Arles",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Arles",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Arles"
+     ]
+    },
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Recettes",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Recettes"
+     ]
+    }
+   ],
+   "docs": [
+    {
+     "id": "booking",
+     "nom": "Facture commission Booking",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": "booking.*commission|commission.*booking",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Booking (extranet, code SMS)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "airbnb",
+     "nom": "Export annuel Airbnb (revenus et frais)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "airbnb",
+      "f": "i"
+     },
+     "collecte": "robot:airbnb",
+     "ou": "Airbnb (historique des transactions)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "abritel",
+     "nom": "Export annuel Abritel (paiements)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "abritel",
+      "f": "i"
+     },
+     "collecte": "robot:abritel",
+     "ou": "Abritel (paiements)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "elec",
+     "nom": "Facture électricité",
+     "freq": "mois",
+     "mois": [
+      1,
+      3,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": {
+      "re": "\\b(edf|ohm)\\b|[ée]lectricit",
+      "f": "i"
+     },
+     "collecte": "robot:ohm",
+     "ou": "EDF puis OHM Énergie",
+     "parAn": {
+      "2025": {
+       "mois": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11
+       ],
+       "ou": "EDF (tous les 2 mois)"
+      }
+     }
+    },
+    {
+     "id": "box",
+     "nom": "Box internet RED by SFR",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": {
+      "re": "red by sfr|\\bsfr\\b",
+      "f": "i"
+     },
+     "collecte": "robot:redsfr",
+     "ou": "RED by SFR"
+    },
+    {
+     "id": "eau",
+     "nom": "Facture d'eau (ACCM)",
+     "freq": "an",
+     "limite": 6,
+     "mots": {
+      "re": "\\baccm\\b|\\beau\\b",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "ACCM"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "taxe fonci|\\bTF\\b|avis.*fonci",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 5,
+     "mots": {
+      "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+      "f": "i"
+     },
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er mai)"
+    },
+    {
+     "id": "concierge",
+     "nom": "Relevé annuel conciergerie",
+     "freq": "an+1",
+     "limite": 1,
+     "mots": {
+      "re": "conciergerie",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Conciergerie arlésienne"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt Crédit Agricole",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": {
+      "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": {
+      "re": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "mandat",
+     "nom": "Contrat de la Conciergerie arlésienne",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Céline"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ]
+  },
+  {
+   "id": "courbevoie",
+   "nom": "Courbevoie",
+   "gestion": "Cleerz (courte durée)",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/112-Courbevoie",
+    {
+     "fn": [
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP24/Courbevoie",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP25/Courbevoie",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP26/Courbevoie",
+      "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP27/Courbevoie"
+     ]
+    }
+   ],
+   "docs": [
+    {
+     "id": "rapport",
+     "nom": "Rapport de gestion Cleerz",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "rapport.*cleerz|cleerz.*rapport",
+      "f": "i"
+     },
+     "collecte": "robot:cleerz",
+     "ou": "Cleerz",
+     "parAn": {
+      "2025": {
+       "freq": "an",
+       "limite": 12,
+       "nom": "Rapport annuel Cleerz"
+      }
+     }
+    },
+    {
+     "id": "facture",
+     "nom": "Facture Cleerz",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "cleerz.*(facture|FAC-)|facture.*cleerz",
+      "f": "i"
+     },
+     "collecte": "robot:cleerz",
+     "ou": "Cleerz"
+    },
+    {
+     "id": "elec",
+     "nom": "Facture électricité OHM",
+     "freq": "mois",
+     "mois": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 28,
+     "mots": {
+      "re": "\\b(edf|ohm)\\b|[ée]lectricit",
+      "f": "i"
+     },
+     "collecte": "robot:ohm",
+     "ou": "OHM Énergie",
+     "parAn": {
+      "2025": {
+       "mois": [
+        1,
+        2,
+        5,
+        7,
+        9,
+        11
+       ],
+       "nom": "Facture électricité EDF",
+       "ou": "EDF (tous les 2 mois environ)"
+      }
+     }
+    },
+    {
+     "id": "box",
+     "nom": "Box internet Orange, puis Sosh",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 19,
+     "mots": {
+      "re": "\\borange\\b|\\bsosh\\b",
+      "f": "i"
+     },
+     "collecte": "robot:orange",
+     "ou": "Orange, puis Sosh (même compte Orange)"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété",
+     "freq": "trimestre",
+     "mots": {
+      "re": "estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\\bAF T\\d",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "L'ADB (et espace Estale)"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "L'ADB"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": {
+      "re": "taxe fonci|\\bTF\\b|avis.*fonci",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 4,
+     "mots": {
+      "re": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+      "f": "i"
+     },
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er avril)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance des prêts Crédit Agricole",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": {
+      "re": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "L'ADB"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": {
+      "re": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Contrat de gestion Cleerz",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat.{0,20}(gestion|conciergerie|cleerz)|cleerz.{0,20}contrat",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "Cleerz"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ]
+  },
+  {
+   "id": "fiscal",
+   "nom": "Impôts et comptable (tous les biens)",
+   "gestion": "Déclarations de l'activité LMNP",
+   "dossiers": [
+    "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP"
+   ],
+   "docs": [
+    {
+     "id": "cfe",
+     "nom": "Avis de CFE",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bcfe\\b|cotisation fonci[èe]re des entreprises",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv (espace professionnel)"
+    },
+    {
+     "id": "liasse",
+     "nom": "Liasse et bilan",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "liasse|plaquette|\\b203[13]\\b|bilan",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Fideliance (dernière fois en 2026)"
+    },
+    {
+     "id": "amort",
+     "nom": "Tableau des amortissements et des déficits reportés",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "amortissements?|d[ée]ficits?|plaquette|liasse",
+      "f": "i"
+     },
+     "collecte": "mail",
+     "ou": "Fideliance, puis calculé par l’outil"
+    },
+    {
+     "id": "siret",
+     "nom": "Avis de situation SIRENE (n° SIRET de l’activité)",
+     "freq": "unique",
+     "mots": {
+      "re": "siret|siren|sirene|avis de situation|\\bp0i\\b|insee",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "avis-situation-sirene.insee.fr (gratuit)"
+    }
+   ]
+  },
+  {
+   "id": "banques",
+   "nom": "Relevés bancaires",
+   "gestion": "Un relevé par mois et par banque",
+   "dossiers": [],
+   "docs": [
+    {
+     "id": "bred",
+     "nom": "BRED (Saint-Maurice)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/BRED",
+     "collecte": "toi",
+     "ou": "BRED (code SMS)"
+    },
+    {
+     "id": "lcl",
+     "nom": "LCL (Le Havre, Montévrain)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "moisSuivant": true,
+     "couvrePrecedent": true,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/LCL",
+     "collecte": "toi",
+     "ou": "LCL (code SMS)"
+    },
+    {
+     "id": "ca",
+     "nom": "Crédit Agricole (Arles, Courbevoie)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/Crédit Agricole",
+     "collecte": "toi",
+     "ou": "Crédit Agricole (code SMS)"
+    },
+    {
+     "id": "sg",
+     "nom": "Société Générale (recettes)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 22,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/Société Générale",
+     "collecte": "toi",
+     "ou": "Société Générale (code SMS)"
+    },
+    {
+     "id": "n26",
+     "nom": "N26 (achats pour les biens)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 28,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/N26",
+     "collecte": "toi",
+     "ou": "N26 (appli > Relevés)"
+    },
+    {
+     "id": "bunq",
+     "nom": "bunq (export par sous-compte, à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": "bunq",
+      "f": "i"
+     },
+     "dossier": "03 - Finances personnelles/Banques/bunq",
+     "collecte": "toi",
+     "ou": "bunq (appli > relevé sur période, un par sous-compte)"
+    },
+    {
+     "id": "tr",
+     "nom": "Trade Republic (export à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "03 - Finances personnelles/Banques/Trade Republic",
+     "collecte": "toi",
+     "ou": "Trade Republic (appli > Documents)"
+    },
+    {
+     "id": "paypal",
+     "nom": "PayPal (relevé d’activité à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": "paypal",
+      "f": "i"
+     },
+     "dossier": "03 - Finances personnelles/Banques/PayPal",
+     "collecte": "toi",
+     "ou": "PayPal (Activité > Relevés > relevé d’activité)"
+    }
+   ]
+  }
+ ],
+ "INTROUVABLES": [
+  "doc|courbevoie|mandat|unique",
+  "doc|arles|diag|unique",
+  "doc|arles|origine|unique",
+  "doc|saintmaurice|origine|unique"
+ ],
+ "PROVISIONS_INITIALES": {
+  "2026": [
+   {
+    "fournisseur": "Fideliance",
+    "montant": 1032,
+    "compte": "408100",
+    "source": "Grand livre 2025 du 25/11/2026 : FNP CAPEX BILAN 2025 au 31/12/2025"
+   }
+  ]
+ },
+ "bienDe": [
+  "Le Havre",
+  "Courbevoie",
+  "Montévrain",
+  "Saint-Maurice",
+  "Arles",
+  "Tous les biens"
+ ],
+ "BASE": {
+  "cles": {
+   "montevrain_pret": {
+    "libelle": "Prêt LCL Montévrain (intérêts, assurance, capital)",
+    "source": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-18 - Fideliance - Prorata emprunt Montévrain studio F2 - Compta LMNP.xlsx",
+    "parts": {
+     "studio": {
+      "poids": 88000,
+      "libelle": "Studio (LMNP)",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 217000,
+      "libelle": "F2 Pinel (revenus fonciers, perso)",
+      "outil": "perso"
+     },
+     "parking": {
+      "poids": 10000,
+      "libelle": "Parking (revenus fonciers, perso)",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_generales": {
+    "libelle": "Charges de copropriété générales et eau (tantièmes généraux)",
+    "source": "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/2 - Copropriété/2019 - MTV Reglement copropriete et EDD Artenova.pdf",
+    "parts": {
+     "studio": {
+      "poids": 38,
+      "libelle": "Studio (LMNP)",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 93,
+      "libelle": "F2 Pinel (perso)",
+      "outil": "perso"
+     },
+     "parking": {
+      "poids": 14,
+      "libelle": "2 parkings (perso)",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_batiment": {
+    "libelle": "Charges du bâtiment C et chauffage (tantièmes du bâtiment C)",
+    "source": "01 - Immobilier/11.LMNP/114-Montévrain - Studio FM/5 - Commun studio + F2/2 - Copropriété/2019 - MTV Reglement copropriete et EDD Artenova.pdf",
+    "parts": {
+     "studio": {
+      "poids": 111,
+      "libelle": "Studio (LMNP)",
+      "outil": "lmnp"
+     },
+     "f2": {
+      "poids": 271,
+      "libelle": "F2 Pinel (perso)",
+      "outil": "perso"
+     }
+    }
+   },
+   "montevrain_copro_parking": {
+    "libelle": "Charges du parking en sous-sol",
+    "source": "Relevé de charges 2025 du syndic (Matera, 23/10/2026)",
+    "parts": {
+     "parking": {
+      "poids": 14,
+      "libelle": "2 parkings (perso)",
+      "outil": "perso"
+     }
+    }
+   }
+  },
+  "flux": {
+   "lcl_montevrain_interets": {
+    "libelle": "Intérêts du prêt LCL Montévrain",
+    "cle": "montevrain_pret",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 7586.17,
+     "2026": 354.53
+    },
+    "source": "Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : prêt sans intérêts jusqu’en novembre, intérêts repris à l’échéance du 07/12)"
+   },
+   "lcl_montevrain_assurance": {
+    "libelle": "Assurance du prêt LCL Montévrain",
+    "cle": "montevrain_pret",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 1173.54,
+     "2026": 1059.96
+    },
+    "source": "Attestation LCL du 30/03/2026 (2025) ; tableau LCL du 03/11/2026 (2026 : 12 × 88,33 €)"
+   },
+   "copro_montevrain_generales": {
+    "libelle": "Copropriété Montévrain : charges générales et eau",
+    "cle": "montevrain_copro_generales",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 2134.32
+    },
+    "source": "Relevé Matera 2025 : générales 1 084,57 + eau chaude 755,66 + eau froide 294,09"
+   },
+   "copro_montevrain_batiment": {
+    "libelle": "Copropriété Montévrain : bâtiment C et chauffage",
+    "cle": "montevrain_copro_batiment",
+    "outils": [
+     "lmnp",
+     "perso"
+    ],
+    "annees": {
+     "2025": 1229.39
+    },
+    "source": "Relevé Matera 2025 : ascenseur C 129,41 + bâtiment 53,24 + chaufferie 133,04 + chauffage 661,06 + compteurs 252,64"
+   },
+   "copro_montevrain_parking": {
+    "libelle": "Copropriété Montévrain : parking en sous-sol",
+    "cle": "montevrain_copro_parking",
+    "outils": [
+     "perso"
+    ],
+    "annees": {
+     "2025": 144.79
+    },
+    "source": "Relevé Matera 2025"
+   },
+   "loyer_bureau_sm_fci": {
+    "libelle": "Loyer du bureau de Saint-Maurice payé par FCI",
+    "de": "fci",
+    "vers": "lmnp",
+    "outils": [
+     "lmnp",
+     "fci"
+    ],
+    "annees": {
+     "2025": 9588,
+     "2026": 5593
+    },
+    "source": "Mail de Fideliance du 26/10/2026 (2025) ; registre LMNP 2026 : 7 × 799 € de janvier à juillet"
+   },
+   "loyer_bureau_sm_chelsy": {
+    "libelle": "Loyer du bureau de Saint-Maurice payé par Chelsy Invest",
+    "de": "chelsy",
+    "vers": "lmnp",
+    "outils": [
+     "lmnp",
+     "chelsy"
+    ],
+    "annees": {
+     "2025": 2988,
+     "2026": 2490
+    },
+    "source": "Mail de Fideliance du 26/10/2026 (2025) ; 249 €/mois de janvier à octobre 2026"
+   },
+   "gerant_fci_salaire": {
+    "libelle": "Salaire de gérant versé par FCI",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2024": 17458,
+     "2025": 2578
+    },
+    "source": "Bilan FCI 2025 (Fideliance, 27/04/2026)"
+   },
+   "gerant_fci_cotisations": {
+    "libelle": "Cotisations du gérant payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG)",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2025": 26439
+    },
+    "source": "Bilan FCI 2025 : 14 559 + 4 116 + 2 917 + 1 746 + 3 101"
+   },
+   "per_ag2r": {
+    "libelle": "Plan retraite AG2R payé par FCI",
+    "de": "fci",
+    "vers": "perso",
+    "outils": [
+     "fci",
+     "perso"
+    ],
+    "annees": {
+     "2025": 3004.98,
+     "2026": 3688.3
+    },
+    "source": "Attestations AG2R ; 599,15 €/mois dès novembre 2026 + prime 2 490 €"
+   }
+  }
+ },
+ "etatFci": {
+  "a2025": {
+   "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2025 - Bilan - FCI.pdf",
+   "charges": [
+    {
+     "libelle": "Sous-traitance des missions",
+     "montant": 13500
+    },
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice",
+     "montant": 9588,
+     "commun": "loyer_bureau_sm_fci"
+    },
+    {
+     "libelle": "Déplacements, repas et indemnités kilométriques",
+     "montant": 8592
+    },
+    {
+     "libelle": "Honoraires (Fideliance et juridique)",
+     "montant": 2224
+    },
+    {
+     "libelle": "Petits achats, fournitures, poste",
+     "montant": 981
+    },
+    {
+     "libelle": "Banque, assurance, bourse",
+     "montant": 1054
+    },
+    {
+     "libelle": "CFE, formation",
+     "montant": 1252
+    },
+    {
+     "libelle": "Salaire du gérant",
+     "montant": 2578,
+     "commun": "gerant_fci_salaire"
+    },
+    {
+     "libelle": "Cotisations du gérant (Urssaf, retraite, prévoyance, mutuelle, CSG)",
+     "montant": 26439,
+     "commun": "gerant_fci_cotisations"
+    },
+    {
+     "libelle": "Créance douteuse (client qui n’a pas payé, montant hors TVA)",
+     "montant": 19575
+    },
+    {
+     "libelle": "Titres Altedis (société liquidée)",
+     "montant": 8100
+    },
+    {
+     "libelle": "Intérêts, frais sur participations, amortissements, pénalités",
+     "montant": 886
+    },
+    {
+     "libelle": "Abandons de comptes courants (Dormez Bien 1 100, 5 Fantastiques 700)",
+     "montant": 1800
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Missions facturées (Altedis 19 500, Sylolab 10 000, Panda 7 000, Up My Factory 3 245, Datalab 2 310)",
+     "montant": 42055
+    },
+    {
+     "libelle": "Intérêts des avances aux SCI",
+     "montant": 5269
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme, coupons, ventes de titres",
+     "montant": 4995
+    },
+    {
+     "libelle": "Abandon de compte courant et divers",
+     "montant": 2828
+    }
+   ],
+   "resultat": -41422,
+   "fiscal": {
+    "reintegre": 9782,
+    "deduit": 185,
+    "resultat": -31825,
+    "impot": 0,
+    "deficitsAvant": 231038
+   },
+   "points": [
+    {
+     "titre": "Bilan 2025 cohérent",
+     "detail": "Perte de 41 422 € : pas d’impôt sur les sociétés. Les pertes à reporter montent à 262 863 € : FCI ne paiera pas d’impôt avant longtemps.",
+     "ok": true
+    },
+    {
+     "titre": "Créance douteuse de 23 490 €",
+     "detail": "Altedis n’a pas payé. FCI n’est pas sur la liste des créanciers (délai passé le 05/09/2025). La TVA de 3 915 € n’a jamais été versée à l’État : rien à récupérer, rien de perdu.",
+     "ok": true
+    },
+    {
+     "titre": "Titres Altedis (8 100 €)",
+     "detail": "Déjà comptés à zéro. À retirer du bilan à la fin de la liquidation, sans effet sur l’impôt.",
+     "ok": true
+    },
+    {
+     "titre": "Charges exceptionnelles de 1 800 €",
+     "detail": "Grand livre 2025 reçu le 25/11 (compte 678800) : abandons des comptes courants Dormez Bien (1 100 €) et 5 Fantastiques (700 €). Un abandon de prêt à une autre société n’est en principe pas déductible : à remettre dans le résultat fiscal. Aucun impôt en jeu (262 863 € de pertes à reporter).",
+     "action": "Demander à Fideliance s’ils ont été remis dans le résultat fiscal (visio du 25/11)."
+    },
+    {
+     "titre": "Loyer, salaire et cotisations du gérant",
+     "detail": "Identiques aux chiffres de la base commune (LMNP et impôts perso).",
+     "ok": true
+    }
+   ],
+   "bilan": {
+    "dat": 100000,
+    "caCourant": 1105,
+    "caExcedent": 21197,
+    "titres": 12744,
+    "ccOthenys": 88843,
+    "ccFreeriders": 45657,
+    "ccBoost": 27416,
+    "ccDbcn": 21330,
+    "cc5F": 12570,
+    "pge": 3786,
+    "ccFranck": 12366,
+    "capitauxPropres": 328179
+   },
+   "totalCharges": 96569,
+   "totalProduits": 55147,
+   "controleOk": true,
+   "controleFiscal": true,
+   "communOk": true
+  },
+  "a2026": {
+   "charges": [
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice (janvier à juillet)",
+     "montant": 5593
+    },
+    {
+     "libelle": "Honoraires Fideliance (comme 2025)",
+     "montant": 2224
+    },
+    {
+     "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
+     "montant": 2400
+    },
+    {
+     "libelle": "Banque, assurance, bourse (comme 2025)",
+     "montant": 1054
+    },
+    {
+     "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
+     "montant": 1134
+    },
+    {
+     "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
+     "montant": 1200
+    },
+    {
+     "libelle": "Plan retraite AG2R",
+     "montant": 3688,
+     "commun": "per_ag2r"
+    },
+    {
+     "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
+     "montant": 4663
+    },
+    {
+     "libelle": "Amortissements",
+     "montant": 115
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Missions facturées",
+     "montant": 0
+    },
+    {
+     "libelle": "Intérêts des avances aux SCI (comme 2025)",
+     "montant": 5269
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
+     "montant": 3386
+    }
+   ],
+   "totalCharges": 22071,
+   "totalProduits": 8655,
+   "resultat": -13416,
+   "deficitsReportes": 262863,
+   "deficitsFin": 276279,
+   "impot": 0,
+   "loyerToutLAnnee": false,
+   "missions": 0
+  },
+  "a2026LoyerContinue": {
+   "charges": [
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice (12 mois)",
+     "montant": 9588
+    },
+    {
+     "libelle": "Honoraires Fideliance (comme 2025)",
+     "montant": 2224
+    },
+    {
+     "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
+     "montant": 2400
+    },
+    {
+     "libelle": "Banque, assurance, bourse (comme 2025)",
+     "montant": 1054
+    },
+    {
+     "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
+     "montant": 1134
+    },
+    {
+     "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
+     "montant": 1200
+    },
+    {
+     "libelle": "Plan retraite AG2R",
+     "montant": 3688,
+     "commun": "per_ag2r"
+    },
+    {
+     "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
+     "montant": 4663
+    },
+    {
+     "libelle": "Amortissements",
+     "montant": 115
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Missions facturées",
+     "montant": 0
+    },
+    {
+     "libelle": "Intérêts des avances aux SCI (comme 2025)",
+     "montant": 5269
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
+     "montant": 3386
+    }
+   ],
+   "totalCharges": 26066,
+   "totalProduits": 8655,
+   "resultat": -17411,
+   "deficitsReportes": 262863,
+   "deficitsFin": 280274,
+   "impot": 0,
+   "loyerToutLAnnee": true,
+   "missions": 0
+  }
+ },
+ "etatChelsy": {
+  "a2025": {
+   "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Bilan - Chelsy Invest.pdf",
+   "charges": [
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice",
+     "montant": 2988,
+     "commun": "loyer_bureau_sm_chelsy"
+    },
+    {
+     "libelle": "Honoraires (Fideliance)",
+     "montant": 1585
+    },
+    {
+     "libelle": "Don (association Saint-Amour)",
+     "montant": 1000
+    },
+    {
+     "libelle": "Banque et assurance",
+     "montant": 385
+    },
+    {
+     "libelle": "Droits d’enregistrement (notaire, achat Levetti annulé)",
+     "montant": 240
+    },
+    {
+     "libelle": "Part de perte de la SCI Les Freeriders 2024",
+     "montant": 2552
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Part de bénéfice des SCI 2024 (Les 3M 10 747, Le Trident 741)",
+     "montant": 11488
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme et du compte excédent",
+     "montant": 1011
+    }
+   ],
+   "resultat": 4349,
+   "fiscal": {
+    "reintegre": 7513,
+    "deduit": 12088,
+    "resultat": -226,
+    "impot": 0,
+    "mecenat": 600
+   },
+   "quotesParts2025": {
+    "les3m": 146,
+    "freeriders": 1872,
+    "trident": 1943
+   },
+   "points": [
+    {
+     "titre": "Bilan 2025 cohérent",
+     "detail": "Bénéfice 4 349 €, mais petite perte pour l’impôt (−226 €) une fois les parts des SCI 2025 prises à la place de celles de 2024 : pas d’impôt sur les sociétés.",
+     "ok": true
+    },
+    {
+     "titre": "Réduction mécénat de 600 €",
+     "detail": "Pour le don de 1 000 € (reçu fiscal n° 265348). Formulaire 2069-M rempli par Fideliance (reçu le 25/11). Pas d’impôt en 2025 : elle n’est pas remboursée, elle se reporte sur l’impôt des 5 années suivantes (2026 à 2030).",
+     "ok": true
+    },
+    {
+     "titre": "Grand livre 2025 vérifié",
+     "detail": "Reçu le 25/11. Droits 240 € = notaire d’un achat Levetti annulé (13/03/2025). Intérêts 1 010,67 € = compte excédent 284,20 € + dépôt à terme + intérêts courus. Compte Le Trident : 1 150 € de remboursements reçus (350 + 400 + 400). Compte Crédit Agricole au 31/12 : 4 312,11 €, tous les mouvements vus.",
+     "ok": true
+    },
+    {
+     "titre": "Loyer du bureau",
+     "detail": "2 988 € : identique au chiffre de la base commune (recette du LMNP Saint-Maurice).",
+     "ok": true
+    }
+   ],
+   "bilan": {
+    "dat": 20000,
+    "caCourant": 4312,
+    "caExcedent": 25561,
+    "ccTrident": 5035,
+    "ccFreeriders": 8958,
+    "detteLes3M": 25716,
+    "capitauxPropres": 36980
+   },
+   "totalCharges": 8750,
+   "totalProduits": 12499,
+   "controleOk": true,
+   "controleFiscal": true,
+   "loyerCommun": 2988
+  },
+  "a2026": {
+   "charges": [
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice (12 mois)",
+     "montant": 2988
+    },
+    {
+     "libelle": "Honoraires Fideliance (bilan et AG, comme les factures de 2026)",
+     "montant": 1645
+    },
+    {
+     "libelle": "Banque et assurance (comme 2025)",
+     "montant": 385
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Parts de bénéfice des SCI 2025 (Les 3M 146, Les Freeriders 1872, Le Trident 1943)",
+     "montant": 3961
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
+     "montant": 1011
+    }
+   ],
+   "totalCharges": 5018,
+   "totalProduits": 4972,
+   "resultat": -46,
+   "resultatFiscal": -46,
+   "impotAvantMecenat": 0,
+   "impot": 0,
+   "mecenatReporte": 600,
+   "loyerToutLAnnee": true
+  },
+  "a2026SansNovDec": {
+   "charges": [
+    {
+     "libelle": "Loyer du bureau de Saint-Maurice (janvier à octobre)",
+     "montant": 2490
+    },
+    {
+     "libelle": "Honoraires Fideliance (bilan et AG, comme les factures de 2026)",
+     "montant": 1645
+    },
+    {
+     "libelle": "Banque et assurance (comme 2025)",
+     "montant": 385
+    }
+   ],
+   "produits": [
+    {
+     "libelle": "Parts de bénéfice des SCI 2025 (Les 3M 146, Les Freeriders 1872, Le Trident 1943)",
+     "montant": 3961
+    },
+    {
+     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
+     "montant": 1011
+    }
+   ],
+   "totalCharges": 4520,
+   "totalProduits": 4972,
+   "resultat": 452,
+   "resultatFiscal": 452,
+   "impotAvantMecenat": 68,
+   "impot": 0,
+   "mecenatReporte": 532,
+   "loyerToutLAnnee": false
+  }
+ },
+ "etatPerso": {
+  "bareme": 2025,
+  "a2025": {
+   "sources": [
+    "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf",
+    "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf",
+    "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"
+   ],
+   "revenus": [
+    {
+     "libelle": "Revenus de gérant (case 1GB)",
+     "montant": 27655
+    },
+    {
+     "libelle": "Déduction de 10 %",
+     "montant": -2766
+    },
+    {
+     "libelle": "Loyers Montévrain (revenus fonciers nets)",
+     "montant": 15
+    },
+    {
+     "libelle": "CSG déductible",
+     "montant": -163
+    }
+   ],
+   "revenuImposable": 24741,
+   "avis": {
+    "impot": 1203,
+    "acomptes": 6219,
+    "avance": 2604,
+    "rembourse": 2514,
+    "rembourseLe": "2026-07-24",
+    "rfr": 26749,
+    "tmi": 11
+   },
+   "pinel": 4340,
+   "points": [
+    {
+     "id": "pinel",
+     "titre": "Réduction Pinel oubliée",
+     "detail": "4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).",
+     "gain": 1203,
+     "action": "Corriger en ligne sur impots.gouv avant le 30/11/2026 (Espace particulier > Correction en ligne > case 7JW : 4 340 €).",
+     "echeance": "2026-11-30",
+     "qui": "Toi"
+    },
+    {
+     "id": "per",
+     "titre": "Plan retraite AG2R 2025",
+     "detail": "3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ? Une fois le Pinel corrigé, l’impôt 2025 tombe à 0 : le PER ne ferait plus rien gagner en 2025.",
+     "gain": 0,
+     "action": "Question posée à Fideliance (visio du 25/11).",
+     "qui": "Fideliance"
+    },
+    {
+     "id": "deficits",
+     "titre": "Anciennes pertes LMNP",
+     "detail": "L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration 2025 n’en reprenait que 7 841 €.",
+     "gain": null,
+     "action": "Faire confirmer par Fideliance les cases à remplir dans la correction en ligne (visio du 25/11).",
+     "qui": "Fideliance"
+    }
+   ],
+   "controle": 1203,
+   "controleOk": true,
+   "avecPinel": {
+    "utilisee": 1203,
+    "perdue": 3137,
+    "reste": 0
+   }
+  },
+  "a2026": {
+   "connus": [
+    {
+     "libelle": "Allocation France Travail (travailleur indépendant), versée le 23/03/2026",
+     "montant": 4787,
+     "abattement": true
+    },
+    {
+     "libelle": "Loyers Montévrain F2 et parking (estimation : comme 2025, mais presque sans intérêts d’emprunt en 2026)",
+     "montant": 5030,
+     "abattement": false
+    }
+   ],
+   "noteGerant": "Les cotisations payées par FCI (URSSAF, retraite, prévoyance, mutuelle, CSG) comptent dans le revenu de gérant, même sans salaire. En 2025 : 2 578 € de salaire et 26 439 € de cotisations payées par FCI, pour 27 655 € déclarés (écart de 1 362 €, une partie des cotisations étant déductible). Sans salaire en 2026, il resterait environ 1 500 € de revenu de gérant (cotisations non déductibles).",
+   "revenuGerantSansSalaire": 1500,
+   "per": 3688.3,
+   "pinel": 4340,
+   "comptesEtranger": [
+    {
+     "nom": "bunq (Pays-Bas)",
+     "ouvert": 2026,
+     "aDeclarer": true
+    },
+    {
+     "nom": "Binance",
+     "ouvert": 2025,
+     "aDeclarer": true
+    },
+    {
+     "nom": "Trade Republic (IBAN français)",
+     "ouvert": 2026,
+     "aDeclarer": false
+    }
+   ],
+   "sansSalaire": {
+    "revenuGerant": 1500,
+    "revenuImposable": 10688,
+    "brut": 0,
+    "decote": 0,
+    "net": 0,
+    "pinelUtilise": 0,
+    "pinelPerdu": 4340,
+    "impotFinal": 0,
+    "prelevementsSociaux": 865,
+    "totalAPayer": 865
+   },
+   "cible": 35000
+  }
+ },
+ "perso": [
+  {
+   "revenuGerant": 0,
+   "revenuImposable": 9308,
+   "brut": 0,
+   "decote": 0,
+   "net": 0,
+   "pinelUtilise": 0,
+   "pinelPerdu": 4340,
+   "impotFinal": 0,
+   "prelevementsSociaux": 865,
+   "totalAPayer": 865
+  },
+  {
+   "revenuGerant": 10000,
+   "revenuImposable": 15019,
+   "brut": 376,
+   "decote": 376,
+   "net": 0,
+   "pinelUtilise": 0,
+   "pinelPerdu": 4340,
+   "impotFinal": 0,
+   "prelevementsSociaux": 865,
+   "totalAPayer": 865
+  },
+  {
+   "revenuGerant": 30000,
+   "revenuImposable": 33019,
+   "brut": 3010,
+   "decote": 0,
+   "net": 3010,
+   "pinelUtilise": 3010,
+   "pinelPerdu": 1330,
+   "impotFinal": 0,
+   "prelevementsSociaux": 865,
+   "totalAPayer": 865
+  },
+  {
+   "revenuGerant": 80000,
+   "revenuImposable": 78019,
+   "brut": 16510,
+   "decote": 0,
+   "net": 16510,
+   "pinelUtilise": 4340,
+   "pinelPerdu": 0,
+   "impotFinal": 12170,
+   "prelevementsSociaux": 865,
+   "totalAPayer": 13035
+  }
+ ],
+ "bareme": {
+  "annee": 2025,
+  "tranches": [
+   [
+    11600,
+    0
+   ],
+   [
+    29579,
+    0.11
+   ],
+   [
+    84577,
+    0.3
+   ],
+   [
+    181917,
+    0.41
+   ],
+   [
+    "Infinity",
+    0.45
+   ]
+  ],
+  "decote": {
+   "seuil": 1982,
+   "base": 897,
+   "taux": 0.4525
+  }
+ },
+ "IS": [
+  0,
+  1500,
+  6375,
+  20750
+ ],
+ "fci26": {
+  "charges": [
+   {
+    "libelle": "Loyer du bureau de Saint-Maurice (janvier à juillet)",
+    "montant": 5593
+   },
+   {
+    "libelle": "Honoraires Fideliance (comme 2025)",
+    "montant": 2224
+   },
+   {
+    "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
+    "montant": 2400
+   },
+   {
+    "libelle": "Banque, assurance, bourse (comme 2025)",
+    "montant": 1054
+   },
+   {
+    "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
+    "montant": 1134
+   },
+   {
+    "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
+    "montant": 1200
+   },
+   {
+    "libelle": "Plan retraite AG2R",
+    "montant": 3688,
+    "commun": "per_ag2r"
+   },
+   {
+    "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
+    "montant": 4663
+   },
+   {
+    "libelle": "Amortissements",
+    "montant": 115
+   }
+  ],
+  "produits": [
+   {
+    "libelle": "Missions facturées",
+    "montant": 5000
+   },
+   {
+    "libelle": "Intérêts des avances aux SCI (comme 2025)",
+    "montant": 5269
+   },
+   {
+    "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
+    "montant": 3386
+   }
+  ],
+  "totalCharges": 22071,
+  "totalProduits": 13655,
+  "resultat": -8416,
+  "deficitsReportes": 262863,
+  "deficitsFin": 271279,
+  "impot": 0,
+  "loyerToutLAnnee": false,
+  "missions": 5000
+ }
+}

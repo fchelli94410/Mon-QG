@@ -4,43 +4,27 @@
 // En cas de doute : « LMNPaa/Justificatifs à classer » (rien n'est perdu, rien n'est jamais supprimé ni écrasé).
 import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
+import { LMNP as CONFIG_LMNP } from './_config.js';
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
 
 const G = 'https://graph.microsoft.com/v1.0';
-const LMNP = '01 - Immobilier/11.LMNP';
-const dossierAn = (an) => `${LMNP}/116-Comptabilité & Fiscalité LMNP/LMNP${String(an).slice(2)}`;
-const PINEL = '01 - Immobilier/12.Loi Robien/121.Montévrain - F2 Pinel';
-export const DEBUT_COLLECTE = '2026-11-09T00:00:00Z'; // avant : déjà rangé à la main
+// 04/12 : gestionnaires, syndics, fournisseurs, n° de contrat et dossiers : config/lmnp.json (« collecteMails », champs des biens)
+const CM = CONFIG_LMNP.collecteMails;
+const LMNP = CONFIG_LMNP.chemins.LMNP;
+const dossierAn = (an) => CONFIG_LMNP.chemins.COMPTA.replace('{aa}', String(an).slice(2));
+const PINEL = CM.pinel.dossier;
+export const DEBUT_COLLECTE = CM.debut; // avant : déjà rangé à la main
 
 // Numéros de contrat / compteur (fiche « LMNP - Accès et contacts ») → bien
-const CONTRATS = [
-  [/21470043410650|CT-2603059932402|CM-26030544680125/, 'Courbevoie'],
-  [/22487698879756|CT-2602179868298|CM-260217958786883/, 'Saint-Maurice'],
-  [/20958680504/, 'Courbevoie'], [/21136031504/, 'Montévrain'], [/10473214904/, 'Arles'], [/20938360204/, 'Saint-Maurice']
-];
+const CONTRATS = CM.contrats;
 const parContrat = (texte) => { for (const [re, bien] of CONTRATS) if (re.test(texte)) return bien; return null; };
 
 // Une règle : expéditeur (adresse ou nom) → type de document et bien (fixe, ou lu dans le texte)
-export const REGLES = [
-  { de: /pouletimmobilier\.fr/i, type: 'Relevé de gérance Poulet', bien: 'Le Havre' },
-  { de: /immobaltard\.com/i, type: 'CRG Baltard', bien: 'Montévrain', pinel: /\b00435\b/ },
-  { de: /ys-immobilier|hdelwal|orpi\.com/i, type: 'Copropriété YS', bien: 'Le Havre' },
-  { de: /etcgestion\.fr|egiweb/i, type: 'Copropriété ETC Gestion', bien: 'Saint-Maurice' },
-  { de: /citya\.com|matera\.eu/i, type: 'Copropriété', bien: 'Montévrain' },
-  { de: /l-adb\.fr/i, type: 'Copropriété L\'ADB', bien: 'Courbevoie' },
-  { de: /cleerz/i, type: 'Cleerz', bien: 'Courbevoie' },
-  { de: /conciergeriearlesienne\.com/i, type: 'Conciergerie arlésienne', bien: 'Arles' },
-  { de: /c[ée]line\s+chelli/i, type: 'Céline (conciergerie)', bien: 'Arles' },
-  { de: /agglo-accm|\baccm\b/i, type: 'Eau ACCM', bien: 'Arles' },
-  { de: /lehavremetro|le havre seine m[ée]tropole|lehavre\.fr/i, type: 'Eau', bien: 'Le Havre' },
-  { de: /ohm-energie\.com/i, type: 'Électricité OHM', bien: parContrat },
-  { de: /\baxa\b|axa\.fr/i, type: 'Assurance AXA', bien: parContrat, sinonIgnorer: true, sujet: /avis d.[ée]ch[ée]ance|attestation|cotisation|contrat/i },
-  { de: /redbysfr|red by sfr/i, type: 'Box RED by SFR', bien: 'Arles' },
-  { de: /orange\.(fr|com)/i, type: 'Box Orange', bien: (t) => (/9078470130/.test(t) ? 'Courbevoie' : null), sinonIgnorer: true, sujet: /facture/i }
-];
+const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 'object' && b.siTexte ? (t) => (b.siTexte.test(t) ? b.alors : null) : b);
+export const REGLES = CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }));
 
-const BIEN_DOSSIER = { 'Le Havre': 'Le Havre', 'Montévrain': 'Montévrain', 'Saint-Maurice': 'Saint-Maurice', 'Arles': 'Arles', 'Courbevoie': 'Courbevoie', 'Commun': 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
+const BIEN_DOSSIER = { ...Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.nomCourt])), Commun: 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
 const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt)$/i.test(pj.nom || '');
 // 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.
 // Hors règles LMNP : « 04 - Quotidien/Pièces jointes reçues/AAAA-MM » (photos de tickets comprises, pas les logos ni signatures)
@@ -52,33 +36,11 @@ const jourParis = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/
 
 // 18/11 : les comptables (Fideliance, Panda Services) écrivent sur plusieurs sujets à la fois (LMNP, FCI, Chelsy Invest, impôts perso) :
 // le sujet du mail ne suffit pas. Chaque PDF est LU (Gemini, puis Claude) et rangé selon son contenu.
-export const COMPTABLE = /crowe-fideliance\.fr|fideliance|pandaservices\.fr/i;
-export const DOSSIERS_COMPTA = {
-  LMNP: `${LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables`,
-  FCI: '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts',
-  'Chelsy Invest': '02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts',
-  'Impôts perso': '03 - Finances personnelles/31 - Impôts',
-  // 18/11 : SCI et SAS où Franck a des parts (bilans envoyés par Panda Services)
-  Othenys: '01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)/Administratif',
-  SleepingParis: '01 - Immobilier/13.SCI & SAS/132.SleepingParis (SAS)/Administratif',
-  Les3M: '01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif',
-  Freeriders: '01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif',
-  BoostInvest: '01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif',
-  Les5Fantastiques: '01 - Immobilier/13.SCI & SAS/136.Les5Fantastiques (SAS)/Administratif',
-  LeTrident: '01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif'
-};
+export const COMPTABLE = CM.comptables;
+export const DOSSIERS_COMPTA = CM.dossiersCompta; // config/lmnp.json
 const MARQUES = [
-  ['LMNP', /lmnp|loueur|meubl[ée]|524762275|le havre|raspail|courbevoie|saint[- ]?maurice|st[- ]maurice|mont[ée]vrain|arles|borie/gi],
-  ['FCI', /\bF\.?C\.?I\b/g],
-  ['Chelsy Invest', /chelsy/gi],
-  ['Impôts perso', /imp[ôo]t sur le revenu|\b2042\b|pr[ée]l[èe]vement [àa] la source|revenus du foyer/gi],
-  ['Othenys', /othenys/gi],
-  ['SleepingParis', /sleeping\s*paris/gi],
-  ['Les3M', /les\s*3\s*m\b/gi],
-  ['Freeriders', /free\s*riders/gi],
-  ['BoostInvest', /boost\s*invest/gi],
-  ['Les5Fantastiques', /(les\s*)?5\s*fantastiques/gi],
-  ['LeTrident', /\btrident\b/gi]
+  ['LMNP', new RegExp(CM.motsLmnp, 'gi')], // mots qui désignent le LMNP et ses biens : config/lmnp.json
+  ...CM.marquesCompta.map(([nom, re, f]) => [nom, new RegExp(re, f + 'g')])
 ];
 // Le sujet qui revient le plus dans le texte ; null si aucun ou ex aequo (rien n'est deviné)
 export function sujetCompta(texte) {
@@ -90,7 +52,7 @@ export function sujetCompta(texte) {
 // Décide où va un mail (sans réseau) : { regle, bien, dossier } ou null si le mail n'est pas un mail LMNP
 // 18/11 : expéditeur inconnu mais « LMNP » dans le sujet ou le nom d'une pièce jointe -> dossier LMNP quand même
 // (le bien si un seul bien est nommé, sinon « Justificatifs à classer »). Le corps du mail n'est pas lu : trop de faux positifs.
-const NOMS_BIENS = [[/havre|raspail/i, 'Le Havre'], [/courbevoie/i, 'Courbevoie'], [/saint[- ]?maurice|st[- ]?maurice/i, 'Saint-Maurice'], [/mont[ée]vrain/i, 'Montévrain'], [/arles|borie/i, 'Arles']];
+const NOMS_BIENS = CONFIG_LMNP.biens.filter((b) => b.nomDansMail).map((b) => [b.nomDansMail, b.nomCourt]);
 const MOT_LMNP = { de: /./, type: 'Document LMNP' };
 export function destination(m, texte = '', nomsPJ = '') {
   const de = adresse(m);
@@ -106,7 +68,7 @@ export function destination(m, texte = '', nomsPJ = '') {
   if (r.sujet && !r.sujet.test(m.subject || '')) return null;
   const tout = `${m.subject || ''} ${texte}`;
   const an = Number(jourParis(m.receivedDateTime).slice(0, 4));
-  if (r.pinel && r.pinel.test(tout) && !/\b00433\b/.test(tout)) return { regle: r, bien: 'Montévrain F2 (Pinel, hors LMNP)', dossier: PINEL };
+  if (r.pinel && r.pinel.test(tout) && !CM.pinel.sauf.test(tout)) return { regle: r, bien: CM.pinel.bien, dossier: PINEL };
   const bien = typeof r.bien === 'function' ? r.bien(tout) : r.bien;
   if (!bien && r.sinonIgnorer) return null; // ex. une assurance AXA perso (voiture) : pas un document LMNP
   if (!bien) return { regle: r, bien: null, dossier: `${dossierAn(an)}/Justificatifs à classer` };

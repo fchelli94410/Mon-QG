@@ -1,0 +1,1248 @@
+{
+ "version": 1,
+ "chemins": {
+  "LMNP": "01 - Immobilier/11.LMNP",
+  "PRO": "02 - Activités Professionnelles",
+  "PERSO": "03 - Finances personnelles",
+  "SCI": "01 - Immobilier/13.SCI & SAS",
+  "CI": "02 - Activités Professionnelles/22.Chelsy Invest",
+  "FCI": "02 - Activités Professionnelles/21.FCI"
+ },
+ "motifs": {
+  "RELEVE_FCI": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
+  "FRAIS_FCI": "relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+  "FIDELIANCE": "fideliance",
+  "BILAN": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels",
+  "COMPTES_JURIDIQUE": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
+  "GREFFE": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+  "DEPOT_JURIDIQUE": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
+  "IS": "imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d)",
+  "CFE": "\\bcfe\\b|cotisation fonci[èe]re des entreprises",
+  "RBE": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
+  "AVIS_IR": "^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
+  "PER_AG2R": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|[ée]pargne retraite)"
+ },
+ "societes": {
+  "participations": {
+   "id": "participations",
+   "nom": "Sociétés (contrôle)",
+   "titre": "Contrôle des sociétés",
+   "couleur": "#475569",
+   "domaine": "Immobilier",
+   "resume": "Sociétés où Franck a des intérêts : comptes faits par l’expert-comptable, ici seulement le contrôle (bilan, PV d’AG, compte courant)",
+   "attendu": {
+    "re": "othenys|sleeping ?paris|les ?3 ?m\\b|les trois m\\b|free ?riders|boost ?invest|5 ?fantastiques|cinq fantastiques|trident"
+   },
+   "decisions": "{SCI}/999.Comptabilité et Fiscalité/Contrôle des sociétés {an} - décisions.json",
+   "groupes": [
+    {
+     "id": "othenys",
+     "nom": "Othenys (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/131.Othenys (SAS)", "{SCI}/131.Othenys (SAS)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:othenys))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "sleepingparis",
+     "nom": "SleepingParis (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/132.SleepingParis (SAS)", "{SCI}/132.SleepingParis (SAS)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "les3m",
+     "nom": "Les 3M (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/133.Les3M (SAS)", "{SCI}/133.Les3M (SAS)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "freeriders",
+     "nom": "Freeriders (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/134.Freeriders (SCI)", "{SCI}/134.Freeriders (SCI)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "boostinvest",
+     "nom": "Boost Invest (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/135.BoostInvest (SCI)", "{SCI}/135.BoostInvest (SCI)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "les5fantastiques",
+     "nom": "Les 5 Fantastiques (SAS)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/136.Les5Fantastiques (SAS)", "{SCI}/136.Les5Fantastiques (SAS)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    },
+    {
+     "id": "letrident",
+     "nom": "Le Trident (SCI)",
+     "gestion": "Contrôle : comptes faits par l’expert-comptable",
+     "sansClasser": true,
+     "dossiers": ["{SCI}/137.LeTrident (SCI)", "{SCI}/137.LeTrident (SCI)/Administratif"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse de l’exercice",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’AG (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable de la société"
+      },
+      {
+       "id": "cc",
+       "nom": "Solde du compte courant (le tien ou celui de Chelsy)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*(?:trident))(?=.*(?:compte courant|\\bcca?\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "expert-comptable (grand livre ou attestation de solde)"
+      }
+     ]
+    }
+   ]
+  },
+  "fci": {
+   "id": "fci",
+   "nom": "FCI",
+   "titre": "Gestion FCI",
+   "couleur": "#1E3A8A",
+   "domaine": "Professionnel",
+   "resume": "Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)",
+   "attendu": {
+    "re": "\\bfci\\b|chrisland"
+   },
+   "decisions": "{FCI}/217 - Bilans et impôts/Gestion FCI {an} - décisions.json",
+   "groupes": [
+    {
+     "id": "banque",
+     "nom": "Banque",
+     "gestion": "Crédit Agricole (compte courant FCI)",
+     "dossiers": ["{FCI}/215 - Banque"],
+     "docs": [
+      {
+       "id": "releve",
+       "nom": "Relevé du compte courant",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "mots": "@RELEVE_FCI",
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (code SMS)"
+      },
+      {
+       "id": "frais",
+       "nom": "Relevé annuel des frais bancaires",
+       "freq": "an",
+       "apres": 2,
+       "mots": "@FRAIS_FCI",
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (documents)"
+      },
+      {
+       "id": "titres",
+       "nom": "Historique des opérations du compte-titres (avis d’opéré)",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "historique des op[ée]rations|avis (d.)?op[ée]r"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres, documents)"
+      },
+      {
+       "id": "portefeuille",
+       "nom": "Relevé du portefeuille titres au 31 décembre",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "portefeuille"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres)"
+      },
+      {
+       "id": "ifu",
+       "nom": "IFU (dividendes et cessions de l’année)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (février-mars)"
+      }
+     ]
+    },
+    {
+     "id": "frais",
+     "nom": "Factures et notes de frais",
+     "gestion": "Un dossier par mois dans 214 (FRAIS AAAA/MMAA)",
+     "dossiers": ["{FCI}/214 - Factures fournisseurs et frais/FRAIS {an}"],
+     "docs": [
+      {
+       "id": "note",
+       "nom": "Factures et justificatifs du mois",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "mots": {
+        "re": ".",
+        "f": ""
+       },
+       "collecte": "toi",
+       "ou": "factures, tickets et notes de frais du mois"
+      },
+      {
+       "id": "free",
+       "nom": "Box internet Free (payée par FCI depuis août 2025)",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 5,
+       "mots": {
+        "re": "\\bfree\\b(?![ -]?mobile)"
+       },
+       "collecte": "toi",
+       "ou": "Free (espace abonné)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "navigo",
+       "nom": "Navigo",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 10,
+       "activite": true,
+       "mots": {
+        "re": "navigo|iledefrance|ratp"
+       },
+       "collecte": "mail",
+       "ou": "Île-de-France Mobilités (seulement les mois où tu en achètes)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "claude",
+       "nom": "Abonnement Claude (Anthropic)",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 14,
+       "mots": {
+        "re": "anthropic|claude\\.ai|abonnement claude|(?<![\\w-])claude (?:pro|max|team)\\b|re[çc]u claude\\b|(?:^|\\s)-\\s*claude\\s*-"
+       },
+       "collecte": "mail",
+       "ou": "reçu Anthropic par mail (abonnement depuis août 2026)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        },
+        "2026": {
+         "mois": [8, 9, 10, 11, 12]
+        }
+       }
+      },
+      {
+       "id": "openai",
+       "nom": "Abonnement ChatGPT (OpenAI)",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "mots": {
+        "re": "openai|chatgpt"
+       },
+       "collecte": "mail",
+       "ou": "reçu OpenAI ou PayPal par mail",
+       "activite": true,
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "ovh",
+       "nom": "Nom de domaine OVH",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bovh\\b"
+       },
+       "collecte": "mail",
+       "ou": "facture OVH par mail",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "microsoft",
+       "nom": "Microsoft 365",
+       "freq": "an",
+       "limite": 11,
+       "mots": {
+        "re": "^(?!.*(?:\\bstore\\b|xbox|surface|minecraft|rewards|famille|family|game ?pass)).*(?:microsoft 365|office 365|microsoft office|\\bm365\\b|microsoft\\b.*\\bfci\\b)"
+       },
+       "collecte": "mail",
+       "ou": "facture Microsoft par mail"
+      },
+      {
+       "id": "hostinger",
+       "nom": "Hébergement Hostinger (site et mail FCI)",
+       "freq": "an",
+       "limite": 5,
+       "mots": {
+        "re": "hostinger"
+       },
+       "collecte": "mail",
+       "ou": "facture Hostinger ou PayPal par mail",
+       "parAn": {
+        "2025": {
+         "absent": true
+        },
+        "2026": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "fideliance",
+       "nom": "Facture d’honoraires Fideliance",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": "@FIDELIANCE",
+       "dossiers": ["{FCI}/214 - Factures fournisseurs et frais/FRAIS {an+1}"],
+       "collecte": "mail",
+       "ou": "Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "comptes",
+     "nom": "Comptes annuels et impôts",
+     "gestion": "Exercice du 1er janvier au 31 décembre",
+     "dossiers": ["{FCI}/217 - Bilans et impôts"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse",
+       "freq": "an-1",
+       "limite": 5,
+       "mots": "@BILAN",
+       "collecte": "comptable",
+       "ou": "Fideliance (liasse due mi-mai)"
+      },
+      {
+       "id": "fec",
+       "nom": "Fichier des écritures comptables (FEC) ou grand livre",
+       "freq": "an-1",
+       "limite": 6,
+       "mots": {
+        "re": "\\bfec\\b|[ée]critures comptables|grand livre|gd livre"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (le grand livre vaut le FEC)"
+      },
+      {
+       "id": "appro",
+       "nom": "Décisions de l’associé unique (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b|affectation (du )?r[ée]sultat"
+       },
+       "dossiers": ["{FCI}/211 - Juridique"],
+       "dossiersMots": "@COMPTES_JURIDIQUE",
+       "collecte": "comptable",
+       "ou": "Fideliance (avant le 30 juin)"
+      },
+      {
+       "id": "greffe",
+       "nom": "Dépôt des comptes au greffe",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": "@GREFFE",
+       "dossiers": ["{FCI}/211 - Juridique"],
+       "dossiersMots": "@DEPOT_JURIDIQUE",
+       "collecte": "comptable",
+       "ou": "Fideliance (dans le mois après l’approbation)"
+      },
+      {
+       "id": "is",
+       "nom": "Impôt sur les sociétés (solde et acomptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 5,
+       "mots": "@IS",
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "cfe",
+       "nom": "Avis de CFE",
+       "freq": "an",
+       "limite": 12,
+       "mots": "@CFE",
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)"
+      }
+     ]
+    },
+    {
+     "id": "social",
+     "nom": "Urssaf du gérant",
+     "gestion": "Cotisations du gérant payées par FCI (compte indépendant urssaf.fr)",
+     "dossiers": ["{FCI}/216 - Rémunération et social"],
+     "docs": [
+      {
+       "id": "echeancier",
+       "nom": "Échéancier des cotisations Urssaf du gérant",
+       "freq": "an",
+       "limite": 3,
+       "mots": {
+        "re": "^(?=.*urssaf)(?=.*(?:[ée]ch[ée]ancier|appel|cotisations?))(?!.*attestation)"
+       },
+       "collecte": "toi",
+       "ou": "urssaf.fr (compte indépendant, documents)"
+      },
+      {
+       "id": "attestation",
+       "nom": "Attestation annuelle des cotisations Urssaf versées",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "^(?=.*urssaf)(?=.*attestation)"
+       },
+       "collecte": "toi",
+       "ou": "urssaf.fr (compte indépendant, attestations)"
+      }
+     ]
+    },
+    {
+     "id": "juridique",
+     "nom": "Juridique (une fois)",
+     "gestion": "Documents à garder tant que la société existe",
+     "dossiers": ["{FCI}/211 - Juridique"],
+     "docs": [
+      {
+       "id": "statuts",
+       "nom": "Statuts à jour",
+       "freq": "unique",
+       "mots": {
+        "re": "statuts"
+       },
+       "collecte": "toi",
+       "ou": "greffe ou Fideliance"
+      },
+      {
+       "id": "kbis",
+       "nom": "Extrait Kbis",
+       "freq": "unique",
+       "mots": {
+        "re": "kbis"
+       },
+       "collecte": "toi",
+       "ou": "infogreffe.fr ou monidenum (gratuit pour le dirigeant)"
+      },
+      {
+       "id": "rbe",
+       "nom": "Déclaration des bénéficiaires effectifs",
+       "freq": "unique",
+       "mots": "@RBE",
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "convention",
+       "nom": "Convention de location du bureau à Saint-Maurice",
+       "freq": "unique",
+       "mots": {
+        "re": "convention|pr[êe]t [àa] usage"
+       },
+       "collecte": "toi",
+       "ou": "toi (2013 + avenants)"
+      }
+     ]
+    }
+   ]
+  },
+  "chelsy": {
+   "id": "chelsy",
+   "nom": "Chelsy Invest",
+   "titre": "Gestion Chelsy Invest",
+   "couleur": "#7C2D12",
+   "domaine": "Immobilier",
+   "resume": "Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)",
+   "attendu": {
+    "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+   },
+   "decisions": "{CI}/223 - Bilans et impôts/Gestion Chelsy Invest {an} - décisions.json",
+   "groupes": [
+    {
+     "id": "banque",
+     "nom": "Banque",
+     "gestion": "Crédit Agricole (compte courant, compte excédent, dépôt à terme)",
+     "dossiers": ["{CI}/222 - Banque"],
+     "docs": [
+      {
+       "id": "releve",
+       "nom": "Relevé du compte courant",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "mots": {
+        "re": "compte courant"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (code SMS)"
+      },
+      {
+       "id": "frais",
+       "nom": "E-relevé des frais bancaires",
+       "freq": "mois",
+       "mois": [1, 4, 7, 10],
+       "jour": 28,
+       "moisSuivant": true,
+       "mots": {
+        "re": "e.relev[ée]|frais bancaires"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (documents)",
+       "parAn": {
+        "2025": {
+         "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        }
+       }
+      },
+      {
+       "id": "excedent",
+       "nom": "Relevé du compte excédent",
+       "freq": "trimestre",
+       "mots": {
+        "re": "exc[ée]dent"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      },
+      {
+       "id": "dat",
+       "nom": "Relevé du dépôt à terme",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bDAT\\b|d[ée]p[ôo]t [àa] terme|compte [àa] terme"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      },
+      {
+       "id": "ifu",
+       "nom": "IFU (revenus de placement de l’année)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (février-mars)"
+      },
+      {
+       "id": "epargne",
+       "nom": "Relevé annuel épargne professionnelle",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "[ée]pargne professionnelle"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
+      }
+     ]
+    },
+    {
+     "id": "sci",
+     "sansClasser": true,
+     "nom": "Les SCI détenues",
+     "gestion": "Comptes de l’exercice précédent, envoyés par Fideliance",
+     "dossiers": ["{CI}/223 - Bilans et impôts", "{SCI}/133.Les3M (SAS)/Administratif", "{SCI}/134.Freeriders (SCI)/Administratif", "{SCI}/137.LeTrident (SCI)/Administratif"],
+     "docs": [
+      {
+       "id": "les3m",
+       "nom": "Les 3M : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "les ?3 ?m.{0,40}(plaquette|bilan|comptes|\\bag\\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cc3m",
+       "nom": "Les 3M : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?=.*les ?3 ?m\\b)(?=.*(?:compte courant.{0,30}chelsy|\\bcc\\b.{0,10}chelsy))"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "freeriders",
+       "nom": "Les Freeriders : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\\bcomptes\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "trident",
+       "nom": "Le Trident : bilan (plaquette)",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\\bcomptes\\b))"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "ccfreeriders",
+       "nom": "Les Freeriders : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cctrident",
+       "nom": "Le Trident : compte courant de Chelsy Invest",
+       "freq": "an-1",
+       "limite": 7,
+       "mots": {
+        "re": "trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "comptes",
+     "nom": "Comptes annuels et impôts",
+     "gestion": "Exercice du 1er janvier au 31 décembre",
+     "dossiers": ["{CI}/223 - Bilans et impôts"],
+     "docs": [
+      {
+       "id": "bilan",
+       "nom": "Bilan et liasse",
+       "freq": "an-1",
+       "limite": 5,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|comptes annuels)"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (liasse due mi-mai)"
+      },
+      {
+       "id": "appro",
+       "nom": "PV d’assemblée générale (approbation des comptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b)"
+       },
+       "dossiers": ["{CI}/221 - Juridique"],
+       "dossiersMots": "@COMPTES_JURIDIQUE",
+       "collecte": "comptable",
+       "ou": "Fideliance (avant le 30 juin)"
+      },
+      {
+       "id": "affectation",
+       "nom": "Décision d’affectation du résultat",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:affectation (du )?r[ée]sultat|approbation (des )?comptes)"
+       },
+       "dossiers": ["{CI}/221 - Juridique"],
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "is",
+       "nom": "Impôt sur les sociétés (solde et acomptes)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 5,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d))"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)",
+       "parAn": {
+        "2025": {
+         "absent": true
+        }
+       }
+      },
+      {
+       "id": "cfe",
+       "nom": "Avis de CFE",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bcfe\\b|cotisation fonci[èe]re des entreprises)"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel)"
+      },
+      {
+       "id": "fideliance",
+       "nom": "Factures d’honoraires Fideliance (bilan et AG)",
+       "freq": "an",
+       "cloture": true,
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:fideliance)"
+       },
+       "dossiers": ["{CI}/224 - Factures et frais"],
+       "collecte": "mail",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "recudon",
+       "nom": "Reçu fiscal du don (réduction mécénat)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:re[çc]u fiscal|re[çc]u.{0,20}don|cerfa.{0,10}11580|saint.?amour)"
+       },
+       "dossiers": ["{CI}/224 - Factures et frais"],
+       "collecte": "toi",
+       "ou": "association bénéficiaire (Saint-Amour)"
+      },
+      {
+       "id": "droits",
+       "nom": "Justificatif des droits d’enregistrement (240 € en 2025)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:^(?!.*\\binpi\\b)(?!.*\\bmarque\\b).*(?:droits? d.enregistrement|(?<!certificat d.)enregistrement))"
+       },
+       "dossiers": ["{CI}/224 - Factures et frais"],
+       "collecte": "toi",
+       "ou": "impots.gouv (espace professionnel) ou Fideliance"
+      }
+     ]
+    },
+    {
+     "id": "juridique",
+     "nom": "Juridique (une fois)",
+     "gestion": "Documents à garder tant que la société existe",
+     "dossiers": ["{CI}/221 - Juridique"],
+     "docs": [
+      {
+       "id": "statuts",
+       "nom": "Statuts à jour",
+       "freq": "unique",
+       "mots": {
+        "re": "statuts"
+       },
+       "collecte": "toi",
+       "ou": "greffe ou Fideliance"
+      },
+      {
+       "id": "rbe",
+       "nom": "Déclaration des bénéficiaires effectifs",
+       "freq": "unique",
+       "mots": "@RBE",
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "cession",
+       "nom": "Actes de cession de parts (Chrisland, FCI, Krisscorp)",
+       "freq": "unique",
+       "mots": {
+        "re": "cession de parts|cession.{0,20}parts"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance"
+      },
+      {
+       "id": "convention",
+       "nom": "Convention de location du bureau à Saint-Maurice",
+       "freq": "unique",
+       "mots": {
+        "re": "convention|pr[êe]t [àa] usage"
+       },
+       "collecte": "toi",
+       "ou": "toi (2013 + avenants)"
+      }
+     ]
+    }
+   ]
+  },
+  "perso": {
+   "id": "perso",
+   "nom": "Compta perso",
+   "titre": "Compta et impôts perso",
+   "couleur": "#5B21B6",
+   "domaine": "Personnel",
+   "resume": "Impôt sur le revenu du foyer : déclaration de mai, avis d’août, justificatifs reçus en début d’année",
+   "attendu": {
+    "re": "imp[ôo]ts? (sur le revenu|perso)|\\bIR\\b|d[ée]claration de revenus|\\bifu\\b|ag2r|\\bper\\b|pinel|madelin|pr[ée]l[èe]vement [àa] la source"
+   },
+   "decisions": "{PERSO}/31 - Impôts/Gestion perso {an} - décisions.json",
+   "groupes": [
+    {
+     "id": "declaration",
+     "nom": "Déclaration et avis de l’année",
+     "gestion": "Déclaration en mai (revenus de l’an passé), avis en août",
+     "dossiers": ["{PERSO}/31 - Impôts/Déclarations et avis IR 2021-2026", "{PERSO}/31 - Impôts/Revenus {an-1}", "{PERSO}/31 - Impôts/Revenus {an}"],
+     "docs": [
+      {
+       "id": "avance",
+       "nom": "Avance de janvier (réductions et crédits d’impôt)",
+       "freq": "an",
+       "limite": 2,
+       "mots": {
+        "re": "avance de r[ée]ductions|avance.{0,20}cr[ée]dits? d.imp[ôo]t"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (messagerie)"
+      },
+      {
+       "id": "decla",
+       "nom": "Déclaration de revenus (copie et accusé de réception)",
+       "freq": "an",
+       "limite": 6,
+       "mots": {
+        "re": "d[ée]claration.{0,20}revenus|\\b2042\\b|accus[ée] de r[ée]ception.{0,40}(d[ée]claration|imp[ôo]t|revenus)|(d[ée]claration|imp[ôo]t|revenus).{0,40}accus[ée] de r[ée]ception"
+       },
+       "collecte": "toi",
+       "ou": "impots.gouv (Mes documents)"
+      },
+      {
+       "id": "avis",
+       "nom": "Avis d’impôt sur le revenu",
+       "freq": "an",
+       "limite": 9,
+       "mots": "@AVIS_IR",
+       "collecte": "toi",
+       "ou": "impots.gouv (Mes documents, fin juillet)"
+      }
+     ]
+    },
+    {
+     "id": "justificatifs",
+     "nom": "Justificatifs des revenus de l’année",
+     "gestion": "Reçus en début d’année suivante, pour la déclaration de mai",
+     "sansClasser": true,
+     "dossiers": ["{PERSO}/31 - Impôts/Revenus {an}", "{PERSO}/31 - Impôts/Revenus {an+1}", "{LMNP}/114-Montévrain - Studio FM/5 - Commun studio + F2/3 - Taxe foncière et assurance"],
+     "docs": [
+      {
+       "id": "ifu",
+       "nom": "IFU des banques et de la bourse",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "\\bifu\\b|imprim[ée] fiscal unique|revenus mobiliers"
+       },
+       "collecte": "toi",
+       "ou": "chaque banque (février-mars)"
+      },
+      {
+       "id": "cessions",
+       "nom": "Relevé annuel des cessions (plus-values bourse)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "cessions?.{0,20}valeurs|plus.values|instruments financiers"
+       },
+       "collecte": "toi",
+       "ou": "banque ou courtier"
+      },
+      {
+       "id": "per",
+       "nom": "Attestation fiscale PER / retraite AG2R",
+       "freq": "an",
+       "apres": 3,
+       "mots": "@PER_AG2R",
+       "collecte": "toi",
+       "ou": "AG2R La Mondiale (espace client)"
+      },
+      {
+       "id": "pinel",
+       "nom": "Justificatifs Pinel (loyers et charges du bien)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "pinel"
+       },
+       "collecte": "toi",
+       "ou": "gestionnaire du bien Pinel"
+      },
+      {
+       "id": "francetravail",
+       "nom": "Attestation fiscale France Travail",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "france ?travail|p[ôo]le emploi"
+       },
+       "collecte": "toi",
+       "ou": "francetravail.fr (Mes attestations)"
+      },
+      {
+       "id": "interetslcl",
+       "nom": "Attestation des intérêts du prêt LCL (Montévrain)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "int[ée]r[êe]ts.{0,40}(pr[êe]t|immobilier|emprunt)|RELEVEANNUELDINTERETS"
+       },
+       "collecte": "toi",
+       "ou": "LCL (espace client, documents, février)"
+      },
+      {
+       "id": "recapbaltard",
+       "nom": "Récapitulatif annuel de gérance Baltard (F2 Pinel)",
+       "freq": "an",
+       "apres": 3,
+       "mots": {
+        "re": "baltard|r[ée]capitulatif annuel|\\bcrg\\b.{0,20}annuel"
+       },
+       "collecte": "toi",
+       "ou": "Immo Baltard (à demander à Karine Lerman)"
+      },
+      {
+       "id": "tfmontevrain",
+       "nom": "Taxe foncière Montévrain (F2 et parking, revenus fonciers)",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "taxe fonci[èe]re.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}taxe fonci[èe]re|\\bMTV\\b.{0,10}taxe fonci[èe]re"
+       },
+       "siDossier": [
+        {
+         "re": "mont[ée]vrain"
+        },
+        {
+         "re": "taxe fonci[èe]re"
+        }
+       ],
+       "collecte": "toi",
+       "ou": "impots.gouv (espace particulier, avis de taxe foncière)"
+      },
+      {
+       "id": "copromontevrain",
+       "nom": "Relevé annuel des charges de copropriété Montévrain",
+       "freq": "an",
+       "apres": 6,
+       "mots": {
+        "re": "r[ée]capitulatif de charges|charges? de copro.{0,40}mont[ée]vrain|mont[ée]vrain.{0,40}charges? de copro|matera|\\basl\\b"
+       },
+       "collecte": "toi",
+       "ou": "syndic ASL Immobilier (avant : Matera)"
+      },
+      {
+       "id": "gerant",
+       "nom": "Montant du revenu de gérant FCI et de la CSG déductible (cases 1GB et 6DE)",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (avec le bilan FCI)"
+      },
+      {
+       "id": "etranger",
+       "nom": "Relevés annuels des comptes à l’étranger (Binance, bunq) pour le formulaire 3916",
+       "freq": "an",
+       "apres": 4,
+       "mots": {
+        "re": "binance|bunq|\\b3916\\b"
+       },
+       "collecte": "toi",
+       "ou": "Binance et bunq (relevé annuel ou attestation)"
+      },
+      {
+       "id": "plateformes",
+       "nom": "Récapitulatifs annuels des plateformes (Airbnb, Booking) pour la rubrique économie collaborative",
+       "freq": "an",
+       "apres": 2,
+       "mots": {
+        "re": "airbnb.{0,40}(annuel|r[ée]capitulatif|rapport)|booking.{0,40}(annuel|r[ée]capitulatif)|(annuel|rapport).{0,30}(airbnb|booking)"
+       },
+       "collecte": "toi",
+       "ou": "Airbnb et Booking (espace hôte, janvier)"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

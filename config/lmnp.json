@@ -1,0 +1,2040 @@
+{
+ "version": 1,
+ "chemins": {
+  "LMNP": "01 - Immobilier/11.LMNP",
+  "BANQUES": "03 - Finances personnelles/Banques",
+  "COMPTA": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/LMNP{aa}"
+ },
+ "motifs": {
+  "COPRO": "syndic|appel de fonds|appels? (de )?provisions?|\\bAF T\\d|copro|charges de copro",
+  "DECOMPTE": "d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro",
+  "TF": "taxe fonci|\\bTF\\b|avis.*fonci",
+  "ASSU": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
+  "PRET": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
+  "ACTE": "\\bacte\\b|notari|attestation de (vente|propri)",
+  "TABLEAU": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
+  "BOOKING": "booking.*commission|commission.*booking",
+  "ELEC": "\\b(edf|ohm)\\b|[ée]lectricit"
+ },
+ "biens": [
+  {
+   "id": "lehavre",
+   "nom": "Le Havre",
+   "nomCourt": "Le Havre",
+   "type": "bien",
+   "gestion": "Agence Poulet (longue durée)",
+   "reconnaitre": {
+    "re": "havre|poulet"
+   },
+   "entite": {
+    "re": "havre|raspail",
+    "f": ""
+   },
+   "couleur": "#1D5FD8",
+   "dossiers": [
+    "{LMNP}/111-Le Havre - Raspail",
+    "{COMPTA}/Le Havre"
+   ],
+   "docs": [
+    {
+     "id": "crg",
+     "nom": "Relevé de gérance Poulet",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "poulet|g[ée]rance"
+     },
+     "collecte": "mail",
+     "ou": "Cabinet Poulet"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété (YS)",
+     "freq": "trimestre",
+     "mots": "@COPRO",
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": "@DECOMPTE",
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "eau",
+     "nom": "Facture d'eau",
+     "freq": "an",
+     "limite": 6,
+     "mots": {
+      "re": "\\beau\\b"
+     },
+     "collecte": "mail",
+     "ou": "Le Havre Métropole"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@TF",
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance propriétaire (PNO)",
+     "freq": "an",
+     "limite": 6,
+     "mots": "@ASSU",
+     "collecte": "toi",
+     "ou": "LCL (Pacifica)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt LCL",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": "@PRET",
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "bail",
+     "nom": "Bail en cours",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bbail\\b"
+     },
+     "collecte": "mail",
+     "ou": "Cabinet Poulet"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale"
+     },
+     "collecte": "mail",
+     "ou": "YS Immobilier"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": "@ACTE",
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": "@TABLEAU",
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Mandat de gestion Poulet",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)"
+     },
+     "collecte": "toi",
+     "ou": "Cabinet Poulet"
+    }
+   ],
+   "nomDansMail": {
+    "re": "havre|raspail"
+   },
+   "motsBoite": {
+    "re": "havre|raspail"
+   }
+  },
+  {
+   "id": "montevrain",
+   "nom": "Montévrain (studio)",
+   "nomCourt": "Montévrain",
+   "type": "bien",
+   "gestion": "Immo Baltard (longue durée)",
+   "reconnaitre": {
+    "re": "mont[ée]vrain|baltard|citya|matera"
+   },
+   "entite": {
+    "re": "montevrain",
+    "f": ""
+   },
+   "couleur": "#C2255C",
+   "dossiers": [
+    "{LMNP}/114-Montévrain - Studio FM",
+    "{COMPTA}/Montévrain"
+   ],
+   "docs": [
+    {
+     "id": "crg",
+     "nom": "Compte rendu de gérance Baltard",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": {
+      "re": "baltard|\\bcrg\\b"
+     },
+     "collecte": "mail",
+     "ou": "Immo Baltard"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété",
+     "freq": "trimestre",
+     "mots": {
+      "re": "matera|citya|syndic|appel de fonds|appels? (de )?provisions?|copro"
+     },
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": "@DECOMPTE",
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@TF",
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@ASSU",
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er octobre)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt LCL",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": "@PRET",
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "bail",
+     "nom": "Bail en cours",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bbail\\b"
+     },
+     "collecte": "mail",
+     "ou": "Immo Baltard"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale"
+     },
+     "collecte": "mail",
+     "ou": "Citya"
+    },
+    {
+     "id": "programme",
+     "nom": "Clé de répartition studio / F2 (document du programme)",
+     "freq": "unique",
+     "mots": {
+      "re": "programme|cl[ée] de r[ée]partition|modulable"
+     },
+     "collecte": "toi",
+     "ou": "promoteur ou notaire"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": "@ACTE",
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t"
+     },
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": "@TABLEAU",
+     "collecte": "toi",
+     "ou": "LCL"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Mandat de gestion Baltard",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)"
+     },
+     "collecte": "toi",
+     "ou": "Immo Baltard"
+    }
+   ],
+   "nomDansMail": {
+    "re": "mont[ée]vrain"
+   },
+   "motsBoite": {
+    "re": "montevrain|\\bmtv\\b"
+   }
+  },
+  {
+   "id": "saintmaurice",
+   "nom": "Saint-Maurice",
+   "nomCourt": "Saint-Maurice",
+   "type": "bien",
+   "gestion": "Toi (courte durée)",
+   "reconnaitre": {
+    "re": "saint[- ]?maurice|st[- ]maurice|leclerc"
+   },
+   "entite": {
+    "re": "saint-maurice|st ?maurice|stmaurice",
+    "f": ""
+   },
+   "couleur": "#1F7A45",
+   "dossiers": [
+    "{LMNP}/113-Saint-Maurice - Résidence principale",
+    "{COMPTA}/Saint-Maurice",
+    "{COMPTA}/Recettes"
+   ],
+   "docs": [
+    {
+     "id": "booking",
+     "nom": "Facture commission Booking",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": "@BOOKING",
+     "collecte": "toi",
+     "ou": "Booking (extranet, code SMS)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "mois": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ]
+      }
+     }
+    },
+    {
+     "id": "airbnb",
+     "nom": "Export annuel Airbnb (revenus et frais)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "airbnb"
+     },
+     "collecte": "robot:airbnb",
+     "ou": "Airbnb (historique des transactions)",
+     "activite": true
+    },
+    {
+     "id": "abritel",
+     "nom": "Export annuel Abritel (paiements)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "abritel"
+     },
+     "collecte": "robot:abritel",
+     "ou": "Abritel (paiements)",
+     "activite": true
+    },
+    {
+     "id": "elec",
+     "nom": "Électricité (échéancier OHM + régularisation annuelle)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier"
+     },
+     "collecte": "robot:ohm",
+     "ou": "OHM Énergie (mensualisé : pas de facture mensuelle)"
+    },
+    {
+     "id": "box",
+     "nom": "Box internet Free (part perso)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "jour": 2,
+     "mots": {
+      "re": "\\bfree\\b"
+     },
+     "collecte": "toi",
+     "ou": "Free (payée par FCI depuis août 2025)",
+     "absent": true,
+     "parAn": {
+      "2025": {
+       "absent": false
+      }
+     }
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété (ETC Gestion)",
+     "freq": "trimestre",
+     "mots": "@COPRO",
+     "collecte": "robot:etcgestion",
+     "ou": "ETC Gestion (Orchestra)"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": "@DECOMPTE",
+     "collecte": "robot:etcgestion",
+     "ou": "ETC Gestion (exercice au 30/09)"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@TF",
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance habitation",
+     "freq": "an",
+     "limite": 3,
+     "mots": "@ASSU",
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er mars)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt BRED",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": "@PRET",
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale"
+     },
+     "collecte": "mail",
+     "ou": "ETC Gestion"
+    },
+    {
+     "id": "conventions",
+     "nom": "Conventions de location FCI et Chelsy Invest",
+     "freq": "unique",
+     "mots": {
+      "re": "convention|pr[êe]t [àa] usage"
+     },
+     "collecte": "toi",
+     "ou": "toi (2013 + avenants)"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": "@ACTE",
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t"
+     },
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": "@TABLEAU",
+     "collecte": "toi",
+     "ou": "BRED"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ],
+   "nomDansMail": {
+    "re": "saint[- ]?maurice|st[- ]?maurice"
+   },
+   "motsBoite": {
+    "re": "saint.?maurice|st.?maurice|\\bstm\\b"
+   }
+  },
+  {
+   "id": "arles",
+   "nom": "Arles",
+   "nomCourt": "Arles",
+   "type": "bien",
+   "gestion": "Conciergerie arlésienne (courte durée)",
+   "reconnaitre": {
+    "re": "arles|allovoisins|conciergerie|ana[iï]s"
+   },
+   "entite": {
+    "re": "arles|borie",
+    "f": ""
+   },
+   "couleur": "#C2410C",
+   "dossiers": [
+    "{LMNP}/115-Arles - André Benoît",
+    "{COMPTA}/Arles",
+    "{COMPTA}/Recettes"
+   ],
+   "docs": [
+    {
+     "id": "booking",
+     "nom": "Facture commission Booking",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": "@BOOKING",
+     "collecte": "toi",
+     "ou": "Booking (extranet, code SMS)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "airbnb",
+     "nom": "Export annuel Airbnb (revenus et frais)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "airbnb"
+     },
+     "collecte": "robot:airbnb",
+     "ou": "Airbnb (historique des transactions)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "abritel",
+     "nom": "Export annuel Abritel (paiements)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "abritel"
+     },
+     "collecte": "robot:abritel",
+     "ou": "Abritel (paiements)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
+     "id": "elec",
+     "nom": "Facture électricité",
+     "freq": "mois",
+     "mois": [
+      1,
+      3,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": "@ELEC",
+     "collecte": "robot:ohm",
+     "ou": "EDF puis OHM Énergie",
+     "parAn": {
+      "2025": {
+       "mois": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11
+       ],
+       "ou": "EDF (tous les 2 mois)"
+      }
+     }
+    },
+    {
+     "id": "box",
+     "nom": "Box internet RED by SFR",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 20,
+     "mots": {
+      "re": "red by sfr|\\bsfr\\b"
+     },
+     "collecte": "robot:redsfr",
+     "ou": "RED by SFR"
+    },
+    {
+     "id": "eau",
+     "nom": "Facture d'eau (ACCM)",
+     "freq": "an",
+     "limite": 6,
+     "mots": {
+      "re": "\\baccm\\b|\\beau\\b"
+     },
+     "collecte": "mail",
+     "ou": "ACCM"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@TF",
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 5,
+     "mots": "@ASSU",
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er mai)"
+    },
+    {
+     "id": "concierge",
+     "nom": "Relevé annuel conciergerie",
+     "freq": "an+1",
+     "limite": 1,
+     "mots": {
+      "re": "conciergerie"
+     },
+     "collecte": "mail",
+     "ou": "Conciergerie arlésienne"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance du prêt Crédit Agricole",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": "@PRET",
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": "@ACTE",
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": "@TABLEAU",
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "mandat",
+     "nom": "Contrat de la Conciergerie arlésienne",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat de (gestion|conciergerie)"
+     },
+     "collecte": "toi",
+     "ou": "Céline"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ],
+   "nomDansMail": {
+    "re": "arles|borie"
+   },
+   "motsBoite": {
+    "re": "arles|andre benoit"
+   }
+  },
+  {
+   "id": "courbevoie",
+   "nom": "Courbevoie",
+   "nomCourt": "Courbevoie",
+   "type": "bien",
+   "gestion": "Cleerz (courte durée)",
+   "reconnaitre": {
+    "re": "courbevoie|cleerz|l.?adb|estale|\\bpaix\\b"
+   },
+   "entite": {
+    "re": "courbevoie|cbv",
+    "f": ""
+   },
+   "couleur": "#6741D9",
+   "dossiers": [
+    "{LMNP}/112-Courbevoie",
+    "{COMPTA}/Courbevoie"
+   ],
+   "docs": [
+    {
+     "id": "rapport",
+     "nom": "Rapport de gestion Cleerz",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "rapport.*cleerz|cleerz.*rapport"
+     },
+     "collecte": "robot:cleerz",
+     "ou": "Cleerz",
+     "parAn": {
+      "2025": {
+       "freq": "an",
+       "limite": 12,
+       "nom": "Rapport annuel Cleerz"
+      }
+     }
+    },
+    {
+     "id": "facture",
+     "nom": "Facture Cleerz",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 10,
+     "moisSuivant": true,
+     "mots": {
+      "re": "cleerz.*(facture|FAC-)|facture.*cleerz"
+     },
+     "collecte": "robot:cleerz",
+     "ou": "Cleerz"
+    },
+    {
+     "id": "elec",
+     "nom": "Facture électricité OHM",
+     "freq": "mois",
+     "mois": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 28,
+     "mots": "@ELEC",
+     "collecte": "robot:ohm",
+     "ou": "OHM Énergie",
+     "parAn": {
+      "2025": {
+       "mois": [
+        1,
+        2,
+        5,
+        7,
+        9,
+        11
+       ],
+       "nom": "Facture électricité EDF",
+       "ou": "EDF (tous les 2 mois environ)"
+      }
+     }
+    },
+    {
+     "id": "box",
+     "nom": "Box internet Orange, puis Sosh",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 19,
+     "mots": {
+      "re": "\\borange\\b|\\bsosh\\b"
+     },
+     "collecte": "robot:orange",
+     "ou": "Orange, puis Sosh (même compte Orange)"
+    },
+    {
+     "id": "copro",
+     "nom": "Appel de fonds copropriété",
+     "freq": "trimestre",
+     "mots": {
+      "re": "estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\\bAF T\\d"
+     },
+     "collecte": "mail",
+     "ou": "L'ADB (et espace Estale)"
+    },
+    {
+     "id": "decompte",
+     "nom": "Décompte annuel de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": "@DECOMPTE",
+     "collecte": "mail",
+     "ou": "L'ADB"
+    },
+    {
+     "id": "tf",
+     "nom": "Taxe foncière",
+     "freq": "an",
+     "limite": 10,
+     "mots": "@TF",
+     "collecte": "toi",
+     "ou": "impots.gouv"
+    },
+    {
+     "id": "assu",
+     "nom": "Assurance",
+     "freq": "an",
+     "limite": 4,
+     "mots": "@ASSU",
+     "collecte": "robot:axa",
+     "ou": "AXA (échéance 1er avril)"
+    },
+    {
+     "id": "pret",
+     "nom": "Attestation intérêts et assurance des prêts Crédit Agricole",
+     "freq": "an+1",
+     "limite": 2,
+     "mots": "@PRET",
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "pvag",
+     "nom": "PV d'assemblée générale de copropriété",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bpv\\b.{0,10}\\bag\\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale"
+     },
+     "collecte": "mail",
+     "ou": "L'ADB"
+    },
+    {
+     "id": "acte",
+     "nom": "Acte d'achat (notaire)",
+     "freq": "unique",
+     "mots": "@ACTE",
+     "collecte": "toi",
+     "ou": "notaire (une seule fois)"
+    },
+    {
+     "id": "offre",
+     "nom": "Offre de prêt (contrat signé)",
+     "freq": "unique",
+     "mots": {
+      "re": "offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t"
+     },
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "tableau",
+     "nom": "Tableau d'amortissement du prêt",
+     "freq": "unique",
+     "mots": "@TABLEAU",
+     "collecte": "toi",
+     "ou": "Crédit Agricole"
+    },
+    {
+     "id": "origine",
+     "nom": "Factures ou devis des meubles et travaux d'origine",
+     "freq": "unique",
+     "mots": {
+      "re": "devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire"
+     },
+     "collecte": "toi",
+     "ou": "vendeur ou entreprises (base des amortissements)"
+    },
+    {
+     "id": "diag",
+     "nom": "Diagnostics (DPE…)",
+     "freq": "unique",
+     "mots": {
+      "re": "\\bdpe\\b|diagnostic|\\berp\\b|\\bddt\\b|(^|[^a-z])DDT[^a-z]"
+     },
+     "collecte": "toi",
+     "ou": "notaire (annexe de l’acte) ou diagnostiqueur"
+    },
+    {
+     "id": "reglement",
+     "nom": "Règlement de copropriété",
+     "freq": "unique",
+     "mots": {
+      "re": "r[èe]glement.{0,8}copro|\\bEDD\\b|[ée]tat descriptif"
+     },
+     "collecte": "toi",
+     "ou": "syndic ou notaire"
+    },
+    {
+     "id": "mandat",
+     "nom": "Contrat de gestion Cleerz",
+     "freq": "unique",
+     "mots": {
+      "re": "mandat|contrat.{0,20}(gestion|conciergerie|cleerz)|cleerz.{0,20}contrat"
+     },
+     "collecte": "toi",
+     "ou": "Cleerz"
+    },
+    {
+     "id": "tourisme",
+     "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
+     "freq": "unique",
+     "mots": {
+      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+     },
+     "collecte": "toi",
+     "ou": "mairie (téléservice)"
+    }
+   ],
+   "nomDansMail": {
+    "re": "courbevoie"
+   },
+   "motsBoite": {
+    "re": "courbevoie|\\bcbv\\b|boulevard de la paix"
+   }
+  },
+  {
+   "id": "fiscal",
+   "nom": "Impôts et comptable (tous les biens)",
+   "type": "commun",
+   "gestion": "Déclarations de l'activité LMNP",
+   "entite": {
+    "re": "lmnp",
+    "f": ""
+   },
+   "dossiers": [
+    "{LMNP}/116-Comptabilité & Fiscalité LMNP"
+   ],
+   "docs": [
+    {
+     "id": "cfe",
+     "nom": "Avis de CFE",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "\\bcfe\\b|cotisation fonci[èe]re des entreprises"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv (espace professionnel)"
+    },
+    {
+     "id": "liasse",
+     "nom": "Liasse et bilan",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "liasse|plaquette|\\b203[13]\\b|bilan"
+     },
+     "collecte": "mail",
+     "ou": "Fideliance (dernière fois en 2026)"
+    },
+    {
+     "id": "amort",
+     "nom": "Tableau des amortissements et des déficits reportés",
+     "freq": "an-1",
+     "limite": 6,
+     "mots": {
+      "re": "amortissements?|d[ée]ficits?|plaquette|liasse"
+     },
+     "collecte": "mail",
+     "ou": "Fideliance, puis calculé par l’outil"
+    },
+    {
+     "id": "siret",
+     "nom": "Avis de situation SIRENE (n° SIRET de l’activité)",
+     "freq": "unique",
+     "mots": {
+      "re": "siret|siren|sirene|avis de situation|\\bp0i\\b|insee"
+     },
+     "collecte": "toi",
+     "ou": "avis-situation-sirene.insee.fr (gratuit)"
+    }
+   ]
+  },
+  {
+   "id": "banques",
+   "nom": "Relevés bancaires",
+   "type": "commun",
+   "gestion": "Un relevé par mois et par banque",
+   "dossiers": [],
+   "docs": [
+    {
+     "id": "bred",
+     "nom": "BRED (Saint-Maurice)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/BRED",
+     "collecte": "toi",
+     "ou": "BRED (code SMS)"
+    },
+    {
+     "id": "lcl",
+     "nom": "LCL (Le Havre, Montévrain)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "moisSuivant": true,
+     "couvrePrecedent": true,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/LCL",
+     "collecte": "toi",
+     "ou": "LCL (code SMS)"
+    },
+    {
+     "id": "ca",
+     "nom": "Crédit Agricole (Arles, Courbevoie)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 5,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/Crédit Agricole",
+     "collecte": "toi",
+     "ou": "Crédit Agricole (code SMS)"
+    },
+    {
+     "id": "sg",
+     "nom": "Société Générale (recettes)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 22,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/Société Générale",
+     "collecte": "toi",
+     "ou": "Société Générale (code SMS)"
+    },
+    {
+     "id": "n26",
+     "nom": "N26 (achats pour les biens)",
+     "freq": "mois",
+     "mois": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "jour": 28,
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/N26",
+     "collecte": "toi",
+     "ou": "N26 (appli > Relevés)"
+    },
+    {
+     "id": "bunq",
+     "nom": "bunq (export par sous-compte, à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": "bunq"
+     },
+     "dossier": "{BANQUES}/bunq",
+     "collecte": "toi",
+     "ou": "bunq (appli > relevé sur période, un par sous-compte)"
+    },
+    {
+     "id": "tr",
+     "nom": "Trade Republic (export à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": ".",
+      "f": ""
+     },
+     "dossier": "{BANQUES}/Trade Republic",
+     "collecte": "toi",
+     "ou": "Trade Republic (appli > Documents)"
+    },
+    {
+     "id": "paypal",
+     "nom": "PayPal (relevé d’activité à jour)",
+     "freq": "cumul",
+     "mots": {
+      "re": "paypal"
+     },
+     "dossier": "{BANQUES}/PayPal",
+     "collecte": "toi",
+     "ou": "PayPal (Activité > Relevés > relevé d’activité)"
+    }
+   ]
+  }
+ ],
+ "horsLmnp": {
+  "re": "suffren|othenys|nogent"
+ },
+ "introuvables": [
+  "doc|courbevoie|mandat|unique",
+  "doc|arles|diag|unique",
+  "doc|arles|origine|unique",
+  "doc|saintmaurice|origine|unique"
+ ],
+ "provisionsInitiales": {
+  "2026": [
+   {
+    "fournisseur": "Fideliance",
+    "montant": 1032,
+    "compte": "408100",
+    "source": "Grand livre 2025 du 25/11/2026 : FNP CAPEX BILAN 2025 au 31/12/2025"
+   }
+  ]
+ },
+ "comptesPointes": [
+  [
+   "BRED",
+   "BRED"
+  ],
+  [
+   "LCL",
+   "LCL"
+  ],
+  [
+   "Crédit Agricole",
+   "Crédit Agricole"
+  ],
+  [
+   "bunq",
+   "bunq"
+  ],
+  [
+   "N26",
+   "N26"
+  ],
+  [
+   "Société Générale",
+   "Société Générale"
+  ],
+  [
+   "Trade Republic",
+   "Trade Republic"
+  ]
+ ],
+ "pointageSocietes": {
+  "releves": [
+   {
+    "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque",
+    "compte": "FCI",
+    "filtre": {
+     "re": "compte courant"
+    }
+   },
+   {
+    "dossier": "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque",
+    "compte": "Chelsy",
+    "filtre": {
+     "re": "compte courant|relev[ée] \\d+ compte"
+    }
+   }
+  ],
+  "justificatifs": [
+   {
+    "nom": "FCI",
+    "dossiers": [
+     "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS {an}",
+     "02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS {an+1}"
+    ]
+   },
+   {
+    "nom": "Chelsy",
+    "dossiers": [
+     "02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais"
+    ]
+   }
+  ]
+ },
+ "collecteMails": {
+  "debut": "2026-11-09T00:00:00Z",
+  "contrats": [
+   [
+    {
+     "re": "21470043410650|CT-2603059932402|CM-26030544680125",
+     "f": ""
+    },
+    "Courbevoie"
+   ],
+   [
+    {
+     "re": "22487698879756|CT-2602179868298|CM-260217958786883",
+     "f": ""
+    },
+    "Saint-Maurice"
+   ],
+   [
+    {
+     "re": "20958680504",
+     "f": ""
+    },
+    "Courbevoie"
+   ],
+   [
+    {
+     "re": "21136031504",
+     "f": ""
+    },
+    "Montévrain"
+   ],
+   [
+    {
+     "re": "10473214904",
+     "f": ""
+    },
+    "Arles"
+   ],
+   [
+    {
+     "re": "20938360204",
+     "f": ""
+    },
+    "Saint-Maurice"
+   ]
+  ],
+  "regles": [
+   {
+    "de": {
+     "re": "pouletimmobilier\\.fr"
+    },
+    "type": "Relevé de gérance Poulet",
+    "bien": "Le Havre"
+   },
+   {
+    "de": {
+     "re": "immobaltard\\.com"
+    },
+    "type": "CRG Baltard",
+    "bien": "Montévrain",
+    "pinel": {
+     "re": "\\b00435\\b"
+    }
+   },
+   {
+    "de": {
+     "re": "ys-immobilier|hdelwal|orpi\\.com"
+    },
+    "type": "Copropriété YS",
+    "bien": "Le Havre"
+   },
+   {
+    "de": {
+     "re": "etcgestion\\.fr|egiweb"
+    },
+    "type": "Copropriété ETC Gestion",
+    "bien": "Saint-Maurice"
+   },
+   {
+    "de": {
+     "re": "citya\\.com|matera\\.eu"
+    },
+    "type": "Copropriété",
+    "bien": "Montévrain"
+   },
+   {
+    "de": {
+     "re": "l-adb\\.fr"
+    },
+    "type": "Copropriété L'ADB",
+    "bien": "Courbevoie"
+   },
+   {
+    "de": {
+     "re": "cleerz"
+    },
+    "type": "Cleerz",
+    "bien": "Courbevoie"
+   },
+   {
+    "de": {
+     "re": "conciergeriearlesienne\\.com"
+    },
+    "type": "Conciergerie arlésienne",
+    "bien": "Arles"
+   },
+   {
+    "de": {
+     "re": "c[ée]line\\s+chelli"
+    },
+    "type": "Céline (conciergerie)",
+    "bien": "Arles"
+   },
+   {
+    "de": {
+     "re": "agglo-accm|\\baccm\\b"
+    },
+    "type": "Eau ACCM",
+    "bien": "Arles"
+   },
+   {
+    "de": {
+     "re": "lehavremetro|le havre seine m[ée]tropole|lehavre\\.fr"
+    },
+    "type": "Eau",
+    "bien": "Le Havre"
+   },
+   {
+    "de": {
+     "re": "ohm-energie\\.com"
+    },
+    "type": "Électricité OHM",
+    "bien": "parContrat"
+   },
+   {
+    "de": {
+     "re": "\\baxa\\b|axa\\.fr"
+    },
+    "type": "Assurance AXA",
+    "bien": "parContrat",
+    "sinonIgnorer": true,
+    "sujet": {
+     "re": "avis d.[ée]ch[ée]ance|attestation|cotisation|contrat"
+    }
+   },
+   {
+    "de": {
+     "re": "redbysfr|red by sfr"
+    },
+    "type": "Box RED by SFR",
+    "bien": "Arles"
+   },
+   {
+    "de": {
+     "re": "orange\\.(fr|com)"
+    },
+    "type": "Box Orange",
+    "bien": {
+     "siTexte": {
+      "re": "9078470130",
+      "f": ""
+     },
+     "alors": "Courbevoie"
+    },
+    "sinonIgnorer": true,
+    "sujet": {
+     "re": "facture"
+    }
+   }
+  ],
+  "pinel": {
+   "dossier": "01 - Immobilier/12.Loi Robien/121.Montévrain - F2 Pinel",
+   "bien": "Montévrain F2 (Pinel, hors LMNP)",
+   "sauf": {
+    "re": "\\b00433\\b",
+    "f": ""
+   }
+  },
+  "motsLmnp": "lmnp|loueur|meubl[ée]|524762275|le havre|raspail|courbevoie|saint[- ]?maurice|st[- ]maurice|mont[ée]vrain|arles|borie",
+  "comptables": {
+   "re": "crowe-fideliance\\.fr|fideliance|pandaservices\\.fr"
+  },
+  "dossiersCompta": {
+   "LMNP": "{LMNP}/116-Comptabilité & Fiscalité LMNP/Échanges comptables",
+   "FCI": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts",
+   "Chelsy Invest": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts",
+   "Impôts perso": "03 - Finances personnelles/31 - Impôts",
+   "Othenys": "01 - Immobilier/13.SCI & SAS/131.Othenys (SAS)/Administratif",
+   "SleepingParis": "01 - Immobilier/13.SCI & SAS/132.SleepingParis (SAS)/Administratif",
+   "Les3M": "01 - Immobilier/13.SCI & SAS/133.Les3M (SAS)/Administratif",
+   "Freeriders": "01 - Immobilier/13.SCI & SAS/134.Freeriders (SCI)/Administratif",
+   "BoostInvest": "01 - Immobilier/13.SCI & SAS/135.BoostInvest (SCI)/Administratif",
+   "Les5Fantastiques": "01 - Immobilier/13.SCI & SAS/136.Les5Fantastiques (SAS)/Administratif",
+   "LeTrident": "01 - Immobilier/13.SCI & SAS/137.LeTrident (SCI)/Administratif"
+  },
+  "marquesCompta": [
+   [
+    "FCI",
+    "\\bF\\.?C\\.?I\\b",
+    ""
+   ],
+   [
+    "Chelsy Invest",
+    "chelsy",
+    "i"
+   ],
+   [
+    "Impôts perso",
+    "imp[ôo]t sur le revenu|\\b2042\\b|pr[ée]l[èe]vement [àa] la source|revenus du foyer",
+    "i"
+   ],
+   [
+    "Othenys",
+    "othenys",
+    "i"
+   ],
+   [
+    "SleepingParis",
+    "sleeping\\s*paris",
+    "i"
+   ],
+   [
+    "Les3M",
+    "les\\s*3\\s*m\\b",
+    "i"
+   ],
+   [
+    "Freeriders",
+    "free\\s*riders",
+    "i"
+   ],
+   [
+    "BoostInvest",
+    "boost\\s*invest",
+    "i"
+   ],
+   [
+    "Les5Fantastiques",
+    "(les\\s*)?5\\s*fantastiques",
+    "i"
+   ],
+   [
+    "LeTrident",
+    "\\btrident\\b",
+    "i"
+   ]
+  ]
+ },
+ "boite": {
+  "ordre": [
+   "saintmaurice",
+   "lehavre",
+   "montevrain",
+   "arles",
+   "courbevoie"
+  ],
+  "societesControle": [
+   [
+    "Othenys",
+    "othenys",
+    "131.Othenys (SAS)"
+   ],
+   [
+    "SleepingParis",
+    "sleeping ?paris",
+    "132.SleepingParis (SAS)"
+   ],
+   [
+    "Les 3M",
+    "les ?3 ?m\\b|les trois m\\b",
+    "133.Les3M (SAS)"
+   ],
+   [
+    "Freeriders",
+    "free ?riders",
+    "134.Freeriders (SCI)"
+   ],
+   [
+    "Boost Invest",
+    "boost ?invest",
+    "135.BoostInvest (SCI)"
+   ],
+   [
+    "Les 5 Fantastiques",
+    "5 ?fantastiques|cinq fantastiques",
+    "136.Les5Fantastiques (SAS)"
+   ],
+   [
+    "Le Trident",
+    "trident",
+    "137.LeTrident (SCI)"
+   ]
+  ]
+ },
+ "robots": {
+  "biensSites": [
+   "Courbevoie",
+   "Montévrain",
+   "Arles",
+   "Saint-Maurice"
+  ],
+  "sites": {
+   "orange": "Courbevoie",
+   "redsfr": "Arles",
+   "cleerz": "Courbevoie",
+   "airbnb": "Commun",
+   "abritel": "Commun",
+   "etcgestion": "Saint-Maurice"
+  },
+  "axaContrats": [
+   [
+    {
+     "re": "20958680504",
+     "f": ""
+    },
+    "Courbevoie"
+   ],
+   [
+    {
+     "re": "21136031504",
+     "f": ""
+    },
+    "Montévrain"
+   ],
+   [
+    {
+     "re": "10473214904",
+     "f": ""
+    },
+    "Arles"
+   ],
+   [
+    {
+     "re": "20938360204",
+     "f": ""
+    },
+    "Saint-Maurice"
+   ]
+  ],
+  "ohm": [
+   {
+    "bien": "Courbevoie",
+    "cm": "CM-26030544680125",
+    "reperes": [
+     {
+      "re": "26030544680125",
+      "f": ""
+     },
+     {
+      "re": "2603059932402",
+      "f": ""
+     },
+     {
+      "re": "21470043410650",
+      "f": ""
+     },
+     {
+      "re": "\\bpaix\\b"
+     },
+     {
+      "re": "courbevoie"
+     }
+    ]
+   },
+   {
+    "bien": "Saint-Maurice",
+    "cm": "CM-260217958786883",
+    "reperes": [
+     {
+      "re": "260217958786883",
+      "f": ""
+     },
+     {
+      "re": "2602179868298",
+      "f": ""
+     },
+     {
+      "re": "22487698879756",
+      "f": ""
+     },
+     {
+      "re": "leclerc"
+     },
+     {
+      "re": "saint[- ]maurice"
+     }
+    ]
+   },
+   {
+    "bien": "Arles",
+    "seul": true,
+    "reperes": [
+     {
+      "re": "\\barles\\b"
+     },
+     {
+      "re": "andr[ée] beno[iî]t"
+     }
+    ]
+   }
+  ],
+  "ecran": [
+   {
+    "id": "ohm",
+    "nom": "OHM Énergie",
+    "quoi": "factures d'électricité",
+    "lignes": [
+     {
+      "bien": "Tous",
+      "libelle": "Compte Courbevoie + Saint-Maurice",
+      "aide": "ton e-mail"
+     },
+     {
+      "bien": "Arles",
+      "libelle": "Compte Arles",
+      "aide": "ton e-mail"
+     }
+    ]
+   },
+   {
+    "id": "orange",
+    "nom": "Orange",
+    "quoi": "factures de la box de Courbevoie",
+    "lignes": [
+     {
+      "bien": "Courbevoie",
+      "libelle": "Courbevoie",
+      "aide": "e-mail ou n° de mobile"
+     }
+    ]
+   },
+   {
+    "id": "redsfr",
+    "nom": "RED by SFR",
+    "quoi": "factures de la box d'Arles",
+    "lignes": [
+     {
+      "bien": "Arles",
+      "libelle": "Arles",
+      "aide": "e-mail ou identifiant"
+     }
+    ]
+   },
+   {
+    "id": "cleerz",
+    "nom": "Cleerz",
+    "quoi": "rapports de gestion et factures de Courbevoie",
+    "lignes": [
+     {
+      "bien": "Courbevoie",
+      "libelle": "Courbevoie",
+      "aide": "e-mail"
+     }
+    ]
+   },
+   {
+    "id": "airbnb",
+    "nom": "Airbnb",
+    "quoi": "relevés des versements et frais de service",
+    "lignes": [
+     {
+      "bien": "Tous",
+      "libelle": "Ton compte hôte",
+      "aide": "e-mail"
+     }
+    ]
+   },
+   {
+    "id": "abritel",
+    "nom": "Abritel",
+    "quoi": "relevés des paiements et commissions",
+    "lignes": [
+     {
+      "bien": "Tous",
+      "libelle": "Ton compte propriétaire",
+      "aide": "e-mail"
+     }
+    ]
+   },
+   {
+    "id": "etcgestion",
+    "nom": "ETC Gestion",
+    "quoi": "appels de fonds du syndic de Saint-Maurice",
+    "lignes": [
+     {
+      "bien": "Saint-Maurice",
+      "libelle": "Saint-Maurice",
+      "aide": "identifiant (ETCPUCSF)",
+      "defaut": "ETCPUCSF"
+     }
+    ]
+   },
+   {
+    "id": "axa",
+    "nom": "AXA",
+    "quoi": "avis d'échéance des assurances (4 biens)",
+    "lignes": [
+     {
+      "bien": "Tous",
+      "libelle": "Ton espace client AXA",
+      "aide": "e-mail"
+     }
+    ]
+   }
+  ]
+ },
+ "pasJustificatif": {
+  "re": "guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\\bcl[ée]\\b|keybox|entry|suivi|capture|devis|contrat|\\bbail\\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\\bjustif\\b|preuve d.achat|lit\\b|d[ée]pense|facturette|\\bticket|\\bachat\\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))",
+  "f": "i"
+ }
+}

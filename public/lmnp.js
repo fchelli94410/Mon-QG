@@ -248,7 +248,7 @@
       <tbody>${ligneRec}<tr class="tot"><td colspan="${nb - 1}" class="txt">Total compté</td><td>${eur(totRec)}</td></tr></tbody></table></div></section>
       <section class="bloc"><h2>Dépenses par catégorie</h2><table class="calcul"><tbody>${Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${eur(v)}</td></tr>`).join('')}
       <tr class="tot"><td>Total déductible</td><td>${eur(totDep)}</td></tr></tbody></table></section>
-      <section class="bloc"><h2>Toutes les dépenses (${dep.length} lignes)</h2><p class="sous">« Déductible » = la part qui compte pour le LMNP (Saint-Maurice : 64,1 % ; lignes barrées = pas comptées).</p>
+      <section class="bloc"><h2>Toutes les dépenses (${dep.length} lignes)</h2><p class="sous">« Déductible » = la part qui compte pour le LMNP (part professionnelle d’un bien mixte, lue dans le registre ; lignes barrées = pas comptées).</p>
       <div class="defile"><table class="chiffres liste"><thead><tr><th>Date</th>${filtreBien === 'Tous' ? '<th class="txt">Bien</th>' : ''}<th class="txt">Catégorie</th><th class="txt">Détail</th><th>Payé</th><th>Déductible</th></tr></thead>
       <tbody>${ligneDep}<tr class="tot"><td colspan="${nb}" class="txt">Total déductible</td><td>${eur(totDep)}</td></tr></tbody></table></div></section>
       ${achats.length ? `<section class="bloc"><h2>Achats à amortir (étalés sur plusieurs années)</h2><div class="defile"><table class="chiffres liste"><thead><tr><th>Date</th><th class="txt">Bien</th><th class="txt">Achat</th><th>Montant</th><th>Durée</th><th>Part ${c.an}</th></tr></thead>
@@ -329,7 +329,7 @@
     if (!l.length) return '';
     const ko = l.filter((x) => !x.ok).length;
     return `<section class="bloc"><h2>Chiffres communs avec les autres outils ${ko ? `(${ko} écart${ko > 1 ? 's' : ''})` : '✅'}</h2>
-      <p class="sous">Ce que le registre compte, comparé à la base commune (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
+      <p class="sous">Ce que le registre compte, comparé à la base commune (prêts, copropriété, loyers partagés avec les autres outils). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
       <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok ? '✅' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? '' : ` · écart ${eur(x.ecart)}`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
   }
   function vueChiffres() {
@@ -409,28 +409,21 @@
       <tr class="tot"><td>Impôt LMNP prévu</td><td>${eur(c.impot.total)}</td></tr></tbody></table></section>
       <section class="bloc"><h2>L'œil de l'expert</h2><ul class="points">
       <li><b>Statut LMNP à confirmer.</b> Tes recettes prévues (${eur(recettesLMP)}) dépassent 23 000 €. Tu restes LMNP seulement si les revenus professionnels de ton foyer (rémunération de gérant de FCI, salaires…) sont plus élevés que ces recettes. Sinon, tu passes LMP (cotisations sociales, autres règles). Question à poser à Fideliance le 16/11.</li>
-      <li><b>En cas de vente d'un bien</b> (sauf Saint-Maurice, ta résidence principale) : depuis 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
+      <li><b>En cas de vente d'un bien</b> (sauf ta résidence principale) : depuis 2025, les amortissements déduits augmentent la plus-value imposable. À intégrer avant de décider une revente.</li>
       <li><b>Reports 2025</b> (${eur(c.actuel.reportsDebut.deficits)} de déficits, ${eur(c.actuel.reportsDebut.ard)} d'amortissements) : repris de l'onglet « Reports » du registre (liasse 2025 corrigée par Fideliance le 25/11/2026). Les amortissements reportés passent avant les déficits.</li>
       <li>Calcul de l'impôt simplifié : on applique ta tranche au résultat LMNP. Le calcul exact avec tous tes revenus viendra avec le module « impôts perso ».</li></ul></section>`;
   }
 
   // Sites des robots : une section par site, une ligne par compte (bien « Tous » = un compte pour plusieurs biens)
-  const SITES_ROBOTS = [
-    { id: 'ohm', nom: 'OHM Énergie', quoi: "factures d'électricité", lignes: [{ bien: 'Tous', libelle: 'Compte Courbevoie + Saint-Maurice', aide: 'ton e-mail' }, { bien: 'Arles', libelle: 'Compte Arles', aide: 'ton e-mail' }] },
-    { id: 'orange', nom: 'Orange', quoi: 'factures de la box de Courbevoie', lignes: [{ bien: 'Courbevoie', libelle: 'Courbevoie', aide: 'e-mail ou n° de mobile' }] },
-    { id: 'redsfr', nom: 'RED by SFR', quoi: "factures de la box d'Arles", lignes: [{ bien: 'Arles', libelle: 'Arles', aide: 'e-mail ou identifiant' }] },
-    { id: 'cleerz', nom: 'Cleerz', quoi: 'rapports de gestion et factures de Courbevoie', lignes: [{ bien: 'Courbevoie', libelle: 'Courbevoie', aide: 'e-mail' }] },
-    { id: 'airbnb', nom: 'Airbnb', quoi: 'relevés des versements et frais de service', lignes: [{ bien: 'Tous', libelle: 'Ton compte hôte', aide: 'e-mail' }] },
-    { id: 'abritel', nom: 'Abritel', quoi: 'relevés des paiements et commissions', lignes: [{ bien: 'Tous', libelle: 'Ton compte propriétaire', aide: 'e-mail' }] },
-    { id: 'etcgestion', nom: 'ETC Gestion', quoi: 'appels de fonds du syndic de Saint-Maurice', lignes: [{ bien: 'Saint-Maurice', libelle: 'Saint-Maurice', aide: 'identifiant (ETCPUCSF)', defaut: 'ETCPUCSF' }] },
-    { id: 'axa', nom: 'AXA', quoi: "avis d'échéance des assurances (4 biens)", lignes: [{ bien: 'Tous', libelle: 'Ton espace client AXA', aide: 'e-mail' }] }
-  ];
+  // Sites des robots : liste lue dans config/lmnp.json (robots.ecran), envoyée par /api/lmnp-coffre
+  let SITES_ROBOTS = [];
   async function chargerCoffre() {
     coffre = { charge: true }; rendu();
     try {
       const r = await fetch('/api/lmnp-coffre', { credentials: 'same-origin' });
       if (r.status === 401) return connexion();
       coffre = await r.json();
+      if (Array.isArray(coffre.catalogue)) SITES_ROBOTS = coffre.catalogue;
     } catch (e) { coffre = { erreur: e.message }; }
     if (onglet === 'acces' || onglet === 'collecte') rendu();
   }
@@ -503,7 +496,7 @@
   }
   const quandFr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : '');
   const VOY = { ok: '🟢', panne: '🔴', jamais: '⚪', encours: '🔵', inconnu: '⚪' };
-  const METHODES_CHOIX = [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes du 10 (code SMS)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
+  const methodesChoix = () => [['mail', 'Arrive par mail (rangé tout seul)'], ...SITES_ROBOTS.map((s) => ['robot:' + s.id, 'Robot du site ' + s.nom]), ['seance', 'Séance codes du 10 (code SMS)'], ['toi', 'À fournir par toi'], ['pointage', 'Contrôlé sur les relevés bancaires']];
   function vueCollecte() {
     const c = collecteEtat;
     if (!c || c.charge) return '<p class="charge">Lecture des automatismes…</p>';
@@ -541,7 +534,7 @@
       ${b.docs.filter((x) => x.id !== 'depenses').map((doc) => {
         const cle = `${b.id}|${doc.id}`;
         const att = doc.cases.filter((x) => x.etat !== 'a_venir'), ok = att.filter((x) => x.etat === 'ok').length;
-        const choix = METHODES_CHOIX.some(([v]) => v === doc.collecte) ? METHODES_CHOIX : [[doc.collecte, doc.collecte], ...METHODES_CHOIX];
+        const mc = methodesChoix(); const choix = mc.some(([v]) => v === doc.collecte) ? mc : [[doc.collecte, doc.collecte], ...mc];
         return `<tr><td class="doc">${esc(doc.nom)}${doc.ajout ? '<small>ajouté par toi</small>' : doc.regle ? '<small>méthode changée</small>' : ''}</td>
           <td class="txt"><select>${choix.map(([v, l]) => `<option value="${esc(v)}" ${v === doc.collecte ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
           <td class="txt"><input data-ou value="${esc(doc.ou)}"></td><td>${att.length ? `${ok}/${att.length}` : '—'}</td>
@@ -563,7 +556,7 @@
       <label>Nom du document <input name="nom" required placeholder="Box internet Bouygues"></label>
       <label>Mots-clés du fichier <input name="mots" required placeholder="bouygues, bbox"></label>
       <label>Rythme <select name="freq"><option value="mois">Chaque mois</option><option value="trimestre">Chaque trimestre</option><option value="an">Chaque année</option></select></label>
-      <label>Comment il arrive <select name="collecte">${METHODES_CHOIX.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
+      <label>Comment il arrive <select name="collecte">${methodesChoix().map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
       <label>Où / qui <input name="ou" placeholder="Bouygues (espace client)"></label>
       <button class="btn plein" type="submit">Ajouter</button></form></section>`;
   }

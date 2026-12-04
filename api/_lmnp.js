@@ -12,165 +12,22 @@ import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, REGLES_INITIAL
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC } from './_fec.js';
+import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
-const LMNP = '01 - Immobilier/11.LMNP';
-const COMPTA = (an) => `${LMNP}/116-Comptabilité & Fiscalité LMNP/LMNP${String(an).slice(2)}`;
-const BANQUES = '03 - Finances personnelles/Banques';
+const LMNP = CONFIG_LMNP.chemins.LMNP;
+const COMPTA = (an) => CONFIG_LMNP.chemins.COMPTA.replace('{aa}', String(an).slice(2));
+const BANQUES = CONFIG_LMNP.chemins.BANQUES;
 const MARGE_JOURS = 7; // un document est « en retard » 7 jours après sa date habituelle
 
-// Mots communs
-const ELEC = /\b(edf|ohm)\b|[ée]lectricit/i;
-const TF = /taxe fonci|\bTF\b|avis.*fonci/i;
-const ASSU = /assurance|\baxa\b|\bpno\b|multirisque/i;
-const COPRO = /syndic|appel de fonds|appels? (de )?provisions?|\bAF T\d|copro|charges de copro/i;
-const PRET = /int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t/i;
-const BOOKING = /booking.*commission|commission.*booking/i;
 // Fichiers à ne jamais compter comme justificatif
 // 26/11 : un avis de passage (entretien, intervention) n'est qu'une information, jamais un justificatif à classer
 export const EXCLU = /pas une facture|doublon|\bbon de livraison\b|avis de passage/i;
-
-// freq : 'mois' (mois = liste des mois attendus, jour = jour habituel d'arrivée), 'trimestre', 'an' (limite = mois),
-//        'an+1' (document de l'année reçu l'année suivante, avant le mois « limite »).
-// source : 'mail' (arrive dans Outlook), 'site' (à télécharger sur le site « ou »), 'toi' (fourni par Franck).
-// activite : true = n'existe que s'il y a eu des réservations ce mois-là (absence = « à vérifier », pas « manquant »).
 const TOUS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-// collecte : comment le document arrive dans OneDrive
-//   'mail' = rangé seul à l'arrivée du mail (robot du tri) ; 'robot:<site>' = robot du site (accès dans l'onglet « Accès des robots ») ;
-//   'api:bunq' = accès officiel bunq (à brancher) ; 'toi' = à télécharger par Franck (code SMS à chaque connexion), « ou » dit où
-const ACTE = /\bacte\b|notari|attestation de (vente|propri)/i;
-const TABLEAU = /tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t/i;
-const DECOMPTE = /d[ée]compte|r[ée]gularisation|r[ée]partition des charges|comptes? de copro/i;
-// Documents « à vie » (à garder tant qu'on a le bien, puis 6 ans après la vente) : base des amortissements, du prix de revient et de la plus-value
-const UNIQUES = (banque, { copro = true, gestion = null, tourisme = false } = {}) => [
-  { id: 'acte', nom: "Acte d'achat (notaire)", freq: 'unique', mots: ACTE, collecte: 'toi', ou: 'notaire (une seule fois)' },
-  { id: 'offre', nom: 'Offre de prêt (contrat signé)', freq: 'unique', mots: /offre.{0,15}pr[êe]t|avis de r[ée]alisation|contrat de pr[êe]t/i, collecte: 'toi', ou: banque },
-  { id: 'tableau', nom: "Tableau d'amortissement du prêt", freq: 'unique', mots: TABLEAU, collecte: 'toi', ou: banque },
-  { id: 'origine', nom: "Factures ou devis des meubles et travaux d'origine", freq: 'unique', mots: /devis.{0,20}(travaux|mobilier|meubl)|factures?.{0,20}(mobilier|meubles|ameublement)|cr[ée]acitiz|inventaire/i, collecte: 'toi', ou: 'vendeur ou entreprises (base des amortissements)' },
-  { id: 'diag', nom: 'Diagnostics (DPE…)', freq: 'unique', mots: /\bdpe\b|diagnostic|\berp\b|\bddt\b|(^|[^a-z])DDT[^a-z]/i, collecte: 'toi', ou: 'notaire (annexe de l’acte) ou diagnostiqueur' },
-  ...(copro ? [{ id: 'reglement', nom: 'Règlement de copropriété', freq: 'unique', mots: /r[èe]glement.{0,8}copro|\bEDD\b|[ée]tat descriptif/i, collecte: 'toi', ou: 'syndic ou notaire' }] : []),
-  ...(gestion ? [{ id: 'mandat', nom: gestion.nom, freq: 'unique', mots: gestion.mots || /mandat|contrat de (gestion|conciergerie)/i, collecte: 'toi', ou: gestion.ou }] : []),
-  ...(tourisme ? [{ id: 'tourisme', nom: 'Déclaration en mairie du meublé de tourisme (n° d’enregistrement)', freq: 'unique', mots: /meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage/i, collecte: 'toi', ou: 'mairie (téléservice)' }] : [])
-];
-// Copropriété : PV de l'assemblée générale de l'année (décide les travaux, approuve les comptes)
-const PV_AG = (ou) => ({ id: 'pvag', nom: "PV d'assemblée générale de copropriété", freq: 'an', limite: 12, mots: /\bpv\b.{0,10}\bag\b|proc[èe]s.verbal|assembl[ée]e g[ée]n[ée]rale/i, collecte: 'mail', ou });
-export const BIENS = [
-  {
-    id: 'lehavre', nom: 'Le Havre', gestion: 'Agence Poulet (longue durée)',
-    dossiers: [`${LMNP}/111-Le Havre - Raspail`, (an) => `${COMPTA(an)}/Le Havre`],
-    docs: [
-      { id: 'crg', nom: 'Relevé de gérance Poulet', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /poulet|g[ée]rance/i, collecte: 'mail', ou: 'Cabinet Poulet' },
-      { id: 'copro', nom: 'Appel de fonds copropriété (YS)', freq: 'trimestre', mots: COPRO, collecte: 'mail', ou: 'YS Immobilier' },
-      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'YS Immobilier' },
-      { id: 'eau', nom: "Facture d'eau", freq: 'an', limite: 6, mots: /\beau\b/i, collecte: 'mail', ou: 'Le Havre Métropole' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance propriétaire (PNO)', freq: 'an', limite: 6, mots: ASSU, collecte: 'toi', ou: 'LCL (Pacifica)' },
-      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
-      { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Cabinet Poulet' },
-      PV_AG('YS Immobilier'),
-      ...UNIQUES('LCL', { gestion: { nom: 'Mandat de gestion Poulet', ou: 'Cabinet Poulet' } })
-    ]
-  },
-  {
-    id: 'montevrain', nom: 'Montévrain (studio)', gestion: 'Immo Baltard (longue durée)',
-    dossiers: [`${LMNP}/114-Montévrain - Studio FM`, (an) => `${COMPTA(an)}/Montévrain`],
-    docs: [
-      { id: 'crg', nom: 'Compte rendu de gérance Baltard', freq: 'mois', mois: TOUS, jour: 20, mots: /baltard|\bcrg\b/i, collecte: 'mail', ou: 'Immo Baltard' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /matera|citya|syndic|appel de fonds|appels? (de )?provisions?|copro/i, collecte: 'mail', ou: 'Citya' },
-      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: 'Citya' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 10, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er octobre)' },
-      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt LCL', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'LCL' },
-      { id: 'bail', nom: 'Bail en cours', freq: 'unique', mots: /\bbail\b/i, collecte: 'mail', ou: 'Immo Baltard' },
-      PV_AG('Citya'),
-      { id: 'programme', nom: 'Clé de répartition studio / F2 (document du programme)', freq: 'unique', mots: /programme|cl[ée] de r[ée]partition|modulable/i, collecte: 'toi', ou: 'promoteur ou notaire' },
-      ...UNIQUES('LCL', { gestion: { nom: 'Mandat de gestion Baltard', ou: 'Immo Baltard' } })
-    ]
-  },
-  {
-    id: 'saintmaurice', nom: 'Saint-Maurice', gestion: 'Toi (courte durée)',
-    dossiers: [`${LMNP}/113-Saint-Maurice - Résidence principale`, (an) => `${COMPTA(an)}/Saint-Maurice`, (an) => `${COMPTA(an)}/Recettes`],
-    docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true, parAn: { 2025: { mois: [7, 8, 9, 10, 11, 12] } } }, // 26/11 : Booking Saint-Maurice ouvert en juillet 2025
-      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true },
-      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true },
-      { id: 'elec', nom: 'Électricité (échéancier OHM + régularisation annuelle)', freq: 'an', limite: 12, mots: /ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier/i, collecte: 'robot:ohm', ou: 'OHM Énergie (mensualisé : pas de facture mensuelle)' },
-      // 26/11 (Franck) : la box Free est payée par FCI depuis août 2025 → plus attendue côté LMNP après 2025
-      { id: 'box', nom: 'Box internet Free (part perso)', freq: 'mois', mois: [1, 2, 3, 4, 5, 6, 7], jour: 2, mots: /\bfree\b/i, collecte: 'toi', ou: 'Free (payée par FCI depuis août 2025)', absent: true, parAn: { 2025: { absent: false } } },
-      { id: 'copro', nom: 'Appel de fonds copropriété (ETC Gestion)', freq: 'trimestre', mots: COPRO, collecte: 'robot:etcgestion', ou: 'ETC Gestion (Orchestra)' },
-      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'robot:etcgestion', ou: 'ETC Gestion (exercice au 30/09)' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance habitation', freq: 'an', limite: 3, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mars)' },
-      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt BRED', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'BRED' },
-      PV_AG('ETC Gestion'),
-      { id: 'conventions', nom: 'Conventions de location FCI et Chelsy Invest', freq: 'unique', mots: /convention|pr[êe]t [àa] usage/i, collecte: 'toi', ou: 'toi (2013 + avenants)' },
-      ...UNIQUES('BRED', { tourisme: true })
-    ]
-  },
-  {
-    // Pas de copropriété à Arles (ni syndic, ni bénévole) : décidé par Franck le 16/11/2026
-    id: 'arles', nom: 'Arles', gestion: 'Conciergerie arlésienne (courte durée)',
-    dossiers: [`${LMNP}/115-Arles - André Benoît`, (an) => `${COMPTA(an)}/Arles`, (an) => `${COMPTA(an)}/Recettes`],
-    docs: [
-      { id: 'booking', nom: 'Facture commission Booking', freq: 'mois', mois: TOUS, jour: 5, mots: BOOKING, collecte: 'toi', ou: 'Booking (extranet, code SMS)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
-      { id: 'airbnb', nom: 'Export annuel Airbnb (revenus et frais)', freq: 'an', limite: 12, mots: /airbnb/i, collecte: 'robot:airbnb', ou: 'Airbnb (historique des transactions)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
-      { id: 'abritel', nom: 'Export annuel Abritel (paiements)', freq: 'an', limite: 12, mots: /abritel/i, collecte: 'robot:abritel', ou: 'Abritel (paiements)', activite: true, parAn: { 2025: { absent: true } } }, // 26/11 : en 2025 la conciergerie gérait les plateformes (facture annuelle)
-      // EDF facturait tous les 2 mois jusqu'en juillet, puis OHM chaque mois
-      { id: 'elec', nom: 'Facture électricité', freq: 'mois', mois: [1, 3, 5, 7, 8, 9, 10, 11, 12], jour: 20, mots: ELEC, collecte: 'robot:ohm', ou: 'EDF puis OHM Énergie', parAn: { 2025: { mois: [1, 3, 5, 7, 9, 11], ou: 'EDF (tous les 2 mois)' } } },
-      { id: 'box', nom: 'Box internet RED by SFR', freq: 'mois', mois: TOUS, jour: 20, mots: /red by sfr|\bsfr\b/i, collecte: 'robot:redsfr', ou: 'RED by SFR' },
-      { id: 'eau', nom: "Facture d'eau (ACCM)", freq: 'an', limite: 6, mots: /\baccm\b|\beau\b/i, collecte: 'mail', ou: 'ACCM' },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 5, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er mai)' },
-      { id: 'concierge', nom: 'Relevé annuel conciergerie', freq: 'an+1', limite: 1, mots: /conciergerie/i, collecte: 'mail', ou: 'Conciergerie arlésienne' },
-      { id: 'pret', nom: 'Attestation intérêts et assurance du prêt Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
-      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de la Conciergerie arlésienne', ou: 'Céline' }, tourisme: true, copro: false })
-    ]
-  },
-  {
-    id: 'courbevoie', nom: 'Courbevoie', gestion: 'Cleerz (courte durée)',
-    dossiers: [`${LMNP}/112-Courbevoie`, (an) => `${COMPTA(an)}/Courbevoie`],
-    docs: [
-      { id: 'rapport', nom: 'Rapport de gestion Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /rapport.*cleerz|cleerz.*rapport/i, collecte: 'robot:cleerz', ou: 'Cleerz', parAn: { 2025: { freq: 'an', limite: 12, nom: 'Rapport annuel Cleerz' } } },
-      { id: 'facture', nom: 'Facture Cleerz', freq: 'mois', mois: TOUS, jour: 10, moisSuivant: true, mots: /cleerz.*(facture|FAC-)|facture.*cleerz/i, collecte: 'robot:cleerz', ou: 'Cleerz' },
-      { id: 'elec', nom: 'Facture électricité OHM', freq: 'mois', mois: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], jour: 28, mots: ELEC, collecte: 'robot:ohm', ou: 'OHM Énergie', parAn: { 2025: { mois: [1, 2, 5, 7, 9, 11], nom: 'Facture électricité EDF', ou: 'EDF (tous les 2 mois environ)' } } },
-      // 26/11 (Franck) : la box de Courbevoie est passée chez Sosh (marque d'Orange, même compte) depuis un peu moins d'un an
-      { id: 'box', nom: 'Box internet Orange, puis Sosh', freq: 'mois', mois: TOUS, jour: 19, mots: /\borange\b|\bsosh\b/i, collecte: 'robot:orange', ou: 'Orange, puis Sosh (même compte Orange)' },
-      { id: 'copro', nom: 'Appel de fonds copropriété', freq: 'trimestre', mots: /estale|syndic|appel de fonds|appels? (de )?provisions?|copro|\bAF T\d/i, collecte: 'mail', ou: "L'ADB (et espace Estale)" },
-      { id: 'decompte', nom: 'Décompte annuel de copropriété', freq: 'an', limite: 12, mots: DECOMPTE, collecte: 'mail', ou: "L'ADB" },
-      { id: 'tf', nom: 'Taxe foncière', freq: 'an', limite: 10, mots: TF, collecte: 'toi', ou: 'impots.gouv' },
-      { id: 'assu', nom: 'Assurance', freq: 'an', limite: 4, mots: ASSU, collecte: 'robot:axa', ou: 'AXA (échéance 1er avril)' },
-      { id: 'pret', nom: 'Attestation intérêts et assurance des prêts Crédit Agricole', freq: 'an+1', limite: 2, mots: PRET, collecte: 'toi', ou: 'Crédit Agricole' },
-      PV_AG("L'ADB"),
-      ...UNIQUES('Crédit Agricole', { gestion: { nom: 'Contrat de gestion Cleerz', mots: /mandat|contrat.{0,20}(gestion|conciergerie|cleerz)|cleerz.{0,20}contrat/i, ou: 'Cleerz' }, tourisme: true })
-    ]
-  },
-  {
-    id: 'fiscal', nom: 'Impôts et comptable (tous les biens)', gestion: 'Déclarations de l\'activité LMNP',
-    dossiers: [`${LMNP}/116-Comptabilité & Fiscalité LMNP`],
-    docs: [
-      { id: 'cfe', nom: 'Avis de CFE', freq: 'an', limite: 12, mots: /\bcfe\b|cotisation fonci[èe]re des entreprises/i, collecte: 'toi', ou: 'impots.gouv (espace professionnel)' },
-      { id: 'liasse', nom: 'Liasse et bilan', freq: 'an-1', limite: 6, mots: /liasse|plaquette|\b203[13]\b|bilan/i, collecte: 'mail', ou: 'Fideliance (dernière fois en 2026)' },
-      { id: 'amort', nom: 'Tableau des amortissements et des déficits reportés', freq: 'an-1', limite: 6, mots: /amortissements?|d[ée]ficits?|plaquette|liasse/i, collecte: 'mail', ou: 'Fideliance, puis calculé par l’outil' },
-      { id: 'siret', nom: 'Avis de situation SIRENE (n° SIRET de l’activité)', freq: 'unique', mots: /siret|siren|sirene|avis de situation|\bp0i\b|insee/i, collecte: 'toi', ou: 'avis-situation-sirene.insee.fr (gratuit)' }
-    ]
-  },
-  {
-    id: 'banques', nom: 'Relevés bancaires', gestion: 'Un relevé par mois et par banque',
-    dossiers: [],
-    docs: [
-      { id: 'bred', nom: 'BRED (Saint-Maurice)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/BRED`, collecte: 'toi', ou: 'BRED (code SMS)' },
-      { id: 'lcl', nom: 'LCL (Le Havre, Montévrain)', freq: 'mois', mois: TOUS, jour: 5, moisSuivant: true, couvrePrecedent: true /* 26/11 : relevé daté du 5 du mois suivant (5 février = janvier) */, mots: /./, dossier: `${BANQUES}/LCL`, collecte: 'toi', ou: 'LCL (code SMS)' },
-      { id: 'ca', nom: 'Crédit Agricole (Arles, Courbevoie)', freq: 'mois', mois: TOUS, jour: 5, mots: /./, dossier: `${BANQUES}/Crédit Agricole`, collecte: 'toi', ou: 'Crédit Agricole (code SMS)' },
-      { id: 'sg', nom: 'Société Générale (recettes)', freq: 'mois', mois: TOUS, jour: 22, mots: /./, dossier: `${BANQUES}/Société Générale`, collecte: 'toi', ou: 'Société Générale (code SMS)' },
-      // 16/11 : toutes les banques et moyens de paiement servant aux biens, pas seulement 5 (oubli de N26, Trade Republic, PayPal)
-      { id: 'n26', nom: 'N26 (achats pour les biens)', freq: 'mois', mois: TOUS, jour: 28, mots: /./, dossier: `${BANQUES}/N26`, collecte: 'toi', ou: 'N26 (appli > Relevés)' },
-      // « cumul » : un export sur période, à jour à moins de 40 jours (bunq par sous-compte, Trade Republic, PayPal)
-      { id: 'bunq', nom: 'bunq (export par sous-compte, à jour)', freq: 'cumul', mots: /bunq/i, dossier: `${BANQUES}/bunq`, collecte: 'toi', ou: 'bunq (appli > relevé sur période, un par sous-compte)' },
-      { id: 'tr', nom: 'Trade Republic (export à jour)', freq: 'cumul', mots: /./, dossier: `${BANQUES}/Trade Republic`, collecte: 'toi', ou: 'Trade Republic (appli > Documents)' },
-      { id: 'paypal', nom: 'PayPal (relevé d’activité à jour)', freq: 'cumul', mots: /paypal/i, dossier: `${BANQUES}/PayPal`, collecte: 'toi', ou: 'PayPal (Activité > Relevés > relevé d’activité)' }
-    ]
-  }
-];
+// 04/12 : le catalogue des biens (gestionnaires, dossiers OneDrive, documents attendus, rythme, où les trouver) est dans
+// config/lmnp.json, plus dans le code (décision de Franck : n'importe quels biens, sans toucher au code). Format : docs/CONFIGURATION.md.
+// freq : 'mois' | 'trimestre' | 'an' | 'an+1' | 'an-1' | 'unique' | 'cumul' ; collecte : 'mail' | 'robot:<site>' | 'toi' ; activite : n'existe que s'il y a eu des réservations.
+export const BIENS = CONFIG_LMNP.biens;
 
 // ---------- Dates ----------
 const MOIS_NOMS = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -342,8 +199,8 @@ export const marquerAilleurs = (c, f) => ({ ...c, etat: 'ok', fichiers: [{ nom: 
 // Tout document qu'on attend (tâche ou relance Mon QG ouverte qui parle d'un document) apparaît dans « Ce qui manque »
 // tant que la tâche n'est pas faite : l'outil ne dépend plus de la mémoire de Claude.
 const DOC_ATTENDU = /attestation|facture|relev[ée]|\bavis\b|appels? de (fonds|provisions)|contrat|justificatif|[ée]ch[ée]ancier|tableau d.amortissement|certificat|quittance|\bbail\b|documents?/i;
-const BIEN_DE = [['Le Havre', /havre|poulet/i], ['Montévrain', /mont[ée]vrain|baltard|citya|matera/i], ['Saint-Maurice', /saint[- ]?maurice|st[- ]maurice|leclerc/i],
-  ['Arles', /arles|allovoisins|conciergerie|ana[iï]s/i], ['Courbevoie', /courbevoie|cleerz|l.?adb|estale|\bpaix\b/i]];
+// Reconnaître le bien dans un texte : champ « reconnaitre » de chaque bien (config/lmnp.json)
+const BIEN_DE = BIENS.filter((b) => b.reconnaitre).map((b) => [b.nomCourt, b.reconnaitre]);
 export function bienDe(texte) { for (const [b, re] of BIEN_DE) if (re.test(texte)) return b; return 'Tous les biens'; }
 export async function attendusMonQG() {
   const sortie = [];
@@ -353,7 +210,7 @@ export async function attendusMonQG() {
     }));
     for (const t of (d.results || []).map(toItem)) {
       const texte = `${t.title} ${t.detail || ''}`;
-      if (DOC_ATTENDU.test(texte) && !/suffren|othenys|nogent/i.test(texte)) sortie.push({ bien: bienDe(texte), titre: t.title, source: 'Tâche Mon QG', date: t.date ? String(t.date.start).slice(0, 10) : null, lien: t.url });
+      if (DOC_ATTENDU.test(texte) && !(CONFIG_LMNP.horsLmnp && CONFIG_LMNP.horsLmnp.test(texte))) sortie.push({ bien: bienDe(texte), titre: t.title, source: 'Tâche Mon QG', date: t.date ? String(t.date.start).slice(0, 10) : null, lien: t.url });
     }
   } catch (e) { sortie.push({ bien: 'Tous les biens', titre: 'Tâches Mon QG illisibles : ' + e.message, source: 'erreur' }); }
   try {
@@ -370,24 +227,21 @@ export async function attendusMonQG() {
 let cache = null; // { cle, t, data }
 // ---------- Pointage bancaire (robot GitHub lmnp-pointage, chaque mois) ----------
 // Relevés des comptes des biens + noms de tous les justificatifs LMNP + décisions de Franck → le robot pointe, puis dépose le résultat.
-const COMPTES_POINTES = [['BRED', 'BRED'], ['LCL', 'LCL'], ['Crédit Agricole', 'Crédit Agricole'], ['bunq', 'bunq'], ['N26', 'N26'], ['Société Générale', 'Société Générale'], ['Trade Republic', 'Trade Republic']];
+const COMPTES_POINTES = CONFIG_LMNP.comptesPointes; // [dossier sous {BANQUES}, nom du compte] : config/lmnp.json
 export const pointageChemin = (an) => `${COMPTA(an)}/Pointage bancaire.json`;
 export const decisionsChemin = (an) => `${COMPTA(an)}/Pointage décisions.json`;
 export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/12 : registre des points réglés (s'ajoute à REGLES_INITIALES)
 // Provisions (comptes 408 : factures non parvenues) au 31/12 de l'année N-1, lues dans le grand livre : [{ fournisseur, montant, compte }]
 export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 // Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
-export const PROVISIONS_INITIALES = {
-  2026: [{ fournisseur: 'Fideliance', montant: 1032, compte: '408100', source: 'Grand livre 2025 du 25/11/2026 : FNP CAPEX BILAN 2025 au 31/12/2025' }]
-};
+export const PROVISIONS_INITIALES = CONFIG_LMNP.provisionsInitiales || {}; // config/lmnp.json
 async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
   an = Number(an);
   const releves = [];
   // 26/11 : aussi le compte de Chelsy Invest (dépenses des sociétés et note de frais, robots/depenses.mjs)
-  const sources = [...COMPTES_POINTES.map(([d, c]) => [`${BANQUES}/${d}`, c, null]), ['02 - Activités Professionnelles/21.FCI/215 - Banque', 'FCI', /compte courant/i],
-    ['02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque', 'Chelsy', /compte courant|relev[ée] \d+ compte/i]];
+  const sources = [...COMPTES_POINTES.map(([d, c]) => [`${BANQUES}/${d}`, c, null]), ...CONFIG_LMNP.pointageSocietes.releves.map((r) => [r.dossier, r.compte, r.filtre || null])];
   for (const [dossier, compte, filtre] of sources) {
     for (const a of [an, an + 1]) {
       // pas de sous-dossier par année (Chelsy) : les relevés de l'année sont à la racine, nommés « AAAA… »
@@ -407,7 +261,8 @@ export async function sourcesPointage(at, an) {
   const decisions = (await contenuJson(at, decisionsChemin(an))) || {};
   // justificatifs des sociétés (factures et notes de frais), chemin « FCI/… » ou « Chelsy/… »
   const justifsSocietes = {};
-  for (const [nom, dossiers] of [['FCI', [`02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS ${an}`, `02 - Activités Professionnelles/21.FCI/214 - Factures fournisseurs et frais/FRAIS ${an + 1}`]], ['Chelsy', ['02 - Activités Professionnelles/22.Chelsy Invest/224 - Factures et frais']]]) {
+  for (const { nom, dossiers: modeles } of CONFIG_LMNP.pointageSocietes.justificatifs) {
+    const dossiers = modeles.map((d) => (typeof d === 'function' ? d(an) : d));
     justifsSocietes[nom] = [];
     for (const d of dossiers) { const { fichiers: fs } = await fichiersDe(at, d).catch(() => ({ fichiers: [] })); justifsSocietes[nom].push(...fs.map((f) => `${nom}/${f.dossier.split('/').slice(-2).join('/')}/${f.nom}`)); }
   }
@@ -491,7 +346,7 @@ export function appliquerDecisions(bienId, doc, cs, decisions, auj) {
 }
 // 16/11 : ces 4 documents avaient été marqués « sans objet » alors qu'ils existent mais restent introuvables
 // (contrat Cleerz, DPE d'Arles, factures des meubles d'Arles et de Saint-Maurice) : ils passent en « introuvable ».
-export const INTROUVABLES = ['doc|courbevoie|mandat|unique', 'doc|arles|diag|unique', 'doc|arles|origine|unique', 'doc|saintmaurice|origine|unique'];
+export const INTROUVABLES = CONFIG_LMNP.introuvables || []; // config/lmnp.json
 export function decisionsCorrigees(decisions) {
   const d = { ...(decisions || {}) };
   for (const k of INTROUVABLES) if (d[k] === 'sansobjet') d[k] = 'introuvable';
@@ -502,7 +357,7 @@ export function decisionsCorrigees(decisions) {
 // 26/11 (Franck : « 117 cartes ») : seuls les PDF et photos peuvent être un justificatif à classer ;
 // les documents de travail (guides, livrets, contrats de voyageurs, devis, notes, listes, captures) ne sont jamais demandés
 const TYPE_DOC = /\.(pdf|jpe?g|png|heic)$/i;
-const PAS_JUSTIFICATIF = /guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\bcl[ée]\b|keybox|entry|suivi|capture|devis|contrat|\bbail\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\bjustif\b|preuve d.achat|lit\b|d[ée]pense|facturette|\bticket|\bachat\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))/i; // 26/11 : une dépense (facture d'achat, ticket) se suit par les dépenses, pas ici
+const PAS_JUSTIFICATIF = CONFIG_LMNP.pasJustificatif; // documents de travail jamais demandés (config/lmnp.json). // 26/11 : une dépense (facture d'achat, ticket) se suit par les dépenses, pas ici
 const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
 export function nonReconnus(docs, fichiers, an, decisions = {}) {
   const vus = new Set();
@@ -579,7 +434,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   // 26/11 : index de tout OneDrive (mémoire Mon QG), pour vérifier chaque case rouge avant de la montrer
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => m.fichiersDesAnnees([an, an + 1])).catch((e) => { partoutErreur = e.message; return []; });
-  const ENTITE = { lehavre: /havre|raspail/, montevrain: /montevrain/, saintmaurice: /saint-maurice|st ?maurice|stmaurice/, arles: /arles|borie/, courbevoie: /courbevoie|cbv/, fiscal: /lmnp/ };
+  const ENTITE = Object.fromEntries(CATALOGUE.filter((b) => b.entite).map((b) => [b.id, b.entite])); // config/lmnp.json « entite »
   const decisions = decisionsCorrigees(decisionsLues);
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
@@ -596,7 +451,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     const aClasser = b.id === 'banques' || b.id === 'fiscal' ? [] : nonReconnus(b.docs, fichiersBien, an, decisions);
-    return { id: b.id, nom: b.nom, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
+    return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
   const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP()]);
@@ -645,7 +500,7 @@ export function resumeEtatLMNP(d) {
 // Tous les calculs en centimes entiers (aucune erreur d'arrondi), règles fiscales écrites ici.
 // =====================================================================
 export const registreChemin = (an) => `${COMPTA(an)}/LMNP ${an} - Registre.xlsx`;
-const ORDRE_BIENS = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie'];
+const ORDRE_BIENS = BIENS.filter((b) => b.type === 'bien').map((b) => b.nomCourt); // config/lmnp.json
 // Charges qui reviennent chaque mois (servent à prévoir la fin d'année) ; les autres (taxe foncière, assurance, achats…) sont déjà payées ou ponctuelles
 const RECURRENTES = new Set(['Gestion', 'Commissions', 'Énergie', 'Internet']);
 
@@ -903,7 +758,7 @@ export function fiscalite(avant, A, deficits, ard) {
 }
 
 // Prélèvements sociaux sur les revenus LMNP perçus en 2026 : 18,6 % (LFSS 2026, CSG 10,6 % + CRDS 0,5 % + solidarité 7,5 %)
-export const PRELEVEMENTS_SOCIAUX = 18.6;
+export const PRELEVEMENTS_SOCIAUX = FISCALITE.prelevementsSociauxLMNP.pourcent; // config/fiscalite.json
 export const TRANCHES = [0, 11, 30, 41, 45];
 
 // Projection au 31/12 + impôt dû au titre du LMNP.
@@ -1039,8 +894,8 @@ export const bilansChemin = (an) => `${COMPTA(an)}/Collecte - bilans des robots.
 // Automatismes suivis : un workflow GitHub chacun (le robot des sites passe tous les sites ; on peut en tester un seul)
 export const AUTOMATISMES = [
   { id: 'tri', nom: 'Tri des mails', detail: 'Range tout seul les pièces jointes des agences, syndics et fournisseurs', workflow: 'tri-mails.yml', rythme: 'Toutes les 2 heures', testable: false },
-  { id: 'ohm', nom: 'Robot OHM Énergie', detail: "Factures d'électricité de Courbevoie, Saint-Maurice et Arles", workflow: 'robot-ohm.yml', rythme: 'Le 8 de chaque mois', testable: true },
-  { id: 'sites', nom: 'Robots des sites', detail: 'Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA', workflow: 'robots-sites.yml', rythme: 'Le 8 de chaque mois', testable: true },
+  { id: 'ohm', nom: 'Robot OHM Énergie', detail: "Factures d'électricité de " + CONFIG_LMNP.robots.ohm.map((c) => c.bien).join(', ').replace(/, ([^,]*)$/, ' et $1'), workflow: 'robot-ohm.yml', rythme: 'Le 8 de chaque mois', testable: true },
+  { id: 'sites', nom: 'Robots des sites', detail: CONFIG_LMNP.robots.ecran.filter((x) => x.id !== 'ohm').map((x) => x.nom).join(', '), workflow: 'robots-sites.yml', rythme: 'Le 8 de chaque mois', testable: true },
   { id: 'pointage', nom: 'Pointage bancaire', detail: 'Vérifie que chaque paiement a son justificatif', workflow: 'lmnp-pointage.yml', rythme: 'Le 10 de chaque mois', testable: true }
 ];
 const METHODES = /^(mail|toi|seance|pointage|api:[a-z]+|robot:[a-z]+)$/;

@@ -1,0 +1,95 @@
+// Configuration (04/12/2026, demande de Franck) : les biens et chiffres sont dans config/*.json, jamais dans le code.
+// Ce test verrouille 4 choses :
+//  1. mêmes résultats qu'avant le passage en configuration (instantané tests/donnees/reference-avant-config.json) ;
+//  2. une configuration fausse est refusée au chargement, avec un message clair ;
+//  3. un bien ajouté dans la configuration apparaît sans toucher au code ;
+//  4. aucun nom de bien ni montant de Franck n'est réécrit en dur dans le code des comptes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { compiler, verifierLmnp, verifierGestion, LMNP } from '../api/_config.js';
+import * as L from '../api/_lmnp.js';
+import * as C from '../api/_commun.js';
+import * as F from '../api/_fci.js';
+import * as H from '../api/_chelsy.js';
+import * as P from '../api/_perso.js';
+import * as Gm from '../api/_gestion.js';
+
+const require = createRequire(import.meta.url);
+const REFERENCE = require('./donnees/reference-avant-config.json');
+// Champs ajoutés exprès par la configuration (absents de l'instantané d'avant)
+const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite'];
+
+const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
+  if (x instanceof RegExp) return { re: x.source, f: x.flags };
+  if (x && typeof x === 'object' && typeof x.test === 'function') return 'TEST';
+  if (typeof x === 'function') return { fn: [2024, 2025, 2026, 2027].map((a) => x(a)) };
+  if (x === Infinity) return 'Infinity';
+  return x;
+}));
+const sansMaj = (o) => JSON.parse(JSON.stringify(o, (k, x) => (k === 'maj' ? undefined : x)));
+
+function instantane() {
+  const ATT = ['Chelsy', 'CI : loyer', 'pas ci', 'trident', 'Ci-joint', 'x CI)'];
+  const out = {
+    SOCIETES: ser(Gm.SOCIETES), attendus: Object.fromEntries(Object.entries(Gm.SOCIETES).map(([k, s]) => [k, s.attendu ? ATT.map((t) => s.attendu.test(t)) : null])),
+    BIENS: ser(L.BIENS), INTROUVABLES: L.INTROUVABLES, PROVISIONS_INITIALES: L.PROVISIONS_INITIALES,
+    bienDe: ['loyer Poulet', 'Cleerz', 'appel citya', 'leclerc', 'anaïs', 'rien'].map(L.bienDe),
+    BASE: ser(C.BASE), etatFci: sansMaj(F.etatFci()), etatChelsy: sansMaj(H.etatChelsy()), etatPerso: sansMaj(P.etatPerso()),
+    perso: [0, 10000, 30000, 80000].map((g) => P.estimer2026(g)), bareme: ser(P.BAREME),
+    IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimer2026(undefined, { missions: 5000 })
+  };
+  for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
+  delete out.bareme.source;
+  return out;
+}
+
+test('mêmes résultats qu’avant le passage en configuration (biens, sociétés, chiffres, impôts)', () => {
+  const maintenant = instantane();
+  for (const k of Object.keys(REFERENCE)) assert.deepEqual(maintenant[k], REFERENCE[k], `écart sur ${k}`);
+});
+
+test('une configuration fausse est refusée au chargement', () => {
+  const lmnp = JSON.parse(fs.readFileSync(new URL('../config/lmnp.json', import.meta.url), 'utf8'));
+  const casse = structuredClone(lmnp); casse.biens[0].id = '';
+  assert.ok(verifierLmnp(compiler(casse, 'lmnp.json')).length, 'bien sans id accepté');
+  const double = structuredClone(lmnp); double.biens.push(structuredClone(double.biens[0]));
+  assert.ok(verifierLmnp(compiler(double, 'lmnp.json')).some((e) => /double/.test(e)), 'bien en double accepté');
+  const g = JSON.parse(fs.readFileSync(new URL('../config/gestion.json', import.meta.url), 'utf8'));
+  const gc = structuredClone(g); delete gc.societes;
+  assert.ok(verifierGestion(compiler(gc, 'gestion.json')).length, 'gestion sans société acceptée');
+  assert.throws(() => compiler({ x: { re: '(' } }, 'faux.json'));
+});
+
+test('un bien ajouté dans la configuration est accepté et reconnu, sans toucher au code', () => {
+  const lmnp = JSON.parse(fs.readFileSync(new URL('../config/lmnp.json', import.meta.url), 'utf8'));
+  const modele = lmnp.biens.find((b) => b.type === 'bien');
+  const nouveau = { ...structuredClone(modele), id: 'bienessai', nom: 'Bien d’essai', nomCourt: 'Bien d’essai', reconnaitre: { re: 'rue de l.essai' }, couleur: '#000000' };
+  lmnp.biens.push(nouveau);
+  const c = compiler(lmnp, 'lmnp.json');
+  assert.deepEqual(verifierLmnp(c), []);
+  const b = c.biens.find((x) => x.id === 'bienessai');
+  assert.ok(b, 'bien absent');
+  assert.ok(b.reconnaitre.test('Facture 12 rue de l’essai'));
+  assert.equal(b.docs.length, modele.docs.length);
+});
+
+test('les biens de la configuration sont bien ceux que le code utilise', () => {
+  assert.deepEqual(L.BIENS.map((b) => b.id), LMNP.biens.map((b) => b.id));
+  for (const b of LMNP.biens.filter((x) => x.type === 'bien')) assert.ok(b.couleur && b.nomCourt, `bien ${b.id} sans couleur ou nom court`);
+});
+
+// Garde : les noms des biens et les montants de Franck ne reviennent pas dans le code (commentaires exclus).
+const FICHIERS_COMPTA = ['api/_lmnp.js', 'api/_gestion.js', 'api/_commun.js', 'api/_chelsy.js', 'api/_fci.js', 'api/_perso.js', 'api/_boite.js', 'api/_lmnp_coffre.js',
+  'robots/sites.mjs', 'robots/ohm.mjs', 'public/lmnp-jeu.js', 'public/comptes.js', 'public/perso.js', 'public/lmnp.js'];
+const sansCommentaires = (s) => s.split('\n').map((l) => (/^\s*\/\//.test(l) ? '' : l.replace(/\s\/\/ .*$/, ''))).join('\n');
+test('aucun nom de bien ni montant de Franck écrit en dur dans le code des comptes', () => {
+  const noms = LMNP.biens.filter((b) => b.type === 'bien').map((b) => b.nomCourt);
+  const montants = ['1032', '27655', '4340', '1084,64', '1 084,64'];
+  for (const f of FICHIERS_COMPTA) {
+    const code = sansCommentaires(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'));
+    for (const n of noms) assert.ok(!code.includes(`'${n}'`) && !code.includes(`"${n}"`), `${f} : nom de bien « ${n} » écrit en dur (le mettre dans config/)`);
+    for (const m of montants) assert.ok(!new RegExp(`(?<![\\d.])${m.replace(/[ ,]/g, (c) => '\\' + c)}(?![\\d])`).test(code), `${f} : montant ${m} écrit en dur (le mettre dans config/)`);
+  }
+});

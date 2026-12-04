@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "note": "Règles fiscales par année (lois de finances). À mettre à jour chaque année quand la loi change ; la source est écrite à côté de chaque valeur.",
+ "baremeIR": {
+  "annee": 2025,
+  "source": "Loi de finances 2026 (revenus 2025), service-public.fr",
+  "tranches": [[11600, 0], [29579, 0.11], [84577, 0.30], [181917, 0.41], [null, 0.45]],
+  "decote": { "seuil": 1982, "base": 897, "taux": 0.4525 }
+ },
+ "impotSocietes": { "source": "CGI art. 219 (taux réduit PME)", "plafondTauxReduit": 42500, "tauxReduit": 0.15, "tauxNormal": 0.25 },
+ "deduction10": { "source": "Déduction forfaitaire de 10 % (revenus 2025, indexé)", "taux": 0.1, "minimum": 509 },
+ "prelevementsFonciers": { "source": "Revenus fonciers (location nue), inchangé par la LFSS 2026", "taux": 0.172 },
+ "prelevementsSociauxLMNP": { "source": "LFSS 2026, vérifié le 03/12/2026", "pourcent": 18.6 }
+}

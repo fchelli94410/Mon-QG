@@ -3,68 +3,26 @@
 // Chiffres lus dans le bilan ; les chiffres partagés (loyer du bureau, salaire et cotisations du gérant, PER) viennent de la base commune.
 import { BASE as BASE_COMMUNE, valeur } from './_commun.js';
 import { impotSocietes } from './_chelsy.js';
+import { FCI as CONFIG_FCI } from './_config.js';
 
-const BILANS = '02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts';
 
-export const ANNEE_2025 = {
-  source: `${BILANS}/2025 - Bilan - FCI.pdf`,
-  charges: [
-    { libelle: 'Sous-traitance des missions', montant: 13500 },
-    { libelle: 'Loyer du bureau de Saint-Maurice', montant: 9588, commun: 'loyer_bureau_sm_fci' },
-    { libelle: 'Déplacements, repas et indemnités kilométriques', montant: 8592 },
-    { libelle: 'Honoraires (Fideliance et juridique)', montant: 2224 },
-    { libelle: 'Petits achats, fournitures, poste', montant: 981 },
-    { libelle: 'Banque, assurance, bourse', montant: 1054 },
-    { libelle: 'CFE, formation', montant: 1252 },
-    { libelle: 'Salaire du gérant', montant: 2578, commun: 'gerant_fci_salaire' },
-    { libelle: 'Cotisations du gérant (Urssaf, retraite, prévoyance, mutuelle, CSG)', montant: 26439, commun: 'gerant_fci_cotisations' },
-    { libelle: 'Créance douteuse (client qui n’a pas payé, montant hors TVA)', montant: 19575 },
-    { libelle: 'Titres Altedis (société liquidée)', montant: 8100 },
-    { libelle: 'Intérêts, frais sur participations, amortissements, pénalités', montant: 886 },
-    { libelle: 'Abandons de comptes courants (Dormez Bien 1 100, 5 Fantastiques 700)', montant: 1800 }
-  ],
-  produits: [
-    { libelle: 'Missions facturées (Altedis 19 500, Sylolab 10 000, Panda 7 000, Up My Factory 3 245, Datalab 2 310)', montant: 42055 },
-    { libelle: 'Intérêts des avances aux SCI', montant: 5269 },
-    { libelle: 'Intérêts du dépôt à terme, coupons, ventes de titres', montant: 4995 },
-    { libelle: 'Abandon de compte courant et divers', montant: 2828 }
-  ],
-  resultat: -41422,
-  // Pour l'impôt : on rajoute ce qui n'est pas déductible (titres Altedis 8 100, parts de SCI, pénalités) et on retire ce qui est déjà taxé ailleurs
-  fiscal: { reintegre: 9782, deduit: 185, resultat: -31825, impot: 0, deficitsAvant: 231038 },
-  points: [
-    { titre: 'Bilan 2025 cohérent', detail: 'Perte de 41 422 € : pas d’impôt sur les sociétés. Les pertes à reporter montent à 262 863 € : FCI ne paiera pas d’impôt avant longtemps.', ok: true },
-    { titre: 'Créance douteuse de 23 490 €', detail: 'Altedis n’a pas payé. FCI n’est pas sur la liste des créanciers (délai passé le 05/09/2025). La TVA de 3 915 € n’a jamais été versée à l’État : rien à récupérer, rien de perdu.', ok: true },
-    { titre: 'Titres Altedis (8 100 €)', detail: 'Déjà comptés à zéro. À retirer du bilan à la fin de la liquidation, sans effet sur l’impôt.', ok: true },
-    { titre: 'Charges exceptionnelles de 1 800 €', detail: 'Grand livre 2025 reçu le 25/11 (compte 678800) : abandons des comptes courants Dormez Bien (1 100 €) et 5 Fantastiques (700 €). Un abandon de prêt à une autre société n’est en principe pas déductible : à remettre dans le résultat fiscal. Aucun impôt en jeu (262 863 € de pertes à reporter).', action: 'Demander à Fideliance s’ils ont été remis dans le résultat fiscal (visio du 25/11).' },
-    { titre: 'Loyer, salaire et cotisations du gérant', detail: 'Identiques aux chiffres de la base commune (LMNP et impôts perso).', ok: true }
-  ],
-  bilan: { dat: 100000, caCourant: 1105, caExcedent: 21197, titres: 12744, ccOthenys: 88843, ccFreeriders: 45657, ccBoost: 27416, ccDbcn: 21330, cc5F: 12570,
-    pge: 3786, ccFranck: 12366, capitauxPropres: 328179 }
-};
+export const ANNEE_2025 = CONFIG_FCI.annee2025; // config/fci.json (bilan 2025 lu dans les documents)
 
 // Estimation 2026 : aucune facture client trouvée pour 2026 (missions arrêtées) ; Franck ne se verse pas de salaire.
 // loyerToutLAnnee : le loyer du bureau reprend d'août à décembre (sinon arrêté après juillet, comme le registre LMNP).
 export function estimer2026(base = BASE_COMMUNE, { loyerToutLAnnee = false, missions = 0 } = {}) {
   const loyerConnu = valeur(base, 'loyer_bureau_sm_fci', 2026); // 7 × 799 € de janvier à juillet
-  const loyer = loyerToutLAnnee ? Math.round(loyerConnu / 7 * 12) : loyerConnu;
+  const est = CONFIG_FCI.estimation2026; // hypothèses de l'estimation : config/fci.json
+  const loyer = loyerToutLAnnee ? Math.round(loyerConnu / est.moisLoyerConnus * 12) : loyerConnu;
   const per = Math.round(valeur(base, 'per_ag2r', 2026) || 0);
-  const charges = [
-    { libelle: `Loyer du bureau de Saint-Maurice (${loyerToutLAnnee ? '12 mois' : 'janvier à juillet'})`, montant: loyer },
-    { libelle: 'Honoraires Fideliance (comme 2025)', montant: 2224 },
-    { libelle: 'Frais du gérant (notes de frais : 2 003 € de janvier à octobre)', montant: 2400 },
-    { libelle: 'Banque, assurance, bourse (comme 2025)', montant: 1054 },
-    { libelle: 'CFE (comme 2025, avis 2026 pas encore lu)', montant: 1134 },
-    { libelle: 'Cotisations Urssaf minimales (sans salaire, à confirmer)', montant: 1200 },
-    { libelle: 'Plan retraite AG2R', montant: per, commun: 'per_ag2r' },
-    { libelle: 'Prévoyance La Mondiale et mutuelle AXA (comme 2025)', montant: 4663 },
-    { libelle: 'Amortissements', montant: 115 }
-  ];
-  const produits = [
-    { libelle: 'Missions facturées', montant: missions },
-    { libelle: 'Intérêts des avances aux SCI (comme 2025)', montant: 5269 },
-    { libelle: 'Intérêts du dépôt à terme et du compte excédent (comme 2025)', montant: 3386 }
-  ];
+  const calcul = {
+    loyer: () => ({ libelle: `Loyer du bureau de Saint-Maurice (${loyerToutLAnnee ? '12 mois' : 'janvier à juillet'})`, montant: loyer }),
+    per: (x) => ({ libelle: x.libelle, montant: per, commun: x.commun }),
+    missions: (x) => ({ libelle: x.libelle, montant: missions })
+  };
+  const ligne = (x) => (x.calcul ? calcul[x.calcul](x) : { libelle: x.libelle, montant: x.montant });
+  const charges = est.charges.map(ligne);
+  const produits = est.produits.map(ligne);
   const totC = charges.reduce((s, x) => s + x.montant, 0), totP = produits.reduce((s, x) => s + x.montant, 0);
   const resultat = totP - totC;
   const deficits = ANNEE_2025.fiscal.deficitsAvant - ANNEE_2025.fiscal.resultat; // 262 863 € à reporter

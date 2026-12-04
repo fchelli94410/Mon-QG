@@ -1,6 +1,7 @@
 // Pointage bancaire LMNP (09/11, décision de Franck) : chaque sortie d'argent des comptes des biens doit avoir un justificatif.
 // Le robot lit les relevés (texte extrait par pdftotext -layout), trouve les débits, et cherche un justificatif dans OneDrive.
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
+import { POINTAGE as CONFIG_POINTAGE } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
 const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -88,48 +89,23 @@ export function lireTradeRepublic(texte) {
 
 // Sorties qui n'ont pas besoin d'une facture : virements entre tes comptes, échéances de prêt (tableau d'amortissement),
 // assurance emprunteur, frais bancaires (le relevé suffit), et opérations clairement personnelles.
-const SANS_FACTURE = [
-  [/vir(ement)?( inst)?( sepa)?( vers| emis| émis)? .*(franck chelli|chelli franck|m\.? franck|f\.?s\.? chelli|chelli sg)|^f\.?s\.? chelli|^franck\b|vir inst f\.s\./i, 'virement entre tes comptes'],
-  [/^franck chelli \/.*(echeance pret|pret immobilier|assurance pret|prelvt sepa recu)/i, 'virement entre tes comptes'],
-  [/pour: (lcl|bred|bunq|sg|n26) chelli|pour: (m\.? )?franck chelli|vers chelli/i, 'virement entre tes comptes'],
-  [/pour: cabinet poulet/i, 'apport au gestionnaire (dans le relevé de gérance)'],
-  [/pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat/i, 'échéance de prêt (tableau d\'amortissement)'],
-  [/caae pr[êe]t|multi impact|caci non life|assurance de pret/i, 'assurance emprunteur (relevé + tableau)'],
-  [/tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv.{0,3}invoice|^prlv floa|^floa/i, 'frais bancaires (le relevé suffit)'],
-  [/basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue/i, 'personnel']
-];
+const SANS_FACTURE = CONFIG_POINTAGE.sansFacture;
 
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Fournisseur reconnu dans le libellé bancaire → mots du justificatif rangé (même fournisseur, date proche)
 // 4e valeur « mensualisé » (16/11) : le prélèvement est une mensualité, la facture a un AUTRE montant (EDF 190 € prélevés, facture 227,41 €)
 // → une facture du même fournisseur et du même bien sur la période suffit, même si son nom porte un autre montant.
-const FOURNISSEURS = [
-  [/sdc 26 blvd|l.?adb/, /appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie/i, 45],
-  [/sdc 144 mal leclerc|c0381/, /etc gestion|\bAF T\d/i, 45],
-  [/matera|citya/, /matera|citya|appel de fonds.*mont[ée]vrain/i, 45, true],
-  [/edf|electricite de france/, /\bedf\b/i, 70, true],
-  [/ohm energie/, /\bohm\b/i, 70, true],
-  [/canal\+|canal abonnement/, /canal/i, 45],
-  [/accm/, /accm/i, 200, true],
-  [/\baxa\b/, /\baxa\b/i, 200],
-  [/fideliance/, /fideliance.*(facture|honoraires)/i, 120],
-  [/dkair/, /dkair/i, 45],
-  [/orange/, /\borange\b/i, 45],
-  [/\bsfr\b/, /\bsfr\b|red by sfr/i, 45],
-  [/free telecom|freebox/, /\bfree\b/i, 45],
-  [/assurance lcl|pacifica/, /assurance.*(lcl|pacifica|pno)|pno/i, 365],
-  [/cleerz/, /cleerz/i, 45]
-];
+const FOURNISSEURS = CONFIG_POINTAGE.fournisseurs;
 // Biens payés par chaque compte (un justificatif « fournisseur » doit être rangé dans un de ces biens)
-const BIENS_COMPTE = [[/^BRED/, /saint[- ]maurice|stmaurice|\bSTM\b/i], [/^LCL/, /havre|mont[ée]vrain|\bMTV\b|\bLH\b/i], [/^Cr[ée]dit Agricole/, /courbevoie|arles|saint[- ]maurice|stmaurice|\bCBV\b|\bARL\b|\bSTM\b/i],
-  [/^bunq Arles/, /arles|\bARL\b/i], [/^bunq Courbevoie/, /courbevoie|\bCBV\b/i], [/^bunq LeHavre/, /havre/i], [/^bunq Montevrain/, /mont[ée]vrain/i]];
-const PAS_JUSTIF = /\bpv\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\bperso\b|devis|historique/i;
-const GROUPES = [[/amazon|amzn/i, /amazon/i], [/brico|mr bricolage|leroy|castorama/i, /brico|leroy|castorama/i], [/ikea/i, /ikea/i], [/boulanger/i, /boulanger/i]];
+const BIENS_COMPTE = CONFIG_POINTAGE.biensCompte;
+const PAS_JUSTIF = CONFIG_POINTAGE.pasJustificatif;
+const GROUPES = CONFIG_POINTAGE.groupes;
 // enseignes reconnues : un achat chez l'une ne peut pas être justifié par la facture d'une autre
-const ENSEIGNES = ['amazon', 'amzn', 'ikea', 'boulanger', 'bricorama', 'mr bricolage', 'bricomarche', 'leroy', 'castorama', 'cdiscount', 'darty', 'monoprix', 'auchan', 'carrefour', 'intermarche', 'gifi', 'action', 'foir', 'marche aux affaires', 'coffee', 'sfr', 'orange', 'free', 'edf', 'ohm', 'axa'];
+const ENSEIGNES = CONFIG_POINTAGE.enseignes;
 // ville dans le libellé de la carte (« BRICORAMA COURBE ») : le justificatif doit être rangé dans ce bien
-const villeOk = (lib, nj) => (/courbe/.test(lib) ? /courbevoie|cbv/.test(nj) : true) && (/arles|tarascon|beaucaire/.test(lib) ? /arles|arl\b/.test(nj) : true);
+// ville dans le libellé → le justificatif doit être rangé dans ce bien (config/pointage.json « villes »)
+const villeOk = (lib, nj) => CONFIG_POINTAGE.villes.every(([v, b]) => !v.test(lib) || b.test(nj));
 const montantNom = (j) => { const m = /(?<![\d,])(\d{1,3}(?:[ .]\d{3})*(?:,\d{2})?)\s*(?:€|EUR)/.exec(j); return m ? montant(m[1].includes(',') ? m[1] : m[1] + ',00') : null; };
 // indices d'au plus k montants dont la somme vaut cible (au centime près)
 function sousSomme(ms, cible, k) {
@@ -141,8 +117,8 @@ const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
 const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
 
 // Comptes mixtes (perso + LMNP) : seules les dépenses qui ressemblent à du LMNP sont à justifier, le reste est classé « perso probable »
-export const MIXTES = /^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)/;
-const PISTE_LMNP = /amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing/i;
+export const MIXTES = CONFIG_POINTAGE.comptesMixtes;
+const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 // justifs : chemins des fichiers OneDrive ; decisions : { clé: "perso" | "LMNP <bien>" | texte } donné par Franck
 export function pointer(ops, justifs, decisions = {}) {
   const parMontant = new Map();

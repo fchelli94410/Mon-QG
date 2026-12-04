@@ -12,12 +12,12 @@
   };
   const AN = new Date().getFullYear(); // 20/11 (audit) : l'année en cours, plus 2026 écrit en dur
   const OUTILS = [
-    { id: 'lmnp', nom: 'Locations meublées', role: 'Le Havre, Montévrain, Saint-Maurice, Arles, Courbevoie', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=' + AN, chiffres: '/api/lmnp?vue=chiffres&an=' + AN },
+    { id: 'lmnp', nom: 'Locations meublées', role: 'Biens en location meublée', ico: 'maison', c: '#1F7A45', url: '/lmnp', manque: '/api/lmnp?an=' + AN, chiffres: '/api/lmnp?vue=chiffres&an=' + AN },
     { id: 'perso', nom: 'Mes impôts perso', role: 'Déclaration, Pinel, PER, revenus fonciers', ico: 'perso', c: '#2563EB', url: '/perso', manque: '/api/gestion?s=perso&an=' + AN, chiffres: '/api/perso' },
     { id: 'chelsy', nom: 'Chelsy Invest', role: 'Holding : parts de SCI, dépôt à terme', ico: 'holding', c: '#0F766E', url: '/chelsy', manque: '/api/gestion?s=chelsy&an=' + AN, chiffres: '/api/chelsy' },
     { id: 'fci', nom: 'FCI', role: 'Conseil, participations, gérant', ico: 'societe', c: '#7C3AED', url: '/fci', manque: '/api/gestion?s=fci&an=' + AN, chiffres: '/api/fci' },
     // 26/11 (Franck) : sociétés où il a des intérêts, en contrôle seulement (bilan, PV d'AG, compte courant)
-    { id: 'participations', nom: 'Sociétés (contrôle)', role: 'Othenys, SleepingParis, Les 3M, Freeriders, Boost Invest, Les 5 Fantastiques, Le Trident', ico: 'holding', c: '#475569', url: '/gestion?s=participations', manque: '/api/gestion?s=participations&an=' + AN, chiffres: null, controle: true }
+    { id: 'participations', nom: 'Sociétés (contrôle)', role: 'Sociétés suivies en contrôle', ico: 'holding', c: '#475569', url: '/gestion?s=participations', manque: '/api/gestion?s=participations&an=' + AN, chiffres: null, controle: true }
   ];
   const etat = {};
   const avant = {}; // 26/11 : ce qui manque encore pour l'année précédente (même lecture, AN - 1)
@@ -59,6 +59,12 @@
     </div>`;
   }
 
+  // Rôle affiché : les noms des biens ou des sociétés lus dans la réponse (config/), sinon le libellé générique
+  function roleDe(o) {
+    const m = (etat[o.id] || {}).manque || {};
+    const noms = (o.id === 'lmnp' ? (m.biens || []).filter((b) => b.couleur) : o.id === 'participations' ? (m.groupes || []) : []).map((b) => b.nom);
+    return noms.length ? noms.join(', ') : o.role;
+  }
   async function api(url) {
     const r = await fetch(url, { credentials: 'same-origin' });
     if (r.status === 401) { const e = new Error('connexion'); e.connexion = true; throw e; }
@@ -130,7 +136,7 @@
     const sep = o.url.includes('?') ? '&' : '?';
     const manque = `${o.url}${sep}o=manque`;
     return `<article class="outil" style="--c:${o.c}">
-      <div class="tete"><div class="ico">${ICO[o.ico]}</div><div><h2>${esc(o.nom)}</h2><p class="role">${esc(o.role)}</p></div></div>
+      <div class="tete"><div class="ico">${ICO[o.ico]}</div><div><h2>${esc(o.nom)}</h2><p class="role">${esc(roleDe(o))}</p></div></div>
       ${corps}
       <div>${pastilleManque(o)}</div>
       <div class="actions"><a class="plein" href="${o.url}">Ouvrir</a><a href="${manque}">Ce qui manque</a>${o.controle ? '' : `<a href="${o.url}${sep}o=collecte">Collecte</a>`}</div>
@@ -151,7 +157,7 @@
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
       <section class="bas">
-        <div class="carte2"><h3>Chiffres communs</h3><p>Loyers du bureau, prêts et copropriété de Montévrain, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
+        <div class="carte2"><h3>Chiffres communs</h3><p>Loyers, prêts, copropriété, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
           <a class="lien" href="/perso?o=commun">Voir et corriger les chiffres communs →</a></div>
         <div class="carte2"><h3>Bientôt dans FCI</h3><p>La gestion de FCI va grandir, dans la même appli et avec les mêmes chiffres.</p>
           <ul class="feuille"><li>Suivi des dépenses et de ce que FCI te doit<span class="etat gris">en préparation</span></li>

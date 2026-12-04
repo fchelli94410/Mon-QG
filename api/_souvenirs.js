@@ -47,18 +47,22 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
 export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « une case rouge ne doit vouloir dire qu'introuvable partout ») : tous les fichiers OneDrive dont le nom
 // cite une des années données, où qu'ils soient rangés. Sert à vérifier une case rouge avant de la montrer.
+export const PREFIXE_FICHIER = 'fichier:';
+const FIN_FICHIER = 'fichier;'; // « ; » suit « : » dans l'ordre des caractères : fin de la tranche
 export async function fichiersDesAnnees(ans, { max = 20000 } = {}) {
   if (!memoireActive()) return [];
   const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');
   const out = [];
   // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage : le décalage relisait toute la table à chaque page
   // et la base coupait la requête (code 57014). En cas de coupure : même page en plus petit, jusqu'à 3 fois.
+  // 04/12 : les fichiers ont tous un identifiant « fichier:… » : on lit seulement cette tranche de la clé primaire
+  // (index déjà là), au lieu de parcourir les ~130 000 éléments en filtrant « source = document » (coupure 57014 par moments).
   let dernier = null, taille = 500;
   while (out.length < max) {
-    const apres = dernier === null ? '' : `&id=gt.${encodeURIComponent(dernier)}`;
+    const apres = dernier === null ? `&id=gte.${encodeURIComponent(PREFIXE_FICHIER)}` : `&id=gt.${encodeURIComponent(dernier)}`;
     let page = null, essais = 0;
     for (;;) {
-      try { page = await sb(`qg_memoire?select=id,titre,lien,meta&source=eq.document&or=(${ou})${apres}&order=id&limit=${taille}`); break; }
+      try { page = await sb(`qg_memoire?select=id,titre,lien,meta&source=eq.document&or=(${ou})${apres}&id=lt.${encodeURIComponent(FIN_FICHIER)}&order=id&limit=${taille}`); break; }
       catch (e) { if (!/57014|timeout/i.test(String(e.message)) || ++essais > 3) throw e; taille = Math.max(50, Math.floor(taille / 2)); }
     }
     out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: (x.meta && x.meta.dossier) || '' })));
@@ -491,7 +495,7 @@ export function fichierTechnique(f) {
 }
 export function ligneFichier(f) {
   const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
-  return { id: 'fichier:' + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
+  return { id: PREFIXE_FICHIER + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
     meta: { dossier, ...(f.size ? { taille_ko: Math.round(f.size / 1024) } : {}) } };
 }
 async function syncOneDrive(fin, stats) {

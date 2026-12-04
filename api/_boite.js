@@ -4,6 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
+import { LMNP as CONFIG_LMNP } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const ADRESSE = 'fchelli+ranger@altedis.com';
@@ -14,9 +15,8 @@ const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const p2 = (n) => String(n).padStart(2, '0');
 
 // Entités : mots du commentaire (ou du document) → dossier racine
-const BIENS = [['Saint-Maurice', /saint.?maurice|st.?maurice|\bstm\b/i], ['Le Havre', /havre|raspail/i], ['Montévrain', /montevrain|\bmtv\b/i], ['Arles', /arles|andre benoit/i], ['Courbevoie', /courbevoie|\bcbv\b|boulevard de la paix/i]];
-const SOCIETES_CONTROLE = [['Othenys', /othenys/i, '131.Othenys (SAS)'], ['SleepingParis', /sleeping ?paris/i, '132.SleepingParis (SAS)'], ['Les 3M', /les ?3 ?m\b|les trois m\b/i, '133.Les3M (SAS)'],
-  ['Freeriders', /free ?riders/i, '134.Freeriders (SCI)'], ['Boost Invest', /boost ?invest/i, '135.BoostInvest (SCI)'], ['Les 5 Fantastiques', /5 ?fantastiques|cinq fantastiques/i, '136.Les5Fantastiques (SAS)'], ['Le Trident', /trident/i, '137.LeTrident (SCI)']];
+const BIENS = CONFIG_LMNP.boite.ordre.map((id) => CONFIG_LMNP.biens.find((b) => b.id === id)).map((b) => [b.nomCourt, b.motsBoite]); // config/lmnp.json
+const SOCIETES_CONTROLE = CONFIG_LMNP.boite.societesControle.map(([nom, re, dossier]) => [nom, new RegExp(re, 'i'), dossier]); // config/lmnp.json
 
 // Nature du document : décide le sous-dossier (une facture de FCI va dans les frais du mois, une lettre de la banque dans Banque…)
 export function nature(t) {

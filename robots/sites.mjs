@@ -5,19 +5,20 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { dejaRanges, deposer, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
+import { LMNP as CONFIG_LMNP } from '../api/_config.js'; // biens et n° de contrat : config/lmnp.json
 
 const AN = new Date().getFullYear();
-const AXA_CONTRATS = [[/20958680504/, 'Courbevoie'], [/21136031504/, 'Montévrain'], [/10473214904/, 'Arles'], [/20938360204/, 'Saint-Maurice']];
+const AXA_CONTRATS = CONFIG_LMNP.robots.axaContrats; // config/lmnp.json
 
 // login : page de connexion ; deuxEtapes : identifiant puis mot de passe sur deux écrans ; pages : où sont les documents ;
 // garder : texte de la ligne ou du fichier à garder ; type : nom du document ; bien : fixe, ou fonction du texte de la ligne
 export const FICHES = {
-  orange: { login: 'https://login.orange.fr/', deuxEtapes: true, pages: ['https://espace-client.orange.fr/facture-paiement'], garder: /facture/i, type: 'Box Orange', bien: 'Courbevoie' },
-  redsfr: { login: 'https://www.sfr.fr/cas/login?red=true', pages: ['https://espace-client-red.sfr.fr/facture-fixe/consultation'], garder: /facture/i, type: 'Box RED by SFR', bien: 'Arles' },
-  cleerz: { login: 'https://app.cleerz.com/login', pages: ['https://app.cleerz.com/'], liens: /factures?|rapports?|documents?|relev[ée]s?/i, type: 'Cleerz', bien: 'Courbevoie' },
-  airbnb: { login: 'https://www.airbnb.fr/login', pages: ['https://www.airbnb.fr/users/transaction_history'], garder: /versement|frais|facture|csv|pdf/i, type: 'Airbnb', bien: 'Commun' },
-  abritel: { login: 'https://www.abritel.fr/login', pages: ['https://www.abritel.fr/p/pmc/payments'], garder: /paiement|commission|facture|relev/i, type: 'Abritel', bien: 'Commun' },
-  etcgestion: { login: 'https://www.orchestrav2.egiweb.net/', pages: [], liens: /documents?|appels? de fonds|comptes?/i, garder: /appel|fonds|d[ée]compte|r[ée]partition|pv|assembl/i, type: 'Copropriété ETC Gestion', bien: 'Saint-Maurice' },
+  orange: { login: 'https://login.orange.fr/', deuxEtapes: true, pages: ['https://espace-client.orange.fr/facture-paiement'], garder: /facture/i, type: 'Box Orange', bien: CONFIG_LMNP.robots.sites.orange },
+  redsfr: { login: 'https://www.sfr.fr/cas/login?red=true', pages: ['https://espace-client-red.sfr.fr/facture-fixe/consultation'], garder: /facture/i, type: 'Box RED by SFR', bien: CONFIG_LMNP.robots.sites.redsfr },
+  cleerz: { login: 'https://app.cleerz.com/login', pages: ['https://app.cleerz.com/'], liens: /factures?|rapports?|documents?|relev[ée]s?/i, type: 'Cleerz', bien: CONFIG_LMNP.robots.sites.cleerz },
+  airbnb: { login: 'https://www.airbnb.fr/login', pages: ['https://www.airbnb.fr/users/transaction_history'], garder: /versement|frais|facture|csv|pdf/i, type: 'Airbnb', bien: CONFIG_LMNP.robots.sites.airbnb },
+  abritel: { login: 'https://www.abritel.fr/login', pages: ['https://www.abritel.fr/p/pmc/payments'], garder: /paiement|commission|facture|relev/i, type: 'Abritel', bien: CONFIG_LMNP.robots.sites.abritel },
+  etcgestion: { login: 'https://www.orchestrav2.egiweb.net/', pages: [], liens: /documents?|appels? de fonds|comptes?/i, garder: /appel|fonds|d[ée]compte|r[ée]partition|pv|assembl/i, type: 'Copropriété ETC Gestion', bien: CONFIG_LMNP.robots.sites.etcgestion },
   axa: { login: 'https://connect.axa.fr/', pages: ['https://espaceclient.axa.fr/'], liens: /documents?|contrats?/i, garder: /[ée]ch[ée]ance|attestation|cotisation/i, type: 'Assurance AXA', bien: (t) => { for (const [r, b] of AXA_CONTRATS) if (r.test(t)) return b; return null; } }
 };
 const DOUBLE_AUTH = /code (de v[ée]rification|de s[ée]curit[ée]|à usage unique|re[çc]u)|double authentification|v[ée]rifi(ez|er) votre identit[ée]|saisissez le code|envoy[ée] par sms|captcha|je ne suis pas un robot/i;
@@ -129,7 +130,7 @@ for (const [site, fiche] of Object.entries(FICHES)) {
       log(`— ${site} : connexion`);
       await connexion(page, site, fiche, c);
       await reperer(page, site);
-      const biens = typeof fiche.bien === 'string' ? [fiche.bien] : ['Courbevoie', 'Montévrain', 'Arles', 'Saint-Maurice'];
+      const biens = typeof fiche.bien === 'string' ? [fiche.bien] : CONFIG_LMNP.robots.biensSites;
       const noms = (await Promise.all(biens.map((b) => dejaRanges(b, AN).catch(() => [])))).flat();
       for (const u of fiche.pages) { await page.goto(u, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => {}); await page.waitForTimeout(2500); await reperer(page, site); await telecharger(page, site, fiche, noms); }
       if (fiche.liens) {

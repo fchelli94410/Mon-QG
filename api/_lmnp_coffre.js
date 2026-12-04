@@ -3,6 +3,7 @@
 // L'appli ne les relit jamais : seuls les robots GitHub de Franck (jeton GitHub vérifié) les reçoivent.
 import crypto from 'node:crypto';
 import { notion, withRetry, DEFAULT_JOURNAL } from './_lib.js';
+import { LMNP as CONFIG_LMNP } from './_config.js';
 
 const NOM = 'Coffre LMNP (robots)';
 const journalDs = () => (process.env.NOTION_JOURNAL_ID || DEFAULT_JOURNAL).trim();
@@ -11,7 +12,7 @@ export const SITES = {
   ohm: 'OHM Énergie', orange: 'Orange', redsfr: 'RED by SFR', cleerz: 'Cleerz', airbnb: 'Airbnb', abritel: 'Abritel',
   etcgestion: 'ETC Gestion (syndic Saint-Maurice)', axa: 'AXA'
 };
-const BIENS = ['Tous', 'Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie']; // « Tous » = un seul compte pour plusieurs biens
+const BIENS = ['Tous', ...CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => b.nomCourt)]; // config/lmnp.json // « Tous » = un seul compte pour plusieurs biens
 
 function chiffre(obj) {
   const iv = crypto.randomBytes(12);
@@ -42,7 +43,7 @@ async function ligne() {
 // Ce que l'appli peut afficher : sites, biens, identifiants masqués (jamais les mots de passe)
 export async function resumeCoffre() {
   const { coffre } = await ligne();
-  return { sites: Object.entries(SITES).map(([id, nom]) => ({ id, nom, comptes: (coffre[id] || []).map((c) => ({ bien: c.bien, identifiant: String(c.identifiant).replace(/^(.{3}).*(.{3})$/, '$1…$2'), le: c.le })) })) };
+  return { catalogue: CONFIG_LMNP.robots.ecran, sites: Object.entries(SITES).map(([id, nom]) => ({ id, nom, comptes: (coffre[id] || []).map((c) => ({ bien: c.bien, identifiant: String(c.identifiant).replace(/^(.{3}).*(.{3})$/, '$1…$2'), le: c.le })) })) };
 }
 
 // Enregistre (ou remplace) les comptes d'un site ; un mot de passe vide garde l'ancien

@@ -1,0 +1,48 @@
+-- Mémoire totale de Mon QG : table qg_memoire (Supabase / Postgres).
+-- Écrit le 04/12/2026 : la table existait dans la base mais n'était décrite dans AUCUN fichier du dépôt
+-- (écart relevé à l'audit des bonnes pratiques, docs/BONNES-PRATIQUES.md).
+-- Colonnes reconstituées depuis le code qui la lit et l'écrit (api/_souvenirs.js, api/_coeur/guichetProd.js).
+-- Tout est « if not exists » : relancer ce fichier ne casse rien et n'efface rien.
+-- À exécuter dans Supabase › SQL Editor (gratuit). Contrôle après coup : requêtes « Vérification » en bas.
+
+create table if not exists qg_memoire (
+  id text primary key,          -- préfixe = nature : 'mail:<id Graph>', 'fichier:<id OneDrive>', 'fiche:…', 'tache:…', 'journal:…', 'discussion:…'
+  source text not null,         -- mail_recu | mail_envoye | mail_pub | fiche | tache | journal | relance | document | discussion
+  titre text,
+  personnes text,
+  texte text,
+  quand timestamptz,
+  lien text,
+  meta jsonb not null default '{}'::jsonb,   -- ex. { dossier } pour un fichier, { type, clos } pour journal / fiche
+  refs text,
+  fiche_id text,                -- fiche du sujet à laquelle l'élément est rattaché
+  lien_score real,
+  maj timestamptz
+);
+
+-- Règle d'identifiant (verrouillée par tests/souvenirs-pagination.test.js) : tout fichier OneDrive a un id « fichier:… ».
+-- La recherche des fichiers d'une année lit la tranche [« fichier: » ; « fichier; »[ de la clé primaire : aucun index
+-- de plus n'est nécessaire pour que l'écran « Ce qui manque » réponde (correction 04/12 de la coupure 57014).
+
+-- Index utiles (sûrs à créer, n'effacent rien ; « concurrently » = la base reste utilisable pendant la création) :
+create extension if not exists pg_trgm;
+create index concurrently if not exists qg_memoire_source_quand on qg_memoire (source, quand desc);
+create index concurrently if not exists qg_memoire_fiche on qg_memoire (fiche_id) where fiche_id is not null;
+-- « titre contient 2025 » (ilike '%2025%') sur les fichiers : index trigrammes, limité aux documents.
+create index concurrently if not exists qg_memoire_doc_titre_trgm on qg_memoire using gin (titre gin_trgm_ops) where source = 'document';
+
+-- Petite table d'état (curseurs de synchro, objectifs de dossiers…) : décrite aussi dans docs/schema-coeur.sql.
+create table if not exists qg_etat (
+  cle text primary key,
+  valeur jsonb not null default '{}'::jsonb,
+  maj timestamptz not null default now()
+);
+
+-- La fonction de recherche rpc/qg_chercher(q, sources, depuis, jusqua, limite) existe dans la base ;
+-- son texte exact n'est PAS dans le dépôt : À CONFIRMER (Supabase › Database › Functions › qg_chercher, copier ici).
+
+-- Vérification
+-- select count(*) from qg_memoire where id >= 'fichier:' and id < 'fichier;';             -- nombre de fichiers
+-- select count(*) from qg_memoire where source = 'document' and not (id >= 'fichier:' and id < 'fichier;'); -- doit valoir 0
+-- explain analyze select id from qg_memoire where id >= 'fichier:' and id < 'fichier;' and source = 'document'
+--   and (titre ilike '%2025%' or titre ilike '%2026%') order by id limit 500;            -- doit utiliser qg_memoire_pkey

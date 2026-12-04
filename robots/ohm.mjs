@@ -5,14 +5,11 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { dejaRanges, deposer, trace, log, moisDe, TRACES, comptesDuCoffre, envoyerBilan } from './commun.mjs';
+import { LMNP as CONFIG_LMNP } from '../api/_config.js';
 
 const SITE = 'https://espace-client.ohm-energie.com';
 // Repères d'un contrat (fiche « LMNP - Accès et contacts ») : n° client, n° de contrat, compteur (PDL), adresse
-const CONTRATS = [
-  { bien: 'Courbevoie', cm: 'CM-26030544680125', reperes: [/26030544680125/, /2603059932402/, /21470043410650/, /\bpaix\b/i, /courbevoie/i] },
-  { bien: 'Saint-Maurice', cm: 'CM-260217958786883', reperes: [/260217958786883/, /2602179868298/, /22487698879756/, /leclerc/i, /saint[- ]maurice/i] },
-  { bien: 'Arles', seul: true, reperes: [/\barles\b/i, /andr[ée] beno[iî]t/i] } // compte OHM à part
-];
+const CONTRATS = CONFIG_LMNP.robots.ohm; // repères de chaque contrat : config/lmnp.json
 const REF = /\bR\d{9}\b/;
 const AN = new Date().getFullYear();
 const bilan = { deposes: 0, deja: 0, erreurs: 0 };

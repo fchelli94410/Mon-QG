@@ -1,0 +1,342 @@
+{
+ "version": 1,
+ "note": "Règles du pointage bancaire (robots/pointage.mjs) propres aux comptes, fournisseurs et biens de Franck.",
+ "sansFacture": [
+  [
+   {
+    "re": "vir(ement)?( inst)?( sepa)?( vers| emis| émis)? .*(franck chelli|chelli franck|m\\.? franck|f\\.?s\\.? chelli|chelli sg)|^f\\.?s\\.? chelli|^franck\\b|vir inst f\\.s\\."
+   },
+   "virement entre tes comptes"
+  ],
+  [
+   {
+    "re": "^franck chelli \\/.*(echeance pret|pret immobilier|assurance pret|prelvt sepa recu)"
+   },
+   "virement entre tes comptes"
+  ],
+  [
+   {
+    "re": "pour: (lcl|bred|bunq|sg|n26) chelli|pour: (m\\.? )?franck chelli|vers chelli"
+   },
+   "virement entre tes comptes"
+  ],
+  [
+   {
+    "re": "pour: cabinet poulet"
+   },
+   "apport au gestionnaire (dans le relevé de gérance)"
+  ],
+  [
+   {
+    "re": "pret immobilier|ech(é|e)?ance pr[êe]t|ech pr[êe]t|echeance impayee|pret personnel habitat"
+   },
+   "échéance de prêt (tableau d'amortissement)"
+  ],
+  [
+   {
+    "re": "caae pr[êe]t|multi impact|caci non life|assurance de pret"
+   },
+   "assurance emprunteur (relevé + tableau)"
+  ],
+  [
+   {
+    "re": "tenue de compte|incidents? fonctionnement|int[ée]r[êe]ts d[ée]biteurs|^int[ée]r[êe]ts i |bredconnect|offre compte|cotisation carte|frais(?! professionnels)|bunq bv.{0,3}invoice|^prlv floa|^floa"
+   },
+   "frais bancaires (le relevé suffit)"
+  ],
+  [
+   {
+    "re": "basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue"
+   },
+   "personnel"
+  ]
+ ],
+ "fournisseurs": [
+  [
+   {
+    "re": "sdc 26 blvd|l.?adb",
+    "f": ""
+   },
+   {
+    "re": "appel.{0,12}provisions|l.?adb|r[ée]gularisation.*courbevoie"
+   },
+   45
+  ],
+  [
+   {
+    "re": "sdc 144 mal leclerc|c0381",
+    "f": ""
+   },
+   {
+    "re": "etc gestion|\\bAF T\\d"
+   },
+   45
+  ],
+  [
+   {
+    "re": "matera|citya",
+    "f": ""
+   },
+   {
+    "re": "matera|citya|appel de fonds.*mont[ée]vrain"
+   },
+   45,
+   true
+  ],
+  [
+   {
+    "re": "edf|electricite de france",
+    "f": ""
+   },
+   {
+    "re": "\\bedf\\b"
+   },
+   70,
+   true
+  ],
+  [
+   {
+    "re": "ohm energie",
+    "f": ""
+   },
+   {
+    "re": "\\bohm\\b"
+   },
+   70,
+   true
+  ],
+  [
+   {
+    "re": "canal\\+|canal abonnement",
+    "f": ""
+   },
+   {
+    "re": "canal"
+   },
+   45
+  ],
+  [
+   {
+    "re": "accm",
+    "f": ""
+   },
+   {
+    "re": "accm"
+   },
+   200,
+   true
+  ],
+  [
+   {
+    "re": "\\baxa\\b",
+    "f": ""
+   },
+   {
+    "re": "\\baxa\\b"
+   },
+   200
+  ],
+  [
+   {
+    "re": "fideliance",
+    "f": ""
+   },
+   {
+    "re": "fideliance.*(facture|honoraires)"
+   },
+   120
+  ],
+  [
+   {
+    "re": "dkair",
+    "f": ""
+   },
+   {
+    "re": "dkair"
+   },
+   45
+  ],
+  [
+   {
+    "re": "orange",
+    "f": ""
+   },
+   {
+    "re": "\\borange\\b"
+   },
+   45
+  ],
+  [
+   {
+    "re": "\\bsfr\\b",
+    "f": ""
+   },
+   {
+    "re": "\\bsfr\\b|red by sfr"
+   },
+   45
+  ],
+  [
+   {
+    "re": "free telecom|freebox",
+    "f": ""
+   },
+   {
+    "re": "\\bfree\\b"
+   },
+   45
+  ],
+  [
+   {
+    "re": "assurance lcl|pacifica",
+    "f": ""
+   },
+   {
+    "re": "assurance.*(lcl|pacifica|pno)|pno"
+   },
+   365
+  ],
+  [
+   {
+    "re": "cleerz",
+    "f": ""
+   },
+   {
+    "re": "cleerz"
+   },
+   45
+  ]
+ ],
+ "biensCompte": [
+  [
+   {
+    "re": "^BRED",
+    "f": ""
+   },
+   {
+    "re": "saint[- ]maurice|stmaurice|\\bSTM\\b"
+   }
+  ],
+  [
+   {
+    "re": "^LCL",
+    "f": ""
+   },
+   {
+    "re": "havre|mont[ée]vrain|\\bMTV\\b|\\bLH\\b"
+   }
+  ],
+  [
+   {
+    "re": "^Cr[ée]dit Agricole",
+    "f": ""
+   },
+   {
+    "re": "courbevoie|arles|saint[- ]maurice|stmaurice|\\bCBV\\b|\\bARL\\b|\\bSTM\\b"
+   }
+  ],
+  [
+   {
+    "re": "^bunq Arles",
+    "f": ""
+   },
+   {
+    "re": "arles|\\bARL\\b"
+   }
+  ],
+  [
+   {
+    "re": "^bunq Courbevoie",
+    "f": ""
+   },
+   {
+    "re": "courbevoie|\\bCBV\\b"
+   }
+  ],
+  [
+   {
+    "re": "^bunq LeHavre",
+    "f": ""
+   },
+   {
+    "re": "havre"
+   }
+  ],
+  [
+   {
+    "re": "^bunq Montevrain",
+    "f": ""
+   },
+   {
+    "re": "mont[ée]vrain"
+   }
+  ]
+ ],
+ "pasJustificatif": {
+  "re": "\\bpv\\b|pouvoir|proc[èe]s.verbal|pas une facture|relev[ée] compteur|\\bperso\\b|devis|historique"
+ },
+ "groupes": [
+  [
+   {
+    "re": "amazon|amzn"
+   },
+   {
+    "re": "amazon"
+   }
+  ],
+  [
+   {
+    "re": "brico|mr bricolage|leroy|castorama"
+   },
+   {
+    "re": "brico|leroy|castorama"
+   }
+  ],
+  [
+   {
+    "re": "ikea"
+   },
+   {
+    "re": "ikea"
+   }
+  ],
+  [
+   {
+    "re": "boulanger"
+   },
+   {
+    "re": "boulanger"
+   }
+  ]
+ ],
+ "enseignes": ["amazon", "amzn", "ikea", "boulanger", "bricorama", "mr bricolage", "bricomarche", "leroy", "castorama", "cdiscount", "darty", "monoprix", "auchan", "carrefour", "intermarche", "gifi", "action", "foir", "marche aux affaires", "coffee", "sfr", "orange", "free", "edf", "ohm", "axa"],
+ "comptesMixtes": {
+  "re": "^(N26|Soci[ée]t[ée] G[ée]n[ée]rale|Trade Republic|FCI)",
+  "f": ""
+ },
+ "pisteLmnp": {
+  "re": "amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing"
+ },
+ "villes": [
+  [
+   {
+    "re": "courbe",
+    "f": ""
+   },
+   {
+    "re": "courbevoie|cbv",
+    "f": ""
+   }
+  ],
+  [
+   {
+    "re": "arles|tarascon|beaucaire",
+    "f": ""
+   },
+   {
+    "re": "arles|arl\\b",
+    "f": ""
+   }
+  ]
+ ]
+}
