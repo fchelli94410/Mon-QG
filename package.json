@@ -13,10 +13,12 @@
     "unpdf": "^2.2.1"
   },
   "scripts": {
-    "test": "bash tests/syntaxe.sh && npx eslint . && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs && node tests/nuit.mjs && node tests/lmnp.mjs && node tests/gestion.mjs && node tests/perso.mjs && node tests/zip.mjs && node tests/pointage.mjs"
+    "test": "bash tests/syntaxe.sh && npx eslint . && npx tsc -p tsconfig.json && TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js && node tests/relances.mjs && node tests/nuit.mjs && node tests/lmnp.mjs && node tests/gestion.mjs && node tests/perso.mjs && node tests/zip.mjs && node tests/pointage.mjs"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "eslint": "^9.39.5",
-    "globals": "^15.15.0"
+    "globals": "^15.15.0",
+    "typescript": "^5.9.3"
   }
 }

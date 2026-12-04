@@ -19,7 +19,7 @@ Mon QG est l'assistant personnel de Franck : suivi de ses tâches / rendez-vous 
 | Données « vérité » | Supabase (Postgres) = le « cœur » (tâches, relances, questions, dossiers) ; mémoire totale (mails, discussions) | `api/_coeur/`, `api/_souvenirs.js`, `docs/schema-coeur.sql` |
 | Copie / ancien système | Notion (base « Planning par date », Relances, Journal, Apprend) : recopiée depuis le cœur | `api/_coeur/miroir.js`, `api/_lib.js` |
 | Documents | OneDrive via Microsoft Graph (lecture, rangement, dépôt) | `api/_ms.js`, `api/_jsonsur.js`, `api/_pj.js` |
-| Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js`, `api/_direct.js`, `api/_ms.js` |
+| Mails / agenda | Outlook via Microsoft Graph (abonnement « direct », brouillons, agenda) | `api/_tri.js` (passage), `api/_tri_boite.js` (connexion, dossiers Outlook), `api/_tri_envois.js` (suivi des envois), `api/_direct.js`, `api/_ms.js` |
 | IA | Claude (API et abonnement via GitHub Actions), Gemini (gratuit : résumés, tri) | `api/_resume.js`, `api/_secours.js` |
 | Robots | GitHub Actions (nuit, mensuel, toutes les 10 min) + scripts PC | `.github/workflows/`, `robots/`, `pc/` |
 | Porte pour Claude | Serveur MCP (connecteur personnalisé, OAuth signé) : outils lus/écrits par Claude | `api/mcp.js`, `api/_oauth.js`, `api/_regles.js` |
@@ -95,7 +95,7 @@ Les biens, sociétés, gestionnaires, dossiers OneDrive, documents attendus, con
 ### 4.8 Voix
 Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
 
-## 5. Outils Claude (MCP, `api/mcp.js`)
+## 5. Outils Claude (MCP, `api/mcp.js` = protocole ; outils dans `api/_outils_journee.js`, `_outils_notes.js`, `_outils_dossiers.js`, aides dans `_outils_aides.js`)
 Accès : OAuth signé (bouton « Connecter ») ou clé `MCP_KEY`. Règles injectées à chaque réponse (`_regles.js`, `RAPPEL`).
 Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `mes_projets`, `mon_dossier`, `maj_dossier`, `mes_relances`, `ajouter_relance`, `modifier_relance`, `ajouter_tache`, `modifier_tache`, `demande_faite`, `repondre_question`.
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
@@ -125,7 +125,7 @@ Scripts PC (sans automatisme tant que Franck ne les lance pas) : rangement des P
 `APP_PASSWORD`, `MCP_KEY`, `NOTION_TOKEN`, `NOTION_DATA_SOURCE_ID`, `NOTION_JOURNAL_ID`, `NOTION_RELANCES_ID`, `NOTION_APPREND_ID`, `MICROSOFT_CLIENT_ID/SECRET/TENANT_ID`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (ou `SUPABASE_SERVICE_KEY`), `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (+ modèles `GEMINI_*`, `CLAUDE_LECTURE_MODEL`, `DICTE_MODEL`), `GITHUB_DISPATCH_TOKEN`, `SERPER_API_KEY`, `TAVILY_API_KEY`, `ONEDRIVE_ALTEDIS`, `OHM_COMPTES`, `MONQG_URL`, interrupteurs `COEUR_SANS_PONT`, `COEUR_SANS_SYNCHRO`.
 
 ## 8. Tests et qualité
-- Commande : `npm test` (syntaxe + linter ESLint + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **531 tests, 0 échec** au 04/12 (dont l'écran ouvert dans Chromium : `tests/navigateur.test.js`). Connexion : 10 essais faux en 15 min → bloqué 15 min (`api/_essais.js`). Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
+- Commande : `npm test` (syntaxe + linter ESLint + contrôle des types `tsc` + `node --test` + scripts `tests/*.mjs`). Rapide : `TZ=Europe/Paris node --test --test-concurrency=1 tests/*.test.js` → **537 tests, 0 échec** au 04/12 (dont l'écran ouvert dans Chromium : `tests/navigateur.test.js`). Connexion : 10 essais faux en 15 min → bloqué 15 min (`api/_essais.js`). Lancés aussi à chaque push sur `main` (`.github/workflows/tests.yml`) et chaque nuit (`maintenance.yml`).
 - Garde-fous des incidents : `tests/garde-fous.test.js` (chaque incident relié à son test ; zéro écart ; pas de code en double ; taille des fichiers ; limite Vercel ; registre des règles). Configuration : `tests/config.test.js`.
 - Couverture : règles du cœur (`coeur.test.js`), écrans (`ecran.test.js`), contre-audit LMNP (`contre-audit.test.js`), audit des calculs (`audit-calculs.test.js`), audit des documents et des mails, pointage, liens, mémoire, serveur, outlook PC, etc.
 - Jeux de données de test : `tests/donnees/`, `tests/registre-2026.json`, faux services `tests/faux.js`.

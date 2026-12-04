@@ -20,6 +20,7 @@ const FICHIERS = {
 const lire = (f) => FICHIERS[f]();
 
 const ANNEE = /\{(an|an\+1|an-1|aa)\}/;
+/** @returns {any} sortie de forme libre ; les fichiers de chiffres reçoivent leur type JSON plus bas (contrôle des types, 3.8) */
 export function compiler(brut, nomFichier) {
   const chemins = {};
   const remplacer = (s) => { let x = s; for (let i = 0; i < 5 && /\{(?!an|aa)[A-Z_]+\}/.test(x); i++) x = x.replace(/\{([A-Z_]+)\}/g, (m, k) => { if (!(k in chemins)) throw new Error(`${nomFichier} : chemin {${k}} inconnu`); return chemins[k]; }); return x; };
@@ -106,10 +107,15 @@ export const LMNP = charger('lmnp.json', verifierLmnp);
 export const GESTION = charger('gestion.json', verifierGestion);
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js
 const chiffres = (fichier) => compiler(lire(fichier), fichier);
+/** @type {typeof import('../config/commun.json')} */
 export const COMMUN = chiffres('commun.json');
+/** @type {typeof import('../config/fci.json')} */
 export const FCI = chiffres('fci.json');
+/** @type {typeof import('../config/chelsy.json')} */
 export const CHELSY = chiffres('chelsy.json');
+/** @type {typeof import('../config/perso.json')} */
 export const PERSO = chiffres('perso.json');
+/** @type {typeof import('../config/fiscalite.json')} */
 const fisc = chiffres('fiscalite.json');
 // JSON n'a pas « Infinity » : la dernière tranche du barème est écrite « null » (sans plafond)
 fisc.baremeIR = { ...fisc.baremeIR, tranches: fisc.baremeIR.tranches.map(([haut, taux]) => [haut === null ? Infinity : haut, taux]) };

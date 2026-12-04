@@ -6,7 +6,7 @@ const G = 'https://graph.microsoft.com/v1.0';
 export async function g(at, url) {
   for (let essai = 0; essai < 3; essai++) {
     const r = await fetch(url.startsWith('http') ? url : G + url, { headers: { Authorization: 'Bearer ' + at } });
-    if (r.status === 401 || r.status === 403) { const e = new Error('Accès OneDrive refusé'); e.reconnect = true; throw e; }
+    if (r.status === 401 || r.status === 403) { throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true }); }
     if (r.status === 404) return null;
     if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, 600 * (essai + 1))); continue; }
     if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
@@ -22,12 +22,12 @@ export async function lireJsonStrict(at, chemin) {
   let d;
   try { d = await g(at, cheminApi(chemin) + ':/content'); } catch (e) {
     if (e.reconnect) throw e;
-    const err = new Error(`Impossible de relire « ${String(chemin).split('/').pop()} » (${e.message}) : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré. Réessaie dans une minute.`);
+    const err = /** @type {Error & { lecture?: boolean }} */ (new Error(`Impossible de relire « ${String(chemin).split('/').pop()} » (${e.message}) : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré. Réessaie dans une minute.`));
     err.lecture = true; throw err;
   }
   if (d === null) return {};
   if (typeof d !== 'object' || Array.isArray(d)) {
-    const err = new Error(`« ${String(chemin).split('/').pop()} » est illisible : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré.`);
+    const err = /** @type {Error & { lecture?: boolean }} */ (new Error(`« ${String(chemin).split('/').pop()} » est illisible : rien n'est enregistré, pour ne pas effacer ce qui est déjà enregistré.`));
     err.lecture = true; throw err;
   }
   return d;

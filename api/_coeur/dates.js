@@ -16,7 +16,7 @@ export function ajouterJours(jour, n) {
 }
 
 export function ecartJours(de, a) {
-  const t = (x) => Date.UTC(...x.split('-').map((v, i) => (i === 1 ? Number(v) - 1 : Number(v))));
+  const t = (x) => { const [y, m, d] = x.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((t(a) - t(de)) / 86400000);
 }
 

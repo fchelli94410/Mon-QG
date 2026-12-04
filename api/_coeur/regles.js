@@ -249,6 +249,7 @@ export function tableau({ taches = [], relances = [], evenements = [] }, aujourd
       prochaine: r.prochaine || null, date: r.prochaine || null, attente_jours: r.envoye_le ? Math.max(0, ecartJours(r.envoye_le, aujourdhui)) : null, nb_relances: r.nb_relances || 0,
       retard: r.prochaine && r.prochaine < aujourdhui ? ecartJours(r.prochaine, aujourdhui) : 0 });
   }
+  /** @type {Array<{ cle: string, titre: string, cartes: any[], rendez_vous?: any[] }>} */
   const cols = COLONNES.map((c) => ({ ...c, cartes: [] }));
   const parCle = Object.fromEntries(cols.map((c) => [c.cle, c]));
   for (const c of cartes) parCle[colonneDe(c, aujourdhui)].cartes.push(c);

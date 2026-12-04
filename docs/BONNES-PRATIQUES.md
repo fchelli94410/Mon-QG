@@ -26,7 +26,7 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | 2.2 | Un seul point d'écriture pour les données | Conforme | `api/_coeur/index.js` (REGLES S2, P1) |
 | 2.3 | Données de l'utilisateur séparées du code (configuration) | Conforme (corrigé le 04/12) | `config/*.json`, `api/_config.js`, `docs/CONFIGURATION.md`. Avant : 7 biens, sociétés, bilans, barèmes écrits dans le code |
 | 2.4 | Configuration vérifiée au démarrage | Conforme (corrigé le 04/12) | `verifierLmnp`, `verifierGestion` ; test « configuration fausse refusée » |
-| 2.5 | Schéma de base de données versionné | Écart (en partie corrigé) | `docs/schema-coeur.sql` ; `docs/schema-memoire.sql` écrit le 04/12 ; le texte de la fonction `qg_chercher` reste **à copier** depuis Supabase (pas d'accès à la base depuis ici) |
+| 2.5 | Schéma de base de données versionné | Conforme (corrigé le 04/12) | `docs/schema-coeur.sql`, `docs/schema-memoire.sql` (avec la signature de `qg_chercher` et `qg_sujet`), `api/_schema.js` ; chaque nuit la vraie base est comparée au schéma écrit (contrôle « schéma de la base », `api/_garde.js`) et son schéma est gardé avec la sauvegarde ; `tests/schema.test.js`. Limite : le corps SQL des 2 fonctions n'est que dans Supabase (signature comparée, pas le corps) |
 | 2.6 | Calculs déterministes, sans IA | Conforme | README « l'IA propose, une règle fixe écrit » ; tous les calculs dans `api/_lmnp.js`, `_perso.js`, `_fci.js`, `_chelsy.js` |
 | 2.7 | Argent en centimes entiers | Conforme | `api/_controles.js` `versCentimes`, `quotePart` ; `api/_autocontrole.js` `centimes_non_entiers` |
 | 2.8 | Règles fiscales sourcées | Conforme | `config/fiscalite.json` (champ `source` pour chaque valeur) |
@@ -41,11 +41,11 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 | 3.1 | Gestion de versions, un changement = un commit expliqué | Conforme | historique git, messages en français avec la raison |
 | 3.2 | Travail sur une branche, mise en ligne par `main` | Conforme | branches `claude/…`, `vercel.json` `deploymentEnabled` |
 | 3.3 | Un seul exemplaire du code | Conforme (corrigé le 04/12) | dépôt : test « aucun fichier de code en double » ; copie OneDrive `code/pb/` supprimée le 04/12 avec l'accord de Franck (corbeille OneDrive 93 jours) |
-| 3.4 | Fichiers de taille raisonnable | Écart | `api/mcp.js` 1 366 lignes, `api/_tri.js` 1 290 ; garde ajoutée le 04/12 (ils ne peuvent plus grossir, tout nouveau fichier ≤ 700 lignes). `api/_lmnp.js` passé de 1 134 à 989, `api/_gestion.js` de 404 à 172 |
+| 3.4 | Fichiers de taille raisonnable | Conforme (corrigé le 04/12) | `api/mcp.js` 1 366 → 109 lignes (outils dans `_outils_aides.js`, `_outils_journee.js`, `_outils_notes.js`, `_outils_dossiers.js`, contenu des 29 outils vérifié identique) ; `api/_tri.js` 1 290 → 672 (`_tri_boite.js`, `_tri_envois.js`, mêmes exports). Garde : tout fichier ≤ 700 lignes sauf 4 anciens plafonnés (`_lmnp.js`, `home.js`, `_coeur/index.js`, `_souvenirs.js`) |
 | 3.5 | Peu de dépendances, versions figées | Conforme | 6 dépendances (`package.json`), `package-lock.json` |
 | 3.6 | Aucun secret dans le code | Conforme | variables Vercel (`CARTOGRAPHIE.md` §7) ; robots lisent les secrets GitHub |
 | 3.7 | Vérification automatique du code (linter) | Conforme (corrigé le 04/12) | ESLint (`eslint.config.js`, seulement les règles qui trouvent de vrais bugs), lancé par `npm test` ; a trouvé un bloc mort dans `api/journal.js` (retiré) |
-| 3.8 | Typage | Écart mineur | JavaScript sans types ; compensé par la validation de la configuration et les tests |
+| 3.8 | Typage | Conforme (corrigé le 04/12) | Contrôle des types TypeScript sans compiler (`tsconfig.json`, `checkJs`) sur les calculs des 4 outils (`_controles.js`, `_perso.js`, `_fci.js`, `_chelsy.js`, `_commun.js`, `_config.js` typé depuis les fichiers JSON) et `_schema.js`, `_coeur/dates.js`, `_coeur/regles.js` ; lancé par `npm test` ; `tests/types.test.js`. Le reste du code n'est pas encore contrôlé |
 | 3.9 | Rien d'écrit en dur (noms de biens, montants) | Conforme (corrigé le 04/12) | test « aucun nom de bien ni montant de Franck écrit en dur » |
 
 ## 4. Tests
@@ -89,9 +89,6 @@ Périmètre : un seul utilisateur (Franck), outils gratuits ou déjà payés, pl
 
 ## Bilan
 
-- **Conformes : 48** (dont 19 corrigés le 04/12).
-- **Écarts : 3**, avec la raison :
-  - 2.5 : texte de la fonction `qg_chercher` à recopier depuis Supabase (aucun accès à la base depuis la session de travail) ;
-  - 3.4 : `api/mcp.js` et `api/_tri.js` restent gros (ils ne peuvent plus grossir ; découpe à faire par petites étapes) ;
-  - 3.8 : pas de typage (compensé par la validation de la configuration, le linter et plus de 530 tests).
+- **Conformes : 51** (dont 22 corrigés le 04/12).
+- **Écarts : 0**. Limites connues : corps SQL de `qg_chercher`/`qg_sujet` seulement dans Supabase (signature vérifiée chaque nuit) ; contrôle des types limité aux fichiers de calcul.
 - **Non concerné : 1** (2.11).

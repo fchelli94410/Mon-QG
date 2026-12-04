@@ -82,7 +82,8 @@ export async function modifierCommun(at, chemin, valeurNouvelle, note = '') {
 
 // ---------- Contrôle de cohérence : le registre LMNP utilise-t-il les mêmes chiffres que la base ? ----------
 // ch = chiffres LMNP (montants en centimes, lignes par bien). Rend une ligne par chiffre partagé connu pour l'année.
-const CONTROLES = CONFIG_COMMUN.controles; // config/commun.json
+/** @type {Array<{ flux: string[], part?: string, bien: string, sens: string, mots: RegExp, sauf?: RegExp } & Record<string, any>>} */
+const CONTROLES = /** @type {any} */ (CONFIG_COMMUN.controles); // config/commun.json (« mots » et « sauf » compilés en expressions)
 const ECARTS_EXPLIQUES = CONFIG_COMMUN.ecartsExpliques || []; // écarts acceptés, chacun avec sa cause écrite
 export function controleCommun(ch, base, an) {
   const out = [];
