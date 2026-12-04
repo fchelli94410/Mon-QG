@@ -1071,6 +1071,12 @@
         "re": "avance de r[ée]ductions|avance.{0,20}cr[ée]dits? d.imp[ôo]t"
        },
        "collecte": "toi",
+       "connu": {
+        "cle": "avis.avance",
+        "mot": "avance",
+        "libelle": "Avance de janvier (sur l’avis des revenus de l’année d’avant)",
+        "decalage": -1
+       },
        "ou": "impots.gouv (messagerie)"
       },
       {

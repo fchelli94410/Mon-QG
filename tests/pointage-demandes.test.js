@@ -46,3 +46,30 @@ test('case rouge jamais demandée : marquée « à demander » ; une case reçue
   const av = { ...manque, etat: 'a_venir' };
   assert.deepEqual(marquerConnuEtDemande(greffe, av, 2025, [], fci, perso), av);
 });
+
+import { avecNotes, noterChiffreDans } from '../api/_gestion.js';
+import { avecConsigneChiffres } from '../api/_outils_notes.js';
+const avance = { id: 'avance', mots: /avance/i, connu: { cle: 'avis.avance', mot: 'avance', libelle: 'Avance de janvier', decalage: -1 } };
+
+test('avance de janvier : lue sur l’avis des revenus de l’année d’avant (2026 ← avis 2025), 2025 reste à chercher', () => {
+  const p = { annee2025: { avis: { avance: 2604 } } };
+  assert.equal(valeurConnue(avance, 2026, p).montant, 2604);
+  assert.equal(valeurConnue(avance, 2025, p), null);
+});
+
+test('chiffre noté par Claude (noter_chiffre) : connu du pointage ensuite, remplacé s’il est noté deux fois', () => {
+  let n = noterChiffreDans({}, { an: 2024, cle: 'avis.avance', libelle: 'Avance', montant: 2000 }, '2026-12-04');
+  n = noterChiffreDans({ ...n, _maj: 'x' }, { an: 2024, cle: 'avis.avance', libelle: 'Avance', montant: 2100 }, '2026-12-04');
+  assert.equal(n.annee2024.length, 1);
+  assert.equal(n._maj, undefined);
+  const p = avecNotes({ annee2025: { avis: {} } }, n);
+  assert.equal(valeurConnue(avance, 2025, p).montant, 2100);
+  const g = avecNotes({}, noterChiffreDans({}, { an: 2026, libelle: 'Revenus de gérant (case 1GB)', montant: 30000 }, 'd'));
+  assert.equal(valeurConnue(gerant, 2026, g).montant, 30000);
+});
+
+test('lecture d’un avis d’impôt : consigne de noter les chiffres ; une facture n’en a pas', () => {
+  assert.ok(avecConsigneChiffres({ type: 'Avis d’impôt sur le revenu 2026' }).consigne_chiffres);
+  assert.equal(avecConsigneChiffres({ type: 'Facture EDF' }).consigne_chiffres, undefined);
+  assert.equal(avecConsigneChiffres({ erreur: 'x avis d’impôt' }).consigne_chiffres, undefined);
+});

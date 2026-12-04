@@ -9,6 +9,12 @@ import {
 import { noterPointRegle } from './_reglees_ecrire.js';
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 
+// 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
+export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
+export function avecConsigneChiffres(r) {
+  if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
+  return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus." };
+}
 export const OUTILS = [
   {
     name: 'noter_bilan',
@@ -169,7 +175,7 @@ export const OUTILS = [
       const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
       if (!at) return { erreur: "Outlook pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
       if (a.fichier) {
-        try { return await lireFichierOneDrive(at, a.fichier, { complet: !!a.complet }); }
+        try { return avecConsigneChiffres(await lireFichierOneDrive(at, a.fichier, { complet: !!a.complet })); }
         catch (e) { return { erreur: e.reconnect ? "OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
       }
       let id = a.mailId || '';
@@ -183,7 +189,7 @@ export const OUTILS = [
         id = l[0].id;
       }
       if (!id) return { erreur: 'Donne recherche, mailId ou fichier.' };
-      try { return { mailId: id, ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) }; }
+      try { return avecConsigneChiffres({ mailId: id, ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) }); }
       catch (e) { return { erreur: e.reconnect ? "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
     }
   },
@@ -287,6 +293,16 @@ export const OUTILS = [
         const lignes = (etat) => d.groupes.flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.connu ? { deja_connu: `${c.connu.libelle} : ${c.connu.montant} €` } : {}) }))));
         return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
+    name: 'noter_chiffre',
+    title: 'Noter un chiffre connu (impôts, revenus)',
+    description: "Enregistre dans Mon QG un chiffre lu dans une déclaration de revenus, un avis d'impôt ou un document du comptable, pour que le pointage (« Ce qui manque ») le sache et que personne ne le redemande. an = année des REVENUS (avis 2026 sur revenus 2025 → 2025). libelle : mets le code de la case quand il existe (« Revenus de gérant (case 1GB) », « CSG déductible (case 6DE) »). cle (facultatif) : avis.impot, avis.avance, avis.rembourse, avis.rfr. Appelle-le pour CHAQUE chiffre clé dès que tu lis un de ces documents.",
+    inputSchema: { type: 'object', properties: { an: { type: 'number' }, libelle: { type: 'string' }, montant: { type: 'number' }, cle: { type: 'string' }, source: { type: 'string', description: 'Nom du document lu.' } }, required: ['an', 'libelle', 'montant'] },
+    async run(a) {
+      try { const { noterChiffre } = await import('./_gestion.js'); return await noterChiffre(a); }
+      catch (e) { return { erreur: e.message }; }
     }
   },
   {

@@ -70,13 +70,38 @@ export function decisionGestionValide(cle, decision, soc = null) {
 //   2) l'a-t-on déjà demandée ? (mail envoyé qui cite le document, et la société, depuis le début de l'année) → « demandé à X le JJ/MM ».
 //   Une case rouge sans demande est marquée « à demander » : Claude et l'écran savent qu'il faut la demander.
 const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
+//   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
+//   puis dans les chiffres notés par Claude en lisant une déclaration ou un avis (outil noter_chiffre → annee.notes).
 export function valeurConnue(doc, an, perso = PERSO) {
-  if (!doc || !doc.connu) return null;
-  const a = (perso || {})[`annee${an}`];
-  if (!a || !Array.isArray(a.revenus)) return null;
-  const re = new RegExp(doc.connu, 'i');
-  const l = a.revenus.find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
-  return l ? { libelle: l.libelle, montant: l.montant, source: (a.sources || [])[0] || 'config/perso.json' } : null;
+  const k = doc && doc.connu;
+  if (!k) return null;
+  const spec = typeof k === 'string' ? { mot: k } : k;
+  const a = (perso || {})[`annee${an + (Number(spec.decalage) || 0)}`] || {};
+  const src = (a.sources || [])[0] || 'config/perso.json';
+  if (spec.cle) {
+    const v = String(spec.cle).split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), a);
+    if (Number.isFinite(v)) return { libelle: spec.libelle || spec.cle, montant: v, source: src };
+  }
+  const re = spec.mot ? new RegExp(spec.mot, 'i') : null;
+  const l = re && (Array.isArray(a.revenus) ? a.revenus : []).find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
+  if (l) return { libelle: l.libelle, montant: l.montant, source: src };
+  const n = (Array.isArray(a.notes) ? a.notes : []).find((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
+  return n ? { libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude' } : null;
+}
+// Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
+export function avecNotes(perso, notes) {
+  const sortie = { ...(perso || {}) };
+  for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) sortie[k] = { ...(sortie[k] || {}), notes: l };
+  return sortie;
+}
+// Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer
+export function noterChiffreDans(notes, { an, cle, libelle, montant, source }, date) {
+  const k = `annee${an}`;
+  const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).filter((x) => !(cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()));
+  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date });
+  const { _maj, ...reste } = notes || {};
+  return { ...reste, [k]: l };
 }
 // Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
 export const texteEcrit = (t) => String(t || '').split(/\n\s*(?:De\s*:|From\s*:|-{3,}|_{5,}|Le .{5,80} a [ée]crit)/)[0];
@@ -194,11 +219,24 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null;
   const envois = await import('./_souvenirs.js').then((m) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=800`)).then((r) => r || []).catch((e) => { envoisErreur = e.message; return []; });
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois), verifDemandes: { mails: envois.length, erreur: envoisErreur }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
+  const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch(() => ({}));
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, avecNotes(PERSO, notes)), verifDemandes: { mails: envois.length, erreur: envoisErreur }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
   data.autocontrole = autocontroleGestion(data);
   caches.set(cle, { t: Date.now(), data });
   return data;
+}
+/** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
+export async function noterChiffre(a) {
+  const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
+  const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
+  if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
+  if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
+  const m = await import('./_souvenirs.js');
+  const notes = noterChiffreDans(await m.etatLire('chiffres_connus'), { an, cle, libelle, montant, source: String(a.source || '').slice(0, 200) }, aujourdhuiParis());
+  await m.etatEcrire('chiffres_connus', notes);
+  for (const k of [...caches.keys()]) caches.delete(k);
+  return { ok: true, an, libelle, montant, cle };
 }
 export async function deciderGestion(at, societe, an, cle, decision) {
   const soc = societeDe(societe);
