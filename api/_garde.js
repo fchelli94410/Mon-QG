@@ -72,6 +72,21 @@ export function texteAlerte({ robot, lien, quand }) {
   };
 }
 
+// 04/12 : l'alerte se ferme toute seule quand le robot remarche (avant : la tâche « en panne » restait après un passage réussi)
+export function alertesAFermer(taches, robot) {
+  const titre = texteAlerte({ robot, lien: '', quand: '' }).titre;
+  return (taches || []).filter((t) => t.statut === 'ouverte' && t.source === 'garde' && t.titre === titre);
+}
+export async function retabli({ robot }) {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (!coeurActif()) return { ok: true, fermees: 0 };
+  const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+  const { copierTache } = await import('./_coeur/miroir.js');
+  const a = alertesAFermer(await k.base.lire('qg_taches', { statut: 'ouverte' }), robot);
+  for (const t of a) { const r = await k.terminerTache(t.id); await copierTache(r && r.tache, 'faite').catch(() => {}); }
+  return { ok: true, fermees: a.length };
+}
+
 export async function alerte({ robot, lien }) {
   const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const t = texteAlerte({ robot, lien, quand });

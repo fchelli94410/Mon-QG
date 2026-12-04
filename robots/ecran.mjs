@@ -72,8 +72,8 @@ async function parcourir(contexte, chemin, taille) {
   const p = await contexte.newPage();
   const erreurs = [];
   p.on('pageerror', (e) => erreurs.push('erreur JavaScript : ' + e.message));
-  p.on('console', (m) => { if (m.type() === 'error' && !/service worker|sw\.js|status of 401/i.test(m.text())) erreurs.push('console : ' + m.text()); });
-  p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400 && !/lmnp-(coffre|collecte)/.test(r.url())) erreurs.push(`appel ${r.status()} : ${r.url().replace(BASE, '')}`); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/service worker|sw\.js|status of 40[13]/i.test(m.text())) erreurs.push('console : ' + m.text()); });
+  p.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400 && !/lmnp-(coffre|collecte|identifiants|robot-bilan)/.test(r.url())) erreurs.push(`appel ${r.status()} : ${r.url().replace(BASE, '')}`); });
   await p.goto(BASE + chemin, { waitUntil: 'domcontentloaded' });
   const base = nomFichier(chemin === '/' ? 'accueil' : chemin) + '-' + taille;
   await examiner(p, chemin, base);

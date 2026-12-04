@@ -56,3 +56,11 @@ test('perso : un point réglé ne compte plus dans « À faire », aucune éché
   assert.doesNotMatch(js, /visio Fideliance du 25\/11/);
   assert.match(fs.readFileSync(new URL('../robots/ecran.mjs', import.meta.url), 'utf8'), /échéance dépassée affichée/);
 });
+
+test('alerte robot : un passage réussi ferme la tâche « en panne » de ce robot, et seulement elle', async () => {
+  const { alertesAFermer, texteAlerte } = await import('../api/_garde.js');
+  const t = texteAlerte({ robot: 'Tests à la mise en ligne' }).titre;
+  const taches = [{ id: 1, statut: 'ouverte', source: 'garde', titre: t }, { id: 2, statut: 'ouverte', source: 'garde', titre: texteAlerte({ robot: 'Tri des mails' }).titre }, { id: 3, statut: 'faite', source: 'garde', titre: t }, { id: 4, statut: 'ouverte', source: 'mail', titre: t }];
+  assert.deepEqual(alertesAFermer(taches, 'Tests à la mise en ligne').map((x) => x.id), [1]);
+  assert.match(fs.readFileSync(new URL('../.github/workflows/surveillance.yml', import.meta.url), 'utf8'), /quoi=retabli/);
+});
