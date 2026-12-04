@@ -327,3 +327,21 @@ export async function withRetry(fn, tries = 4) {
     }
   }
 }
+
+// 04/12 : Vercel coupe toute fonction à 60 s (17 coupures en un mois sur /api/home, écran figé puis erreur illisible).
+// Filet : à 55 s, réponse propre en français (503) et une ligne de journal qui nomme l'opération lente ;
+// la suite du traitement ne peut plus écrire (réponse déjà partie).
+export const AVANT_COUPURE_MS = 55000;
+export function avantCoupure(handler, { ms = AVANT_COUPURE_MS } = {}) {
+  return async (req, res) => {
+    const t = setTimeout(() => {
+      if (res.writableEnded || res.headersSent) return;
+      const op = new URL(req.url || '/', 'http://x').searchParams.get('op') || '';
+      console.warn('coupure évitée (55 s) :', op);
+      send(res, 503, { error: 'lent', message: 'Mon QG a mis trop de temps à répondre. Réessaie dans un instant.' });
+      const rien = () => res; res.end = rien; res.write = () => true; res.setHeader = rien; res.writeHead = rien;
+    }, ms);
+    t.unref?.();
+    try { return await handler(req, res); } finally { clearTimeout(t); }
+  };
+}

@@ -97,12 +97,15 @@ export function bilanControle(controles) {
   const rates = controles.filter((c) => !c.ok || c.ms > TEMPS_REEL_MS);
   return { ok: !rates.length, rates: rates.map((c) => `${c.nom} : ${c.ok ? `trop lent (${Math.round(c.ms / 1000)} s)` : c.erreur}`), controles };
 }
-export async function controle({ finA = Date.now() + 50000 } = {}) {
+// 04/12 : une étape lente (OneDrive) démarrée à 49 s faisait couper la fonction à 60 s (réponse illisible, robot rouge) :
+// chaque étape est bornée au temps qui reste avant finA (45 s), la réponse part toujours avant la coupure de Vercel.
+export const borne = (p, ms) => Promise.race([p, new Promise((_, ko) => { const t = setTimeout(() => ko(new Error(`trop lent (coupé à ${Math.round(ms / 1000)} s)`)), ms); t.unref?.(); })]);
+export async function controle({ finA = Date.now() + 45000 } = {}) {
   const controles = [];
   const essai = async (nom, fn) => {
-    if (Date.now() > finA) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
+    if (Date.now() > finA - 1000) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
     const a = Date.now();
-    try { const r = await fn(); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
+    try { const r = await borne(Promise.resolve().then(fn), Math.min(TEMPS_REEL_MS, finA - a)); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
   };
   // 04/12 : la liste des fichiers OneDrive (recherche partout) se charge pendant les autres contrôles (sinon 60 s dépassées)
