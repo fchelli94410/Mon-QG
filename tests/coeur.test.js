@@ -424,11 +424,11 @@ test('Question en deux lignes : le sujet en gras, dessous la question courte', a
   const { presenter } = await import('../api/_coeur/api.js');
   const p = presenter({ texte: 'x', action: { type: 'meme_tache', existant: 't1', donnees: { titre: 'Terminer le cycle intensif' } } }, { taches: [{ id: 't1', titre: 'Terminer le cycle préparatoire' }] });
   assert.equal(p.titre, 'Terminer le cycle intensif');
-  assert.equal(p.sous, 'Même chose que ta tâche « Terminer le cycle préparatoire » ? (Oui = rien de nouveau ; Non = je l’ajoute)');
+  assert.equal(p.sous, 'Tu as déjà la tâche « Terminer le cycle préparatoire ». C’est la même chose ?');
   assert.ok(p.oui && p.non, '04/12 : ce que Oui et Non déclenchent est dit');
   const r = presenter({ texte: 'x', action: { type: 'meme_relance', existant: 'r1', donnees: { contact: 'Vanessa Soubrier (Fideliance)', objet: 'Espace impots.gouv pro : création bloquée' } } }, { relances: [{ id: 'r1', objet: 'Fideliance : FEC 2025, accusé de dépôt liasse LMNP corrigée' }] });
   assert.ok(r.titre.startsWith('Vanessa Soubrier · Espace impots.gouv') && r.titre.length <= 48);
-  assert.match(r.sous, /Oui = rien de nouveau/, 'la question dit ce que Oui déclenche');
+  assert.equal(r.oui, 'je n’ajoute rien', 'la question dit ce que Oui déclenche');
 });
 
 test('Questions sans objet (élément fermé ou déjà daté) : jamais montrées', async () => {
@@ -1223,4 +1223,18 @@ test('Verrou du tri (03/12) : un seul à la fois, repris quand il est périmé o
   assert.equal(await b.prendreVerrou('verrou:tri', 65000, 70000), true); // périmé : repris
   await b.lacherVerrou('verrou:tri');
   assert.equal(await b.prendreVerrou('verrou:tri', 65000, 70001), true);
+});
+
+// 04/12 (Franck) : « un enfant de 10 ans doit comprendre la question, sinon ne la pose pas »
+test('Questions claires : mots simples, jamais de jargon ; une question pas claire n’est pas montrée', async () => {
+  const { presenter, questionClaire } = await import('../api/_coeur/api.js');
+  const relances = [{ id: 'r1', objet: 'Correction déclaration 2025 (Pinel oublié) faite' }];
+  const q = { id: 'q1', cree_le: '2026-12-04T10:09:00Z', choix: ['Oui', 'Non'], texte: 'Vanessa Soubrier a écrit « Votre déclaration » : c\'est la réponse pour « Correction » ?', action: { type: 'fermer_relance', relance: 'r1' } };
+  const p = presenter(q, { relances, taches: [] });
+  assert.ok(!p.inutile, JSON.stringify(p));
+  assert.match(p.sous, /^Vanessa Soubrier t’a écrit le 04\/12\. A-t-il fait ce que tu attendais : « Correction déclaration 2025/);
+  for (const x of [p.sous, p.oui, p.non]) assert.doesNotMatch(x, /attente|close|\(Oui =/i);
+  assert.equal(questionClaire({ titre: 'Mail', sous: 'Ce mail répond-il à ton attente « X » ? (Oui = attente close)' }), false);
+  const vieille = presenter({ id: 'q2', choix: ['Oui', 'Non'], texte: 'x', contexte: { titre: 'Sujet', sous: 'Rattacher au guichet ?' }, action: { type: 'coach_claude' } }, {});
+  assert.equal(vieille.inutile, true, 'pas claire = pas posée');
 });
