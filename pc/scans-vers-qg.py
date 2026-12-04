@@ -23,7 +23,7 @@ TOUT = '--tout' in sys.argv
 MAISON = os.path.expanduser('~')
 INDEX = os.environ.get('INDEXDOCS_DB') or os.path.join(MAISON, 'IndexDocs', 'index.db')
 ETAT = os.path.join(MAISON, 'IndexDocs', 'envoye-qg.json')
-TEXTE_MAX = 20000
+TEXTE_MAX = 4000  # base Supabase gratuite (500 Mo) : 4 000 caractères suffisent pour retrouver un scan
 PAR_LOT = 300
 OCTETS_MAX = 3 * 1024 * 1024
 
