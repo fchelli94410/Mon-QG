@@ -68,6 +68,8 @@ create table if not exists qg_etat (
 --   enregistre une discussion dans qg_discussions
 -- create or replace function qg_compte()
 --   nombre de lignes de la mémoire
+-- create or replace function qg_definitions()
+--   returns jsonb { nom: texte complet } des fonctions qg_* : comparé chaque nuit à docs/fonctions-memoire.sql (créée le 04/12)
 
 -- Vérification
 -- select count(*) from qg_memoire where id >= 'fichier:' and id < 'fichier;';             -- nombre de fichiers

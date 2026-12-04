@@ -16,7 +16,7 @@ export const TABLES = {
 // Fonctions de la base (rpc/…) et leurs paramètres, dans l'ordre alphabétique ('' = paramètre sans nom).
 export const FONCTIONS = {
   qg_chercher: ['depuis', 'jusqua', 'limite', 'q', 'sources'], qg_sujet: ['fid', 'q'],
-  qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: []
+  qg_immutable_unaccent: [''], qg_enregistrer_discussion: ['j'], qg_compte: [], qg_definitions: []
 };
 
 // Lit le vrai schéma : la description OpenAPI que la base publie (tables, colonnes, fonctions et paramètres).
@@ -49,6 +49,24 @@ export function ecartsSchema(vu, attendu = { tables: TABLES, fonctions: FONCTION
     if (!v) e.push(`fonction ${f} absente de la base`);
     else if (!a) e.push(`fonction ${f} pas décrite dans le dépôt`);
     else if (a.join() !== [...v].sort().join()) e.push(`fonction ${f} : paramètres ${v.join(', ')} au lieu de ${a.join(', ')}`);
+  }
+  return e;
+}
+
+// Texte complet des fonctions (04/12) : blocs « CREATE OR REPLACE FUNCTION public.nom(…) … $function$ » d'un fichier SQL,
+// comparés au texte renvoyé par la base (qg_definitions). Espaces de fin de ligne et « ; » final ignorés.
+const normal = (t) => String(t).replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+$/, '')).join('\n').replace(/;\s*$/, '').trim();
+export function blocsFonctions(sql) {
+  const out = {};
+  for (const m of String(sql).matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?\$function\$[\s\S]*?\$function\$;?/g)) out[m[1]] = normal(m[0]);
+  return out;
+}
+export function ecartsFonctions(vu, sql) {
+  const a = blocsFonctions(sql), e = [];
+  for (const f of new Set([...Object.keys(a), ...Object.keys(vu || {})])) {
+    if (!(vu || {})[f]) e.push(`fonction ${f} absente de la base`);
+    else if (!a[f]) e.push(`fonction ${f} : texte pas recopié dans docs/fonctions-memoire.sql`);
+    else if (normal(vu[f]) !== a[f]) e.push(`fonction ${f} : texte différent entre la base et docs/fonctions-memoire.sql`);
   }
   return e;
 }

@@ -51,6 +51,17 @@ async function lireOpenapi() {
   return r.json();
 }
 
+// Texte complet des fonctions qg_* de la vraie base (fonction qg_definitions, créée le 04/12) : comparé chaque nuit
+// à docs/fonctions-memoire.sql par le robot de sauvegarde (scripts/comparer-fonctions.mjs).
+export async function definitionsEnLigne() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!url || !cle) throw new Error('base pas branchée');
+  const r = await fetch(`${url}/rest/v1/rpc/qg_definitions`, { method: 'POST', headers: { apikey: cle, Authorization: 'Bearer ' + cle, 'Content-Type': 'application/json' }, body: '{}' });
+  if (!r.ok) throw new Error(`définitions ${r.status}`);
+  return r.json();
+}
+
 // Texte de la tâche d'alerte (pur, testé).
 export function texteAlerte({ robot, lien, quand }) {
   const nom = String(robot || 'robot').slice(0, 60);

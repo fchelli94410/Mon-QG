@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { TABLES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema } from '../api/_schema.js';
+import { TABLES, FONCTIONS, schemaDepuisOpenapi, ecartsSchema, blocsFonctions, ecartsFonctions } from '../api/_schema.js';
 
 function tablesDesFichiersSql() {
   const out = {};
@@ -57,4 +57,15 @@ test('texte complet des fonctions de recherche (docs/fonctions-memoire.sql) : m�
     assert.deepEqual(m[1].split(',').map((x) => x.trim().split(/\s+/)[0]).sort(), FONCTIONS[f]);
   }
   assert.equal((sql.match(/end \$function\$;/g) || []).length, 2, 'les 2 fonctions sont complètes');
+});
+
+test('texte des fonctions : identique malgré espaces de fin et « ; », écart signalé dans les deux sens', () => {
+  const sql = readFileSync(new URL('../docs/fonctions-memoire.sql', import.meta.url), 'utf8');
+  const b = blocsFonctions(sql);
+  const vu = Object.fromEntries(Object.entries(b).map(([f, t]) => [f, t.replace(/\n/g, '  \n') + '\n']));
+  assert.deepEqual(ecartsFonctions(vu, sql), []);
+  const e = ecartsFonctions({ ...vu, qg_sujet: vu.qg_sujet.replace('limit 8', 'limit 9'), qg_nouvelle: 'x' }, sql).join(' | ');
+  assert.match(e, /qg_sujet : texte différent/);
+  assert.match(e, /qg_nouvelle : texte pas recopié/);
+  assert.match(ecartsFonctions({ qg_sujet: vu.qg_sujet }, sql).join(), /qg_chercher absente de la base/);
 });
