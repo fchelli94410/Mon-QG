@@ -57,3 +57,16 @@ Envoyer les brouillons préparés. Rien d'autre.
 
 - Un scan illisible reste dans la boîte d'arrivée (visible), il n'est jamais compté « reçu » ni oublié.
 - La lecture du contenu coûte un appel IA par nouveau fichier (une seule fois par fichier).
+
+## Règles du robot de lecture (05/12, après le blocage de 40 min)
+
+Un fichier ne doit jamais bloquer les autres (« message poison » : quarantaine après 2 essais).
+
+1. **Noter avant de lire** : la fiche est écrite « en cours » avant d'ouvrir le fichier ; un plantage laisse une trace et compte comme un essai.
+2. **20 secondes au plus par fichier** (lecture + IA) ; au-delà : « trop long », on passe au suivant.
+3. **Quarantaine au 2e échec** : plus jamais relu tout seul ; visible dans « À reconnaître ». Un fichier déjà en échec passe après les neufs.
+4. **Fichier trop gros (plus de 15 Mo)** : pas téléchargé, quarantaine directe, visible.
+5. **Arrêt et alerte** : 3 passages de suite sans fiche nouvelle = le robot s'arrête en échec (alerte de la surveillance), jamais de boucle à vide.
+6. **Test automatique** : un faux fichier qui ne répond jamais doit finir en quarantaine sans retenir les autres ; bloque la mise en ligne sinon.
+7. **6 robots en même temps**, chacun sa part de la pile (une part par fichier, sans doublon) : environ 35 fichiers par minute,
+   premier remplissage (environ 850 fichiers) en moins d'une heure. Si l'IA freine, le reste passe au tour suivant, sans perte.
