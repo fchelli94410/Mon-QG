@@ -17,7 +17,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | fermée | tests/comparer-cases.test.js : 2024 → 2025 signale la case 7JW (Pinel) disparue, et les déficits 5RO, 5RP, 5GG ; une cause écrite fait taire l'alerte |
 | A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | fermée | tests/double-lecture.test.js : noter_chiffre exige une seconde lecture (montant_relu) ; lectures différentes refusées, lecture unique signalée « à relire » dans le pointage |
 | A10 | Règles fiscales sans source ni date de contrôle (ex. déduction 10 % 2025 « à vérifier ») | règle non sourcée | T2 | fermée | tests/veille.test.js : chaque règle de config/fiscalite.json a verifieLe et annees ; api/_veille.js liste à l’écran perso celles sans source, contrôlées il y a plus d’un an ou non confirmées pour l’année |
-| A11 | Loi de finances 2027 non suivie | règle non sourcée | L4 | ouverte | PLF 2027 en discussion |
+| A11 | Loi de finances 2027 non suivie | règle non sourcée | L4 | fermée | tests/loi-finances.test.js : config/fiscalite.json › loiFinances2027 (statut, étapes, mesures, source, date) ; écran perso : alerte quand une étape passe ou que le suivi a plus de 30 jours ; rien ne s’applique avant publication |
 | A12 | Aucun calendrier des dates limites ni rappel | fonction absente | T1 | ouverte | |
 | A13 | Copie de test du registre 2026 périmée (7 841 € et 13 292 € « provisoires ») | test périmé | L3 | ouverte | tests/registre-2026.json |
 | A14 | Sauvegarde de nuit jamais restaurée en test | reprise non testée | T5 | ouverte | .github/workflows/sauvegarde.yml |

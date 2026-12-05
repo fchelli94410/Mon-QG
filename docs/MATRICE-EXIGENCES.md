@@ -8,7 +8,7 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | L1 | Liasse LMNP : 2033 A à D, 2031, 2031 bis et suite, suivi 39 C (2033-E seulement au-dessus de 152 500 €, règle testée dans tests/regime.test.js) | fait | tests/lmnp.mjs, tests/declaration-lmnp.test.js | relecture case par case de 2026 par l'expert (répartition 39 C par bien au prorata à confirmer) |
 | L2 | Recouper chaque année la liasse avec la plaquette du cabinet | partiel | tests/lmnp.mjs | même recoupement pour 2026 |
 | L3 | Reports mis à jour après toute correction de liasse | partiel | tests/ecarts-2025.test.js | refuser une copie de test différente du registre réel |
-| L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | manque | | valeurs datées et sourcées, alerte au vote |
+| L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | fait | tests/loi-finances.test.js | valeurs datées et sourcées, alerte au vote |
 | P1 | Impôt du foyer (2042, 2042 C PRO) | partiel | tests/perso.mjs | rejouer l'avis 2025 : 1 203 € après Pinel |
 | P2 | Revenus fonciers (2044) | fait | tests/foncier.test.js | même contrôle sur la 2044 2026 (montants par immeuble à saisir) |
 | P3 | Comparer chaque case N-1 et N, signaler toute case disparue | fait | tests/comparer-cases.test.js | même contrôle pour la 2031/2033 du LMNP et les liasses des sociétés |

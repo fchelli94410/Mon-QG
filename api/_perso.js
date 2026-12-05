@@ -8,7 +8,7 @@ import { PERSO as CONFIG_PERSO, FISCALITE } from './_config.js';
 import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
-import { reglesAVerifier } from './_veille.js';
+import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 const P26 = CONFIG_PERSO.annee2026;
 // 04/12 (audit M10) : années tirées de la configuration (la plus récente « anneeAAAA » = année estimée), plus écrites en dur
 export const ANNEE_ESTIMEE = Math.max(...Object.keys(CONFIG_PERSO).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))));
@@ -160,6 +160,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     d2044: declarations2044(CONFIG_PERSO), // 05/12 (faille A06) : 2044 case par case, contrôlée sur la déclaration déposée
     dri3916: etatDri3916(CONFIG_PERSO), // 05/12 (faille A07) : DRI et 3916 case par case, contrôlés sur la déclaration déposée
     regles: reglesAVerifier(FISCALITE, ANNEE_ESTIMEE, new Date().toISOString().slice(0, 10)), // 05/12 (faille A10) : règles à revérifier
+    loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)

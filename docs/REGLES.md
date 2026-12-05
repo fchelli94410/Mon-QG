@@ -97,6 +97,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C10 | Avant toute nouvelle règle : chercher l'ancienne règle (ce fichier, code, tests) et la rayer en section 2 dans le même changement. | ce fichier |
 | C12 | **Double lecture** (05/12) : un chiffre lu dans un document (scan, avis, déclaration) n'est sûr qu'après une seconde lecture (`montant_relu`) ; deux lectures différentes = rien n'est noté ; une seule lecture = « à relire » dans le pointage. | `api/_gestion.js` `noterChiffre`, `chiffresARelire` |
 | C13 | **Règle fiscale datée** (05/12) : chaque règle de `config/fiscalite.json` a sa source, sa date de contrôle (`verifieLe`) et les années de revenus confirmées (`annees`) ; sinon elle est montrée « à revérifier » sur l'écran perso. | `api/_veille.js` `reglesAVerifier` |
+| C14 | **Loi en discussion** (05/12) : une loi de finances non publiée est suivie (`loiFinances2027` : statut, prochaine étape, mesures, effet pour Franck) mais ne s'applique pas ; étape passée ou suivi de plus de 30 jours = alerte sur l'écran perso. | `api/_veille.js` `suiviLoiFinances` |
 
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |

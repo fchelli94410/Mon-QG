@@ -180,7 +180,18 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}${vueLoiFinances()}`;
+  }
+
+  // 05/12 (faille A11) : loi de finances 2027 en discussion : rien ne s'applique avant sa publication
+  function vueLoiFinances() {
+    const l = d.loiFinances;
+    if (!l) return '';
+    return `<section class="bloc"><h2>Loi de finances 2027 : ${esc(l.statut || '')}</h2>
+      ${(l.alertes || []).map((a) => `<p>⚠ ${esc(a)}</p>`).join('')}
+      ${l.etape ? `<p class="sous">${esc(l.etape)}</p>` : ''}
+      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour Franck : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
+      <p class="sous">Suivi du ${esc(l.verifieLe || '?')} — ${esc(l.source || '')}</p></section>`;
   }
 
   // 05/12 (faille A10) : règles fiscales sans contrôle récent ou pas confirmées pour l'année : à revérifier avant la déclaration
