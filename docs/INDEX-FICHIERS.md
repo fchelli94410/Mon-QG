@@ -14,6 +14,7 @@
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
 | `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
+| `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
 | `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |

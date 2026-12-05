@@ -42,6 +42,7 @@ function instantane() {
   };
   for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
   delete out.etatPerso.d2044; delete out.etatPerso.a2025.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
+  delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
   delete out.bareme.source;
   return out;
 }
