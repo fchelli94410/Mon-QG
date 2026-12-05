@@ -42,6 +42,12 @@ nouveau fichier inconnu → une question « nouveau papier à suivre ? ». Et un
 | 6 | **Veille des nouveautés** (banque, mails, fichiers) + question de janvier. | Un nouveau fournisseur fictif en banque déclenche la question. |
 | 7 | **Contrôle sur les vraies données** : rejouer 2025 et 2026 sur tous les fichiers réels ; chaque écart = un test. Ensuite chaque nuit. | 0 manquant qui a un fichier lisible dans le dossier ; 0 fichier sans statut. |
 
+## Avancement
+
+- 05/12 — étapes 1 et 2 écrites (`api/_pieces.js`, table `qg_pieces` dans `docs/schema-coeur.sql`, robot `.github/workflows/pieces.yml`,
+  tests `tests/pieces.test.js`). Seuil de confiance 0,8 : en dessous, la fiche n'est qu'une proposition (« à classer »).
+  Avant la mise en ligne : créer la table dans Supabase (sinon l'écran LMNP reste orange « fiches non lues »), vérifier `GEMINI_API_KEY` sur Vercel (déjà utilisée par le secours Gemini).
+
 ## Ce que Franck aura à faire
 
 Répondre « c'est quoi ? » une fois par fichier inconnu, et « nouveau papier à suivre ? » une fois par nouveauté.

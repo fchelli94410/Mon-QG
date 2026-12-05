@@ -315,8 +315,8 @@ export default async function handler(req, res) {
     res.statusCode = 202;
     return res.end();
   }
-  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture
-  // Pointage bancaire (robot GitHub) : sources à pointer, puis dépôt du résultat dans OneDrive
+  if (op === 'pieces') { if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' }); try { const at = await jetonServeur('Files.Read.All offline_access'), q = new URL(req.url, 'http://x').searchParams; return at ? send(res, 200, await (await import('./_pieces.js')).passerPieces(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an'), budgetMs: 45000 })) : send(res, 503, { error: 'onedrive' }); } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); } } // 05/12 (plan collecte sans trou, étape 1) : fiches des pièces, un lot borné par appel (robot pieces.yml)
+  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture ; pointage bancaire (robot GitHub) : sources à pointer, puis dépôt du résultat dans OneDrive
   if (op === 'lmnp-pointage-sources' || op === 'lmnp-pointage-depot') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try {

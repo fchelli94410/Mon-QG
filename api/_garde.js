@@ -4,7 +4,7 @@
 //    et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons et mots de passe retirés).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
-export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat'];
+export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 const SECRET = /token|jeton|secret|password|mot_?de_?passe|refresh|access|cle_?api|apikey|authorization|cookie/i;
 

@@ -47,7 +47,8 @@ function sauvegardeExemple() {
     insert into qg_questions (cle, texte, choix, action, contexte) values ('q1', 'Gervais compté ?', '{Oui,Non,"Plus tard"}', '{"type":"maj","valeur":3700.5}', '{"texte":"a\\\\b « c »"}');
     insert into qg_mails_suivis (internet_id, sens, decision) values ('<a@b>', 'envoye', 'relance');
     insert into qg_historique (table_nom, element_id, action, avant, apres, par) values ('qg_taches', '1', 'maj', '{"titre":"a"}', '{"titre":"b","liste":[1,2,null]}', 'claude'), ('qg_taches', '2', 'creation', null, '{}', 'franck');
-    insert into qg_etat (cle, valeur) values ('pointage', '{"dernier":"2026-12-05","n":3}'), ('vide', null);`);
+    insert into qg_etat (cle, valeur) values ('pointage', '{"dernier":"2026-12-05","n":3}'), ('vide', null);
+    insert into qg_pieces (id, nom, dossier, modifie, type_doc, periode, montant_centimes, bien, confiance, source) values ('01ABC!123', '2020-07-02 - VENTE « Ben » - Courbevoie.pdf', 'Immo/X/1 - Achat', '2026-10-21 00:00:00+00', 'acte', null, 25000000, 'lehavre', 0.95, 'contenu');`);
   const dos = join(tmp, 'sauvegarde');
   execFileSync('mkdir', ['-p', dos]);
   for (const t of TABLES_SAUVEGARDE) writeFileSync(join(dos, `${t}.jsonl`), psql(src, `select to_jsonb(t) from ${t} t order by 1::text`));

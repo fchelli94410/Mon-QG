@@ -1,0 +1,45 @@
+name: Fiches des pièces (lecture du contenu)
+# 05/12/2026 (plan « collecte sans trou », étape 1 ; api/_pieces.js) : chaque fichier des dossiers suivis est lu UNE fois dans son
+# contenu (texte du PDF ou OCR, puis Gemini) et sa fiche est gardée dans la base (qg_pieces). Chaque appel lit un lot borné
+# (≈ 45 s, 15 fichiers au plus) ; tant qu'il en reste, on rappelle. Un fichier déjà lu n'est relu que s'il a changé.
+# Les journaux n'affichent que des compteurs (jamais le nom ni le contenu d'un fichier).
+on:
+  schedule:
+    - cron: '23 2 * * *' # vers 3 h 23 / 4 h 23 (heure de Paris)
+  workflow_dispatch:
+    inputs:
+      domaine:
+        description: 'lmnp, fci, chelsy ou perso'
+        required: false
+        default: 'lmnp'
+      an:
+        description: 'année (vide = année en cours)'
+        required: false
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: pieces
+  cancel-in-progress: false
+jobs:
+  fiches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Lire les fichiers sans fiche
+        env:
+          DOMAINE: ${{ inputs.domaine || 'lmnp' }}
+          AN: ${{ inputs.an }}
+        run: |
+          COMPTEURS='{domaine, an, suivis, aJour, lues, restants, fin, erreurs: (.erreurs|length?), message}'
+          for i in $(seq 1 60); do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$AN" || echo '{}')
+            echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
+            [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && exit 0
+            [ "$(echo "$R" | jq -r '.lues // 0' 2>/dev/null)" = "0" ] && { echo 'aucun fichier lu à ce passage : arrêt (voir le message ci-dessus)'; exit 1; }
+            # tout le lot en échec (IA ou OneDrive en panne) : inutile d'insister, la nuit prochaine relira
+            [ "$(echo "$R" | jq -r '([.erreurs[] | select(.erreur | test("^illisible") | not)] | length) == .lues' 2>/dev/null)" = "true" ] && { echo 'lot entier en échec : arrêt'; exit 1; }
+            sleep 3
+          done
+          echo 'pas fini en 60 lots : la suite la nuit prochaine'
