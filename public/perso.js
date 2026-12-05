@@ -127,7 +127,7 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueDri3916(anC())}`;
   }
 
   function vue2026() {
@@ -154,7 +154,23 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}`;
+  }
+
+  // 05/12 (faille A07) : déclaration des revenus des indépendants (DRI) et comptes à l'étranger (3916), case par case
+  function vueDri3916(an) {
+    const x = (d.dri3916 || []).find((y) => y.annee === an);
+    if (!x) return '';
+    const r = x.dri, t = x.d3916, ko = [...r.controles, ...t.controles].filter((c) => !c.ok);
+    const val = (v) => (v == null ? '<span class="erreur">à remplir</span>' : v === true ? '☑ cochée' : v === false ? '☐' : eur(v));
+    return `<section class="bloc"><h2>Indépendants (DRI) et comptes à l’étranger (3916) ${an}</h2><table class="calcul"><tbody>
+      <tr><td>DSAE Affilié au régime des indépendants</td><td>${val(r.cases.DSAE)}</td></tr>
+      <tr><td>DSEC Rémunération de gérant brute de cotisations</td><td>${val(r.cases.DSEC)}</td></tr>
+      <tr><td>DSAA Dividendes soumis à cotisations</td><td>${val(r.cases.DSAA)}</td></tr>
+      <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
+      ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
+      ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
+      ${r.controles.length || t.controles.length ? `<p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'}</p>` : ''}</section>`;
   }
 
   function vueManque() {

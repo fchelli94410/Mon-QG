@@ -13,7 +13,7 @@ tout a été migré tel quel, avec les mêmes résultats avant et après (preuve
 | `config/gestion.json` | chemins, motifs et sociétés (participations, FCI, Chelsy Invest, perso) avec leurs documents attendus | `api/_gestion.js` |
 | `config/commun.json` | base commune (chiffres partagés entre outils), contrôles entre registre et base, **écarts expliqués** | `api/_commun.js` |
 | `config/fci.json`, `config/chelsy.json` | bilan 2025 lu dans les documents, hypothèses de l'estimation 2026 | `api/_fci.js`, `api/_chelsy.js` |
-| `config/perso.json` | déclaration et avis 2025, revenus connus 2026 | `api/_perso.js` |
+| `config/perso.json` | déclaration et avis 2025, revenus connus 2026, DRI (`dri`) et comptes à l'étranger déclarés (`d3916`) par année | `api/_perso.js` |
 | `config/fiscalite.json` | barème de l'impôt sur le revenu, impôt sur les sociétés, déduction 10 %, prélèvements sociaux ; chaque valeur avec sa source | `api/_perso.js`, `api/_chelsy.js`, `api/_lmnp.js` |
 | `config/pointage.json` | règles du pointage bancaire (sans facture, fournisseurs, enseignes, villes, comptes mixtes…) | `robots/pointage.mjs` |
 | `config/fermeture.json` | fermeture seule des attentes : seuils, mots vides, synonymes, accusés, promesses, texte cité, domaines grand public | `api/_fermeture.js` |

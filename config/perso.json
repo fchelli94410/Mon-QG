@@ -188,7 +188,22 @@
     "qui": "Fideliance",
     "regle": true
    }
-  ]
+  ],
+  "dri": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf (déclaration des revenus des indépendants, transmise aux organismes sociaux)",
+   "DSAE": true,
+   "DSEC": 61650,
+   "DSAA": 0,
+   "dividendesSocietes": 0,
+   "sourceDividendes": "Liasses 2025 de FCI et Chelsy (Fideliance) : aucune distribution de dividendes"
+  },
+  "d3916": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf (comptes à l'étranger)",
+   "declares": [
+    "Binance"
+   ],
+   "8UU": true
+  }
  },
  "annee2026": {
   "allocation": {

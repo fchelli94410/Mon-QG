@@ -13,7 +13,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | ouverte | solde d'IS lu dans un document |
 | A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | ouverte | grep des formulaires dans api/ |
 | A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
-| A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |
+| A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | fermée | tests/dri3916.test.js : DRI et 3916 2025 = déclaration déposée (DSEC 61 650 €, Binance, 8UU) ; 2026 : bunq et Binance à déclarer ; oubli ou case vide signalés |
 | A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | ouverte | |
 | A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | ouverte | outil noter_chiffre |
 | A10 | Règles fiscales sans source ni date de contrôle (ex. déduction 10 % 2025 « à vérifier ») | règle non sourcée | T2 | ouverte | config/fiscalite.json |

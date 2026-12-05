@@ -41,6 +41,7 @@ function instantane() {
     IS: [0, 10000, 42500, 100000].map((r) => H.impotSocietes(r)), fci26: F.estimer2026(undefined, { missions: 5000 })
   };
   for (const b of out.BIENS) for (const k of NOUVEAUX_CHAMPS_BIEN) delete b[k];
+  delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
   delete out.bareme.source;
   return out;
 }
