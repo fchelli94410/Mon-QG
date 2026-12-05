@@ -10,7 +10,7 @@
  },
  "motifs": {
   "RELEVE_FCI": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
-  "FRAIS_FCI": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+  "FRAIS_FCI": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
   "FIDELIANCE": "^(?!.*(?:formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*fideliance",
   "BILAN": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels",
   "COMPTES_JURIDIQUE": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
@@ -20,7 +20,7 @@
   "CFE": "\\bcfe\\b|cotisation fonci[èe]re des entreprises",
   "RBE": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
   "AVIS_IR": "^(?!.*(?:fonci|habitation|\\blocales?\\b))(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
-  "PER_AG2R": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|[ée]pargne retraite)"
+  "PER_AG2R": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)"
  },
  "societes": {
   "participations": {
@@ -485,7 +485,7 @@
        "jour": 10,
        "activite": true,
        "mots": {
-        "re": "navigo|iledefrance|ratp"
+        "re": "navigo|[îi]le[- ]?de[- ]?france|idfm|ratp"
        },
        "collecte": "mail",
        "ou": "Île-de-France Mobilités (seulement les mois où tu en achètes)",

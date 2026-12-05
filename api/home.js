@@ -1,7 +1,7 @@
 // GET /api/home -> ce que Claude a noté pour l'écran d'accueil (mails à valider, activité, tâches automatiques,
 // bilan, objectif). Tout vient du tableau Notion « Journal Mon QG » : une ligne par élément.
 // + les relances en cours (base Notion « Relances ») pour le bloc « Mes relances ». Lecture seule.
-import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL } from './_lib.js';
+import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
@@ -266,7 +266,7 @@ export function reponseErreur(e, defaut) {
   return e && e.lecture ? { status: 503, corps: { error: 'serveur', message: e.message } } : { status: 500, corps: { error: 'serveur', message: defaut } };
 }
 
-export default async function handler(req, res) {
+export default avantCoupure(handler); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');

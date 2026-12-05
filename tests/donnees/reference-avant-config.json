@@ -464,7 +464,7 @@
        "freq": "an",
        "apres": 2,
        "mots": {
-        "re": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+        "re": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
         "f": "i"
        },
        "collecte": "toi",
@@ -601,7 +601,7 @@
        "jour": 10,
        "activite": true,
        "mots": {
-        "re": "navigo|iledefrance|ratp",
+        "re": "navigo|[îi]le[- ]?de[- ]?france|idfm|ratp",
         "f": "i"
        },
        "collecte": "mail",
@@ -1572,7 +1572,7 @@
        "freq": "an",
        "apres": 3,
        "mots": {
-        "re": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|[ée]pargne retraite)",
+        "re": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)",
         "f": "i"
        },
        "collecte": "toi",
