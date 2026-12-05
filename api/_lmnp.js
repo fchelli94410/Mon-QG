@@ -535,7 +535,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
       const n = pointage ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).length : 0;
       if (!pointage || periode >= dernier) return { periode, libelle: MOIS_NOMS[m - 1], etat: 'a_venir' };
       const preuve = n ? undefined : { type: 'pointage', maj: pointage.maj, ...(pointage.parMois && pointage.parMois[periode] || { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 }) };
-      return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok', ...(preuve ? { preuve } : {}) };
+      const debits = n ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).map((l) => ({ date: l.date, montant: l.montant, libelle: l.libelle, compte: l.compte })) : undefined; // 05/12 : quels débits, pas seulement combien
+      return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok', ...(preuve ? { preuve } : {}), ...(debits ? { debits } : {}) };
     });
     banques.docs.unshift({ id: 'depenses', nom: 'Justificatifs de toutes les dépenses (achats, travaux, frais)', freq: 'mois', collecte: 'pointage', source: 'toi', ou: 'factures, tickets ou notes de frais, à ranger dans le dossier du bien', activite: false, cases: cs });
     banques.compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
@@ -561,7 +562,7 @@ export const registreLMNP = (/** @type {number|null} */ an = null) => [...REGLES
 export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const manquants = [], aVerifier = [], introuvables = [];
   for (const b of d.biens || []) for (const doc of b.docs || []) for (const c of doc.cases || []) {
-    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null };
+    const ligne = { bien: b.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou || '', limite: c.limite || null, ...(c.debits ? { debits: c.debits } : {}) };
     if (c.etat === 'introuvable') (c.close ? manquants : introuvables).push(ligne); // close : Claude la cherche lui-même (a_clore)
     else if (c.etat === 'manque') (registre.some((e) => correspond({ ...ligne, manque: true }, e)) ? introuvables : manquants).push(ligne);
     else if (c.etat === 'a_verifier') aVerifier.push(ligne);
