@@ -355,8 +355,8 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (!frais && c && Date.now() - c.t < 5 * 60000) return { ...c.data, depuisCache: true };
   const chemins = [...new Set(soc.groupes.flatMap((gr) => cheminsGroupe(gr, an, true)))];
   const lus = new Map(), t0 = Date.now(), ch = CHRONO[soc.id] = {}, top = (k) => { ch[k] = Date.now() - t0; };
-  for (let i = 0; i < chemins.length; i += 4) {
-    const lot = chemins.slice(i, i + 4);
+  for (let i = 0; i < chemins.length; i += 8) { // 05/12 soir : 8 dossiers OneDrive à la fois (4 : 8 à 12 s)
+    const lot = chemins.slice(i, i + 8);
     const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
     lot.forEach((ch, k) => lus.set(ch, r[k]));
   }
