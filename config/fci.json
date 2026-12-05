@@ -988,9 +988,9 @@
     "lib": "Téléphone et internet"
    },
    {
-    "re": "Int[ée]r[êe]ts Dat",
+    "re": "Int[ée]r[êe]ts (Dat|De L.ann[ée]e)",
     "compte": "768000",
-    "lib": "Intérêts du dépôt à terme",
+    "lib": "Intérêts du dépôt à terme et du compte excédent",
     "sens": "credit"
    }
   ],
@@ -1023,6 +1023,14 @@
       "compte": "503128",
       "sens": "credit",
       "lib": "Vente d'actions STMicroelectronics"
+     },
+     {
+      "re": "^Achat (Taxe Tf )?(Bnp|Totalenergies)",
+      "compte": "503000",
+      "sens": "debit",
+      "lib": "Achat d'actions (BNP Paribas, TotalEnergies) et taxe sur les transactions",
+      "piece": false,
+      "raison": "achat de titres : avis d'opéré suivi au catalogue"
      },
      {
       "re": "^(Coupon|Dividende)",

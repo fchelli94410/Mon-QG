@@ -69,3 +69,10 @@ test('nuit : les débits à justifier d’une société deviennent un point à t
   const l = aTrancherGestion([{ nom: 'FCI', groupes: [], banque: { aJustifier: [{ date: '2026-03-10', libelle: 'Carte Leroy Merlin', montant: 61.2 }] } }]);
   assert.deepEqual(l, ['FCI · banque : 1 débit à justifier (10/03/2026 Carte Leroy Merlin 61.2 €)']);
 });
+
+test('relevé du compte excédent : « Intérêts De L’année » est un crédit (relevé de novembre 2026 illisible avant)', async () => {
+  const { lireReleveCA } = await import('../api/_releves.js');
+  const r = lireReleveCA("Ancien solde créditeur au 31.10.2026 500,44\n05.11 01.11 Intérêts De L'année 65055498193 90,77 ¨\nTotal des opérations 90,77\nNouveau solde créditeur au 30.11.2026 591,21", { an: 2026 });
+  assert.deepEqual(r.erreurs, []);
+  assert.equal(r.operations[0].sens, 'credit');
+});
