@@ -77,7 +77,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | R2 | Date de gel des règles 2026, fixée après parution de la loi | manque |  | règle gelée modifiée = refus (CP32) |  | M |
 | R3 | Dates 2027 : on ne compte pas sur les 15 jours du dépôt en ligne tant que la DGFiP ne les a pas publiés | fait | tests/calendrier.test.js | liasses 2026 au 4/05/2027, solde d’IS au 18/05/2027 (15 mai, jour ouvré suivant), « estimée » tant que non publié ; les 15 jours en ligne comptés seulement pour une année publiée (delaiEnLignePublie) | config/calendrier.json, api/_calendrier.js | M |
 | T9 | Ligne d'arrivée : un pourcentage par déclaration, 100 % seulement si tout est là | partiel | tests/audit-7-0412.test.js | 100 % seulement si papiers, banque, contrôles et signature verts | public/comptes.js | M |
-| T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | partiel | tests/plan-tests.test.js | la maintenance de nuit passe aussi par la recette (X8), puis le test n'admet que recette.yml | .github/workflows/recette.yml | M |
+| T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | fait | tests/plan-tests.test.js | la maintenance de nuit passe aussi par la recette (X8), puis le test n'admet que recette.yml | .github/workflows/recette.yml | M |
 | SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | manque |  | chaque indicateur calculé |  | S |
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | manque |  | alerte bloquante = compteur à 0, mineure non |  | M |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | manque |  | demande hors H1-H4 enregistrée « défaut » |  | M |
@@ -85,8 +85,8 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | fait | tests/cartographie.test.js |  | docs/INDEX-DOCUMENTS.md | S |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | fait | tests/plan-tests.test.js, tests/cartographie.test.js |  | docs/CARTOGRAPHIE.md | S |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | fait | tests/matrice.test.js |  | docs/MATRICE-EXIGENCES.md | S |
-| SEC1 | Interdits bloqués techniquement : aucun dépôt ni envoi automatique ; aucune écriture sur les vraies données sans sauvegarde | manque |  | appel à impots.gouv, envoi de mail ou paiement dans le code = test rouge ; écriture sans sauvegarde de moins de 26 h refusée ; push sur main refusé par le hook |  | M |
-| SEC2 | Rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA | manque |  | un fichier de locataire n'est jamais envoyé à l'IA (CP36) |  | M |
+| SEC1 | Interdits bloqués techniquement : aucun dépôt ni envoi automatique ; aucune écriture sur les vraies données sans sauvegarde | fait | tests/interdits.test.js, tests/porte-ecriture.test.js | appel à impots.gouv, envoi de mail ou paiement dans le code = test rouge ; écriture sans sauvegarde de moins de 26 h refusée ; push sur main refusé par le hook | .claude/hooks/interdits.sh, api/_porte.js | M |
+| SEC2 | Rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA | fait | tests/locataires.test.js | un fichier de locataire n'est jamais envoyé à l'IA (CP36) | api/_locataires.js | M |
 | SEC3 | Aucun mot de passe impots.gouv ou FranceConnect gardé ; aucune connexion à impots.gouv | fait | tests/garde-fous.test.js |  | tests/garde-fous.test.js | M |
 | CON1 | Conservation 10 ans : empreinte et date de chaque pièce | manque |  | empreintes d'un échantillon recalculées chaque nuit | api/_pieces.js | S |
 | CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | manque |  | export relu sans Vercel, Supabase ni Notion |  | S |

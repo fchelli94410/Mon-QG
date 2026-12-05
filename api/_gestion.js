@@ -3,6 +3,7 @@
 // Un document compte pour une période si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
+import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -404,6 +405,7 @@ export const chiffresARelire = (notes) => Object.entries(notes || {}).filter(([k
   .flatMap(([k, l]) => l.filter((x) => x && x.relu !== true).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' })));
 /** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
 export async function noterChiffre(a, souvenirs = null) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
@@ -435,6 +437,7 @@ export function enFile(nom, fn) {
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
   .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
 export async function deciderGestion(at, societe, an, cle, decision) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };

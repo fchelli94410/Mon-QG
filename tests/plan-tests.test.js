@@ -14,12 +14,14 @@ test('T10 : la recette lance npm test avant de pousser sur main, et seulement si
   assert.match(r, /merge-base --is-ancestor origin\/main HEAD/);
 });
 
-// Exception connue (contradiction X8 de docs/DECISIONS.md, 05/12) : la maintenance de nuit publie sur main après ses
-// propres tests, sans passer par la recette. Le test empêche tout NOUVEAU robot de le faire ; le lot T10 retirera l'exception.
-test('T10 : aucun autre robot ne pousse sur main (sauf l’exception connue X8)', () => {
+// 05/12 (lot 4, T10) : contradiction X8 levée : la maintenance de nuit passe aussi par la recette. Seule la recette pousse sur main.
+test('T10 : seule la recette pousse sur main ; la maintenance de nuit passe par la recette', () => {
   const pousseurs = readdirSync(new URL('../.github/workflows/', import.meta.url))
     .filter((f) => /HEAD:main|push origin main/.test(lire(`.github/workflows/${f}`))).sort();
-  assert.deepEqual(pousseurs, ['maintenance.yml', 'recette.yml']);
+  assert.deepEqual(pousseurs, ['recette.yml']);
+  const m = lire('.github/workflows/maintenance.yml');
+  assert.match(m, /git push origin HEAD:recette/);
+  assert.match(m, /gh workflow run recette\.yml --ref recette/);
 });
 
 test('DOC2 : la carte de la compta donne le chemin de chaque déclaration, de la collecte à la feuille de contrôle', () => {

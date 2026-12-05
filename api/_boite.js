@@ -130,7 +130,7 @@ export async function rangerEnvoisAMoi(at, { max = 4 } = {}) {
       const rb = await g(at, `/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(x.id)}/$value`);
       if (!rb.ok) continue;
       const buf = Buffer.from(await rb.arrayBuffer());
-      const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000 }).catch(() => ({})));
+      const lu = /** @type {any} */ (await lireContenu(x.type, buf, { fin: Date.now() + 25000, nom: x.nom || x.name || '' }).catch(() => ({})));
       const texte = [lu.emetteur, lu.bien_ou_sujet, lu.resume, lu.texte].filter(Boolean).join(' ');
       const jour = dateDoc(lu, m.receivedDateTime);
       const d = destination(commentaire, texte, jour);

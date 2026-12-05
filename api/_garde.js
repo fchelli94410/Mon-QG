@@ -239,3 +239,12 @@ export async function controle({ finA = Date.now() + 45000 } = {}) {
   }
   return bilanControle(controles);
 }
+
+// 05/12 (SEC1, ST2) : la sauvegarde de nuit, restauration vérifiée, note sa date : la porte d'écriture compta (api/_porte.js)
+// refuse toute écriture si cette date a plus de 26 h.
+/** @param {{ ecrire?: (k: string, v: any) => Promise<any> }} [o] */
+export async function sauvegardeFaite({ ecrire } = {}) {
+  const quand = new Date().toISOString();
+  await (ecrire || (async (k, v) => (await import('./_souvenirs.js')).etatEcrire(k, v)))('sauvegarde', { quand });
+  return { ok: true, quand };
+}

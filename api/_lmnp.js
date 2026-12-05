@@ -3,6 +3,7 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
+import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECs } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
@@ -298,6 +299,7 @@ export async function lireDepenses(at, an, societe) {
   return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de), ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
 }
 export async function deciderPointage(at, an, cle, decision) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
@@ -329,6 +331,7 @@ export function decisionValide(cle, decision) {
   return false;
 }
 export async function deciderDoc(at, an, cle, decision) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
@@ -786,6 +789,7 @@ export function ligneChargeValide(l) {
   return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, traitement, String(l.justificatif || ''), String(l.remarque || '')] };
 }
 export async function ajouterChargeLMNP(at, an, l) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const v = /** @type {{ erreur?: string, valeurs: any[] }} */ (ligneChargeValide(l)); // valeurs présent dès qu'il n'y a pas d'erreur
   if (v.erreur) return v;
   const chemin = registreChemin(Number(an) || Number(String(l.date).slice(0, 4)));
@@ -807,6 +811,7 @@ export async function ajouterChargeLMNP(at, an, l) {
 // 03/12 : Claude met à jour UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse.
 // Seules les colonnes Montant et Remarque de la ligne trouvée par sa Nature sont écrites ; aucune ligne n'est créée ni effacée.
 export async function majReportLMNP(at, an, nature, montant, remarque) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
   if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
   if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };

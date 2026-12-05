@@ -246,7 +246,7 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           const pdf = /\.pdf$/i.test(pj.nom || '') || /pdf/i.test(pj.type || '');
           if (peutLire && (pdf || /^image\//i.test(pj.type || ''))) {
             lectures++;
-            const r2 = /** @type {any} */ (await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000 }));
+            const r2 = /** @type {any} */ (await lireContenu(pdf ? 'application/pdf' : pj.type, buf, { fin: Date.now() + 40000, nom: pj.nom || '' }));
             if (!r2.erreur) { lu = [r2.type, r2.emetteur, r2.bien_ou_sujet, r2.resume, r2.texte].join(' '); typeLu = r2.type || ''; }
           }
           // le contenu du document d'abord ; s'il ne tranche pas : le nom du fichier, le sujet, puis le texte du mail

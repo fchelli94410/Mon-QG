@@ -13,6 +13,7 @@ on:
         default: eclair
 permissions:
   contents: write
+  actions: write # 05/12 (T10, X8) : lancer la recette après avoir poussé la correction sur la branche recette
   id-token: write
 concurrency:
   group: maintenance
@@ -63,6 +64,8 @@ jobs:
       - name: Vérifier puis publier
         id: publier
         if: steps.claude.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           rm -f rapport-tests.txt erreurs.json
           git checkout -- .github .claude api/_regles.js 2>/dev/null || true
@@ -71,7 +74,9 @@ jobs:
             git config user.name "Maintenance Mon QG"; git config user.email "maintenance@mon-qg.local"
             git add -A -- . ':!bilan.txt' ':!tests/derniere-capture.png'
             git commit -m "Maintenance de nuit : $(head -c 150 bilan.txt 2>/dev/null || echo corrections)"
-            git push origin HEAD:main && echo "etat=publie" >> "$GITHUB_OUTPUT"
+            # 05/12 (T10, contradiction X8 levée) : la correction passe par la recette, comme toute mise en ligne ; la recette relance
+            # npm test complet et ne met en ligne que si tout passe (un push fait par ce robot ne lance pas la recette seul : on la lance)
+            git push origin HEAD:recette && gh workflow run recette.yml --ref recette && echo "etat=publie" >> "$GITHUB_OUTPUT"
           else
             echo "etat=refuse" >> "$GITHUB_OUTPUT"
           fi

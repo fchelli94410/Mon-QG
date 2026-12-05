@@ -359,7 +359,9 @@ const TYPES_PDF = [
 export const typeDuTexte = (t) => (TYPES_PDF.find(([re]) => re.test(String(t || '').slice(0, 3000))) || [, 'document'])[1];
 
 // Lit un fichier (Buffer) : texte du PDF, sinon OCR Tesseract (tout gratuit). Renvoie le contenu, ou l'erreur avec les vraies causes.
-export async function lireContenu(type, buf, { complet = false, fin = Date.now() + BUDGET_MS } = {}) {
+export async function lireContenu(type, buf, { complet = false, fin = Date.now() + BUDGET_MS, nom = '', dossier = '' } = {}) {
+  // 05/12 (SEC2) : un papier de locataire n'est jamais lu ni envoyé à une IA
+  if (nom || dossier) { const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js'); if (estLocataire({ nom, dossier })) return { erreur: REFUS_LOCATAIRE }; }
   const mime = mimeOk(type);
   if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF ou image.' };
   if (buf.length > MAX_LECTURE) return { erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
@@ -394,7 +396,7 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
     if (resteMs(fin) < 10000) { lus.push({ nom: x.nom, erreur: 'Pas le temps : relis cette pièce jointe seule (seulement = mots de son nom).' }); continue; }
     const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}/$value`);
     if (!r.ok) { lus.push({ nom: x.nom, erreur: 'téléchargement Outlook ' + r.status }); continue; }
-    lus.push({ nom: x.nom, ...(await lireContenu(x.type, Buffer.from(await r.arrayBuffer()), { complet, fin })) });
+    lus.push({ nom: x.nom, ...(await lireContenu(x.type, Buffer.from(await r.arrayBuffer()), { complet, fin, nom: x.nom })) });
   }
   // Audit 04/12 (M3) : au-delà de 5 (ou 1 en complet), les pièces jointes non lues sont TOUJOURS listées (avant : oubliées sans un mot)
   const autres = tout.filter((x) => !choix.includes(x)).map((x) => x.nom);
@@ -418,7 +420,7 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (!d.ok) throw new Error('OneDrive a répondu ' + d.status + ' (téléchargement)');
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
-  return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin })) };
+  return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin, nom: info.name, dossier: p })) };
 }
 
 // ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------

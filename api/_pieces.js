@@ -8,6 +8,8 @@
 // (sourcesNonLues, fiable = false, bandeau orange). Fiche peu sûre → jamais « ok » seule : le fichier va dans « à classer ».
 // Ce module ne dépend pas de _lmnp.js au chargement (pas d'import circulaire) : les sources de fichiers l'importent à la demande.
 
+import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
+
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'];
 export const SEUIL_CONFIANCE = 0.8; // sous ce seuil, la fiche n'est qu'une proposition (« à classer »), jamais une case « ok »
@@ -186,6 +188,9 @@ export async function fichesPour(ids, depot = depotSupabase()) {
 export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().toISOString() }) {
   const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, source: 'contenu', lu_le: maintenant() };
   const vide = { fournisseur: null, type_doc: null, periode: null, montant_centimes: null, bien: f.bien || null, confiance: 0 };
+  // 05/12 (SEC2, CP36) : papier de locataire : ni lu ni envoyé à l'IA ; mis en quarantaine (jamais relu tout seul)
+  const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js');
+  if (estLocataire(f)) return { ...base, ...vide, erreur: 'quarantaine : ' + REFUS_LOCATAIRE };
   let lu;
   try { lu = await lire(f); } catch (e) { if (e && e.reconnect) throw e; return { ...base, ...vide, erreur: 'lecture : ' + String((e && e.message) || e).slice(0, 150) }; }
   const texte = String((lu && (lu.texte_complet || lu.texte)) || '').trim();
@@ -276,7 +281,7 @@ export async function lireFichierParId(at, f) {
   const nom = String(f.nom || '').toLowerCase();
   const type = /\.pdf$/.test(nom) ? 'application/pdf' : /\.png$/.test(nom) ? 'image/png' : /\.webp$/.test(nom) ? 'image/webp' : /\.heic$/.test(nom) ? 'image/heic' : 'image/jpeg';
   const { lireContenu } = await import('./_pj.js');
-  return lireContenu(type, Buffer.from(await r.arrayBuffer()));
+  return lireContenu(type, Buffer.from(await r.arrayBuffer()), { nom: f.nom, dossier: f.dossier || '' });
 }
 
 // Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
@@ -299,6 +304,7 @@ export async function claude(texte, { fetch: f = fetch, modele = process.env.PIE
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
 /** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number, part?: number, parts?: number }} [o] */
 export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
+  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture des fiches sans sauvegarde de moins de 26 h
   const source = SOURCES[domaine];
   if (!source) throw new Error('domaine inconnu : ' + domaine);
   const t0 = Date.now();
