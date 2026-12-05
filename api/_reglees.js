@@ -99,11 +99,12 @@ export const REGLES_INITIALES = [
 // Ces entrées servent à ne jamais reposer une question déjà tranchée ; elles ne masquent jamais un écart de calcul (pas d'empreinte).
 // 04/12 (audit 6) : « jj/mm » ou « jj/mm/aaaa » d'une ligne RÉGLÉ → AAAA-MM-JJ. « 12/2025 » (mois/année) n'est jamais lu comme
 // un jour 12 du mois 20 ; une date impossible est refusée ; sans année écrite, une date future (« 26/12 » lu le 04/12) est de l'an passé.
+// 04/12 (audit 7, m2) : année sur 2 chiffres aussi (« RÉGLÉ 15/11/25 » → 2025-11-15)
 export function dateReglee(ligne, annee, aujourdhui) {
-  const j = /(?<![\d/])(\d{2})\/(\d{2})(?:\/(20\d\d))?(?![\d/])/.exec(String(ligne || ''));
+  const j = /(?<![\d/])(\d{2})\/(\d{2})(?:\/(20\d\d|\d\d))?(?![\d/])/.exec(String(ligne || ''));
   if (!j) return null;
   const jour = Number(j[1]), mois = Number(j[2]);
-  let an = j[3] ? Number(j[3]) : Number(annee);
+  let an = j[3] ? Number(j[3].length === 2 ? `20${j[3]}` : j[3]) : Number(annee);
   const iso = (a) => `${a}-${j[2]}-${j[1]}`;
   const vraie = (a) => { const d = new Date(Date.UTC(a, mois - 1, jour)); return d.getUTCFullYear() === a && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour; };
   if (!Number.isInteger(an) || !vraie(an)) return null;

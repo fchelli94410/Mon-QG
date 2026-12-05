@@ -38,7 +38,7 @@ const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])[-_/.](0?[1-9]|1[0-2])[-
 const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
 const sansAccent = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export function normaliserPeriodes(s) {
-  return String(s)
+  return lireTrimestres(String(s)
     .replace(PLAGE, (x, j1, m1, a1, j2, m2, a2) => {
       if (a1 !== a2) return ' ';
       const [p, q] = [+m1, +m2];
@@ -46,14 +46,39 @@ export function normaliserPeriodes(s) {
       if (q === p + 2 && p % 3 === 1) return ` T${(p + 2) / 3} ${a1} `;
       return p === 1 && q === 12 ? ` année ${a1} ` : ' ';
     })
-    .replace(MOIS_ABREGE, (x, m, a) => ` ${NOMS_MOIS[ABREGES.findIndex((r) => r.test(m))]} ${a} `)
-    .replace(/(?<![A-Za-z0-9])[TQ]([1-4])[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
-    .replace(/(?<![A-Za-z0-9])([1-4])\s?T[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
-    .replace(/(?<![\wà-ÿ])(?:([1-4])\s*(?:er|[eè]re|re|e|[eè]me|ᵉʳ|ᵉ)?|(premier|deuxi[eè]me|second|troisi[eè]me|quatri[eè]me))[\s_-]+trim(?:estre|\.)?[\s_-]*(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/gi,
-      (x, n, o, a) => ` T${n ? +n : ORDINAUX_T[sansAccent(o)]} ${a} `)
-    // 04/12 (audit 6, B) : « année puis T/Q » (« 2025-Q4 », « 2026 T2 ») EN DERNIER et sans voler d'année : ni l'année d'un trimestre
-    // déjà lu (« T2-2026 T1 2026 » → T2 2026 puis T1 2026), ni une année avant un trimestre qui a la sienne (« solde 2025 - T1 2026 »)
-    .replace(/(?<![A-Za-z0-9])(?<!T[1-4][\s_-]*)(20\d\d)[\s_-]*[TQ]([1-4])(?![A-Za-z0-9])(?![\s_-]*20\d\d(?!\d))/g, ' T$2 $1 ');
+    .replace(MOIS_ABREGE, (x, m, a) => ` ${NOMS_MOIS[ABREGES.findIndex((r) => r.test(m))]} ${a} `));
+}
+// ---------- Trimestres : une seule lecture (04/12, audit 7, M1) ----------
+// Avant, quatre remplacements enchaînés (« T4 2025 », « 4T2025 », « 4e trimestre 2025 », puis « 2025-Q4 ») : selon leur ordre, une
+// année isolée plus loin (« Appel de fonds 2025-Q4 - 2026-01-08 », « 2025 T4 - 2026 », « 2025T4 2026 ») passait pour celle du
+// trimestre. Désormais on repère d'abord TOUS les jetons trimestre avec l'année collée avant et/ou après (séparateur -, _, espace
+// ou rien), puis on tranche de gauche à droite : l'année la plus collée gagne (rien < - ou _ < espace < plus long : « 2025-Q4 2026 »
+// et « 2025T4 2026 » → T4 2025 ; « solde 2025 - T1 2026 » → T1 2026). À écart égal, « Q » se lit à l'anglaise après l'année
+// (« 2025 Q4 2026 » → T4 2025) et « T » à la française devant son année (« régul 2025 T1 2026 », vrai nom Citya → T1 2026). Une année prise
+// par un trimestre précédent ne sert pas deux fois (« T2-2026 T1 2026 » → T2 2026 puis T1 2026).
+// Formes : « T4 » / « Q4 » (année avant ou après), « 4T » (après), « 4e trimestre », « quatrième trim. » (après).
+const ecart = (sep) => (sep === '' ? 0 : /^[-_]$/.test(sep) ? 1 : sep === ' ' ? 2 : 2 + sep.length);
+const T_OU_Q = /(?:(?<![A-Za-z0-9])|(?<=(?<!\d)20\d\d))[TQ]([1-4])(?=[^A-Za-z0-9]|$|20\d\d(?!\d))|(?<![A-Za-z0-9])([1-4])\s?T(?=[\s_-]*20\d\d(?!\d))/g;
+const ORDINAL_T = /(?<![\wà-ÿ])(?:([1-4])\s*(?:er|[eè]re|re|e|[eè]me|ᵉʳ|ᵉ)?|(premier|deuxi[eè]me|second|troisi[eè]me|quatri[eè]me))[\s_-]+trim(?:estre|\.)?(?:[\s_-]*de\s+l.ann[ée]e)?(?=[\s_-]*20\d\d(?!\d))/gi;
+function lireTrimestres(s) {
+  const jetons = [...[...s.matchAll(T_OU_Q)].map((m) => ({ debut: m.index, fin: m.index + m[0].length, q: +(m[1] || m[2]), avantPermis: !!m[1], q4: m[0][0] === 'Q' })),
+    ...[...s.matchAll(ORDINAL_T)].map((m) => ({ debut: m.index, fin: m.index + m[0].length, q: m[1] ? +m[1] : ORDINAUX_T[sansAccent(m[2])], avantPermis: false, q4: false }))]
+    .sort((a, b) => a.debut - b.debut).filter((t, i, l) => !l.slice(0, i).some((u) => t.debut < u.fin));
+  const prises = new Set(), choix = [];
+  for (const t of jetons) {
+    const av = t.avantPermis ? /(?<!\d)(20\d\d)([\s_-]*)$/.exec(s.slice(0, t.debut)) : null;
+    const ap = /^([\s_-]*)(20\d\d)(?!\d)/.exec(s.slice(t.fin));
+    const iAp = ap ? t.fin + ap[1].length : -1;
+    const cAv = av && !prises.has(av.index) && !choix.some((c) => av.index < c.fin) ? { an: av[1], debut: av.index, fin: t.fin, sep: ecart(av[2]), i: av.index } : null;
+    const cAp = ap && !prises.has(iAp) ? { an: ap[2], debut: t.debut, fin: iAp + 4, sep: ecart(ap[1]), i: iAp } : null;
+    const c = cAv && (!cAp || cAv.sep < cAp.sep || (cAv.sep === cAp.sep && t.q4)) ? cAv : cAp;
+    if (!c) continue;
+    prises.add(c.i);
+    choix.push({ ...c, q: t.q });
+  }
+  let r = '', i = 0;
+  for (const c of choix) { r += `${s.slice(i, c.debut)} T${c.q} ${c.an} `; i = c.fin; }
+  return r + s.slice(i);
 }
 // Nom sans la date du début ni les montants, périodes normalisées : ce que lisent tous les lecteurs de période
 const resteDuNom = (nom) => normaliserPeriodes(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')));
@@ -116,6 +141,10 @@ function moisAvecAnnee(nom) {
   const reste = resteDuNom(nom).replace(DATE_COMPLETE, ' ').replace(/\.[a-z0-9]{2,4}$/i, '');
   let m = new RegExp(`(?<![a-zà-ÿ])(${MOIS_LONGS.join('|')})(?![a-zà-ÿ])[\\s_-]+(20\\d\\d)(?!\\d)`, 'i').exec(reste);
   if (m) { const x = m[1]; return { an: +m[2], mois: MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)) + 1 }; }
+  // 04/12 (audit 7, m1) : « Relevé n 004 du 30 04 2025 » (vrai nom Crédit Agricole) : une date complète « jj mm aaaa » après « du »
+  // est une date (avril 2025), pas un numéro suivi d'un mois
+  m = /\bdu\s+(?:0?[1-9]|[12]\d|3[01])\s+(0[1-9]|1[0-2])\s+(20\d\d)(?!\d)/i.exec(reste);
+  if (m) return { an: +m[2], mois: +m[1] };
   m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?!\d)(?![-_./]\d)/.exec(reste);
   if (m) return { an: +m[1], mois: +m[2] };
   // 04/12 (audit 5, G2) : « Facture-11-2025 », « Releve_11_2025 » : un tiret ou un souligné avant le mois, sauf après un chiffre (date)
