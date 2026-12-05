@@ -1,6 +1,6 @@
 # Prompt de départ — Étape 1 : cadrage de Mon QG comptabilité
 
-À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 5 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
+À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 6 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
 
 ---
 
@@ -30,6 +30,18 @@ rangement, code, méthode. On ne refait pas, on **remet au propre** ce qu'on tou
 - Garde-fou : une remise au propre ne doit **rien changer aux résultats**. Tous les tests restent verts, et les
   chiffres 2025 restent identiques à l'euro près, vérifiés automatiquement après chaque lot. Si un résultat bouge,
   on annule le lot.
+- **Index et cartographie parfaits** (demande de Franck du 05/12). Ce qui existe déjà :
+  - `docs/CARTOGRAPHIE.md` (couches, écrans, modules, robots ; moteur des déclarations au § 4.10) ;
+  - `docs/INDEX-FICHIERS.md` (rôle de chaque fichier) ;
+  - le test `tests/cartographie.test.js`, qui échoue si un fichier de code n'est pas décrit (règle C11).
+  Ce qui manque, à faire de façon très claire :
+  - un **index des documents** (`docs/INDEX-DOCUMENTS.md`) : chaque document de `docs/`, son rôle, sa version, et
+    s'il est en vigueur ou remplacé par un autre, contrôlé par le même test ;
+  - une **carte de la compta** dans la cartographie : pour chaque déclaration, le chemin papier → collecte →
+    fiche → calcul → contrôle → case officielle, avec les fichiers et les robots concernés ;
+  - le lien exigence → code → test (matrice), tenu à jour à chaque lot.
+  La note de cadrage dit ce qui est complet, ce qui manque, et à quelle étape c'est fait. L'index et la carte sont mis
+  à jour dans le même changement que le code ou le document qu'ils décrivent.
 - Alerte : une refonte sans limite fait retourner en rond. Elle se fait seulement sur ce que l'étape en cours touche,
   et elle est notée au planning.
 
