@@ -208,7 +208,7 @@ async function lireBornee(f, { lire, ia, limiteMs, essai }) {
 
 // Un lot borné : fichiers sans fiche (ou changés) lus un par un tant qu'il reste du temps. fin = true quand tout est à jour.
 const PARALLELE = 4;
-/** @param {any[]} fichiers @param {{ depot?: any, lire: (f: any) => Promise<any>, ia: (consigne: string) => Promise<any>, budgetMs?: number, max?: number, horloge?: () => number, reserveMs?: number }} o */
+/** @param {any[]} fichiers @param {{ depot?: any, lire: (f: any) => Promise<any>, ia: (consigne: string) => Promise<any>, budgetMs?: number, max?: number, horloge?: () => number, reserveMs?: number, limiteMs?: number, part?: number, parts?: number }} o */
 export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, ia, budgetMs = 45000, max = 15, horloge = Date.now, reserveMs = 20000, limiteMs = LIMITE_FICHIER_MS, part = 0, parts = 1 }) {
   const debut = horloge();
   const lisibles = fichiers.filter((f) => f.id && LISIBLE.test(String(f.nom || '')) && (parts <= 1 || partDe(f.id, parts) === part));
@@ -277,7 +277,7 @@ export async function lireFichierParId(at, f) {
 }
 
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
-/** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number }} [o] */
+/** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number, part?: number, parts?: number }} [o] */
 export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
   const source = SOURCES[domaine];
   if (!source) throw new Error('domaine inconnu : ' + domaine);
