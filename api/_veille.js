@@ -4,6 +4,14 @@
 
 const JOUR = 86400000;
 
+// Noms lisibles des règles de config/fiscalite.json (05/12) : l'écran ne montre pas les clés techniques
+export const NOMS_REGLES = {
+  baremeIR: 'barème de l’impôt', deduction10: 'déduction de 10 %', revenusFonciers2044: 'déclaration 2044', formulairesRSI: 'formulaires 2033',
+  impotSocietes: 'taux de l’IS', reportDeficitsIS: 'report des déficits IS', seuilRecouvrementIR: 'seuil de 61 € (impôt)', pfu: 'flat tax (PFU)',
+  prelevementsFonciers: 'prélèvements sociaux fonciers', seuilRecouvrementPS: 'seuil de 61 € (prélèvements sociaux)', deficitFoncier: 'déficit foncier',
+  amendesComptesEtranger: 'amendes comptes à l’étranger',
+};
+
 /**
  * @param {Record<string, any>} fiscalite contenu de config/fiscalite.json
  * @param {number} an année de revenus à déclarer
@@ -24,7 +32,7 @@ export function reglesAVerifier(fiscalite, an, aujourdhui, { ageMaxJours = 365 }
     const annees = Array.isArray(v.annees) ? v.annees : (v.parAnnee ? Object.keys(v.parAnnee).map(Number) : null);
     if (!annees) raisons.push(`années de revenus non dites par la source`);
     else if (!annees.includes(an)) raisons.push(`pas confirmée pour les revenus ${an} (source : ${annees.join(', ')})`);
-    return { regle: nom, source: v.source || null, verifieLe: v.verifieLe || null, annees, raisons };
+    return { regle: nom, nom: NOMS_REGLES[nom] || nom, source: v.source || null, verifieLe: v.verifieLe || null, annees, raisons };
   }).filter((r) => r.raisons.length);
 }
 

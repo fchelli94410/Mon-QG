@@ -45,3 +45,11 @@ test('données réelles : 2025 en rouge sur la 2042 (7JW disparue), 2026 jamais 
   assert.notEqual(a26.feu, 'vert');
   assert.ok(!a25.blocs.some((b) => b.points.some((p) => /Loi de finances|Étape du/.test(p.texte))), 'la loi 2027 ne concerne pas les revenus 2025');
 });
+
+test('avant dépôt : règles nommées en clair et dates en jj/mm/aaaa (pas de clé technique ni de date ISO à l’écran)', () => {
+  const x = avantDepot(etat({ regles: [{ regle: 'baremeIR', nom: 'barème de l’impôt', raisons: ['x'] }], calendrier: { echeances: [{ id: 'revenus-2026', date: '2027-05-20', jours: 30, etat: 'à venir', confirmee: false }] } }), 2026);
+  const textes = x.blocs.flatMap((b) => b.points.map((p) => p.texte)).join(' | ');
+  assert.match(textes, /barème de l’impôt/);
+  assert.match(textes, /20\/05\/2027/);
+  assert.doesNotMatch(textes, /baremeIR|2027-05-20/);
+});

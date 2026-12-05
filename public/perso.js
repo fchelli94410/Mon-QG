@@ -194,7 +194,7 @@
       ${x.limite ? `<p class="sous">Date limite : ${esc(x.limite.date.split('-').reverse().join('/'))}${x.limite.confirmee ? '' : ' (à confirmer)'}${x.limite.jours >= 0 ? `, dans ${x.limite.jours} jours` : ''}.</p>` : ''}
       <table class="tab"><tbody>${x.blocs.map((b) => `<tr><td>${f[b.feu]} ${esc(b.nom)}</td><td>${b.points.length ? `<ul class="points">${b.points.map((p) => `<li>${f[p.niveau]} ${esc(p.texte)}</li>`).join('')}</ul>` : 'rien à redire'}</td></tr>`).join('')}</tbody></table>
       ${x.changements.length ? `<h3>Ce qui a changé depuis ${an - 1}</h3><table class="tab"><thead><tr><th>Case</th><th>Changement</th><th>${an - 1}</th><th>${an}</th><th>Raison écrite</th></tr></thead><tbody>
-        ${x.changements.map((c) => `<tr><td>${esc(c.case)}</td><td>${esc(c.quoi)}</td><td>${v(c.avant)}</td><td>${v(c.apres)}</td><td>${c.explication ? esc(c.explication) : (c.quoi === 'disparue' ? '🔴 aucune' : '—')}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${x.changements.map((c) => `<tr><td>${esc(c.case)}</td><td>${esc(c.quoi)}</td><td style="white-space:nowrap">${v(c.avant)}</td><td style="white-space:nowrap">${v(c.apres)}</td><td>${c.explication ? esc(c.explication) : (c.quoi === 'disparue' ? '🔴 aucune' : '—')}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>`;
   }
 
@@ -223,7 +223,7 @@
   function vueRegles() {
     const r = d.regles || [];
     return `<section class="bloc"><h2>Règles fiscales à revérifier pour ${anE()} (${r.length})</h2>
-      ${r.length ? `<ul class="points">${r.map((x) => `<li>⚠ <b>${esc(x.regle)}</b> : ${esc(x.raisons.join(' ; '))}<br><span class="sous">${esc(x.source || '')}</span></li>`).join('')}</ul>` : '<p class="sous">✅ Toutes les règles sont contrôlées et confirmées pour l’année.</p>'}
+      ${r.length ? `<ul class="points">${r.map((x) => `<li>⚠ <b>${esc(x.nom || x.regle)}</b> : ${esc(x.raisons.join(' ; '))}<br><span class="sous">${esc(x.source || '')}</span></li>`).join('')}</ul>` : '<p class="sous">✅ Toutes les règles sont contrôlées et confirmées pour l’année.</p>'}
       <p class="sous">Une règle revérifiée : mettre sa date dans « verifieLe » et l’année dans « annees » (config/fiscalite.json).</p></section>`;
   }
 
