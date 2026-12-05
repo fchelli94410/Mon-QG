@@ -21,6 +21,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 | D11 | 05/12/2026 | Méthode en 10 étapes, chacune fermée par un livrable validé par Franck ; rien n'est codé s'il n'est pas écrit et validé | « tourner en rond » | — | `docs/PROMPT-CADRAGE-COMPTA.md` § 1 |
 | D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
 | D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
+| D16 | 05/12/2026 | **Plan B le lundi 15/03/2027** : si les 3 critères de « terminé » ne sont pas verts, le dossier 2026 part chez un comptable ; Mon QG continue à côté | laisser le temps à un comptable avant mai 2027 | — | réponse de Franck (Q-g), cette session ; journal Mon QG |
 | D15 | 05/12/2026 | Relecture unique de 2026 par un expert-comptable : **budget maximum 100 €** | choix de Franck (Q-e) | D07 sans budget | réponse de Franck, cette session ; journal Mon QG |
 | D14 | 05/12/2026 | Une **feuille de contrôle** par déclaration (montant, case officielle dans l'ordre de saisie, pièce source, contrôles) ; Franck la lit et la signe avant d'envoyer (fait partie de H4) | la loi laisse Franck responsable, même si l'erreur vient de l'outil | « je ne dois rien avoir à vérifier » | réponse de Franck (Q-a), cette session ; journal Mon QG « Décision » du 05/12 |
 
@@ -28,13 +29,13 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 
 | N° | Question | Pourquoi elle reste ouverte |
 |---|---|---|
-| Q-g | Date du plan B (proposée : lundi 15/03/2027) | jamais fixée |
+| — | Aucune question ouverte : reste la signature de `docs/CADRAGE-COMPTA.md` | — |
 
 Réponses déjà trouvées, à ne pas redemander : régime réel simplifié pour les 3 (liasses 2025 déposées en série 2033 ;
 plafonds contrôlés par `api/_regime.js`, T8) ; forme : FCI = SARL à associé unique à l'IS, Chelsy Invest = société
 civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : choix Kolecto ou
 Pennylane en cours, avant le 15/12/2026 (fiche « Fideliance : FCI, questions, visio 25/11 ») ; facture électronique
-de la LMNP : question écrite au SIE à préparer par Claude, envoyée par Franck (H4). Q-a tranchée le 05/12 (D14), Q-e le 05/12 (D15).
+de la LMNP : question écrite au SIE à préparer par Claude, envoyée par Franck (H4). Q-a tranchée le 05/12 (D14), Q-e le 05/12 (D15), Q-g le 05/12 (D16).
 TVA (Q-c, trouvée seul) : FCI est assujettie (comptes 445 dans sa balance, `config/fci.json`) ; Chelsy Invest n'a
 aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.json`) : traitée comme non assujettie,
 à confirmer dans la même question écrite au SIE (elle décide si Chelsy doit recevoir les factures électroniques).

@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.1 | 05/12/2026 | **à signer par Franck** | rien (premier cadrage) | — |
+| 0.2 | 05/12/2026 | **à signer par Franck** (questions Q-a, Q-c, Q-e, Q-g réglées) | rien (premier cadrage) | — |
 
 Écrite à partir de l'existant (`docs/PROMPT-CADRAGE-COMPTA.md` v6). Aucune ligne de code dans cette étape.
 Décisions et contradictions : `docs/DECISIONS.md`.
@@ -34,7 +34,7 @@ sans alerte bloquante, (3) Franck n'a fait que H1 à H4 pendant ces 30 jours.
 au plus tard le **4/05** ; solde d'IS le **18/05** ; impôt perso fin mai ; approbation des comptes le **30/06** ;
 dépôt au greffe en juillet. Compteur des 30 nuits lancé au plus tard le **15/03**.
 
-**Plan B proposé.** Si les 3 critères ne sont pas verts le **lundi 15/03/2027**, le dossier 2026 part chez un
+**Plan B (décidé le 05/12).** Si les 3 critères ne sont pas verts le **lundi 15/03/2027**, le dossier 2026 part chez un
 comptable ; Mon QG continue à côté.
 
 **Urgent (décembre 2026).** Vérifier que l'espace professionnel impots.gouv est actif pour **chaque SIREN**
