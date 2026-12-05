@@ -14,7 +14,7 @@ Décisions et contradictions : `docs/DECISIONS.md`.
 **Le but.** Dès 2027, Franck dépose seul, sans comptable, ses déclarations : location meublée (LMNP), impôts perso,
 FCI, Chelsy Invest. Mon QG récupère les papiers, calcule, contrôle et prévient.
 
-**Ce qui change dans la promesse.** La loi laisse Franck seul responsable, même si l'erreur vient de l'outil.
+**Ce qui change dans la promesse (décidé le 05/12).** La loi laisse Franck seul responsable, même si l'erreur vient de l'outil.
 Donc « rien à vérifier » devient : **une feuille de contrôle par déclaration** (chaque montant, sa case officielle,
 sa pièce, les contrôles verts). Franck la lit et la signe avant d'envoyer. C'est sa seule relecture.
 
@@ -93,7 +93,7 @@ m'avertis. Je ne dois rien avoir à vérifier. »
 IA : une erreur de bonne foi évite les majorations, pas le rappel d'impôt ni les intérêts. Seules les offres avec un
 expert-comptable reprennent cette responsabilité (rapport du 05/12, sources Conseil d'État et lmnp-comptable.fr).
 
-**Proposition à valider (question Q-a).** Pour chaque déclaration, une seule **feuille de contrôle** : chaque
+**Décidé par Franck le 05/12/2026 (Q-a, `docs/DECISIONS.md` D14).** Pour chaque déclaration, une seule **feuille de contrôle** : chaque
 montant, sa case officielle dans l'ordre de saisie, sa pièce source, et l'état des contrôles. Franck la lit et la
 signe avant d'envoyer. Elle entre dans H4.
 
@@ -207,8 +207,8 @@ très avancées (lots livrés, tests verts) ; étapes 8 à 10 pas commencées po
   sans doute un changement de structure Supabase : décision de Franck** (à poser à l'étape 4).
 - **Conservation 10 ans** des pièces et des données, avec empreinte et date de chaque fichier, et un export complet
   (CSV, PDF) qui ne dépend ni de Vercel, ni de Supabase, ni de Notion.
-- **Factures électroniques** : réception par plateforme agréée obligatoire depuis le 1/09/2026 (FCI, et Chelsy si elle
-  est assujettie à la TVA : question Q-c), émission à partir du 1/09/2027. Mon QG importe depuis la plateforme et garde
+- **Factures électroniques** : réception par plateforme agréée obligatoire depuis le 1/09/2026 (FCI, assujettie à la
+  TVA ; Chelsy Invest, sans compte de TVA dans sa balance 2025, traitée comme non assujettie, à confirmer au SIE), émission à partir du 1/09/2027. Mon QG importe depuis la plateforme et garde
   le fichier d'origine. LMNP : sources contradictoires, question écrite au SIE.
 - **Données personnelles** : rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA ;
   hébergement en Europe quand c'est possible ; option « pas d'entraînement » vérifiée par fournisseur ; double
