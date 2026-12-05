@@ -106,7 +106,9 @@
     ...((d.ignorees || []).length ? [['⚠ Correction ignorée (montant illisible)', d.ignorees.map((i) => i.valeur).join(', ')]] : [])];
   // Signaux de doute du moteur LMNP : erreurs ou autocontrôle KO = ne pas déclarer ; écart non expliqué avec la base commune = vérifier
   const doutesLMNP = (c, pre = '') => !c ? [] : (c.erreurs || []).length || (c.autocontrole && !c.autocontrole.ok) ? [[pre + '⚠ Registre en erreur', 'ne pas déclarer']]
-    : (c.coherence || []).some((x) => !x.ok) ? [[pre + '⚠ Écart avec la base commune', 'à vérifier']] : [];
+    : (c.coherence || []).some((x) => !x.ok) ? [[pre + '⚠ Écart avec la base commune', 'à vérifier']]
+    // 05/12 (audit 8) : base commune non lue, correction ignorée ou autre source illisible = vérifier avant de déclarer
+    : (c.sourcesNonLues || []).length ? [[pre + (c.sourceCommune ? '⚠ Base commune non lue / correction ignorée' : '⚠ Source non lue'), 'vérifier avant de déclarer']] : [];
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
       const s = d.a2026.sansSalaire;
