@@ -21,6 +21,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 | D11 | 05/12/2026 | Méthode en 10 étapes, chacune fermée par un livrable validé par Franck ; rien n'est codé s'il n'est pas écrit et validé | « tourner en rond » | — | `docs/PROMPT-CADRAGE-COMPTA.md` § 1 |
 | D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
 | D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
+| D17 | 05/12/2026 | Note de cadrage `docs/CADRAGE-COMPTA.md` v1.0 **validée** ; étape 1 fermée, étape 2 (cahier des charges) ouverte | — | v0.2 | « validé » de Franck, 16 h 15 |
 | D16 | 05/12/2026 | **Plan B le lundi 15/03/2027** : si les 3 critères de « terminé » ne sont pas verts, le dossier 2026 part chez un comptable ; Mon QG continue à côté | laisser le temps à un comptable avant mai 2027 | — | réponse de Franck (Q-g), cette session ; journal Mon QG |
 | D15 | 05/12/2026 | Relecture unique de 2026 par un expert-comptable : **budget maximum 100 €** | choix de Franck (Q-e) | D07 sans budget | réponse de Franck, cette session ; journal Mon QG |
 | D14 | 05/12/2026 | Une **feuille de contrôle** par déclaration (montant, case officielle dans l'ordre de saisie, pièce source, contrôles) ; Franck la lit et la signe avant d'envoyer (fait partie de H4) | la loi laisse Franck responsable, même si l'erreur vient de l'outil | « je ne dois rien avoir à vérifier » | réponse de Franck (Q-a), cette session ; journal Mon QG « Décision » du 05/12 |
@@ -29,7 +30,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 
 | N° | Question | Pourquoi elle reste ouverte |
 |---|---|---|
-| — | Aucune question ouverte : reste la signature de `docs/CADRAGE-COMPTA.md` | — |
+| — | Aucune question ouverte (cadrage signé, D17) | — |
 
 Réponses déjà trouvées, à ne pas redemander : régime réel simplifié pour les 3 (liasses 2025 déposées en série 2033 ;
 plafonds contrôlés par `api/_regime.js`, T8) ; forme : FCI = SARL à associé unique à l'IS, Chelsy Invest = société
@@ -57,7 +58,7 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 | Document | État | Remplacé par / devient |
 |---|---|---|
 | `docs/PROMPT-CADRAGE-COMPTA.md` (v6) | en vigueur pour l'étape 1 | — |
-| `docs/CADRAGE-COMPTA.md` | nouveau, à signer | — |
+| `docs/CADRAGE-COMPTA.md` | v1.0 validée le 05/12/2026, figée | — |
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` (v1, 05/12) | point de départ de l'étape 2 | deviendra la v2 du cahier des charges, signée |
 | `docs/ETAT-DES-LIEUX.md` (05/12) | à jour ; preuve de 2025 | repris dans le cadrage § 0 ; archivé après l'étape 2 |
 | `docs/MATRICE-EXIGENCES.md` (04/12) | à jour pour 22 exigences | fusionnée dans le cahier des charges (étape 2) puis dans le plan de tests (étape 5) |

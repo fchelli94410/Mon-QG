@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.2 | 05/12/2026 | **à signer par Franck** (questions Q-a, Q-c, Q-e, Q-g réglées) | rien (premier cadrage) | — |
+| 1.0 | 05/12/2026 | **validée par Franck le 05/12/2026 à 16 h 15** (figée ; tout changement passe par une demande de changement) | rien (premier cadrage) | — |
 
 Écrite à partir de l'existant (`docs/PROMPT-CADRAGE-COMPTA.md` v6). Aucune ligne de code dans cette étape.
 Décisions et contradictions : `docs/DECISIONS.md`.
@@ -44,7 +44,7 @@ plateforme de factures (Kolecto ou Pennylane) avant le 15/12.
 **Ce qu'on fait ensuite.** Étape 2 : le cahier des charges signé (la v1 du 05/12 sert de base), puis les étapes
 3 à 5, toutes à partir de l'existant. Chaque document ancien est fusionné puis archivé.
 
-Signature de Franck : ______________ Date : ______________
+Signature de Franck : « validé », le 05/12/2026 à 16 h 15 (heure de Paris).
 
 ---
 
@@ -179,7 +179,7 @@ Ce que Franck voit sans rien demander, à l'écran « Ligne d'arrivée » :
 
 Aucun pourcentage n'est donné « à l'œil ».
 
-**État de la méthode au 05/12/2026** : étape 1 en cours (cette note) ; étapes 2 à 5 jamais validées ; étapes 6 et 7
+**État de la méthode au 05/12/2026** : étape 1 **validée** le 05/12 (cette note) ; étape 2 en cours ; étapes 2 à 5 jamais validées ; étapes 6 et 7
 très avancées (lots livrés, tests verts) ; étapes 8 à 10 pas commencées pour 2026.
 
 ## 7. Contraintes
