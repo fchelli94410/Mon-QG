@@ -101,6 +101,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C15 | **Date limite** (05/12) : chaque déclaration a sa date dans `config/calendrier.json` ; non publiée, elle est calculée par la règle de la loi et dite « à confirmer » ; en retard ou à moins de 30 jours, elle sort dans `ma_journee`. | `api/_calendrier.js` `echeances`, `dateLiasse` |
 | C16 | **Copie de test = registre réel** (05/12) : `tests/registre-2026.json` est refaite depuis le vrai registre, son empreinte écrite dans `config/lmnp.json › copieTest` ; à chaque lecture, un écart avec le vrai registre sort « copie_test_perimee » dans `autocontrole.entretien` (sans effet sur les chiffres). | `api/_copie_test.js`, `api/_lmnp.js` `chiffresLMNP` |
 | C17 | **Sauvegarde restaurée** (05/12) : une sauvegarde ne compte que si elle se restaure ; chaque nuit `scripts/restaurer-sauvegarde.sh` la charge dans une base vide et compare, sinon le robot échoue. | `scripts/restaurer-sauvegarde.sh`, `.github/workflows/sauvegarde.yml` |
+| C18 | **Avant dépôt** (05/12) : avant de déposer, l'écran perso donne un feu par déclaration ; rouge = ne pas déposer ; une déclaration pas encore préparée n'est jamais verte. | `api/_avant_depot.js` `avantDepot` |
 
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |

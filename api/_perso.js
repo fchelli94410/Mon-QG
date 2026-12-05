@@ -6,6 +6,7 @@
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
 import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER } from './_config.js';
 import { echeances } from './_calendrier.js';
+import { avantDepot } from './_avant_depot.js';
 import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
@@ -154,7 +155,7 @@ export function etatPerso(base = BASE_COMMUNE) {
   const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
   const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
   const d = annee2026(base);
-  return {
+  const e = {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
     annee: ANNEE_ESTIMEE, anneeCloturee: ANNEE_CLOSE, // 04/12 (audit M10) : libellés des onglets tirés des données
@@ -168,4 +169,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };
+  // 05/12 (faille A15) : contrôle avant dépôt, année à déclarer puis année déposée (ce que le contrôle y aurait trouvé)
+  const jour = new Date().toISOString().slice(0, 10);
+  return { ...e, avantDepot: [ANNEE_ESTIMEE, ANNEE_CLOSE].map((an) => avantDepot({ ...e, regles: reglesAVerifier(FISCALITE, an, jour), loiFinances: an === ANNEE_ESTIMEE ? e.loiFinances : null }, an)) };
 }
