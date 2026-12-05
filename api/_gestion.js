@@ -102,8 +102,9 @@ export function valeurConnue(doc, an, perso = PERSO) {
   return n ? avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude' }) : null;
 }
 // Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
-export function avecNotes(perso, notes) {
-  const sortie = { ...(perso || {}) };
+// 05/12 (audit 9) : notes non lues (Supabase en panne) → erreur gardée dans _notesNonLues : rien n'est « à demander » à tort
+export function avecNotes(perso, notes, erreur = null) {
+  const sortie = { ...(perso || {}), ...(erreur ? { _notesNonLues: erreur } : {}) };
   for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) sortie[k] = { ...(sortie[k] || {}), notes: l };
   return sortie;
 }
@@ -225,6 +226,8 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
     const v = valeurConnue(doc, an, perso);
     if (v) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
+    // 05/12 (audit 9) : chiffre peut-être déjà noté, mais notes illisibles → « à vérifier », jamais « manque / à demander »
+    if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
   }
   if (c.etat !== 'manque') return c;
   const d = demandeDe(doc, c, envois, entite);
@@ -356,15 +359,20 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     }
     return tous;
   }).catch((e) => { envoisErreur = e.message; return []; });
-  const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch(() => ({}));
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, avecNotes(PERSO, notes)), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
+  // 05/12 (audit 9) : avant `.catch(() => ({}))` mis en cache → un chiffre déjà connu redevenait « à demander » pendant 5 min
+  let notesErreur = null;
+  const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; });
+  const persoNotes = avecNotes(PERSO, notes, notesErreur);
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
-    const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch(() => []);
-    data.impotsNonLus = impotsNonLus([...partout, ...anciens], avecNotes(PERSO, notes));
+    const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
+    data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
   }
-  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions);
+  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, data.erreursLectureAnciens || []);
+  delete data.erreursLectureAnciens;
   data.autocontrole = autocontroleGestion(data);
-  caches.set(cle, { t: Date.now(), data });
+  // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
+  if (!notesErreur && !partoutErreur && !envoisErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
 /** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */

@@ -106,7 +106,7 @@
       lignes.push(`<li><span class="bien">${esc(gr.nom)}</span><span>${esc(doc.nom)}<br><span class="ou">${esc(ouTrouver(doc))}</span>
         <span class="choix"><button class="btn petit" data-decider="sansobjet" data-cles='${esc(cles)}'>N'existe pas</button>
         <button class="btn petit" data-decider="introuvable" data-cles='${esc(cles)}'>Je ne l'ai pas</button></span>
-        ${statutDemande(manque, doc)}${averifier.length ? `<br><span class="ou" style="color:var(--verif)">À vérifier : ${esc(averifier.map((c) => c.libelle).join(', '))}</span>` : ''}</span>
+        ${statutDemande(manque, doc)}${averifier.length ? `<br><span class="ou" style="color:var(--verif)">À vérifier : ${esc(averifier.map((c) => c.libelle + (c.motif ? ` (${c.motif})` : '')).join(', '))}</span>` : ''}</span>
         <span class="quand">${esc([...manque, ...averifier].map((c) => c.libelle).join(', '))}</span></li>`);
     }
     for (const f of d.impotsNonLus || []) lignes.push(`<li><span class="bien">À lire</span><span>${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a>` : esc(f.nom)}<br><span class="ou">Rangé mais chiffres jamais notés : demande à Claude de le lire</span></span><span class="quand">revenus ${esc(String(f.an))}</span></li>`);
@@ -129,7 +129,7 @@
   function caseHtml(c, span) {
     const sp = span > 1 ? ` colspan="${span}"` : '';
     if (c.etat === 'ok' && !(c.fichiers || []).length) return `<td class="c ok"${sp} title="N'existe pas (décidé par toi)"><span>${span > 1 ? "✓ N'existe pas" : '✓'}</span></td>`;
-    const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
+    const titre = c.etat === 'ok' ? c.fichiers.map((f) => f.nom).join('\n') : `${ETATS[c.etat]}${c.motif ? ' : ' + c.motif : ''}${c.limite ? ' (attendu avant le ' + c.limite.split('-').reverse().join('/') + ')' : ''}`;
     const texte = c.etat === 'ok' ? '✓' : c.etat === 'manque' ? '✗' : c.etat === 'introuvable' ? '∅' : c.etat === 'a_verifier' ? '?' : '·';
     const etiquette = span > 1 ? `${texte} ${c.etat === 'ok' ? (c.fichiers.length > 1 ? c.fichiers.length + ' documents' : 'Reçu') : ETATS[c.etat]}${span >= 12 ? ' — ' + c.libelle : ''}` : texte;
     // 04/12 (audit) : « déjà connu » (chiffre noté, sans fichier) : pas de lien vide

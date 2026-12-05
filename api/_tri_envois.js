@@ -174,8 +174,9 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     recus = (await gget(at, `/me/messages?$select=id,subject,from,receivedDateTime,conversationId,webLink,bodyPreview&$filter=${f}&$orderby=receivedDateTime desc&$top=300`)).value || inbox;
   } catch (e) { console.warn('reçus tous dossiers', e.message); }
   // 03/12 : un mail lu comme simple accusé de réception n'est plus jamais pris pour la réponse (la vraie viendra après)
-  const lus = coeurActif() ? await accusesLus() : {};
-  const recusUtiles = (recus || []).filter((m) => !lus[m.id]);
+  // 05/12 (audit 9) : liste des accusés illisible → aucune réponse cherchée ce passage (jamais un accusé pris pour la réponse)
+  const lus = coeurActif() ? await accusesLus().catch((e) => { console.warn('accusés illisibles', e.message); return null; }) : {};
+  const recusUtiles = lus ? (recus || []).filter((m) => !lus[m.id]) : [];
   const trouvees = [];
   for (const r of ouvertes) {
     const c = (String(r.notes || '').match(CID) || [])[1];
@@ -197,7 +198,7 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     if (!coeurActif()) { if (v === 'certain') await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message)); continue; }
     if (v === 'certain') {
       // 03/12 : l'IA lit la réponse d'abord : simple accusé de réception ou doute → l'attente reste ouverte
-      if ((await lireAvantFermer(r, rep).catch(() => 'fermer')) === 'garder') continue;
+      if ((await lireAvantFermer(r, rep).catch(() => 'garder')) === 'garder') continue; // audit 9 : lecture en panne → on réessaie au passage suivant
       // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
       await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
       const { relanceModifiee } = await import('./_coeur/pont.js');

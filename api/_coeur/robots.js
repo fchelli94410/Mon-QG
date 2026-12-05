@@ -160,4 +160,5 @@ export async function lireAvantFermer(r, rep) {
   return l.fait === 'fermee' || l.fait === 'tache' ? 'fermer' : 'garder';
 }
 // Mails déjà lus comme simple accusé de réception : jamais repris pour une réponse.
-export const accusesLus = () => c().base.etats('accuse:').catch(() => ({}));
+// 05/12 (audit 9) : une panne lève (avant : {} → un accusé déjà lu redevenait « réponse » et pouvait fermer l'attente)
+export const accusesLus = () => c().base.etats('accuse:');

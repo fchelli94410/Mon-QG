@@ -5,12 +5,11 @@
 
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { coherenceCommune, jsonFacultatif } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
+import { coherenceCommune, jsonFacultatif, lireFECs } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
-import { fecAnnee } from './_compta.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
 import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
@@ -237,7 +236,7 @@ export const reglesChemin = (an) => `${COMPTA(an)}/Points réglés.json`; // 03/
 export const provisionsChemin = (an) => `${COMPTA(an)}/Provisions N-1.json`;
 // Provisions connues au 31/12 de N-1 (compte 408100 du grand livre Fideliance). Le fichier « Provisions N-1.json » s'y ajoute.
 export const PROVISIONS_INITIALES = CONFIG_LMNP.provisionsInitiales || {}; // config/lmnp.json
-async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
+const contenuJson = (at, chemin) => g(at, cheminApi(chemin) + ':/content'); // 404 = null ; 05/12 (audit 9) : une panne lève (avant : null = « absent »)
 export const PAS_COMPTE_DEPENSES = /\bPEA\b|titres|livret|\bLDDS\b|\bCEL\b|\bCSL\b|\bPEL\b|d[ée]p[oô]t (a|à) terme|\bDAT\b|bourse|couponnement|instruments financiers|facturation \d{4}|\bIFU\b|attestation/i;
 export async function sourcesPointage(at, an) {
   an = Number(an);
@@ -298,7 +297,7 @@ export async function deciderPointage(at, an, cle, decision) {
   const decisions = await lireJsonStrict(at, decisionsChemin(an));
   decisions[cle] = decision;
   await ecrire(decisionsChemin(an), decisions);
-  const p = await contenuJson(at, pointageChemin(an));
+  const p = await contenuJson(at, pointageChemin(an)).catch((e) => { if (e.reconnect) throw e; return null; }); // décision déjà gardée : mise à jour au prochain passage
   if (p && Array.isArray(p.lignes)) {
     for (const l of p.lignes) if (l.cle === cle && l.statut === 'à justifier') { l.statut = 'décidé'; l.raison = decision; }
     // dépenses des sociétés : la question disparaît tout de suite ; la ligne est refaite au prochain passage du robot
@@ -430,7 +429,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   // 03/12 audit : une lecture qui échoue ne doit pas passer sous silence (sinon les décisions de Franck disparaissent de l'écran sans alerte)
   const erreursLecture = [];
   const lireOuNote = (chemin, nom) => g(at, cheminApi(chemin) + ':/content').catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`${nom} : ${e.message}`); return null; });
-  const [reglages, decisionsLues, reglesLues, decAvant, decApres] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), contenuJson(at, reglesChemin(an)), contenuJson(at, decisionsChemin(an - 1)).catch(() => null), contenuJson(at, decisionsChemin(an + 1)).catch(() => null)]);
+  const [reglages, decisionsLues, reglesLues, decAvant, decApres] = await Promise.all([lireOuNote(reglagesChemin(an), 'réglages'), lireOuNote(decisionsChemin(an), 'décisions'), lireOuNote(reglesChemin(an), 'points réglés'), lireOuNote(decisionsChemin(an - 1), `décisions ${an - 1}`), lireOuNote(decisionsChemin(an + 1), `décisions ${an + 1}`)]); // audit 9 : plus de panne muette
   if (Array.isArray(reglesLues)) reglesCache.set(an, reglesLues);
   const CATALOGUE = catalogueRegle(BIENS, reglages);
   // Tous les dossiers à lire (une seule lecture par dossier, en parallèle par bien)
@@ -473,7 +472,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
-  const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; return null; }), questionsLMNP().catch((e) => { erreursLecture.push(e.message); return []; })]);
+  const [attendus, pointage, questions] = await Promise.all([attendusMonQG(), lirePointage(at, an).catch((e) => { if (e.reconnect) throw e; erreursLecture.push(`pointage bancaire : ${e.message}`); return null; }), questionsLMNP().catch((e) => { erreursLecture.push(e.message); return []; })]);
   // Dépenses ponctuelles (achats, travaux, réparations, notes de frais) : contrôlées par le pointage des relevés, mois par mois
   const banques = biens.find((b) => b.id === 'banques');
   // 26/11 : année passée sans pointage (2025, comptes faits et vérifiés avec Fideliance) : pas de ligne « à venir » pour rien
@@ -498,7 +497,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const registre = [...REGLES_INITIALES, ...(Array.isArray(reglesLues) ? reglesLues : [])];
   const f = filtrerConstats(ac.anomalies, registre);
   data.autocontrole = { ...ac, ok: f.affiches.length === 0, anomalies: f.affiches, masquees: f.masques.map((m) => ({ code: m.constat.code, bien: m.constat.bien, periode: m.constat.periode, regle: m.regle })), rouvertes: f.rouverts.map((r) => ({ code: r.constat.code, bien: r.constat.bien, periode: r.constat.periode, raison: r.raison, regle: r.regle })) };
-  const fin = fermerAnnee(data, ANNEES_CLOSES[an]); cache = { cle, t: Date.now(), data: fin }; // 04/12 : année close = rien à demander
+  const fin = fermerAnnee(data, ANNEES_CLOSES[an]); cache = erreursLecture.length || partoutErreur ? null : { cle, t: Date.now(), data: fin }; // 04/12 : année close = rien à demander ; audit 9 : lecture en panne jamais gardée
   return fin;
 }
 
@@ -875,14 +874,12 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
-  const lues = await contenuJson(at, reglesChemin(an));
+  const { v: lues, alerte: reglesAlerte } = await jsonFacultatif(at, reglesChemin(an), 'Fichier « Points réglés »', 'des points déjà réglés peuvent réapparaître'); if (reglesAlerte) sourcesNonLues.push(reglesAlerte); // audit 9
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
-  // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
-  const fecPrecLu = await fecAnnee(at, an - 1, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecPrec = fecPrecLu && !fecPrecLu.rejete ? fecPrecLu : null; // 04/12 (audit) : FEC du LMNP seulement
+  // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; FEC de N = totaux au centime
+  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); // audit 9 : FEC en panne ≠ absent
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
-  const fecAnLu = await fecAnnee(at, an, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecAn = fecAnLu && !fecAnLu.rejete ? fecAnLu : null; // 03/12 (B7) : FEC de l'année = totaux de l'outil au centime
-  const fecRejetes = [fecPrecLu, fecAnLu].filter((f) => f && f.rejete).map((f) => /** @type {any} */ (f)).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];

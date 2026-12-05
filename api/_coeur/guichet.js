@@ -345,7 +345,7 @@ export function guichet(k) {
     //    exprès après un délai (R5 : attente relancée 2 fois, revue « Un jour », dossier immobile) : leur clé porte la date.
     if (PERIODIQUES.has(type)) return null;
     const theme4 = themeDe(q);
-    const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }).catch(() => []);
+    const toutes = questions || await base.lire('qg_questions', { statut: 'repondue' }); // 05/12 (audit 9) : panne ≠ « jamais répondue »
     const deja = toutes.find((x) => x.id !== q.id && x.statut === 'repondue' && themeDe(x) === theme4);
     if (deja) return { raison: 'même question déjà répondue', preuve: `${court(deja.texte, 60)} → ${deja.reponse}` };
     return null;
@@ -382,7 +382,8 @@ export function guichet(k) {
     if (deja) return { question: deja, nouvelle: false };
     const q = preparer(d);
     // B : réponse déjà connue → pas de question
-    const r = verifiee ? null : await reponseExistante({ ...q, posee_le: aujourdhui() }).catch(() => null);
+    // 05/12 (audit 9) : réponses illisibles (base en panne) → la question n'est pas posée (sinon Franck répond deux fois) : l'erreur remonte
+    const r = verifiee ? null : await reponseExistante({ ...q, posee_le: aujourdhui() }).catch((e) => { throw new Error(`question pas posée, réponses déjà données illisibles : ${e.message}`); });
     if (r) {
       await trace('qg_questions', d.cle, 'evitee', null, { texte: d.texte, raison: r.raison, preuve: r.preuve });
       return { question: null, nouvelle: false, evitee: r };
@@ -428,8 +429,9 @@ export function guichet(k) {
       const anciennes = await B.coachNotion().catch((e) => { console.warn('coach notion', e.message); return null; });
       if (anciennes) {
         const traitees = anciennes.filter((x) => x.statut !== 'À valider');
-        const repondues0 = await base.lire('qg_questions', { statut: 'repondue' }).catch(() => []);
-        await enParallele(anciennes.filter((y) => y.statut === 'À valider'), 4, fin - 3000, async (x) => {
+        const repondues0 = await base.lire('qg_questions', { statut: 'repondue' }).catch((e) => { console.warn('réponses illisibles', e.message); return null; });
+        // audit 9 : réponses illisibles → rien n'est repris (les questions restent « À valider », reprises au prochain passage)
+        if (repondues0) await enParallele(anciennes.filter((y) => y.statut === 'À valider'), 4, fin - 3000, async (x) => {
           const d = /** @type {any} */ (depuisCoach(x));
           // B4 pour l'ancien Coach : la même question (même titre) a déjà été traitée
           const meme = traitees.find((t) => t.id !== x.id && empreinte(t.titre) === empreinte(x.titre));
@@ -438,7 +440,9 @@ export function guichet(k) {
             const m = await B.mailParObjet(d.objet_mail).catch(() => null);
             if (m) { d.contexte.fil = m.fil; d.contexte.mail_id = m.id; d.contexte.quand = m.quand; d.contexte.mail_envoye = !!m.envoye; if (m.de) d.contexte.qui = nomSeul(m.de); }
           }
-          if (!r) r = await reponseExistante({ ...preparer(d), posee_le: String(x.quand || '').slice(0, 10) }, { questions: repondues0 }).catch(() => null);
+          let panne = false; // audit 9 : vérification en panne → reprise au prochain passage, jamais reposée à l'aveugle
+          if (!r) r = await reponseExistante({ ...preparer(d), posee_le: String(x.quand || '').slice(0, 10) }, { questions: repondues0 }).catch(() => { panne = true; return null; });
+          if (panne) return;
           if (r) {
             await Promise.all([
               B.coachNotionTraiter(x.id, `Close seule : ${r.raison}`).catch(() => {}),
