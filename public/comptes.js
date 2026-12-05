@@ -186,12 +186,32 @@
     return `<section class="carte2 arrivee"><h3>Ligne d’arrivée ${AN}</h3><p>Une déclaration est prête quand sa ligne est à 100 %. Touche une ligne pour voir ce qui reste.</p>${lignes}</section>`;
   }
 
+  // 05/12 (SUI4) : les 3 feux de « terminé » en haut de l'écran. Feu 1 = l'année à déclarer (AN - 1) à 100 % pour les
+  // 4 déclarations et aucun papier de l'année en cours en manque depuis plus de 30 jours ; feux 2 et 3 lus sur le serveur.
+  let feuxEtat = null, feuxDemandes = false;
+  function chargerFeux() {
+    const dec = OUTILS.filter((o) => !o.controle);
+    if (feuxDemandes || !dec.every((o) => avant[o.id] && (etat[o.id] || {}).manque)) return;
+    feuxDemandes = true;
+    const lim = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    let vieux = 0;
+    for (const o of dec) { const m = etat[o.id].manque; if (m.erreur) continue; for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) if (c.etat === 'manque' && c.limite && c.limite < lim) vieux++; }
+    const arr = dec.map((o) => { const a = avancement(avant[o.id]); return `${o.nom}:${a ? a.pct : '-'}`; }).join(',');
+    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}`).then((j) => { feuxEtat = j; rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
+  }
+  function blocFeux() {
+    if (!feuxEtat) return '<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>Lecture…</p></section>';
+    if (feuxEtat.erreur) return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>${esc(feuxEtat.erreur)}</p></section>`;
+    return `<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3>${feuxEtat.feux.map((f) => `<p class="feu"><span class="pastille-g" style="--c:${f.vert ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"><span class="point-c"></span>${f.vert ? 'vert' : 'rouge'}</span> <b>${esc(f.titre)}</b> : ${esc(f.texte)}</p>`).join('')}</section>`;
+  }
+
   function rendu() {
     const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Cinq outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
         <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
+      ${blocFeux()}
       ${blocArrivee()}
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
@@ -204,6 +224,7 @@
           <li>Clients, devis et factures<span class="etat gris">à venir</span></li></ul></div>
       </section>`;
     brancherJeu();
+    chargerFeux();
   }
 
   // 20/11 : un seul « On en est où ? » pour les 4 outils, cartes regroupées par site (public/lmnp-jeu.js, ouvrirTout)

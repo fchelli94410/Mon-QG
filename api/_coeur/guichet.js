@@ -11,6 +11,7 @@
 // Une seule question à l'écran, rangée par urgence ; chaque question dit qui a écrit, l'objet, la date et l'heure,
 // et ce que « Oui » et « Non » déclenchent. Une réponse (écran, Claude, discussion) est notée au journal et sur la fiche.
 
+import { classerDemande } from '../_bilan_nuit.js';
 import { empreinte, sansAccents } from './texte.js';
 
 // ---------- Branchements (production par défaut ; remplacés dans les tests) ----------
@@ -371,6 +372,8 @@ export function guichet(k) {
     const on = ouiNon(q);
     if (on) { ctx.vrai = on.vrai; if (on.question) ctx.question_oui_non = on.question; if (on.oui) ctx.oui = on.oui; if (on.non) ctx.non = on.non; q.choix = ['Oui', 'Non']; }
     ctx.theme = themeDe({ ...q, contexte: { ...ctx, theme: null } });
+    const cl = classerDemande(q); // 05/12 (SUI3) : H1 à H4 ou « défaut », gardé avec la question
+    ctx.classe = cl.classe; if (cl.cause) ctx.cause_defaut = cl.cause;
     return q;
   }
 
@@ -402,7 +405,8 @@ export function guichet(k) {
       }
     }
     const { ligne, cree } = await k.inserer({ ...q, statut: 'ouverte', posee_le: aujourdhui() });
-    if (cree) await trace('qg_questions', ligne.id, 'posee', null, { texte: d.texte });
+    if (cree) await trace('qg_questions', ligne.id, 'posee', null, { texte: d.texte, classe: q.contexte.classe });
+    if (cree && q.contexte.classe === 'défaut' && typeof k.noterDefaut === 'function') await k.noterDefaut({ quand: aujourdhui(), cause: q.contexte.cause_defaut, texte: String(d.texte).slice(0, 120) }).catch(() => {});
     return { question: ligne, nouvelle: cree };
   }
 

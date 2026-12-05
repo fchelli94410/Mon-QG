@@ -38,7 +38,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
     return { ligne, cree };
   }
   let g = null;
-  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch) }));
+  const leGuichet = () => g || (g = guichet({ base, trace, aujourdhui, inserer: insererQuestion, executer: (a, ch) => executer(a, ch), repondre: (id, ch) => repondre(id, ch), noterDefaut: (d) => import('../_bilan_nuit.js').then((m) => m.noterDefaut(d)) }));
   const poserQuestion = (d) => leGuichet().poser(d);
 
   async function repondre(idQuestion, choix, { avant = /** @type {Function | null} */ (null) } = {}) {

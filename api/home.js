@@ -51,7 +51,6 @@ export function mailsALire(infos, avecDrapeau) {
     .map((m) => ({ id: m.id, de: m.de, adresse: m.adresse, sujet: m.sujet, recu: m.recu, msgid: m.msgid, lien: m.lien, apercu: String(m.apercu || '').slice(0, 160), lu: m.lu, rangeDans: m.rangeDans || '' }));
 
 }
-
 // Mails importants pour la bande du coach : encore dans la Réception, avec un vrai document joint (PDF, zip, Word…),
 // drapeau pas « terminé », reçus ces 7 derniers jours. Les pubs sont déjà parties dans « Sans intérêt ». Lecture seule.
 async function mailsImportants() {
@@ -600,9 +599,10 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     try { const { passerAttentes } = await import('./_fermeture.js'); return send(res, 200, await passerAttentes({ max: 12, journal: true, budgetMs: 45000 })); }
     catch (e) { console.warn('attentes réglées', e.message); return send(res, 500, { ok: false, message: e.message }); }
   }
+  if (op === 'feux') { if (!guard(req, res)) return; try { const q = new URL(req.url, 'http://x').searchParams, arrivee = String(q.get('arrivee') || '').split(',').filter(Boolean).map((x) => { const [nom, p] = x.split(':'); return { nom, pct: !p || p === '-' ? null : Number(p) }; }); return send(res, 200, await (await import('./_bilan_nuit.js')).feuxEcran({ arrivee, vieuxManques: Number(q.get('vieux')) || 0 })); } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); } } // 05/12 (SUI4) : 3 feux de « terminé » (api/_bilan_nuit.js)
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : await g.pageSauvegarde(u.get('table'), /** @type {any} */ (u.get('page')))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'sauvegarde-faite' ? await g.sauvegardeFaite() : u.get('quoi') === 'bilan-nuit' ? await (await import('./_bilan_nuit.js')).bilanNuit() : u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : await g.pageSauvegarde(u.get('table'), /** @type {any} */ (u.get('page')))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {

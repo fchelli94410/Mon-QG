@@ -1,0 +1,131 @@
+// Bilan de nuit, compteur des 30 nuits, classement des demandes et 3 feux de « terminé » (05/12/2026, étape 6 ;
+// exigences SUI2, SUI3, SUI4 ; spécifications § 2.1, 5.2, 5.3, 7 ; spécifications techniques § 4 et 6).
+//  - SUI2 : chaque nuit, le robot « bilan-nuit » liste les alertes BLOQUANTES ouvertes (liste fermée, § 7). Aucune → compteur
+//    +1 ; au moins une → compteur à 0, date et cause gardées. Les mineures sont listées et ne touchent pas le compteur.
+//  - SUI3 : toute demande faite à Franck est classée H1 (choisir), H2 (code SMS), H3 (papier introuvable ailleurs),
+//    H4 (signer, saisir, envoyer, payer) ou « défaut » (demande qu'il n'aurait pas dû avoir), avec sa cause.
+//  - SUI4 : les 3 feux en haut de « Mes comptes » : Ligne d'arrivée, 30 nuits, Franck seulement H1-H4.
+export const NUITS_VISEES = 30;
+export const HISTORIQUE_NUITS = 60;
+const H = 3600e3, J = 24 * H;
+
+// ---------- SUI3 : classe d'une demande ----------
+// Défauts d'abord (exemples du § 5.3) : ce sont des demandes que l'outil devait faire lui-même.
+/** @type {[RegExp, string][]} */
+const DEFAUTS = [
+  [/recopi|tape(r)? (le|les|ce) (montant|chiffre)|saisis (le|ce) (montant|chiffre) ici|quel est le montant/i, 'demande de recopier un chiffre'],
+  [/renomm/i, 'demande de renommer un fichier'],
+  [/peux.tu (me )?(retrouver|chercher)|où (est|se trouve) (le|la|ton|ta)/i, 'demande un papier que l’outil pouvait chercher'],
+  [/\b(re)?demande d[ée]j[àa] (faite|répondue)|d[ée]j[àa] r[ée]pondu/i, 'redemande une réponse déjà donnée']
+];
+/** @param {{ texte?: string, action?: any, contexte?: any }} q @returns {{ classe: 'H1'|'H2'|'H3'|'H4'|'défaut', cause?: string }} */
+export function classerDemande(q = {}) {
+  const t = `${q.texte || ''} ${(q.contexte || {}).objet || ''}`, type = String((q.action || {}).type || '');
+  if ((q.contexte || {}).deja_repondu) return { classe: 'défaut', cause: 'redemande une réponse déjà donnée' };
+  for (const [re, cause] of DEFAUTS) if (re.test(t)) return { classe: 'défaut', cause };
+  if (/code (sms|reçu|de vérification)|\bsms\b|double authentification/i.test(t)) return { classe: 'H2' };
+  if (/signe|signature|saisi[rs]? sur impots|envoi(e|er)? (le|la|ce|ces)|brouillon|payer|paiement|virement à faire/i.test(t) || /^(envoyer|signer|payer)/.test(type)) return { classe: 'H4' };
+  if (/introuvable|pas (trouvé|trouvée) (dans|sur|ailleurs)|donne(r|s)?(-moi)? (le|la|ce) (papier|document|justificatif)/i.test(t)) return { classe: 'H3' };
+  return { classe: 'H1' }; // une question à choix (Oui / Non, ou une liste) : Franck choisit
+}
+
+// ---------- SUI2 : alertes de la nuit ----------
+/**
+ * @param {{ sauvegarde?: { quand?: string } | null, robotsEnPanne?: { titre: string, date?: string }[], echeances?: { quoi: string, jours: number, etat: string }[],
+ *   arrivee?: { nom: string, pct: number | null }[], controles?: { decl: string, message: string, bloquant: boolean }[], mineures?: string[], maintenant?: number }} e
+ * @returns {{ bloquantes: string[], mineures: string[] }}
+ */
+export function jugerNuit({ sauvegarde = null, robotsEnPanne = [], echeances = [], arrivee = [], controles = [], mineures = [], maintenant = Date.now() } = {}) {
+  const bloquantes = [], mins = [...mineures];
+  const t = sauvegarde && Date.parse(String(sauvegarde.quand || ''));
+  if (!t || maintenant - t > 26 * H) bloquantes.push(t ? `sauvegarde non restaurée depuis ${Math.round((maintenant - t) / H)} h` : 'aucune sauvegarde restaurée connue');
+  const auj = new Date(maintenant).toISOString().slice(0, 10);
+  for (const r of robotsEnPanne) (r.date && r.date < auj ? bloquantes : mins).push(r.date && r.date < auj ? `${r.titre} (2 nuits de suite)` : r.titre);
+  for (const c of controles) (c.bloquant ? bloquantes : mins).push(`${c.decl} : ${c.message}`);
+  const sous100 = arrivee.filter((a) => a.pct !== null && a.pct < 100);
+  for (const e of echeances) if (e.etat !== 'faite' && e.jours >= 0 && e.jours < 15 && sous100.length) bloquantes.push(`${e.quoi} dans ${e.jours} j et Ligne d’arrivée sous 100 % (${sous100.map((a) => a.nom).join(', ')})`);
+  return { bloquantes, mineures: mins };
+}
+
+/**
+ * Compteur après la nuit `date`. Relancé la même nuit : la nuit est remplacée, jamais comptée deux fois.
+ * @param {{ n?: number, nAvant?: number, date?: string, nuits?: { date: string, bloquantes: number, mineures: number, cause?: string }[] } | null} ancien
+ * @param {{ bloquantes: string[], mineures: string[] }} nuit @param {string} date AAAA-MM-JJ
+ */
+export function compteurSuivant(ancien, nuit, date) {
+  const a = ancien || {}, memeNuit = a.date === date;
+  const avant = memeNuit ? a.nAvant || 0 : a.n || 0, bloque = nuit.bloquantes.length > 0;
+  const nuits = (a.nuits || []).filter((x) => x.date !== date);
+  nuits.push({ date, bloquantes: nuit.bloquantes.length, mineures: nuit.mineures.length, ...(bloque ? { cause: nuit.bloquantes.join(' ; ') } : {}) });
+  nuits.sort((x, y) => x.date.localeCompare(y.date));
+  const garde = nuits.slice(-HISTORIQUE_NUITS), der = [...nuits].reverse().find((x) => x.cause);
+  return { n: bloque ? 0 : avant + 1, nAvant: avant, date, derniere: der ? der.date : null, derniereCause: der ? der.cause : null, nuits: garde };
+}
+
+// ---------- SUI4 : les 3 feux ----------
+/**
+ * @param {{ arrivee: { nom: string, pct: number | null }[], vieuxManques?: number, compteur?: { n?: number, derniere?: string, derniereCause?: string } | null, demandes?: { classe: string, cause?: string, quand?: string }[], maintenant?: number }} e
+ */
+export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = [], maintenant = Date.now() }) {
+  const lues = arrivee.filter((a) => a.pct !== null), toutes = lues.length === arrivee.length;
+  const a100 = toutes && lues.every((a) => a.pct === 100) && !vieuxManques;
+  const n = (compteur && compteur.n) || 0;
+  const depuis = new Date(maintenant - 30 * J).toISOString().slice(0, 10);
+  const defauts = demandes.filter((d) => d.classe === 'défaut' && String(d.quand || '') >= depuis);
+  return [
+    { id: 'arrivee', titre: 'Ligne d’arrivée', vert: a100, texte: !toutes ? 'lecture en cours' : a100 ? 'les 4 déclarations à 100 %' : [lues.filter((a) => (a.pct ?? 0) < 100).map((a) => `${a.nom} ${a.pct} %`).join(', '), vieuxManques ? `${vieuxManques} papier${vieuxManques > 1 ? 's' : ''} en manque depuis plus de 30 j` : ''].filter(Boolean).join(' ; ') },
+    { id: 'nuits', titre: `${NUITS_VISEES} nuits sans alerte`, vert: n >= NUITS_VISEES, texte: compteur ? `${n} / ${NUITS_VISEES}${compteur.derniere ? ` · dernière alerte le ${compteur.derniere.split('-').reverse().join('/')} : ${compteur.derniereCause}` : ''}` : 'compteur pas encore lancé' },
+    { id: 'demandes', titre: 'Franck seulement H1-H4', vert: !defauts.length, texte: defauts.length ? `${defauts.length} demande${defauts.length > 1 ? 's' : ''} « défaut » en 30 j (${[...new Set(defauts.map((d) => d.cause))].join(', ')})` : '0 demande « défaut » en 30 j' }
+  ];
+}
+
+// ---------- Robot (op garde, quoi=bilan-nuit) ----------
+/**
+ * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, maintenant?: number }} [o]
+ */
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, maintenant = Date.now() } = {}) {
+  const s = await import('./_souvenirs.js');
+  const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
+  const sauvegarde = await lit('sauvegarde').catch(() => null);
+  const robots = robotsEnPanne ? await robotsEnPanne() : await (async () => {
+    const { coeurActif } = await import('./_coeur/robots.js');
+    if (!coeurActif()) return [];
+    const k = (await import('./_coeur/index.js')).coeur({ qui: 'bilan-nuit' });
+    return (await k.base.lire('qg_taches', { statut: 'ouverte' })).filter((t) => t.source === 'garde').map((t) => ({ titre: t.titre, date: t.date }));
+  })();
+  const ech = echeancesDuJour ? await echeancesDuJour() : await (async () => {
+    const { CALENDRIER } = await import('./_config.js'); const { echeances } = await import('./_calendrier.js');
+    return echeances(CALENDRIER, date).echeances.filter((e) => /déclaration|liasse|2031|2033|2065|2042|solde/i.test(e.quoi));
+  })();
+  const arrivee = (await lit('arrivee').catch(() => null))?.lignes || [];
+  const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, maintenant });
+  const ancien = await lit('compteur-nuits').catch(() => null);
+  const compteur = compteurSuivant(ancien, nuit, date);
+  await ecrit(`nuit:${date}`, { ...nuit, quand: new Date(maintenant).toISOString() });
+  await ecrit('compteur-nuits', compteur);
+  return { ok: true, date, ...nuit, compteur: { n: compteur.n, derniere: compteur.derniere, derniereCause: compteur.derniereCause } };
+}
+
+// SUI3 : une demande « défaut » est gardée 60 jours (état `demandes-defaut`) ; le feu 3 compte celles des 30 derniers jours.
+/** @param {{ quand: string, cause?: string, texte?: string }} d @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any> }} [o] */
+export async function noterDefaut(d, { lire, ecrire } = {}) {
+  const s = lire && ecrire ? null : await import('./_souvenirs.js');
+  const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
+  const limite = new Date(Date.parse(d.quand) - HISTORIQUE_NUITS * J).toISOString().slice(0, 10);
+  const liste = ((await lit('demandes-defaut').catch(() => null)) || []).filter((x) => String(x.quand) >= limite);
+  liste.push({ classe: 'défaut', quand: d.quand, cause: d.cause || 'hors H1 à H4', texte: d.texte || '' });
+  await ecrit('demandes-defaut', liste);
+  return liste.length;
+}
+
+// SUI4 : feux pour l'écran. L'écran donne la Ligne d'arrivée qu'il vient de calculer (elle est gardée pour le bilan de nuit).
+/** @param {{ arrivee: { nom: string, pct: number | null }[], vieuxManques?: number, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number }} o */
+export async function feuxEcran({ arrivee, vieuxManques = 0, lire, ecrire, maintenant = Date.now() }) {
+  const s = lire && ecrire ? null : await import('./_souvenirs.js');
+  const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
+  const [compteur, demandes] = await Promise.all([lit('compteur-nuits').catch(() => null), lit('demandes-defaut').catch(() => null)]);
+  if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
+  return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes || [], maintenant }), nuits: (compteur && compteur.nuits) || [] };
+}
