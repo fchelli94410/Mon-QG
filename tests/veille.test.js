@@ -32,3 +32,8 @@ test('config réelle : chaque règle a verifieLe et annees, objets vides ignoré
   for (const [k, v] of regles) { assert.ok('verifieLe' in v, `${k} sans verifieLe`); assert.ok('annees' in v || v.parAnnee, `${k} sans annees`); }
   assert.ok(!reglesAVerifier(FISCALITE, 2026, '2026-12-05').some((r) => r.regle === 'chemins'));
 });
+
+test('une loi de finances en discussion n’est pas listée comme règle à revérifier (elle a son propre suivi)', () => {
+  const r = reglesAVerifier({ loiFinances2027: { source: 'PLF', verifieLe: '2026-12-01', annees: [2026] } }, 2025, '2026-12-05');
+  assert.deepEqual(r, []);
+});

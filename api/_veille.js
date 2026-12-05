@@ -12,7 +12,8 @@ const JOUR = 86400000;
  */
 export function reglesAVerifier(fiscalite, an, aujourdhui, { ageMaxJours = 365 } = {}) {
   const t = Date.parse(aujourdhui);
-  const regles = Object.entries(fiscalite || {}).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length); // un objet vide n'est pas une règle
+  const regles = Object.entries(fiscalite || {}).filter(([nom, v]) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length // un objet vide n'est pas une règle
+    && !nom.startsWith('loiFinances')); // une loi en discussion a son propre suivi (suiviLoiFinances), ce n'est pas une règle en vigueur
   return regles.map(([nom, v]) => {
     const raisons = [];
     if (!v.source) raisons.push('sans source');
