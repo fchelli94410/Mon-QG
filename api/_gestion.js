@@ -109,10 +109,10 @@ export function avecNotes(perso, notes, erreur = null) {
   return sortie;
 }
 // Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer
-export function noterChiffreDans(notes, { an, cle, libelle, montant, source }, date) {
+export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu }, date) {
   const k = `annee${an}`;
   const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).filter((x) => !(cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()));
-  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date });
+  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true }); // 05/12 (A09)
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
@@ -367,6 +367,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (soc.id === 'perso') {
     const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
+    data.chiffresARelire = chiffresARelire(notes); // 05/12 (faille A09)
   }
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
@@ -375,14 +376,21 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (!notesErreur && !partoutErreur && !envoisErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
+// 05/12 (faille A09) : un chiffre lu dans un document n'est sûr qu'après une seconde lecture indépendante (montant_relu).
+// Sans seconde lecture : noté mais marqué « à relire » ; deux lectures différentes : refusé, rien n'est enregistré.
+/** @param {Record<string, any>} notes */
+export const chiffresARelire = (notes) => Object.entries(notes || {}).filter(([k, l]) => /^annee20\d\d$/.test(k) && Array.isArray(l))
+  .flatMap(([k, l]) => l.filter((x) => x && x.relu !== true).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' })));
 /** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
 export async function noterChiffre(a, souvenirs = null) {
   const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
   if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
+  const relu = a.montant_relu == null || a.montant_relu === '' ? null : Number(String(a.montant_relu).replace(/\s/g, '').replace(',', '.'));
+  if (relu != null && relu !== montant) return { erreur: `les deux lectures diffèrent (${montant} puis ${a.montant_relu}) : rien n'est noté ; relis le document une troisième fois` };
   const m = souvenirs || await import('./_souvenirs.js');
-  const entree = { an, cle, libelle, montant, source: String(a.source || '').slice(0, 200) };
+  const entree = { an, cle, libelle, montant, source: String(a.source || '').slice(0, 200), relu: relu != null };
   // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
   // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
   return enFile('chiffres', async () => {
@@ -390,7 +398,7 @@ export async function noterChiffre(a, souvenirs = null) {
       await m.etatEcrire('chiffres_connus', noterChiffreDans(await m.etatLire('chiffres_connus'), entree, aujourdhuiParis()));
       if (chiffrePresent(await m.etatLire('chiffres_connus'), entree)) {
         for (const k of [...caches.keys()]) caches.delete(k);
-        return { ok: true, an, libelle, montant, cle };
+        return { ok: true, an, libelle, montant, cle, ...(entree.relu ? { relu: true } : { a_relire: true, consigne: 'Chiffre noté mais PAS relu : relis-le dans le document et rappelle noter_chiffre avec montant_relu.' }) };
       }
     }
     return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };
