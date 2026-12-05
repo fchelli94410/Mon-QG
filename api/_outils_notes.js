@@ -270,6 +270,23 @@ export const OUTILS = [
     }
   },
   {
+    name: 'decider_lmnp',
+    title: "Enregistrer une décision de Franck sur l'écran LMNP",
+    description: "Fait à la place de Franck le clic de l'écran LMNP, SEULEMENT pour une décision qu'il a prise ou validée dans la discussion (dit_par_franck = ses mots). cle vient de etat_lmnp : banque.enRetard[].cle (débit : decision « perso », « lmnp <bien ou commun> », « fci: <quoi> » ou « chelsy: <quoi> ») ou a_classer[].cle (fichier : « ignore », « doublon », « suivre » ou « <bien>|<doc> »). Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.",
+    inputSchema: { type: 'object', required: ['cle', 'decision', 'dit_par_franck'], properties: { cle: { type: 'string' }, decision: { type: 'string' }, dit_par_franck: { type: 'string', description: 'Les mots de Franck qui valent cette décision.' }, an: { type: 'number' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      if (!String(a.dit_par_franck || '').trim()) return { erreur: 'Décision de Franck absente : demande-lui avant.' };
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      const an = Number(a.an) || Number(dayParis(new Date()).slice(0, 4));
+      try {
+        const { deciderDoc, deciderPointage } = await import('./_lmnp.js');
+        return /^(doc|fic)\|/.test(String(a.cle)) ? await deciderDoc(at, an, a.cle, a.decision) : await deciderPointage(at, an, a.cle, a.decision);
+      } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
     name: 'etat_lmnp',
     title: "Ce qui manque (écran LMNP de l'appli)",
     description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer ». À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. Lecture seule.",
