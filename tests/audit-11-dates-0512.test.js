@@ -43,8 +43,12 @@ test('G1 — date nue = date propre : exercice, reçu en N+1, revenus « apres �
   const f = (nom) => ({ id: nom, nom, lien: 'l', dossier: 'd' });
   assert.equal(L.cases(liasse, [f('Bilan LMNP 15.04.2026.pdf')], 2025, '2026-12-05')[0].etat, 'ok');
   assert.equal(L.cases(liasse, [f('Bilan LMNP 15.04.2026.pdf')], 2026, '2026-12-05')[0].etat, 'a_venir');
-  // la plaquette sans période n'est pas avalée : « à classer » (dossier fiscal compris)
-  assert.equal(L.nonReconnus([liasse], [f(env)], 2025, {}, { reconnusSeulement: true }).length, 1);
+  // la plaquette sans période n'est pas avalée : « à classer » (dossier fiscal compris) ; audit 12 (m2) : une seule fois, l'année
+  // du dossier (« LMNP25 ») ou, dossier sans année, celle de sa date de modification
+  assert.equal(L.nonReconnus([liasse], [{ ...f(env), dossier: 'x/LMNP25' }], 2025, {}, { reconnusSeulement: true }).length, 1);
+  const modifiee = { ...f(env), modifie: '2026-05-02T10:00:00Z' };
+  assert.equal(L.nonReconnus([liasse], [modifiee], 2026, {}, { reconnusSeulement: true }).length, 1);
+  assert.equal(L.nonReconnus([liasse], [modifiee], 2025, {}, { reconnusSeulement: true }).length, 0);
 });
 
 test('M1 — date nue dans un relevé : une période selon moisSuivant / couvrePrecedent du type', () => {
