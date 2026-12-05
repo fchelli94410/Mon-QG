@@ -50,12 +50,10 @@
     return `<header class="entete"><h1>LMNP</h1>
       <div class="an">${ans.map((x) => `<button data-an="${x}" class="${x === an ? 'actif' : ''}">${x}</button>`).join('')}</div>
       <div class="droite">${maj ? `<span>Vérifié à ${maj}</span>` : ''}${donnees && ((donnees.erreursLecture || []).length || (donnees.verifPartout && donnees.verifPartout.erreur)) ? `<span style="color:#c0392b;font-weight:600" title="${[...(donnees.erreursLecture || []), donnees.verifPartout && donnees.verifPartout.erreur].filter(Boolean).join(' | ').replace(/"/g, "'")}">⚠ Lecture incomplète : résultat à ne pas croire</span>` : ''}${donnees && donnees.autocontrole && !donnees.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${donnees.autocontrole.anomalies.map((a) => a.code + ' ' + (a.bien || '') + ' ' + (a.document || '') + ' ' + (a.periode || '')).join(' | ').replace(/"/g, "'")}">⚠ Autocontrôle : ${donnees.autocontrole.anomalies.length} anomalie(s)</span>` : ''}${chiffres && chiffres.autocontrole && !chiffres.autocontrole.ok ? `<span style="color:#c0392b;font-weight:600" title="${chiffres.autocontrole.anomalies.map((a) => a.detail).join(' | ').replace(/"/g, "'")}">⚠ Calculs : ${chiffres.autocontrole.anomalies.length} écart(s), ne pas déclarer</span>` : ''}<button class="btn" id="actu">Actualiser</button><a class="btn" href="/comptes">← Mes comptes</a></div></header>
-      <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">Ce qui manque</button>
-      <button data-o="chiffres" class="${onglet === 'chiffres' ? 'actif' : ''}">Les chiffres</button>
-      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">L'impôt</button>
-      <button data-o="tout" class="${onglet === 'tout' ? 'actif' : ''}">Tout voir</button>
-      <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button>
-      <button data-o="collecte" class="${onglet === 'collecte' ? 'actif' : ''}">Collecte</button></nav>`;
+      <nav class="onglets"><button data-o="manque" class="${onglet === 'manque' ? 'actif' : ''}">À faire</button>
+      <button data-o="chiffres" class="${onglet === 'chiffres' || onglet === 'tout' ? 'actif' : ''}">Chiffres</button>
+      <button data-o="impot" class="${onglet === 'impot' ? 'actif' : ''}">Impôt</button>
+      <button data-o="declaration" class="${onglet === 'declaration' ? 'actif' : ''}">Déclaration</button></nav>${onglet === 'collecte' || onglet === 'acces' ? '<p><button class="lien-reglages" data-o="manque">‹ Retour à « À faire »</button></p>' : ''}`; // 05/12 : 4 onglets ; « Tout voir » sous Chiffres, Collecte dans Réglages
   }
 
   function brancher() {
@@ -410,7 +408,7 @@
       <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr></tbody></table>
       <p class="sous" style="margin-top:12px">Reste à reporter sur les années suivantes : ${eur(f.reportsFin.ard)} d'amortissements et ${eur(f.reportsFin.deficits)} de déficits.</p></section>
       ${points.length ? `<section class="bloc"><h2>Points à vérifier</h2><ul class="points">${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
-      <p class="sous">Source : ${esc(c.registre)}</p>`;
+      <p class="sous">Source : ${esc(c.registre)}</p><p><button class="lien-reglages" data-o="tout">Tout voir, ligne par ligne ›</button></p>`;
   }
 
   async function chargerImpot(frais) {
@@ -652,25 +650,13 @@
     const d = donnees;
     let corps = '';
     if (onglet === 'manque') {
-      const t = d.total;
       const nJeu = window.LMNPJeu ? window.LMNPJeu.cartes(d).length : 0;
-      corps = `<button class="lance-jeu" id="jeu-go"><span class="e">${nJeu ? '🎯' : '🏆'}</span><span><b>On en est où ?</b><span>${nJeu ? 'Je te montre ce qui manque, une carte à la fois.' : 'Tout est à jour. Viens voir !'}</span></span><span class="nb">${nJeu}</span></button>
-        <div class="resume">
-        <div class="tuile" style="--c:var(--ok)"><div class="nb">${t.ok}</div><div class="nom">Reçus</div></div>
-        <div class="tuile" style="--c:var(--manque)"><div class="nb">${t.manque}</div><div class="nom">Manquants</div></div>
-        <div class="tuile" style="--c:var(--verif)"><div class="nb">${t.a_verifier}</div><div class="nom">À vérifier</div></div>
-        <div class="tuile" style="--c:var(--venir)"><div class="nb">${t.a_venir}</div><div class="nom">À venir</div></div></div>
-        ${d.close ? `<p class="phrase">✓ Année ${d.an} close : tous les documents sont fournis, rien à faire.</p>` : ''}
-        ${t.introuvable ? `<p class="sous">∅ ${t.introuvable > 1 ? `${t.introuvable} documents introuvables : tu ne les as pas ; ils ne sont pas comptés comme reçus et je ne te les redemande pas` : "1 document introuvable : tu ne l'as pas ; il n'est pas compté comme reçu et je ne te le redemande pas"} (cases grises).</p>` : ''}
-        ${aClasser(d)}
-        <section class="bloc"><h2>À récupérer</h2><p class="sous">Documents en retard au ${d.aujourdhui.split('-').reverse().join('/')}, et où les trouver.</p>${aRecuperer(d)}</section>
-        <section class="bloc"><h2>Paiements sans justificatif</h2>${paiements(d)}</section>
-        <div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
+      const ligneClose = d.close ? `<p class="phrase">✓ Année ${d.an} close : tous les documents sont fournis, rien à faire.</p>` : '';
+      corps = window.LMNPAFaire.vue(d, { esc, aRecuperer, aClasser, paiements, carteBien, nJeu, ligneClose, legende: `<div class="legende"><span><i style="background:var(--ok-fond);border:1px solid var(--ok)"></i>Reçu (cliquer pour ouvrir)</span>
         <span><i style="background:var(--manque-fond);border:1px solid var(--manque)"></i>Manquant</span>
         <span><i style="background:var(--verif-fond);border:1px solid var(--verif)"></i>À vérifier (aucune réservation ce mois-là ?)</span>
         <span><i style="background:var(--venir-fond);border:1px solid var(--venir)"></i>Pas encore dû</span>
-        <span><i style="background:var(--introuvable-fond);border:1px solid var(--introuvable)"></i>Introuvable (tu ne l'as pas)</span></div>
-        ${d.biens.map(carteBien).join('')}`;
+        <span><i style="background:var(--introuvable-fond);border:1px solid var(--introuvable)"></i>Introuvable (tu ne l'as pas)</span></div>` }); // 05/12 : maquette téléphone validée (onglet « À faire »)
     } else if (onglet === 'chiffres') {
       corps = vueChiffres();
     } else if (onglet === 'collecte') {

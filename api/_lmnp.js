@@ -376,6 +376,7 @@ export const anneeDuDossier = (chemin) => {
   }
   return null;
 };
+const HORS_SUIVI = /(?:^|\/)[^/]*\b(?:locataires?|litiges?)\b[^/]*(?:\/|$)/i;
 export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
   const periode = opts.periode || ((nom, d, doc) => periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
@@ -398,7 +399,7 @@ export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
     if (!d && !anneeDuDossier(f.dossier)) while (closes[anF]) anF++;
     if (sansPeriode) return anF === an;
     if (opts.reconnusSeulement || anF !== an || (!d && !anneeDuDossier(f.dossier))) return false;
-    return !lus.length;
+    return !lus.length && !HORS_SUIVI.test(f.dossier || ''); // 05/12 (Franck) : dossiers locataires et litiges = pièces hors compta, jamais « à classer »
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
