@@ -144,6 +144,7 @@
       <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${eur(x.cases[k])}</td></tr>`).join('')}</tbody></table>
       ${x.points.map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
       <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'} Source : ${esc(x.source || '')}.</p></section>`;
+  }
 
   // 05/12 (faille A08) : chaque case de l'an dernier absente cette année est signalée, sauf cause écrite
   function vueComparaison(x) {

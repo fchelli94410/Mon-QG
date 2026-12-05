@@ -341,20 +341,10 @@
       <tr><td>Déficit de l'année (ligne 860)</td><td>${eur(L.d[860])}</td></tr>${L.d.perdus ? `<tr><td>Déficits perdus (plus de 10 ans, non reportables)</td><td>${eur(L.d.perdus)}</td></tr>` : ''}<tr class="tot"><td>Déficits restant à reporter (ligne 870)</td><td>${eur(L.d[870])}</td></tr>
       <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
       <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
-      ${L.e39 ? blocEtat39C(L.e39) : ''}
+      ${L.e39 ? window.LMNPEtat39C(L.e39, { esc, eur }) : ''}
       ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
       <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
       <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
-  }
-
-  // 05/12 : état de suivi des amortissements dont la déduction est écartée (art. 39 C), total de l'activité puis un état par bien
-  function blocEtat39C(e) {
-    const lignes = [['detention', 'A — % de détention (personne physique)'], ['B', 'B — Amortissements non déduits des exercices antérieurs'], ['C', 'C — Amortissements non déduits de l\'exercice'], ['D', 'D — Total avant imputation (B + C)'],
-      ['limite', 'F — Limite : loyers acquis diminués des autres charges'], ['G', 'G — Imputés sur le résultat de l\'exercice'], ['H', 'H — Restant à déduire sur les exercices suivants (B de l\'an prochain)']];
-    const val = (o, k) => (k === 'detention' ? `${o[k]} %` : eur(o[k]));
-    return `<section class="bloc"><h2>7. État de suivi des amortissements (article 39 C)</h2><div class="defile"><table class="chiffres liste"><thead><tr><th class="txt"></th><th>Total (liasse)</th>${e.biens.map((b) => `<th>${esc(b.nom)}</th>`).join('')}</tr></thead>
-      <tbody>${lignes.map(([k, lib]) => `<tr class="${k === 'D' || k === 'H' ? 'tot' : ''}"><td class="txt">${lib}</td><td>${val(e.total, k)}</td>${e.biens.map((b) => `<td>${val(b, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="sous">Un état par bien est demandé par le formulaire ; le total est sûr (une seule activité de loueur en meublé). Répartition par bien : ${esc(e.sourceB)} pour B, prorata des dotations pour C, prorata de B pour G.</p></section>`;
   }
 
   function blocParMois(c) {

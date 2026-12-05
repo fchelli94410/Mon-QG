@@ -74,6 +74,7 @@
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
 | `public/lmnp.css` | Styles de l'écran LMNP |
+| `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : état de suivi des amortissements écartés (art. 39 C), total et par bien |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 
