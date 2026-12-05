@@ -59,7 +59,7 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 |---|---|---|
 | `docs/PROMPT-CADRAGE-COMPTA.md` (v6) | en vigueur pour l'étape 1 | — |
 | `docs/CADRAGE-COMPTA.md` | v1.0 validée le 05/12/2026, figée | — |
-| `docs/CAHIER-DES-CHARGES-COMPTA.md` (v1, 05/12) | point de départ de l'étape 2 | deviendra la v2 du cahier des charges, signée |
+| `docs/CAHIER-DES-CHARGES-COMPTA.md` (v2, 05/12) | v2 écrite (77 exigences, Must 56 % de l'effort), **à signer par Franck** | à la signature : rangement de son § 7 |
 | `docs/ETAT-DES-LIEUX.md` (05/12) | à jour ; preuve de 2025 | repris dans le cadrage § 0 ; archivé après l'étape 2 |
 | `docs/MATRICE-EXIGENCES.md` (04/12) | à jour pour 22 exigences | fusionnée dans le cahier des charges (étape 2) puis dans le plan de tests (étape 5) |
 | `docs/AUDIT-FAILLES.md` (05/12) | à jour, 0 faille ouverte sur 18 | annexe du plan de tests (étape 5) |
