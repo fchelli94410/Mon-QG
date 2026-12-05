@@ -31,7 +31,8 @@ test('M1 — relevé de gérance arrêté au 30/11 : novembre, avec ou sans « 2
     const nom = `${pre}Relevé de gérance Poulet du 30${s}11${s}2025.pdf`;
     assert.deepEqual(per(nom, crg), { annee: 2025, mois: 11 }, nom);
   }
-  assert.deepEqual(per('2025-11-30 - Relevé de gérance Poulet.pdf', crg), { annee: 2025, mois: 11 });
+  // 05/12 (audit 10) : la tête « AAAA-MM-JJ - » est une date de RÉCEPTION (robots), jamais une date d'arrêté → mois précédent
+  assert.deepEqual(per('2025-11-30 - Relevé de gérance Poulet.pdf', crg), { annee: 2025, mois: 10 });
   // émis début décembre (jour 10 de la config, ± 7) : novembre
   for (const nom of ['Relevé de gérance Poulet du 04 12 2025.pdf', '2025 - Relevé de gérance Poulet du 04 12 2025.pdf', '2025-12-04 - Relevé de gérance Poulet.pdf'])
     assert.deepEqual(per(nom, crg), { annee: 2025, mois: 11 }, nom);
@@ -109,16 +110,35 @@ function* datesTest(n) {
 }
 const corps = ['Papier', 'Relevé de gérance Poulet', 'Attestation intérêts', 'Liasse fiscale', 'PV AGO', 'Facture'];
 
-test('Invariance — même date en tête, au milieu (5 séparateurs) ou derrière « AAAA - » : exactement la même période', () => {
+// 05/12 (audit 10) : l'invariance porte sur le SÉPARATEUR et sur la présence du préfixe « AAAA - », plus sur tête vs milieu.
+// Pourquoi : la tête « AAAA-MM-JJ - » est posée par les robots avec le jour de RÉCEPTION (api/_boite.js dateDoc) et la date de
+// modification est le jour de rangement : ce sont des dates de réception, jamais des dates d'arrêté ; « du JJ MM AAAA » au milieu
+// est la date PROPRE du document (arrêté, émission). Deux sortes de date, deux règles (moisSuivant : réception → toujours le mois
+// précédent ; propre du 24 au 31 → son mois). Le préfixe « AAAA - » ne change rien quand la date propre est cohérente avec lui ;
+// sinon (exercice, reçu en N+1, revenus : date qui tombe sur une autre année) l'année seule gagne (audit 6, A).
+test('Invariance — même date propre (« du » / « au », 5 séparateurs) avec ou sans « AAAA - » : même période ; tête = réception', () => {
   assert.ok(uniques.length >= 10, `${uniques.length} types`);
   let cas = 0;
+  const S = (doc) => D.sorteDe(doc);
   for (const { an, mois, jour } of datesTest(80)) {
     const [j, m] = [String(jour).padStart(2, '0'), String(mois).padStart(2, '0')];
     for (const c of corps) {
-      const ecritures = [`${an}-${m}-${j} - ${c}.pdf`, ...SEPS.map((s) => `${c} du ${j}${s}${m}${s}${an}.pdf`), `${an} - ${c} du ${j} ${m} ${an}.pdf`];
+      const milieu = [...SEPS.map((s) => `${c} du ${j}${s}${m}${s}${an}.pdf`), `${c} au ${j} ${m} ${an}.pdf`];
+      const prefixe = SEPS.map((s) => `${an} - ${c} du ${j}${s}${m}${s}${an}.pdf`);
       for (const { id, doc } of variantes) {
-        const ref = JSON.stringify(per(ecritures[0], doc));
-        for (const nom of ecritures.slice(1)) { assert.equal(JSON.stringify(per(nom, doc)), ref, `${id} ${JSON.stringify(doc)} : « ${nom} » ≠ « ${ecritures[0]} »`); cas++; }
+        const ref = JSON.stringify(per(milieu[0], doc));
+        for (const nom of milieu.slice(1)) { assert.equal(JSON.stringify(per(nom, doc)), ref, `${id} : « ${nom} » ≠ « ${milieu[0]} »`); cas++; }
+        const seule = per(`${an} - ${c}.pdf`, doc), p = per(milieu[0], doc);
+        const coherente = ['mois', 'trimestre', 'an'].includes(S(doc)) || (p && seule && p.annee === seule.annee) || (p && !seule);
+        const attendu = JSON.stringify(coherente ? p : seule);
+        for (const nom of prefixe) { assert.equal(JSON.stringify(per(nom, doc)), attendu, `${id} : « ${nom} »`); cas++; }
+        // tête AAAA-MM-JJ = date de réception : même période que la date de modification (documents mensuels)
+        if (S(doc) === 'mois') {
+          const tete = per(`${an}-${m}-${j} - ${c}.pdf`, doc);
+          assert.deepEqual(tete, periodeDuDocument(`${c}.pdf`, { an, mois, jour }, doc, 'modif'), `${id} tête/modif ${an}-${m}-${j}`);
+          if (doc.moisSuivant && !doc.couvrePrecedent) assert.deepEqual(tete, mois === 1 ? { annee: an - 1, mois: 12 } : { annee: an, mois: mois - 1 }, `${id} tête ${an}-${m}-${j}`);
+          cas++;
+        }
       }
     }
   }
