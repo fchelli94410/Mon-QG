@@ -1,0 +1,71 @@
+// 05/12 (COL5) : les débits de FCI et Chelsy étaient déclarés « sans facture » d'office par le robot de pointage.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jugerDebitsSociete, montantsDuNom, cleBanque } from '../api/_banque_societe.js';
+import { debitsSociete, decisionGestionValide, SOCIETES } from '../api/_gestion.js';
+import { aTrancherGestion } from '../api/_garde.js';
+
+const MAINTENANT = Date.parse('2026-12-05T12:00:00Z');
+const ops = [
+  { compte: '512001', date: '2026-07-28', libelle: 'Prlv Paypal Openai', montant: 23, sens: 'debit' },
+  { compte: '512001', date: '2026-07-05', libelle: 'Ech Pret 123 Capital', montant: 800, sens: 'debit' },
+  { compte: '512001', date: '2026-03-10', libelle: 'Carte Leroy Merlin', montant: 61.2, sens: 'debit' },
+  { compte: '512001', date: '2026-11-20', libelle: 'Prlv Sfr', montant: 30, sens: 'debit' },
+  { compte: '512001', date: '2026-10-02', libelle: 'Coupons Stmicro', montant: 8.07, sens: 'credit' },
+  { compte: '512300', date: '2026-04-02', libelle: 'Achat Stmicroelectronics', montant: 500, sens: 'debit' },
+];
+const fichiers = [{ nom: '2026-07-27 - OpenAI - ChatGPT (reçu PayPal) - 23,00 € - FCI.msg' }, { nom: '2026-11 - Facture SFR.pdf' }];
+const regles = [{ re: 'Ech Pr[êe]t', compte: '164100', piece: false, raison: "échéance de prêt : le tableau d'amortissement fait foi" }, { re: '^Achat Stmicro', compte: '503128', comptes: ['512300'], piece: false, raison: "avis d'opéré" }];
+
+test('chaque débit d’une société a un statut : papier par montant, par fournisseur, règle sans facture, à justifier', () => {
+  const r = jugerDebitsSociete({ operations: ops, fichiers, regles, maintenant: MAINTENANT });
+  const st = Object.fromEntries(r.lignes.map((l) => [l.libelle, l.statut]));
+  assert.deepEqual(st, { 'Prlv Paypal Openai': 'justifié', 'Ech Pret 123 Capital': 'sans facture', 'Carte Leroy Merlin': 'à justifier', 'Prlv Sfr': 'justifié', 'Achat Stmicroelectronics': 'sans facture' });
+  assert.equal(r.total, 5); // le coupon (crédit) n'est pas jugé ici (COL12)
+  assert.equal(r.bloquant, true); // Leroy Merlin à justifier depuis plus de 45 jours
+  assert.equal(r.aJustifier[0].cle, 'banque|512001|2026-03-10|61.20');
+});
+
+test('règle propre à un compte : ne s’applique pas aux autres comptes ; décision écrite = décidé', () => {
+  const autre = [{ ...ops[5], compte: '512001' }];
+  assert.equal(jugerDebitsSociete({ operations: autre, fichiers: [], regles }).lignes[0].statut, 'à justifier');
+  const r = jugerDebitsSociete({ operations: [ops[2]], fichiers: [], regles, decisions: { [cleBanque(ops[2])]: 'sans facture : achat perso remboursé' } });
+  assert.equal(r.lignes[0].statut, 'décidé');
+  assert.equal(r.bloquant, false);
+});
+
+test('un fichier ne justifie qu’un débit, et seulement à 45 jours au plus', () => {
+  const deux = [ops[0], { ...ops[0], date: '2026-07-29' }, { ...ops[0], date: '2026-12-01' }];
+  const r = jugerDebitsSociete({ operations: deux, fichiers: [fichiers[0]], maintenant: MAINTENANT });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'à justifier', 'à justifier']);
+});
+
+test('montants lus dans les noms de fichiers', () => {
+  assert.deepEqual(montantsDuNom('2026-01 - x - 1 234,56 € - 23.00€ - 7,5 €'), [123456, 2300]);
+  assert.deepEqual(montantsDuNom('Facture 2026-07-27.pdf'), []);
+});
+
+test('décision banque| acceptée pour FCI et Chelsy seulement, avec une raison', () => {
+  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci'), perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
+  assert.equal(decisionGestionValide('banque|512001|2026-03-10|61.20', 'sans facture : perso', fci), true);
+  assert.equal(decisionGestionValide('banque|512001|2026-03-10|61.20', 'x', fci), false);
+  assert.equal(decisionGestionValide('banque|512001|2026-03-10|61.20', 'sans facture : perso', perso), false);
+});
+
+test('relevés lus par compte : un relevé illisible est dit ; perso n’a pas de débits jugés ici', async () => {
+  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
+  const texte = 'Ancien solde créditeur au 30.06.2026 100,00\n28.07 28.07 Prlv Paypal Openai 23,00 ¨\nTotal des opérations 23,00\nNouveau solde créditeur au 31.07.2026 77,00';
+  const lire = async () => ({ 512001: [{ nom: '2026-07 cc.pdf', texte }, { nom: '2026-08 cc.pdf', texte: 'rien' }], 512200: { nonLu: true, erreur: 'OneDrive a répondu 500' } });
+  const lus = new Map([['d', { fichiers: [{ id: '1', ...fichiers[0] }] }]]);
+  const { juge, erreurs } = await debitsSociete('t', fci, 2026, lus, {}, lire);
+  assert.equal(juge.total, 1);
+  assert.equal(juge.parStatut['justifié'], 1);
+  assert.equal(erreurs.length, 2);
+  const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
+  assert.equal((await debitsSociete('t', perso, 2026, lus, {}, lire)).juge, null);
+});
+
+test('nuit : les débits à justifier d’une société deviennent un point à trancher', () => {
+  const l = aTrancherGestion([{ nom: 'FCI', groupes: [], banque: { aJustifier: [{ date: '2026-03-10', libelle: 'Carte Leroy Merlin', montant: 61.2 }] } }]);
+  assert.deepEqual(l, ['FCI · banque : 1 débit à justifier (10/03/2026 Carte Leroy Merlin 61.2 €)']);
+});

@@ -449,6 +449,11 @@
        "mots": {
         "re": "esp[èe]ces titres"
        },
+       "banque": {
+        "releve": {
+         "re": "esp[èe]ces titres"
+        }
+       },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
       },
@@ -471,6 +476,14 @@
        "activite": true,
        "mots": {
         "re": "couponnement|avis de coupon"
+       },
+       "banque": {
+        "releve": {
+         "re": "esp[èe]ces titres"
+        },
+        "op": {
+         "re": "^(coupons?|dividendes?)\\b"
+        }
        },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des coupons)"

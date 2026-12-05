@@ -168,6 +168,11 @@ export function lecturesIncompletes(etats) {
 /** @param {any[]} etats états etatGestion @returns {string[]} */
 export function aTrancherGestion(etats) {
   const l = [];
+  for (const d of etats || []) {
+    // 05/12 (COL5) : débits de la banque sans papier ni décision (FCI, Chelsy)
+    const aj = (d && d.banque && d.banque.aJustifier) || [];
+    if (aj.length) l.push(`${d.nom} · banque : ${aj.length} débit${aj.length > 1 ? 's' : ''} à justifier (${aj.slice(0, 3).map((x) => `${x.date.split('-').reverse().join('/')} ${x.libelle.slice(0, 30)} ${x.montant} €`).join(', ')}${aj.length > 3 ? ', …' : ''})`);
+  }
   for (const d of etats || []) for (const g of (d && d.groupes) || []) {
     const n = (g.aClasser || []).length;
     if (n) l.push(`${d.nom} · ${g.nom} : ${n} fichier${n > 1 ? 's' : ''} à classer (${g.aClasser.slice(0, 3).map((f) => f.nom).join(', ')}${n > 3 ? ', …' : ''})`);
@@ -182,7 +187,7 @@ export function aTrancherGestion(etats) {
 export function texteATrancher(liste, quand, an = '') {
   const t = textePapiers(liste, quand, an), n = liste.length;
   return {
-    titre: `${an ? an + ' : ' : ''}${n} point${n > 1 ? 's' : ''} à trancher (fichiers à classer, cases à vérifier)`,
+    titre: `${an ? an + ' : ' : ''}${n} point${n > 1 ? 's' : ''} à trancher (fichiers à classer, cases à vérifier, débits à justifier)`,
     detail: t.detail.replace(/\. Dire à Claude : .*$/, '. Dire à Claude : « tranche les points de la collecte » (preuve sur le relevé ou le fichier, puis decider_gestion).'),
     source_id: `trancher:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
   };

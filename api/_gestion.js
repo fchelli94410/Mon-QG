@@ -73,6 +73,8 @@ export function decisionGestionValide(cle, decision, soc = null) {
   // 04/12 (audit) : chiffres permis dans l'id du groupe (décisions sur les3m, les5fantastiques refusées)
   const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
+  // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -245,8 +247,31 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   const mal = malAdresse(doc, d, comptable);
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }
+// 05/12 (COL12) : la banque juge aussi les entrées d'argent. doc.banque = { releve: expression du nom du relevé, op?: expression
+// du libellé qui exige le papier (coupons, dividendes) }. Une case « à vérifier » d'un mois couvert par un relevé lu :
+// - sans « op » (le relevé est lui-même le papier) : ok, couverte par ce relevé ;
+// - avec « op » : une opération de ce mois qui répond → le papier est exigé (manque) ; aucune → sans objet, preuve = le relevé.
+// Mois non couvert ou relevé illisible : la case reste « à vérifier » (jamais deviné).
+/** @param {any} doc @param {any[]} cs @param {any[] | null | undefined} releves [{ nom, lien, du, au, operations }] */
+export function jugerParBanque(doc, cs, releves) {
+  if (!doc.banque || !Array.isArray(releves) || !releves.length) return cs;
+  const fr = (d) => d.split('-').reverse().join('/');
+  return cs.map((c) => {
+    if (c.etat !== 'a_verifier' || !/^\d{4}-\d{2}$/.test(String(c.periode))) return c;
+    const debut = `${c.periode}-01`, [a, m] = c.periode.split('-').map(Number);
+    const fin = `${c.periode}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`;
+    // couvert : le relevé part d'avant le 1er du mois et va au moins jusqu'à sa fin (ancien solde au 31.07 → août couvert)
+    const r = releves.find((x) => x && x.du && x.au && x.du < debut && x.au >= fin);
+    if (!r) return c;
+    const preuve = `relevé « ${r.nom} » (du ${fr(r.du)} au ${fr(r.au)})`;
+    if (!doc.banque.op) return { ...c, etat: 'ok', banque: true, motif: `couvert par le ${preuve}`, fichiers: [{ nom: r.nom, lien: r.lien || null }] };
+    const ops = (r.operations || []).filter((o) => String(o.date).slice(0, 7) === c.periode && doc.banque.op.test(o.libelle));
+    if (ops.length) return { ...c, etat: 'manque', banque: true, motif: `exigé : ${ops.map((o) => `${o.libelle} ${Number(o.montant).toFixed(2).replace('.', ',')} € le ${fr(o.date)}`).join(' ; ')} sur le ${preuve}` };
+    return { ...c, etat: 'ok', decision: 'sansobjet', banque: true, motif: `sans objet : aucun mouvement de ce type sur le ${preuve}` };
+  });
+}
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
-export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO, fiches = /** @type {Map<string, any> | null} */ (null)) {
+export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO, fiches = /** @type {Map<string, any> | null} */ (null), banque = /** @type {Map<string, any[]> | null} */ (null)) {
   // 26/11 : une case rouge est d'abord cherchée dans tout OneDrive (nom qui cite la société, mêmes mots, même période)
   const entite = soc.id === 'perso' ? /finances personnelles|perso/ : soc.attendu;
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
@@ -276,7 +301,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       if (doc.dossiers) fs = unique([...fs, ...de(doc.dossiers.map((d) => (typeof d === 'function' ? d(an) : d))).filter((f) => !doc.dossiersMots || f.pour || doc.dossiersMots.test(f.nom)).map(classe)]);
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
-      const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
+      const cs = jugerParBanque(doc, appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj), banque && banque.get(doc.id))
         .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
         // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
         .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
@@ -343,6 +368,57 @@ const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id)
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 const ENVOIS = new Map(); // an → { t, l } : mails envoyés de l'année (lecture lente), communs aux 4 sociétés
+/** 05/12 (COL12) : Map(doc.id → relevés décodés) pour les documents qui ont « banque » ; relevés pris parmi les fichiers déjà lus
+ * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {any} [lire] */
+export async function relevesPourBanque(at, soc, an, lus, lire = null) {
+  const banque = new Map(), erreurs = [];
+  const docs = soc.groupes.flatMap((gr) => gr.docs).filter((d) => d.banque && d.banque.releve);
+  if (!docs.length) return { banque, erreurs };
+  const tous = [...lus.values()].flatMap((v) => (v && v.fichiers) || []);
+  const texteDe = lire || (await import('./_compta.js')).texteDe;
+  const { lireReleveCA } = await import('./_releves.js');
+  const decodes = new Map();
+  for (const doc of docs) {
+    const fs = tous.filter((f, i, l) => /\.pdf$/i.test(f.nom) && String(f.nom).startsWith(String(an)) && doc.banque.releve.test(f.nom) && l.findIndex((x) => x.id === f.id) === i);
+    const liste = [];
+    for (const f of fs) {
+      if (!decodes.has(f.id)) {
+        const r = /** @type {any} */ (await texteDe(at, f).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
+        decodes.set(f.id, r.erreurs && r.erreurs.length && !r.du ? { erreur: `${f.nom} : ${r.erreurs[0]}` } : { nom: f.nom, lien: f.lien || null, du: r.du, au: r.au, operations: r.operations || [] });
+      }
+      const x = decodes.get(f.id);
+      if (x.erreur) { if (!erreurs.includes(x.erreur)) erreurs.push(x.erreur); } else liste.push(x);
+    }
+    banque.set(doc.id, liste);
+  }
+  return { banque, erreurs };
+}
+/** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
+ * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
+  const { FCI, CHELSY } = await import('./_config.js');
+  const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;
+  if (!rcfg) return { juge: null, erreurs: [] };
+  const { relevesComptes, lireReleveCA } = await import('./_releves.js');
+  const parCompte = await (lire || relevesComptes)(at, rcfg, an);
+  const erreurs = [], operations = [], regles = [];
+  for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
+    const l = parCompte[c.compte];
+    regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
+    if (!l) continue;
+    if (!Array.isArray(l)) { erreurs.push(`débits non jugés (compte ${c.compte}) : ${l.erreur}`); continue; }
+    for (const r of l) {
+      const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
+      if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
+      operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
+    }
+  }
+  const { jugerDebitsSociete } = await import('./_banque_societe.js');
+  const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
+  // règles propres au compte d'abord (compte-titres), puis celles de la société
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions });
+  return { juge: { ...juge, lignes: undefined, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+}
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const soc = societeDe(societe);
@@ -396,14 +472,20 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 05/12 (COL2) : fiches d'identité des papiers (contenu lu la nuit) ; base non lue → classement par le nom seulement, et c'est dit
   const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => ((x && x.fichiers) || []).map((f) => f.id))).catch((e) => ({ fiches: null, erreur: e.message }));
   top('fiches des pièces');
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
+  // 05/12 (COL12) : relevés bancaires des documents jugés par la banque (doc.banque), lus et décodés ; illisible = dit, case laissée « à vérifier »
+  const { banque, erreurs: erreursBanque } = await relevesPourBanque(at, soc, an, lus);
+  top('relevés (COL12)');
+  // 05/12 (COL5) : chaque débit des relevés de la société jugé (papier, décision ou « sans facture » prouvé par la règle)
+  const { juge: jugeBanque, erreurs: erreursDebits } = await debitsSociete(at, soc, an, lus, decisions);
+  top('débits jugés (COL5)');
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
     const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
     data.chiffresARelire = chiffresARelire(notes); // 05/12 (faille A09)
   }
   top('calcul et années passées');
-  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, data.erreursLectureAnciens || []);
+  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel

@@ -400,7 +400,9 @@
    {
     "re": "Commission de mouvement|Tenue de compte|Cotis.*Offre|Frais annuels|Commission d'intervention|Intérêts débiteurs",
     "compte": "627500",
-    "lib": "Frais bancaires"
+    "lib": "Frais bancaires",
+    "piece": false,
+    "raison": "frais de banque : le relevé et l'e-relevé des frais font foi"
    },
    {
     "re": "Franck Chelli Gs",
@@ -423,7 +425,9 @@
    {
     "re": "^Virement (Web |De )?Chelsy Invest|Virement interne",
     "compte": "580000",
-    "lib": "Virement interne (compte courant ↔ compte excédent)"
+    "lib": "Virement interne (compte courant ↔ compte excédent)",
+    "piece": false,
+    "raison": "virement entre les comptes de Chelsy Invest"
    }
   ],
   "comptes": [

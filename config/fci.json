@@ -860,22 +860,30 @@
    {
     "re": "Ech Pr[êe]t.*Int[ée]r[êe]ts",
     "compte": "661160",
-    "lib": "Intérêts de l'emprunt"
+    "lib": "Intérêts de l'emprunt",
+    "piece": false,
+    "raison": "échéance de prêt : le tableau d'amortissement fait foi"
    },
    {
     "re": "Ech Pr[êe]t.*Capital",
     "compte": "164100",
-    "lib": "Remboursement de l'emprunt"
+    "lib": "Remboursement de l'emprunt",
+    "piece": false,
+    "raison": "échéance de prêt : le tableau d'amortissement fait foi"
    },
    {
     "re": "Ech Pr[êe]t.*Com Gar",
     "compte": "627503",
-    "lib": "Commission de garantie"
+    "lib": "Commission de garantie",
+    "piece": false,
+    "raison": "échéance de prêt : le tableau d'amortissement fait foi"
    },
    {
     "re": "Commission d.intervention|Cotis Offre Compte|Offre Pro by CA|Int[ée]r[ée]ts d[ée]biteurs|Frais annuels",
     "compte": "627500",
-    "lib": "Frais bancaires"
+    "lib": "Frais bancaires",
+    "piece": false,
+    "raison": "frais de banque : le relevé et le relevé annuel des frais font foi"
    },
    {
     "re": "La Mondiale Retraite",
@@ -895,7 +903,9 @@
    {
     "re": "URSSAF",
     "compte": "646100",
-    "lib": "Cotisations Urssaf du gérant"
+    "lib": "Cotisations Urssaf du gérant",
+    "piece": false,
+    "raison": "cotisation Urssaf : échéancier et attestation suivis au catalogue"
    },
    {
     "re": "Virement Web chelli Sg.*Lyr",
@@ -910,7 +920,9 @@
    {
     "re": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
     "compte": "580000",
-    "lib": "Virement interne (compte courant ↔ compte excédent)"
+    "lib": "Virement interne (compte courant ↔ compte excédent)",
+    "piece": false,
+    "raison": "virement entre les comptes de FCI"
    },
    {
     "re": "Up My Factory",
@@ -921,27 +933,37 @@
    {
     "re": "othenys|S\\.a\\.s\\. Othe",
     "compte": "455006",
-    "lib": "Compte courant Othenys"
+    "lib": "Compte courant Othenys",
+    "piece": false,
+    "raison": "avance en compte courant d'associé : le relevé fait foi"
    },
    {
     "re": "sleeping paris",
     "compte": "455011",
-    "lib": "Compte courant SleepingParis (société où Franck a des parts)"
+    "lib": "Compte courant SleepingParis (société où Franck a des parts)",
+    "piece": false,
+    "raison": "avance en compte courant d'associé : le relevé fait foi"
    },
    {
     "re": "boost invest",
     "compte": "455009",
-    "lib": "Compte courant Boost Invest"
+    "lib": "Compte courant Boost Invest",
+    "piece": false,
+    "raison": "avance en compte courant d'associé : le relevé fait foi"
    },
    {
     "re": "Freeriders",
     "compte": "455003",
-    "lib": "Compte courant Freeriders"
+    "lib": "Compte courant Freeriders",
+    "piece": false,
+    "raison": "avance en compte courant d'associé : le relevé fait foi"
    },
    {
     "re": "Dormez Bien",
     "compte": "455005",
-    "lib": "Compte courant Dormez Bien Chez Nous"
+    "lib": "Compte courant Dormez Bien Chez Nous",
+    "piece": false,
+    "raison": "avance en compte courant d'associé : le relevé fait foi"
    },
    {
     "re": "antinea courtage",
@@ -951,7 +973,9 @@
    {
     "re": "Dgfip.*TVA",
     "compte": "445510",
-    "lib": "TVA payée"
+    "lib": "TVA payée",
+    "piece": false,
+    "raison": "TVA : la déclaration suivie au catalogue fait foi"
    },
    {
     "re": "Capex.*compta",
@@ -990,7 +1014,9 @@
       "re": "^Achat Stmicroelectronics",
       "compte": "503128",
       "sens": "debit",
-      "lib": "Achat d'actions STMicroelectronics"
+      "lib": "Achat d'actions STMicroelectronics",
+      "piece": false,
+      "raison": "achat de titres : avis d'opéré suivi au catalogue"
      },
      {
       "re": "^Vente Stmicroelectronics",
@@ -1008,7 +1034,9 @@
       "re": "Frais|Droits de garde|Courtage",
       "compte": "627500",
       "sens": "debit",
-      "lib": "Frais du compte titres"
+      "lib": "Frais du compte titres",
+      "piece": false,
+      "raison": "frais du compte-titres : le relevé fait foi"
      }
     ]
    }
