@@ -14,6 +14,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
 7. `docs/PLAN-COLLECTE-SANS-TROU.md` : plan validé de la collecte des papiers sans trou (lire le contenu, boîte d’arrivée, banque juge) et son avancement.
+8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 1 du 05/12 à valider ; seule liste de travail.
 
 ## Démarrage rapide
 - Installer : `npm install`
