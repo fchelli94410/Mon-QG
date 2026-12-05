@@ -1,4 +1,4 @@
-# Audit des failles (compteur) — version 1, 05/12/2026 (A01 et A03 fermées le 05/12 : écritures passées par l'outil ; A17 ouverte)
+# Audit des failles (compteur) — version 1, 05/12/2026 (A01, A03 et A17 fermées le 05/12 : écritures passées par l'outil, relevés des comptes courants lus ; A18 ouverte)
 
 Une **faille** = un cas où l'outil peut afficher un résultat faux, ou ne pas faire ce qu'il doit, sans prévenir (définition de Franck, 04/12). Chaque faille est reliée à une exigence de `docs/MATRICE-EXIGENCES.md`. Objectif : **0 faille ouverte**. Le compteur s'affiche avec `node scripts/compteur-failles.mjs`.
 
@@ -23,4 +23,5 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A14 | Sauvegarde de nuit jamais restaurée en test | reprise non testée | T5 | fermée | tests/restauration.test.js : scripts/restaurer-sauvegarde.sh restaure dans une base vide et compare (lignes, colonnes, valeurs) ; le robot de sauvegarde le fait chaque nuit sur la vraie copie |
 | A15 | Pas d'écran de contrôle avant dépôt | fonction absente | T3 | fermée | tests/avant-depot.test.js : api/_avant_depot.js + écran perso « Avant dépôt » (feu par déclaration 2042, 2044, DRI, 3916, règles, date limite ; ce qui a changé depuis l’an dernier) ; maquette à valider par Franck |
 | A16 | Dépôt gratuit en ligne choisi (05/12) : pas encore d'écran qui donne chaque chiffre case par case | fonction absente | T4 | ouverte | seuil du réel simplifié contrôlé (T8) |
-| A17 | FCI et Chelsy : les écritures 2026 partent de l'estimation, pas encore des relevés bancaires réels (liasse 2026 marquée « provisoire ») | fonction absente | F1 | ouverte | à faire : lire les relevés CA 2026 et proposer chaque écriture |
+| A17 | FCI et Chelsy : les écritures 2026 partent de l'estimation, pas encore des relevés bancaires réels (liasse 2026 marquée « provisoire ») | fonction absente | F1 | fermée | tests/ecritures.test.js : relevés CA des comptes courants lus dans OneDrive (api/_releves.js), chaque relevé contrôlé au centime (soldes et totaux, sinon refusé avec la raison), mois manquant signalé, chaque opération classée par règle ou mise au compte d'attente 471000 et listée « à classer » ; FCI : solde au 31/10 retrouvé ; autres comptes : faille A18 |
+| A18 | FCI et Chelsy : comptes autres que le compte courant (compte excédent, dépôt à terme, compte titres) pas encore lus : leurs mouvements 2026 restent estimés (signalé à l'écran) | fonction absente | F1 | ouverte | à faire : lire leurs relevés comme A17 |

@@ -389,5 +389,39 @@
    }
   ],
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole 60305135245 (api/_releves.js) : tous les relevés dans un seul dossier, le nom commence par l'année. Règles de haut en bas, la première gagne ; sans règle : compte d'attente 471000, « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus.",
+  "compte": "512000",
+  "dossier": "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque",
+  "motif": "compte courant 60305135245",
+  "remplace": [
+   "768000"
+  ],
+  "regles": [
+   {
+    "re": "Commission de mouvement|Tenue de compte|Cotis.*Offre|Frais annuels|Commission d'intervention|Intérêts débiteurs",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "Franck Chelli Gs",
+    "compte": "613000",
+    "sens": "debit",
+    "lib": "Loyer du siège"
+   },
+   {
+    "re": "Fideliance",
+    "compte": "622600",
+    "sens": "debit",
+    "lib": "Honoraires Fideliance"
+   },
+   {
+    "re": "Intérêts (Dat|créditeurs)",
+    "compte": "768000",
+    "sens": "credit",
+    "lib": "Intérêts du dépôt à terme"
+   }
+  ]
  }
 }

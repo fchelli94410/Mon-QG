@@ -251,9 +251,9 @@ export function liasseSociete(cfg, an, fec, tenue = null) {
   // 05/12 (faille A01, A03) : année en cours sans FEC ni balance : écritures passées par l'outil (à-nouveaux + estimation)
   if (tenue && tenue.fec) {
     const r = liasseIS(tenue.fec, { fiscal: tenue.fiscal, societe: cfg && cfg.societe });
-    return { an, source: { type: 'tenue', nom: tenue.fec.nom }, ...r, provisoire: true, fecTexte: tenue.texte, affectation: tenue.affectation,
+    return { an, source: { type: 'tenue', nom: tenue.fec.nom }, ...r, provisoire: true, fecTexte: tenue.texte, affectation: tenue.affectation, releves: tenue.releves || null,
       erreurs: [...(tenue.erreurs || []), ...(r.erreurs || [])],
-      points: [{ titre: 'Provisoire : année en cours', detail: `Écritures passées par Mon QG : à-nouveaux au 1er janvier ${an} (résultat ${an - 1} affecté) et opérations de l’estimation ${an}. À refaire avec les opérations réelles avant de déclarer.` }, ...(tenue.points || []), ...(r.points || [])] };
+      points: [{ titre: 'Provisoire : année en cours', detail: `Écritures passées par Mon QG : à-nouveaux au 1er janvier ${an} (résultat ${an - 1} affecté) et ${tenue.releves ? `opérations réelles des relevés (jusqu’au ${String(tenue.releves.jusquau).split('-').reverse().join('/')}), plus amortissements et intérêts courus de l’estimation` : `opérations de l’estimation ${an}`}. À finir avec toute l’année avant de déclarer.` }, ...(tenue.points || []), ...(r.points || [])] };
   }
   if (panne) return { an, absent: true, nonLu: true, alerte, titreAlerte: titre, raison: `${alerte} Aucune balance ${an} dans la configuration non plus : rien à montrer tant que le FEC n’est pas lu.` };
   return { an, absent: true, raison: fec && fec.rejete ? `FEC ${an} refusé (${fec.nom}) : ${fec.anomalies.map((x) => x.detail).join(' ; ')}`
@@ -274,6 +274,9 @@ export async function declarationSociete(op, texteAn, jeton) {
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
   const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
-  const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an); // 05/12 (A01, A03) : null hors année en cours
+  // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
+  const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
+  const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesAnnee(at, cfgOp.releves, an) : null;
+  const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
   return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue), horsLigne: !at };
 }

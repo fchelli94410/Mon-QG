@@ -1,0 +1,66 @@
+=== Page 1 ===
+RELEVE DE COMPTES EN EUROS N° 002
+Date d'arrêté : 28 Février 2026ILE DE FRANCE
+þ
+Ancien solde créditeur au 31.01.2026 1 500,72
+02.02 02.02 Prlv AXA France Coll
+I0000929102094-AXA
+31D99307L010326
+++MA000000000000055029
+FR14ZZZ391832 Core
+69,42 ¨
+03.02 03.02 Virement Vir Inst de Up My Factory 1 250,00 ¨
+03.02 04.02 Cotis Offre Compte à composer Pro
+Facture N°2603400634712
+35,00 ¨
+04.02 04.02 Ech Prêt 00002241765 04/02/26 Com Gar Eta 2,63 ¨
+04.02 04.02 Ech Prêt 00002241765 04/02/26 Intérêts 1,45 ¨
+04.02 04.02 Ech Prêt 00002241765 04/02/26 Capital 630,59 ¨
+05.02 05.02 Virement apport compte courant S.a.r.l. F
+apport compte courant
+2 000,00 ¨
+05.02 06.02 Prlv ** Commission d'intervention
+Facture N°2603600346992
+4,00 ¨
+05.02 05.02 Prlv AXA France Vie SA
+FR14ZZZ391832 Core
+46,14 ¨
+05.02 05.02 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+05.02 05.02 Prlv La Mondiale
+La MONDIALE/AN135332072000202602019
+284,36 ¨
+05.02 05.02 Prlv URSSAF D'ile De France
+Ur 117000001518437210 Fev 26326121843721050226
+2 163,00 ¨
+05.02 05.02 Virement Vir Inst vers boost invest 500,00 ¨
+06.02 06.02 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+10.02 10.02 Virement apport compte courant S.a.r.l. F
+apport compte courant
+2 000,00 ¨
+10.02 05.02 Ristourne ** Commission d'intervention
+Avoir Facture N°2603600346992
+4,00 ¨
+12.02 13.02 Prlv Frais annuels Investore Integral
+Facture N°2604300209975
+101,40 ¨
+13.02 13.02 Virement Vir Inst vers chelli Sg 925,66 ¨
+13.02 13.02 Virement Vir Inst vers chelli Sg 464,70 ¨
+17.02 17.02 Virement De S.a.r.l. Fci 2 000,00 ¨
+17.02 17.02 Virement Vir Inst vers sleeping paris 1 000,00 ¨
+17.02 17.02 Virement Vir Inst vers othenys 500,00 ¨
+17.02 17.02 Virement Vir Inst vers antinea courtage 185,00 ¨
+27.02 27.02 Virement remboursement bred S.a.s. Othe
+remboursement bredremboursement bred
+500,00 ¨
+Total des opérations 7 835,70 7 754,00
+Nouveau solde créditeur au 28.02.2026 1 419,02

@@ -105,3 +105,51 @@ test('écran Déclaration 2026 : liasse tirée des écritures de l’outil, marq
   // un FEC réel ou une balance 2026 passent toujours avant les écritures estimées
   assert.equal(liasseSociete(FCI, 2025, null, await comptaTenue('fci', 2026)).source.type, 'balance');
 });
+
+test('A17 : relevés réels FCI janvier–avril 2026 lus, contrôlés et passés en écritures (solde retrouvé au centime)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { lireReleveCA, enchainer } = await import('../api/_releves.js');
+  const { comptaTenue } = await import('../api/_ecritures.js');
+  const { parseFEC } = await import('../api/_fec.js');
+  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m} - Releve CA Compte courant - FCI.pdf`, texte: readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8') }));
+  // montant collé à une référence (« Intérêts Dat Prof Revenu 5 107,92 » = 107,92 €) : tranché par les totaux du relevé
+  const mars = lireReleveCA(releves[2].texte, { an: 2026 });
+  assert.deepEqual(mars.operations.filter((o) => /Dat/.test(o.libelle)).map((o) => o.montant), [107.92, 503.62, 107.92]);
+  // relevé faux (un montant changé) : refusé, jamais pris à moitié
+  const faux = lireReleveCA(releves[0].texte.replace('46,14 ¨', '46,15 ¨'), { an: 2026 });
+  assert.equal(faux.operations.length, 0);
+  assert.match(faux.erreurs[0], /≠ totaux du relevé/);
+  // mois manquant : signalé
+  assert.match(enchainer([lireReleveCA(releves[0].texte, { an: 2026 }), lireReleveCA(releves[2].texte, { an: 2026 })]).erreurs[0], /relevé manquant/);
+  const t = await comptaTenue('fci', 2026, { releves });
+  assert.deepEqual(t.erreurs, []);
+  assert.equal(t.releves.jusquau, '2026-04-30');
+  assert.equal(t.releves.solde, 1175.11);
+  const banque = parseFEC(t.texte).comptes['512001'];
+  assert.equal(banque.debit - banque.credit, 117511); // solde du relevé d'avril, au centime
+  // aucune opération classée au hasard : les apports de « S.a.r.l. F… » restent à classer (compte d'attente)
+  assert.deepEqual(t.releves.aClasser.map((o) => o.montant), [2000, 2000, 3000]);
+  assert.ok(t.points.some((p) => /3 opération\(s\) à classer/.test(p.titre)));
+});
+
+test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, sans double compte des intérêts', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { lireReleveCA, classerOperations } = await import('../api/_releves.js');
+  const texte = readFileSync(new URL('./donnees/releves-chelsy-2026/2026-10.txt', import.meta.url), 'utf8');
+  const r = lireReleveCA(texte, { an: 2026 });
+  assert.deepEqual(r.erreurs, []);
+  assert.deepEqual(r.totaux, { debit: 1014.2, credit: 0 });
+  const cl = classerOperations(r.operations, CHELSY.releves.regles, { banque: '512000' });
+  assert.deepEqual(cl.aClasser, []);
+  assert.deepEqual(cl.operations.map((o) => o.debit), ['627500', '613000', '627500', '622600']);
+  // un total seul qui ne tombe pas juste avec les soldes : refusé
+  assert.equal(lireReleveCA(texte.replace('1 014,20', '1 014,21'), { an: 2026 }).operations.length, 0);
+  // intérêts du dépôt à terme lus sur le relevé : l'estimation de 768000 est retirée (FCI)
+  const { comptaTenue } = await import('../api/_ecritures.js');
+  const releves = ['01', '02', '03', '04'].map((m) => ({ nom: `2026-${m}.pdf`, texte: readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8') }));
+  const t = await comptaTenue('fci', 2026, { releves });
+  const { parseFEC } = await import('../api/_fec.js');
+  const p = parseFEC(t.texte).comptes['768000'];
+  const lus = releves.flatMap((x) => lireReleveCA(x.texte, { an: 2026 }).operations).filter((o) => /Intérêts Dat/.test(o.libelle)).reduce((s, o) => s + Math.round(o.montant * 100), 0);
+  assert.equal(p.credit - p.debit, lus);
+});

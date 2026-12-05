@@ -1,0 +1,46 @@
+=== Page 1 ===
+RELEVE DE COMPTES EN EUROS N° 004
+þ
+Ancien solde créditeur au 31.03.2026 2 262,59
+01.04 01.04 Prlv AXA France Coll
+I0000944931129-AXA
+63,42 ¨
+03.04 04.04 Cotis Offre Compte à composer Pro
+Facture N°2609300378425
+35,00 ¨
+04.04 04.04 Ech Prêt 00002241765 04/04/26 Com Gar Eta 1,58 ¨
+04.04 04.04 Ech Prêt 00002241765 04/04/26 Intérêts 0,87 ¨
+04.04 04.04 Ech Prêt 00002241765 04/04/26 Capital 631,17 ¨
+07.04 07.04 Virement De S.a.r.l. Fci 3 500,00 ¨
+07.04 08.04 Prlv Intérets débiteurs
+Période : 1 Trim 26 TEG=18,94%/facture N°2609701711698
+6,42 ¨
+07.04 07.04 Prlv AXA France Vie SA
+46,14 ¨
+07.04 07.04 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+07.04 07.04 Prlv La Mondiale
+La MONDIALE/AN135332072000202604019
+284,36 ¨
+07.04 07.04 Prlv URSSAF D'ile De France
+2 163,00 ¨
+07.04 07.04 Virement Vir Inst vers sleeping paris 500,00 ¨
+07.04 07.04 Virement Vir Inst vers sleeping paris 500,00 ¨
+07.04 07.04 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+22.04 22.04 Prlv B2B Dgfip
+TVA1-042026-3310CA3++534399787DGFIP20150NVKBOIG9MMPJ8
+395,00 ¨
+24.04 24.04 Prlv SFR
+38,17 ¨
+30.04 30.04 Virement De S.a.r.l. Fci 1 000,00 ¨
+Total des opérations 5 587,48 4 500,00
+Nouveau solde créditeur au 30.04.2026 1 175,11

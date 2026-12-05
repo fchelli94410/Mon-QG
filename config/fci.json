@@ -852,5 +852,128 @@
   ],
   "note": "2033-G : la liasse Fideliance 2025 liste aussi les sociétés détenues à 5 % (sous le seuil de 10 %).",
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant).",
+  "compte": "512001",
+  "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque/{an}",
+  "motif": "Releve CA Compte courant",
+  "regles": [
+   {
+    "re": "Ech Pr[êe]t.*Int[ée]r[êe]ts",
+    "compte": "661160",
+    "lib": "Intérêts de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Capital",
+    "compte": "164100",
+    "lib": "Remboursement de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Com Gar",
+    "compte": "627503",
+    "lib": "Commission de garantie"
+   },
+   {
+    "re": "Commission d.intervention|Cotis Offre Compte|Offre Pro by CA|Int[ée]r[ée]ts d[ée]biteurs|Frais annuels",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "La Mondiale Retraite",
+    "compte": "646220",
+    "lib": "Retraite supplémentaire La Mondiale"
+   },
+   {
+    "re": "La Mondiale",
+    "compte": "646210",
+    "lib": "Prévoyance La Mondiale"
+   },
+   {
+    "re": "AXA",
+    "compte": "646200",
+    "lib": "Mutuelle et prévoyance AXA"
+   },
+   {
+    "re": "URSSAF",
+    "compte": "646100",
+    "lib": "Cotisations Urssaf du gérant"
+   },
+   {
+    "re": "Virement Web chelli Sg.*Lyr",
+    "compte": "613200",
+    "lib": "Loyer du bureau de Saint-Maurice"
+   },
+   {
+    "re": "Vir Inst vers chelli Sg",
+    "compte": "625700",
+    "lib": "Frais du gérant (note de frais)"
+   },
+   {
+    "re": "Virement (De|Web) S\\.a\\.r\\.l\\. Fci",
+    "compte": "512200",
+    "lib": "Virement avec le compte excédent"
+   },
+   {
+    "re": "Up My Factory",
+    "compte": "411",
+    "lib": "Règlement client Up My Factory",
+    "sens": "credit"
+   },
+   {
+    "re": "othenys|S\\.a\\.s\\. Othe",
+    "compte": "455006",
+    "lib": "Compte courant Othenys"
+   },
+   {
+    "re": "sleeping paris",
+    "compte": "455011",
+    "lib": "Compte courant SleepingParis (société où Franck a des parts)"
+   },
+   {
+    "re": "boost invest",
+    "compte": "455009",
+    "lib": "Compte courant Boost Invest"
+   },
+   {
+    "re": "Freeriders",
+    "compte": "455003",
+    "lib": "Compte courant Freeriders"
+   },
+   {
+    "re": "Dormez Bien",
+    "compte": "455005",
+    "lib": "Compte courant Dormez Bien Chez Nous"
+   },
+   {
+    "re": "antinea courtage",
+    "compte": "616000",
+    "lib": "Assurance (Antinea courtage)"
+   },
+   {
+    "re": "Dgfip.*TVA",
+    "compte": "445510",
+    "lib": "TVA payée"
+   },
+   {
+    "re": "Capex.*compta",
+    "compte": "622600",
+    "lib": "Honoraires comptables (Capex)"
+   },
+   {
+    "re": "SFR|Radioteleph|Free (Telecom|Mobile)",
+    "compte": "626000",
+    "lib": "Téléphone et internet"
+   },
+   {
+    "re": "Int[ée]r[êe]ts Dat",
+    "compte": "768000",
+    "lib": "Intérêts du dépôt à terme",
+    "sens": "credit"
+   }
+  ],
+  "remplace": [
+   "768000"
+  ]
  }
 }

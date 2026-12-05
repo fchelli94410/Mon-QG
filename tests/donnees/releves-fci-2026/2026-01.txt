@@ -1,0 +1,64 @@
+=== Page 1 ===
+RELEVE DE COMPTES EN EUROS N° 001
+Date d'arrêté : 31 Janvier 2026ILE DE FRANCE
+S.a.r.l. Fci - Compte Courant
+þ
+Ancien solde créditeur au 31.12.2025 1 104,77
+04.01 07.01 Ech Prêt 00002241765 04/01/26 Intérêts 1,74 ¨
+04.01 07.01 Ech Prêt 00002241765 04/01/26 Capital 630,30 ¨
+04.01 07.01 Ech Prêt 00002241765 04/01/26 Com Gar Eta 3,16 ¨
+05.01 06.01 Prlv ** Commission d'intervention
+Facture N°2600500771133
+4,00 ¨
+05.01 05.01 Prlv AXA France Vie SA
+I0000922594553-CONTRAT000001138727300400AX000000000024385037
+FR14ZZZ391832 Core
+46,14 ¨
+05.01 05.01 Prlv URSSAF D'ile De France
+Ur 117000001518437210 JANV26326111843721050126
+075077V2120150818124523R001843721FR86ZZZ112534 Core
+2 163,00 ¨
+05.01 06.01 Cotis Offre Compte à composer Pro
+Facture N°2600500771134
+35,00 ¨
+06.01 06.01 Virement De S.a.r.l. Fci 3 000,00 ¨
+06.01 06.01 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+08.01 08.01 Virement De S.a.r.l. Fci 1 500,00 ¨
+08.01 09.01 Prlv Intérets débiteurs
+Période : 4 Trim 25 TEG=18,87%/facture N°2600800371192
+12,23 ¨
+08.01 08.01 Prlv La Mondiale
+La MONDIALE/AN135332072000202601019
+4420155/NWAN135332072000202509091326202
+NWAN135332072000202509091326202FR65BMZ005436 Core
+284,36 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+RELEVE DE COMPTES EN EUROS N° 001
+Page 2 /
+þ
+08.01 08.01 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+/RA2186736960002026010194441052/NWR
+FR82ZZZ8831DB Core
+137,35 ¨
+08.01 08.01 Virement Vir Inst vers sleeping paris 1 000,00 ¨
+09.01 01.01 Ristourne Intérets débiteurs
+Période : 4 Trim 25 TEG=18,87%/avoir Facture N°2600800371192
+12,23 ¨
+20.01 20.01 Virement De S.a.r.l. Fci 500,00 ¨
+20.01 20.01 Virement Vir Inst vers othenys 500,00 ¨
+30.01 30.01 Virement De S.a.r.l. Fci 2 000,00 ¨
+30.01 30.01 Virement Web Freeriders apport en compte
+apport en compte courantapport en compte courant
+1 000,00 ¨
+Total des opérations 6 616,28 7 012,23
+Nouveau solde créditeur au 31.01.2026 1 500,72
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
