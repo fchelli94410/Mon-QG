@@ -26,3 +26,23 @@ export function reglesAVerifier(fiscalite, an, aujourdhui, { ageMaxJours = 365 }
     return { regle: nom, source: v.source || null, verifieLe: v.verifieLe || null, annees, raisons };
   }).filter((r) => r.raisons.length);
 }
+
+/**
+ * Suivi d'une loi de finances en discussion (05/12, faille A11) : tant qu'elle n'est pas publiée, ses mesures ne s'appliquent pas ;
+ * une étape passée sans mise à jour, ou un suivi de plus de 30 jours pendant la discussion, est signalé.
+ * @param {{ statut?: string, etape?: string, prochaineEtape?: string, publicationAttendue?: string, verifieLe?: string, source?: string, mesures?: { sujet: string, texte: string, statut?: string, effet?: string }[] }|undefined} lf
+ * @param {string} aujourdhui AAAA-MM-JJ
+ */
+export function suiviLoiFinances(lf, aujourdhui) {
+  if (!lf) return { absente: true, alertes: ['Loi de finances de l’an prochain non suivie : à ajouter dans config/fiscalite.json.'], mesures: [] };
+  const t = Date.parse(aujourdhui), alertes = [];
+  const publiee = lf.statut === 'publiée';
+  if (!publiee) {
+    if (lf.prochaineEtape && Date.parse(lf.prochaineEtape) < t) alertes.push(`Étape du ${lf.prochaineEtape} passée : vérifier le texte et mettre à jour le suivi.`);
+    if (lf.publicationAttendue && Date.parse(lf.publicationAttendue) < t) alertes.push(`Toujours pas publiée au ${lf.publicationAttendue} : vérifier au Journal officiel.`);
+    if (!lf.verifieLe || (t - Date.parse(lf.verifieLe)) / JOUR > 30) alertes.push(`Suivi de plus de 30 jours (${lf.verifieLe || 'jamais'}) pendant la discussion : à revérifier.`);
+  }
+  const mesures = (lf.mesures || []).map((m) => ({ ...m, applicable: publiee && m.statut !== 'projet' }));
+  if (publiee) for (const m of mesures) if (m.statut === 'projet') alertes.push(`Loi publiée mais « ${m.sujet} » encore marquée en projet : dire si elle est votée, changée ou retirée.`);
+  return { statut: lf.statut || 'inconnu', etape: lf.etape || null, source: lf.source || null, verifieLe: lf.verifieLe || null, alertes, mesures };
+}
