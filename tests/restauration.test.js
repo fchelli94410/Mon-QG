@@ -5,7 +5,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync, chownSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TABLES_SAUVEGARDE } from '../api/_garde.js';
@@ -25,10 +25,14 @@ if (!process.env.PGHOST) {
   const b = binaires();
   assert.ok(b, 'Postgres introuvable : donner PGHOST/PGPORT/PGUSER ou installer postgresql');
   const d = join(tmp, 'd');
-  execFileSync(join(b, 'initdb'), ['-D', d, '-A', 'trust', '-U', 'qg'], { stdio: 'ignore' });
-  execFileSync(join(b, 'pg_ctl'), ['-D', d, '-o', `-k ${tmp} -p 5497 -c listen_addresses=`, '-l', join(tmp, 'log'), '-w', 'start'], { stdio: 'ignore' });
+  // 05/12 (étape 7) : Postgres refuse de tourner en root (conteneurs) : lancé alors sous l'utilisateur « postgres »
+  const root = process.getuid && process.getuid() === 0;
+  if (root) chownSync(tmp, Number(execFileSync('id', ['-u', 'postgres'], { encoding: 'utf8' })), Number(execFileSync('id', ['-g', 'postgres'], { encoding: 'utf8' })));
+  const pg = (bin, args) => execFileSync(root ? 'runuser' : join(b, bin), root ? ['-u', 'postgres', '--', join(b, bin), ...args] : args, { stdio: 'ignore' });
+  pg('initdb', ['-D', d, '-A', 'trust', '-U', 'qg']);
+  pg('pg_ctl', ['-D', d, '-o', `-k ${tmp} -p 5497 -c listen_addresses=`, '-l', join(tmp, 'log'), '-w', 'start']);
   env = { ...env, PGHOST: tmp, PGPORT: '5497', PGUSER: 'qg' };
-  arret = () => execFileSync(join(b, 'pg_ctl'), ['-D', d, '-m', 'immediate', 'stop'], { stdio: 'ignore' });
+  arret = () => pg('pg_ctl', ['-D', d, '-m', 'immediate', 'stop']);
 }
 after(() => { try { arret && arret(); } catch { /* déjà arrêtée */ } rmSync(tmp, { recursive: true, force: true }); });
 
