@@ -198,3 +198,14 @@ test('6 robots : chaque fichier appartient à une seule part', () => {
   for (let k = 0; k < 6; k++) assert.ok(parts.filter((p) => p === k).length > 50, 'part ' + k + ' trop petite');
   assert.ok(ids.every((id) => P.partDe(id, 6) === P.partDe(id, 6)));
 });
+
+test('secours Claude : JSON extrait de la réponse, null sans clé ou en erreur', async () => {
+  const avant = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  assert.equal(await P.claude('x'), null);
+  process.env.ANTHROPIC_API_KEY = 'test';
+  const ok = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: 'Voici : {"type_doc":"acte","confiance":0.9}' }] }) });
+  assert.deepEqual((await P.claude('x', { fetch: ok })).out, { type_doc: 'acte', confiance: 0.9 });
+  assert.equal(await P.claude('x', { fetch: async () => ({ ok: false, status: 429 }) }), null);
+  if (avant === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = avant;
+});
