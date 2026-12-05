@@ -1,5 +1,5 @@
-// Outil LMNP, écran Déclaration : état de suivi des amortissements dont la déduction est écartée (art. 39 C), total puis un état par bien.
-// Sorti de lmnp.js (05/12, plafond de taille). Appelé par lmnp.js : window.LMNPEtat39C(etat, { esc, eur }).
+// Outil LMNP, écran Déclaration : annexe 2031 bis, puis état de suivi des amortissements dont la déduction est écartée (art. 39 C), total puis un état par bien.
+// Sorti de lmnp.js (05/12, plafond de taille). Appelés par lmnp.js : window.LMNP2031bis(d, { esc, eur }), window.LMNPEtat39C(etat, { esc, eur }).
 window.LMNPEtat39C = function (e, { esc, eur }) {
   const lignes = [['detention', 'A — % de détention (personne physique)'], ['B', 'B — Amortissements non déduits des exercices antérieurs'], ['C', 'C — Amortissements non déduits de l\'exercice'], ['D', 'D — Total avant imputation (B + C)'],
     ['limite', 'F — Limite : loyers acquis diminués des autres charges'], ['G', 'G — Imputés sur le résultat de l\'exercice'], ['H', 'H — Restant à déduire sur les exercices suivants (B de l\'an prochain)']];
@@ -9,3 +9,8 @@ window.LMNPEtat39C = function (e, { esc, eur }) {
     <p class="sous">Un état par bien est demandé par le formulaire ; le total est sûr (une seule activité de loueur en meublé). Répartition par bien : ${esc(e.sourceB)} pour B, prorata des dotations pour C, prorata de B pour G.</p></section>`;
 };
 
+window.LMNP2031bis = (d, { esc, eur }) => `<section class="bloc"><h2>2 bis. Annexe 2031 bis</h2><table class="calcul"><tbody>
+      <tr><td>Cadre E — ${esc(d.E.associe)} : quote-part du bénéfice ou du déficit non professionnel</td><td>${eur(d.E.quotePartNonPro)}</td></tr>
+      <tr><td>Cadre I — Autres locations meublées non professionnelles : bénéfice (case 7a) / déficit (case 7b)</td><td>${eur(d.I.autresLocationsMeublees.benefice)} / ${eur(d.I.autresLocationsMeublees.deficit)}</td></tr>
+      <tr><td>Cadre I — Locations meublées non professionnelles soumises aux contributions sociales : bénéfice / déficit</td><td>${eur(d.I.soumisesContributionsSociales.benefice)} / ${eur(d.I.soumisesContributionsSociales.deficit)}</td></tr></tbody></table>
+      <p class="sous">Résultat avant imputation des déficits antérieurs. Les autres cadres (frais généraux, rémunérations, plus-values en franchise) restent vides, comme en 2025.</p></section>`;

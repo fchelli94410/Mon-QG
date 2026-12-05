@@ -192,7 +192,6 @@
       <tbody>${b.docs.map(ligneDoc).join('')}</tbody></table></div></section>`;
   }
 
-
   async function chargerChiffres(frais) {
     chiffres = { an, charge: true };
     rendu();
@@ -325,11 +324,7 @@
       <p class="sous">Les impôts retirent eux-mêmes les déficits passés du bénéfice déclaré en 5NA.</p></section>
       <section class="bloc"><h2>2. Liasse 2031 (1re page)</h2><table class="calcul"><tbody>
       <tr><td>Ligne 7 — BIC non professionnels : bénéfice</td><td>${eur(L.d2031.benefice)}</td></tr><tr><td>Ligne 7 — déficit</td><td>${eur(L.d2031.deficit)}</td></tr></tbody></table></section>
-      ${L.d2031bis ? `<section class="bloc"><h2>2 bis. Annexe 2031 bis</h2><table class="calcul"><tbody>
-      <tr><td>Cadre E — ${esc(L.d2031bis.E.associe)} : quote-part du bénéfice ou du déficit non professionnel</td><td>${eur(L.d2031bis.E.quotePartNonPro)}</td></tr>
-      <tr><td>Cadre I — Autres locations meublées non professionnelles : bénéfice (case 7a) / déficit (case 7b)</td><td>${eur(L.d2031bis.I.autresLocationsMeublees.benefice)} / ${eur(L.d2031bis.I.autresLocationsMeublees.deficit)}</td></tr>
-      <tr><td>Cadre I — Locations meublées non professionnelles soumises aux contributions sociales : bénéfice / déficit</td><td>${eur(L.d2031bis.I.soumisesContributionsSociales.benefice)} / ${eur(L.d2031bis.I.soumisesContributionsSociales.deficit)}</td></tr></tbody></table>
-      <p class="sous">Résultat avant imputation des déficits antérieurs. Les autres cadres (frais généraux, rémunérations, plus-values en franchise) restent vides, comme en 2025.</p></section>` : ''}
+      ${L.d2031bis ? window.LMNP2031bis(L.d2031bis, { esc, eur }) : ''}
       <section class="bloc"><h2>3. Compte de résultat 2033-B</h2><div class="defile"><table class="chiffres liasse"><thead><tr><th class="num">Ligne</th><th class="txt">Libellé</th><th>Montant</th></tr></thead>
       <tbody>${B.map(([n, lib, v, cls]) => row(n, lib, v, cls)).join('')}</tbody></table></div></section>
       <section class="bloc"><h2>4. Immobilisations et amortissements 2033-C</h2><div class="defile"><table class="chiffres liste"><thead><tr><th class="txt"></th><th>Valeur début</th><th>Achats</th><th>Valeur fin</th><th>Amort. début</th><th>Dotations</th><th>Amort. fin</th></tr></thead>
