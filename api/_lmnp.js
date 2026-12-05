@@ -768,7 +768,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   // 04/12 (audit 6) : mêmes paramètres que le moteur principal, année comprise (sinon un déficit de N-10 passe en N+1)
   if (!Number.isInteger(ch.an)) throw new Error('projeter : année des chiffres absente (règle des 10 ans des déficits)');
   const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard, ch.an);
-  const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null; // audit 6 : l'écran Impôt porte les erreurs du moteur
+  const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null, coherence = ch.coherence || []; // audit 6/7 : l'écran Impôt porte erreurs, autocontrôle et écarts avec la base commune
   const impotIR = Math.round(f.imposable * tauxIR / 100);
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
@@ -777,7 +777,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
     coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,
-    erreurs, autocontrole, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok)
+    erreurs, autocontrole, coherence, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok) && !coherence.some((x) => !x.ok)
   };
 }
 

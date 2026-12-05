@@ -101,7 +101,12 @@
     nb: eur(resultat), lib: `résultat ${an} ${libResultat}`,
     lignes: [[`Revenus ${an}`, eur(revenus)], [`Impôt ${an}`, impot], [`Résultat ${an - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
   });
-  const horsLigne = (d) => (d.incomplet || d.horsLigne ? [['⚠ OneDrive indisponible', 'chiffres de départ']] : []);
+  // 05/12 (audit 7) : une correction des chiffres communs écartée (ignorees, ex. « 6.392 ») est dite sur la carte, comme sur la page
+  const horsLigne = (d) => [...(d.incomplet || d.horsLigne ? [['⚠ OneDrive indisponible', 'chiffres de départ']] : []),
+    ...((d.ignorees || []).length ? [['⚠ Correction ignorée (montant illisible)', d.ignorees.map((i) => i.valeur).join(', ')]] : [])];
+  // Signaux de doute du moteur LMNP : erreurs ou autocontrôle KO = ne pas déclarer ; écart non expliqué avec la base commune = vérifier
+  const doutesLMNP = (c, pre = '') => !c ? [] : (c.erreurs || []).length || (c.autocontrole && !c.autocontrole.ok) ? [[pre + '⚠ Registre en erreur', 'ne pas déclarer']]
+    : (c.coherence || []).some((x) => !x.ok) ? [[pre + '⚠ Écart avec la base commune', 'à vérifier']] : [];
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
       const s = d.a2026.sansSalaire;
@@ -119,7 +124,8 @@
       return memes(d.an || AN, d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
         imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25,
         // 04/12 (audit 6) : erreurs du moteur ou autocontrôle KO = la carte le dit, jamais « rien d'imposable » sans réserve
-        (d.erreurs || []).length || (d.autocontrole && !d.autocontrole.ok) ? [['⚠ Registre en erreur', 'ne pas déclarer']] : []);
+        // 05/12 (audit 7) : la ligne « Résultat » de l'année d'avant porte aussi les erreurs de SON registre
+        [...doutesLMNP(d), ...(d25 == null ? [] : doutesLMNP(e.chiffres25, `Résultat ${(d.an || AN) - 1} : `))]);
     }
     return null;
   }

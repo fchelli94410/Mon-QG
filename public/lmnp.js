@@ -208,9 +208,24 @@
 
   // 04/12 (audit 6) : tout écran qui montre un résultat porte les erreurs du moteur (ch.erreurs) et l'autocontrôle :
   // erreur ou anomalie = bandeau rouge « ne pas déclarer », jamais un résultat en vert
-  const nonFiable = (c) => !!c && (((c.erreurs || []).length > 0) || !!(c.autocontrole && !c.autocontrole.ok));
+  // 05/12 (audit 7) : un écart non expliqué avec la base commune (coherence, règle zéro écart) rend aussi le résultat non fiable,
+  // mais en ORANGE « vérifier » (en cours d'année un écart partiel peut être normal) ; le rouge reste aux erreurs du moteur
+  const nonFiable = (c) => bloquant(c) || ecartsCommun(c).length > 0;
+  const bloquant = (c) => !!c && (((c.erreurs || []).length > 0) || !!(c.autocontrole && !c.autocontrole.ok));
+  const ecartsCommun = (c) => ((c && c.coherence) || []).filter((x) => !x.ok);
+  function alerteCommun(coherence, autocontrole) {
+    const ko = (coherence || []).filter((x) => !x.ok), a = autocontrole || {};
+    const eur = (n) => (n / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; // au centime (zéro écart)
+    const total = ko.reduce((s, x) => s + Math.abs(x.ecart || 0), 0);
+    const orange = ko.length ? `<section class="bloc alerte"><h2>⚠ Écart avec la base commune : ${eur(total)} — vérifier avant de déclarer</h2>
+      <ul class="points">${ko.map((x) => `<li>${esc(x.bien)} — ${esc(x.libelle)} : base ${eur(x.attendu)}, registre ${eur(x.registre)} (écart ${eur(x.ecart)}, sans cause écrite)</li>`).join('')}</ul>
+      <p class="sous">En cours d'année, un écart partiel peut être normal (dépense pas encore saisie). <a href="/perso?o=commun">Voir ou corriger la base</a></p></section>` : '';
+    const expl = [...(a.ecarts_fec_info || []).map((x) => x.detail || x.code), ...(a.ecarts_fec_info ? (coherence || []).filter((x) => x.ok && x.cause).map((x) => `${x.libelle} : écart ${eur(x.ecart)}`) : [])];
+    const gris = expl.length ? `<section class="bloc" style="color:#666"><p class="sous">ℹ Écarts avec la liasse Fideliance expliqués : ${expl.map(esc).join(' ; ')}.${a.cause ? ' ' + esc(a.cause) : ''}</p></section>` : '';
+    return orange + gris;
+  }
   function bandeauNePasDeclarer(c) {
-    if (!nonFiable(c)) return '';
+    if (!bloquant(c)) return '';
     const l = [...(c.erreurs || []), ...((c.autocontrole && !c.autocontrole.ok && c.autocontrole.anomalies) || []).map((a) => a.detail || a.code)];
     const uniques = [...new Set(l)];
     return `<section class="bloc alerte"><h2 style="color:#c0392b">⛔ Ne pas déclarer : résultat faux tant que ces erreurs restent</h2>
@@ -254,7 +269,7 @@
     const ligneRec = rec.map((x) => `<tr class="${x.compte ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.source)}</td><td class="txt">${esc(x.objet)}${x.compte ? '' : ' <small>(pas compté)</small>'}</td><td>${eur(x.montant)}</td></tr>`).join('');
     const ligneDep = dep.map((x) => `<tr class="${x.deductible || x.traitement === 'Charge' ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.categorie)}</td><td class="txt">${esc(x.fournisseur)} — ${esc(x.objet)}${x.traitement !== 'Charge' ? ` <small>(${esc(x.traitement || 'non compté')})</small>` : ''}</td><td>${eur(x.montant)}</td><td>${eur(x.deductible)}</td></tr>`).join('');
     const nb = filtreBien === 'Tous' ? 5 : 4;
-    return `${bandeauNePasDeclarer(c)}<section class="bloc"><div class="boutons-l"><label>Bien <select id="filtre-bien">${choix}</select></label>
+    return `${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}<section class="bloc"><div class="boutons-l"><label>Bien <select id="filtre-bien">${choix}</select></label>
       <span class="pastille ${ok ? 'ok' : ''}">${ok ? 'Mêmes totaux que « Les chiffres »' : 'Écart avec « Les chiffres » : à vérifier'}</span></div>
       <div class="resume">${[['Loyers encaissés', totRec, '--ok'], ['Dépenses déductibles', totDep, '--manque'], ['Achats à amortir', achats.reduce((s, a) => s + a.montant, 0), '--verif']].map(([n, v, k]) => `<div class="tuile" style="--c:var(${k})"><div class="nb">${eur(v)}</div><div class="nom">${n}</div></div>`).join('')}</div></section>
       <section class="bloc"><h2>Tous les loyers encaissés (${rec.length} lignes)</h2>
@@ -294,8 +309,8 @@
     const d42 = L.d2042;
     return `<section class="bloc"><h2>Ta déclaration LMNP ${c.an}, pré-remplie</h2>
       <p class="phrase">Calculée avec les chiffres connus aujourd'hui (la plupart jusqu'à septembre ou octobre). Elle se complète toute seule au fil des mois ; les chiffres définitifs seront là en janvier.</p>
-      <span class="pastille ${toutJuste ? 'ok' : ''}"${toutJuste ? '' : ' style="color:#c0392b"'}>Contrôles : ${nbOk}/${L.controles.length} justes${nonFiable(c) ? ' · registre en erreur : ne pas déclarer' : ''}</span></section>
-      ${bandeauNePasDeclarer(c)}${alerteReports(c)}
+      <span class="pastille ${toutJuste ? 'ok' : ''}"${toutJuste ? '' : ' style="color:#c0392b"'}>Contrôles : ${nbOk}/${L.controles.length} justes${bloquant(c) ? ' · registre en erreur : ne pas déclarer' : ecartsCommun(c).length ? ' · écart avec la base commune : vérifier' : ''}</span></section>
+      ${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}${alerteReports(c)}
       <section class="bloc"><h2>1. Déclaration de revenus 2042 C PRO</h2><table class="calcul"><tbody>
       <tr><td>Case <b>5NA</b> — bénéfice LMNP au réel</td><td>${eur(d42['5NA'])}</td></tr>
       <tr><td>Case <b>5NY</b> — déficit LMNP au réel</td><td>${eur(d42['5NY'])}</td></tr>
@@ -413,15 +428,17 @@
       <td><input inputmode="decimal" data-bien="${esc(b.nom)}" data-k="charges" value="${val(b.charges)}"> €</td></tr>`).join('');
     const recettesLMP = fin.recettes;
     const illisibles = (c.saisiesIllisibles || []).length ? `<p class="erreur">Montant(s) non lu(s), non pris en compte : ${esc(c.saisiesIllisibles.join(' ; '))}</p>` : '';
-    const ko = nonFiable(c), vert = (x) => x || ko ? '--manque' : '--ok';
-    return `${bandeauNePasDeclarer(c)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
+    const ko = bloquant(c), doute = ko || nonFiable(c) || c.fiable === false, vert = (x) => x || doute ? '--manque' : '--ok'; // audit 7 : rouge = erreurs, orange = écart base commune
+    return `${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
       ${tuile(f.imposable, 'Résultat LMNP imposable prévu', vert(f.imposable))}
       ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', vert(c.impot.total))}
       ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
-      ${tuile(fin.recettes, 'Recettes prévues sur l\'année', ko ? '--manque' : '--ok')}
+      ${tuile(fin.recettes, 'Recettes prévues sur l\'année', doute ? '--manque' : '--ok')}
       ${tuile(f.reportsFin.ard + f.reportsFin.deficits, 'Reports gardés pour 2027', '--verif')}</div>
       <section class="bloc"><h2>Ce qu'il faut retenir</h2><p class="phrase">${ko
         ? `<b style="color:#c0392b">Calcul non fiable : le registre contient des erreurs (liste en haut).</b> Impôt affiché à titre indicatif seulement (${eur(c.impot.total)}) : ne rien déclarer ni décider avant correction.`
+        : doute
+        ? `<b>À vérifier : le registre ne compte pas les mêmes montants que la base commune (liste en haut).</b> Impôt prévu ${eur(c.impot.total)} sous réserve : vérifier avant de déclarer.`
         : f.imposable
         ? `Au rythme actuel, ton LMNP serait imposable sur <b>${eur(f.imposable)}</b>, soit environ <b>${eur(c.impot.total)}</b> d'impôt. Chaque euro de bénéfice en plus coûte ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`
         : `Au rythme actuel, tu ne paieras <b>aucun impôt</b> sur ton LMNP en ${c.an}. Tu peux encore faire <b>${eur(f.marge)}</b> de bénéfice (recettes moins charges) avant de payer quoi que ce soit ; au-delà, chaque euro coûterait ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`}</p></section>
