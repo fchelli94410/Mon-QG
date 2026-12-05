@@ -62,9 +62,14 @@ jobs:
       - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle" || echo '{}')
-          echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
-          [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; exit 1; }
+          OK=1
+          for P in 1 2; do # 05/12 : en 2 parties, chacune dans ses 60 s (tout d'un coup dépassait et Vercel coupait)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle&partie=$P" || true)
+            echo "$R" | jq -e . >/dev/null 2>&1 || R='{"ok":false,"rates":["partie '"$P"' : réponse illisible (coupée à 60 s ?)"]}'
+            echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
+            [ "$(echo "$R" | jq -r .ok)" = "true" ] || { echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"; OK=0; }
+          done
+          [ "$OK" = 1 ]
       - name: Papiers attendus jamais demandés → une tâche du jour
         if: always()
         run: |

@@ -200,7 +200,8 @@ export function bilanControle(controles) {
 // 04/12 : une étape lente (OneDrive) démarrée à 49 s faisait couper la fonction à 60 s (réponse illisible, robot rouge) :
 // chaque étape est bornée au temps qui reste avant finA (45 s), la réponse part toujours avant la coupure de Vercel.
 export const borne = (p, ms) => Promise.race([p, new Promise((_, ko) => { const t = setTimeout(() => ko(new Error(`trop lent (coupé à ${Math.round(ms / 1000)} s)`)), ms); t.unref?.(); })]);
-export async function controle({ finA = Date.now() + 45000 } = {}) {
+// 05/12 soir : en 2 parties (1 : écrans, calculs, LMNP ; 2 : sociétés), chacune dans ses 60 s Vercel ; sans partie = tout
+export async function controle({ finA = Date.now() + 45000, partie = 0 } = {}) {
   const controles = [];
   const essai = async (nom, fn) => {
     if (Date.now() > finA - 1000) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
@@ -210,34 +211,32 @@ export async function controle({ finA = Date.now() + 45000 } = {}) {
   };
   // 04/12 : la liste des fichiers OneDrive (recherche partout) se charge pendant les autres contrôles (sinon 60 s dépassées)
   import('./_souvenirs.js').then((m) => { const y = new Date().getFullYear(); for (const a of [y - 1, y, y + 1]) m.fichiersDesAnnees([a]).catch(() => {}); }).catch(() => {});
-  await essai('schéma de la base', async () => { const { ecartsSchema } = await import('./_schema.js'); const e = ecartsSchema(await schemaEnLigne()); return e.length ? { erreur: e.join(' ; ') } : {}; });
+  if (partie !== 2) await essai('schéma de la base', async () => { const { ecartsSchema } = await import('./_schema.js'); const e = ecartsSchema(await schemaEnLigne()); return e.length ? { erreur: e.join(' ; ') } : {}; });
   const { lireVue } = await import('./_coeur/api.js');
-  for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
+  if (partie !== 2) for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
   const { jetonServeur } = await import('./_tri.js');
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
   if (!at) controles.push({ nom: 'OneDrive', ok: false, ms: 0, erreur: 'connexion OneDrive indisponible' });
   const { BASE, lireCommun } = await import('./_commun.js');
   let base = BASE;
   if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
-  await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
-  await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
-  await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+  if (partie !== 2) await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
+  if (partie !== 2) await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
+  if (partie !== 2) await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
   if (at) {
     const { etatLMNP, resumeEtatLMNP, registreLMNP } = await import('./_lmnp.js');
     const { correspond } = await import('./_reglees.js');
     const an = new Date().getFullYear();
     // 04/12 (Cleerz redemandé pendant 1 mois) : sur les vraies données, un point réglé ne doit jamais ressortir dans ce que Claude lit
-    // 05/12 soir : LMNP 2025 et 2026 passés de 9 à 17 s chacun : les contrôles d'écran OneDrive tournent ensemble (temps = le plus long)
-    const lmnp = [an - 1, an].map((a) => essai(`ce qui manque LMNP ${a}`, async () => {
+    if (partie !== 2) for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, async () => {
       const r = resumeEtatLMNP(await etatLMNP(at, { an: a }));
       const ressort = r.manquants.filter((m) => registreLMNP().some((e) => correspond(m, e)));
       if (ressort.length) return { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') };
       // 04/12 : la vérification « partout dans OneDrive » lisait 0 fichier sans le dire (cases rouges pour des documents rangés ailleurs)
       return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
-    }));
+    });
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
-    await Promise.all(lmnp); // puis les 4 sociétés ensemble (les 6 à la fois saturaient OneDrive : 20 s chacune)
-    await Promise.all(Object.keys(SOCIETES).map((s) => essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }))));
+    if (partie !== 1) for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
   }
   return bilanControle(controles);
 }
