@@ -7,7 +7,8 @@ import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECs } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
-import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js'; // 05/12 (COL4) : réponse retenue par fournisseur
+import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js';
+import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -453,7 +454,7 @@ async function lirePointage(at, an) {
     x.lignes++;
     if (l.statut === 'justifié') x.justifiees++; else if (l.statut === 'décidé') x.decidees++; else if (l.statut === 'sans facture') x.sans_facture++; else if (l.statut === 'à justifier') x.a_justifier++;
   }
-  return { maj: p.maj, compte: p.compte, aJustifier, parMois };
+  return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: jugerBanque(p.lignes) };
 }
 
 /** @param {any} at @param {{ an?: any, frais?: boolean }} [opts] */
@@ -564,7 +565,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
   const boite = ageBoite((d.biens || []).flatMap((b) => b.aClasser || [])); // 05/12 (COL4) : > 7 jours = alerte mineure, > 30 = Ligne d'arrivée bloquée
   const close = ANNEES_CLOSES[d.an], aClore = close ? manquants.splice(0) : []; // année close : rien à demander, Claude cherche et clôt lui-même
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, banque: !close && d.pointage && d.pointage.juge ? d.pointage.juge : null, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
 }
 
 // =====================================================================
@@ -906,10 +907,17 @@ export function voyant(runs) {
   const liste = runs || [];
   const enCours = liste.find((r) => r.status !== 'completed');
   const dernier = liste.find((r) => r.status === 'completed');
-  if (enCours) return { etat: 'encours', texte: 'En cours…', quand: enCours.created_at };
-  if (!dernier) return { etat: 'jamais', texte: 'Jamais lancé', quand: null };
+  if (enCours) return { etat: 'encours', texte: 'En cours…', quand: enCours.created_at, reussi: (liste.find((r) => r.status === 'completed' && r.conclusion === 'success') || {}).created_at || null };
+  if (!dernier) return { etat: 'jamais', texte: 'Jamais lancé', quand: null, reussi: null };
   const ok = dernier.conclusion === 'success';
-  return { etat: ok ? 'ok' : 'panne', texte: ok ? 'A marché' : 'En panne', quand: dernier.created_at, lien: dernier.html_url };
+  // 05/12 (COL7) : date du dernier passage réussi, même si le dernier a échoué (null si aucun succès dans les passages lus)
+  const reussi = (liste.find((r) => r.status === 'completed' && r.conclusion === 'success') || {}).created_at || null;
+  return { etat: ok ? 'ok' : 'panne', texte: ok ? 'A marché' : 'En panne', quand: dernier.created_at, lien: dernier.html_url, reussi };
+}
+// Bilan d'un site après un passage (pur, testable ; COL7) : la date du dernier passage réussi est gardée quand celui-ci échoue.
+export function bilanSuivant(ancien, b, quand) {
+  const erreur = String((b && b.erreur) || '').slice(0, 200), sansAcces = !!(b && b.sansAcces);
+  return { quand, ranges: Number(b && b.ranges) || 0, deja: Number(b && b.deja) || 0, erreur, sansAcces, reussi: !erreur && !sansAcces ? quand : (ancien && ancien.reussi) || null };
 }
 export async function etatCollecte(at, an) {
   an = Number(an);
@@ -939,7 +947,7 @@ export async function lancerAutomatisme(id, site) {
 export async function enregistrerBilanRobot(at, an, site, b) {
   if (!/^[a-z]+$/.test(String(site || ''))) return { erreur: 'site illisible' };
   const bilans = await lireJsonStrict(at, bilansChemin(an));
-  bilans[site] = { quand: new Date().toISOString(), ranges: Number(b.ranges) || 0, deja: Number(b.deja) || 0, erreur: String(b.erreur || '').slice(0, 200), sansAcces: !!b.sansAcces };
+  bilans[site] = bilanSuivant(bilans[site], b, new Date().toISOString());
   await ecrireJson(at, bilansChemin(an), bilans);
   return { ok: true };
 }

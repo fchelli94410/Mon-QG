@@ -3,6 +3,7 @@ name: Fiches des pièces (lecture du contenu)
 # contenu (texte du PDF ou OCR, puis Gemini) et sa fiche est gardée dans la base (qg_pieces). Chaque appel lit un lot borné
 # (≈ 45 s, 15 fichiers au plus) ; tant qu'il en reste, on rappelle. Un fichier déjà lu n'est relu que s'il a changé.
 # Les journaux n'affichent que des compteurs (jamais le nom ni le contenu d'un fichier).
+# 05/12 (COL2, lot 1) : la nuit, les 4 outils (LMNP, FCI, Chelsy, perso) ; lancé à la main, l'outil choisi seulement.
 on:
   schedule:
     - cron: '23 2 * * *' # vers 3 h 23 / 4 h 23 (heure de Paris)
@@ -19,7 +20,7 @@ permissions:
   id-token: write
   contents: read
 concurrency:
-  group: pieces-${{ inputs.domaine || 'lmnp' }}
+  group: pieces-${{ inputs.domaine || 'tous' }}
   cancel-in-progress: false
 jobs:
   fiches:
@@ -27,12 +28,14 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
+        domaine: ${{ fromJSON(inputs.domaine && format('["{0}"]', inputs.domaine) || '["lmnp","fci","chelsy","perso"]') }}
         part: [0, 1, 2, 3, 4, 5] # 05/12 (règle 7) : 6 robots en même temps, chacun sa part de la pile
     steps:
       - name: Lire les fichiers sans fiche
         env:
-          DOMAINE: ${{ inputs.domaine || 'lmnp' }}
+          DOMAINE: ${{ matrix.domaine }}
           AN: ${{ inputs.an }}
           PART: ${{ matrix.part }}
         run: |

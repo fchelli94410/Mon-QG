@@ -7,6 +7,8 @@ import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
+import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
+import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -243,7 +245,7 @@ export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO,
   return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
 }
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
-export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO) {
+export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO, fiches = /** @type {Map<string, any> | null} */ (null)) {
   // 26/11 : une case rouge est d'abord cherchée dans tout OneDrive (nom qui cite la société, mêmes mots, même période)
   const entite = soc.id === 'perso' ? /finances personnelles|perso/ : soc.attendu;
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
@@ -252,7 +254,10 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
   const docsSociete = soc.groupes.flatMap((gr) => gr.docs).filter((d) => String(d.mots) !== '/./');
   const groupes = soc.groupes.map((gr) => {
     const chemins = cheminsGroupe(gr, an);
-    const classe = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f; };
+    const classe0 = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(gr.id + '|') ? { ...f, pour: v.slice(gr.id.length + 1) } : f; };
+    // 05/12 (COL2, COL4) : choix de Franck d'abord, puis sa règle apprise par fournisseur, puis la fiche sûre du contenu (bien = société:groupe)
+    const docsGr = gr.docs.map((d) => docDeLAnnee(d, an)).filter((d) => !d.absent);
+    const classe = (f) => (fiches ? appliquerFiches([classerParRegle(classe0(f), fiches.get(f.id), gr.id, decisions, docsGr)], fiches, `${soc.id}:${gr.id}`, docsGr)[0] : classe0(f));
     const unique = (liste) => { const vus = new Set(); return liste.filter((f) => !f.id || (!vus.has(f.id) && vus.add(f.id))); };
     // fichiers du groupe + fichiers classés par Franck dans ce groupe, où qu'ils soient rangés (« C'est quel document ? »)
     const classes = tous.filter((f) => String(decisions[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
@@ -377,7 +382,9 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   let notesErreur = null;
   const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; });
   const persoNotes = avecNotes(PERSO, notes, notesErreur);
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
+  // 05/12 (COL2) : fiches d'identité des papiers (contenu lu la nuit) ; base non lue → classement par le nom seulement, et c'est dit
+  const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => ((x && x.fichiers) || []).map((f) => f.id))).catch((e) => ({ fiches: null, erreur: e.message }));
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
     const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
@@ -387,7 +394,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   delete data.erreursLectureAnciens;
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
-  if (!notesErreur && !partoutErreur && !envoisErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
+  if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
 // 05/12 (faille A09) : un chiffre lu dans un document n'est sûr qu'après une seconde lecture indépendante (montant_relu).
@@ -438,6 +445,8 @@ export async function deciderGestion(at, societe, an, cle, decision) {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
     const decisions = await lireJsonStrict(at, chemin);
     decisions[cle] = valeur;
+    // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
+    if (/^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
     const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
     if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
     caches.delete(`${soc.id}|${an}`);

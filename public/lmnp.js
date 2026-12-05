@@ -564,13 +564,13 @@
     const sansAcces = SITES_ROBOTS.filter((s) => !sauves.has(s.id)).length;
     // 1. Automatismes
     const cartesAuto = auto.map((a) => `<div class="auto ${a.etat}"><div class="auto-t"><span class="voy">${VOY[a.etat] || '⚪'}</span><b>${esc(a.nom)}</b><span class="pastille ${a.etat === 'ok' ? 'ok' : ''}">${esc(a.texte)}</span></div>
-      <p class="sous">${esc(a.detail)} · ${esc(a.rythme)}${a.quand ? ' · dernier passage le ' + esc(quandFr(a.quand)) : ''}${a.lien ? ` · <a href="${esc(a.lien)}" target="_blank" rel="noopener">détail</a>` : ''}</p>
+      <p class="sous">${esc(a.detail)} · ${esc(a.rythme)}${a.quand ? ' · dernier passage le ' + esc(quandFr(a.quand)) : ''}${a.etat !== 'ok' && a.etat !== 'inconnu' ? (a.reussi ? ' · dernier réussi le ' + esc(quandFr(a.reussi)) : ' · aucun passage réussi connu') : ''}${a.lien ? ` · <a href="${esc(a.lien)}" target="_blank" rel="noopener">détail</a>` : ''}</p>
       ${a.testable && c.peutTester ? `<button class="btn" data-tester="${esc(a.id)}">▶ Tester maintenant</button>` : ''}</div>`).join('');
     // 2. Sites : accès + dernier bilan + tester un seul site
     const sitesHtml = SITES_ROBOTS.map((site) => {
       const sauve = ((coffre && coffre.sites) || []).find((x) => x.id === site.id) || { comptes: [] };
       const b = bil[site.id];
-      const etatSite = b ? (b.sansAcces ? '⚪ Pas de mot de passe' : b.erreur ? '🔴 ' + b.erreur : `🟢 ${b.ranges} rangé(s), ${b.deja} déjà là`) + ` · ${quandFr(b.quand)}` : (sauve.comptes.length ? '⚪ Pas encore passé' : '⚪ Pas de mot de passe');
+      const etatSite = b ? (b.sansAcces ? '⚪ Pas de mot de passe' : b.erreur ? '🔴 ' + b.erreur : `🟢 ${b.ranges} rangé(s), ${b.deja} déjà là`) + ` · ${quandFr(b.quand)}` + (b.erreur || b.sansAcces ? (b.reussi ? ` · dernier réussi le ${quandFr(b.reussi)}` : ' · jamais réussi') : '') : (sauve.comptes.length ? '⚪ Pas encore passé' : '⚪ Pas de mot de passe');
       const lignes = site.lignes.map((d) => {
         const s = sauve.comptes.find((x) => x.bien === d.bien);
         return `<tr data-bien="${esc(d.bien)}"><td class="doc">${esc(d.libelle)}${s ? `<small>enregistré le ${esc(s.le.split('-').reverse().join('/'))}</small>` : ''}</td>
