@@ -47,10 +47,10 @@
    "impot": 0,
    "mecenat": 600
   },
-  "quotesParts2025": {
-   "les3m": 146,
-   "freeriders": 1872,
-   "trident": 1943
+  "sci2025": {
+   "les3m": { "resultat": 436.45, "parts": 334, "totalParts": 1000, "source": "Plaquette Les 3M 2025 (Fideliance 22/04/2026) : résultat 436,45 € ; 2072-AN2 associé n°3 Chelsy Invest, 334 parts sur 1 000" },
+   "freeriders": { "resultat": 9362, "parts": 20, "totalParts": 100, "source": "Bilan Freeriders 2025 : résultat 9 362 € ; Chelsy Invest 20 %" },
+   "trident": { "resultat": 9714, "parts": 20, "totalParts": 100, "source": "Plaquette Le Trident 2025 : résultat 9 714 € ; Chelsy Invest 20 % (Vanessa Soubrier, mail du 22/07/2026)" }
   },
   "points": [
    {
