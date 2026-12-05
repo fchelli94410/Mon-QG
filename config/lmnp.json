@@ -831,7 +831,7 @@
      "nom": "Taxe d'habitation (meublé de tourisme)",
      "freq": "an",
      "limite": 12,
-     "mots": { "re": "taxe.?d.?habitation" },
+     "mots": { "re": "taxe.{0,4}habitation" },
      "collecte": "toi",
      "ou": "impots.gouv (espace particulier)",
      "parAn": { "2025": { "absent": true } }

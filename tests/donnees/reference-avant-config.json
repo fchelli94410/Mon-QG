@@ -2723,7 +2723,7 @@
      "freq": "an",
      "limite": 12,
      "mots": {
-      "re": "taxe.?d.?habitation",
+      "re": "taxe.{0,4}habitation",
       "f": "i"
      },
      "collecte": "toi",
