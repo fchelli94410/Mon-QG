@@ -6,6 +6,9 @@
 
 /** @typedef {{ nom: string, ok: boolean }} Controle */
 /** @typedef {{ titre: string, detail: string }} Point */
+import { disparus3916 } from './_controles_compta.js'; // 05/12 (P5, CP29) : compte de l'an passé disparu = bloquant
+/** @param {any} d @param {{ nom: string, ok: boolean }[]} ds */
+const avecDisparus = (d, ds) => ({ ...d, controles: [...d.controles, ...ds.map((c) => ({ nom: c.nom, ok: c.ok }))] });
 const premierMot = (s) => String(s || '').trim().split(/[\s(]/)[0].toLowerCase();
 
 /**
@@ -54,6 +57,6 @@ export function etatDri3916(perso, distributions = (an) => perso[`annee${an}`]?.
   return Object.keys(perso).filter((k) => /^annee\d{4}$/.test(k) && Number(k.slice(5)) >= 2025).map((k) => {
     const an = Number(k.slice(5)), y = perso[k];
     const g = (y.revenus || []).find((r) => /1GB/.test(r.libelle));
-    return { annee: an, dri: caseDRI(y.dri, { revenuGerant1GB: g ? g.montant : undefined, distributions: distributions(an) }), d3916: { source: y.d3916?.source || null, ...comptes3916(comptes, an, y.d3916) } };
+    return { annee: an, dri: caseDRI(y.dri, { revenuGerant1GB: g ? g.montant : undefined, distributions: distributions(an) }), d3916: avecDisparus({ source: y.d3916?.source || null, ...comptes3916(comptes, an, y.d3916) }, disparus3916(perso[`annee${an - 1}`]?.d3916?.declares, comptes, an)) };
   });
 }

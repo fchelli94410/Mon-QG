@@ -2,14 +2,15 @@
 // état de suivi des amortissements (art. 39 C) par bien, 2042 C PRO, calculées en centimes à partir des chiffres du registre.
 // Aucun réseau (tests/declaration-lmnp.test.js, tests/lmnp.mjs).
 import { centimes, immobilisationsDebut, etat39C, postesBilan } from './_lmnp_calculs.js';
+import { controlesAmortissement, controle2042CPro } from './_controles_compta.js'; // 05/12 (lot 2 : L7, P6)
 
 // =====================================================================
 // Déclaration : cases de la liasse 2031 / 2033 et de la 2042 C PRO, calculées à partir des chiffres (en centimes).
 // Modèle : la liasse 2025 de Fideliance (mêmes numéros de lignes). immobilisations / bilan = onglets du registre (fin N-1, en euros).
 // =====================================================================
 const CATS_IMMO = ['Terrains', 'Constructions', 'Agencements', 'Mobilier'];
-/** @param {any} ch @param {{ immobilisations?: any[], bilan?: any[], bilanN?: any[] }} [o] */
-export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [] } = {}) {
+/** @param {any} ch @param {{ immobilisations?: any[], bilan?: any[], bilanN?: any[], cases2042?: Record<string, any> | null }} [o] cases2042 : 2042 déclarée (P6) */
+export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], cases2042 = null } = {}) {
   const f = ch.fiscal, t = ch.total, L = ch.parLigne;
   const etape = (re) => -((f.etapes.find((e) => re.test(e.libelle)) || { montant: 0 }).montant) || 0;
   const amortDeduit = etape(/de l'année/), ardUtilise = etape(/reportés/), defUtilise = etape(/[Dd]éficits/);
@@ -100,6 +101,10 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [] }
     ['2031 bis : quote-part de l\'exploitant = résultat de la ligne 7 de la 2031', d2031bis.E.quotePartNonPro === d2031.benefice - d2031.deficit],
     ...(A.cases ? [['2033-A : total actif net (110 − 112) = total passif (180)', A.cases['110'] - A.cases['112'] === A.cases['142'] + A.cases['176']],
       ['2033-A : résultat (136) = ligne 310 du 2033-B', A.cases['136'] === l[310]]] : []),
+    // 05/12 (L7, CP19, CP20) : terrain jamais amorti ; l'amortissement ne crée pas de déficit (art. 39 C) : bloquants
+    ...controlesAmortissement({ dotationsParCategorie: ch.dotationsParCategorie || {}, avant: t.recettes - t.charges, apresAmort: l[352] - l[354], ard: { utilise: l[350] } }).filter((c) => c.bloquant).map((c) => [c.nom, c.ok]),
+    // 05/12 (P6, RL16) : la 2042 C PRO déclarée (config/perso.json › anneeAAAA.cases2042, passée par l'appelant) = ligne 7 de la 2031, à l'euro
+    ...(cases2042 ? [controle2042CPro(d2031, cases2042)].map((c) => [c.nom, c.ok]) : []),
     ...(pN.erreurs.length ? [['Onglet Bilan N lisible (2033-A)', false]] : []),
     ...(lu.erreurs.length ? [['Onglet Immobilisations lisible (2033-C)', false]] : [])
   ].map(([libelle, ok]) => ({ libelle, ok: !!ok }));

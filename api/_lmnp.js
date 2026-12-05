@@ -14,7 +14,8 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE } from './_config.js';
+import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI } from './_config.js';
+import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
 export * from './_lmnp_dates.js';
@@ -851,9 +852,12 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
   // 05/12 (audit 8) : base non lue, correction ignorée ou contrôle en échec → sourcesNonLues (fiable = false, bandeau orange)
   const { coherence, sourceCommune } = await coherenceCommune(at, ch, an), sourcesNonLues = sourceCommune ? [sourceCommune.message] : [];
-  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN });
+  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null }); // 05/12 (P6) : 2042 C PRO déclarée comparée à la 2031
   ch.erreurs.push(...liasse.erreurs);
-  const data = /** @type {any} */ ({ registre: chemin, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
+  // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
+  const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }];
+  const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
+  const data = /** @type {any} */ ({ registre: chemin, feuille, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);

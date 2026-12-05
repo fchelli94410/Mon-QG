@@ -1,11 +1,82 @@
 {
-  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement.",
+  "note": "Dates limites des déclarations de Franck, du LMNP, de FCI et de Chelsy (faille A12). « regle » = date calculée par api/_calendrier.js ; « date » = date fixe. « confirmee » = date publiée par impots.gouv pour cette année ; sinon c'est une estimation, à confirmer dès la publication du calendrier fiscal. « fait » = date du dépôt ou du paiement. « delaiEnLignePublie » = années où la DGFiP a publié les 15 jours du dépôt en ligne (sinon date légale visée, R3).",
   "echeances": [
-    { "id": "cfe-2026", "quoi": "CFE 2026 : payer les avis de l'espace professionnel (LMNP, FCI, Chelsy)", "qui": ["LMNP", "FCI", "Chelsy"], "date": "2026-12-15", "confirmee": true, "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre", "fait": null },
-    { "id": "liasse-lmnp-2026", "quoi": "Liasse 2031 et 2033 du LMNP (revenus 2026), en ligne", "qui": ["LMNP"], "regle": "liasse", "annee": 2027, "confirmee": false, "source": "CGI art. 175 : 2e jour ouvré après le 1er mai, + 15 jours pour le dépôt en ligne (2026 : 20 mai, publié)", "fait": null },
-    { "id": "liasse-fci-2026", "quoi": "Liasse 2065 et 2033 de FCI (exercice 2026), en ligne", "qui": ["FCI"], "regle": "liasse", "annee": 2027, "confirmee": false, "source": "CGI art. 223 : 2e jour ouvré après le 1er mai, + 15 jours en ligne", "fait": null },
-    { "id": "liasse-chelsy-2026", "quoi": "Liasse 2065 et 2033 de Chelsy (exercice 2026), en ligne", "qui": ["Chelsy"], "regle": "liasse", "annee": 2027, "confirmee": false, "source": "CGI art. 223 : 2e jour ouvré après le 1er mai, + 15 jours en ligne", "fait": null },
-    { "id": "solde-is-2026", "quoi": "Relevé de solde d'IS 2572 de FCI et de Chelsy (même s'il n'y a rien à payer)", "qui": ["FCI", "Chelsy"], "regle": "liasse", "annee": 2027, "confirmee": false, "source": "impots.gouv : 2572 à la même date que la liasse pour un exercice clos le 31/12 (2026 : 20 mai)", "fait": null },
-    { "id": "revenus-2026", "quoi": "Déclaration des revenus 2026 en ligne (2042, 2044, DRI, 3916)", "qui": ["Franck"], "date": "2027-05-20", "confirmee": false, "source": "Estimation au plus tôt : dates par département publiées en avril 2027 (Val-de-Marne : zone 3, la plus tardive)", "fait": null }
+    {
+      "id": "cfe-2026",
+      "quoi": "CFE 2026 : payer les avis de l'espace professionnel (LMNP, FCI, Chelsy)",
+      "qui": [
+        "LMNP",
+        "FCI",
+        "Chelsy"
+      ],
+      "date": "2026-12-15",
+      "confirmee": true,
+      "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
+      "fait": null
+    },
+    {
+      "id": "liasse-lmnp-2026",
+      "quoi": "Liasse 2031 et 2033 du LMNP (revenus 2026), en ligne",
+      "qui": [
+        "LMNP"
+      ],
+      "regle": "liasse",
+      "annee": 2027,
+      "confirmee": false,
+      "source": "CGI art. 175 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "fait": null
+    },
+    {
+      "id": "liasse-fci-2026",
+      "quoi": "Liasse 2065 et 2033 de FCI (exercice 2026), en ligne",
+      "qui": [
+        "FCI"
+      ],
+      "regle": "liasse",
+      "annee": 2027,
+      "confirmee": false,
+      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "fait": null
+    },
+    {
+      "id": "liasse-chelsy-2026",
+      "quoi": "Liasse 2065 et 2033 de Chelsy (exercice 2026), en ligne",
+      "qui": [
+        "Chelsy"
+      ],
+      "regle": "liasse",
+      "annee": 2027,
+      "confirmee": false,
+      "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
+      "fait": null
+    },
+    {
+      "id": "solde-is-2026",
+      "quoi": "Relevé de solde d'IS 2572 de FCI et de Chelsy (même s'il n'y a rien à payer)",
+      "qui": [
+        "FCI",
+        "Chelsy"
+      ],
+      "regle": "soldeIS",
+      "annee": 2027,
+      "confirmee": false,
+      "source": "CGI art. 1668 : solde d'IS le 15 du 5e mois après la clôture, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte)",
+      "fait": null
+    },
+    {
+      "id": "revenus-2026",
+      "quoi": "Déclaration des revenus 2026 en ligne (2042, 2044, DRI, 3916)",
+      "qui": [
+        "Franck"
+      ],
+      "date": "2027-05-20",
+      "confirmee": false,
+      "source": "Estimation au plus tôt : dates par département publiées en avril 2027 (Val-de-Marne : zone 3, la plus tardive)",
+      "fait": null
+    }
+  ],
+  "delaiEnLignePublie": [
+    2025,
+    2026
   ]
 }

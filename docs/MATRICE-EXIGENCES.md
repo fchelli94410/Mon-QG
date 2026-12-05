@@ -30,7 +30,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | L4 | Loi de finances 2027 : texte voté intégré, daté, sourcé | fait | tests/loi-finances.test.js | texte voté intégré, daté, sourcé | config/fiscalite.json | M |
 | L5 | Registre 39 C bien par bien, avec date de mise en location et stock au 31/12/2026 | manque |  | stock par bien = total de l'état 39 C | api/_lmnp_calculs.js | M |
 | L6 | Cumul des amortissements réellement déduits, suivi à part (plus-value en cas de vente) | manque |  | cumul par bien = somme des années |  | S |
-| L7 | Contrôles bloquants : terrain jamais amorti ; composants = prix hors terrain ; l'amortissement ne crée pas de déficit | manque |  | terrain amorti, composants ≠ prix hors terrain, amortissement créant un déficit : chacun bloque (CP19, CP20) | api/_lmnp_calculs.js | M |
+| L7 | Contrôles bloquants : terrain jamais amorti ; composants = prix hors terrain ; l'amortissement ne crée pas de déficit | partiel | tests/controles-compta.test.js | terrain amorti et amortissement créant un déficit bloquent (CP19, CP20, contrôles de la liasse) ; composants ≠ prix hors terrain : règle prête, prix d’achat hors terrain par bien à renseigner (actes) | api/_controles_compta.js, api/_lmnp_liasse.js, api/_lmnp_calculs.js | M |
 | L8 | Quote-part branchée sur les lignes mixtes (Montévrain 27,94 %, Saint-Maurice 64,1 %) | partiel | tests/controles.test.js | chaque ligne mixte recalculée au centime (CP17) | api/_lmnp_calculs.js | S |
 | L9 | Même objet amorti deux fois détecté | manque |  | le cas du chauffe-eau est signalé (CP14) |  | S |
 | L10 | Même recette comptée sur deux biens détectée | manque |  | le cas « T1 Paix » est signalé (CP15) |  | S |
@@ -43,8 +43,8 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | P2 | Revenus fonciers (2044), montants par immeuble | fait | tests/foncier.test.js | 2044 2026 avec les montants par immeuble | api/_foncier.js | M |
 | P3 | Cases N-1 et N comparées, case disparue signalée | fait | tests/comparer-cases.test.js |  | api/_perso.js | M |
 | P4 | DRI et 3916 | fait | tests/dri3916.test.js | DSEC 2026 remplie dès la fiche de paie de décembre | api/_dri3916.js | M |
-| P5 | 3916 : tout compte qui disparaît d'une année sur l'autre est signalé (1 500 € par compte oublié) | manque |  | un compte retiré de la liste déclenche l'alerte bloquante (CP29) | api/_dri3916.js | M |
-| P6 | Résultat LMNP = case 2042 C PRO, contrôle bloquant | manque |  | écart d'1 € entre 2031 et 5NA/5NY bloque | api/_lmnp_liasse.js | M |
+| P5 | 3916 : tout compte qui disparaît d'une année sur l'autre est signalé (1 500 € par compte oublié) | fait | tests/controles-compta.test.js | un compte déclaré l’an passé absent de l’année sans preuve de clôture = contrôle rouge du 3916 (CP29) | api/_dri3916.js, api/_controles_compta.js | M |
+| P6 | Résultat LMNP = case 2042 C PRO, contrôle bloquant | fait | tests/controles-compta.test.js | écart d’1 € entre 2031 ligne 7 et 5NA/5NY déclarée = contrôle rouge de la liasse (fiable = faux, feuille non signable) | api/_lmnp_liasse.js, api/_controles_compta.js, api/_lmnp.js | M |
 | P7 | Déficits LMNP préremplis par l'administration vérifiés (cases à confirmer sur la notice 2027) | manque |  | préremplissage faux signalé |  | S |
 | P8 | Réduction Pinel (2042 RICI) préparée chaque année | partiel | tests/comparer-cases.test.js | réduction 2026 préparée ; plafonnée à l'impôt (CP30) | api/_perso.js | M |
 | P9 | PDF de la déclaration et de l'avis archivés chaque année | manque |  | déclaration et avis de l'année trouvés |  | S |
@@ -63,8 +63,8 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | manque |  | TVA FCI = balance | config/fci.json | S |
 | T3 | Écran « Avant dépôt » : un feu par déclaration | fait | tests/avant-depot.test.js |  | api/_avant_depot.js | M |
 | T4 | Chaque case à taper sur impots.gouv, case par case | fait | tests/liasse-is.test.js, tests/liasse-lmnp-2025.test.js |  | api/_liasse_is.js, api/_lmnp_liasse.js | M |
-| FC1 | Une feuille de contrôle par déclaration : montant, case officielle, pièce source, contrôles ; Franck la signe | manque |  | 4 feuilles 2025 sorties, chaque case avec sa pièce ; signature refusée si un contrôle bloquant est rouge |  | M |
-| FC2 | Feuille dans l'ordre de saisie de l'EFI, numéros de ligne officiels, annexes 2033 d'abord | manque |  | ordre = config/efi.json ; case calculée absente de efi.json = test rouge |  | M |
+| FC1 | Une feuille de contrôle par déclaration : montant, case officielle, pièce source, contrôles ; Franck la signe | partiel | tests/feuille.test.js | feuille LMNP : chaque case avec montant, pièce (onglet du registre), contrôles, N-1 ; signature refusée si un contrôle est rouge, annulée si un chiffre change ; reste : feuilles perso, FCI, Chelsy, écran, PDF, signature enregistrée | api/_feuille.js, api/_lmnp.js | M |
+| FC2 | Feuille dans l'ordre de saisie de l'EFI, numéros de ligne officiels, annexes 2033 d'abord | partiel | tests/feuille.test.js | ordre LMNP = config/efi.json (annexes 2033 d’abord) ; case calculée absente de efi.json = test rouge ; reste : perso, FCI, Chelsy, ordre à revoir sur l’écran EFI 2027 | config/efi.json, api/_feuille.js | M |
 | FC3 | Comparer les totaux affichés par impots.gouv à ceux de Mon QG après saisie | manque |  | écart de saisie signalé |  | S |
 | FC4 | Mode d'emploi manuel par déclaration (plan B) | manque |  | feuille + export suffisent hors Mon QG |  | S |
 | T1 | Dates limites et rappels | fait | tests/calendrier.test.js |  | config/calendrier.json | M |
@@ -75,7 +75,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | T8 | Plafond du réel simplifié | fait | tests/regime.test.js |  | api/_regime.js | S |
 | R1 | Règles de calcul rangées par année d'imposition | partiel | tests/veille.test.js | changer une règle 2027 ne change aucun chiffre 2025 ni 2026 | config/fiscalite.json | M |
 | R2 | Date de gel des règles 2026, fixée après parution de la loi | manque |  | règle gelée modifiée = refus (CP32) |  | M |
-| R3 | Dates 2027 : on ne compte pas sur les 15 jours du dépôt en ligne tant que la DGFiP ne les a pas publiés | manque |  | liasses 2026 au 4/05/2027, solde d'IS au 18/05/2027, « estimée » tant que non publié | config/calendrier.json | M |
+| R3 | Dates 2027 : on ne compte pas sur les 15 jours du dépôt en ligne tant que la DGFiP ne les a pas publiés | fait | tests/calendrier.test.js | liasses 2026 au 4/05/2027, solde d’IS au 18/05/2027 (15 mai, jour ouvré suivant), « estimée » tant que non publié ; les 15 jours en ligne comptés seulement pour une année publiée (delaiEnLignePublie) | config/calendrier.json, api/_calendrier.js | M |
 | T9 | Ligne d'arrivée : un pourcentage par déclaration, 100 % seulement si tout est là | partiel | tests/audit-7-0412.test.js | 100 % seulement si papiers, banque, contrôles et signature verts | public/comptes.js | M |
 | T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | partiel | tests/plan-tests.test.js | la maintenance de nuit passe aussi par la recette (X8), puis le test n'admet que recette.yml | .github/workflows/recette.yml | M |
 | SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | manque |  | chaque indicateur calculé |  | S |

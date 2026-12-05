@@ -1,0 +1,348 @@
+{
+ "note": "Ordre de saisie des cases sur impots.gouv (EFI), par déclaration (exigence FC2, docs/SPECIFICATIONS-COMPTA.md § 3). Liasses : annexes 2033 d'abord (A, B, C, D), puis 2031, comme la fiche DGFiP de saisie ; dans un formulaire, lignes dans l'ordre du formulaire. « valeur » = chemin dans le calcul (api/_lmnp_liasse.js) ; « source » = famille de pièces (sources de la feuille). tests/feuille.test.js échoue si une case calculée manque ici. À revoir sur l'écran EFI 2027 dès son ouverture.",
+ "lmnp": {
+  "id": "lmnp",
+  "declaration": "LMNP (2031, 2033 A à D, 2042 C PRO)",
+  "totaux": [
+   {
+    "nom": "Total du bilan (2033-A, case 180)",
+    "valeur": "a.cases.180"
+   },
+   {
+    "nom": "Résultat comptable (2033-B, ligne 310)",
+    "valeur": "b.310"
+   },
+   {
+    "nom": "Résultat fiscal (2033-B, 352 − 354)",
+    "valeur": [
+     "b.352",
+     "-b.354"
+    ]
+   }
+  ],
+  "lignes": [
+   {
+    "formulaire": "2033-A",
+    "case": "028",
+    "clair": "Immobilisations (valeur brute)",
+    "valeur": "a.cases.028",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "030",
+    "clair": "Amortissements des immobilisations",
+    "valeur": "a.cases.030",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "044",
+    "clair": "Total actif immobilisé (brut)",
+    "valeur": "a.cases.044",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "048",
+    "clair": "Total actif immobilisé (amortissements)",
+    "valeur": "a.cases.048",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "084",
+    "clair": "Disponibilités (banque) au 31/12",
+    "valeur": "a.cases.084",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "096",
+    "clair": "Total actif circulant",
+    "valeur": "a.cases.096",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "110",
+    "clair": "Total de l'actif (brut)",
+    "valeur": "a.cases.110",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "112",
+    "clair": "Total de l'actif (amortissements)",
+    "valeur": "a.cases.112",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "120",
+    "clair": "Capital individuel (compte de l'exploitant)",
+    "valeur": "a.cases.120",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "136",
+    "clair": "Résultat de l'exercice",
+    "valeur": "a.cases.136",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "142",
+    "clair": "Total des capitaux propres",
+    "valeur": "a.cases.142",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "156",
+    "clair": "Emprunts restant dus au 31/12",
+    "valeur": "a.cases.156",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "166",
+    "clair": "Fournisseurs restant dus au 31/12",
+    "valeur": "a.cases.166",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "176",
+    "clair": "Total des dettes",
+    "valeur": "a.cases.176",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "180",
+    "clair": "Total du passif",
+    "valeur": "a.cases.180",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "182",
+    "clair": "Achats d'immobilisations de l'année",
+    "valeur": "a.cases.182",
+    "source": "bilan"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "218",
+    "clair": "Loyers encaissés (ventes de services)",
+    "valeur": "b.218",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "232",
+    "clair": "Chiffre d'affaires total",
+    "valeur": "b.232",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "242",
+    "clair": "Autres charges externes",
+    "valeur": "b.242",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "244",
+    "clair": "Impôts et taxes (taxe foncière, CFE)",
+    "valeur": "b.244",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "254",
+    "clair": "Dotations aux amortissements",
+    "valeur": "b.254",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "264",
+    "clair": "Total des charges d'exploitation",
+    "valeur": "b.264",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "270",
+    "clair": "Résultat d'exploitation",
+    "valeur": "b.270",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "294",
+    "clair": "Intérêts d'emprunt",
+    "valeur": "b.294",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "310",
+    "clair": "Résultat comptable",
+    "valeur": "b.310",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "318",
+    "clair": "Amortissements non déductibles cette année (art. 39 C)",
+    "valeur": "b.318",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "350",
+    "clair": "Amortissements des années passées déduits maintenant",
+    "valeur": "b.350",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "352",
+    "clair": "Résultat fiscal : bénéfice",
+    "valeur": "b.352",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "354",
+    "clair": "Résultat fiscal : déficit",
+    "valeur": "b.354",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "360",
+    "clair": "Déficits passés utilisés",
+    "valeur": "b.360",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "370",
+    "clair": "Résultat après déficits",
+    "valeur": "b.370",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "372",
+    "clair": "Déficit de l'année",
+    "valeur": "b.372",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total brutDebut",
+    "clair": "Valeur brute au début de l'année",
+    "valeur": "c.brutDebut",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total augmentations",
+    "clair": "Achats de l'année (augmentations)",
+    "valeur": "c.augmentations",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total brutFin",
+    "clair": "Valeur brute à la fin de l'année",
+    "valeur": "c.brutFin",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total amortDebut",
+    "clair": "Amortissements au début de l'année",
+    "valeur": "c.amortDebut",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total dotations",
+    "clair": "Dotations de l'année",
+    "valeur": "c.dotations",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "total amortFin",
+    "clair": "Amortissements à la fin de l'année",
+    "valeur": "c.amortFin",
+    "source": "immobilisations"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "982",
+    "clair": "Déficits restant à reporter au début",
+    "valeur": "d.982",
+    "source": "reports"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "983",
+    "clair": "Déficits imputés cette année",
+    "valeur": "d.983",
+    "source": "reports"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "860",
+    "clair": "Déficit de l'année",
+    "valeur": "d.860",
+    "source": "reports"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "870",
+    "clair": "Déficits restant à reporter à la fin",
+    "valeur": "d.870",
+    "source": "reports"
+   },
+   {
+    "formulaire": "2031",
+    "case": "ligne 7 bénéfice",
+    "clair": "Bénéfice des locations meublées non professionnelles",
+    "valeur": "d2031.benefice",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2031",
+    "case": "ligne 7 déficit",
+    "clair": "Déficit des locations meublées non professionnelles",
+    "valeur": "d2031.deficit",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5NA",
+    "clair": "Bénéfice LMNP à reporter sur ta déclaration de revenus",
+    "valeur": "d2042.5NA",
+    "source": "resultat"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5NY",
+    "clair": "Déficit LMNP à reporter sur ta déclaration de revenus",
+    "valeur": "d2042.5NY",
+    "source": "resultat"
+   }
+  ]
+ }
+}

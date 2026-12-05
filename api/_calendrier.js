@@ -20,11 +20,19 @@ export function feries(an) {
     iso(new Date(p + JOUR)), iso(new Date(p + 39 * JOUR)), iso(new Date(p + 50 * JOUR))]);
 }
 
+// 05/12 (R3, spécifications RT1) : années où la DGFiP a publié le délai de 15 jours du dépôt en ligne. Une année absente : on vise
+// la date légale (sans les 15 jours). À compléter dès la publication du calendrier fiscal (config/calendrier.json › delaiEnLignePublie).
+import { CALENDRIER } from './_config.js';
+const enLignePublie = (an) => (CALENDRIER.delaiEnLignePublie || []).includes(an);
+const ouvre = (t, f) => { const d = new Date(t); return d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !f.has(iso(d)); };
+
 /**
- * Date limite des liasses (2031, 2065, 2033) d'un exercice clos le 31/12 : 2e jour ouvré après le 1er mai de `an`, + 15 jours en ligne.
+ * Date limite des liasses (2031, 2065, 2033) d'un exercice clos le 31/12 : 2e jour ouvré après le 1er mai de `an`,
+ * + 15 jours en ligne seulement si la DGFiP les a publiés pour cette année.
  * @param {number} an année du dépôt
+ * @param {{ enLigne?: boolean }} [opts]
  */
-export function dateLiasse(an) {
+export function dateLiasse(an, { enLigne = enLignePublie(an) } = {}) {
   const f = feries(an);
   let t = Date.UTC(an, 4, 1), ouvres = 0;
   while (ouvres < 2) {
@@ -32,7 +40,15 @@ export function dateLiasse(an) {
     const d = new Date(t);
     if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !f.has(iso(d))) ouvres++;
   }
-  return iso(new Date(t + 15 * JOUR));
+  return iso(new Date(t + (enLigne ? 15 * JOUR : 0)));
+}
+
+/** Solde d'IS (2572) d'un exercice clos le 31/12 : 15 mai de `an`, reporté au jour ouvré suivant (spécifications RS9). @param {number} an */
+export function dateSoldeIS(an) {
+  const f = feries(an);
+  let t = Date.UTC(an, 4, 15);
+  while (!ouvre(t, f)) t += JOUR;
+  return iso(new Date(t));
 }
 
 /**
@@ -44,7 +60,7 @@ export function dateLiasse(an) {
  */
 export function echeances(cal, aujourdhui, { perso, proche = 30 } = {}) {
   const t = Date.parse(aujourdhui);
-  const liste = (cal?.echeances || []).map((e) => ({ ...e, date: e.regle === 'liasse' ? dateLiasse(e.annee) : e.date }));
+  const liste = (cal?.echeances || []).map((e) => ({ ...e, date: e.regle === 'liasse' ? dateLiasse(e.annee) : e.regle === 'soldeIS' ? dateSoldeIS(e.annee) : e.date }));
   for (const [k, y] of Object.entries(perso || {})) {
     if (!/^annee\d{4}$/.test(k)) continue;
     for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || 'Franck'], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
@@ -52,7 +68,7 @@ export function echeances(cal, aujourdhui, { perso, proche = 30 } = {}) {
   const res = liste.filter((e) => e.date).map((e) => {
     const jours = Math.round((Date.parse(e.date) - t) / JOUR);
     const etat = e.fait ? 'faite' : jours < 0 ? 'en retard' : jours <= proche ? 'proche' : 'à venir';
-    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee: Boolean(e.confirmee), source: e.source || null };
+    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee: Boolean(e.confirmee), estimee: !e.confirmee, source: e.source || null };
   }).sort((a, b) => a.date.localeCompare(b.date));
   const sansDate = liste.filter((e) => !e.date).map((e) => e.id);
   return { echeances: res, aRappeler: res.filter((e) => e.etat === 'en retard' || e.etat === 'proche'), sansDate };
