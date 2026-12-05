@@ -25,10 +25,31 @@ const bienDeRegle = (b) => (b === 'parContrat' ? parContrat : b && typeof b === 
 export const REGLES = CM.regles.map((r) => ({ ...r, bien: bienDeRegle(r.bien) }));
 
 const BIEN_DOSSIER = { ...Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.nomCourt])), Commun: 'Commun' }; // « Commun » : relevés de plateformes qui couvrent plusieurs biens
-const VRAI_DOC = (pj) => !pj.inline && !pj.image && /\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt)$/i.test(pj.nom || '');
 // 09/11 (décision de Franck) : TOUTES les pièces jointes reçues sont rangées, quel que soit l'expéditeur.
 // Hors règles LMNP : « 04 - Quotidien/Pièces jointes reçues/AAAA-MM » (photos de tickets comprises, pas les logos ni signatures)
-const PJ_TOUT = (pj) => !pj.inline && (/\.(pdf|docx?|xlsx?|csv|msg|zip|odt|ods|txt|heic)$/i.test(pj.nom || '') || (pj.image && (pj.taille_ko || 0) >= 30));
+// Audit 3 (M-1) : plus de liste d'extensions, tout est rangé sauf les logos et les fichiers techniques.
+// Audit 4 (M2) : une photo « incrustée » de 2 Mo (Apple Mail) ou un ticket de 25 Ko étaient écartés sans trace. Un logo est
+// maintenant une image CITÉE dans le corps HTML (« cid: ») ET petite (< 30 Ko). (F2) Fichiers techniques écartés : signature
+// S/MIME (.p7s, .p7m de signature seule), winmail.dat, invitation .ics, carte .vcf. Tout ce qui est écarté est dit (ignores).
+const TECHNIQUE = (pj) => {
+  const n = String(pj.nom || '').toLowerCase(), t = String(pj.type || '').toLowerCase();
+  if (/\.p7s$/.test(n) || /pkcs7-signature/.test(t)) return 'signature électronique (S/MIME)';
+  if (n === 'winmail.dat' || /ms-tnef/.test(t)) return 'winmail.dat (fichier technique Outlook)';
+  if (/\.ics$/.test(n) || /text\/calendar/.test(t)) return 'invitation agenda (.ics)';
+  if (/\.vcf$/.test(n) || /vcard/.test(t)) return 'carte de visite (.vcf)';
+  return '';
+};
+const petiteCitee = (pj) => !!(pj.image && pj.cid && (pj.taille_ko || 0) < 30);
+export const cidsDuCorps = (html) => new Set([...String(html || '').matchAll(/cid:([^"'\s>)]+)/gi)].map((x) => x[1].toLowerCase()));
+export function trierPJ(toutes, cids = new Set()) {
+  const gardees = [], ignores = [];
+  for (const pj of toutes) {
+    const pourquoi = TECHNIQUE(pj) || (petiteCitee(pj) && cids.has(String(pj.cid).toLowerCase()) ? 'logo ou image de signature (citée dans le mail, moins de 30 Ko)' : '');
+    if (pourquoi) ignores.push({ nom: pj.nom, pourquoi }); else gardees.push(pj);
+  }
+  return { gardees, ignores };
+}
+export const ESSAIS_MAX = 10; // audit 4 (M1) : essais ratés d'un mail avant abandon compté et dit (jamais de sortie par l'âge)
 export const RECUES = '04 - Quotidien/Pièces jointes reçues';
 export const DEBUT_TOUT = '2026-11-09T11:00:00Z';
 const adresse = (m) => `${((m.from || {}).emailAddress || {}).address || ''} ${((m.from || {}).emailAddress || {}).name || ''}`;
@@ -75,10 +96,42 @@ export function destination(m, texte = '', nomsPJ = '') {
   return { regle: r, bien, dossier: `${dossierAn(an)}/${BIEN_DOSSIER[bien]}` };
 }
 
+// 04/12 (audit LMNP-H2) : le type de la règle (« Relevé de gérance Poulet ») n'est mis dans le nom que si le nom de la pièce jointe
+// est bien ce document (mêmes mots qu'un document attendu du bien que ce type reconnaîtrait) ; sinon (« Devis plomberie » envoyé par
+// l'agence) le fichier est nommé « Pièce jointe à classer » : il ne valide aucun document et Franck dit ce que c'est.
+const DOCS_DU_BIEN = Object.fromEntries(CONFIG_LMNP.biens.filter((b) => b.type === 'bien').map((b) => [b.nomCourt, b.docs || []]));
+export function typeConfirme(type, bien, nomPj) {
+  const docs = (DOCS_DU_BIEN[bien] || []).filter((d) => d.mots && d.freq !== 'unique' && d.mots.test(String(type || '')));
+  if (!docs.length) return true; // le type ne valide aucun document attendu : sans risque
+  const n = String(nomPj || '').normalize('NFC');
+  if (docs.some((d) => d.mots.test(n))) return true;
+  // ou un mot du type lui-même dans le nom de la pièce jointe (« releve 10-2026 » envoyé par l'agence = « Relevé de gérance »)
+  const mots = (t) => new Set(String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4));
+  const deType = mots(type);
+  return [...mots(n)].some((w) => deType.has(w));
+}
 export function nomFichier(m, dest, pj) {
   const ext = (/\.[a-z0-9]+$/i.exec(pj.nom || '') || ['.pdf'])[0].toLowerCase();
   const base = String(pj.nom || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|#%]/g, '-').slice(0, 60);
-  return `${jourParis(m.receivedDateTime)} - ${dest.regle.type} (${base}) - ${dest.bien || 'à classer'}${ext}`;
+  const type = !dest.bien || typeConfirme(dest.regle.type, dest.bien, base) ? dest.regle.type : 'Pièce jointe à classer';
+  return `${jourParis(m.receivedDateTime)} - ${type} (${base}) - ${dest.bien || 'à classer'}${ext}`;
+}
+
+// Audit 4 (M1) : un mail avec pièce jointe est à collecter dès le début de la collecte (plus de fenêtre de 14 jours d'où il
+// sortait en silence) ; il ne sort de la liste que collecté ou abandonné (compté, dit). Même règle pour la garde du tri.
+const debutDe = (m) => (REGLES.some((r) => r.de.test(adresse(m))) ? DEBUT_COLLECTE : DEBUT_TOUT);
+export const aCollecter = (m) => !!(m && m.hasAttachments && Date.parse(m.receivedDateTime) >= Date.parse(debutDe(m)));
+const hPj = (pj) => crypto.createHash('sha1').update(String(pj.id)).digest('base64').slice(0, 6);
+// Audit 4 (M3) : deux pièces d'un mail au même nom (« RE: Charges.eml » x 2) : la 2e prend « (n) » (n = rang de la pièce), pas
+// le « nom 1 » de OneDrive qui devenait « nom 2 », « nom 3 » à chaque réessai. Toujours le même nom pour la même pièce.
+export function nomsDistincts(cibles) {
+  const vus = new Set();
+  return cibles.map((c, i) => {
+    const k = (c.dossier + '/' + c.nom).toLowerCase();
+    if (!vus.has(k)) { vus.add(k); return c; }
+    const ext = (/\.[a-z0-9]+$/i.exec(c.nom) || [''])[0];
+    return { ...c, nom: `${c.nom.slice(0, c.nom.length - ext.length)} (${i + 1})${ext}` };
+  });
 }
 
 // mails : messages Outlook (id, subject, from, receivedDateTime, hasAttachments, internetMessageId, bodyPreview)
@@ -87,70 +140,105 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
   const faits = new Set(etat.lmnpFaits || []);
   const ranges = [], aClasser = [], autres = [], echecs = [], chemins = []; // chemins : « dossier/nom » de chaque fichier déposé (écrit au journal)
   const liens = []; // 16/11 23 h : { mid, chemin } -> le journal des mails de l'appli dit où la pièce jointe de CE mail a été rangée
-  const depuis = Math.max(new Date(DEBUT_COLLECTE).getTime(), Date.now() - 14 * 86400000);
-  const depuisTout = Math.max(new Date(DEBUT_TOUT).getTime(), Date.now() - 14 * 86400000);
+  const ignores = [], abandonnes = []; // audit 4 : pièces écartées (logo, fichier technique) et mails abandonnés après ESSAIS_MAX essais
+  // Audit 4 (M1) : essais ratés comptés par mail ; au 10e, le mail est abandonné (noté fait, dit dans « abandonnes » et le résumé du tri)
+  const essais = { ...(etat.lmnpEssais || {}) };
+  const rater = (m, msg) => {
+    const c = cleMail(m), n = (essais[c] || 0) + 1, quoi = `${String(m.subject || '').slice(0, 40)} : ${msg}`;
+    if (n < ESSAIS_MAX) { essais[c] = n; echecs.push(quoi); return; }
+    delete essais[c]; faits.add(c); abandonnes.push(`${quoi} (abandonné après ${n} essais)`);
+  };
+  const reussi = (m) => { delete essais[cleMail(m)]; };
   const vus = new Set();
   // 18/11 : lecture des PDF des comptables seulement en début de passage (la fonction a 60 s en tout)
   const finLecture = debutTri + 15000;
   const comptaFaits = new Set(etat.comptaFaits || []);
   const comptaEssais = etat.comptaEssais || {};
+  const pjFaites = new Set(etat.pjFaites || []); // audit 4 (M3) : pièces déjà rangées d'un mail pas fini (mail + pièce), sautées au réessai
   let reportes = 0, lectures = 0;
+  const parDate = (a, b) => String(a.receivedDateTime).localeCompare(String(b.receivedDateTime)); // les plus anciens d'abord
   // 12/11 : frais connus (reçus Navigo…) : le justificatif EST le mail (la pièce jointe n'est qu'un logo) ->
   // le mail entier (.eml) va dans « FRAIS AAAA/MMAA » de la société, une seule fois par mail
   const fraisFaits = new Set(etat.fraisFaits || []);
-  for (const m of mails.filter((x) => fraisConnu(x) && !fraisFaits.has(cleMail(x)) && new Date(x.receivedDateTime).getTime() >= Date.now() - 14 * 86400000).slice(0, 10)) {
+  const fraisCands = mails.filter((x) => fraisConnu(x) && !fraisFaits.has(cleMail(x)) && !faits.has(cleMail(x)) && Date.parse(x.receivedDateTime) >= Date.parse(DEBUT_TOUT)).sort(parDate);
+  for (const m of fraisCands.slice(0, 10)) {
     try {
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
       if (!r.ok) throw new Error('mail ' + r.status);
       const f = /** @type {any} */ (fraisConnu(m)); // non nul : filtré juste au-dessus
       // 20/11 (audit) : abonnements de FCI (Anthropic, OpenAI, OVH, Microsoft, Hostinger) : la facture PDF jointe si elle existe,
       // sinon le mail entier (.eml), comme Navigo
-      const pdfs = f.pj && m.hasAttachments ? (await listerPJ(at, m.id)).filter((pj) => !pj.inline && /\.pdf$/i.test(pj.nom || '')) : [];
+      // 04/12 (audit 5, M3) : plus de plafond silencieux (3 PDF) : chaque PDF est rangé une seule fois (pjFaites, réessai sans doublon) ;
+      // pièce non PDF (CSV…) ou technique : dite dans « ignores » avec la raison ; temps de la fonction dépassé : le reste est reporté
+      // (« reportes ») et le mail n'est pas noté fait. Le mail n'est fait que si tout est rangé ou tracé.
+      const liste = f.pj && m.hasAttachments ? await listerPJ(at, m.id) : [];
+      const tri = trierPJ(liste.filter((pj) => !pj.inline));
+      const pdfs = tri.gardees.filter((pj) => /\.pdf$/i.test(pj.nom || ''));
       if (pdfs.length) {
-        for (const pj of pdfs.slice(0, 3)) {
+        const sujet = String(m.subject || '').slice(0, 60);
+        for (const x of tri.ignores) ignores.push({ mail: sujet, ...x });
+        for (const pj of tri.gardees.filter((x) => !pdfs.includes(x))) ignores.push({ mail: sujet, nom: pj.nom, pourquoi: 'frais : seule la facture PDF est rangée, pièce non PDF laissée dans le mail' });
+        let reste = 0;
+        for (const pj of pdfs) {
+          const cle = cleMail(m) + hPj(pj);
+          if (pjFaites.has(cle)) continue;
+          if (Date.now() > debutTri + 40000) { reste++; continue; }
           const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
           if (!d.ok) throw new Error('téléchargement ' + d.status);
           const nom = nomFrais(m, pj, f, pdfs.length > 1 ? pj : null);
           await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await d.arrayBuffer()));
           chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-          autres.push(nom);
+          autres.push(nom); pjFaites.add(cle);
         }
+        if (reste) { reportes += reste; continue; }
+        for (const pj of pdfs) pjFaites.delete(cleMail(m) + hPj(pj));
       } else {
         const nom = nomFrais(m, { nom: 'mail.eml' }, f);
         await envoyerOneDrive(at, dossierFrais(m, f), nom, Buffer.from(await r.arrayBuffer()));
         chemins.push(`${dossierFrais(m, f)}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
         autres.push(nom);
       }
-      fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m));
-    } catch (e) { if (e.reconnect) throw e; echecs.push(`frais ${String(m.subject || '').slice(0, 30)} : ${e.message}`); }
+      fraisFaits.add(cleMail(m)); vus.add(cleMail(m)); faits.add(cleMail(m)); reussi(m);
+    } catch (e) { if (e.reconnect) throw e; rater(m, 'frais : ' + e.message); }
   }
   etat.fraisFaits = [...fraisFaits].slice(-200);
   const cands = mails.filter((m) => {
-    if (!m.hasAttachments || faits.has(cleMail(m)) || vus.has(cleMail(m))) return false;
+    if (!aCollecter(m) || faits.has(cleMail(m)) || vus.has(cleMail(m))) return false;
     if (fraisConnu(m)) return false; // rangé par la boucle des frais (réessayé au passage suivant si elle a échoué)
     vus.add(cleMail(m));
-    const t = new Date(m.receivedDateTime).getTime();
-    return REGLES.some((r) => r.de.test(adresse(m))) ? t >= depuis : t >= depuisTout;
-  });
+    return true;
+  }).sort(parDate);
   for (const m of cands.slice(0, 20)) {
+    const pjsDuMail = []; // clés des pièces rangées ce passage (oubliées quand le mail est fini)
     try {
       let texte = String(m.bodyPreview || '');
       const r = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="text"' } });
-      if (r.ok) texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
-      const toutes = await listerPJ(at, m.id);
-      const pjsLmnp = toutes.filter(VRAI_DOC);
+      if (!r.ok) throw new Error('texte du mail ' + r.status); // audit 3 : texte illisible ≠ texte vide (le bien se lit parfois dans le corps)
+      texte = (((await r.json()).body || {}).content || texte).slice(0, 20000);
+      const liste = await listerPJ(at, m.id);
+      // audit 4 (M2) : petite image avec un contentId → le corps HTML dit si elle y est citée (logo) ou non (vraie pièce)
+      let cids = new Set();
+      if (liste.some(petiteCitee)) {
+        const h = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}?$select=body`, { headers: { Authorization: 'Bearer ' + at, Prefer: 'outlook.body-content-type="html"' } });
+        if (!h.ok) throw new Error('corps HTML du mail ' + h.status);
+        cids = cidsDuCorps((((await h.json()).body || {}).content || ''));
+      }
+      const tri = trierPJ(liste, cids);
+      for (const x of tri.ignores) ignores.push({ mail: String(m.subject || '').slice(0, 60), ...x });
+      const toutes = tri.gardees;
+      const pjsLmnp = toutes.filter((pj) => !pj.image); // documents (pas les photos) : lus par les comptables, cités pour la règle LMNP
       const nomsPJ = pjsLmnp.map((p) => p.nom).join(' ');
       const facC = factureConnue(m, texte);
       if (!facC && COMPTABLE.test(adresse(m)) && pjsLmnp.length) {
         // une pièce jointe lue par passage au plus (lire un PDF prend 10 à 30 s) ; les autres aux passages suivants
         // après 3 passages sans pouvoir lire : rangée d'après son nom, le sujet et le texte du mail (jamais en boucle)
         let reste = 0;
-        for (const pj of pjsLmnp) {
-          const cle = cleMail(m) + crypto.createHash('sha1').update(String(pj.id)).digest('base64').slice(0, 6);
+        for (const pj of toutes) { // audit 3 : toutes les pièces du mail (photos comprises), pas seulement les documents
+          const cle = cleMail(m) + hPj(pj);
           if (comptaFaits.has(cle)) continue;
-          const essais = comptaEssais[cle] || 0;
+          const nEssais = comptaEssais[cle] || 0;
           const peutLire = lectures < 1 && Date.now() < finLecture;
-          if (!peutLire && essais < 3) { comptaEssais[cle] = essais + 1; reste++; continue; }
+          if (!peutLire && nEssais < 3) { comptaEssais[cle] = nEssais + 1; reste++; continue; }
           const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
           if (!d.ok) throw new Error('téléchargement ' + d.status);
           const buf = Buffer.from(await d.arrayBuffer());
@@ -170,52 +258,48 @@ export async function rangerMailsLMNP(at, mails, etat, { debutTri = Date.now() }
           chemins.push(`${dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
           comptaFaits.add(cle); delete comptaEssais[cle];
         }
-        if (reste) reportes += reste; else faits.add(cleMail(m));
+        if (reste) reportes += reste; else { faits.add(cleMail(m)); reussi(m); }
         continue;
       }
       const dest = destination(m, texte + ' ' + nomsPJ, nomsPJ);
       const fac = dest ? null : facC;
-      const pjs = dest || fac ? pjsLmnp : toutes.filter(PJ_TOUT);
-      faits.add(cleMail(m));
-      if (!pjs.length) continue;
-      for (const pj of pjs) {
-        const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
+      // audit 3 : mail LMNP aussi : toutes ses pièces (photos comprises). Audit 4 (M3) : dossier et nom de chaque pièce choisis
+      // d'abord (sans réseau), noms rendus distincts dans le mail, puis chaque pièce rangée une seule fois (pjFaites).
+      const cibles = nomsDistincts(toutes.map((pj) => {
+        const fp = !dest && !fac ? fiscalPerso(m, pj) : null;
+        if (dest) return { pj, dossier: dest.dossier, nom: nomFichier(m, dest, pj), liste: dest.bien ? ranges : aClasser };
+        if (fac) return { pj, dossier: fac.dossier, nom: nomFacture(m, fac, pj), liste: ranges };
+        if (fp) return { pj, dossier: fp.dossier, nom: nomFiscal(m, pj, fp), liste: ranges };
+        return { pj, dossier: `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`, nom: nomRecu(m, pj), liste: autres };
+      }));
+      for (const c of cibles) {
+        const cle = cleMail(m) + hPj(c.pj);
+        if (pjFaites.has(cle)) continue;
+        const d = await fetch(`${G}/me/messages/${encodeURIComponent(m.id)}/attachments/${encodeURIComponent(c.pj.id)}/$value`, { headers: { Authorization: 'Bearer ' + at } });
         if (!d.ok) throw new Error('téléchargement ' + d.status);
-        const buf = Buffer.from(await d.arrayBuffer());
-        if (dest) {
-          const nom = nomFichier(m, dest, pj);
-          await envoyerOneDrive(at, dest.dossier, nom, buf);
-          (dest.bien ? ranges : aClasser).push(nom);
-          chemins.push(`${dest.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-        } else if (fac) {
-          const nom = nomFacture(m, fac, pj);
-          await envoyerOneDrive(at, fac.dossier, nom, buf);
-          ranges.push(nom);
-          chemins.push(`${fac.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-        } else if (fiscalPerso(m, pj)) {
-          const fp = /** @type {any} */ (fiscalPerso(m, pj)); // non nul : testé dans le else if
-          const nom = nomFiscal(m, pj, fp);
-          await envoyerOneDrive(at, fp.dossier, nom, buf);
-          ranges.push(nom);
-          chemins.push(`${fp.dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-        } else {
-          const nom = nomRecu(m, pj);
-          const dossier = `${RECUES}/${jourParis(m.receivedDateTime).slice(0, 7)}`;
-          await envoyerOneDrive(at, dossier, nom, buf);
-          autres.push(nom);
-          chemins.push(`${dossier}/${nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
-        }
+        await envoyerOneDrive(at, c.dossier, c.nom, Buffer.from(await d.arrayBuffer()));
+        c.liste.push(c.nom);
+        chemins.push(`${c.dossier}/${c.nom}`); liens.push({ mid: m.id, chemin: chemins[chemins.length - 1] });
+        pjFaites.add(cle); pjsDuMail.push(cle);
       }
+      faits.add(cleMail(m)); reussi(m);
+      for (const c of cibles) pjFaites.delete(cleMail(m) + hPj(c.pj)); // mail fini : ses pièces n'ont plus besoin d'être retenues
     } catch (e) {
       if (e.reconnect) throw e;
-      faits.delete(cleMail(m)); // réessayé au prochain passage
-      echecs.push(`${String(m.subject || '').slice(0, 40)} : ${e.message}`);
+      rater(m, e.message); // réessayé au prochain passage (pièces déjà rangées sautées), abandonné au 10e essai
+      if (faits.has(cleMail(m))) for (const k of pjsDuMail) pjFaites.delete(k);
     }
   }
+  const restants = Math.max(0, cands.length - 20) + Math.max(0, fraisCands.length - 10);
+  if (!echecs.length && !restants && !reportes) etat.lmnpDernierOk = new Date(debutTri).toISOString();
   etat.lmnpFaits = [...faits].slice(-400);
   etat.comptaFaits = [...comptaFaits].slice(-200);
   etat.comptaEssais = Object.fromEntries(Object.entries(comptaEssais).slice(-50));
-  return { ranges, aClasser, autres, echecs, chemins, liens, reportes };
+  if (pjFaites.size) etat.pjFaites = [...pjFaites].slice(-300); else delete etat.pjFaites;
+  if (Object.keys(essais).length) etat.lmnpEssais = essais; else delete etat.lmnpEssais;
+  // depuis : le plus ancien mail encore à collecter (la « fenêtre » part de lui)
+  const enAttente = [...fraisCands, ...cands].filter((m) => !faits.has(cleMail(m))).sort(parDate);
+  return { ranges, aClasser, autres, echecs, chemins, liens, reportes, restants, ignores, abandonnes, depuis: new Date(enAttente.length ? enAttente[0].receivedDateTime : debutTri).toISOString() };
 }
 
 // Frais connus : expéditeur -> société et libellé. Rangés dans « FRAIS AAAA/MMAA » de la société (habitude de Franck).

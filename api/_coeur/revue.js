@@ -101,7 +101,7 @@ export async function revueDimanche(c, { lecteurs = {}, forcer = false } = {}) {
         texte: `Dossier « ${court(p.titre, 40)} » : rien ne le fait avancer. Prochaine étape ?`,
         choix: ['Envoyer un mail', 'Appeler', 'Me déplacer', 'Autre action', 'Dossier fini'],
         action: { type: 'etape_dossier', dossier: p.id, titre: court(p.titre, 60) },
-        contexte: { titre: court(`Dossier ${p.titre}`), sous: 'Aucune tâche ni attente en cours. On continue (comment ?) ou il est fini ?' }
+        contexte: { titre: court(`Dossier ${p.titre}`), sous: 'Plus rien à faire ni à attendre. C’est fini ?' }
       });
       if (nouvelle) bilan.immobiles++;
     }

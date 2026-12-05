@@ -1,0 +1,22 @@
+=== Page 1 ===
+RELEVE DE COMPTES EN EUROS N° 010
+Chelsy Invest - Compte Courant n° 60305135245
+þ
+Ancien solde créditeur au 30.09.2026 6 632,49
+02.10 03.10 Prlv Commission de mouvement
+Base calcul TRIM3: 747,00
+/facture N°2627500706466
+15,00 ¨
+06.10 06.10 Virement Web Franck Chelli Gs
+Lyr MselChelsy Invest
+249,00 ¨
+12.10 13.10 Prlv Tenue de compte professionnel
+Facture N°2628501957338
+71,00 ¨
+27.10 27.10 Virement Vir Inst vers Fideliance Serris 679,20 ¨
+Total des opérations 1 014,20
+Nouveau solde créditeur au 31.10.2026 5 618,29
+Compte Courant n° 60305135245
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit

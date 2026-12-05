@@ -1,0 +1,45 @@
+=== Page 1 ===
+þ
+Ancien solde créditeur au 31.08.2026 2 843,86
+04.09 04.09 Prlv Free Telecom
+Free Hautdebit 1496989101
+51078089 FR83ZZZ459654 Core
+65,97 ¨
+07.09 07.09 Prlv AXA France Vie SA
+48,60 ¨
+07.09 07.09 Prlv La Mondiale
+284,36 ¨
+07.09 07.09 Prlv URSSAF D'ile De France
+944,00 ¨
+Vos informations
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+08.09 08.09 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+11.09 11.09 Virement Société Francaise Du Radioteleph
+006561090993 99-1ELIYG-01Remboursement SFR 99-1ELIYG-01
+006561090993
+9,64 ¨
+11.09 11.09 Intérêts Dat Prof Revenu 5 112,17 ¨
+11.09 11.09 Prlv Free Mobile
+FM-57744518-1 FR07ZZZ591778 Core
+19,99 ¨
+19.09 19.09 Intérêts Dat Prof Revenu 5 514,85 ¨
+20.09 22.09 Prlv Offre Pro by CA - Essentiel
+15,36 ¨
+22.09 22.09 Virement Free Mobile
+fmrbt-PRT-14270541970Remboursement Freemobile
+6,76 ¨
+23.09 23.09 Virement Free Mobile
+fmrbt-VRBT2483824497Remboursement Freemobile
+19,99 ¨
+23.09 23.09 Prlv Free Mobile
+15,99 ¨
+28.09 28.09 Intérêts Dat Prof Revenu 5 110,32 ¨
+Total des opérations 1 517,62 773,73
+Nouveau solde créditeur au 30.09.2026 2 099,97

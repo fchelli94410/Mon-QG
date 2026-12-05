@@ -41,12 +41,15 @@ export function autocontroleEtat(d) {
   }
   if ((d.erreursLecture || []).length) note('lecture_incomplete', '', '', '', d.erreursLecture.join(' | '));
   if (d.verifPartout && d.verifPartout.erreur) note('index_partout_indisponible', '', '', '', d.verifPartout.erreur);
+  // 04/12 (audit) : mails envoyés illisibles → les « pas encore demandé » ne sont pas sûrs
+  if (d.verifDemandes && d.verifDemandes.erreur) note('demandes_illisibles', '', '', '', d.verifDemandes.erreur);
+  if (d.verifNotes && d.verifNotes.erreur) note('notes_illisibles', '', '', '', 'chiffres déjà notés non lus : ' + d.verifNotes.erreur); // audit 9
   return { ok: anomalies.length === 0, cases_controlees: nbCases, anomalies };
 }
 
 // FCI, Chelsy Invest, comptes perso (03/12) : même moteur de cases que le LMNP, donc même autocontrôle (groupes = « biens »).
 export function autocontroleGestion(d) {
-  const adapte = { biens: (d.groupes || []).map((g) => ({ nom: g.nom, docs: g.docs, compte: g.compte, aClasser: g.aClasser })), total: d.total, erreursLecture: d.erreursLecture, verifPartout: d.verifPartout };
+  const adapte = { biens: (d.groupes || []).map((g) => ({ nom: g.nom, docs: g.docs, compte: g.compte, aClasser: g.aClasser })), total: d.total, erreursLecture: d.erreursLecture, verifPartout: d.verifPartout, verifDemandes: d.verifDemandes, verifNotes: d.verifNotes };
   return autocontroleEtat(adapte);
 }
 

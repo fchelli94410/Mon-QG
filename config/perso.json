@@ -1,7 +1,158 @@
 {
  "version": 1,
+ "annee2021": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2022 - Avis impot 2022 sur revenus 2021.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Salaires",
+    "montant": 4420
+   },
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 72500
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -7692
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -4169
+   },
+   {
+    "libelle": "CSG déductible",
+    "montant": -53
+   }
+  ],
+  "revenuImposable": 65006,
+  "avis": {
+   "impot": 5195,
+   "retenueSource": 902,
+   "acomptes": 13320,
+   "avance": 2376,
+   "rembourse": 8361,
+   "rembourseLe": "2022-08-02",
+   "rfr": 65568,
+   "tmi": 30
+  }
+ },
+ "annee2022": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2023 - Avis impot 2023 sur revenus 2022.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 43256
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4326
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -1764
+   }
+  ],
+  "revenuImposable": 37166,
+  "avis": {
+   "impot": 404,
+   "acomptes": 14804,
+   "avance": 4980,
+   "rembourse": 9508,
+   "rembourseLe": "2023-09-29",
+   "rfr": 37202,
+   "tmi": 30
+  }
+ },
+ "annee2023": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2024 - Avis impot 2024 sur revenus 2023.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 48021
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4802
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": -1151
+   }
+  ],
+  "revenuImposable": 42068,
+  "avis": {
+   "impot": 1566,
+   "acomptes": 10629,
+   "avance": 2604,
+   "rembourse": 6459,
+   "rembourseLe": "2024-07-31",
+   "rfr": 42258,
+   "tmi": 30
+  }
+ },
+ "annee2024": {
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2025 - Avis impot 2025 sur revenus 2024.pdf"
+  ],
+  "revenus": [
+   {
+    "libelle": "Revenus de gérant (case 1GB)",
+    "montant": 49071
+   },
+   {
+    "libelle": "Déduction de 10 %",
+    "montant": -4907
+   },
+   {
+    "libelle": "Revenus fonciers nets",
+    "montant": 2404
+   }
+  ],
+  "revenuImposable": 46568,
+  "avis": {
+   "impot": 2796,
+   "acomptes": 5043,
+   "avance": 2604,
+   "solde": 357,
+   "prelevementsSociaux": 413,
+   "rfr": 48404,
+   "tmi": 30
+  },
+  "cases2042": {
+   "source": "2025-06-04 - Declaration revenus 2024.pdf",
+   "cases": {
+    "0VA": true,
+    "1GB": 49071,
+    "2DC": 1,
+    "2TR": 1835,
+    "2BH": 1836,
+    "2CK": 235,
+    "4BA": 2404,
+    "7JW": 4340,
+    "8HW": 5043,
+    "5RO": 14219,
+    "5RP": 7718,
+    "5GF": 14219,
+    "5GG": 7718,
+    "DSAE": true,
+    "DSCA": 20405,
+    "DSEA": 12408,
+    "DSAA": 0
+   }
+  }
+ },
  "annee2025": {
-  "sources": ["03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf", "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"],
+  "sources": [
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus 2025.pdf",
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026 - Avis impot 2026 sur revenus 2025.pdf",
+   "03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026/2026-06-03 - Declaration revenus fonciers 2025.pdf"
+  ],
   "revenus": [
    {
     "libelle": "Revenus de gérant (case 1GB)",
@@ -37,27 +188,122 @@
     "titre": "Réduction Pinel oubliée",
     "detail": "4 340 € (case 7JW) déclarés en 2024, absents en 2025. Le logement de Montévrain est resté loué toute l’année (8 452 € de loyers).",
     "gain": 1203,
-    "action": "Corriger en ligne sur impots.gouv avant le 30/11/2026 (Espace particulier > Correction en ligne > case 7JW : 4 340 €).",
-    "echeance": "2026-11-30",
-    "qui": "Toi"
+    "action": "Fideliance fait la correction en ligne (case 7JW : 4 340 €). Délai du 30/11/2026 passé sans confirmation écrite : relance le 08/12/2026.",
+    "echeance": "2026-12-08",
+    "qui": "Fideliance"
    },
    {
     "id": "per",
     "titre": "Plan retraite AG2R 2025",
     "detail": "3 004,98 € versés en 2025. Ils n’apparaissent pas dans la déclaration : déjà retirés des 27 655 € ? Une fois le Pinel corrigé, l’impôt 2025 tombe à 0 : le PER ne ferait plus rien gagner en 2025.",
     "gain": 0,
-    "action": "Question posée à Fideliance (visio du 25/11).",
-    "qui": "Fideliance"
+    "action": "Réglé (mail Fideliance du 30/11/2026) : déjà déduit au bilan FCI, rien à faire.",
+    "qui": "Fideliance",
+    "regle": true
    },
    {
     "id": "deficits",
     "titre": "Anciennes pertes LMNP",
     "detail": "L’avis de 2025 comptait 21 937 € (2019 : 14 219 € ; 2020 : 7 718 €). La liasse LMNP 2025 corrigée par Fideliance (25/11/2026) donne un résultat de 0 € sans utiliser ces pertes : les 21 937 € restent entiers pour effacer de futurs bénéfices LMNP (jusqu’en 2029-2030). La déclaration 2025 n’en reprenait que 7 841 €.",
     "gain": null,
-    "action": "Faire confirmer par Fideliance les cases à remplir dans la correction en ligne (visio du 25/11).",
-    "qui": "Fideliance"
+    "action": "Réglé (mail Fideliance du 30/11/2026) : pertes LMNP reportables confirmées.",
+    "qui": "Fideliance",
+    "regle": true
    }
-  ]
+  ],
+  "d2044": {
+   "source": "2026-06-03 - Declaration revenus fonciers 2025.pdf (n° 2044, déposée par Fideliance)",
+   "immeubles": [
+    {
+     "nom": "F2 Pinel Montévrain",
+     "adresse": "22 avenue François Mitterrand 77144 Montévrain",
+     "acquisition": "2020-07-31",
+     "locaux": 1,
+     "lignes": {
+      "211": 8452,
+      "221": 591,
+      "222": 20,
+      "223": 808,
+      "224": 380,
+      "227": 1279,
+      "229": 998,
+      "250": 5226
+     },
+     "travaux": [
+      {
+       "nature": "Travaux divers",
+       "entreprise": "Lemaire Peinture Rénovation",
+       "date": "2025-03-14",
+       "montant": 380
+      }
+     ]
+    },
+    {
+     "nom": "Parking Montévrain",
+     "adresse": "22 avenue François Mitterrand 77144 Montévrain",
+     "locaux": 1,
+     "lignes": {
+      "211": 1080,
+      "221": 117,
+      "222": 20,
+      "227": 78,
+      "250": 0
+     }
+    }
+   ],
+   "deficitsAnterieurs": [],
+   "declare": {
+    "420": 15,
+    "431": 9532,
+    "432": 5226,
+    "433": 4291,
+    "4BA": 15
+   }
+  },
+  "dri": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf (déclaration des revenus des indépendants, transmise aux organismes sociaux)",
+   "DSAE": true,
+   "DSEC": 61650,
+   "DSAA": 0,
+   "dividendesSocietes": 0,
+   "sourceDividendes": "Liasses 2025 de FCI et Chelsy (Fideliance) : aucune distribution de dividendes"
+  },
+  "d3916": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf (comptes à l'étranger)",
+   "declares": [
+    "Binance"
+   ],
+   "8UU": true
+  },
+  "cases2042": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf",
+   "cases": {
+    "1GB": 27655,
+    "2DC": 1,
+    "2TR": 2007,
+    "2BH": 2008,
+    "2CK": 257,
+    "4BA": 15,
+    "6DE": 163,
+    "8HW": 6219,
+    "8HX": 102,
+    "8UU": true,
+    "5NA": 0,
+    "5GF": 7841,
+    "DSAE": true,
+    "DSEC": 61650,
+    "DSAA": 0
+   },
+   "expliquees": {
+    "0VA": "Normal : en 2024 la déclaration a été déposée par la comptable comme tiers de confiance (case 0VA « Tiers de confiance » sur la déclaration 2024) ; en 2025 elle ne l’a pas été (lu le 05/12/2026 dans les deux PDF).",
+    "5RO": "Normal : en 2024 le déficit LMNP de 2019 (14 219 €) était écrit deux fois, en 5RO (BIC « autres que locations meublées ») et en 5GF (locations meublées). Sa disparition en 2025 corrige ce doublon (lu le 05/12/2026).",
+    "5RP": "Normal : même doublon en 2024 pour le déficit LMNP de 2020 (7 718 €), écrit en 5RP et en 5GG. Disparition = correction du doublon (lu le 05/12/2026).",
+    "7JW": "Oubli du Pinel (4 340 €) dans la déclaration déposée le 03/06/2026, corrigé en ligne le 30/11/2026 (mail des impôts « Votre correction en ligne a bien été enregistrée » et confirmation de Marie Soubise, Fideliance).",
+    "DSCA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : cotisations à réintégrer (DSCA) et facultatives (DSEA) remplacées par la rémunération brute de cotisations (DSEC).",
+    "DSEA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : remplacée par DSEC.",
+    "DSEC": "Nouvelle case de la DRI (revenus 2025), remplace DSCA et DSEA."
+   }
+  }
  },
  "annee2026": {
   "allocation": {
@@ -66,6 +312,7 @@
    "abattement": true
   },
   "loyersMontevrain2025": 15,
+  "loyersBrutsMontevrain2025": 8452,
   "revenuGerantDeclare2025": 27655,
   "revenuGerantSansSalaire": 1500,
   "pinel": 4340,
@@ -78,7 +325,8 @@
    {
     "nom": "Binance",
     "ouvert": 2025,
-    "aDeclarer": true
+    "aDeclarer": true,
+    "crypto": true
    },
    {
     "nom": "Trade Republic (IBAN français)",

@@ -59,28 +59,29 @@ assert.equal(centimes('1 234,56 €'), 123456);
 assert.equal(centimes('-13,13'), -1313);
 assert.equal(centimes('abc'), null);
 
-// Registre 2026 (copie du 09/11) : totaux identiques aux listes de dépenses par bien
+// Registre 2026 (copie refaite le 05/12 depuis le vrai registre, faille A13 ; empreinte dans config/lmnp.json › copieTest)
 const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url)));
 const obj = (v) => { const [h, ...l] = v; return l.map((r) => Object.fromEntries(h.map((c, i) => [c, r[i]]))); };
 const ch = calculerChiffres({ charges: obj(j.Charges), recettes: obj(j.Recettes), amortissements: obj(j.Amortissements), reports: obj(j.Reports) });
 const parNom = Object.fromEntries(ch.biens.map((b) => [b.nom, b]));
-assert.equal(parNom['Saint-Maurice'].charges, 996553);
-assert.equal(parNom.Courbevoie.charges, 1806360);
-assert.equal(parNom.Arles.charges, 725147);
+assert.equal(parNom['Saint-Maurice'].charges, 1023041); // + honoraires Fideliance, clé, ticket Monoprix, double de clé (ajoutés le 16-18/11)
+assert.equal(parNom.Courbevoie.charges, 2005536);
+assert.equal(parNom.Arles.charges, 1119697); // + factures de la conciergerie (25/11)
 assert.equal(parNom['Saint-Maurice'].recettes, 2376474); // Gervais (Compté = Non) exclu
-assert.equal(ch.total.avantAmort, 2708425);
+assert.equal(ch.total.avantAmort, 2409075);
 assert.equal(ch.fiscal.imposable, 0);
 // Achats 2026 à amortir (chauffe-eau, ballon, volet : 3 399,55 € en avril) : 10 ans, 275 jours en 2026 → 256,13 €
 assert.equal(ch.acquisitions.length, 1);
 assert.equal(ch.acquisitions[0].dotation, 25613);
-assert.equal(ch.fiscal.reportsFin.ard, 1051075 + 25613);
-assert.equal(ch.fiscal.marge, 1835175 + 25613);
+assert.equal(ch.fiscal.reportsFin.ard, 2382938); // 23 361 € reportés (liasse 2025 corrigée) + part non déduite en 2026
+assert.equal(ch.fiscal.reportsFin.deficits, 2193700); // 14 219 + 7 718, intacts
+assert.equal(ch.fiscal.marge, 2193700 + 2382938);
 assert.deepEqual(ch.erreurs, []);
 const li = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']) });
 assert.deepEqual(li.controles.filter((x) => !x.ok), []);
-assert.match(ch.reportsProvisoires, /Saint-Maurice/); // reports 2025 marqués provisoires dans le registre
+assert.equal(ch.reportsProvisoires, null); // liasse 2025 corrigée reçue : plus de report « provisoire »
 assert.equal(li.b[218], ch.total.recettes);
-assert.equal(li.c.brutFin, 71519400 + 339955);
+assert.equal(li.c.brutFin, 71859355); // 715 194 + 3 399,55 €
 assert.equal(li.a.empruntsN1, 47132400);
 
 // ---------- Déclaration : on refait la liasse 2025 de Fideliance avec le moteur ----------
@@ -120,6 +121,19 @@ assert.deepEqual(l25.controles.filter((x) => !x.ok), []);
 const l25b = liasseLMNP(calculerChiffres(in25(13292)), { immobilisations: IM25 });
 assert.deepEqual([l25b.b[350], l25b.b[352], l25b.b[360], l25b.d[870], l25b.d.ard.fin], [13292, 804, 804, 21133, 0].map(E));
 assert.deepEqual(l25b.controles.filter((x) => !x.ok), []);
+// 05/12 : 2033-A complète contre le bilan 2025 déposé (Fideliance 29/05/2026) : brut 715 194, amortissements 158 553,
+// net 556 640 ; capital individuel 70 188 ; résultat 14 096 ; emprunts 471 324 ; fournisseurs 1 032 ; dettes 472 356
+const BN25 = [{ Poste: 'Emprunts', Montant: 471324 }, { Poste: 'Fournisseurs', Montant: 1032 }, { Poste: 'Disponibilités', Montant: 0 }];
+const a25 = liasseLMNP(c25, { immobilisations: IM25, bilanN: BN25 }).a.cases;
+assert.deepEqual(['028', '030', '084', '110', '112', '120', '136', '142', '156', '166', '176', '180', '182'].map((k) => a25[k]),
+  [715194, 158553, 0, 715194, 158553, 70189, 14096, 84285, 471324, 1032, 472356, 556641, 158915].map(E));
+// Écart de 1 € expliqué : Fideliance arrondit les amortissements de début à 128 628 (outil : 128 627, voir 2033-C ci-dessus),
+// d'où son net 556 640 et son capital 70 188 ; les autres cases sont identiques au centime
+assert.equal(liasseLMNP(c25, { immobilisations: IM25 }).a.cases, null); // sans onglet « Bilan N » : à compléter, jamais 0
+// 2031 bis (cadres E et I) = 14 096 ; état 39 C 2025 avec 13 292 reportés : tout imputé (G = 13 292, H = 0, règle du Conseil d État)
+assert.equal(l25.d2031bis.E.quotePartNonPro, E(14096));
+assert.equal(l25.d2031bis.I.autresLocationsMeublees.benefice, E(14096));
+assert.deepEqual([l25b.e39.total.B, l25b.e39.total.C, l25b.e39.total.G, l25b.e39.total.H], [13292, 0, 13292, 0].map(E));
 // Lignes de la liasse : impôts → 244, intérêts → 294, assurance emprunteur (catégorie Prêt) → 242
 assert.equal(ligneLiasse('Impôts', 'Taxe foncière'), 244);
 assert.equal(ligneLiasse('Prêt', 'Intérêts prêt 2026'), 294);
@@ -243,14 +257,16 @@ assert.equal(destination(mail('inconnu@exemple.fr', 'Facture'), 'parle de LMNP d
 assert.equal(destination(mail('csar@etcgestion.fr', 'AF T1 2027', '2027-01-15T09:00:00Z')).dossier.endsWith('LMNP27/Saint-Maurice'), true);
 const nomF = nomFichier(mail('elg@pouletimmobilier.fr', 'x'), destination(mail('elg@pouletimmobilier.fr', 'x')), { nom: 'releve 10-2026.PDF' });
 assert.equal(nomF, '2026-11-12 - Relevé de gérance Poulet (releve 10-2026) - Le Havre.pdf');
-assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'ok'); // reconnu par « Ce qui manque »
+// 04/12 (audit LMNP-H1) : relevé de gérance reçu le 12/11 et qui cite « 10-2026 » = relevé d'OCTOBRE (moisSuivant), plus novembre
+assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[9].etat, 'ok'); // reconnu par « Ce qui manque »
+assert.equal(cases(doc('lehavre', 'crg'), f(nomF), 2026, '2026-12-31')[10].etat, 'manque');
 
 
 // Encaissé par mois
 const sm = parNom['Saint-Maurice'];
-assert.equal(sm.parMois[0], 43900 + 79900 + 24900); // janvier : Airbnb 439 + FCI 799 + Chelsy 249
-assert.equal(sm.parMois[7], 24900); // août : FCI fini en juillet, reste Chelsy
-assert.deepEqual(sm.aDetailler.map((x) => x.source), ['Booking']); // total janv.-sept., pas inventé
+assert.equal(sm.parMois[0], 30900 + 43900 + 79900 + 24900); // janvier : Booking 309 + Airbnb 439 + FCI 799 + Chelsy 249
+assert.equal(sm.parMois[7], 226925 + 24900); // août : Booking 2 269,25 + Chelsy 249 (FCI fini en juillet)
+assert.deepEqual(sm.aDetailler, []); // Booking détaillé par mois depuis le 18/11
 assert.equal(parNom['Le Havre'].parMois[8], 66000); // sept. : 620 + 40
 for (const b of ch.biens) assert.equal(b.parMois.reduce((s, v) => s + v, 0) + b.aDetailler.reduce((s, x) => s + x.montant, 0), b.recettes);
 assert.deepEqual(repartirParMois('2026-03-12', 'Virement', 5000).mois, [{ mois: 3, montant: 5000 }]);

@@ -1,0 +1,78 @@
+# Registre des décisions — Mon QG comptabilité
+
+Version 1 du 05/12/2026. Créé à l'étape 1 (cadrage), comme le demande `docs/PROMPT-CADRAGE-COMPTA.md` § 0.6.
+Une ligne = une décision : date, décision, raison, ce qu'elle remplace, source. Une décision nouvelle qui en contredit
+une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide hors de ce registre.
+
+## 1. Décisions en vigueur
+
+| N° | Date | Décision | Raison | Remplace | Source |
+|---|---|---|---|---|---|
+| D01 | 03/12/2026 | Plus d'expert-comptable pour tenir la compta dès l'exercice 2026 ; Fideliance prévenue de la fin de mission | Franck veut faire seul ses 4 déclarations | — | `docs/LMNP-JOURNAL-DE-PROJET.md` ; mémoire d20261204-6hvuju (04/12) |
+| D02 | 03/12/2026 | Le relevé bancaire fait foi ; zéro écart, un écart n'est accepté qu'avec sa cause écrite | fiabilité | tolérance d'1 € | `docs/REGLES.md` C1, C3 |
+| D03 | 04/12/2026 | Biens, sociétés et chiffres en configuration (`config/*.json`), jamais dans le code | changer sans coder | constantes du code | `docs/REGLES.md` C2 |
+| D04 | 04/12/2026 | Année 2025 close : aucun document 2025 n'est plus demandé à Franck | tous fournis selon Franck | — | mémoire d20261204-6hvuju ; `config/lmnp.json › anneesCloses` |
+| D05 | 04/12/2026 | Mise en ligne par la branche `recette` (tests, puis mise en ligne s'ils passent) ; un lot = une mise en ligne (quota Vercel) | quota Vercel atteint le 04/12 | push direct sur `main` | mémoire d20261204-6hvuju ; `docs/REGLES.md` C9 |
+| D06 | 05/12/2026 | Dépôt des liasses gratuit, en ligne, par ressaisie case par case (EFI) | gratuit, au réel simplifié | — | `docs/MATRICE-EXIGENCES.md` T4 (« choix de Franck, 05/12 ») |
+| D07 | 05/12/2026 | Relecture unique de la déclaration 2026 par un expert au printemps 2027 (expert et budget à choisir) | première année sans comptable | — | `docs/ETAT-DES-LIEUX.md` § 7 |
+| D08 | 05/12/2026 | Écran « Avant dépôt » validé tel quel | — | — | journal Mon QG 05/12 ; `docs/REGLES.md` C18 |
+| D09 | 05/12/2026 | Une seule session Claude Code pilote la compta ; depuis le cadrage, c'est la session du cadrage ; `d20261204-6hvuju` n'ajoute plus rien | fin des contradictions entre sessions | deux sessions en parallèle | `docs/PROMPT-CADRAGE-COMPTA.md` |
+| D10 | 05/12/2026 | « Terminé », critère 3 : Franck n'intervient que pour H1 à H4 (choisir, code SMS, papier introuvable, envoyer ou payer) | choix B de Franck | « seulement envoyer ou payer » | mémoire d20261204-6hvuju (05/12, 14 h 01) |
+| D11 | 05/12/2026 | Méthode en 10 étapes, chacune fermée par un livrable validé par Franck ; rien n'est codé s'il n'est pas écrit et validé | « tourner en rond » | — | `docs/PROMPT-CADRAGE-COMPTA.md` § 1 |
+| D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
+| D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
+| D17 | 05/12/2026 | Note de cadrage `docs/CADRAGE-COMPTA.md` v1.0 **validée** ; étape 1 fermée, étape 2 (cahier des charges) ouverte | — | v0.2 | « validé » de Franck, 16 h 15 |
+| D16 | 05/12/2026 | **Plan B le lundi 15/03/2027** : si les 3 critères de « terminé » ne sont pas verts, le dossier 2026 part chez un comptable ; Mon QG continue à côté | laisser le temps à un comptable avant mai 2027 | — | réponse de Franck (Q-g), cette session ; journal Mon QG |
+| D15 | 05/12/2026 | Relecture unique de 2026 par un expert-comptable : **budget maximum 100 €** | choix de Franck (Q-e) | D07 sans budget | réponse de Franck, cette session ; journal Mon QG |
+| D14 | 05/12/2026 | Une **feuille de contrôle** par déclaration (montant, case officielle dans l'ordre de saisie, pièce source, contrôles) ; Franck la lit et la signe avant d'envoyer (fait partie de H4) | la loi laisse Franck responsable, même si l'erreur vient de l'outil | « je ne dois rien avoir à vérifier » | réponse de Franck (Q-a), cette session ; journal Mon QG « Décision » du 05/12 |
+
+## 2. Décisions attendues de Franck (une à la fois, dans cet ordre)
+
+| N° | Question | Pourquoi elle reste ouverte |
+|---|---|---|
+| — | Aucune question ouverte (cadrage signé, D17) | — |
+
+Réponses déjà trouvées, à ne pas redemander : régime réel simplifié pour les 3 (liasses 2025 déposées en série 2033 ;
+plafonds contrôlés par `api/_regime.js`, T8) ; forme : FCI = SARL à associé unique à l'IS, Chelsy Invest = société
+civile à l'IS (`config/gestion.json`) ; dépôt par ressaisie gratuite (D06) ; plateforme agréée : choix Kolecto ou
+Pennylane en cours, avant le 15/12/2026 (fiche « Fideliance : FCI, questions, visio 25/11 ») ; facture électronique
+de la LMNP : question écrite au SIE à préparer par Claude, envoyée par Franck (H4). Q-a tranchée le 05/12 (D14), Q-e le 05/12 (D15), Q-g le 05/12 (D16).
+TVA (Q-c, trouvée seul) : FCI est assujettie (comptes 445 dans sa balance, `config/fci.json`) ; Chelsy Invest n'a
+aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.json`) : traitée comme non assujettie,
+à confirmer dans la même question écrite au SIE (elle décide si Chelsy doit recevoir les factures électroniques).
+
+## 3. Contradictions relevées (non tranchées : à soumettre à Franck)
+
+| N° | Ce qui se contredit | Proposition |
+|---|---|---|
+| X1 | `config/calendrier.json` compte les 15 jours de délai du dépôt en ligne (liasses 2026 « 20 mai ») ; le prompt de cadrage et le rapport du 05/12 disent de ne pas y compter (délai 2027 non publié) | viser le 4/05/2027 (liasses) et le 18/05/2027 (solde d'IS) tant que la DGFiP n'a rien publié |
+| X2 | `docs/CAHIER-DES-CHARGES-COMPTA.md` § 2 met « les sociétés suivies en contrôle seulement » dehors ; le prompt dit « à trancher » | les garder dehors, sauf ce qui entre dans un calcul déclaré (quote-part des SCI de Chelsy, C3) |
+| X3 | `docs/LMNP-PLAN-V2.md` : « oui de Franck avant push main » ; décision du 05/12 : Claude met en ligne seul chaque lot testé | la décision du 05/12 gagne (plus récente) ; LMNP-PLAN-V2 à archiver |
+| X4 | Journal Mon QG : l'attente « Espace impots.gouv pro » fermée le 04/12 sur une réponse de Vanessa ; rien ne prouve que chaque SIREN a son espace actif avec « Déclarer le résultat » | rouvrir le point (urgent, voir cadrage § 0.9) |
+| X5 | `docs/ETAT-DES-LIEUX.md` : « 1 000 tests » ; `docs/AUDIT-COMPTA-2026-12-05.md` : « 944 » | compter une fois à l'étape 5, la commande et son résultat dans la matrice |
+| X7 | Budget de relecture 100 € (D15) ; le marché relevé le 05/12 commence vers 249 € par an pour la LMNP seule avec expert (`reports/Cadrage compta confronté au réel.md`) | demander 2 devis en février 2027 ; si aucun ne tient dans 100 €, Franck choisit : payer plus, relire seulement une déclaration, ou s'en passer |
+| X6 | Rapport du 05/12 : 3 sources sur la date de la 2031 (5 avril en droit, mi-mai en pratique) | suivre le calendrier DGFiP dès sa sortie ; d'ici là, 2031 prête le 30/04 |
+
+## 4. État des documents lus (05/12/2026)
+
+| Document | État | Remplacé par / devient |
+|---|---|---|
+| `docs/PROMPT-CADRAGE-COMPTA.md` (v6) | en vigueur pour l'étape 1 | — |
+| `docs/CADRAGE-COMPTA.md` | v1.0 validée le 05/12/2026, figée | — |
+| `docs/CAHIER-DES-CHARGES-COMPTA.md` (v1, 05/12) | point de départ de l'étape 2 | deviendra la v2 du cahier des charges, signée |
+| `docs/ETAT-DES-LIEUX.md` (05/12) | à jour ; preuve de 2025 | repris dans le cadrage § 0 ; archivé après l'étape 2 |
+| `docs/MATRICE-EXIGENCES.md` (04/12) | à jour pour 22 exigences | fusionnée dans le cahier des charges (étape 2) puis dans le plan de tests (étape 5) |
+| `docs/AUDIT-FAILLES.md` (05/12) | à jour, 0 faille ouverte sur 18 | annexe du plan de tests (étape 5) |
+| `docs/AUDIT-COMPTA-2026-12-05.md` | à jour, historique | archive (preuve), étape 5 |
+| `docs/LMNP-CAHIER-DES-CHARGES.md` (03/12) | en partie périmé (états « à faire » non revérifiés : cas LX) | cahier des charges compta (étape 2) |
+| `docs/LMNP-PLAN-DE-TRAVAIL.md` (04/12) | périmé (remplacé par LMNP-PLAN-V2 puis par la méthode en 10 étapes) | archive dès l'étape 2 |
+| `docs/LMNP-PLAN-V2.md` (03/12) | périmé (X3) | archive dès l'étape 2 |
+| `docs/LMNP-JOURNAL-DE-PROJET.md` | historique utile (incidents devenus tests) | ce registre + plan de tests |
+| `docs/LMNP-GUIDE-EXPLOITATION.md` | en partie périmé (« 414 tests », push direct sur main) | guide d'exploitation compta (étape 10) |
+| `docs/PLAN-COLLECTE-SANS-TROU.md` (05/12) | à jour ; 8 règles du robot de lecture en vigueur | exigences COL du cahier des charges (étape 2) + spécifications (étape 3) |
+| `docs/REGLES.md` | en vigueur (règles C1 à C18) | — (reste le registre des règles) |
+| `docs/BONNES-PRATIQUES.md` (04/12) | à jour (51 conformes) | spécifications techniques (étape 4) |
+| `docs/CARTOGRAPHIE.md` | en vigueur ; manque la carte de la compta par déclaration | complété à l'étape 4 |
+| `docs/CONFIGURATION.md` | en vigueur | — |
+| `docs/CAHIER-DES-CHARGES.md` (26/11) | Mon QG général, hors compta ; sert seulement à tracer la frontière | — |
+| `reports/Cadrage compta confronté au réel.md` | source de recherche ; ses « Points à vérifier » ne sont pas des faits | — |

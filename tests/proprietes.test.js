@@ -25,7 +25,7 @@ test('propriété : année quelconque (2027, 2030…), 300 registres au hasard �
   for (let k = 0; k < 300; k++) {
     const an = ent(2026, 2035);
     const recettes = Array.from({ length: ent(0, 25) }, () => ({ Bien: BIENS[ent(0, 4)], Date: `${an}-${String(ent(1, 12)).padStart(2, '0')}`, Objet: 'Loyers', Montant: euros(ent(0, 300000)), 'Compté': rnd() < 0.8 ? 'Oui' : 'Non', Source: 'Airbnb' }));
-    const charges = Array.from({ length: ent(0, 25) }, () => { const m = ent(1, 200000); const t = ['Charge', 'À amortir', 'Autre'][ent(0, 2)]; return { Bien: BIENS[ent(0, 4)], Date: `${an}-${String(ent(1, 12)).padStart(2, '0')}-${String(ent(1, 28)).padStart(2, '0')}`, 'Catégorie': CATS[ent(0, 6)], Fournisseur: 'F', Objet: 'o', 'Montant TTC': euros(m), 'Déductible': euros(ent(0, m)), Traitement: t, Remarque: ent(1, 3) === 1 ? `${ent(1, 20)} ans` : '' }; });
+    const charges = Array.from({ length: ent(0, 25) }, () => { const m = ent(1, 200000); const t = ['Charge', 'À amortir', 'Perso'][ent(0, 2)]; /* 04/12 (audit LMNP-H6) : traitement hors liste = erreur, testé dans audit-lmnp-0412 */ return { Bien: BIENS[ent(0, 4)], Date: `${an}-${String(ent(1, 12)).padStart(2, '0')}-${String(ent(1, 28)).padStart(2, '0')}`, 'Catégorie': CATS[ent(0, 6)], Fournisseur: 'F', Objet: 'o', 'Montant TTC': euros(m), 'Déductible': euros(ent(0, m)), Traitement: t, Remarque: ent(1, 3) === 1 ? `amorti ${ent(1, 20)} ans` : '' }; });
     const amortissements = Array.from({ length: ent(0, 8) }, () => ({ Bien: BIENS[ent(0, 4)], Composant: ['Construction', 'Mobilier', 'Chauffe-eau'][ent(0, 2)], Montant: euros(ent(0, 500000)) }));
     const reports = [{ Nature: 'Déficit', Montant: euros(ent(0, 500000)) }, { Nature: 'Amortissement', Montant: euros(ent(0, 5000000)) }];
     const ch = calculerChiffres({ an, recettes, charges, amortissements, reports });
@@ -47,8 +47,8 @@ test('propriété : fiscalite — rien ne se perd : reports après = reports ava
 });
 test('propriété : dotation d\'un achat — jamais négative, jamais plus que le prix, année pleine = prix / durée', () => {
   for (let i = 0; i < 3000; i++) { const m = ent(1, 5000000), duree = ent(1, 30), an = ent(2026, 2040); const mois = String(ent(1, 12)).padStart(2, '0'), jour = String(ent(1, 28)).padStart(2, '0');
-    const r = dotationAchat(m, `${an}-${mois}-${jour}`, `${duree} ans`, an); assert.ok(r.dotation >= 0 && r.dotation <= m); assert.ok(r.jours >= 1 && r.jours <= 366);
-    assert.equal(dotationAchat(m, `${an - 1}-06-01`, `${duree} ans`, an).dotation, Math.round(m * (an % 4 === 0 ? 366 : 365) / ((an % 4 === 0 ? 366 : 365) * duree))); }
+    const r = dotationAchat(m, `${an}-${mois}-${jour}`, `amorti ${duree} ans`, an); assert.ok(r.dotation >= 0 && r.dotation <= m); assert.ok(r.jours >= 1 && r.jours <= 366);
+    assert.equal(dotationAchat(m, `${an}-01-01`, `amorti ${duree} ans`, an).dotation, Math.round(m * (an % 4 === 0 ? 366 : 365) / ((an % 4 === 0 ? 366 : 365) * duree))); }
 });
 test('propriété : registre des points réglés — filtrer deux fois = filtrer une fois (idempotent), un réglé ne revient jamais', () => {
   for (let i = 0; i < 500; i++) {

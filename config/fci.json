@@ -132,55 +132,889 @@
   "moisLoyerConnus": 7,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613200"
    },
    {
     "libelle": "Honoraires Fideliance (comme 2025)",
-    "montant": 2224
+    "montant": 2224,
+    "compte": "622600"
    },
    {
     "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
-    "montant": 2400
+    "montant": 2400,
+    "compte": "625700"
    },
    {
     "libelle": "Banque, assurance, bourse (comme 2025)",
-    "montant": 1054
+    "montant": 1054,
+    "compte": "627500"
    },
    {
     "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
-    "montant": 1134
+    "montant": 1134,
+    "compte": "635110"
    },
    {
     "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
-    "montant": 1200
+    "montant": 1200,
+    "compte": "646100"
    },
    {
     "calcul": "per",
     "libelle": "Plan retraite AG2R",
-    "commun": "per_ag2r"
+    "commun": "per_ag2r",
+    "compte": "646400"
    },
    {
     "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
-    "montant": 4663
+    "montant": 4663,
+    "compte": "646210"
    },
    {
     "libelle": "Amortissements",
-    "montant": 115
+    "montant": 115,
+    "compte": "681120",
+    "contrepartie": "281810"
    }
   ],
   "produits": [
    {
     "calcul": "missions",
-    "libelle": "Missions facturées"
+    "libelle": "Missions facturées",
+    "compte": "706000",
+    "contrepartie": "411"
    },
    {
     "libelle": "Intérêts des avances aux SCI (comme 2025)",
-    "montant": 5269
+    "montant": 5269,
+    "compte": "763800",
+    "contrepartie": "455870"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 3386
+    "montant": 3386,
+    "compte": "768000",
+    "contrepartie": "512200"
    }
+  ],
+  "ecritures": {
+   "banque": "512001",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie ». Affectation du résultat : décision d'AG (vide = perte au report à nouveau, bénéfice aux autres réserves)."
+  }
+ },
+ "liasse": {
+  "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. ouverture = à-nouveaux, lus seulement pour les classes 1 et 2 (tableaux 2033-C et provisions sur titres) ; 0 ailleurs, sans effet sur les cases. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",
+  "annees": {
+   "2025": {
+    "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2026-11-25 - Grand livre comptable - FCI (GD LIVRE 2025 FCI).pdf (soldes) ; corrections : 2025 - Bilan - FCI.pdf (divers à réintégrer et à déduire)",
+    "balance": [
+     {
+      "num": "101300",
+      "lib": "Capital Appele Verse",
+      "ouverture": -180000.0,
+      "solde": -180000.0
+     },
+     {
+      "num": "106100",
+      "lib": "Reserve Legale",
+      "ouverture": -18000.0,
+      "solde": -18000.0
+     },
+     {
+      "num": "106800",
+      "lib": "Autres Reserves",
+      "ouverture": -137645.68,
+      "solde": -171600.58
+     },
+     {
+      "num": "120000",
+      "lib": "Resultat Exercice (Benefice)",
+      "ouverture": -33954.9,
+      "solde": 0.0
+     },
+     {
+      "num": "164100",
+      "lib": "Emprunt PGE 30 k€",
+      "ouverture": -11327.51,
+      "solde": -3786.33
+     },
+     {
+      "num": "218100",
+      "lib": "Instal. Gener. Agenc. Div.",
+      "ouverture": 1150.0,
+      "solde": 1150.0
+     },
+     {
+      "num": "218300",
+      "lib": "Materiel De Bureau Et Info",
+      "ouverture": 890.0,
+      "solde": 890.0
+     },
+     {
+      "num": "261001",
+      "lib": "Altedis",
+      "ouverture": 8100.0,
+      "solde": 8100.0
+     },
+     {
+      "num": "261003",
+      "lib": "Dormez Bien Chez Nous",
+      "ouverture": 50.0,
+      "solde": 50.0
+     },
+     {
+      "num": "261004",
+      "lib": "Freeriders",
+      "ouverture": 50.0,
+      "solde": 50.0
+     },
+     {
+      "num": "261006",
+      "lib": "Othenys",
+      "ouverture": 50.0,
+      "solde": 50.0
+     },
+     {
+      "num": "261007",
+      "lib": "Les 5 Fantastiques",
+      "ouverture": 50.0,
+      "solde": 50.0
+     },
+     {
+      "num": "261008",
+      "lib": "Boost Invest",
+      "ouverture": 1000.0,
+      "solde": 1000.0
+     },
+     {
+      "num": "281810",
+      "lib": "Amort Instal. Gener. Agenc. Div.",
+      "ouverture": -287.5,
+      "solde": -402.5
+     },
+     {
+      "num": "281830",
+      "lib": "Amort Mat De Bureau Et Info",
+      "ouverture": -890.0,
+      "solde": -890.0
+     },
+     {
+      "num": "296100",
+      "lib": "Provision Depreciation Titres",
+      "ouverture": 0.0,
+      "solde": -8100.0
+     },
+     {
+      "num": "401",
+      "lib": "Collectif fournisseurs",
+      "ouverture": 0,
+      "solde": -932.24
+     },
+     {
+      "num": "408100",
+      "lib": "Fournis.Fact.Non Par",
+      "ouverture": 0,
+      "solde": -1334.4
+     },
+     {
+      "num": "411",
+      "lib": "Collectif clients",
+      "ouverture": 0,
+      "solde": 5622.0
+     },
+     {
+      "num": "416000",
+      "lib": "Clients Douteux",
+      "ouverture": 0,
+      "solde": 23489.56
+     },
+     {
+      "num": "419800",
+      "lib": "Avoirs À Établir",
+      "ouverture": 0,
+      "solde": -1728.0
+     },
+     {
+      "num": "438600",
+      "lib": "Charges Sociales A Payer",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "445510",
+      "lib": "Tva A Decaisser",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "445660",
+      "lib": "Tva/Autr.Biens Serv. Ded.",
+      "ouverture": 0,
+      "solde": 55.6
+     },
+     {
+      "num": "445670",
+      "lib": "Credit De Tva A Reporter",
+      "ouverture": 0,
+      "solde": 22.0
+     },
+     {
+      "num": "445712",
+      "lib": "TVA collectée 20 %",
+      "ouverture": 0,
+      "solde": -4851.93
+     },
+     {
+      "num": "445860",
+      "lib": "Tva S/ Fact. Non Parvenues",
+      "ouverture": 0,
+      "solde": 222.8
+     },
+     {
+      "num": "445863",
+      "lib": "Tva A Regulariser",
+      "ouverture": 0,
+      "solde": -2523.13
+     },
+     {
+      "num": "445870",
+      "lib": "Tva/Factures A Etablir",
+      "ouverture": 0,
+      "solde": 288.0
+     },
+     {
+      "num": "455001",
+      "lib": "C/C Chelli Franck",
+      "ouverture": 0,
+      "solde": -12366.22
+     },
+     {
+      "num": "455003",
+      "lib": "C/C Freeriders",
+      "ouverture": 0,
+      "solde": 45656.92
+     },
+     {
+      "num": "455004",
+      "lib": "C/C Le Trident",
+      "ouverture": 0,
+      "solde": -437.96
+     },
+     {
+      "num": "455005",
+      "lib": "Dormez Bien Chez Nous",
+      "ouverture": 0,
+      "solde": 21330.33
+     },
+     {
+      "num": "455006",
+      "lib": "Othenys",
+      "ouverture": 0,
+      "solde": 88843.05
+     },
+     {
+      "num": "455007",
+      "lib": "Les 5 Fantastiques (compte courant)",
+      "ouverture": 0,
+      "solde": 12570.0
+     },
+     {
+      "num": "455009",
+      "lib": "Boost Invest",
+      "ouverture": 0,
+      "solde": 27416.26
+     },
+     {
+      "num": "455010",
+      "lib": "Altedis",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "455870",
+      "lib": "Interets Comptes Courants A Recevoi",
+      "ouverture": 0,
+      "solde": 5268.91
+     },
+     {
+      "num": "467000",
+      "lib": "Note De Frais",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "467300",
+      "lib": "Altedis",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "486000",
+      "lib": "Charges Périodiques Constatées D'Av",
+      "ouverture": 0,
+      "solde": 7801.0
+     },
+     {
+      "num": "491000",
+      "lib": "Depreciation Comptes Clients",
+      "ouverture": 0,
+      "solde": -19574.63
+     },
+     {
+      "num": "503128",
+      "lib": "Stmicroelectronics",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "503200",
+      "lib": "Dat Prof Revenu",
+      "ouverture": 0,
+      "solde": 100000.0
+     },
+     {
+      "num": "512001",
+      "lib": "Credit Agricole",
+      "ouverture": 0,
+      "solde": 1104.77
+     },
+     {
+      "num": "512002",
+      "lib": "Bred",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "512200",
+      "lib": "Credit Agricole Cpte Excedent",
+      "ouverture": 0,
+      "solde": 21197.44
+     },
+     {
+      "num": "512300",
+      "lib": "Compte Titres Credit Agricole",
+      "ouverture": 0,
+      "solde": 12744.24
+     },
+     {
+      "num": "518000",
+      "lib": "Intérêts Courus",
+      "ouverture": 0,
+      "solde": 133.29
+     },
+     {
+      "num": "580000",
+      "lib": "Virements Internes",
+      "ouverture": 0,
+      "solde": 0.0
+     },
+     {
+      "num": "604000",
+      "lib": "Achats Études Et Prest.Serv.",
+      "ouverture": 0,
+      "solde": 13500.0
+     },
+     {
+      "num": "606300",
+      "lib": "Ach.Non Stock.Mat.& Fourn",
+      "ouverture": 0,
+      "solde": 714.23
+     },
+     {
+      "num": "606400",
+      "lib": "Fourniture De Bureau",
+      "ouverture": 0,
+      "solde": 188.9
+     },
+     {
+      "num": "613200",
+      "lib": "Loyer",
+      "ouverture": 0,
+      "solde": 9588.0
+     },
+     {
+      "num": "616000",
+      "lib": "Primes D'Assurance",
+      "ouverture": 0,
+      "solde": 213.33
+     },
+     {
+      "num": "622600",
+      "lib": "Honoraires",
+      "ouverture": 0,
+      "solde": 1112.0
+     },
+     {
+      "num": "622601",
+      "lib": "Honoraires Juridique",
+      "ouverture": 0,
+      "solde": 1057.0
+     },
+     {
+      "num": "622700",
+      "lib": "Frais Actes & Conten",
+      "ouverture": 0,
+      "solde": 55.0
+     },
+     {
+      "num": "625200",
+      "lib": "Indemnites Kilometriques",
+      "ouverture": 0,
+      "solde": 3983.56
+     },
+     {
+      "num": "625700",
+      "lib": "Depla.Missions Receptions",
+      "ouverture": 0,
+      "solde": 4608.24
+     },
+     {
+      "num": "626000",
+      "lib": "Frais Postaux Et Telecom.",
+      "ouverture": 0,
+      "solde": 78.35
+     },
+     {
+      "num": "627500",
+      "lib": "Services Bancaires",
+      "ouverture": 0,
+      "solde": 649.54
+     },
+     {
+      "num": "627501",
+      "lib": "Commissions Bourse",
+      "ouverture": 0,
+      "solde": 112.32
+     },
+     {
+      "num": "627503",
+      "lib": "Commission Garantie",
+      "ouverture": 0,
+      "solde": 78.75
+     },
+     {
+      "num": "631300",
+      "lib": "Formation",
+      "ouverture": 0,
+      "solde": 118.0
+     },
+     {
+      "num": "635110",
+      "lib": "Cont. Eco. Territoriale",
+      "ouverture": 0,
+      "solde": 1134.0
+     },
+     {
+      "num": "637180",
+      "lib": "Csg Deductible",
+      "ouverture": 0,
+      "solde": 3101.0
+     },
+     {
+      "num": "644000",
+      "lib": "Gerant Majoritaire",
+      "ouverture": 0,
+      "solde": 2578.0
+     },
+     {
+      "num": "646100",
+      "lib": "Cotis.Pers.De L'Exploit.",
+      "ouverture": 0,
+      "solde": 14559.0
+     },
+     {
+      "num": "646200",
+      "lib": "Cotis Facultative Axa Mutuelle",
+      "ouverture": 0,
+      "solde": 1745.83
+     },
+     {
+      "num": "646210",
+      "lib": "Cotis Facultative La Mondiale Retra",
+      "ouverture": 0,
+      "solde": 4116.35
+     },
+     {
+      "num": "646220",
+      "lib": "Cotis Facultative La Mondiale Prevo",
+      "ouverture": 0,
+      "solde": 2916.72
+     },
+     {
+      "num": "658200",
+      "lib": "Pénalités Et Autres Charges",
+      "ouverture": 0,
+      "solde": 90.0
+     },
+     {
+      "num": "661000",
+      "lib": "Charges Participation",
+      "ouverture": 0,
+      "solde": 638.09
+     },
+     {
+      "num": "661160",
+      "lib": "Interets Des Emprunts",
+      "ouverture": 0,
+      "solde": 43.3
+     },
+     {
+      "num": "678800",
+      "lib": "Autres Charges Except.",
+      "ouverture": 0,
+      "solde": 1800.0
+     },
+     {
+      "num": "681120",
+      "lib": "Dot Amort Immo Corporelles",
+      "ouverture": 0,
+      "solde": 115.0
+     },
+     {
+      "num": "681740",
+      "lib": "Dotations Creances Douteuses",
+      "ouverture": 0,
+      "solde": 19574.63
+     },
+     {
+      "num": "686650",
+      "lib": "Dotations Pr Depreciations Des Elem",
+      "ouverture": 0,
+      "solde": 8100.0
+     },
+     {
+      "num": "706000",
+      "lib": "Prestations Altedis",
+      "ouverture": 0,
+      "solde": -19500.0
+     },
+     {
+      "num": "706003",
+      "lib": "Prestations Datalab",
+      "ouverture": 0,
+      "solde": -2310.0
+     },
+     {
+      "num": "706004",
+      "lib": "Prestations Panda Services",
+      "ouverture": 0,
+      "solde": -7000.0
+     },
+     {
+      "num": "706005",
+      "lib": "Prestations Up My Factory",
+      "ouverture": 0,
+      "solde": -3245.0
+     },
+     {
+      "num": "706006",
+      "lib": "Prestations Sylolab",
+      "ouverture": 0,
+      "solde": -10000.0
+     },
+     {
+      "num": "758000",
+      "lib": "Prod Divers Gest. Courantes",
+      "ouverture": 0,
+      "solde": -7.66
+     },
+     {
+      "num": "761000",
+      "lib": "Produits Participations",
+      "ouverture": 0,
+      "solde": -185.2
+     },
+     {
+      "num": "763800",
+      "lib": "Interets Comptes Courants",
+      "ouverture": 0,
+      "solde": -5268.91
+     },
+     {
+      "num": "764000",
+      "lib": "Coupons",
+      "ouverture": 0,
+      "solde": -27.38
+     },
+     {
+      "num": "767300",
+      "lib": "Prod Nets Sur Cessions De V.M.P.",
+      "ouverture": 0,
+      "solde": -1423.9
+     },
+     {
+      "num": "768000",
+      "lib": "Autres Produits Financiers",
+      "ouverture": 0,
+      "solde": -3359.34
+     },
+     {
+      "num": "778800",
+      "lib": "Abandons Comptes Courants",
+      "ouverture": 0,
+      "solde": -2820.0
+     }
+    ],
+    "fiscal": {
+     "reintegrations": [
+      {
+       "case": "330",
+       "libelle": "Part de résultat Les Freeriders 2025",
+       "montant": 468
+      },
+      {
+       "case": "330",
+       "libelle": "Part de perte Les Freeriders 2024 (comptée en 2025)",
+       "montant": 638
+      },
+      {
+       "case": "330",
+       "libelle": "Part de résultat Le Trident 2025",
+       "montant": 486
+      },
+      {
+       "case": "330",
+       "libelle": "Dépréciation des titres Altedis (pas déductible)",
+       "montant": 8100
+      },
+      {
+       "case": "330",
+       "libelle": "Amendes et pénalités",
+       "montant": 90
+      }
+     ],
+     "deductions": [
+      {
+       "case": "350",
+       "libelle": "Part de bénéfice Le Trident 2024 (déjà imposée en 2024)",
+       "montant": 185
+      }
+     ],
+     "deficitsAvant": 231038,
+     "acomptes": 0,
+     "noteAcomptes": "Pas d'impôt en 2024 (pertes reportées) : aucun acompte en 2025.",
+     "distributions": 0
+    }
+   }
+  }
+ },
+ "societe": {
+  "capital": {
+   "totalParts": 1800,
+   "associes": [
+    {
+     "type": "personne physique",
+     "nom": "CHELLI Franck",
+     "parts": 1800,
+     "pourcentage": 100,
+     "gerant": true
+    }
+   ]
+  },
+  "filiales": [
+   {
+    "forme": "SARL",
+    "nom": "Altedis",
+    "siren": "489596981",
+    "pourcentage": 27
+   },
+   {
+    "forme": "SARL",
+    "nom": "Stimlog",
+    "siren": "503962466",
+    "pourcentage": 25
+   },
+   {
+    "forme": "SCI",
+    "nom": "Les Freeriders",
+    "siren": "532430808",
+    "pourcentage": 5
+   },
+   {
+    "forme": "SAS",
+    "nom": "Dormez Bien Chez Nous",
+    "siren": "850941535",
+    "pourcentage": 5
+   },
+   {
+    "forme": "SAS",
+    "nom": "Les 5 Fantastiques",
+    "siren": "852936467",
+    "pourcentage": 5
+   },
+   {
+    "forme": "SAS",
+    "nom": "Othenys",
+    "siren": "852934868",
+    "pourcentage": 5
+   }
+  ],
+  "note": "2033-G : la liasse Fideliance 2025 liste aussi les sociétés détenues à 5 % (sous le seuil de 10 %).",
+  "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant). « comptes » : un compte bancaire par relevé (même dossier) ; virements entre eux par 580000, qui revient à 0 si les deux côtés sont lus. « autres » : comptes pas encore lus, dits à l'écran.",
+  "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque/{an}",
+  "regles": [
+   {
+    "re": "Ech Pr[êe]t.*Int[ée]r[êe]ts",
+    "compte": "661160",
+    "lib": "Intérêts de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Capital",
+    "compte": "164100",
+    "lib": "Remboursement de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Com Gar",
+    "compte": "627503",
+    "lib": "Commission de garantie"
+   },
+   {
+    "re": "Commission d.intervention|Cotis Offre Compte|Offre Pro by CA|Int[ée]r[ée]ts d[ée]biteurs|Frais annuels",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "La Mondiale Retraite",
+    "compte": "646220",
+    "lib": "Retraite supplémentaire La Mondiale"
+   },
+   {
+    "re": "La Mondiale",
+    "compte": "646210",
+    "lib": "Prévoyance La Mondiale"
+   },
+   {
+    "re": "AXA",
+    "compte": "646200",
+    "lib": "Mutuelle et prévoyance AXA"
+   },
+   {
+    "re": "URSSAF",
+    "compte": "646100",
+    "lib": "Cotisations Urssaf du gérant"
+   },
+   {
+    "re": "Virement Web chelli Sg.*Lyr",
+    "compte": "613200",
+    "lib": "Loyer du bureau de Saint-Maurice"
+   },
+   {
+    "re": "Vir Inst vers chelli Sg",
+    "compte": "625700",
+    "lib": "Frais du gérant (note de frais)"
+   },
+   {
+    "re": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
+   },
+   {
+    "re": "Up My Factory",
+    "compte": "411",
+    "lib": "Règlement client Up My Factory",
+    "sens": "credit"
+   },
+   {
+    "re": "othenys|S\\.a\\.s\\. Othe",
+    "compte": "455006",
+    "lib": "Compte courant Othenys"
+   },
+   {
+    "re": "sleeping paris",
+    "compte": "455011",
+    "lib": "Compte courant SleepingParis (société où Franck a des parts)"
+   },
+   {
+    "re": "boost invest",
+    "compte": "455009",
+    "lib": "Compte courant Boost Invest"
+   },
+   {
+    "re": "Freeriders",
+    "compte": "455003",
+    "lib": "Compte courant Freeriders"
+   },
+   {
+    "re": "Dormez Bien",
+    "compte": "455005",
+    "lib": "Compte courant Dormez Bien Chez Nous"
+   },
+   {
+    "re": "antinea courtage",
+    "compte": "616000",
+    "lib": "Assurance (Antinea courtage)"
+   },
+   {
+    "re": "Dgfip.*TVA",
+    "compte": "445510",
+    "lib": "TVA payée"
+   },
+   {
+    "re": "Capex.*compta",
+    "compte": "622600",
+    "lib": "Honoraires comptables (Capex)"
+   },
+   {
+    "re": "SFR|Radioteleph|Free (Telecom|Mobile)",
+    "compte": "626000",
+    "lib": "Téléphone et internet"
+   },
+   {
+    "re": "Int[ée]r[êe]ts Dat",
+    "compte": "768000",
+    "lib": "Intérêts du dépôt à terme",
+    "sens": "credit"
+   }
+  ],
+  "remplace": [
+   "768000"
+  ],
+  "comptes": [
+   {
+    "compte": "512001",
+    "motif": "Releve CA Compte courant"
+   },
+   {
+    "compte": "512200",
+    "motif": "Releve CA Compte excedent pro"
+   },
+   {
+    "compte": "512300",
+    "motif": "Releve CA Especes titres",
+    "regles": [
+     {
+      "re": "^Achat Stmicroelectronics",
+      "compte": "503128",
+      "sens": "debit",
+      "lib": "Achat d'actions STMicroelectronics"
+     },
+     {
+      "re": "^Vente Stmicroelectronics",
+      "compte": "503128",
+      "sens": "credit",
+      "lib": "Vente d'actions STMicroelectronics"
+     },
+     {
+      "re": "^(Coupon|Dividende)",
+      "compte": "764000",
+      "sens": "credit",
+      "lib": "Dividendes"
+     },
+     {
+      "re": "Frais|Droits de garde|Courtage",
+      "compte": "627500",
+      "sens": "debit",
+      "lib": "Frais du compte titres"
+     }
+    ]
+   }
+  ],
+  "autres": [
+   "503200 (dépôt à terme : mouvements seulement à l'échéance)"
   ]
  }
 }

@@ -1,0 +1,44 @@
+# 04/12 (demande de Franck : « une étape de test avant que ça arrive chez moi », comme pour un CRM ou un ERP).
+# Les corrections ne partent plus directement dans l'appli de Franck (main) : elles vont d'abord sur la branche « recette ».
+# Ce robot y lance tous les tests ; seulement s'ils passent tous, il met la correction en ligne (main → Vercel).
+# Un échec bloque la mise en ligne et devient une tâche du jour pour Franck (surveillance.yml).
+# Après la mise en ligne, surveillance.yml vérifie encore que l'appli répond (contrôle après mise en ligne).
+name: Recette (tests avant mise en ligne)
+on:
+  push:
+    branches: [recette]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: recette
+  cancel-in-progress: false
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+  mise-en-ligne:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Mettre en ligne seulement si la recette contient tout ce qui est déjà en ligne
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main contient des changements absents de la recette : rien n'est mis en ligne (fusionner main dans recette d'abord)."
+            exit 1
+          fi
+          if [ "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)" ]; then echo "Déjà en ligne."; exit 0; fi
+          git push origin HEAD:main

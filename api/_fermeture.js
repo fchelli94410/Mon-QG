@@ -107,11 +107,22 @@ const piecesUtiles = (m) => (m.pieces || []).filter((p) => !C.pieceVide.test(Str
 const texteMail = (m) => `${m.objet || ''} ${sansCitation(m.texte)}`;
 // Simple accusé de réception ou promesse (« je vous l'envoie demain ») : ne règle rien.
 const estAccuse = (m) => { const t = sansCitation(m.texte).trim(); return (C.accuse.test(t) && t.length < 300) || C.promesse.test(t); };
+// 04/12 (audit LMNP-H8 / chain-H1) : une année citée dans l'élément doit être EXACTEMENT dans la preuve (« liasse 2025 » n'est pas
+// réglée par « liasse 2024 », ni l'attestation 2025 par celle de 2026) ; sinon la preuve n'est qu'un doute (question), jamais une fermeture.
+const anneesDe = (el) => el.mots.filter((w) => /^(19|20)\d\d$/.test(w));
+const memesAnnees = (el, texte) => { const a = anneesDe(el); if (!a.length) return true; const vus = jetons(texte); return a.every((y) => vus.has(y)); };
+// Noms propres d'un élément : mots écrits en capitales (FCI, BRED) ou avec une majuscule ailleurs qu'en tête (Urssaf, Chelsy)
+export function nomsPropres(el) {
+  const mots = String(el.libelle || '').split(/[^A-Za-zÀ-ÿ0-9]+/).filter(Boolean);
+  return [...new Set(mots.filter((w, i) => /^[A-Z]{2,}$/.test(w) || (i > 0 && /^[A-ZÀ-Ý][a-zà-ÿ]+/.test(w))).map(sansAcc))].filter((w) => el.mots.includes(w));
+}
+const nomsPropresPresents = (el, texte) => { const vus = new Set([...jetons(texte)].map(cle)); return nomsPropres(el).every((w) => vus.has(cle(w))); };
 const assez = (cv, el) => (el.type === 'document'
   ? cv.trouves === cv.total || (cv.trouves >= C.seuils.motsDocumentMin && cv.part >= C.seuils.partDocument)
   : cv.trouves === cv.total);
-const preuveFichier = (f) => ({ texte: `fichier « ${court(f.nom, 90)} »`, quand: jour(f.quand), lien: f.lien || null });
-const preuveMail = (m) => ({ texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
+// 04/12 (Franck) : la preuve garde le vrai document (fichier ou mail, nom, expéditeur, date) pour que la question le cite
+const preuveFichier = (f) => ({ genre: 'fichier', nom: f.nom || '', texte: `fichier « ${court(f.nom, 90)} »`, quand: jour(f.quand), lien: f.lien || null });
+const preuveMail = (m) => ({ genre: 'mail', de: m.de_nom || m.de || '', objet: m.objet || '', texte: `mail de ${m.de_nom || m.de} « ${court(m.objet, 70)} »`, quand: jour(m.quand), lien: m.lien || null });
 
 // Un élément : réglé (coche), à faire par Franck (tache), jamais envoyé (a_envoyer), preuve partielle (probable) ou ouvert.
 export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]), mails = /** @type {any[]} */ ([]), ctx }) {
@@ -128,8 +139,11 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   // F2 : fichier rangé (documents seulement), daté d'après l'envoi
   if (el.type === 'document') {
     for (const f of fichiers.filter((x) => apres(x.quand))) {
-      const cv = couverture(el.mots, f.nom);
-      if (assez(cv, el)) return { etat: 'coche', preuve: preuveFichier(f) };
+      // 04/12 (audit LMNP-H8) : un fichier ne ferme seul que s'il porte les noms propres de l'élément (société, bien, organisme :
+      // FCI, BRED, Urssaf…), dans son nom ou son dossier ; sinon c'est une question (« Attestation Urssaf 2025 - Chelsy Invest »
+      // ne règle pas celle de FCI). Le seuil de mots reste celui du cas réel du 04/12 (accusé « ar lmnp … rectif »).
+      const cv = couverture(el.mots, `${f.nom} ${f.dossier || ''}`);
+      if (memesAnnees(el, f.nom) && nomsPropresPresents(el, `${f.nom} ${f.dossier || ''}`) && assez(cv, el)) return { etat: 'coche', preuve: preuveFichier(f) };
       if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveFichier(f) };
     }
   }
@@ -137,10 +151,11 @@ export function evaluerElement(el, { depuis, fichiers = /** @type {any[]} */ ([]
   //    document : le nom de la pièce jointe le prouve, ou l'objet / le texte avec une vraie pièce jointe (pas un logo)
   for (const m of recus.filter((x) => memeSociete(x.de, ctx))) {
     const pj = piecesUtiles(m);
+    const bonneAnnee = memesAnnees(el, `${pj.join(' ')} ${texteMail(m)}`);
     const cvPj = el.type === 'document' && pj.length ? couverture(el.mots, pj.join(' ')) : { trouves: 0, part: 0 };
     const cvTx = couverture(el.mots, texteMail(m));
     const ok = el.type === 'document' ? assez(cvPj, el) || (pj.length > 0 && assez(cvTx, el) && !estAccuse(m)) : assez(cvTx, el) && !estAccuse(m);
-    if (ok) return { etat: 'coche', preuve: preuveMail(m) };
+    if (ok && bonneAnnee) return { etat: 'coche', preuve: preuveMail(m) };
     const cv = cvPj.part > cvTx.part ? cvPj : cvTx;
     if (cv.trouves && (!partiel || cv.part > partiel.part)) partiel = { part: cv.part, preuve: preuveMail(m) };
   }
@@ -186,6 +201,7 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
   const q = reste.length === 1 && reste[0].etat === 'probable' ? reste[0] : null;
   const question = q ? {
     element: q.libelle,
+    preuve: q.preuve,
     texte: `${cap(q.preuve.texte)}${q.preuve.quand ? ' le ' + jjmm(q.preuve.quand) : ''} : ça règle « ${court(q.libelle, 60)} » (attente « ${court(r.dossier, 50)} ») ?`
   } : null;
   return { qui, elements: res, fermer, question, nouveaux: res.filter((e) => regle(e) && !e.deja) };
@@ -193,6 +209,8 @@ export function evaluerAttente(r, { fichiers = [], mails = [], envoyes = null, a
 // Début de l'attente : « Envoyé le » avance à chaque relance, la date de création de la fiche ne bouge pas.
 export function debutAttente(r) { return [jour(r.envoye_le), jour(r.cree_le)].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort()[0] || null; }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Le document cité par la question (jamais l'attente ni la date de la question)
+export const documentDe = (p) => (p && p.genre ? { genre: p.genre, nom: p.nom || null, de: p.de || null, objet: p.objet || null, quand: p.quand || null, lien: p.lien || null } : null);
 function decaler(d, n) { const x = new Date(jour(d) + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 
 // Ligne écrite dans les notes de l'attente pour un élément réglé (relue par reglesDansNotes : jamais refait).
@@ -294,7 +312,9 @@ export async function passerAttentes({ max, journal = false, budgetMs = 15000 } 
       const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
       if (!rc || rc.statut !== 'ouverte') return;
       await k.poserQuestion({ cle: `fermeture:${rc.id}:${sansAcc(q.element).slice(0, 40)}`, texte: q.texte, action: { type: 'fermer_relance', relance: rc.id },
-        contexte: { preuve: true, titre: court(r.dossier, 60), sous: q.texte, qui: r.contact || null, echeance: rc.prochaine || null } });
+        contexte: { document: documentDe(q.preuve), attendu: q.element, quand: (q.preuve && q.preuve.quand) || null,
+          qui: q.preuve && q.preuve.genre === 'mail' ? q.preuve.de : null, objet: q.preuve && q.preuve.genre === 'mail' ? q.preuve.objet : null,
+          mail_lien: (q.preuve && q.preuve.lien) || null, echeance: rc.prochaine || null } });
     }
   };
   const bilan = await verifierAttentes({ ouvertes: await openRelances(), chercher, agir, aujourdhui: jourJ, max, vues, finA: Date.now() + budgetMs });

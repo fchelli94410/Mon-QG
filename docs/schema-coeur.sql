@@ -129,6 +129,26 @@ create table if not exists qg_etat (
   maj timestamptz not null default now()
 );
 
+-- Fiche d'identité de chaque fichier suivi (05/12, plan « collecte sans trou », étape 1 ; api/_pieces.js) : lue UNE fois dans le
+-- CONTENU du fichier (texte du PDF ou OCR, puis IA), relue seulement si le fichier change (modifie). Clé = id OneDrive du fichier.
+-- type_doc = id du document attendu (config/lmnp.json, config/gestion.json) ou null ; periode AAAA-MM, AAAA-Qn, AAAA ou null.
+create table if not exists qg_pieces (
+  id text primary key,
+  nom text not null,
+  dossier text,
+  modifie timestamptz,
+  fournisseur text,
+  type_doc text,
+  periode text check (periode is null or periode ~ '^20[0-9]{2}(-(0[1-9]|1[0-2])|-Q[1-4])?$'),
+  montant_centimes bigint,
+  bien text,
+  confiance real check (confiance is null or (confiance >= 0 and confiance <= 1)),
+  source text not null default 'contenu' check (source in ('contenu', 'nom', 'franck')),
+  lu_le timestamptz not null default now(),
+  erreur text
+);
+create index if not exists qg_pieces_bien on qg_pieces (bien, type_doc);
+
 -- Sécurité : personne d'autre que le serveur de Mon QG (clé de service) ne peut lire ou écrire ces tables.
 alter table qg_taches enable row level security;
 alter table qg_relances enable row level security;
@@ -137,3 +157,4 @@ alter table qg_dossiers enable row level security;
 alter table qg_mails_suivis enable row level security;
 alter table qg_historique enable row level security;
 alter table qg_etat enable row level security;
+alter table qg_pieces enable row level security;

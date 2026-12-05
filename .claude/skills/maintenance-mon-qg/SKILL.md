@@ -32,3 +32,8 @@ But : zéro bug, appli aussi rapide qu'avant, le moins de travail (et de consomm
 ## Changement de version
 L'écran est `public/index.html` + `public/jour.js` + `public/jour.css` (l'ancien écran a été retiré le 03/12/2026).
 Si tu modifies `public/jour.js` ou `public/jour.css`, augmente le `?v=` dans `public/index.html` et `public/sw.js`, et le numéro `VERSION` de `public/sw.js`, pour que l'iPhone recharge.
+
+## Mise en ligne : toujours par la recette (04/12/2026, demande de Franck)
+- Ne jamais pousser directement sur `main`. Pousser sur la branche `recette` : `git push origin HEAD:recette`.
+- Le robot « Recette (tests avant mise en ligne) » (`.github/workflows/recette.yml`) lance `npm test` ; seulement si tout passe, il pousse sur `main` (Vercel met en ligne).
+- Si `main` a des changements absents de `recette`, la mise en ligne est bloquée : fusionner `main` dans `recette`, puis repousser.

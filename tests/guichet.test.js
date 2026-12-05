@@ -195,8 +195,8 @@ test('D, E : une seule question visible, la plus urgente, avec qui / objet / dat
     assert.equal(q.qui, 'Ornella Fournier', 'la plus urgente d’abord (échéance du 05/12)');
     assert.equal(q.objet, 'Votre réclamation');
     assert.equal(q.quand, '02/12 à 10 h 30', 'date et heure de Paris');
-    assert.match(q.oui, /attente est close/);
-    assert.match(q.non, /attends encore/);
+    assert.match(q.oui, /je ne surveille plus ce dossier/);
+    assert.match(q.non, /continue de surveiller/);
     // l'écran affiche ces informations
     const js = fs.readFileSync(path.join(RACINE, 'public/jour.js'), 'utf8');
     assert.match(js, /qs\.slice\(0, 1\)\.map\(questionHTML\)/, 'l’écran ne dessine qu’une question');

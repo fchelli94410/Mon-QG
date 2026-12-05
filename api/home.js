@@ -16,7 +16,7 @@ import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
 import { etatPerso, estimer2026, annee2026 } from './_perso.js';
-import { BASE as BASE_COMMUNE, lireCommun, modifierCommun, vueCommun } from './_commun.js';
+import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
 import { etatFci } from './_fci.js';
 import { entryIdHex, pageOuvrir } from './_outlookpc.js';
@@ -72,7 +72,7 @@ async function mailsImportants() {
     .map((m) => {
       const doc = (m.attachments || []).find(vraiDoc);
       const de = (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '';
-      return { de, sujet: m.subject || '(sans sujet)', doc: doc ? doc.name : '', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '' };
+      return { de, sujet: m.subject || '(sans objet)', doc: doc ? doc.name : '', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '' };
     });
 }
 
@@ -165,7 +165,7 @@ async function mailsEnCours() {
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({
       id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
-      sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+      sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), lu: !!m.isRead,
       conv: m.conversationId || '', adresse: (m.from && m.from.emailAddress && m.from.emailAddress.address) || '', dossier: m.parentFolderId || ''
     }));
@@ -175,7 +175,7 @@ async function mailsEnCours() {
   if (!rfr || !rfr.ok) { console.warn('drapeaux outlook :', rfr ? rfr.status : 'réseau'); return null; } // Outlook ne répond pas : l'appli le dit (jamais « 0 » faux)
   const versLigne = (m) => ({
     id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '',
-    sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+    sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
     apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), drapeau: true, lu: !!m.isRead, conv: m.conversationId || ''
   });
   const drapeaux = ((await rfr.json()).value || []).filter((m) => !jamais.has(m.parentFolderId))
@@ -197,7 +197,7 @@ async function mailsEnCours() {
     .filter((m) => !(m.internetMessageHeaders || []).some((x) => /^list-unsubscribe$/i.test(x.name) || (/^precedence$/i.test(x.name) && /bulk|list/i.test(x.value))))
     .filter((m) => !(envoi[m.conversationId] && envoi[m.conversationId] > m.receivedDateTime))
     .map((m) => ({ id: m.id, de: (m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address)) || '', adresse: adr(m),
-      sujet: m.subject || '(sans sujet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
+      sujet: m.subject || '(sans objet)', recu: m.receivedDateTime || '', msgid: m.internetMessageId || '', lien: m.webLink || '',
       apercu: String(m.bodyPreview || '').replace(/\s+/g, ' ').trim().slice(0, 260), lu: !!m.isRead,
       rangeDans: m.parentFolderId && m.parentFolderId !== DOSSIERS_INBOX() ? ((DOSSIERS.noms || {})[m.parentFolderId] || 'un dossier') : '' }));
   const aLire = mailsALire(infos, avecDrapeau);
@@ -266,8 +266,7 @@ export function reponseErreur(e, defaut) {
   return e && e.lecture ? { status: 503, corps: { error: 'serveur', message: e.message } } : { status: 500, corps: { error: 'serveur', message: defaut } };
 }
 
-export default avantCoupure(handler); // 04/12 : réponse propre avant la coupure de Vercel à 60 s
-async function handler(req, res) {
+export default avantCoupure(handler); async function handler(req, res) { // 04/12 : réponse propre avant la coupure de Vercel à 60 s
   // /api/tri (réécrit vers /api/home?op=tri) : tri des mails, ouvert sans mot de passe (GitHub Actions, Vercel),
   // mais sans danger : il ne renvoie qu'un résumé et ne tourne pas plus d'une fois toutes les 20 minutes.
   const op = String((req.query && req.query.op) || new URL(req.url, 'http://x').searchParams.get('op') || '');
@@ -316,8 +315,8 @@ async function handler(req, res) {
     res.statusCode = 202;
     return res.end();
   }
-  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture
-  // Pointage bancaire (robot GitHub) : sources à pointer, puis dépôt du résultat dans OneDrive
+  if (op === 'pieces') { if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' }); try { const at = await jetonServeur('Files.Read.All offline_access'), q = new URL(req.url, 'http://x').searchParams; return at ? send(res, 200, await (await import('./_pieces.js')).passerPieces(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an'), budgetMs: 45000, part: Number(q.get('part')) || 0, parts: Math.min(Number(q.get('parts')) || 1, 8) })) : send(res, 503, { error: 'onedrive' }); } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); } } // 05/12 (plan collecte sans trou, étape 1) : fiches des pièces, un lot borné par appel (robot pieces.yml)
+  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture ; pointage bancaire (robot GitHub) : sources à pointer, puis dépôt du résultat dans OneDrive
   if (op === 'lmnp-pointage-sources' || op === 'lmnp-pointage-depot') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try {
@@ -393,10 +392,12 @@ async function handler(req, res) {
   if (op === 'perso') {
     if (!guard(req, res)) return;
     // les chiffres partagés viennent de la base commune (corrections de Franck comprises) ; sans OneDrive, valeurs de départ
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
+    // 04/12 (audit M3) : l'état de la lecture (horsLigne / incomplet / corrections écartées) part avec la réponse, l'écran l'affiche
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access'));
     const g = new URL(req.url, 'http://x').searchParams.get('gerant');
-    return send(res, 200, g != null ? estimer2026(g, annee2026(base)) : etatPerso(base));
+    if (g == null) return send(res, 200, { ...etatPerso(base), ...etat });
+    // 04/12 (audit M5) : montant illisible ou ambigu : refusé avec un message, jamais calculé comme 0 €
+    try { return send(res, 200, { ...estimer2026(g, annee2026(base)), ...etat }); } catch (e) { if (e.illisible) return send(res, 400, { erreur: e.message }); throw e; }
   }
   // Outil Chelsy Invest (page /chelsy, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   // 26/11 : dépenses du mois et note de frais d'une société (onglet « Dépenses du mois » de FCI et de Chelsy)
@@ -409,18 +410,17 @@ async function handler(req, res) {
       return send(res, 200, await lireDepenses(at, an, op === 'fci' ? 'FCI' : 'Chelsy'));
     } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
   }
+  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
   if (op === 'chelsy') {
     if (!guard(req, res)) return;
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
-    return send(res, 200, etatChelsy(base));
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
+    return send(res, 200, { ...etatChelsy(base), ...etat });
   }
   // Outil FCI (page /fci, 20/11) : bilan 2025 vérifié, estimation 2026 (chiffres partagés lus dans la base commune)
   if (op === 'fci') {
     if (!guard(req, res)) return;
-    let base = BASE_COMMUNE;
-    try { const at = await jetonServeur('Files.Read.All offline_access'); if (at) base = (await lireCommun(at)).base; } catch (e) { console.warn('commun', e.message); }
-    return send(res, 200, etatFci(base));
+    const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)
+    return send(res, 200, { ...etatFci(base), ...etat });
   }
   // Base commune des 4 outils (20/11) : lire les chiffres partagés, ou en corriger un (tous les outils suivent)
   if (op === 'commun') {
@@ -435,8 +435,9 @@ async function handler(req, res) {
         return send(res, r.erreur ? 400 : 200, r);
       }
       // lecture en échec : base par défaut affichée, signalée « incomplet » (les corrections de Franck n'ont pas pu être lues)
-      const { base, modifs, incomplet } = await lireCommun(at);
-      return send(res, 200, { ...vueCommun(base), modifs, ...(incomplet ? { incomplet: true } : {}) });
+      // 04/12 (audit B8) : une correction illisible ou ambiguë (« 6.392 ») est écartée ET signalée (ignorees)
+      const { base, modifs, incomplet, ignorees } = await lireCommun(at);
+      return send(res, 200, { ...vueCommun(base), modifs, ...(incomplet ? { incomplet: true } : {}), ...(ignorees ? { ignorees } : {}) });
     } catch (e) { console.warn('commun', e.message); const r = reponseErreur(e, 'OneDrive ne répond pas, réessaie.'); return send(res, r.status, r.corps); }
   }
   // Outils de gestion FCI, Chelsy Invest et Compta perso (page /gestion) : documents attendus vs OneDrive, réponses de Franck
@@ -473,12 +474,11 @@ async function handler(req, res) {
       if (q.get('vue') === 'impot') {
         const ch = await chiffresLMNP(at, opts);
         if (ch.absent) return send(res, 200, ch);
-        let plus = {};
-        try { // montants saisis en euros → centimes
-          const brut = JSON.parse(q.get('plus') || '{}');
-          for (const [nom, v] of Object.entries(brut)) plus[nom] = Object.fromEntries(['recettes', 'charges'].filter((k) => v[k] !== '' && v[k] != null && isFinite(Number(v[k]))).map((k) => [k, Math.round(Number(v[k]) * 100)]));
-        } catch { plus = {}; }
-        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }) });
+        // 04/12 (audit 2) : onglet du registre illisible = pas d'impôt calculé sur des données partielles
+        if (ch.liasseBloquee) return send(res, 200, { an: ch.an, registre: ch.registre, bloque: ch.liasseBloquee, erreur: `Impôt non calculé : ${ch.liasseBloquee.join(' ; ')}` });
+        // 04/12 (audit LMNP-B5) : montants saisis en euros (« 1.234,56 » compris) → centimes ; une saisie illisible est dite, jamais ignorée
+        const { plus, illisibles } = (await import('./_lmnp.js')).saisiesProjection(q.get('plus'));
+        return send(res, 200, { an: ch.an, registre: ch.registre, actuel: ch.fiscal, ...projeter(ch, { tmi: q.get('tmi'), plus }), saisiesIllisibles: illisibles });
       }
       return send(res, 200, q.get('vue') === 'chiffres' ? await chiffresLMNP(at, opts) : await etatLMNP(at, opts));
     } catch (e) {
@@ -602,7 +602,7 @@ async function handler(req, res) {
   }
   if (op === 'garde') { // 04/12 : sauvegarde de la base et alerte robot (api/_garde.js), seulement pour les robots GitHub
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : await g.pageSauvegarde(u.get('table'), /** @type {any} */ (u.get('page')))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
+    const g = await import('./_garde.js'), u = new URL(req.url, 'http://x').searchParams; try { return send(res, 200, u.get('quoi') === 'alerte' ? await g.alerte({ robot: u.get('robot'), lien: u.get('lien') }) : u.get('quoi') === 'retabli' ? await g.retabli({ robot: u.get('robot') }) : u.get('quoi') === 'controle' ? await g.controle() : u.get('quoi') === 'papiers' ? await g.papiers({ annee: u.get('an') }) : u.get('quoi') === 'schema' ? await g.schemaEnLigne() : u.get('quoi') === 'definitions' ? await g.definitionsEnLigne() : await g.pageSauvegarde(u.get('table'), /** @type {any} */ (u.get('page')))); } catch (e) { return send(res, 500, { ok: false, message: e.message }); }
   }
   if (op === 'tri') {
     try {

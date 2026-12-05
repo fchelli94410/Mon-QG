@@ -36,13 +36,18 @@ async function ligne() {
   if (!row) row = await notion('pages', 'POST', { parent: { type: 'data_source_id', data_source_id: journalDs() }, properties: { Titre: { title: [{ text: { content: NOM } }] }, Type: { select: { name: 'Tâche auto' } }, 'Résumé': { rich_text: [{ text: { content: 'Accès chiffrés des robots LMNP (ne pas modifier).' } }] } } });
   const kids = await notion(`blocks/${row.id}/children?page_size=20`);
   const bloc = (kids.results || []).find((b) => b.type === 'code');
-  const coffre = bloc ? dechiffre((bloc.code.rich_text || []).map((t) => t.plain_text || (t.text && t.text.content) || '').join('')) : null;
-  return { rowId: row.id, blocId: bloc && bloc.id, coffre: coffre || {} };
+  const texte = bloc ? (bloc.code.rich_text || []).map((t) => t.plain_text || (t.text && t.text.content) || '').join('') : '';
+  const coffre = texte ? dechiffre(texte) : {};
+  // 04/12 (audit LMNP-M12) : un coffre qui ne se déchiffre plus (clé du serveur changée, bloc abîmé) n'est JAMAIS pris pour un coffre
+  // vide : sinon le prochain enregistrement effacerait tous les accès des robots. Erreur bloquante, rien n'est écrit.
+  return { rowId: row.id, blocId: bloc && bloc.id, coffre: coffre || {}, illisible: !coffre };
 }
 
 // Ce que l'appli peut afficher : sites, biens, identifiants masqués (jamais les mots de passe)
+const ILLISIBLE = 'Coffre des accès illisible (clé du serveur changée ou bloc abîmé) : rien n\'est enregistré, pour ne pas effacer les accès existants.';
 export async function resumeCoffre() {
-  const { coffre } = await ligne();
+  const { coffre, illisible } = await ligne();
+  if (illisible) return { erreur: ILLISIBLE, catalogue: CONFIG_LMNP.robots.ecran, sites: [] };
   return { catalogue: CONFIG_LMNP.robots.ecran, sites: Object.entries(SITES).map(([id, nom]) => ({ id, nom, comptes: (coffre[id] || []).map((c) => ({ bien: c.bien, identifiant: String(c.identifiant).replace(/^(.{3}).*(.{3})$/, '$1…$2'), le: c.le })) })) };
 }
 
@@ -50,6 +55,7 @@ export async function resumeCoffre() {
 export async function enregistrerCoffre(site, comptes) {
   if (!SITES[site]) return { erreur: 'site inconnu' };
   const L = await ligne();
+  if (L.illisible) return { erreur: ILLISIBLE };
   const anciens = L.coffre[site] || [];
   const propres = [];
   for (const c of comptes || []) {
@@ -69,6 +75,7 @@ export async function enregistrerCoffre(site, comptes) {
 
 // Pour les robots seulement (appel vérifié par jeton GitHub)
 export async function comptesPourRobot(site) {
-  const { coffre } = await ligne();
+  const { coffre, illisible } = await ligne();
+  if (illisible) return { erreur: ILLISIBLE, comptes: [] };
   return { comptes: (coffre[site] || []).map(({ bien, identifiant, motdepasse }) => ({ bien, identifiant, motdepasse })) };
 }

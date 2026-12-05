@@ -8,14 +8,16 @@ test('centimes : valeurs piégeuses des flottants (0,29 ; 1,15 ; 1,005) et refus
   assert.equal(centimes(''), 0); assert.equal(centimes(null), 0); assert.equal(centimes(-5.5), -550); assert.equal(centimes('-5,5'), -550);
   assert.equal(centimes(Infinity), null);
 });
-test('dotationAchat : prorata au jour près, durée lue, « déjà compté » = 0, « 0 an » = 10 ans', () => {
-  assert.deepEqual(dotationAchat(120000, '2026-07-01', '10 ans', 2026), { duree: 10, jours: 184, dotation: 6049 });
-  assert.deepEqual(dotationAchat(120000, '', '', 2026), { duree: 10, jours: 365, dotation: 12000 });
-  assert.equal(dotationAchat(120000, '', '5 ans', 2026).dotation, 24000);
+test('dotationAchat : prorata au jour près, durée lue (« amorti N ans »), « déjà compté » = 0, date absente ou hors année = erreur', () => {
+  assert.deepEqual(dotationAchat(120000, '2026-07-01', 'amorti 10 ans', 2026), { duree: 10, jours: 184, dotation: 6049 });
+  // 04/12 (audit LMNP-H9) : sans date d'achat, plus d'année pleine inventée : erreur, dotation 0
+  assert.deepEqual(dotationAchat(120000, '', '', 2026), { duree: 10, jours: 0, dotation: 0, erreur: "date d'achat absente" });
+  assert.equal(dotationAchat(120000, '2026-01-01', 'amorti sur 5 ans', 2026).dotation, 24000);
+  assert.equal(dotationAchat(120000, '2026-01-01', '5 ans', 2026).duree, 10, '« 5 ans » seul (garantie ?) ne donne pas la durée');
   assert.equal(dotationAchat(120000, '2026-07-01', 'déjà compté', 2026).dotation, 0);
-  assert.equal(dotationAchat(120000, '', '0 an', 2026).duree, 10);
-  assert.equal(dotationAchat(120000, '2025-07-01', '10 ans', 2026).jours, 365);   // acheté l'an dernier : année pleine
-  assert.equal(dotationAchat(120000, '2026-12-31', '10 ans', 2026).jours, 1);
+  assert.equal(dotationAchat(120000, '2026-01-01', 'amorti 0 an', 2026).duree, 10);
+  assert.match(dotationAchat(120000, '2025-07-01', 'amorti 10 ans', 2026).erreur, /hors de l'année 2026/); // acheté l'an dernier : à l'onglet Amortissements
+  assert.equal(dotationAchat(120000, '2026-12-31', 'amorti 10 ans', 2026).jours, 1);
 });
 test('repartirParMois : N x M exact, mois unique, plusieurs mois sans détail, montant qui ne tombe pas juste', () => {
   assert.deepEqual(repartirParMois('2026-06', 'Loyers janv.-juin (6 x 620)', 372000).mois.map((x) => [x.mois, x.montant]), [[1, 62000], [2, 62000], [3, 62000], [4, 62000], [5, 62000], [6, 62000]]);
@@ -60,7 +62,7 @@ test('calculerChiffres : jeu de référence calculé à la main, au centime', ()
 });
 test('calculerChiffres : bien inconnu, montant illisible, déductible > montant = erreurs signalées, rien d\'inventé', () => {
   const ch = calculerChiffres({ an: 2026, recettes: [{ Bien: 'Paris', Montant: 10, 'Compté': 'Oui' }, { Bien: 'Arles', Montant: 'abc', 'Compté': 'Oui' }],
-    charges: [{ Bien: 'Arles', 'Montant TTC': 10, 'Déductible': 20, Traitement: 'Charge', 'Catégorie': 'Divers' }, { Bien: 'Arles', 'Montant TTC': 'x', 'Déductible': 1, Traitement: 'Charge' }],
+    charges: [{ Date: '2026-05-02', Bien: 'Arles', 'Montant TTC': 10, 'Déductible': 20, Traitement: 'Charge', 'Catégorie': 'Divers' }, { Bien: 'Arles', 'Montant TTC': 'x', 'Déductible': 1, Traitement: 'Charge' }],
     amortissements: [{ Bien: 'Arles', Montant: 'zz' }], reports: [] });
   assert.equal(ch.erreurs.length, 5);
   assert.equal(ch.total.recettes, 0);
@@ -73,7 +75,7 @@ test('bornes : N x M sans mois cités, 12 mois pile, 13 refusé, déductible = m
   assert.equal(repartirParMois('2026-03', 'Loyers (3 x 100)', 30000).mois.length, 3);
   assert.equal(repartirParMois('2026-02', 'Loyers (3 x 100)', 30000).mois.length, 0);       // débuterait avant janvier
   assert.deepEqual(repartirParMois('2026-01', 'Loyer (1 x 100)', 10000).mois, [{ mois: 1, montant: 10000 }]);
-  const L = (cat, ttc, ded) => ({ Bien: 'Arles', 'Montant TTC': ttc, 'Déductible': ded, Traitement: 'Charge', 'Catégorie': cat, Objet: 'o' });
+  const L = (cat, ttc, ded) => ({ Date: '2026-05-02', Bien: 'Arles', 'Montant TTC': ttc, 'Déductible': ded, Traitement: 'Charge', 'Catégorie': cat, Objet: 'o' });
   const ch = calculerChiffres({ an: 2026, recettes: [], amortissements: [], reports: [], charges: [L('Assurance', 100, 100), L('Assurance', 50, 50), L('Divers', 10, 10)] });
   assert.deepEqual(ch.erreurs, []);
   assert.deepEqual(ch.biens.find((b) => b.nom === 'Arles').parCategorie, [{ nom: 'Assurance', montant: 15000 }, { nom: 'Divers', montant: 1000 }]);

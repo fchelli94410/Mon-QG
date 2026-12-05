@@ -15,7 +15,8 @@ const PAGE = /^=== (?:Page|Feuille) (.+?) ===$/;
 const TOTAL = /^\s*(sous[- ]?)?(totaux|total)\b/i;
 // En-tête de compte : « Compte 622620 HONORAIRES GESTION » ou « 622620 HONORAIRES GESTION » (libellé sans date ni montant)
 function enTete(l) {
-  const m = l.match(/^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i) || l.match(/^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/);
+  // 04/12 (audit) : « 2025 EXERCICE COMPLET » n'est pas un compte (une année n'est pas un numéro de compte)
+  const m = l.match(/^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i) || (/^\s*(19|20)\d\d\s/.test(l) ? null : l.match(/^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/));
   return m ? ('Compte ' + m[1] + (m[2].trim() ? ' ' + m[2].trim() : '')).replace(/\s+/g, ' ') : null;
 }
 
@@ -79,21 +80,36 @@ export function texteXlsx(buf) {
   }).join('\n');
 }
 
-const ENTITES = { lmnp: /lmnp|immobili|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/ };
-const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|registre|plaquette|comptes annuels|bilan/;
+// 04/12 (audit) : « immobili » ramassait aussi « 01 - Immobilier/13.SCI & SAS » (compta d'une SCI prise pour celle du LMNP)
+const ENTITES = { lmnp: /lmnp|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, perso: /perso/, sci: /\bsci\b/ };
+const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
+// 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
+export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
+const FEC_TEXTE = /\.(txt|csv)$/i;
+// 05/12 (audit 11, M3) : FEC rangé dans un format que Mon QG ne lit pas (archive, XML, tableur) : « trouvé, format non lu », jamais « absent ».
+// Seulement un fichier qui EST un FEC (nom officiel SIRENFECAAAAMMJJ ou nom qui commence par « FEC ») : « Envoi du FEC 2025.xlsx »
+// (courrier) n'en est pas un ; un PDF non plus (scan, audit 10 m2).
+const FEC_AUTRE_FORMAT = /\.(zip|7z|rar|xml|xlsx?|ods)$/i;
+const FEC_LUI_MEME = /^(\d{4}-\d{2}(-\d{2})?\s*-\s*)?(fec\b|\d{9}fec\d{8})/;
+const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|registre|plaquette|comptes annuels|bilan/;
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
-/** @param {any[]} liste @param {{ annee?: any, entite?: string }} [opts] */
-export function documentsCompta(liste, { annee, entite } = {}) {
+/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp }} [opts] */
+export function documentsCompta(liste, { annee, entite, lisible = LISIBLE } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
-  const ordre = (n) => (/livre/.test(n) ? 0 : /\bfec\b/.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
+  const ordre = (n) => (/livre/.test(n) ? 0 : FEC_NOM.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
   return liste.filter((x) => {
     const n = sansAccent(x.nom), tout = sansAccent((x.dossier || '') + '/' + x.nom);
+    // 04/12 : la date de rangement en tête du nom (« 2026-11-18 - … grand livre 2025 ») ne dit pas l'exercice
+    const sansDate = sansAccent(x.nom).replace(/^\d{4}-\d{2}(-\d{2})?\s*-\s*/, '');
+    const off = /\d{9}fec(20\d\d)\d{4}/.exec(sansDate); // nom officiel : l'exercice est la date de clôture
+    const ans = /** @type {string[]} */ (off ? [off[1]] : sansDate.match(/20\d\d/g) || []);
+    if (annee && ans.length && !ans.includes(String(annee))) return false;
     const k = tout;
-    if (vus.has(k) || !LISIBLE.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
-    if (ent && !ent.test(tout)) return false;
+    if (vus.has(k) || !lisible.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
+    if (ent && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
   }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
 }
@@ -101,6 +117,7 @@ export function documentsCompta(liste, { annee, entite } = {}) {
 async function graphJson(at, url) {
   const r = await fetch(G + url, { headers: { Authorization: 'Bearer ' + at } });
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
+  if (r.status === 404) return { value: [] }; // 05/12 (audit 9) : 404 = rien trouvé (absent), pas une panne
   if (!r.ok) throw new Error('Microsoft a répondu ' + r.status);
   return r.json();
 }
@@ -115,7 +132,18 @@ async function trouverFichiers(at, requetes) {
   ]);
   const err = /** @type {PromiseRejectedResult | undefined} */ (lots.find((l) => l.status === 'rejected' && l.reason && l.reason.reconnect));
   if (err) throw err.reason;
-  return lots.flatMap((l) => (l.status === 'fulfilled' ? l.value : []));
+  // 04/12 (audit) : toutes les recherches en panne ≠ « introuvable »
+  if (lots.length && lots.every((l) => l.status === 'rejected')) throw new Error('recherche OneDrive et mémoire en panne : réessayer (ne pas conclure « introuvable »)');
+  // 05/12 (audit 9) : une recherche OneDrive en panne (même si l'index mémoire a répondu) est signalée : « rien trouvé » ≠ « introuvable »
+  // 05/12 (audit 14, M1/M2) : chaque recherche en panne est nommée (« FEC 2025 » : Microsoft a répondu 503), index mémoire compris
+  // (sauf mémoire pas branchée : configuration, pas une panne). « Absent » n'est permis que si TOUTES ont répondu.
+  const pannes = lots.flatMap((l, i) => {
+    if (l.status !== 'rejected') return [];
+    const e = /** @type {any} */ (l).reason || {};
+    if (i >= requetes.length && e.pasBranchee) return [];
+    return [`« ${net(requetes[i % requetes.length])} »${i >= requetes.length ? ' (index mémoire)' : ''} : ${e.message || 'erreur inconnue'}`];
+  });
+  return Object.assign(lots.flatMap((l) => (l.status === 'fulfilled' ? l.value : [])), { pannes });
 }
 
 // Cache du texte extrait (même instance de fonction) : clé = chemin + date de modification
@@ -133,7 +161,7 @@ export async function texteDe(at, f) {
   if (CACHE.has(cle)) return CACHE.get(cle);
   const r = await fetch(urlContenu(f), { headers: { Authorization: 'Bearer ' + at } });
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
-  if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
+  if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
   const buf = Buffer.from(await r.arrayBuffer());
   let t;
   if (/\.pdf$/i.test(f.nom)) {
@@ -148,19 +176,24 @@ export async function texteDe(at, f) {
   return t;
 }
 
-/** @param {{ mots?: any, annee?: any, entite?: string }} [opts] */
-export async function verifierCompta({ mots, annee, entite } = {}) {
+/** @param {{ mots?: any, annee?: any, entite?: string }} [opts] @param {() => Promise<string|null>} [jeton] (tests : jeton OneDrive simulé) */
+export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
   const ws = motsCompta(mots);
   if (!ws.length) return { erreur: 'Donne les mots à chercher (ex. « maurice booking »).' };
   const an = Number(annee) || new Date().getFullYear() - 1;
-  const { jetonServeur } = await import('./_tri.js');
-  const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access').catch(() => null);
+  const at = await (jeton || (async () => (await import('./_tri.js')).jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access')))().catch(() => null);
   if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
   const e = entite ? ' ' + entite : '';
   const requetes = [`grand livre ${an}${e}`, `gd livre ${an}${e}`, `FEC ${an}${e}`, `registre ${an}${e}`, `plaquette ${an}${e}`];
   let docs;
-  try { docs = documentsCompta(await trouverFichiers(at, requetes), { annee: an, entite }).slice(0, 6); }
+  let nonLus = 0, pannes = [];
+  try { const trouves = await trouverFichiers(at, requetes); pannes = trouves.pannes || []; const tous = documentsCompta(trouves, { annee: an, entite }); docs = tous.slice(0, 6); nonLus = tous.length - docs.length; }
   catch (err) { return { erreur: err.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : err.message }; }
+  // 05/12 (audit 9) : recherche OneDrive en panne et rien trouvé → jamais « introuvable »
+  if (!docs.length && pannes.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], recherches_en_panne: pannes, erreur: `Recherche OneDrive en panne (${pannes[0]}) : dis « OneDrive ne répond pas, réessaie dans une minute », jamais « introuvable » ni « pas déduit ».` };
+  // 05/12 (audit 14, M2) : une recherche en panne est TOUJOURS dite, même si d'autres documents ont été lus (avant : « pas trouvé
+  // dans Plaquette 2025 » alors que la recherche FEC avait répondu 503 → conclusion fausse possible)
+  const panne = pannes.length ? { recherches_en_panne: pannes, avertissement: `Recherche en panne — ${pannes.join(' ; ')} : ces documents n'ont pas pu être cherchés ; ne pas conclure « pas trouvé », réessaie dans une minute.` } : {};
   if (!docs.length) return { annee: an, entite: entite || null, documents_lus: [], lignes: [], consigne: `Aucun grand livre, FEC, registre ni plaquette ${an}${e} trouvé dans OneDrive : dis « document comptable ${an} introuvable », jamais « pas déduit ». Retrouve-le avec chercher_document puis rappelle.` };
   const lus = await Promise.allSettled(docs.map((d) => texteDe(at, d)));
   const documents_lus = [], lignes = [];
@@ -172,25 +205,70 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
     lignes.push(...l);
   });
   const noms = documents_lus.filter((d) => !d.erreur).map((d) => d.nom).join(', ') || 'les documents';
+  const enPanne = documents_lus.filter((d) => d.erreur).map((d) => d.nom);
+  const quoi = pannes.map((p) => p.split(' : ')[0]).join(', ');
+  // 05/12 (audit 9) : aucun document lu (OneDrive en panne) → pas de « pas trouvé »
+  if (enPanne.length === documents_lus.length) return { cherche: ws, annee: an, entite: entite || null, documents_lus, lignes: [], ...panne, erreur: `Aucun document comptable n'a pu être lu (${documents_lus[0].erreur}) : dis « documents non lus, réessaie dans une minute », jamais « pas trouvé » ni « pas déduit ».` };
   return {
-    cherche: ws, annee: an, entite: entite || null, documents_lus,
+    cherche: ws, annee: an, entite: entite || null, documents_lus, ...panne, ...(nonLus ? { documents_non_lus: `${nonLus} autre(s) document(s) comptable(s) pas lus (6 au plus) : précise l'entité` } : {}),
     lignes: lignes.slice(0, MAX_LIGNES), ...(lignes.length > MAX_LIGNES ? { tronque: `${lignes.length} lignes, ${MAX_LIGNES} montrées : précise les mots` } : {}),
     consigne: lignes.length
       ? 'Réponds avec ces lignes (document, page, compte, montant), jamais avec un résumé, une fiche ou un mail.'
-      : `Aucune ligne : dis « pas trouvé dans ${noms} », jamais « pas déduit ». Essaie d'autres mots (ex. un seul mot, le nom du fournisseur).`
+        + (pannes.length ? ` Ajoute : « la recherche ${quoi} n'a pas répondu : il peut manquer des lignes, réessaie dans une minute ».` : '')
+      : pannes.length
+        ? `Aucune ligne dans ${noms}${enPanne.length ? ` (non lus : ${enPanne.join(', ')})` : ''}, mais la recherche ${quoi} n'a pas répondu : dis « rien dans ${noms} ; la recherche ${quoi} n'a pas répondu, je ne peux pas conclure — réessaie dans une minute », jamais « pas trouvé » tout court ni « pas déduit ».`
+        : `Aucune ligne : dis « pas trouvé dans ${noms} »${enPanne.length ? ` (non lus : ${enPanne.join(', ')})` : ''}, jamais « pas déduit ». Essaie d'autres mots (ex. un seul mot, le nom du fournisseur).`
   };
 }
 
-// FEC d'une année lu dans OneDrive (n'importe quelle année, n'importe quel nom contenant « FEC »). null si absent ou illisible : jamais une valeur inventée.
+// FEC d'une année lu dans OneDrive (n'importe quelle année, n'importe quel nom contenant « FEC »). Jamais une valeur inventée :
+// null = absent (toutes les recherches ont répondu, rien trouvé ou fichier disparu : 404) ; { rejete } = FEC faux ; { nonLu, erreur } = OneDrive en panne
+// (05/12, audit 9 : avant, la panne rendait null comme « absent » → provisions codées en dur utilisées sans le dire, écran vert).
+// 05/12 (audit 11, M3) : TROUVÉ mais illisible ≠ absent. Avant, un FEC présent mais refusé par parseFEC (séparateur, colonnes)
+// ou répondu 4xx par OneDrive (423 verrouillé…) était sauté comme s'il n'existait pas → liasse sur la balance de la config
+// avec « ✅ », ou « Pas de FEC dans OneDrive… demande-le au cabinet » alors qu'il y est. Désormais
+// { nonLu: true, illisible: true, erreur: 'FEC trouvé mais illisible : <nom> (<raison>)' } (bandeau orange, contrôle « FEC lu » en échec).
+// Un FEC rangé en .zip/.xml/.xlsx : { nonLu, illisible, erreur: 'FEC trouvé dans un format non lu (<nom>)…' }.
 /** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
 export async function fecAnnee(at, an, { entite } = {}) {
+  let nonLu = null, illisible = null;
   try {
-    const { parseFEC } = await import('./_fec.js');
-    const docs = documentsCompta(await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]), { annee: an, entite }).filter((d) => /\bfec\b/.test(sansAccent(d.nom)));
+    const { parseFEC, controleFEC } = await import('./_fec.js');
+    const trouves = await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]);
+    // 05/12 (audit 10, m2) : un FEC est un fichier texte (.txt/.csv) ; un PDF ou un tableur nommé « FEC 2025 » (courrier, scan)
+    // n'est pas un candidat (avant : PDF scanné illisible → « non lu » orange pour toujours)
+    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => FEC_NOM.test(sansAccent(d.nom)) && FEC_TEXTE.test(d.nom));
+    let rejete = null;
     for (const d of docs) {
-      const r = parseFEC(await texteDe(at, d));
-      if (r.equilibre) return { nom: d.nom, ...r };
+      let texte;
+      try { texte = await texteDe(at, d); } catch (e) {
+        if (e && e.reconnect) throw e;
+        if (e && e.statut === 404) continue; // 404 : fichier de l'index disparu (absent)
+        // audit 11 (M3) : autre 4xx (423 verrouillé, 400…) sur un fichier TROUVÉ = illisible, pas absent
+        if (e && e.statut && e.statut < 500 && ![408, 429].includes(e.statut)) { illisible = illisible || `FEC trouvé mais illisible : ${d.nom} (${e.message})`; continue; }
+        // vraies pannes (5xx, réseau, 408, 429) : « non lu », réessayer
+        nonLu = nonLu || `${d.nom} : ${e && e.message}`; continue;
+      }
+      const r = parseFEC(texte);
+      // audit 11 (M3) : format refusé (séparateur, colonnes, vide) = illisible signalé, plus jamais sauté en silence
+      if (!r.equilibre) { illisible = illisible || `FEC trouvé mais illisible : ${d.nom} (${(r.erreurs || []).join(' ; ') || 'format inconnu'})`; continue; }
+      if (r.annee && r.annee !== Number(an)) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
+      // 04/12 (audit) : un FEC déséquilibré ou avec des lignes illisibles n'est plus pris pour juste : il est signalé
+      const anomalies = controleFEC(r);
+      if (!anomalies.length) return { nom: d.nom, ...r };
+      rejete = rejete || { rejete: true, nom: d.nom, anomalies };
     }
-  } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); }
+    if (nonLu) return { nonLu: true, erreur: nonLu };
+    if (rejete) return rejete;
+    if (illisible) return { nonLu: true, illisible: true, erreur: illisible };
+    if (!docs.length) {
+      const autre = documentsCompta(trouves, { annee: an, entite, lisible: FEC_AUTRE_FORMAT }).find((d) => FEC_LUI_MEME.test(sansAccent(d.nom)));
+      if (autre) return { nonLu: true, illisible: true, erreur: `FEC trouvé dans un format non lu (${autre.nom}) : il faut le fichier texte (.txt), dézippé ou réexporté` };
+    }
+    // 05/12 (audit 14, M1) : « absent » (null) seulement si TOUTES les recherches ont répondu. Avant : recherche OneDrive en 503
+    // + candidat de l'index mémoire en 404 (ancien chemin) → null = « pas de FEC » → provisions codées en dur, écran vert.
+    const pannes = trouves.pannes || [];
+    if (pannes.length) return { nonLu: true, erreur: `recherche OneDrive en panne (${pannes.join(' ; ')})` };
+  } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); return { nonLu: true, erreur: (e && e.message) || 'erreur inconnue' }; }
   return null;
 }

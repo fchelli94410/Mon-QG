@@ -3,7 +3,7 @@ name: Surveillance (robots et mise en ligne)
 # devient une tâche du jour pour Franck (« le faire réparer par Claude »), une seule par robot et par jour.
 on:
   workflow_run:
-    workflows: ['Tri des mails', 'Mémoire totale (mails, Notion, OneDrive)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base']
+    workflows: ['Tri des mails', 'Mémoire totale (mails, Notion, OneDrive)', 'Maintenance Mon QG', 'Point LMNP', 'Pointage bancaire LMNP', 'Robots des sites LMNP', 'Robot OHM Énergie', 'Mails - réponses par Claude', 'Regroupement des dossiers mails', 'Secours Gemini (brief du matin)', 'Méthode Franck', 'Tests à la mise en ligne', 'Sauvegarde de la base', 'Recette (tests avant mise en ligne)', 'Fiches des pièces (lecture du contenu)']
     types: [completed]
   deployment_status:
 permissions:
@@ -22,6 +22,18 @@ jobs:
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=alerte" --data-urlencode "robot=$ROBOT" --data-urlencode "lien=$LIEN"
+  retabli:
+    # 04/12 : un passage réussi ferme l'alerte « en panne » de ce robot (sinon elle restait à l'accueil)
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fermer l'alerte du robot
+        env:
+          ROBOT: ${{ github.event.workflow_run.name }}
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=$ROBOT" || true
   mise-en-ligne:
     # après la mise en ligne Vercel (événement de déploiement), ou à défaut 3 min après les tests d'un push sur main
     if: (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production') || (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Tests à la mise en ligne' && github.event.workflow_run.conclusion == 'success')
@@ -46,7 +58,7 @@ jobs:
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
             R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle" || echo '{}')
             echo "$R" | jq -r '.controles[]? | "\(.nom) : \(if .ok then "ok" else "RATÉ " + (.erreur // "") end) (\(.ms) ms)"'
-            [ "$(echo "$R" | jq -r .ok)" = "true" ] && exit 0
+            if [ "$(echo "$R" | jq -r .ok)" = "true" ]; then curl -sS --max-time 70 -G -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home" --data-urlencode "op=garde" --data-urlencode "quoi=retabli" --data-urlencode "robot=Appli en ligne (après mise en ligne)" || true; exit 0; fi
             echo "contrôle raté : $(echo "$R" | jq -r '.rates // [] | join(" ; ")')"
           fi
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)

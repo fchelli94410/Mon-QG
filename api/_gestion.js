@@ -6,8 +6,8 @@
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
-import { GESTION as CONFIG_GESTION } from './_config.js';
-import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs } from './_lmnp.js';
+import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
+import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
@@ -22,20 +22,31 @@ const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).get
 //   « revenus AAAA » dans le nom → AAAA ; nom daté avec un mois, reçu au plus tard à la limite (mois « apres ») → année précédente ;
 //   sinon l'année du nom (« 2025 - IFU … » = revenus 2025).
 const dateModifIso = (iso) => (/^20\d\d-\d\d-\d\d/.test(String(iso || '')) ? { an: +iso.slice(0, 4), mois: +iso.slice(5, 7), jour: +iso.slice(8, 10) } : null);
+// 04/12 (audit 2) : règle unique periodeDuDocument (_lmnp_dates.js) : année citée (« revenus 2025 », « cotisations 2025 », une seule
+// année) d'abord, puis la date (reçu au plus tard fin du mois « apres » → année précédente) ; plus de règle à part ici.
 export function anneeRevenus(f, apres) {
-  const r = /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)\b/i.exec(f.nom || '');
-  if (r) return +r[1];
-  const d0 = dateDuNom(f.nom);
+  const sorte = { freq: 'an', apres };
+  const n = dateDuNom(f.nom);
+  const p0 = periodeDuDocument(f.nom, n, sorte, 'nom');
+  if (n || p0) return p0 ? p0.annee : null;
   // 20/11 (contre-audit) : sans date dans le nom, rangé dans « Revenus AAAA » → revenus AAAA
-  if (!d0) { const dos = /\bRevenus (20\d\d)\b/.exec(String(f.dossier || '')); if (dos) return +dos[1]; }
-  const d = d0 || (f.pour ? dateModifIso(f.modifie) : null);
-  if (!d) return null;
-  if (d.mois && `${d.an}-${p2(d.mois)}-${p2(d.jour || 1)}` <= finMois(d.an, apres)) return d.an - 1;
-  return d.an;
+  const dos = /\bRevenus (20\d\d)\b/.exec(String(f.dossier || ''));
+  if (dos) return +dos[1];
+  const m = f.pour ? dateModifIso(f.modifie) : null;
+  const p1 = m ? periodeDuDocument(f.nom, m, sorte, 'modif') : null;
+  return p1 ? p1.annee : null;
 }
+// Période d'un fichier pour « à classer » : même règle que les cases (revenus « apres » : anneeRevenus, dossier « Revenus AAAA » compris)
+const periodeGestion = (nom, d, doc, f) => {
+  if (!doc.apres) return periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite');
+  const a = anneeRevenus({ ...f, pour: undefined }, doc.apres);
+  return a === null ? null : { annee: a };
+};
 // Cases d'un document : moteur LMNP, plus « apres » (document des revenus d'une année, reçu l'année suivante)
 // et « siDossier » ([dossier, nom]) : dans un dossier dont le chemin dit déjà le bien, un nom plus court suffit
 export function casesGestion(doc, fichiers, an, auj) {
+  doc = docDeLAnnee(doc, an); // 05/12 (audit 16, m2) : même document de l'année que cases() et « à classer »
+  if (doc.absent) return [];
   if (doc.siDossier) {
     const [reD, reN] = doc.siDossier;
     fichiers = fichiers.map((f) => (!f.pour && reD.test(String(f.dossier || '').normalize('NFC')) && reN.test(f.nom) && !EXCLU.test(f.nom) ? { ...f, pour: doc.id } : f));
@@ -56,17 +67,183 @@ export function decisionGestionValide(cle, decision, soc = null) {
   cle = String(cle || ''); decision = String(decision || '');
   const existe = (gid, did) => (soc ? [soc] : Object.values(SOCIETES)).some((x) => docDe(x, gid, did));
   // 20/11 : « depose » (mis dans A TRAITER) depuis le mode « On en est où ? », comme l'outil LMNP
-  const m = /^doc\|([a-z]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
+  // 04/12 (audit) : chiffres permis dans l'id du groupe (décisions sur les3m, les5fantastiques refusées)
+  const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore') return true;
-    const v = /^([a-z]+)\|([a-z0-9]+)$/i.exec(decision);
+    const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
     return !!v && existe(v[1], v[2]);
   }
   return false;
 }
+// 04/12 (3 trous du pointage, après la demande à Fideliance du 1GB déjà connu) : avant de dire « manquant »,
+//   1) l'information est-elle déjà connue ? (doc.connu = mot cherché dans les revenus de config/perso.json de l'année) → case reçue ;
+//   2) l'a-t-on déjà demandée ? (mail envoyé qui cite le document, et la société, depuis le début de l'année) → « demandé à X le JJ/MM ».
+//   Une case rouge sans demande est marquée « à demander » : Claude et l'écran savent qu'il faut la demander.
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
+//   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
+//   puis dans les chiffres notés par Claude en lisant une déclaration ou un avis (outil noter_chiffre → annee.notes).
+// 04/12 (audit) : connu en liste (["1GB", "6DE"]) = TOUTES les infos doivent être connues ;
+// avec une clé (avis.avance), seule la clé compte (plus de repli sur le mot : « Avance sur commission » n'est pas l'avance)
+const avecTexte = (v) => ({ ...v, texte: `${v.libelle} : ${v.montant} €` });
+export function valeurConnue(doc, an, perso = PERSO) {
+  const k = doc && doc.connu;
+  if (!k) return null;
+  if (Array.isArray(k)) {
+    const vs = k.map((x) => valeurConnue({ connu: x }, an, perso));
+    if (!vs.length || vs.some((v) => !v)) return null;
+    return { ...vs[0], texte: vs.map((v) => v.texte).join(' ; '), valeurs: vs };
+  }
+  const spec = typeof k === 'string' ? { mot: k } : k;
+  const a = (perso || {})[`annee${an + (Number(spec.decalage) || 0)}`] || {};
+  const src = (a.sources || [])[0] || 'config/perso.json';
+  if (spec.cle) {
+    const v = String(spec.cle).split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), a);
+    if (Number.isFinite(v)) return avecTexte({ libelle: spec.libelle || spec.cle, montant: v, source: src });
+  }
+  const re = !spec.cle && spec.mot ? new RegExp(spec.mot, 'i') : null;
+  const l = re && (Array.isArray(a.revenus) ? a.revenus : []).find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
+  if (l) return avecTexte({ libelle: l.libelle, montant: l.montant, source: src });
+  const n = (Array.isArray(a.notes) ? a.notes : []).find((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
+  return n ? avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude' }) : null;
+}
+// Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
+// 05/12 (audit 9) : notes non lues (Supabase en panne) → erreur gardée dans _notesNonLues : rien n'est « à demander » à tort
+export function avecNotes(perso, notes, erreur = null) {
+  const sortie = { ...(perso || {}), ...(erreur ? { _notesNonLues: erreur } : {}) };
+  for (const [k, l] of Object.entries(notes || {})) if (/^annee20\d\d$/.test(k) && Array.isArray(l)) sortie[k] = { ...(sortie[k] || {}), notes: l };
+  return sortie;
+}
+// Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer
+export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu }, date) {
+  const k = `annee${an}`;
+  const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).filter((x) => !(cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()));
+  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true }); // 05/12 (A09)
+  const { _maj, ...reste } = notes || {};
+  return { ...reste, [k]: l };
+}
+// 04/12 (avance de janvier 2025 loupée : l'avis 2025 était rangé depuis octobre, jamais lu) : tout avis d'impôt ou toute
+// déclaration de revenus rangé dans « 31 - Impôts » dont l'année n'a aucun chiffre connu devient « à lire par Claude »,
+// au lieu d'un oubli silencieux.
+const DOC_IMPOT = /avis.{0,4}imp[ôo]t|avis de situation d[ée]clarative|d[ée]claration (de |des )?revenus/i;
+export function impotsNonLus(fichiers, perso = PERSO) {
+  const vus = new Set();
+  return (fichiers || []).filter((f) => {
+    if (!f || !/31 - Imp[ôo]ts/i.test(String(f.dossier || '')) || !DOC_IMPOT.test(String(f.nom || '')) || /locataire|copie|doublon/i.test(`${f.nom} ${f.dossier}`)) return false;
+    const m = /revenus\D{0,12}(20\d\d)/i.exec(f.nom);
+    if (!m) return false;
+    const a = (perso || {})[`annee${m[1]}`];
+    const connu = a && ((Array.isArray(a.revenus) && a.revenus.length) || a.avis || (Array.isArray(a.notes) && a.notes.length));
+    if (connu || vus.has(f.nom)) return false;
+    vus.add(f.nom);
+    return true;
+  }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number((/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]) }));
+}
+// Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
+// 04/12 (audit 3) : en-tête « Le mar. 4 nov. 2026 à 10:12, X <\nx@y.fr> a écrit : » coupé sur deux lignes (Gmail, Apple Mail)
+// et lignes citées « > … » : retirés aussi
+// 04/12 (audit 4, B) : coupé seulement sur un VRAI en-tête de citation (« Le » + jour de la semaine ou numéro du jour … « a écrit : »,
+// éventuellement sur 2 lignes) ; « Le dossier FCI n'avance pas.\nVanessa a écrit … » est du texte écrit, gardé
+const EN_TETE_FR = /Le\s+(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?,?\s+)?\d{1,2}(?:er)?[\s/.-][^\n]{2,160}(?:\n[^\n]{0,160})?\sa\s+[ée]crit\s*:/;
+const EN_TETE_EN = /On\s+(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+|\d)[^\n]{3,160}(?:\n[^\n]{0,160})?\swrote\s*:/;
+const COUPE_CITATION = new RegExp(`\\n\\s*(?:De\\s*:|From\\s*:|-{3,}|_{5,}|${EN_TETE_FR.source}|${EN_TETE_EN.source})`);
+export const texteEcrit = (t) => String(t || '').split(COUPE_CITATION)[0]
+  .split('\n').filter((l) => !/^\s*>/.test(l)).join('\n');
+// 04/12 (audit 4, B) : signature retirée avant de lire les années et les sociétés citées (« Président — FCI SASU » sous une demande
+// perso, « Tél. 06 20 26 14 15 ») : tout ce qui suit « -- », « Cordialement », « Bien à vous », « Sincères salutations »… (sauf un
+// « PS » écrit après), et les lignes courtes de téléphone, SIRET ou titre (Président, Gérant…) qui ne demandent rien
+const FIN_MAIL = /^\s*(?:--\s*|(?:tr[eè]s\s+|bien\s+)?cordialement\b.*|bien\s+(?:[àa]\s+(?:vous|toi)|amicalement)\b.*|sinc[eè]res\s+salutations\b.*|salutations\s+distingu[ée]es\b.*|(?:je\s+vous\s+prie\s+d.agr[ée]er|veuillez\s+agr[ée]er)\b.*)$/i;
+const LIGNE_SIGNATURE = /(?:\+33|(?<!\d)0)\s?[1-9](?:[\s.-]?\d\d){4}(?!\d)|\bSIRE[NT]\b|\bRCS\b|^\s*(?:Pr[ée]sidente?|G[ée]rante?|Directeur|Directrice|PDG|CEO|DG|Associ[ée]e? unique)\b/i;
+export function sansSignature(t) {
+  const l = String(t || '').split('\n');
+  const i = l.findIndex((x) => FIN_MAIL.test(x));
+  const ps = i >= 0 ? l.findIndex((x, k) => k > i && /^\s*P\.?\s?S\.?\b/i.test(x)) : -1;
+  const garde = i < 0 ? l : [...l.slice(0, i), ...(ps > 0 ? l.slice(ps) : [])];
+  return garde.filter((x) => !(x.trim().length <= 80 && LIGNE_SIGNATURE.test(x) && !VERBE_DEMANDE.test(sansAcc(x)))).join('\n');
+}
+// 04/12 (audit) : date d'un mail (quand en UTC) en date de Paris (un mail du 1er janvier 0 h 30 était daté du 31 décembre)
+export function jourParis(quand) {
+  const s = String(quand || '');
+  if (!/T\d\d:/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d);
+}
+const MOIS_MAIL = ['janvier', 'fevrier', 'mars', 'avril', '(?<![a-z])mai(?![a-z])', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+// 04/12 (audit) : réponse (RE:, « merci bien reçu ») ou transfert : une demande seulement si le texte écrit demande quelque chose
+// 04/12 (audit 5, m1) : impératif compris (« Envoyez-moi », « Transmettez-moi », « Adressez-nous », « Faites-moi parvenir ») ;
+// lu sur le texte écrit seul (sans citation ni signature), donc une signature ou un mail cité ne déclenche rien
+const VERBE_DEMANDE = /envoyer|transmettre|peux[- ]tu|pouvez[- ]vous|pourrais[- ]tu|pourriez[- ]vous|merci de|besoin|manque|demande|\b(?:envoyez|transmettez|adressez|renvoyez|communiquez)\b|\b(?:envoie|transmets|adresse|renvoie)-(?:moi|nous)\b|\b(?:faites|fais)[- ](?:moi|nous)[- ]parvenir\b/;
+export function demandeDe(doc, c, envois, entite) {
+  if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
+  const re = doc.mail || doc.mots;
+  if (!(re instanceof RegExp) || String(re) === '/./') return null;
+  // 04/12 : un papier qui n'existe qu'après la fin de l'année (approbation, greffe, attestation annuelle) ne se demande
+  // qu'à partir de l'année suivante (un mail de mars 2025 parlait de l'attestation 2024, pas de celle de 2025)
+  // 04/12 (audit) : idem pour les papiers de l'exercice (freq an-1 : bilan, FEC, compte courant), période = exercice
+  const periode = String(c.periode || '');
+  const y = (Number(periode.slice(0, 4)) || 0) + (doc.apres || doc.cloture || doc.freq === 'an-1' ? 1 : 0);
+  // 04/12 (audit) : papier du mois : le mail doit citer le mois (nom ou MM/AAAA) et dater d'après le début du mois
+  const mm = /^\d{4}-\d\d$/.test(periode) ? periode.slice(5, 7) : null;
+  const reMois = mm ? new RegExp(`${MOIS_MAIL[Number(mm) - 1]}|(?<!\\d)0?${Number(mm)}[/.-](?:${periode.slice(0, 4)}|${periode.slice(2, 4)})(?!\\d)|${periode}`) : null;
+  const debut = mm ? `${periode}-01` : `${y}-01-01`;
+  // 04/12 (audit 2) : papier du mois : mail envoyé avant le même mois de l'année suivante (« relevé de janvier » en février 2026
+  // parle de janvier 2026, pas de janvier 2025)
+  const fin = mm ? `${Number(periode.slice(0, 4)) + 1}-${mm}-01` : null;
+  const anPeriode = Number(periode.slice(0, 4)) || null;
+  const m = envois.find((e) => {
+    if (!e || jourParis(e.quand) < debut || (fin && jourParis(e.quand) >= fin)) return false;
+    // un mail envoyé à soi-même (note, pense-bête) n'est pas une demande
+    const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
+    if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
+    // 04/12 (audit) : la ligne « Pièces jointes : … » ajoutée par la mémoire = Franck ENVOIE le papier, pas une demande
+    const avecSignature = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
+    // 04/12 (audit 4, B) : signature retirée (années, sociétés citées, mots du papier lus sur le texte de la demande seul)
+    const ecrit = sansSignature(avecSignature);
+    if (/^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit))) return false;
+    // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
+    const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
+    if (reMois && !reMois.test(sansAcc(t))) return false;
+    // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
+    // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
+    // 04/12 (audit 3) : seulement les années collées aux mots du papier (« bilan 2024 », « revenus 2025 »), jamais une année
+    // ailleurs dans le mail (vœux, échéance « avant le 15 mai 2026 », « ma demande du 4 novembre 2026 », signature)
+    // 04/12 (audit 4, B) : refus seulement si une année est collée aux mots de CE papier (doc.mail / doc.mots) et donne une autre
+    // période (mêmes règles que les noms, exceptions par document : « PV de l'AGO 2026 » = exercice 2025) ; toute autre année
+    // (« pour ma déclaration d'impôts 2026 », montant « 2040 € », signature) est ignorée
+    if (anPeriode) { const a = anneesDemandees(`${e.titre || ''}\n${ecrit}`, doc); if (a.length && !a.includes(anPeriode)) return false; }
+    // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
+    // 04/12 (audit 5, M2) : la société visée se lit sur le titre et le texte écrit seuls, jamais dans la signature (« Président
+    // FCI SASU » sous une demande pour Chelsy ne marque rien côté FCI)
+    const soc = (x) => entite.test(x) || entite.test(sansAcc(x));
+    return (re.test(t) || re.test(sansAcc(t))) && (!entite || soc(t));
+  });
+  if (!m) return null;
+  const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');
+  return { date: jourParis(m.quand), a, objet: m.titre || '', lien: m.lien || null };
+}
+// 04/12 (attestation Urssaf demandée à Fideliance alors qu'elle se télécharge sur urssaf.fr) : demande au mauvais endroit
+export function malAdresse(doc, d, comptable) {
+  if (!d) return null;
+  if (doc.collecte === 'toi') return `ce papier se récupère toi-même : ${doc.ou || '?'}`;
+  if (doc.collecte === 'comptable' && comptable instanceof RegExp && !comptable.test(sansAcc(d.a))) return `demandé à ${d.a || '?'}, pas au comptable`;
+  return null;
+}
+export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO, comptable = null) {
+  if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
+    const v = valeurConnue(doc, an, perso);
+    if (v) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
+    // 05/12 (audit 9) : chiffre peut-être déjà noté, mais notes illisibles → « à vérifier », jamais « manque / à demander »
+    if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
+  }
+  if (c.etat !== 'manque') return c;
+  const d = demandeDe(doc, c, envois, entite);
+  const mal = malAdresse(doc, d, comptable);
+  return d ? { ...c, demande: d, ...(mal ? { malAdresse: mal } : {}) } : { ...c, aDemander: true };
+}
 // État d'une société à partir des fichiers déjà lus (pur, testable) : lus = Map(chemin → { fichiers, absent })
-export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = []) {
+export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = [], envois = [], perso = PERSO) {
   // 26/11 : une case rouge est d'abord cherchée dans tout OneDrive (nom qui cite la société, mêmes mots, même période)
   const entite = soc.id === 'perso' ? /finances personnelles|perso/ : soc.attendu;
   const de = (chemins) => chemins.flatMap((c) => (lus.get(c) || {}).fichiers || []);
@@ -81,7 +258,12 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     const classes = tous.filter((f) => String(decisions[`fic|${f.id}`] || '').startsWith(gr.id + '|'));
     const fichiers = unique([...de(chemins), ...classes]).map(classe);
     const autres = gr.docs.filter((d) => String(d.mots) !== '/./');
-    const docs = gr.docs.map((doc) => {
+    // 04/12 (audit) : la société du groupe d'abord (Chelsy hors « sci » : chelsy/CI seulement, pas les SCI détenues)
+    const entiteGr = soc.id === 'perso' ? entite : gr.attendu || soc.attendu;
+    // perso : un mail qui cite une société (FCI, Chelsy, participations) n'est pas une demande pour les impôts perso
+    const entiteMails = soc.id === 'perso' ? (soc.horsMails ? { test: (t) => !soc.horsMails.test(t) } : null) : gr.attendu || soc.attendu;
+    const docs = gr.docs.map((d0) => {
+      const doc = docDeLAnnee(d0, an); // 05/12 (audit 16, m2) : document de l'année partout (cases, décisions, demandes, ligne)
       let fs = fichiers;
       // dossiers propres au document (ex. factures Fideliance de Chelsy Invest dans 224)
       // dossiersMots : filtre des fichiers venus de ces dossiers seulement (ex. dans 211 Juridique, seules les décisions sur les comptes)
@@ -89,13 +271,20 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
-        .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entite) : null; return t ? marquerAilleurs(c, t) : c; });
-      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', cases: cs };
+        .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
+        // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
+        .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
+      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     // « À classer » : seulement là où chaque fichier doit être un document précis (pas le dossier des factures du mois)
-    const aClasser = gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./') ? [] : nonReconnus(docsSociete, fichiers, an, decisions);
+    // 05/12 (audit 11, M1) : ailleurs (« sansClasser », factures du mois), seul un fichier reconnu SANS période y est signalé : jamais avalé
+    // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
+    const ids = new Set(fichiers.map((f) => f.id));
+    const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
+      ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser };
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
@@ -104,7 +293,21 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
 }
 
 // ---------- OneDrive ----------
-async function contenuJson(at, chemin) { try { return await g(at, cheminApi(chemin) + ':/content'); } catch (e) { if (e.reconnect) throw e; return null; } }
+// 04/12 (audit) : fichier des décisions : absent (404) → {} ; lecture en échec ou contenu illisible → erreur dite (plus {} en silence)
+export async function lireDecisions(at, chemin, lire = g) {
+  try {
+    const d = await lire(at, cheminApi(chemin) + ':/content');
+    if (d === null || d === undefined) return { decisions: {} };
+    if (typeof d !== 'object' || Array.isArray(d)) return { decisions: {}, erreur: `${chemin} : décisions illisibles` };
+    return { decisions: d };
+  } catch (e) { if (e.reconnect) throw e; return { decisions: {}, erreur: `${chemin} : ${e.message}` }; }
+}
+// 04/12 (audit) : une décision sur un document « une fois » (…|unique) vaut pour toutes les années (la lettre de l'année prime)
+export function decisionsAvecUniques(decisions, autresAnnees = []) {
+  const d = { ...(decisions || {}) };
+  for (const o of autresAnnees) for (const [k, v] of Object.entries(o || {})) if (/^doc\|.*\|unique$/.test(k) && !(k in d)) d[k] = v;
+  return d;
+}
 
 // Tâches et relances Mon QG ouvertes qui attendent un document de cette société (l'outil ne dépend pas de la mémoire de Claude)
 const DOC_ATTENDU = /attestation|facture|relev[ée]|\bavis\b|bilan|liasse|\bfec\b|\bpv\b|proc[èe]s.verbal|contrat|justificatif|certificat|kbis|statuts|\bifu\b|d[ée]claration|documents?/i;
@@ -148,26 +351,96 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
     lot.forEach((ch, k) => lus.set(ch, r[k]));
   }
-  const [decisions, attendus] = await Promise.all([contenuJson(at, soc.decisions(an)).then((d) => d || {}), attendusMonQG(soc)]);
+  // 04/12 (audit) : seul un fichier absent (404) vaut « aucune décision » ; une lecture en échec est dite (erreursLecture).
+  // Les décisions « une fois » (…|unique) des autres années valent aussi pour celle-ci (comme decisionsCorrigees du LMNP).
+  const erreursDecisions = [];
+  const lireDec = (a) => lireDecisions(at, soc.decisions(a)).then((r) => { if (r.erreur) erreursDecisions.push(r.erreur); return r.decisions; });
+  const [decisionsAn, autresDec, attendus] = await Promise.all([lireDec(an), Promise.all([an - 3, an - 2, an - 1, an + 1].map(lireDec)), attendusMonQG(soc)]);
+  const decisions = decisionsAvecUniques(decisionsAn, autresDec);
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout), maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur } });
-  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`);
+  // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
+  let envoisErreur = null, envoisCoupe = false;
+  // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
+  const envois = await import('./_souvenirs.js').then(async (m) => {
+    const tous = [];
+    for (let p = 0; p < 10; p++) {
+      const r = (await m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=1000&offset=${p * 1000}`)) || [];
+      tous.push(...r);
+      if (r.length < 1000) break;
+      if (p === 9) envoisCoupe = true; // 04/12 (audit) : plafond de 10 pages atteint, dit (plus de coupure muette)
+    }
+    return tous;
+  }).catch((e) => { envoisErreur = e.message; return []; });
+  // 05/12 (audit 9) : avant `.catch(() => ({}))` mis en cache → un chiffre déjà connu redevenait « à demander » pendant 5 min
+  let notesErreur = null;
+  const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; });
+  const persoNotes = avecNotes(PERSO, notes, notesErreur);
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
+  if (soc.id === 'perso') {
+    const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
+    data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
+    data.chiffresARelire = chiffresARelire(notes); // 05/12 (faille A09)
+  }
+  data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, data.erreursLectureAnciens || []);
+  delete data.erreursLectureAnciens;
   data.autocontrole = autocontroleGestion(data);
-  caches.set(cle, { t: Date.now(), data });
+  // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
+  if (!notesErreur && !partoutErreur && !envoisErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);
   return data;
 }
+// 05/12 (faille A09) : un chiffre lu dans un document n'est sûr qu'après une seconde lecture indépendante (montant_relu).
+// Sans seconde lecture : noté mais marqué « à relire » ; deux lectures différentes : refusé, rien n'est enregistré.
+/** @param {Record<string, any>} notes */
+export const chiffresARelire = (notes) => Object.entries(notes || {}).filter(([k, l]) => /^annee20\d\d$/.test(k) && Array.isArray(l))
+  .flatMap(([k, l]) => l.filter((x) => x && x.relu !== true).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' })));
+/** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
+export async function noterChiffre(a, souvenirs = null) {
+  const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
+  const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
+  if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
+  if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
+  const relu = a.montant_relu == null || a.montant_relu === '' ? null : Number(String(a.montant_relu).replace(/\s/g, '').replace(',', '.'));
+  if (relu != null && relu !== montant) return { erreur: `les deux lectures diffèrent (${montant} puis ${a.montant_relu}) : rien n'est noté ; relis le document une troisième fois` };
+  const m = souvenirs || await import('./_souvenirs.js');
+  const entree = { an, cle, libelle, montant, source: String(a.source || '').slice(0, 200), relu: relu != null };
+  // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
+  // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
+  return enFile('chiffres', async () => {
+    for (let essai = 0; essai < 3; essai++) {
+      await m.etatEcrire('chiffres_connus', noterChiffreDans(await m.etatLire('chiffres_connus'), entree, aujourdhuiParis()));
+      if (chiffrePresent(await m.etatLire('chiffres_connus'), entree)) {
+        for (const k of [...caches.keys()]) caches.delete(k);
+        return { ok: true, an, libelle, montant, cle, ...(entree.relu ? { relu: true } : { a_relire: true, consigne: 'Chiffre noté mais PAS relu : relis-le dans le document et rappelle noter_chiffre avec montant_relu.' }) };
+      }
+    }
+    return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };
+  });
+}
+// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable)
+const files = new Map();
+export function enFile(nom, fn) {
+  const p = (files.get(nom) || Promise.resolve()).then(fn, fn);
+  files.set(nom, p.catch(() => {}));
+  return p;
+}
+export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
+  .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
 export async function deciderGestion(at, societe, an, cle, decision) {
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const chemin = soc.decisions(an);
-  // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
-  const decisions = await lireJsonStrict(at, chemin);
-  decisions[cle] = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
-  const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
-  caches.delete(`${soc.id}|${an}`);
-  return { ok: true };
+  const valeur = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
+  // 04/12 (audit) : même file d'attente que noter_chiffre (2 réponses de Franck en même temps : l'une effaçait l'autre)
+  return enFile(`decisions|${chemin}`, async () => {
+    // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
+    const decisions = await lireJsonStrict(at, chemin);
+    decisions[cle] = valeur;
+    const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    caches.delete(`${soc.id}|${an}`);
+    return { ok: true };
+  });
 }

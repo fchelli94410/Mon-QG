@@ -9,6 +9,28 @@ const MAX_TOTAL = 150 * 1024 * 1024; // 150 Mo décompressés au plus
 // Noms Windows sans le drapeau UTF-8 : page de code 437 (é = 0x82, è = 0x8A…)
 const CP437 = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
 const decode437 = (b) => Array.from(b, (c) => (c < 128 ? String.fromCharCode(c) : CP437[c - 128])).join('');
+// Audit 04/12 (M6) : le Finder de macOS écrit les noms en UTF-8 (accents décomposés, NFD) SANS le drapeau UTF-8 :
+// lus en CP437, « Relevé » devenait « Releâ•ü ». Ordre : champ « Unicode Path » (0x7075) s'il est là, sinon UTF-8 si les
+// octets sont de l'UTF-8 valide, sinon CP437 (vieux zips Windows). Toujours remis en forme composée (NFC).
+const UTF8_STRICT = new TextDecoder('utf-8', { fatal: true });
+function cheminUnicode(extra) {
+  for (let i = 0; i + 4 <= extra.length;) {
+    const id = extra.readUInt16LE(i), n = extra.readUInt16LE(i + 2);
+    if (id === 0x7075 && n >= 5 && i + 4 + n <= extra.length && extra[i + 4] === 1) return extra.subarray(i + 9, i + 4 + n).toString('utf8');
+    i += 4 + n;
+  }
+  return null;
+}
+/** @param {Buffer} brut @param {number} [drapeaux] @param {Buffer} [extra] */
+export function decoderNom(brut, drapeaux = 0, extra = Buffer.alloc(0)) {
+  let nom;
+  if (drapeaux & 0x800) nom = brut.toString('utf8');
+  else {
+    nom = cheminUnicode(extra);
+    if (nom === null) { try { nom = UTF8_STRICT.decode(brut); } catch { nom = decode437(brut); } }
+  }
+  return nom.normalize('NFC');
+}
 
 // Chemin sûr dans le dossier de destination : pas de « .. », pas de chemin absolu, pas de caractères interdits par OneDrive
 export function cheminSur(nom) {
@@ -38,7 +60,7 @@ export function lireZip(buf) {
     const lNom = buf.readUInt16LE(p + 28), lExtra = buf.readUInt16LE(p + 30), lCom = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
     const brut = buf.subarray(p + 46, p + 46 + lNom);
-    const nom = (drapeaux & 0x800) ? brut.toString('utf8') : decode437(brut);
+    const nom = decoderNom(brut, drapeaux, buf.subarray(p + 46 + lNom, p + 46 + lNom + lExtra));
     p += 46 + lNom + lExtra + lCom;
     if (nom.endsWith('/') || /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i.test(nom)) continue;
     if (drapeaux & 0x1) throw new Error(`Zip protégé par mot de passe (${nom}).`);

@@ -35,9 +35,10 @@
   function aPrendre() {
     const sites = new Map();
     const ajouter = (src, outil, an) => {
-      if (!src || src.erreur) return;
+      if (!src || src.erreur || src.close) return; // 04/12 : année close (2025) = rien à prendre
       for (const g of src.biens || src.groupes || []) for (const d of g.docs || []) {
-        const cs = (d.cases || []).filter((c) => c.etat === 'manque' || c.etat === 'introuvable');
+        // 04/12 : « introuvable » = déjà tranché par Franck (ex. contrat Cleerz) : jamais redemandé
+        const cs = (d.cases || []).filter((c) => c.etat === 'manque');
         if (!cs.length) continue;
         const k = site(d.ou);
         if (!sites.has(k)) sites.set(k, []);
@@ -94,25 +95,39 @@
   // 26/11 (Franck) : les mêmes lignes, dans le même ordre, sur chaque carte, pour comparer d'un coup d'œil :
   //   grand chiffre = Résultat de l'année ; puis Revenus de l'année, Impôt de l'année, Résultat de l'année d'avant.
   //   Résultat : bénéfice ou perte (LMNP : recettes − charges, avant amortissements ; perso : revenu imposable − impôts).
-  const memes = (resultat, libResultat, revenus, impot, avant, plus) => ({
-    nb: eur(resultat), lib: `résultat ${AN} ${libResultat}`,
-    lignes: [[`Revenus ${AN}`, eur(revenus)], [`Impôt ${AN}`, impot], [`Résultat ${AN - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
+  // 04/12 (audit M10) : l'année des libellés est celle des CHIFFRES montrés (d.annee pour perso, FCI, Chelsy : estimation 2026
+  // même en janvier 2027), plus l'année du calendrier. OneDrive en panne : la carte le dit (chiffres de départ).
+  const memes = (an, resultat, libResultat, revenus, impot, avant, plus) => ({
+    nb: eur(resultat), lib: `résultat ${an} ${libResultat}`,
+    lignes: [[`Revenus ${an}`, eur(revenus)], [`Impôt ${an}`, impot], [`Résultat ${an - 1}`, avant == null ? '–' : eur(avant)], ...(plus || [])]
   });
+  // 05/12 (audit 7) : une correction des chiffres communs écartée (ignorees, ex. « 6.392 ») est dite sur la carte, comme sur la page
+  const horsLigne = (d) => [...(d.incomplet || d.horsLigne ? [['⚠ OneDrive indisponible', 'chiffres de départ']] : []),
+    ...((d.ignorees || []).length ? [['⚠ Correction ignorée (montant illisible)', d.ignorees.map((i) => i.valeur).join(', ')]] : [])];
+  // Signaux de doute du moteur LMNP : erreurs ou autocontrôle KO = ne pas déclarer ; écart non expliqué avec la base commune = vérifier
+  const doutesLMNP = (c, pre = '') => !c ? [] : (c.erreurs || []).length || (c.autocontrole && !c.autocontrole.ok) ? [[pre + '⚠ Registre en erreur', 'ne pas déclarer']]
+    : (c.coherence || []).some((x) => !x.ok) ? [[pre + '⚠ Écart avec la base commune', 'à vérifier']]
+    // 05/12 (audit 8) : base commune non lue, correction ignorée ou autre source illisible = vérifier avant de déclarer
+    : (c.sourcesNonLues || []).length ? [[pre + (c.sourceCommune ? '⚠ Base commune non lue / correction ignorée' : '⚠ Source non lue'), 'vérifier avant de déclarer']] : [];
   function resumeDe(o, d) {
     if (o.id === 'perso' && d) {
       const s = d.a2026.sansSalaire;
       const pinelOublie = d.a2025.avecPinel && d.a2025.avecPinel.utilisee;
       const alerte = new Date() <= new Date('2026-11-30T23:59:59') && pinelOublie ? [['Pinel oublié : corriger avant le 30/11', '+' + eur(pinelOublie)]] : [];
-      return memes(s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' (avec prélèvements)',
-        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), alerte);
+      // 04/12 (audit B4) : impôt DÛ pour l'année, pas le solde à payer (le prélèvement à la source n'est pas déduit)
+      return memes(d.annee || AN, s.revenuImposable - s.totalAPayer, 'prévu (revenu imposable − impôts)', s.revenuImposable, eur(s.totalAPayer) + ' dû (avec prélèvements)',
+        d.a2025.revenuImposable - ((d.a2025.avis && d.a2025.avis.impot) || 0), [...alerte, ...horsLigne(d)]);
     }
-    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat);
+    if ((o.id === 'chelsy' || o.id === 'fci') && d) return memes(d.annee || AN, d.a2026.resultat, 'prévu', d.a2026.totalProduits, eur(d.a2026.impot) + ' (impôt sur les sociétés)', d.a2025.resultat, horsLigne(d));
     if (o.id === 'lmnp' && d && d.total) { // montants du registre en centimes
       const e = etat[o.id] || {};
       const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;
       const imposable = (d.fiscal ? d.fiscal.imposable : 0) / 100;
-      return memes(d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
-        imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25);
+      return memes(d.an || AN, d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
+        imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25,
+        // 04/12 (audit 6) : erreurs du moteur ou autocontrôle KO = la carte le dit, jamais « rien d'imposable » sans réserve
+        // 05/12 (audit 7) : la ligne « Résultat » de l'année d'avant porte aussi les erreurs de SON registre
+        [...doutesLMNP(d), ...(d25 == null ? [] : doutesLMNP(e.chiffres25, `Résultat ${(d.an || AN) - 1} : `))]);
     }
     return null;
   }
@@ -148,12 +163,36 @@
     for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (m.erreur) erreurs.push(o.nom); else n += compter(m); }
     return { n, pret, erreurs };
   }
+  // 05/12 (Franck : « qu'est-ce qui fait qu'on arrive au bout ? ») : la ligne d'arrivée, une ligne par déclaration.
+  // % = papiers reçus (ou vérifiés) sur papiers dus à ce jour ; « pas encore dus » et « introuvables » (tranchés) ne comptent pas.
+  function avancement(m) {
+    if (!m || m.erreur) return null;
+    let ok = 0, reste = 0, verif = 0;
+    for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) {
+      if (c.etat === 'ok') ok++; else if (c.etat === 'manque') reste++; else if (c.etat === 'a_verifier') verif++;
+    }
+    const du = ok + reste + verif;
+    return { pct: du ? Math.floor((ok * 100) / du) : 100, reste, verif };
+  }
+  function blocArrivee() {
+    const lignes = OUTILS.filter((o) => !o.controle).map((o) => {
+      const a = avancement((etat[o.id] || {}).manque), err = ((etat[o.id] || {}).manque || {}).erreur;
+      const txt = !a ? (err ? 'illisible pour l’instant' : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : ''].filter(Boolean).join(', ');
+      const pct = a ? a.pct : 0;
+      return `<a class="arr-ligne" href="${o.url}${o.url.includes('?') ? '&' : '?'}o=manque"><span class="arr-nom">${esc(o.nom)}</span>
+        <span class="arr-barre"><span style="width:${pct}%;background:${pct === 100 ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"></span></span>
+        <span class="arr-pct">${a ? pct + ' %' : '…'}</span><span class="arr-reste">${esc(txt)}</span></a>`;
+    }).join('');
+    return `<section class="carte2 arrivee"><h3>Ligne d’arrivée ${AN}</h3><p>Une déclaration est prête quand sa ligne est à 100 %. Touche une ligne pour voir ce qui reste.</p>${lignes}</section>`;
+  }
+
   function rendu() {
     const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Cinq outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
         <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
+      ${blocArrivee()}
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
       <section class="bas">

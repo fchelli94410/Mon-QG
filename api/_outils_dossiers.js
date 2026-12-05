@@ -10,7 +10,7 @@ export const OUTILS = [
   {
     name: 'chercher_document',
     title: 'Chercher un document partout',
-    description: "Trouve un document : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque sujet) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : Franck ne s'en sert pas. Lecture seule.",
+    description: "Trouve un document : lit d'abord CARTE.md (OneDrive 00 - Claude, où vit chaque dossier) et fouille le dossier qu'elle indique, cherche dans la liste de tous les fichiers OneDrive de la mémoire (1 s), puis fouille en un appel OneDrive, Outlook (mails et pièces jointes) et Notion (tâches, relances, journal), avec 1 à 4 formulations. Renvoie le résultat source par source. Ne fouille JAMAIS Gmail ni Google Drive : Franck ne s'en sert pas. Lecture seule.",
     inputSchema: { type: 'object', required: ['requetes'], properties: { requetes: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4, description: "Formulations à chercher, du plus précis au plus large (ex. [\"facture eau ACCM 2026\", \"ACCM\", \"Saur\"])" } } },
     annotations: { readOnlyHint: true },
     async run(a) { return chercherDocument(a.requetes); }
@@ -29,14 +29,14 @@ export const OUTILS = [
   },
   {
     name: 'mon_dossier',
-    title: 'Un sujet en détail',
-    description: "Pour « où en est X ? » : fiche complète d'un sujet de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les sujets clos (archivés) si rien n'est ouvert. Lecture seule.",
+    title: 'Un dossier en détail',
+    description: "Pour « où en est X ? » : fiche complète d'un dossier de Franck + ses tâches ouvertes, relances, derniers mails reçus ET envoyés reliés, lignes du journal et discussions passées, lus dans l'index tenu à jour à chaque changement (moins d'une seconde). Recherche par mots du titre, nom ou adresse du contact, projet ou référence (n° de dossier, facture, réservation). Contenu de la fiche : où on en est, ce qu'on attend et de qui, prochaine étape, échéance, prochain point du Coach, historique daté, RÉFÉRENCES (n° client, contrats, téléphones, adresses, identifiants), tâches ouvertes. La fiche est un résumé écrit par Claude : si un fait paraît douteux, le mail fait foi (memoire), puis corrige la fiche avec maj_dossier. Donne l'id (vu dans le sommaire de lire_en_premier) ou des mots du titre. Cherche aussi dans les dossiers clos (archivés) si rien n'est ouvert. Lecture seule.",
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, nom ou adresse du contact, projet ou référence (ex. « Cleerz », « Suffren », « 5037839052 »).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
       // 17/11 : réponse en un appel depuis l'index (fiche + tâches + relances + mails reliés + journal), mis à jour à chaque changement
       if (memoireActive() && (a.id || a.recherche)) {
-        const r = await sujetComplet({ recherche: a.recherche, id: a.id }).catch((e) => { console.warn('sujet index', e.message); return null; });
+        const r = await sujetComplet({ recherche: a.recherche, id: a.id }).catch((e) => { console.warn('dossier index', e.message); return null; });
         if (r && r.trouve) {
           const d = r.fiche.dossier || {};
           // 03/12 phase 2 : tâches et attentes du dossier lues dans le cœur (la vérité), pas dans l'index
@@ -45,9 +45,9 @@ export const OUTILS = [
             references: r.fiche.references || null, contact: d.contact || null, echeance: d.echeance || null, prochain_point: d.prochain || null,
             question_du_coach: d.question || null, non_d_affilee: d.relances || 0, ...(r.fiche.clos ? { clos: true } : {}),
             taches_ouvertes: r.taches_ouvertes, relances: r.relances, mails_relies: r.mails, journal: r.journal, discussions: r.discussions,
-            ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_sujets_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
+            ...(r.autres_sujets_possibles && r.autres_sujets_possibles.length ? { autres_dossiers_possibles: r.autres_sujets_possibles } : {}), lien: r.fiche.lien,
             documents: etatDocuments(d.fiche || {}),
-            consigne: "Tout le sujet est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus). ÉTAT ACTUEL = ou + attend + etape seulement ; histo = HISTORIQUE CLOS : n'en ressors jamais un point comme à faire ni comme nouveau. Dès qu'un point se règle : maj_dossier avec ou = « RÉGLÉ jj/mm : … » et retire-le de etape, sinon la prochaine discussion te le fera redemander." };
+            consigne: "Tout le dossier est là (fiche, tâches, relances, mails reçus et envoyés reliés, journal) : réponds directement, sans fouiller les mails. Documents : « reçu » seulement s'il est dans documents.recus ; un document attendu absent de la liste = l'ajouter (maj_dossier documents_attendus). ÉTAT ACTUEL = ou + attend + etape seulement ; histo = HISTORIQUE CLOS : n'en ressors jamais un point comme à faire ni comme nouveau. Dès qu'un point se règle : maj_dossier avec ou = « RÉGLÉ jj/mm : … » et retire-le de etape, sinon la prochaine discussion te le fera redemander." };
         }
       }
       const tous = await dossiersOuverts();
@@ -71,8 +71,8 @@ export const OUTILS = [
   },
   {
     name: 'maj_dossier',
-    title: 'Mettre à jour un sujet',
-    description: "Crée ou met à jour la fiche d'un sujet de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (sujet terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Sujet nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).",
+    title: 'Mettre à jour un dossier',
+    description: "Crée ou met à jour la fiche d'un dossier de Franck (info nouvelle, décision, démarche faite, réponse attendue). Champs : ou (où on en est, une phrase), attend (ce qu'on attend et de qui ; chaîne vide si plus rien), etape (la prochaine étape), question (la question Oui/Non que le Coach posera au prochain point, ex. « Documents AG2R reçus ? »), contact (nom + adresse mail : le robot repère alors seul ses mails), echeance (AAAA-MM-JJ, seulement une vraie date imposée ; '' pour retirer), long (objectif lointain), note (une ligne pour l'historique), clos (dossier terminé : la fiche est archivée, rien n'est supprimé). DOCUMENTS (liste cochable, 23/11) : chaque document attendu = une ligne dans documents_attendus ({libelle, mots}) ; mots = 2 à 4 mots que le nom du fichier portera (ex. « attestation interets bred 2025 ») ; le robot coche seul quand un fichier rangé porte TOUS ces mots et date d'après l'ajout ; cocher = [{libelle, fichier}] quand Claude a VU le fichier (nom en preuve) ; retirer_documents = [libellés]. Ne jamais dire « reçu » sans case cochée. Le prochain point est calculé tout seul selon l'urgence. Dossier nouveau : nouveau=true + titre + domaine + objectif (un dossier = un OBJECTIF à atteindre avec plusieurs étapes ; une seule chose à faire ou à attendre — un mail, une facture, une démarche — est une tâche : ajouter_tache ou ajouter_relance, jamais un dossier).",
     inputSchema: { type: 'object', properties: {
       id: { type: 'string' }, recherche: { type: 'string', description: 'Mots du titre, si pas d’id.' },
       nouveau: { type: 'boolean' }, titre: { type: 'string', maxLength: 60 }, domaine: { type: 'string', enum: DOMAINS },
@@ -174,7 +174,7 @@ export const OUTILS = [
       // 27/11 refonte : jamais deux relances pour la même attente (cas des 3 relances TH Arles)
       const v = a.forcer ? null : await verdictRelance({ dossier: a.dossier, contact: a.contact });
       if (v && v.verdict === 'meme') return { cree: false, deja: true, raison: 'Cette attente est déjà suivie : ne la recrée pas. Pour changer sa date, modifier_relance avec son id. Dis à Franck : « Déjà suivie. »', existante: v.proche };
-      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Une attente proche existe déjà (même personne ou même sujet). Pose UNE question Oui/Non à Franck : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.', proches: [v.proche] };
+      if (v && v.verdict === 'doute') return { cree: false, doublon_possible: true, raison: 'Une attente proche existe déjà (même personne ou même dossier). Pose UNE question Oui/Non à Franck : « C’est la même attente que « … » ? ». Oui = modifier_relance sur celle-ci. Non = renvoie avec forcer=true.', proches: [v.proche] };
       const envoye = isDay(a.envoye_le) ? a.envoye_le : dayParis(new Date());
       const props = {
         Dossier: { title: [{ text: { content: clip(a.dossier) } }] },
@@ -216,9 +216,9 @@ export const OUTILS = [
           .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }
-      await relanceCreee(relance(c)); // inscrite aussi dans le cœur
+      const copie = await relanceCreee(relance(c)); // inscrite aussi dans le cœur ; audit 12 (M2) : échec dit, plus avalé
       if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
-      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}));
+      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}, copie && copie.action === 'echec' ? { copie_coeur: `ratée (${copie.erreur}) : rattrapée à la prochaine synchro` } : {}));
     }
   },
   {

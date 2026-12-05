@@ -194,3 +194,24 @@ form.ajout input, form.ajout select { padding: 9px 10px; border: 1px solid var(-
   .onglets::-webkit-scrollbar { display: none; }
 }
 .qg-secours { border-left: 4px solid var(--manque); }
+/* 05/12 : onglet « À faire » (maquette téléphone validée) — un bandeau, un bouton, le reste replié */
+.etat-carte { border-radius: 18px; padding: 18px; margin-bottom: 16px; border: 1px solid var(--c); background: var(--f); }
+.etat-carte.manque { --c: var(--verif); --f: var(--verif-fond); } .etat-carte.verif { --c: var(--verif); --f: var(--verif-fond); } .etat-carte.ok { --c: var(--ok); --f: var(--ok-fond); }
+.etat-sur { font-size: 13px; font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .5px; }
+.etat-titre { font-size: 28px; font-weight: 800; line-height: 1.1; margin: 6px 0; }
+.etat-texte { margin: 0; font-size: 15px; color: var(--doux); }
+.etat-go { display: block; width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+details.replie > summary, details.pb > summary, .legende-pli > summary { list-style: none; cursor: pointer; }
+details.replie > summary::-webkit-details-marker, details.pb > summary::-webkit-details-marker, .legende-pli > summary::-webkit-details-marker { display: none; }
+details.replie > summary h2::after { content: ' ›'; color: var(--accent); } details.replie[open] > summary h2::after { content: ' ⌄'; }
+details.replie > summary .sous { display: block; }
+details.pb { border-bottom: 1px solid var(--trait); }
+details.pb > summary { display: flex; justify-content: space-between; align-items: center; min-height: 52px; gap: 10px; }
+.pb-nom { font-weight: 600; font-size: 15px; }
+.pb-etat { font-size: 13px; font-weight: 700; white-space: nowrap; } .pb-etat::after { content: ' ›'; } details.pb[open] .pb-etat::after { content: ' ⌄'; }
+.pb-etat.ok { color: var(--ok); } .pb-etat.manque { color: var(--manque); } .pb-etat.verif { color: var(--verif); }
+details.pb .bien-carte { margin: 0 0 12px; }
+.pb-aide { margin-top: 10px !important; }
+.legende-pli > summary { font-size: 14px; font-weight: 600; color: var(--accent); padding: 8px 0; }
+.lien-reglages { border: 0; background: none; padding: 10px 0; color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
+@media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; -webkit-mask-image: none; mask-image: none; padding-right: 0; } .onglets button { padding: 10px 2px; font-size: 14px; } } /* 05/12 : 4 onglets tiennent sur l'écran */

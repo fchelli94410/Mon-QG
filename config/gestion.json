@@ -10,16 +10,16 @@
  },
  "motifs": {
   "RELEVE_FCI": "^(?!.*relev[ée] annuel)(?!.*(?:titres|portefeuille))(?:(?!frais bancaires).)*(?:compte courant|relev[ée])",
-  "FRAIS_FCI": "relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
-  "FIDELIANCE": "fideliance",
-  "BILAN": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels",
+  "FRAIS_FCI": "^(?!.*(?:portefeuille|titres)).*relev[ée] annuel|relev[ée] frais|^(?:(?!compte courant|relev[ée]).)*frais.{0,30}(?:bancaires|instruments|tarif)",
+  "FIDELIANCE": "^(?!.*(?:formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*fideliance",
+  "BILAN": "bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels",
   "COMPTES_JURIDIQUE": "approbation|approuv|comptes (?:annuels|de l.exercice|clos|20\\d\\d)|affectation (du )?r[ée]sultat|\\bAGOA?\\b|\\bAG annuelle|assembl[ée]e g[ée]n[ée]rale (?:ordinaire|annuelle)|d[ée]cisions?.{0,30}exercice 20\\d\\d",
-  "GREFFE": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*kbis).*greffe",
+  "GREFFE": "GRF.?CERT|d[ée]p[ôo]t des comptes|certificat de d[ée]p[ôo]t|^(?!.*(?:kbis|cession|statuts|modification|transfert)).*(?:greffe.*(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes)|(?:d[ée]p[ôo]t|certificat|r[ée]c[ée]piss[ée]|accus[ée]|comptes).*greffe)",
   "DEPOT_JURIDIQUE": "d[ée]p[ôo]t (?:des )?comptes|comptes (?:annuels|20\\d\\d)|GRF.?CERT|certificat de d[ée]p[ôo]t",
-  "IS": "imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d)",
+  "IS": { "re": "[Ii]mp[ôoÔO]ts? sur les [Ss]oci[ée]t[ée]s|IMP[ÔO]T SUR LES SOCI[ÉE]T[ÉE]S|\\b2572\\b|(?:[Ss]olde|SOLDE) (?:[dD].)?IS\\b|(?:[Aa]compte|ACOMPTE).{0,10}\\bIS\\b|\\bIS\\b.{0,10}(?:[Ss]olde|SOLDE|[Aa]compte|ACOMPTE|20\\d\\d)", "f": "" },
   "CFE": "\\bcfe\\b|cotisation fonci[èe]re des entreprises",
   "RBE": "\\brbe\\b|b[ée]n[ée]ficiaires? effectifs?",
-  "AVIS_IR": "^(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
+  "AVIS_IR": "^(?!.*(?:fonci|habitation|\\blocales?\\b))(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
   "PER_AG2R": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)"
  },
  "societes": {
@@ -37,6 +37,9 @@
    "groupes": [
     {
      "id": "othenys",
+     "attendu": {
+      "re": "othenys"
+     },
      "nom": "Othenys (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -48,19 +51,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:othenys))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:othenys))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:othenys))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -80,6 +84,9 @@
     },
     {
      "id": "sleepingparis",
+     "attendu": {
+      "re": "sleeping ?paris"
+     },
      "nom": "SleepingParis (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -91,19 +98,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:sleeping ?paris))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:sleeping ?paris))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -123,6 +131,9 @@
     },
     {
      "id": "les3m",
+     "attendu": {
+      "re": "les ?3 ?m\\b|les trois m\\b"
+     },
      "nom": "Les 3M (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -134,19 +145,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -166,6 +178,9 @@
     },
     {
      "id": "freeriders",
+     "attendu": {
+      "re": "free ?riders"
+     },
      "nom": "Freeriders (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -177,19 +192,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:free ?riders))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:free ?riders))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -209,6 +225,9 @@
     },
     {
      "id": "boostinvest",
+     "attendu": {
+      "re": "boost ?invest"
+     },
      "nom": "Boost Invest (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -220,19 +239,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:boost ?invest))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:boost ?invest))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:boost ?invest))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -252,6 +272,9 @@
     },
     {
      "id": "les5fantastiques",
+     "attendu": {
+      "re": "5 ?fantastiques|cinq fantastiques"
+     },
      "nom": "Les 5 Fantastiques (SAS)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -263,19 +286,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:5 ?fantastiques|cinq fantastiques))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -295,6 +319,9 @@
     },
     {
      "id": "letrident",
+     "attendu": {
+      "re": "trident"
+     },
      "nom": "Le Trident (SCI)",
      "gestion": "Contrôle : comptes faits par l’expert-comptable",
      "sansClasser": true,
@@ -306,19 +333,20 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|comptes annuels))"
+        "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’AG (approbation des comptes)",
        "freq": "an",
        "cloture": true,
        "limite": 7,
        "mots": {
-        "re": "^(?=.*(?:trident))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
+        "re": "^(?=.*(?:trident))(?!.*(?:extraordinaire|\\bAGE\\b|r[ée]ception|travaux))(?=.*(?:approbation|d[ée]cisions?.{0,30}associ[ée]|proc[èe]s.verbal|\\bPV\\b.{0,25}(AG|assembl)|assembl[ée]e g[ée]n[ée]rale|\\bAGOA?\\b))"
        },
        "collecte": "comptable",
        "ou": "expert-comptable de la société"
@@ -347,6 +375,9 @@
    "resume": "Holding de Franck (SARL à associé unique, à l’impôt sur les sociétés, gérant majoritaire indépendant, comptable Fideliance)",
    "attendu": {
     "re": "\\bfci\\b|chrisland"
+   },
+   "comptable": {
+    "re": "fideliance"
    },
    "decisions": "{FCI}/217 - Bilans et impôts/Gestion FCI {an} - décisions.json",
    "groupes": [
@@ -589,6 +620,7 @@
       },
       {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "Décisions de l’associé unique (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -603,6 +635,7 @@
       },
       {
        "id": "greffe",
+       "anneeEvenement": true,
        "nom": "Dépôt des comptes au greffe",
        "freq": "an",
        "cloture": true,
@@ -662,7 +695,7 @@
        "freq": "an",
        "apres": 4,
        "mots": {
-        "re": "^(?=.*urssaf)(?=.*attestation)"
+        "re": "^(?=.*urssaf)(?=.*attestation)(?!.*(?:vigilance|r[ée]gularit[ée]))"
        },
        "collecte": "toi",
        "ou": "urssaf.fr (compte indépendant, attestations)"
@@ -725,12 +758,18 @@
    "domaine": "Immobilier",
    "resume": "Société civile à l’impôt sur les sociétés : parts des SCI Les 3M, Les Freeriders et Le Trident (comptable Fideliance)",
    "attendu": {
-    "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|\\s)CI(?=[\\s:,.;)]|$)", "f": "" }]
+    "unDe": [{ "re": "chelsy|les ?3 ?m\\b|freeriders|trident" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
+   },
+   "comptable": {
+    "re": "fideliance"
    },
    "decisions": "{CI}/223 - Bilans et impôts/Gestion Chelsy Invest {an} - décisions.json",
    "groupes": [
     {
      "id": "banque",
+     "attendu": {
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
+     },
      "nom": "Banque",
      "gestion": "Crédit Agricole (compte courant, compte excédent, dépôt à terme)",
      "dossiers": ["{CI}/222 - Banque"],
@@ -742,7 +781,7 @@
        "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
        "jour": 28,
        "mots": {
-        "re": "compte courant"
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*compte courant"
        },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro (code SMS)"
@@ -755,7 +794,7 @@
        "jour": 28,
        "moisSuivant": true,
        "mots": {
-        "re": "e.relev[ée]|frais bancaires"
+        "re": "e-relev[ée]|e\\.relev[ée]|frais bancaires"
        },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro (documents)",
@@ -823,9 +862,10 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "les ?3 ?m.{0,40}(plaquette|bilan|comptes|\\bag\\b)|(plaquette|bilan|comptes).{0,40}les ?3 ?m"
+        "re": "les ?3 ?m\\b.{0,40}(plaquette|bilan|comptes)|(plaquette|bilan|comptes).{0,40}les ?3 ?m\\b"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|bilan",
        "ou": "Fideliance"
       },
       {
@@ -837,6 +877,7 @@
         "re": "^(?=.*les ?3 ?m\\b)(?=.*(?:compte courant.{0,30}chelsy|\\bcc\\b.{0,10}chelsy))"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|cc",
        "ou": "Fideliance"
       },
       {
@@ -848,6 +889,7 @@
         "re": "^(?!.*compte courant)(?=.*free ?riders)(?=.*(?:bilan|plaquette|\\bcomptes\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|bilan",
        "ou": "Fideliance"
       },
       {
@@ -859,6 +901,7 @@
         "re": "^(?!.*compte courant)(?=.*trident)(?=.*(?:bilan|plaquette|\\bcomptes\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|bilan",
        "ou": "Fideliance"
       },
       {
@@ -867,9 +910,10 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "freeriders.{0,40}compte courant|compte courant.{0,40}freeriders|free ?riders.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}free ?riders"
+        "re": "^(?=.*free ?riders)(?=.*(?:compte courant|\\bcca?\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|cc",
        "ou": "Fideliance"
       },
       {
@@ -878,15 +922,19 @@
        "freq": "an-1",
        "limite": 7,
        "mots": {
-        "re": "trident.{0,40}compte courant|compte courant.{0,40}trident|trident.{0,40}(bilan|plaquette)|(bilan|plaquette).{0,40}trident"
+        "re": "^(?=.*trident)(?=.*(?:compte courant|\\bcca?\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|cc",
        "ou": "Fideliance"
       }
      ]
     },
     {
      "id": "comptes",
+     "attendu": {
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
+     },
      "nom": "Comptes annuels et impôts",
      "gestion": "Exercice du 1er janvier au 31 décembre",
      "dossiers": ["{CI}/223 - Bilans et impôts"],
@@ -897,13 +945,25 @@
        "freq": "an-1",
        "limite": 5,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|comptes annuels)"
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:bilan|liasse|plaquette|\\b20(65|33)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels)"
        },
        "collecte": "comptable",
        "ou": "Fideliance (liasse due mi-mai)"
       },
       {
+       "id": "fec",
+       "nom": "Fichier des écritures comptables (FEC) ou grand livre",
+       "freq": "an-1",
+       "limite": 6,
+       "mots": {
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:\\bfec\\b|[ée]critures comptables|grand livre|gd livre)"
+       },
+       "collecte": "comptable",
+       "ou": "Fideliance (le grand livre vaut le FEC)"
+      },
+      {
        "id": "appro",
+       "anneeEvenement": true,
        "nom": "PV d’assemblée générale (approbation des comptes)",
        "freq": "an",
        "cloture": true,
@@ -918,6 +978,7 @@
       },
       {
        "id": "affectation",
+       "anneeEvenement": true,
        "nom": "Décision d’affectation du résultat",
        "freq": "an",
        "cloture": true,
@@ -930,13 +991,27 @@
        "ou": "Fideliance"
       },
       {
+       "id": "greffe",
+       "anneeEvenement": true,
+       "nom": "Dépôt des comptes au greffe",
+       "freq": "an",
+       "cloture": true,
+       "limite": 7,
+       "mots": "@GREFFE",
+       "dossiers": ["{CI}/221 - Juridique"],
+       "dossiersMots": "@DEPOT_JURIDIQUE",
+       "collecte": "comptable",
+       "ou": "Fideliance (dans le mois après l’approbation)"
+      },
+      {
        "id": "is",
        "nom": "Impôt sur les sociétés (solde et acomptes)",
        "freq": "an",
        "cloture": true,
        "limite": 5,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:imp[ôo]t sur les soci[ée]t[ée]s|\\b2572\\b|solde (d.)?IS|acompte.{0,10}IS|\\bIS\\b.{0,10}(solde|acompte|20\\d\\d))"
+        "re": "^(?!.*(?:[Ll](?:es|ES) ?3 ?[Mm]\\b|[Ff](?:ree|REE) ?[Rr](?:iders|IDERS)|[Tt](?:rident|RIDENT))).*(?:[Ii]mp[ôoÔO]ts? sur les [Ss]oci[ée]t[ée]s|IMP[ÔO]T SUR LES SOCI[ÉE]T[ÉE]S|\\b2572\\b|(?:[Ss]olde|SOLDE) (?:[dD].)?IS\\b|(?:[Aa]compte|ACOMPTE).{0,10}\\bIS\\b|\\bIS\\b.{0,10}(?:[Ss]olde|SOLDE|[Aa]compte|ACOMPTE|20\\d\\d))",
+        "f": ""
        },
        "collecte": "toi",
        "ou": "impots.gouv (espace professionnel)",
@@ -964,7 +1039,7 @@
        "cloture": true,
        "limite": 6,
        "mots": {
-        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident)).*(?:fideliance)"
+        "re": "^(?!.*(?:les ?3 ?m\\b|free ?riders|trident|formalit|juridique|transfert|modification|statuts|cession|kbis|greffe)).*(?:fideliance)"
        },
        "dossiers": ["{CI}/224 - Factures et frais"],
        "collecte": "mail",
@@ -992,16 +1067,29 @@
        },
        "dossiers": ["{CI}/224 - Factures et frais"],
        "collecte": "toi",
-       "ou": "impots.gouv (espace professionnel) ou Fideliance"
+       "ou": "notaire Vallis Clausa (reçu des 240 € gardés sur les 20 240 € payés aux impôts du Vaucluse le 22/01/2025), pas Fideliance : c'est elle qui a posé la question le 16/04/2026"
       }
      ]
     },
     {
      "id": "juridique",
+     "attendu": {
+      "unDe": [{ "re": "chelsy" }, { "re": "(?:^|[\\s/])CI(?=[\\s:,.;)]|$)", "f": "" }]
+     },
      "nom": "Juridique (une fois)",
      "gestion": "Documents à garder tant que la société existe",
      "dossiers": ["{CI}/221 - Juridique"],
      "docs": [
+      {
+       "id": "kbis",
+       "nom": "Extrait Kbis",
+       "freq": "unique",
+       "mots": {
+        "re": "kbis"
+       },
+       "collecte": "toi",
+       "ou": "infogreffe.fr ou monidenum (gratuit pour le dirigeant)"
+      },
       {
        "id": "statuts",
        "nom": "Statuts à jour",
@@ -1054,6 +1142,9 @@
    "attendu": {
     "re": "imp[ôo]ts? (sur le revenu|perso)|\\bIR\\b|d[ée]claration de revenus|\\bifu\\b|ag2r|\\bper\\b|pinel|madelin|pr[ée]l[èe]vement [àa] la source"
    },
+   "horsMails": {
+    "re": "\\bfci\\b|chelsy|othenys|sleeping ?paris|\\b(?:les ?)?3 ?m\\b|les trois m\\b|free ?riders|boost ?invest|fantastiques|trident"
+   },
    "decisions": "{PERSO}/31 - Impôts/Gestion perso {an} - décisions.json",
    "groupes": [
     {
@@ -1071,6 +1162,11 @@
         "re": "avance de r[ée]ductions|avance.{0,20}cr[ée]dits? d.imp[ôo]t"
        },
        "collecte": "toi",
+       "connu": {
+        "cle": "avis.avance",
+        "libelle": "Avance de janvier (sur l’avis des revenus de l’année d’avant)",
+        "decalage": -1
+       },
        "ou": "impots.gouv (messagerie)"
       },
       {
@@ -1213,10 +1309,12 @@
        "freq": "an",
        "apres": 4,
        "mots": {
-        "re": "2042.?c.?pro|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
+        "re": "2042.?c.?pro|d[ée]claration.{0,3}(des )?revenus|revenus? (de|du) g[ée]rant|r[ée]mun[ée]ration.{0,20}g[ée]rant"
        },
        "collecte": "comptable",
-       "ou": "Fideliance (avec le bilan FCI)"
+       "horsMails": false,
+       "connu": ["1GB", "CSG d[ée]ductible|\\b6DE\\b"],
+       "ou": "ta déclaration de revenus (case 1GB et CSG déductible), sinon Fideliance"
       },
       {
        "id": "etranger",

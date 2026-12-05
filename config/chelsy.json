@@ -47,10 +47,10 @@
    "impot": 0,
    "mecenat": 600
   },
-  "quotesParts2025": {
-   "les3m": 146,
-   "freeriders": 1872,
-   "trident": 1943
+  "sci2025": {
+   "les3m": { "resultat": 436.45, "parts": 334, "totalParts": 1000, "source": "Plaquette Les 3M 2025 (Fideliance 22/04/2026) : résultat 436,45 € ; 2072-AN2 associé n°3 Chelsy Invest, 334 parts sur 1 000" },
+   "freeriders": { "resultat": 9362, "parts": 20, "totalParts": 100, "source": "Bilan Freeriders 2025 : résultat 9 362 € ; Chelsy Invest 20 %" },
+   "trident": { "resultat": 9714, "parts": 20, "totalParts": 100, "source": "Plaquette Le Trident 2025 : résultat 9 714 € ; Chelsy Invest 20 % (Vanessa Soubrier, mail du 22/07/2026)" }
   },
   "points": [
    {
@@ -88,25 +88,356 @@
   "moisLoyerConnus": 10,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613000"
    },
    {
     "libelle": "Honoraires Fideliance (bilan et AG, comme les factures de 2026)",
-    "montant": 1645
+    "montant": 1645,
+    "compte": "622600"
    },
    {
     "libelle": "Banque et assurance (comme 2025)",
-    "montant": 385
+    "montant": 385,
+    "compte": "627500"
    }
   ],
   "produits": [
    {
-    "calcul": "partsSCI"
+    "calcul": "partsSCI",
+    "fiscal": "330"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 1011
+    "montant": 1011,
+    "compte": "768000",
+    "contrepartie": "512100"
    }
+  ],
+  "ecritures": {
+   "banque": "512000",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie » ; parts de SCI = réintégration fiscale (case 330), pas une écriture, comme le cabinet en 2025."
+  }
+ },
+ "liasse": {
+  "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",
+  "annees": {
+   "2025": {
+    "source": "02 - Activités Professionnelles/22.Chelsy Invest/223 - Bilans et impôts/2025 - Grand livre - Chelsy Invest.pdf (soldes) ; corrections : 2025 - Bilan - Chelsy Invest.pdf (pages divers à réintégrer et à déduire)",
+    "balance": [
+     {
+      "num": "101300",
+      "lib": "Capital souscrit appelé versé",
+      "ouverture": -20000,
+      "solde": -20000
+     },
+     {
+      "num": "106800",
+      "lib": "Autres réserves",
+      "ouverture": -10634.64,
+      "solde": -12631.56
+     },
+     {
+      "num": "119000",
+      "lib": "Report à nouveau (débit)",
+      "ouverture": 3638.53,
+      "solde": 0
+     },
+     {
+      "num": "120000",
+      "lib": "Résultat de l'exercice (bénéfice)",
+      "ouverture": -5635.45,
+      "solde": 0
+     },
+     {
+      "num": "261000",
+      "lib": "SCI Les 3M",
+      "ouverture": 334,
+      "solde": 334
+     },
+     {
+      "num": "261001",
+      "lib": "SCI Les Freeriders",
+      "ouverture": 200,
+      "solde": 200
+     },
+     {
+      "num": "261002",
+      "lib": "SCI Le Trident",
+      "ouverture": 200,
+      "solde": 200
+     },
+     {
+      "num": "401",
+      "lib": "Collectif fournisseurs",
+      "ouverture": -120,
+      "solde": -1000
+     },
+     {
+      "num": "408100",
+      "lib": "Fournisseurs, factures non parvenues",
+      "ouverture": -1554,
+      "solde": -1585.2
+     },
+     {
+      "num": "444000",
+      "lib": "Impôt sur les sociétés",
+      "ouverture": -853,
+      "solde": 600
+     },
+     {
+      "num": "455000",
+      "lib": "SCI Les 3M (compte courant)",
+      "ouverture": -33463.34,
+      "solde": -25715.85
+     },
+     {
+      "num": "455001",
+      "lib": "Compte courant Le Trident",
+      "ouverture": 5444.53,
+      "solde": 5035.31
+     },
+     {
+      "num": "455002",
+      "lib": "SCI Les Freeriders (compte courant)",
+      "ouverture": 11510.29,
+      "solde": 8957.91
+     },
+     {
+      "num": "467000",
+      "lib": "Notaires",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "503000",
+      "lib": "Dépôt à terme",
+      "ouverture": 20000,
+      "solde": 20000
+     },
+     {
+      "num": "512000",
+      "lib": "Crédit Agricole",
+      "ouverture": 15531.72,
+      "solde": 4312.11
+     },
+     {
+      "num": "512100",
+      "lib": "CA compte excédent pro",
+      "ouverture": 15276.86,
+      "solde": 25561.06
+     },
+     {
+      "num": "518000",
+      "lib": "Intérêts courus",
+      "ouverture": 124.5,
+      "solde": 80.98
+     },
+     {
+      "num": "580000",
+      "lib": "Virements internes",
+      "ouverture": 0,
+      "solde": 0
+     },
+     {
+      "num": "613000",
+      "lib": "Locations",
+      "ouverture": 0,
+      "solde": 2988
+     },
+     {
+      "num": "622600",
+      "lib": "Honoraires",
+      "ouverture": 0,
+      "solde": 1585.2
+     },
+     {
+      "num": "623800",
+      "lib": "Dons",
+      "ouverture": 0,
+      "solde": 1000
+     },
+     {
+      "num": "627500",
+      "lib": "Services bancaires",
+      "ouverture": 0,
+      "solde": 384.6
+     },
+     {
+      "num": "635400",
+      "lib": "Droits d'enregistrement",
+      "ouverture": 0,
+      "solde": 240
+     },
+     {
+      "num": "661000",
+      "lib": "Charges d'intérêts",
+      "ouverture": 0,
+      "solde": 2552.38
+     },
+     {
+      "num": "699500",
+      "lib": "Réduction d'impôt mécénat",
+      "ouverture": 0,
+      "solde": -600
+     },
+     {
+      "num": "761000",
+      "lib": "Produits de participations",
+      "ouverture": 0,
+      "solde": -11488.27
+     },
+     {
+      "num": "768000",
+      "lib": "Autres produits financiers",
+      "ouverture": 0,
+      "solde": -1010.67
+     }
+    ],
+    "fiscal": {
+     "reintegrations": [
+      {
+       "case": "330",
+       "libelle": "Perte Les Freeriders 2024 (comptée en 2025, déjà déduite en 2024)",
+       "montant": 2552
+      },
+      {
+       "case": "330",
+       "libelle": "Part de bénéfice Les Freeriders 2025",
+       "montant": 1872
+      },
+      {
+       "case": "330",
+       "libelle": "Part de bénéfice Les 3M 2025",
+       "montant": 146
+      },
+      {
+       "case": "330",
+       "libelle": "Part de bénéfice Le Trident 2025",
+       "montant": 1943
+      },
+      {
+       "case": "330",
+       "libelle": "Don association Saint-Amour (pas déductible, donne la réduction mécénat)",
+       "montant": 1000
+      }
+     ],
+     "deductions": [
+      {
+       "case": "350",
+       "libelle": "Part de bénéfice Les 3M 2024 (déjà imposée en 2024)",
+       "montant": 10747
+      },
+      {
+       "case": "350",
+       "libelle": "Part de bénéfice Le Trident 2024 (déjà imposée en 2024)",
+       "montant": 741
+      }
+     ],
+     "deficitsAvant": 0,
+     "reductions": [
+      {
+       "libelle": "Réduction mécénat (formulaire 2069-M, don de 1 000 € du 23/12/2025)",
+       "montant": 600
+      }
+     ],
+     "acomptes": 0,
+     "noteAcomptes": "Aucun acompte en 2025 : impôt 2024 de 853 €, sous le seuil de 3 000 €.",
+     "distributions": 0
+    }
+   }
+  }
+ },
+ "societe": {
+  "capital": {
+   "totalParts": 200,
+   "associes": [
+    {
+     "type": "personne physique",
+     "nom": "CHELLI Franck",
+     "parts": 199,
+     "pourcentage": 99.5,
+     "gerant": true
+    },
+    {
+     "type": "personne morale",
+     "nom": "FCI",
+     "parts": 1,
+     "pourcentage": 0.5
+    }
+   ],
+   "note": "2033-F : seuls les associés à 10 % ou plus sont listés (Franck Chelli, 199 parts, 99,50 %)."
+  },
+  "filiales": [
+   {
+    "forme": "SCI",
+    "nom": "Les 3M",
+    "siren": "533577706",
+    "pourcentage": 33.4
+   },
+   {
+    "forme": "SCI",
+    "nom": "Le Trident",
+    "siren": "504931528",
+    "pourcentage": 34
+   },
+   {
+    "forme": "SCI",
+    "nom": "Les Freeriders",
+    "siren": "532430808",
+    "pourcentage": 20
+   }
+  ],
+  "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole 60305135245 (api/_releves.js) : tous les relevés dans un seul dossier, le nom commence par l'année. Règles de haut en bas, la première gagne ; sans règle : compte d'attente 471000, « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus. « comptes » et « autres » : comme FCI.",
+  "dossier": "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque",
+  "remplace": [
+   "768000"
+  ],
+  "regles": [
+   {
+    "re": "Commission de mouvement|Tenue de compte|Cotis.*Offre|Frais annuels|Commission d'intervention|Intérêts débiteurs",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "Franck Chelli Gs",
+    "compte": "613000",
+    "sens": "debit",
+    "lib": "Loyer du siège"
+   },
+   {
+    "re": "Fideliance",
+    "compte": "622600",
+    "sens": "debit",
+    "lib": "Honoraires Fideliance"
+   },
+   {
+    "re": "Intérêts (Dat|créditeurs|Du Trimestre)",
+    "compte": "768000",
+    "sens": "credit",
+    "lib": "Intérêts du dépôt à terme et du compte excédent"
+   },
+   {
+    "re": "^Virement (Web |De )?Chelsy Invest|Virement interne",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
+   }
+  ],
+  "comptes": [
+   {
+    "compte": "512000",
+    "motif": "compte courant 60305135245"
+   },
+   {
+    "compte": "512100",
+    "motif": "compte excédent 65104199288"
+   }
+  ],
+  "autres": [
+   "503000 (dépôt à terme)"
   ]
  }
 }

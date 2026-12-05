@@ -1,0 +1,40 @@
+=== Page 1 ===
+þ
+Ancien solde créditeur au 30.04.2026 1 175,11
+04.05 04.05 Ech Prêt 00002241765 04/05/26 Intérêts 0,58 ¨
+04.05 04.05 Ech Prêt 00002241765 04/05/26 Capital 631,46 ¨
+04.05 04.05 Ech Prêt 00002241765 04/05/26 Com Gar Eta 1,05 ¨
+04.05 05.05 Cotis Offre Compte à composer Pro
+Facture N°2612401206353
+35,00 ¨
+05.05 06.05 Prlv ** Commission d'intervention
+Facture N°2612500532221
+4,00 ¨
+05.05 05.05 Prlv URSSAF D'ile De France
+Ur 117000001518437210 Mai 26326221843721050526
+2 163,00 ¨
+06.05 06.05 Virement De S.a.r.l. Fci 697,00 ¨
+06.05 06.05 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+07.05 07.05 Virement Les Freeriders
+Rembcc Fci
+12 000,00 ¨
+07.05 07.05 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+07.05 07.05 Prlv La Mondiale
+La MONDIALE/AN135332072000202605019
+284,36 ¨
+14.05 14.05 Prlv AXA France Vie SA
+46,14 ¨
+26.05 26.05 Prlv SFR
+38,17 ¨
+Total des opérations 4 126,11 12 697,00
+Nouveau solde créditeur au 31.05.2026 9 746,00

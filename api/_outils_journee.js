@@ -5,12 +5,16 @@ import {
   tacheModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, TZ, dayParis, txt, sel, num, CASE_NAMES, allItems, norm,
   contexteRdv, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
 } from './_outils_aides.js';
+import { echeances } from './_calendrier.js';
+import { CALENDRIER, PERSO } from './_config.js';
+// 05/12 (faille A12) : dates limites fiscales en retard ou à moins de 30 jours, rappelées chaque jour
+const echeancesFiscales = (day) => echeances(CALENDRIER, day, { perso: PERSO }).aRappeler;
 
 export const OUTILS = [
   {
     name: 'lire_en_premier',
     title: 'À lire en premier',
-    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les sujets à traiter aujourd'hui, le titre des autres sujets, les dernières décisions et discussions. Détail d'un sujet : mon_dossier. Lecture seule.",
+    description: "À APPELER EN PREMIER, au tout début de chaque discussion avec Franck, avant de répondre. Renvoie ses 5 règles (à appliquer à la lettre), les dossiers à traiter aujourd'hui, le titre des autres dossiers, les dernières décisions et discussions. Détail d'un dossier : mon_dossier. Vocabulaire : on dit « dossier », jamais « sujet ». Lecture seule.",
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     async run() {
@@ -45,15 +49,15 @@ export const OUTILS = [
       const dpc = await demandesPourClaude().catch(() => []);
       return {
         regles: REGLES.map((r, i) => `${i + 1}. ${r}`),
-        sujets_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
-        autres_sujets: autres,
+        dossiers_du_jour: som ? dus.map((d) => ({ id: d.id, ligne: d.ligne })) : 'indisponible : utilise mes_projets',
+        autres_dossiers: autres,
         decisions_recentes: (dec || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre),
         discussions_recentes: (disc || []).slice(0, 5).map((d) => d.quand + ' : ' + d.titre + ' (' + d.id + ')'),
         ...(qmq && qmq.liste && qmq.liste.length ? { question_du_moment: qmq.liste[0], questions_en_attente: qmq.en_attente } : {}),
         ...(Array.isArray(dpc) && dpc.length ? { demandes_pour_claude: dpc } : {}),
         consigne: "Question réglée dans la discussion : noter_journal avec regle_coach = son id (elle se ferme aussi seule si maj_dossier, retenir ou noter_journal disent que son point est réglé)."
           + (Array.isArray(dpc) && dpc.length ? " Demandes pour Claude (dites par Franck au micro ou à Siri) : fais-les toi-même d'abord, une par une (mail = brouillon_mail, jamais envoyé ; document = chercher_document), puis demande_faite (id, compte rendu court) ; dis-lui en une ligne ce qui est fait." : '')
-          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (sujet en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
+          + (qmq && qmq.liste && qmq.liste.length ? " Question du moment : après avoir répondu à Franck, pose-la (titre en gras, de qui, objet, date, puis la question et ce que Oui / Non déclenchent), UNE seule ; sa réponse = repondre_question (id, choix exact). La suivante viendra au prochain lire_en_premier. Jamais de réponse à sa place." : '')
       };
     }
   },
@@ -86,7 +90,7 @@ export const OUTILS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
+    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à Franck). Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -117,7 +121,7 @@ export const OUTILS = [
           } else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
         } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
         return { jour: day, rendez_vous_outlook: outlook, du_jour: j.du_jour.map((t) => QG.courteTache(t, dossiers)), en_retard: j.en_retard.map((t) => QG.courteTache(t, dossiers)),
-          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), ...(note ? { note } : {}) };
+          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}) };
       }
       // 18/11 (chrono) : seulement les fiches utiles ici (datées, et les dossiers pour leur nom) : moins de pages à lire
       const items = await allItems({ or: [{ property: 'Date', date: { is_not_empty: true } }, { property: 'Type', select: { equals: 'Projet' } }] });
@@ -144,7 +148,7 @@ export const OUTILS = [
         }
         else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
       } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
-      return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), ...(note ? { note } : {}) };
+      return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}) };
     }
   },
   {

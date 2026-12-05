@@ -5,18 +5,20 @@
 //   - OneDrive : nom et dossier de chaque fichier ;
 //   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges).
 // Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
-// et toutes les 10 minutes (GitHub Actions). La recherche répond en moins d'une seconde (outil « memoire »).
+// et toutes les heures de 6 h à minuit (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »).
 // Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
 import { versDossier, noter, ecrireFiche, dayParis, lirePageFiche, ecrirePageFiche } from './_dossiers.js';
 import { lienPC } from './_outlookpc.js';
-import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE } from './_liens.js';
+import { profilFiche, meilleureFiche, ficheDuProjet, tacheRegleeParEnvoi, objetNu, SEUIL_AUTO, SEUIL_COACH, QUESTION_UTILE, A_MOI } from './_liens.js';
 // 26/11 (Franck : « les questions reviennent vite sans que je comprenne pourquoi ») : une question de lien par
 // CONVERSATION et par fiche (objet sans « RE: », « TR: »), plus une par mail : un même échange posait 4 fois la même question.
 export const cleLien = (titre, ficheId) => 'lien:' + String(ficheId || '').replace(/-/g, '').slice(0, 32) + ':' + objetNu(titre).slice(0, 80);
 import { waitUntil } from '@vercel/functions';
+import { fichierTechnique, garderOcr } from './_scans.js'; export { fichierTechnique }; // 04/12 : règle des fichiers techniques dans _scans.js
+import { ligneFichier, syncOneDrive, reecrireRefus, garderRefus } from './_memoire_onedrive.js'; export { ligneFichier };
 
 const G = 'https://graph.microsoft.com/v1.0';
 const base = () => (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -28,7 +30,7 @@ const plat = (s) => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').
 // 18/11 : couper au milieu d'un emoji laissait un demi-caractère que la base refusait (« Unicode low surrogate… ») :
 // la synchro des mails échouait à chaque passage depuis le 17/11 9 h 30. On retire les demi-caractères isolés.
 const propre = (s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g, '');
-const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
+export const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.slice(0, n - 1) + '…' : s); };
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------
@@ -48,11 +50,12 @@ export const lireMemoire = (path, opts) => sb(path, opts);
 // 26/11 (Franck : « case rouge = introuvable partout ») : tous les fichiers OneDrive dont le nom cite une des années, où qu'ils soient.
 export const PREFIXE_FICHIER = 'fichier:';
 const FIN_FICHIER = 'fichies'; // 04/12 : « fichier; » donnait 0 fichier (la base ignore « : » et « ; » en triant) ; « fichies » suit tout « fichier… »
-const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 une fois la recherche réparée → même lecture gardée 10 min par instance
+const FICHIERS_CACHE = new Map(); // 04/12 : 28 s pour LMNP 2025 → lecture gardée 10 min ; audit 04/12 (B5) : tableau marqué .pas_branchee ou .coupee ; { frais: true } relit
 export async function fichiersDesAnnees(ans, o = {}) { const k = ans.join(','), c = FICHIERS_CACHE.get(k); if (!o.frais && c && Date.now() - c.t < 600000) return c.l; const l = fichiersLus(ans, o); FICHIERS_CACHE.set(k, { t: Date.now(), l }); l.catch(() => FICHIERS_CACHE.delete(k)); return l; }
+export const filtreAnnees = /* audit 04/12 (H5) : titre OU dossier qui cite l'année (« LMNP25/Arles/2025/relevé.pdf ») */ (ans) => ans.flatMap((a) => [`titre.ilike.*${Number(a)}*`, `meta->>dossier.ilike.*${Number(a)}*`]).join(',');
 async function fichiersLus(ans, { max = 20000 } = {}) {
-  if (!memoireActive()) return [];
-  const ou = ans.map((a) => `titre.ilike.*${Number(a)}*`).join(',');
+  if (!memoireActive()) return Object.assign([], { pas_branchee: true });
+  const ou = filtreAnnees(ans);
   const out = [];
   // 03/12 : pagination par identifiant (« id > dernier »), pas par décalage (coupure 57014) ; coupure : même page plus petite, 3 fois.
   // 04/12 : les fichiers ont tous un identifiant « fichier:… » : on lit seulement cette tranche de la clé primaire
@@ -67,12 +70,16 @@ async function fichiersLus(ans, { max = 20000 } = {}) {
     }
     out.push(...(page || []).map((x) => ({ nom: x.titre, lien: x.lien, dossier: x.dossier || (x.meta && x.meta.dossier) || '' })));
     if (!page || page.length < taille) break;
-    dernier = page[page.length - 1].id;
+    dernier = page[page.length - 1].id; if (out.length >= max) return Object.assign(out, { coupee: true });
   }
   return out;
 }
+// audit 04/12 (H2) : ecrire renvoie les lignes VRAIMENT écrites ; refusées comptées ici. Audit 2 (F1) : et gardées (lignes, par id) pour être réécrites. Audit 4 (F1) : levée seulement par la même ligne, une ligne qui garde meta.ocr_texte, ou si elle n'avait pas de texte lu
+export const REFUS = { n: 0, erreur: /** @type {string | null} */ (null), lignes: /** @type {Map<string, any>} */ (new Map()), lever(/** @type {any} */ x) { const r = REFUS.lignes.get(x.id); if (r && (!(r.meta || {}).ocr_texte || (x.meta || {}).ocr_texte || JSON.stringify({ ...r, maj: 0 }) === JSON.stringify({ ...x, maj: 0 }))) REFUS.lignes.delete(x.id); } };
 export async function ecrire(lignes) {
-  const l = (lignes || []).filter((x) => x && x.id).map((x) => ({ ...x, maj: new Date().toISOString() }));
+  const parId = new Map();
+  for (const x of lignes || []) if (x && x.id) parId.set(x.id, { ...x, maj: new Date().toISOString() }); // même id deux fois = refus de tout le paquet par Postgres : la dernière gagne
+  const l = [...parId.values()]; let ecrites = 0;
   // une écriture par jeu de colonnes : une colonne absente (refs, fiche_id) n'est jamais écrasée
   const groupes = {};
   for (const x of l) { const k = Object.keys(x).sort().join(','); (groupes[k] = groupes[k] || []).push(x); }
@@ -81,17 +88,18 @@ export async function ecrire(lignes) {
     const opts = { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal' };
     for (let i = 0; i < g.length; i += 200) {
       const paquet = g.slice(i, i + 200);
-      // 18/11 : une seule ligne refusée faisait échouer tout le paquet, et la synchro butait dessus à chaque passage :
-      // en cas de refus, on réécrit ligne par ligne et on saute seulement la fautive.
-      try { await sb(url, { ...opts, body: paquet }); } catch (e) {
-        if (e.pasBranchee || paquet.length === 1) throw e;
-        for (const x of paquet) await sb(url, { ...opts, body: [x] }).catch(() => {});
+      // 18/11 : refus → ligne par ligne, seule la fautive sautée ; audit 3 (G-1) : refusée SEULE dans son paquet, elle levait (curseur bloqué) : REFUS aussi
+      const refusee = (x, e1) => { REFUS.n++; REFUS.lignes.set(x.id, x); REFUS.erreur = String(x.id).slice(0, 60) + ' : ' + String(e1.message || e1).slice(0, 120); };
+      try { await sb(url, { ...opts, body: paquet }); ecrites += paquet.length; for (const x of paquet) REFUS.lever(x); } catch (e) {
+        if (e.pasBranchee) throw e;
+        if (paquet.length === 1) { refusee(paquet[0], e); continue; }
+        for (const x of paquet) { try { await sb(url, { ...opts, body: [x] }); ecrites++; REFUS.lever(x); } catch (e1) { refusee(x, e1); } }
       }
     }
   }
-  return l.length;
+  return ecrites;
 }
-async function effacer(ids) {
+export async function effacer(ids) {
   for (let i = 0; i < ids.length; i += 100) {
     const liste = ids.slice(i, i + 100).map((x) => '"' + String(x).replace(/"/g, '') + '"').join(',');
     await sb('qg_memoire?id=in.(' + encodeURIComponent(liste) + ')', { method: 'DELETE', prefer: 'return=minimal' });
@@ -213,7 +221,7 @@ export async function discussionComplete(id) {
 const adr = (x) => { const e = (x && x.emailAddress) || {}; return [e.name, e.address && '<' + e.address + '>'].filter(Boolean).join(' '); };
 export function ligneMail(m, dossiers = {}) {
   const dossier = dossiers[m.parentFolderId] || '';
-  const envoye = dossier === 'sentitems';
+  const envoye = dossier === 'sentitems' || A_MOI.test(String(((m.from || {}).emailAddress || {}).address || '').trim()); // audit 04/12 (H8) : de Franck = envoyé, même rangé dans Archive
   const pub = /sans int[ée]r[êe]t|courrier ind[ée]sirable|junk/i.test(dossiers['nom:' + m.parentFolderId] || '') || dossier === 'junkemail';
   const pjs = (m.attachments || []).map((p) => p.name).filter(Boolean);
   const corps = (m.body && m.body.content) || m.bodyPreview || '';
@@ -412,7 +420,7 @@ async function ecrireRelie(lignes, { coach = false } = {}) {
   const profils = await profilsFiches().catch(() => []);
   const doutes = profils.length ? relier(lignes, profils) : [];
   const n = await ecrire(lignes);
-  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le sujet « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
+  if (coach) for (const d of doutes.slice(0, 3)) await questionCoach(`« ${coupe(d.ligne.titre, 70)} » concerne-t-il le dossier « ${coupe(d.titre, 50)} » ?`, `Lien proposé à ${Math.round(d.score * 100)} % (${d.pourquoi}). Oui = je relie ${d.ligne.source.startsWith('mail') ? 'ce mail' : 'cet élément'} à la fiche.`, cleLien(d.ligne.titre, d.fiche_id), { fiche: d.fiche_id, mail: (d.ligne.meta || {}).mail_id || null, fil: (d.ligne.meta || {}).conv || null, objet: d.ligne.source.startsWith('mail') ? d.ligne.titre : null, qui: d.ligne.source === 'mail_envoye' ? 'toi' : String(d.ligne.personnes || '').split(',')[0] || null, quand: d.ligne.quand || null, envoye: d.ligne.source === 'mail_envoye' }).catch(() => {});
   return n;
 }
 // Question « ce mail / cet élément concerne-t-il ce sujet ? » : 04/12 (règle A) elle passe par le guichet unique
@@ -467,7 +475,7 @@ async function syncNotion(fin, stats) {
       const pages = (d.results || []).filter((p) => p.object === 'page');
       const vivantes = pages.filter((p) => !p.in_trash && !p.archived);
       const lignes = vivantes.map((p) => ligneNotion(p, genre));
-      for (const l of lignes.filter((x) => x.source === 'fiche')) l.refs = await refsDeFiche(l.meta.notion_id).catch(() => '');
+      for (const l of lignes.filter((x) => x.source === 'fiche')) { const r = await refsDeFiche(l.meta.notion_id).catch(() => null); if (r !== null) l.refs = r; } // audit 2 : lecture ratée ≠ refs vides
       if (lignes.some((x) => x.source === 'fiche')) { await ecrire(lignes.filter((x) => x.source === 'fiche')); PROFILS.at = 0; }
       n += await ecrireRelie(lignes.filter((x) => x.source !== 'fiche'));
       n += lignes.filter((x) => x.source === 'fiche').length;
@@ -483,43 +491,10 @@ async function syncNotion(fin, stats) {
   return suite;
 }
 
-// ---------- OneDrive (noms et dossiers des fichiers) ----------
-// 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
-// ~34 000 lignes qui encombraient les recherches. Les fichiers restent dans OneDrive.
-// 25/11 : + caches de navigateur (25 000 fichiers « browser_profile/…/Code Cache » de My Trading IA, ~45 Mo de base).
-const DOSSIER_TECH = /(^|\/)(browser_profile|User Data|Code Cache|Cache|Cache_Data|GPUCache|ShaderCache|GrShaderCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|Service Worker|IndexedDB|Local Storage|Session Storage|blob_storage|Crashpad|node_modules|\.git|\.?venv|__pycache__|site-packages|dist|build|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]*|tk[0-9.]*)(\/|$)|_(fichiers|files)(\/|$)/i;
-const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
-export function fichierTechnique(f) {
-  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
-  return DOSSIER_TECH.test(decodeURIComponent(dossier)) || FICHIER_TECH.test(f.name || '');
-}
-export function ligneFichier(f) {
-  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
-  return { id: PREFIXE_FICHIER + f.id, source: 'document', titre: coupe(f.name, 300), personnes: '', texte: coupe(dossier + '/' + f.name, 1000), quand: f.lastModifiedDateTime || null, lien: f.webUrl || null,
-    meta: { dossier, ...(f.size ? { taille_ko: Math.round(f.size / 1024) } : {}) } };
-}
-async function syncOneDrive(fin, stats) {
-  const at = await jetonServeur('Files.ReadWrite offline_access');
-  if (!at) { stats.documents_erreur = 'connexion OneDrive à refaire'; return false; }
-  const e = await etatLire('onedrive');
-  let url = e.suite || e.delta || '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size';
-  let n = 0, suite = false;
-  while (url) {
-    if (Date.now() > fin) { suite = true; break; }
-    let d;
-    try { d = await graph(at, url); } catch (er) {
-      if (er.status === 410) { url = '/me/drive/root/delta?$select=id,name,parentReference,file,folder,deleted,lastModifiedDateTime,webUrl,size'; continue; } // lien périmé : on repart du début
-      throw er;
-    }
-    const v = d.value || [];
-    n += await ecrire(v.filter((f) => f.file && !f.deleted && !fichierTechnique(f)).map(ligneFichier));
-    const sup = v.filter((f) => f.deleted).map((f) => 'fichier:' + f.id);
-    if (sup.length) await effacer(sup);
-    if (d['@odata.nextLink']) { url = d['@odata.nextLink']; await etatEcrire('onedrive', { suite: url, delta: e.delta || null }); }
-    else { await etatEcrire('onedrive', { suite: null, delta: d['@odata.deltaLink'] || null }); url = null; }
-  }
-  stats.documents = n;
-  return suite;
+// ---------- OneDrive (noms et dossiers des fichiers) : synchro dans api/_memoire_onedrive.js ----------
+export async function indexerFichier(item) { // audit 04/12 (M12) : fichier rangé (ranger_piece_jointe, dezipper) en mémoire tout de suite ; liste par année oubliée
+  if (!memoireActive() || !item || !item.id || fichierTechnique(item)) return 0;
+  const n = await ecrire(await garderOcr([ligneFichier(item)], sb)); FICHIERS_CACHE.clear(); return n;
 }
 
 // ---------- Synchronisation ----------
@@ -532,8 +507,9 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   const v = await etatLire('verrou').catch(() => ({}));
   if (!force && v.jusqua && new Date(v.jusqua) > new Date()) return { ok: true, deja_en_cours: true };
   await etatEcrire('verrou', { jusqua: new Date(fin + 25000).toISOString() });
-  const stats = {};
-  let suite = false;
+  const stats = /** @type {any} */ ({});
+  let suite = false; REFUS.n = 0; REFUS.erreur = null;
+  const essais = await reecrireRefus();
   const etapes = { notion: syncNotion, mails: syncMails, onedrive: syncOneDrive };
   // 18/11 : les mails (gros rattrapage) passent en dernier et laissent 8 s pour relier les mails aux fiches :
   // avant, ils prenaient tout le budget, OneDrive n'était plus jamais synchronisé et la liaison dépassait les 60 s de Vercel.
@@ -545,7 +521,7 @@ export async function synchroniser({ budgetMs = 45000, parties = ['notion', 'mai
   }
   // 26/11 : 130 coupures « 60 s dépassées » en 7 jours : la liaison partait même à 1 s de la fin du budget
   if (Date.now() < fin - 8000 && parties.includes('notion')) { try { stats.relies = await relierRecents(); } catch (e) { stats.relier_erreur = e.message; } }
-  await etatEcrire('verrou', {});
+  if (REFUS.n) { stats.lignes_refusees = REFUS.n; stats.refus_exemple = REFUS.erreur; } await garderRefus(essais, stats); await etatEcrire('verrou', {});
   if (parties.length === 3) await etatEcrire('synchro', { ...stats, retard: suite, duree_s: Math.round((Date.now() - debut) / 1000) }).catch(() => {});
   return { ok: true, suite, ...stats, duree_s: Math.round((Date.now() - debut) / 1000) };
 }

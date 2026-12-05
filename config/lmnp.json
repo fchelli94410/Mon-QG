@@ -11,7 +11,7 @@
   "TF": "taxe fonci|\\bTF\\b|avis.*fonci",
   "ASSU": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
   "PRET": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
-  "ACTE": "\\bacte\\b|notari|attestation de (vente|propri)",
+  "ACTE": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
   "TABLEAU": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
   "BOOKING": "booking.*commission|commission.*booking",
   "ELEC": "\\b(edf|ohm)\\b|[ée]lectricit"
@@ -650,7 +650,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"
@@ -914,7 +914,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"
@@ -1193,7 +1193,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"
@@ -1236,7 +1236,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "liasse|plaquette|\\b203[13]\\b|bilan"
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(liasse|plaquette|\\b203[13]\\b|bilan)"
      },
      "collecte": "mail",
      "ou": "Fideliance (dernière fois en 2026)"
@@ -1247,7 +1247,7 @@
      "freq": "an-1",
      "limite": 6,
      "mots": {
-      "re": "amortissements?|d[ée]ficits?|plaquette|liasse"
+      "re": "^(?!.*(pr[êe]t|[ée]ch[ée]ancier|assembl)).*(amortissements?|d[ée]ficits?|plaquette|liasse)"
      },
      "collecte": "mail",
      "ou": "Fideliance, puis calculé par l’outil"
@@ -1447,6 +1447,19 @@
  ],
  "horsLmnp": {
   "re": "suffren|othenys|nogent"
+ },
+ "fecComptes": {
+  "_note": "Double contrôle avec le FEC de Fideliance (04/12/2026) : compte de produits (706…) rattaché au bien par son libellé (règle ci-dessous, sinon « reconnaitre » du bien, sinon son nom) ; compte de charges (6…) rattaché à une ligne de liasse par le début de son numéro (le plus long gagne) ; 68 (dotations) hors charges.",
+  "recettes": {
+   "saintmaurice": { "re": "habitation principale" },
+   "montevrain": { "re": "studio mont[ée]vrain" }
+  },
+  "charges": [
+   { "prefixe": "63", "ligne": 244 },
+   { "prefixe": "661", "ligne": 294 },
+   { "prefixe": "6", "ligne": 242 }
+  ],
+  "horsCharges": ["68"]
  },
  "anneesCloses": {
   "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
@@ -2039,5 +2052,6 @@
  "pasJustificatif": {
   "re": "guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\\bcl[ée]\\b|keybox|entry|suivi|capture|devis|contrat|\\bbail\\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\\bjustif\\b|preuve d.achat|lit\\b|d[ée]pense|facturette|\\bticket|\\bachat\\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))",
   "f": "i"
- }
+ },
+ "copieTest": {"note": "Faille A13 : empreinte de tests/registre-2026.json (lignes, somme des montants en centimes par onglet). Copie refaite = nouvelle empreinte et nouvelle date ; l'outil compare le vrai registre à chaque lecture.", "annee": 2026, "fichier": "tests/registre-2026.json", "extraiteLe": "2026-12-05", "empreinte": {"Charges": {"lignes": 177, "somme": 10454534}, "Recettes": {"lignes": 52, "somme": 7394459}, "Amortissements": {"lignes": 13, "somme": 2430300}, "Reports": {"lignes": 3, "somme": 4529800}, "Immobilisations": {"lignes": 4, "somme": 87374700}, "Bilan N-1": {"lignes": 3, "somme": 56618800}}}
 }

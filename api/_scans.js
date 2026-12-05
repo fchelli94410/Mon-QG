@@ -1,0 +1,197 @@
+// Texte des scans du portable dans la mémoire de Mon QG (04/12/2026, demande de Franck : « oui fais-le »).
+// Avant : l'index des documents (OCR Windows, chaque nuit, C:\Users\fchelli\IndexDocs\index.db) n'était cherchable
+// que sur le portable. Maintenant : le portable dépose chaque nuit le texte des scans dans OneDrive
+// (« 00 - Claude/Index documents/vers-qg/lot-….json », écrit par pc/scans-vers-qg.py), et la synchro de la mémoire
+// le recopie dans la ligne du fichier (qg_memoire, id « fichier:… »). Résultat : un mot écrit DANS un scan
+// (n° de contrat, nom, montant) est trouvé par memoire / chercher_document depuis le fixe, l'iPhone ou Claude.
+// Rien n'est jamais supprimé : un lot lu est seulement renommé « fait - … ».
+
+export const DOSSIER_LOTS = '00 - Claude/Index documents/vers-qg';
+export const PREFIXE_FAIT = 'fait - ';
+export const TEXTE_MAX = 20000; // assez pour un contrat de 10 pages ; la recherche ne lit que les 4 000 premiers caractères pour l'extrait
+const G = 'https://graph.microsoft.com/v1.0';
+const FIN_FICHIER = 'fichies'; // même borne que api/_souvenirs.js (tranche des ids « fichier:… »)
+
+const plat = (s) => String(s || '').replace(/\u0000/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+// Audit 4 (F1) : couper au milieu d'un emoji laissait un demi-caractère : la base refusait la ligne (« Unicode low surrogate »,
+// comme le 18/11 pour les mails). Les demi-caractères isolés sont retirés, comme coupe() de api/_souvenirs.js.
+export const sansDemi = (s) => String(s || '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const couper = (s, n) => sansDemi(s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/**
+ * Lot déposé par le portable → éléments propres (chemin OneDrive coupé en dossier + nom, texte nettoyé).
+ * Un élément sans chemin, hors OneDrive (« C:\… ») ou presque sans texte est ignoré.
+ * @param {any} lot @returns {{ dossier: string, nom: string, texte: string }[]}
+ */
+export function elementsDuLot(lot) {
+  const l = Array.isArray(lot) ? lot : (lot && Array.isArray(lot.elements) ? lot.elements : []);
+  const out = [];
+  for (const x of l) {
+    const chemin = String((x && x.chemin) || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (!chemin || /^[A-Za-z]:/.test(chemin) || chemin.split('/').includes('..')) continue; // audit 2 (F3) : « Note...pdf » gardé, seul « .. » refusé
+    const texte = plat(x.texte);
+    if (texte.replace(/\s/g, '').length < 20) continue;
+    const i = chemin.lastIndexOf('/');
+    out.push({ dossier: i < 0 ? '' : chemin.slice(0, i), nom: i < 0 ? chemin : chemin.slice(i + 1), texte });
+  }
+  return out;
+}
+
+/**
+ * Ligne mise à jour pour la mémoire : on garde le chemin en tête du texte (comme ligneFichier) et on ajoute le texte lu.
+ * Seules les colonnes id, source, texte et meta sont écrites : titre, lien, date restent ceux de la synchro OneDrive.
+ * Audit 04/12 (H2) : sans « source », la base (source NOT NULL) refusait TOUTES les lignes et le lot était quand même
+ * marqué « fait » : le texte des scans était perdu sans bruit. source = 'document', comme ligneFichier.
+ * @param {{ id: string, meta?: any }} ligne @param {{ dossier: string, nom: string, texte: string }} el @param {string} jour
+ */
+export function ligneScan(ligne, el, jour) {
+  const chemin = (el.dossier ? el.dossier + '/' : '') + el.nom;
+  return { id: ligne.id, source: 'document', texte: couper(chemin + '\n' + el.texte, TEXTE_MAX), meta: { ...(ligne.meta || {}), ocr: jour, ocr_texte: couper(el.texte, TEXTE_MAX) } };
+}
+
+/**
+ * Audit 2 (M1) : la synchro OneDrive réécrit la ligne du fichier (texte = chemin, meta = dossier) et effaçait le texte lu
+ * dans le scan (le portable ne le renvoie jamais). Le texte est gardé dans meta.ocr_texte et remis à chaque réécriture.
+ * Lecture impossible = erreur (la synchro ne doit pas avancer en perdant le texte).
+ * @param {any[]} lignes @param {(path: string) => Promise<any>} lire
+ */
+export async function garderOcr(lignes, lire) {
+  const parId = new Map();
+  for (let i = 0; i < lignes.length; i += 100) {
+    const ids = lignes.slice(i, i + 100).map((l) => l.id);
+    for (const x of (await lire(`qg_memoire?select=id,texte,meta&id=in.${dansListe(ids)}&meta->>ocr=not.is.null`)) || []) parId.set(x.id, x);
+  }
+  return lignes.map((l) => {
+    const x = parId.get(l.id); if (!x) return l;
+    const m = x.meta || {}; const ocr = m.ocr_texte || String(x.texte || '').split('\n').slice(1).join('\n'); // anciennes lignes : texte après le chemin
+    return ocr ? { ...l, texte: couper(String(l.texte || '') + '\n' + ocr, TEXTE_MAX), meta: { ...(l.meta || {}), ocr: m.ocr, ocr_texte: ocr } } : l;
+  });
+}
+
+/**
+ * Audit 4 (F1) : une ligne de scan refusée attend dans la file (REFUS.lignes, « a_reecrire ») ; la synchro OneDrive réécrivait la
+ * ligne du même fichier sans texte lu, ce qui l'effaçait de la file : le texte du scan était perdu. Le texte en attente est
+ * maintenant fusionné dans la ligne écrite (qui garde meta.ocr_texte, et lève donc l'attente sans rien perdre).
+ * @param {any[]} lignes @param {Map<string, any> | undefined} attente
+ */
+export function fusionnerOcr(lignes, attente) {
+  return lignes.map((l) => {
+    const q = attente && attente.get(l.id); const m = (q && q.meta) || {};
+    if (!m.ocr_texte || (l.meta || {}).ocr_texte) return l;
+    const ocr = couper(String(m.ocr_texte), TEXTE_MAX);
+    return { ...l, texte: couper(String(l.texte || '') + '\n' + ocr, TEXTE_MAX), meta: { ...(l.meta || {}), ocr: m.ocr, ocr_texte: ocr } };
+  });
+}
+
+// Audit 04/12 (B2) : le nom venu du portable et celui gardé en base peuvent différer d'un espace double ou de la forme
+// des accents (NFD du Finder / NFC de Windows) : on cherche toutes les variantes d'un coup.
+export function variantes(s) {
+  const v = new Set();
+  for (const f of ['NFC', 'NFD']) { const n = String(s || '').normalize(/** @type {any} */ (f)); v.add(n); v.add(n.replace(/[ \t\u00a0]+/g, ' ').trim()); }
+  return [...v];
+}
+const dansListe = (l) => encodeURIComponent('(' + l.map((x) => '"' + x.replace(/["\\]/g, (c) => '\\' + c) + '"').join(',') + ')');
+
+// ---------- Fichiers techniques (déplacé de api/_souvenirs.js le 04/12, qui le ré-exporte) ----------
+// 18/11 (audit, accord de Franck) : fichiers techniques (code, caches, copies de pages web) jamais mis en mémoire :
+// ~34 000 lignes qui encombraient les recherches. Les fichiers restent dans OneDrive.
+// 25/11 : + caches de navigateur (25 000 fichiers « browser_profile/…/Code Cache » de My Trading IA, ~45 Mo de base).
+// Audit 04/12 (B4) : « dist », « build », « Cache » et « …_files » seuls attrapaient aussi des dossiers de Franck
+// (« Build maison », « Cache » d'un client, « Photos_files ») : ils ne comptent plus que sous un dossier technique
+// connu (browser_profile, User Data, node_modules, projet Python/JS) ; les noms sans ambiguïté restent partout.
+const DOSSIER_TECH = /(^|\/)(browser_profile|User Data|Code Cache|Cache_Data|GPUCache|ShaderCache|GrShaderCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|Service Worker|IndexedDB|Local Storage|Session Storage|blob_storage|Crashpad|node_modules|\.git|\.?venv|__pycache__|site-packages|_internal|\.next|\.cache|tzdata|_tcl_data|tcl[0-9.]+|tk[0-9.]+|vers-qg)(\/|$)/i;
+const DOSSIER_TECH_SOUS = /(^|\/)(browser_profile|User Data|node_modules|\.?venv|site-packages|src|app|frontend|backend)\/(.*\/)?(dist|build|Cache)(\/|$)/i;
+// Audit 04/12 (H3) : un dossier « TVA 20% » faisait planter decodeURIComponent et bloquait la synchro OneDrive
+// à chaque passage : chemin gardé tel quel s'il n'est pas décodable.
+const PAGE_WEB = /_(fichiers|files)(\/|$)/i; // copie de page web (« Page_files ») : seulement ses morceaux techniques, jamais un PDF rangé là
+const FICHIER_WEB = /\.(js|css|gif|png|svg|ico|htm|html|woff2?|ttf|json|xml)$/i;
+export const decoder = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+const FICHIER_TECH = /\.(map|pyc|pyd|pyo|dll|so|o|class|exe|whl)$/i;
+export function fichierTechnique(f) {
+  const dossier = ((f.parentReference && f.parentReference.path) || '').replace(/^\/drive\/root:\/?/, '');
+  const d = decoder(dossier);
+  return DOSSIER_TECH.test(d) || DOSSIER_TECH_SOUS.test(d) || FICHIER_TECH.test(f.name || '') || (PAGE_WEB.test(d) && FICHIER_WEB.test(f.name || ''));
+}
+
+const chem = (p) => p.split('/').map(encodeURIComponent).join('/');
+
+// Audit 2 (G3) : la liste suit @odata.nextLink (les lots « fait - … » restent : au-delà de 200 fichiers, les nouveaux n'étaient plus vus).
+async function listerLots(h) {
+  const out = []; let url = `${G}/me/drive/root:/${chem(DOSSIER_LOTS)}:/children?$select=id,name,file&$top=200`;
+  for (let p = 0; url; p++) {
+    if (p >= 100) throw new Error('lots des scans : liste trop longue (plus de 100 pages)');
+    const r = await fetch(url, { headers: h });
+    if (r.status === 404 && !p) return null; // le portable n'a encore rien déposé
+    if (!r.ok) throw new Error('lots des scans illisibles (' + r.status + ')');
+    const d = await r.json(); out.push(...(d.value || [])); url = d['@odata.nextLink'] || null;
+  }
+  return out;
+}
+export const RESTE = /-reste\.json$/i; export const RESTE_JOURS = 30;
+// Audit 2 (G2) : textes dont le fichier n'est pas (encore) en base → lot « …-reste.json » relu aux passages suivants
+// (avant : comptés « sans_fichier » et perdus au renommage « fait »). Abandon après 30 jours, compté dans « abandonnes ».
+// Renvoie true si le lot lu peut être marqué « fait ».
+async function garderReste(h, f, lot, restes, st, jour) {
+  const depuis = (RESTE.test(f.name) && lot && lot.depuis) || jour;
+  if ((Date.parse(jour) - Date.parse(depuis)) / 86400000 > RESTE_JOURS) { st.abandonnes = (st.abandonnes || 0) + restes.length; return true; }
+  const url = RESTE.test(f.name) ? `${G}/me/drive/items/${f.id}/content` : `${G}/me/drive/root:/${chem(DOSSIER_LOTS + '/' + f.name.replace(/\.json$/i, '-reste.json'))}:/content`;
+  const corps = JSON.stringify({ version: 1, depuis, elements: restes.map((e) => ({ chemin: (e.dossier ? e.dossier + '/' : '') + e.nom, texte: e.texte })) });
+  const r = await fetch(url, { method: 'PUT', headers: { ...h, 'Content-Type': 'application/json' }, body: corps });
+  if (!r.ok) { st.erreur = f.name + ' : textes sans fichier pas mis de côté (' + r.status + '), lot gardé'; return false; }
+  st.en_attente = (st.en_attente || 0) + restes.length;
+  return !RESTE.test(f.name); // un lot « reste » réécrit garde son nom : relu au prochain passage
+}
+
+/**
+ * Lit les lots déposés, recopie chaque texte dans la ligne du fichier, renomme le lot « fait - … ».
+ * Audit 2 : un lot n'est marqué « fait » qu'après lecture complète (JSON valide, base lisible, chaque texte écrit ou mis de côté).
+ * Audit 3 (G-1) : refus = lignes refusées mises de côté par ecrire (REFUS.lignes de _souvenirs.js, réécrites par la file
+ * « a_reecrire », abandon compté après 20 essais). Une ligne refusée ET mise de côté ne bloque plus le lot (avant : relu sans fin).
+ * @param {{ at: string, fin: number, lire: (path: string, opts?: any) => Promise<any>, ecrire: (l: any[]) => Promise<number>, jour?: string, refus?: Map<string, any> }} o
+ */
+export async function importerScans({ at, fin, lire, ecrire, jour = new Date().toISOString().slice(0, 10), refus }) {
+  const h = { Authorization: 'Bearer ' + at };
+  const tous = await listerLots(h);
+  if (!tous) return { lots: 0 };
+  const lots = tous.filter((f) => f.file && /^lot-.*\.json$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const st = /** @type {any} */ ({ lots: 0, textes: 0, sans_fichier: 0 });
+  for (const f of lots) {
+    if (Date.now() > fin - 3000) { st.suite = true; break; }
+    const c = await fetch(`${G}/me/drive/items/${f.id}/content`, { headers: h });
+    if (!c.ok) { st.erreur = f.name + ' illisible (' + c.status + ')'; continue; }
+    let lot;
+    try { lot = JSON.parse(await c.text()); } catch { st.erreur = f.name + ' : pas du JSON, lot gardé'; continue; } // audit 2 (F4)
+    const lignes = [], restes = []; let ko = null;
+    for (const el of elementsDuLot(lot)) {
+      if (Date.now() > fin - 2000) break;
+      const q = `qg_memoire?select=id,meta&source=eq.document&id=gte.fichier:&id=lt.${FIN_FICHIER}&titre=in.${dansListe(variantes(el.nom))}&meta->>dossier=in.${dansListe(variantes(el.dossier))}&limit=1`;
+      let t; try { t = await lire(q); } catch (e) { ko = e; break; } // audit 2 (G2) : base illisible ≠ fichier absent
+      if (t && t[0]) lignes.push(ligneScan(t[0], el, jour)); else restes.push(el);
+    }
+    if (Date.now() > fin - 2000) { st.suite = true; break; } // lot pas fini : relu en entier au prochain passage (écriture sans doublon)
+    if (ko) { st.erreur = f.name + ' : base illisible (' + String((ko && ko.message) || ko).slice(0, 120) + '), lot gardé'; continue; }
+    const voulues = new Set(lignes.map((x) => x.id)).size; // un même fichier deux fois dans le lot = une seule ligne écrite
+    if (lignes.length) {
+      // Audit 04/12 (H2) : le lot n'est marqué « fait » que si la base a VRAIMENT pris toutes ses lignes ;
+      // sinon il reste en place et sera relu au prochain passage (écriture sans doublon).
+      let ecrites = 0;
+      try { ecrites = await ecrire(lignes); } catch (e) { st.erreur = f.name + ' : écriture refusée (' + String((e && e.message) || e).slice(0, 120) + ')'; continue; }
+      st.textes += ecrites;
+      const deCote = refus ? [...new Set(lignes.map((x) => x.id))].filter((id) => refus.has(id)).length : 0;
+      if (ecrites + deCote < voulues) { st.erreur = f.name + ' : ' + (voulues - ecrites) + ' ligne(s) refusée(s) par la base, lot gardé pour le prochain passage'; continue; }
+      if (deCote) st.mis_de_cote = (st.mis_de_cote || 0) + deCote;
+    }
+    st.sans_fichier += restes.length;
+    if (restes.length && !(await garderReste(h, f, lot, restes, st, jour))) continue;
+    const p = await fetch(`${G}/me/drive/items/${f.id}`, { method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: PREFIXE_FAIT + f.name }) });
+    if (!p.ok) { st.erreur = f.name + ' : pas renommé (' + p.status + '), relu au prochain passage'; continue; }
+    st.lots++;
+  }
+  return st;
+}
+
+/** Étape de la synchro OneDrive (api/_souvenirs.js) : ne la fait jamais échouer. Renvoie true s'il reste des lots. */
+export async function etapeScans({ stats, ...o }) {
+  try { stats.scans = await importerScans(/** @type {any} */ (o)); return !!stats.scans.suite; }
+  catch (e) { stats.scans_erreur = String((e && e.message) || e).slice(0, 200); return false; }
+}

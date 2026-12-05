@@ -120,7 +120,7 @@ export function certitudeReponse(r, rep, adresses, cid) {
 // R5 : réponse probable → une question Oui/Non (Oui = la relance est fermée), posée une seule fois par mail.
 export async function questionReponse(r, rep) {
   const k = c();
-  const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
+  const rc = await relanceDuCoeur(k.base, r.id);
   if (!rc || rc.statut !== 'ouverte') return null;
   const de = ((rep.from || {}).emailAddress || {}).name || ((rep.from || {}).emailAddress || {}).address || 'Ton contact';
   return k.poserQuestion({
@@ -150,14 +150,44 @@ export async function attenteDepuisEnvoi(m, x) {
 export const lierNotion = (relanceId, notionId) => c().base.modifier('qg_relances', relanceId, { notion_id: notionId });
 
 // 03/12 : réponse certaine à une relance Notion → l'IA la lit avant de fermer (voir lecteur.js / reponseLue).
-// Renvoie 'fermer' (vraie réponse, ou question de la personne : la tâche est créée) ou 'garder' (accusé de réception, doute).
+// Renvoie 'fermer' (vraie réponse, ou question de la personne : la tâche est créée) ou 'garder' (accusé de réception, doute,
+// IA en panne — audit 11 (M2) : relue au passage suivant, tâche « Réponse à lire à la main » au 10e échec).
+// 05/12 (audit 12, M2) : la relance du cœur se retrouve par son notion_id OU par l'alias d'une fiche Notion fusionnée (transfert.js) ;
+// sans copie dans le cœur (copie ratée), le mail est LU quand même (même lecteur, mêmes règles d'échec) : jamais « fermer » à l'aveugle.
+// Seul cas de « fermer » sans lecture : la relance du cœur est DÉJÀ fermée (Notion est alors aligné sur le cœur).
+export async function relanceDuCoeur(base, notionId) {
+  const l = await base.lire('qg_relances', { notion_id: notionId });
+  if (l.length) return l.find((x) => x.statut === 'ouverte') || l[0];
+  const a = (await base.etats('alias:' + notionId))[''];
+  return a && a.table === 'qg_relances' ? base.un('qg_relances', 'id', a.id) : null;
+}
 export async function lireAvantFermer(r, rep) {
   const k = c();
-  const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];
-  if (!rc || rc.statut !== 'ouverte') return 'fermer';
+  const rc = await relanceDuCoeur(k.base, r.id);
   const e = (rep.from || {}).emailAddress || {};
-  const l = await k.reponseLue(rc, { id: rep.id, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink });
+  const mail = { id: rep.id, de: e.address, de_nom: e.name, objet: rep.subject, texte: rep.bodyPreview, lien: rep.webLink };
+  if (!rc) return lireSansCopie(k, r, mail);
+  if (rc.statut !== 'ouverte') return 'fermer';
+  const l = await k.reponseLue(rc, mail);
   return l.fait === 'fermee' || l.fait === 'tache' ? 'fermer' : 'garder';
 }
+// Relance Notion sans copie dans le cœur : lecture par l'IA (lecteur.js) ; accusé, doute ou panne → 'garder' (panne comptée,
+// tâche « Réponse à lire à la main » au LECTURE_ESSAIS_MAX-ième échec) ; vraie réponse → 'fermer' ; question → tâche + 'fermer'.
+async function lireSansCopie(k, r, mail) {
+  const { lireReponse, echecLecture, lectureRatee, titreRepondre } = await import('./lecteur.js');
+  const { jourParis } = await import('./dates.js');
+  const att = { id: r.id, objet: r.dossier || r.objet || '', contact: r.contact || '', dossier_id: null };
+  const cleMail = String(mail.id || '');
+  const echec = await echecLecture(k.base, att, cleMail);
+  if (echec.illisible || echec.tache) return 'garder';
+  const l = /** @type {{ genre: string, demande?: string }} */ (await lireReponse(att, mail).catch(() => ({ genre: 'inconnu' })));
+  const trace = (table, id, action, _a, apres) => k.base.inserer('qg_historique', { table_nom: table, element_id: id, action, avant: null, apres: apres || null, par: 'tri', quand: new Date().toISOString() }).catch(() => {});
+  if (!l.genre || l.genre === 'inconnu') { await lectureRatee({ base: k.base, trace, creerTache: k.creerTache, aujourdhui: jourParis }, att, mail, cleMail, echec); return 'garder'; }
+  if (l.genre === 'accuse') { if (cleMail) await k.base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: jourParis() }); return 'garder'; }
+  if (l.genre === 'doute') return 'garder';
+  if (l.genre === 'question') await k.creerTache({ titre: titreRepondre(mail.de_nom || att.contact || mail.de, l.demande, mail.objet), detail: `Réponse à ton attente « ${court(att.objet, 60)} »`, source: 'reponse', source_id: cleMail ? 'mail:' + cleMail : null, mail_lien: mail.lien || null });
+  return 'fermer';
+}
 // Mails déjà lus comme simple accusé de réception : jamais repris pour une réponse.
-export const accusesLus = () => c().base.etats('accuse:').catch(() => ({}));
+// 05/12 (audit 9) : une panne lève (avant : {} → un accusé déjà lu redevenait « réponse » et pouvait fermer l'attente)
+export const accusesLus = () => c().base.etats('accuse:');

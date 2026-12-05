@@ -104,18 +104,30 @@ export function etatDocuments(f) {
   const docs = (f && f.documents) || [];
   return { recus: docs.filter((d) => d.recu).map((d) => ({ document: d.libelle, recu_le: d.quand, fichier: d.fichier })), manquants: docs.filter((d) => !d.recu).map((d) => d.libelle) };
 }
+// Audit 04/12 (M7) : sociétés et biens de Franck. « Attestation Urssaf 2025 - Chelsy Invest.pdf » cochait aussi la ligne
+// « Attestation Urssaf FCI » d'une autre fiche (mêmes mots « attestation urssaf »).
+export const ENTITES = [['fci'], ['chelsy'], ['havre'], ['montevrain'], ['maurice'], ['arles'], ['courbevoie']];
+export const entitesDe = (s) => { const t = ' ' + sansAcc(s).replace(/[^a-z0-9]+/g, ' ') + ' '; return ENTITES.filter((e) => e.some((w) => t.includes(' ' + w + ' '))).map((e) => e[0]); };
 // Un fichier coche une ligne s'il porte tous ses mots et n'est pas plus vieux que « depuis ».
-export function fichierCoche(doc, fichier) {
+// Société ou bien nommé dans la ligne (ex. « … FCI ») : le fichier (nom ou dossier) doit le nommer aussi.
+// Société ou bien nommé seulement dans le titre de la fiche (contexte) : refus si le fichier en nomme un AUTRE et pas celui-là.
+export function fichierCoche(doc, fichier, contexte = '') {
   if (doc.recu || !doc.mots.length) return false;
   const quand = String(fichier.quand || '').slice(0, 10);
   if (doc.depuis && quand && quand < doc.depuis) return false;
   const m = motsForts(fichier.nom);
-  return doc.mots.every((w) => m.has(sansAcc(w)));
+  if (!doc.mots.every((w) => m.has(sansAcc(w)))) return false;
+  const duFichier = entitesDe(String(fichier.nom || '') + ' ' + String(fichier.dossier || ''));
+  const voulues = entitesDe(doc.libelle);
+  if (voulues.length) return voulues.some((e) => duFichier.includes(e));
+  const deLaFiche = entitesDe(contexte);
+  if (deLaFiche.length && duFichier.length) return deLaFiche.some((e) => duFichier.includes(e));
+  return true;
 }
-export function cocherDocuments(f, fichiers, aujourdhui = dayParis()) {
+export function cocherDocuments(f, fichiers, aujourdhui = dayParis(), contexte = '') {
   const coches = [];
   const documents = (f.documents || []).map((d) => {
-    const x = (fichiers || []).find((fi) => fichierCoche(d, fi));
+    const x = (fichiers || []).find((fi) => fichierCoche(d, fi, contexte));
     if (!x) return d;
     coches.push(d.libelle);
     return { ...d, recu: true, quand: String(x.quand || aujourdhui).slice(0, 10), fichier: x.nom };
@@ -397,13 +409,13 @@ export function documentsPourDossiers(dossiers, chemins) {
 export async function suivreDocumentsDossiers(chemins) {
   if (!(chemins || []).length) return 0;
   const aujourdhui = dayParis();
-  const fichiers = chemins.map((c) => ({ nom: String(c).split('/').pop(), quand: aujourdhui }));
+  const fichiers = chemins.map((c) => ({ nom: String(c).split('/').pop(), dossier: String(c), quand: aujourdhui })); // audit 2 (M2) : le dossier compte pour la garde société/bien
   const ouverts = await dossiersOuverts();
   let n = 0;
   const dejaTouches = new Set();
   // 1. Liste cochable : coche sûre (tous les mots)
   for (const d of ouverts) {
-    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
     if (!coches.length) continue;
     let f = noter(fiche, aujourdhui, '☑ reçu : ' + coches.join(', ').slice(0, 120));
     if (f.documents.every((x) => x.recu)) f = noter(f, aujourdhui, 'tous les documents attendus sont reçus');
@@ -419,21 +431,30 @@ export async function suivreDocumentsDossiers(chemins) {
   return n;
 }
 // Rattrapage : documents arrivés autrement (scan, copie à la main) -> cherchés dans la liste des fichiers OneDrive de la mémoire.
-export async function verifierDocumentsDossiers(chercherFichiers) {
+// Audit 3 (M-2) : une recherche en panne était lue « 0 trouvé » (.catch(() => [])) et le tri notait le passage fait : elle lève
+// maintenant. Le budget de recherches (20 par passage) repartait toujours des mêmes fiches : les fiches sont prises à tour de rôle
+// (etat.docsCurseur = id de la dernière fiche vérifiée), une fiche entière ou rien ; tourFini = toutes vues depuis le début du tour.
+/** @param {(q: string) => Promise<any[]>} chercherFichiers @param {any} [etat] @param {{ budget?: number }} [o] */
+export async function verifierDocumentsDossiers(chercherFichiers, etat = {}, { budget = Infinity } = {}) {
   const aujourdhui = dayParis();
-  let n = 0;
-  for (const d of await dossiersOuverts()) {
-    const manquants = (d.fiche.documents || []).filter((x) => !x.recu);
-    if (!manquants.length) continue;
+  let n = 0, reste = budget;
+  const aVoir = (await dossiersOuverts()).filter((d) => (d.fiche.documents || []).some((x) => !x.recu)).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const depart = etat.docsCurseur ? aVoir.filter((d) => String(d.id) > etat.docsCurseur) : aVoir;
+  for (const d of depart) {
+    const manquants = (d.fiche.documents || []).filter((x) => !x.recu).slice(0, 6);
+    if (manquants.length > reste) return { cochees: n, tourFini: false, vues: aVoir.length - depart.length + depart.indexOf(d) };
     const fichiers = [];
-    for (const m of manquants.slice(0, 6)) fichiers.push(...(await chercherFichiers(m.mots.join(' ')).catch(() => [])));
-    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui);
-    if (!coches.length) continue;
-    const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
-    await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });
-    n++;
+    for (const m of manquants) { reste--; fichiers.push(...(await chercherFichiers(m.mots.join(' ')))); }
+    const { fiche, coches } = cocherDocuments(d.fiche, fichiers, aujourdhui, d.titre || '');
+    if (coches.length) {
+      const f = noter(fiche, aujourdhui, '☑ trouvé dans OneDrive : ' + coches.join(', ').slice(0, 120));
+      await F.modifier(d.id, { 'Détail': rt(ecrireFiche(f)) });
+      n++;
+    }
+    etat.docsCurseur = String(d.id);
   }
-  return n;
+  delete etat.docsCurseur;
+  return { cochees: n, tourFini: true, vues: aVoir.length };
 }
 export async function suivreMailsDossiers(recus) {
   const aujourdhui = dayParis();

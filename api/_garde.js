@@ -4,7 +4,7 @@
 //    et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons et mots de passe retirés).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
-export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat'];
+export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 const SECRET = /token|jeton|secret|password|mot_?de_?passe|refresh|access|cle_?api|apikey|authorization|cookie/i;
 
@@ -67,9 +67,24 @@ export function texteAlerte({ robot, lien, quand }) {
   const nom = String(robot || 'robot').slice(0, 60);
   return {
     titre: `Robot « ${nom} » en panne : le faire réparer par Claude`,
-    detail: `Passage raté le ${quand || '?'}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
+    detail: `Passage raté le ${String(quand || '?').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$3/$2/$1')}${lien ? ' · ' + lien : ''}. Dire à Claude : « répare le robot ${nom} ».`.slice(0, 200),
     source_id: `alerte:${nom}:${String(quand || '').slice(0, 10)}`
   };
+}
+
+// 04/12 : l'alerte se ferme toute seule quand le robot remarche (avant : la tâche « en panne » restait après un passage réussi)
+export function alertesAFermer(taches, robot) {
+  const titre = texteAlerte({ robot, lien: '', quand: '' }).titre;
+  return (taches || []).filter((t) => t.statut === 'ouverte' && t.source === 'garde' && t.titre === titre);
+}
+export async function retabli({ robot }) {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (!coeurActif()) return { ok: true, fermees: 0 };
+  const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+  const { copierTache } = await import('./_coeur/miroir.js');
+  const a = alertesAFermer(await k.base.lire('qg_taches', { statut: 'ouverte' }), robot);
+  for (const t of a) { const r = await k.terminerTache(t.id); await copierTache(r && r.tache, 'faite').catch(() => {}); }
+  return { ok: true, fermees: a.length };
 }
 
 export async function alerte({ robot, lien }) {
@@ -88,6 +103,91 @@ export async function alerte({ robot, lien }) {
   const { noterJournal } = await import('./_coeur/guichetProd.js');
   await noterJournal({ type: 'Activité', titre: `⚠ ${t.titre}`, resume: t.detail }).catch(() => {});
   return { ok: true, ...t };
+}
+
+// 04/12 (récépissé du greffe jamais demandé pendant 1 mois) : chaque nuit, les papiers attendus qu'on n'a jamais
+// demandés (aucun mail envoyé qui en parle) deviennent UNE tâche du jour pour Franck, avec la liste.
+/** @param {any[]} etats états etatGestion @returns {string[]} */
+// 04/12 : aussi les papiers demandés il y a plus de 30 jours et toujours pas reçus (compte courant Freeriders demandé le 27/10)
+// 04/12 (audit) : les états ont « societe » (pas « id ») ; une ligne par document (les mois regroupés) ;
+// un papier des SCI de Chelsy aussi suivi dans « Sociétés (contrôle) » (doc.memeQue) n'est listé qu'une fois
+export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slice(0, 10)) {
+  const entrees = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
+  const jj = (x) => String(x).split('-').reverse().join('/');
+  for (const d of etats || []) {
+    const sid = d && (d.societe || d.id);
+    for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) {
+      const base = `${d.nom} · ${sid === 'participations' ? g.nom + ' · ' : ''}${doc.nom}`;
+      const parSuite = new Map(); // même suite (« à récupérer toi-même… ») → périodes regroupées
+      for (const c of doc.cases || []) {
+        let suite = null;
+        if (c.aDemander) suite = doc.collecte === 'toi' ? ` : à récupérer toi-même (${doc.ou || '?'})` : '';
+        else if (c.malAdresse) suite = ` : demandé à ${c.demande.a || '?'} le ${jj(c.demande.date)}, mais ${c.malAdresse}`;
+        else if ((c.etat === 'manque' || c.etat === 'introuvable') && c.demande && String(c.demande.date) < limite) suite = ` : demandé le ${jj(c.demande.date)}, pas reçu → relancer`;
+        if (suite === null) continue;
+        if (!parSuite.has(suite)) parSuite.set(suite, []);
+        if (c.periode && !/^\d{4}$/.test(c.periode)) parSuite.get(suite).push(c.periode);
+      }
+      for (const [suite, periodes] of parSuite) entrees.push({ texte: `${base}${periodes.length ? ' (' + periodes.join(', ') + ')' : ''}${suite}`, sid, cle: `${g.id}|${doc.id}`, memeQue: doc.memeQue });
+    }
+  }
+  const dansControle = new Set(entrees.filter((e) => e.sid === 'participations').map((e) => e.cle));
+  return entrees.filter((e) => !(e.sid !== 'participations' && e.memeQue && dansControle.has(e.memeQue))).map((e) => e.texte);
+}
+/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
+export function textePapiers(liste, quand, an = '') {
+  // 04/12 (audit) : plus de coupure au milieu d'une ligne : on s'arrête à une ligne entière et on dit « … et N autres »
+  const fin = '. Dire à Claude : « prépare les demandes des papiers manquants ».', MAX = 1000, pris = [];
+  for (let i = 0; i < liste.length; i++) {
+    const reste = liste.length - i - 1;
+    if (([...pris, liste[i]].join(' ; ') + (reste ? ` ; … et ${reste} autres` : '') + fin).length > MAX) break;
+    pris.push(liste[i]);
+  }
+  const n = liste.length - pris.length;
+  return {
+    titre: `${an ? an + ' : ' : ''}${liste.length} papier${liste.length > 1 ? 's' : ''} à demander, relancer ou récupérer (brouillons par Claude)`,
+    detail: pris.join(' ; ') + (n ? `${pris.length ? ' ; ' : ''}… et ${n} autre${n > 1 ? 's' : ''}` : '') + fin,
+    source_id: `papiers:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
+  };
+}
+// 04/12 (audit) : lecture incomplète (OneDrive, décisions, mails envoyés, recherche partout) → pas de tâche (sinon tout « à demander » à tort)
+export function lecturesIncompletes(etats) {
+  const l = [];
+  for (const d of etats || []) {
+    const nom = (d && (d.nom || d.societe)) || '?';
+    if (!d || d.erreur) { l.push(`${nom} : ${(d && d.erreur) || 'illisible'}`); continue; }
+    for (const e of d.erreursLecture || []) l.push(`${nom} : ${e}`);
+    if (d.verifDemandes && d.verifDemandes.erreur) l.push(`${nom} : mails envoyés illisibles (${d.verifDemandes.erreur})`);
+    if (d.verifPartout && d.verifPartout.erreur) l.push(`${nom} : recherche dans tout OneDrive en échec (${d.verifPartout.erreur})`);
+  }
+  return l;
+}
+/** @param {{ annee?: string | number | null }} [o] */
+export async function papiers({ annee } = {}) {
+  const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const { jetonServeur } = await import('./_tri.js');
+  const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
+  if (!at) return { ok: false, erreur: 'connexion OneDrive indisponible' };
+  const { etatGestion, SOCIETES } = await import('./_gestion.js');
+  // 04/12 : le robot appelle l'année passée puis l'année en cours (les papiers pas encore dus restent « à venir », hors liste)
+  const y = Number(quand.slice(0, 4)), an = Number(annee) === y ? y : y - 1, etats = [];
+  for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
+  const incomplet = lecturesIncompletes(etats);
+  if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet };
+  const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
+  if (!liste.length) return { ok: true, papiers: 0 };
+  const t = textePapiers(liste, quand, an);
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (coeurActif()) try {
+    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
+    if (r && r.action === 'cree' && r.tache) {
+      const { copierTache } = await import('./_coeur/miroir.js');
+      const n = await copierTache(r.tache, 'creee').catch(() => null);
+      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
+    }
+  } catch (e) { console.warn('tâche papiers', e.message); }
+  return { ok: true, papiers: liste.length, liste };
 }
 
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,

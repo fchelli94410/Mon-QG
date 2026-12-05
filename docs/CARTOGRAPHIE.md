@@ -1,6 +1,6 @@
 # Mon QG — Cartographie complète (fonctionnelle et technique)
 
-Version 1 du 03/12/2026, partie « QG » revue à l'audit de cohérence du même jour (`docs/AUDIT-2026-12-03.md`). Règles en vigueur : `docs/REGLES.md`. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
+Version 1 du 03/12/2026 (moteur des déclarations ajouté le 05/12, § 4.10), partie « QG » revue à l'audit de cohérence du même jour (`docs/AUDIT-2026-12-03.md`). Règles en vigueur : `docs/REGLES.md`. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
 Objet : donner à n'importe quel développeur (ou à Claude dans une nouvelle discussion) la carte entière de l'outil, pour l'auditer, le corriger et le faire évoluer sans rien casser.
 
 ---
@@ -38,9 +38,9 @@ Règles d'or d'architecture (écrites dans le code) :
 |---|---|---|
 | `/` , `/jour` | `index.html`, `jour.js`, `jour.css` | Accueil de la refonte : compteurs (rendez-vous, à faire, dossiers), **une** question Oui/Non à la fois, onglets Aujourd'hui / Programme / Dossiers (une seule liste, objectif de fin, bouton « Reconnecter Outlook ») / Idées |
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
-| `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
+| `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js`, `lmnp-etat39c.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
-| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois |
+| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois, Déclaration (liasse case par case, `liasse-is.js`) |
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
@@ -75,7 +75,7 @@ Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDr
 ### 4.4 Outil LMNP (`api/_lmnp.js`, ~990 lignes, le plus critique)
 Principe : un **catalogue** de documents attendus par bien (lu dans `config/lmnp.json`, voir §4.9) × une **périodicité** (mois, trimestre, an, unique, an-1, an+1, cumul). L'écran lit OneDrive en direct (Graph, dossiers jusqu'à 5 niveaux, dossiers « archive » ignorés), date chaque fichier par son nom (`AAAA-MM-JJ - …`), puis classe chaque case : **reçu / manque / à vérifier / à venir / introuvable**. Avant d'afficher « manque », il cherche le document dans tout OneDrive (index mémoire). Les fichiers qu'aucune case ne reconnaît vont dans **À classer**.
 - Décisions de Franck (« payé sans justificatif », « n'existe pas »…) : fichiers JSON dans OneDrive, appliquées par-dessus le catalogue.
-- « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP`) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
+- « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports — colonne « Bien » facultative pour les amortissements reportés —, Immobilisations, Bilan N-1, et « Bilan N » facultatif : Poste / Montant des emprunts restant dus, disponibilités et fournisseurs au 31/12), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP` : 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
 - Collecte : mails des gestionnaires/syndics rangés tout seuls (`_lmnp_mails.js`), robots de sites (OHM, SFR, Orange…) avec accès chiffrés AES-256-GCM (`_lmnp_coffre.js`).
 - Pointage bancaire : chaque débit des relevés doit avoir un justificatif (`robots/pointage*.mjs`, mensuel).
 - Fraîcheur : à chaque ouverture et à chaque changement d'année, relecture directe (cache de 5 min contourné) ; alerte rouge si une lecture OneDrive échoue.
@@ -92,6 +92,16 @@ Répond à une question de compta avec les lignes du grand livre / FEC / registr
 ### 4.9 Configuration (`config/*.json`, `api/_config.js`, 04/12)
 Les biens, sociétés, gestionnaires, dossiers OneDrive, documents attendus, contrats des robots, chiffres de référence (bilans, déclarations, base commune) et règles fiscales sont des fichiers JSON dans `config/`, lus et **vérifiés au chargement** par `api/_config.js` (une configuration fausse arrête le chargement). Ajouter un bien = l'ajouter dans `config/lmnp.json`, sans code. Les écrans reçoivent les couleurs et la liste des sites des robots par l'API. Détail et format : `docs/CONFIGURATION.md`. Gardes : `tests/config.test.js` (mêmes résultats qu'avant, aucun nom de bien ni montant écrit en dur).
 
+### 4.10 Moteur des 4 déclarations (04-05/12, objectif « zéro faille »)
+Chaîne complète, du papier à la case à taper sur impots.gouv.fr :
+1. **Documents** : OneDrive + pièces jointes Outlook (`_pj.js`), lus par `lire_piece_jointe` ; chiffre tiré d'un scan relu deux fois (`noter_chiffre`, T7).
+2. **Écritures** (FCI, Chelsy) : `_releves.js` lit les relevés Crédit Agricole de chaque compte (contrôle des totaux et soldes au centime), `_ecritures.js` (`comptaTenue`) passe les écritures à partie double (virements internes 580000, intérêts courus extournés, plus-values titres), points à trancher listés.
+3. **Liasses IS** (FCI, Chelsy) : `_liasse_is.js` + `config/liasse_is.json` : 2033-A à G, 2065, 2065 bis, 2572, depuis le FEC ou les écritures ; parts des SCI calculées depuis leurs comptes (`_chelsy.js`, C3).
+4. **LMNP** : `_lmnp.js`, `_lmnp_calculs.js` (2033-A/B, 2031, 2031 bis, limite 39 C), registre 2026.
+5. **Perso** : `_perso.js` (barème, 2042, 2044, DRI, 3916 ; `rejouerAvis` rejoue l'avis depuis les cases déposées), comparaison case par case N-1/N.
+6. **Contrôles transverses** : plafond du réel simplifié (`_regime.js`), règles fiscales datées et sourcées (`config/fiscalite.json`, veille), calendrier des dates limites, écran « Avant dépôt » (`_avant_depot.js`, feu par déclaration).
+7. **Preuves** : `docs/MATRICE-EXIGENCES.md` (une exigence → un test) et `docs/AUDIT-FAILLES.md` (compteur `scripts/compteur-failles.mjs`) ; 2025 refait à l'euro dans `tests/liasse-is.test.js`, `tests/liasse-lmnp-2025.test.js`, `tests/perso.mjs`.
+
 ### 4.8 Voix
 Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
 
@@ -100,7 +110,7 @@ Accès : OAuth signé (bouton « Connecter ») ou clé `MCP_KEY`. Règles inject
 Famille **journée / suivi** : `lire_en_premier`, `ma_journee`, `mon_brief`, `mes_projets`, `mon_dossier`, `maj_dossier`, `mes_relances`, `ajouter_relance`, `modifier_relance`, `ajouter_tache`, `modifier_tache`, `demande_faite`, `repondre_question`.
 Famille **mémoire / journal** : `memoire`, `retenir`, `mon_journal`, `noter_journal`, `noter_bilan`.
 Famille **mails / pièces** : `brouillon_mail`, `mail_traite`, `lire_piece_jointe`, `ranger_piece_jointe`, `joindre_fichier`, `dezipper`.
-Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »).
+Famille **comptabilité** : `chercher_document`, `verifier_compta`, `ajouter_charge_lmnp`, `maj_report_lmnp`, `etat_lmnp` (nouveau 03/12 : renvoie exactement ce qu'affiche l'écran « Ce qui manque »), `etat_gestion` (même chose pour FCI, Chelsy, Perso, Participations), `noter_chiffre` (enregistre un chiffre lu dans une déclaration ou un avis d'impôt), `point_regle` (inscrit au registre un point que Franck dit réglé ou assumé : il ne ressort plus).
 Écriture (phase 2, 03/12) : les outils de tâches, d'attentes et de journée lisent et écrivent d'abord dans le cœur (`api/_coeur/claude.js`), puis copient dans Notion ; `maj_dossier`, `mon_dossier`, `mes_projets` lisent et écrivent la fiche dans le cœur (04/12), Notion reçoit une copie. Le tri lit aussi le cœur pour les mails qui ont une tâche (`mailsAvecTache`) et les tâches réglées par un mail envoyé (`tachesOuvertes`).
 Limite connue : la liste des outils est figée par discussion Claude ; un outil ajouté n'apparaît que dans une **nouvelle** discussion.
 
@@ -162,3 +172,4 @@ Corrigés aujourd'hui : (1) changement d'année avec cache de 5 min ; (2) lectur
 4. Boucler `npm test` jusqu'à zéro échec avant chaque mise en ligne.
 5. Toute décision enregistrée dans Mon QG (retenir + journal) et dans Notion.
 6. Documentation à jour dans ce fichier à chaque ajout de module.
+7. **Carte complète, contrôlée (04/12)** : chaque fichier de `api/`, `public/`, `robots/`, `pc/`, `scripts/`, `outils/`, `config/`, `.github/workflows/` et chaque outil Claude est cité ici ou dans `docs/INDEX-FICHIERS.md` (une ligne de rôle). `tests/cartographie.test.js` échoue sinon.

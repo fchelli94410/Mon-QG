@@ -8,6 +8,7 @@ import { coeur } from './index.js';
 import { baseActive } from './base.js';
 import { comparer, empreinte } from './texte.js';
 import { jourParis } from './dates.js';
+import { relanceDuCoeur } from './robots.js';
 
 let baseImposee = null; // tests : base en mémoire
 export const brancherBase = (b) => { baseImposee = b; };
@@ -64,15 +65,23 @@ export const verdictRelance = ({ dossier, contact }) => prudent(async () => {
   return { verdict, proche: p ? { id: p.notion_id || p.id, dossier: p.objet, contact: p.contact, prochaine_relance: p.prochaine } : null };
 });
 
-export const relanceCreee = (row) => prudent(() => c().creerRelance({
-  objet: row.dossier, contact: row.contact, envoye_le: row.envoye_le || jourParis(), prochaine: row.prochaine_relance || undefined,
-  notion_id: row.id, source: 'claude', forcer: true
-}));
+// 05/12 (audit 12, M2) : la copie dans le cœur n'est plus avalée en silence : 3 essais, puis trace « copie-ratee:<notion_id> »
+// (rattrapée par la synchro Notion → cœur) et { action: 'echec' } rendu à l'outil (avant : null, comme si tout allait bien).
+export async function relanceCreee(row) {
+  if (!actif()) return null;
+  const donnees = { objet: row.dossier, contact: row.contact, envoye_le: row.envoye_le || jourParis(), prochaine: row.prochaine_relance || undefined, notion_id: row.id, source: 'claude', forcer: true };
+  let err = null;
+  for (let i = 0; i < 3; i++) { try { return await c().creerRelance(donnees); } catch (e) { err = e; } }
+  const erreur = (err && err.message) || String(err);
+  console.error('cœur (pont) : copie de la relance ratée', row.id, erreur);
+  await c().base.etatEcrire('copie-ratee:' + row.id, { table: 'qg_relances', notion_id: row.id, objet: row.dossier || null, erreur, le: jourParis() }).catch((e) => console.error('cœur (pont) : trace de la copie ratée impossible', e.message));
+  return { action: 'echec', erreur };
+}
 
 // Après modifier_relance : relancé (+1), répondu ou clos (fermée), nouvelle date.
 export const relanceModifiee = (notionId, action, prochaine) => prudent(async () => {
   const k = c();
-  const r = (await k.base.lire('qg_relances', { notion_id: notionId }))[0];
+  const r = await relanceDuCoeur(k.base, notionId); // audit 12 (M2) : alias d'une fiche fusionnée suivi (Notion et cœur fermés ensemble)
   if (!r) return null;
   if (action === 'repondu') return k.fermerRelance(r.id, 'reponse');
   if (action === 'clos') return k.fermerRelance(r.id, 'abandon');
@@ -88,7 +97,7 @@ export const questionsOuvertes = (n = 1, { notion = false, budgetMs = 4000 } = {
   const k = c();
   const [taches, relances] = await Promise.all([k.base.lire('qg_taches', { statut: 'ouverte' }), k.base.lire('qg_relances', { statut: 'ouverte' })]);
   const file = await fileQuestions(k, { taches, relances, questions: [] }, { force: true, notion, budgetMs });
-  const vue = (q) => { const p = presenter(q, { taches, relances }); return { id: q.id, sujet: p.titre, question: p.sous || q.texte, de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
+  const vue = (q) => { const p = presenter(q, { taches, relances }); return { id: q.id, titre: p.titre, question: p.sous || q.texte, de: p.qui || 'Mon QG', objet: p.objet || null, quand: p.quand || null, choix: ['Oui', 'Non'], si_oui: p.oui, si_non: p.non }; };
   return { liste: file.slice(0, n).map(vue), en_attente: Math.max(0, file.length - n) };
 }, { liste: [], en_attente: 0 });
 

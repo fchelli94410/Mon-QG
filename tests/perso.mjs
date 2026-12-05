@@ -1,6 +1,6 @@
 // Tests de l'outil « Mes comptes perso » (sans réseau) : node tests/perso.mjs
 import assert from 'node:assert/strict';
-import { impotBareme, avecReduction, estimer2026, revenuPourPinel, etatPerso, ANNEE_2025 } from '../api/_perso.js';
+import { rejouerAvis, impotBareme, avecReduction, estimer2026, revenuPourPinel, etatPerso, ANNEE_2025 } from '../api/_perso.js';
 // Avis 2026 sur les revenus 2025 : revenu imposable 24 741 → barème 1 446, décote 243, impôt 1 203
 assert.deepEqual(impotBareme(24741), { brut: 1446, decote: 243, net: 1203 });
 assert.equal(impotBareme(10000).net, 0);
@@ -15,4 +15,12 @@ const e = etatPerso();
 assert.ok(e.a2025.controleOk);
 assert.equal(e.a2025.avecPinel.utilisee, 1203);
 assert.equal(ANNEE_2025.points.length, 3);
+// P1 : avis 2026 rejoué depuis les cases de la 2042 déposée (1GB 27 655, 4BA 15, 6DE 163) : déduction 2 766, revenu 24 741, impôt 1 203 ;
+// avec le Pinel oublié (7JW 4 340) : impôt 0 (1 203 € rendus)
+const rj = rejouerAvis(ANNEE_2025);
+assert.deepEqual([rj.deduction, rj.revenuImposable, rj.brut, rj.decote, rj.impot], [2766, 24741, 1446, 243, 1203]);
+assert.deepEqual(rj.ecarts, []);
+const rp = rejouerAvis(ANNEE_2025, { pinel: ANNEE_2025.pinel });
+assert.deepEqual([rp.impot, rp.pinelUtilise], [0, 1203]);
+assert.match(rejouerAvis({ ...ANNEE_2025, cases2042: { cases: { ...ANNEE_2025.cases2042.cases, '1GB': 28655 } } }).ecarts[0], /≠ avis 24741/);
 console.log('OK : Mes comptes perso');

@@ -14,9 +14,11 @@ test('perso 2025 : les gains affichés ne dépassent pas l’impôt payé', () =
 test('perso : la note du gérant ne présente plus une addition fausse', () => {
   assert.doesNotMatch(etatPerso().a2026.noteGerant, /cotisations = 27/);
 });
-test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 €, PER pas déduit deux fois', () => {
-  const e = etatPerso().a2026.sansSalaire;
-  assert.equal(e.revenuGerant, 1500);
+test('perso 2026 sans salaire : revenu de gérant ≈ 1 500 € après PER, PER pas déduit deux fois', () => {
+  // 04/12 (audit M4) : le revenu affiché est AVANT PER (même sens que le formulaire « Calculer ») : 1 500 € + le PER
+  const a = etatPerso().a2026, e = a.sansSalaire;
+  assert.equal(a.revenuGerantSansSalaire, 1500);
+  assert.equal(e.revenuGerant, 1500 + a.per);
   assert.ok(e.revenuImposable > 9000);
 });
 test('perso : déduction de 10 % avec son minimum légal', () => {
@@ -44,7 +46,7 @@ test('FCI : la perte 2026 s’ajoute aux pertes à reporter', () => {
   assert.equal(e.deficitsFin, e.deficitsReportes - e.resultat);
 });
 test('LMNP : taux d’impôt absent → 30 % par défaut, pas 0 %', () => {
-  const ch = { biens: [{ nom: 'X', moisCouverts: 12, recettes: 1000000, recurrentes: 0 }], total: { recettes: 1000000, charges: 0, amort: 0 }, fiscal: { reportsDebut: { deficits: 0, ard: 0 } } };
+  const ch = { an: 2026, biens: [{ nom: 'X', moisCouverts: 12, recettes: 1000000, recurrentes: 0 }], total: { recettes: 1000000, charges: 0, amort: 0 }, fiscal: { reportsDebut: { deficits: 0, ard: 0 } } };
   assert.equal(projeter(ch, { tmi: null }).impot.ir, projeter(ch, { tmi: 30 }).impot.ir);
 });
 test('LMNP : une durée « 0 an » ne donne pas une dotation infinie', () => {

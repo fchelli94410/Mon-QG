@@ -1,0 +1,51 @@
+name: Fiches des pièces (lecture du contenu)
+# 05/12/2026 (plan « collecte sans trou », étape 1 ; api/_pieces.js) : chaque fichier des dossiers suivis est lu UNE fois dans son
+# contenu (texte du PDF ou OCR, puis Gemini) et sa fiche est gardée dans la base (qg_pieces). Chaque appel lit un lot borné
+# (≈ 45 s, 15 fichiers au plus) ; tant qu'il en reste, on rappelle. Un fichier déjà lu n'est relu que s'il a changé.
+# Les journaux n'affichent que des compteurs (jamais le nom ni le contenu d'un fichier).
+on:
+  schedule:
+    - cron: '23 2 * * *' # vers 3 h 23 / 4 h 23 (heure de Paris)
+  workflow_dispatch:
+    inputs:
+      domaine:
+        description: 'lmnp, fci, chelsy ou perso'
+        required: false
+        default: 'lmnp'
+      an:
+        description: 'année (vide = année en cours)'
+        required: false
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: pieces-${{ inputs.domaine || 'lmnp' }}
+  cancel-in-progress: false
+jobs:
+  fiches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5] # 05/12 (règle 7) : 6 robots en même temps, chacun sa part de la pile
+    steps:
+      - name: Lire les fichiers sans fiche
+        env:
+          DOMAINE: ${{ inputs.domaine || 'lmnp' }}
+          AN: ${{ inputs.an }}
+          PART: ${{ matrix.part }}
+        run: |
+          COMPTEURS='{part, suivis, aJour, lues, restants, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
+          VIDE=0
+          for i in $(seq 1 60); do
+            JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$AN&part=$PART&parts=6" || echo '{}')
+            echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
+            [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && exit 0
+            # règle 5 : passage sans fiche nouvelle (réponse illisible, rien lu, ou tout le lot en échec hors scans) ; 3 de suite = arrêt et alerte
+            if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and (([.erreurs[]? | select(.erreur | test("^(illisible|quarantaine)") | not)] | length) < .lues)' 2>/dev/null)" = "true" ]; then VIDE=0; else VIDE=$((VIDE+1)); fi
+            [ "$VIDE" -ge 3 ] && { echo '3 passages de suite sans fiche nouvelle : arrêt (alerte)'; exit 1; }
+            [ "$VIDE" -gt 0 ] && sleep 20 || sleep 2
+          done
+          echo 'pas fini en 60 lots : la suite au prochain tour'
