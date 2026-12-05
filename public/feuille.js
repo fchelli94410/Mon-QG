@@ -11,7 +11,7 @@
     if (!f) return `<section class="bloc"><h2>Feuille de contrôle ${esc(an)}</h2><p class="sous">Pas encore de feuille : les chiffres de ${esc(an)} ne sont pas prêts.</p></section>`;
     const s = f.signature || { etat: 'non signée' };
     const etat = s.etat === 'signée' ? `✅ Signée le ${esc(quand(s.quand))}` : s.etat === 'à resigner' ? '⚠ À resigner : un chiffre a changé depuis la signature' : 'Pas encore signée';
-    const bouton = s.etat === 'signée' ? '' : f.signable ? `<button class="plein" data-signer="${esc(decl)}" data-an="${esc(an)}">Je signe</button>` : `<p class="erreur">Signature impossible : ${esc(f.raisons.join(' ; '))}</p>`;
+    const bouton = s.etat === 'signée' ? `<button class="plein" data-imprimer>Imprimer ou garder en PDF</button>` : f.signable ? `<button class="plein" data-signer="${esc(decl)}" data-an="${esc(an)}">Je signe</button>` : `<p class="erreur">Signature impossible : ${esc(f.raisons.join(' ; '))}</p>`;
     const lignes = f.lignes.map((l) => `<tr${l.controles.some((c) => !c.ok) ? ' class="ko"' : ''}><td class="num">${l.n}</td><td>${esc(l.formulaire)}</td><td class="num">${esc(l.case)}</td><td class="txt">${esc(l.clair)}</td><td>${eur(l.montant)}${l.ecartN1 ? ' <small class="a-verifier">très différent de l’an dernier</small>' : ''}</td><td class="txt"><small>${esc(l.sources.map((x) => x.nom).join(', ') || 'sans pièce')}</small></td></tr>`).join('');
     const totaux = f.totaux.length ? `<p class="sous">Totaux de contrôle à comparer avec impots.gouv : ${f.totaux.map((t) => `${esc(t.nom)} = ${eur(t.montant)}`).join(' · ')}</p>` : '';
     return `<section class="bloc feuille"><h2>Feuille de contrôle : ${esc(f.titre)} ${esc(an)}</h2>
@@ -32,6 +32,20 @@
       el.innerHTML = rendu(j.feuille, decl, an);
     } catch (e) { el.innerHTML = `<section class="bloc"><p class="erreur">Feuille de contrôle illisible : ${esc(e.message)}</p></section>`; }
   }
+
+  // FC1 : feuille signée = PDF (impression du navigateur, seule la feuille est imprimée, tout dépliée)
+  document.addEventListener('click', (ev) => {
+    const p = ev.target instanceof Element ? ev.target.closest('[data-imprimer]') : null;
+    if (!p) return;
+    const sec = p.closest('.feuille'); if (!sec) return;
+    sec.querySelectorAll('details').forEach((d) => { d.open = true; });
+    document.body.classList.add('imprime-feuille'); sec.classList.add('a-imprimer');
+    window.print();
+    document.body.classList.remove('imprime-feuille'); sec.classList.remove('a-imprimer');
+  });
+  const st = document.createElement('style');
+  st.textContent = '@media print{body.imprime-feuille *{visibility:hidden}body.imprime-feuille .a-imprimer,body.imprime-feuille .a-imprimer *{visibility:visible}body.imprime-feuille .a-imprimer{position:absolute;left:0;top:0;width:100%}body.imprime-feuille .a-imprimer button{display:none}}';
+  document.head.appendChild(st);
 
   document.addEventListener('click', async (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('[data-signer]') : null;
