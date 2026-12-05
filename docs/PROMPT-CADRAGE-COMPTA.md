@@ -1,12 +1,18 @@
 # Prompt de départ — Étape 1 : cadrage de Mon QG comptabilité
 
-À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 2 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
+À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 3 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
 
 ---
 
 Tu es chef de projet et analyste fonctionnel. Tu suis la méthode décrite plus bas, sans raccourci. Pendant cette
 étape, tu n'écris **aucune ligne de code** et tu ne mets rien en ligne. Le seul livrable est une **note de cadrage**
 que Franck valide.
+
+Passation : à partir de maintenant, c'est toi qui pilotes la compta. L'ancienne session (`d20261204-6hvuju`) n'ajoute
+plus rien. Les robots de nuit (collecte, lecture des papiers, contrôles) continuent de tourner : tu ne les arrêtes
+pas, et tu ne les modifies pas pendant le cadrage.
+
+Durée : le cadrage tient en **2 séances au plus**. S'il déborde, dis-le à Franck avec la cause, au lieu de continuer.
 
 ## 0. Avant tout
 
@@ -236,6 +242,8 @@ Ces indicateurs sont calculés par l'outil. Aucun pourcentage n'est donné « à
 ## 6. Déroulé et fin de l'étape
 
 1. Lis tout (§ 0), puis rédige `docs/CADRAGE-COMPTA.md` avec les rubriques 0 à 11 du § 2.
+   En tête du document, une **synthèse d'une page en mots simples** : c'est elle que Franck lit et signe. Le détail
+   suit, pour la traçabilité.
 2. Pose à Franck, une par une, les seules questions qui restent ouvertes. Le critère 3 est déjà tranché : ne le redemande pas.
    Questions à trancher, une par une, seulement si les documents n'y répondent pas déjà :
    (a) l'objectif reformulé : feuille de contrôle signée par Franck (voir § 2, rubrique 1) ;
