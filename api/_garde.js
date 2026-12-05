@@ -236,7 +236,12 @@ export async function controle({ finA = Date.now() + 45000, partie = 0 } = {}) {
       return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
     });
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
-    if (partie !== 1) for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
+    const { CHRONO } = await import('./_gestion.js');
+    if (partie !== 1) for (const s of Object.keys(SOCIETES)) {
+      await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
+      const c = controles[controles.length - 1]; // 05/12 soir : chronomètre de l'écran (où passe le temps), même s'il a été coupé
+      if (c && CHRONO[s]) c.erreur = `${c.erreur || ''} [chrono ${Object.entries(CHRONO[s]).map(([k, v]) => `${k} ${v} ms`).join(', ')}]`.trim();
+    }
   }
   return bilanControle(controles);
 }

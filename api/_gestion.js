@@ -340,6 +340,8 @@ async function attendusMonQG(soc) {
 const caches = new Map(); // société|an → { t, data }
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
+// 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
+export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const soc = societeDe(societe);
@@ -351,7 +353,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const c = caches.get(cle);
   if (!frais && c && Date.now() - c.t < 5 * 60000) return { ...c.data, depuisCache: true };
   const chemins = [...new Set(soc.groupes.flatMap((gr) => cheminsGroupe(gr, an, true)))];
-  const lus = new Map();
+  const lus = new Map(), t0 = Date.now(), ch = CHRONO[soc.id] = {}, top = (k) => { ch[k] = Date.now() - t0; };
   for (let i = 0; i < chemins.length; i += 4) {
     const lot = chemins.slice(i, i + 4);
     const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
@@ -359,13 +361,16 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   }
   // 04/12 (audit) : seul un fichier absent (404) vaut « aucune décision » ; une lecture en échec est dite (erreursLecture).
   // Les décisions « une fois » (…|unique) des autres années valent aussi pour celle-ci (comme decisionsCorrigees du LMNP).
+  top(`dossiers OneDrive (${chemins.length})`);
   const erreursDecisions = [];
   const lireDec = (a) => lireDecisions(at, soc.decisions(a)).then((r) => { if (r.erreur) erreursDecisions.push(r.erreur); return r.decisions; });
   const [decisionsAn, autresDec, attendus] = await Promise.all([lireDec(an), Promise.all([an - 3, an - 2, an - 1, an + 1].map(lireDec)), attendusMonQG(soc)]);
+  top('décisions et attendus');
   const decisions = decisionsAvecUniques(decisionsAn, autresDec);
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
   const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
+  top('recherche partout');
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null, envoisCoupe = false;
   // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
@@ -379,18 +384,22 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
     }
     return tous;
   }).catch((e) => { envoisErreur = e.message; return []; });
+  top('mails envoyés');
   // 05/12 (audit 9) : avant `.catch(() => ({}))` mis en cache → un chiffre déjà connu redevenait « à demander » pendant 5 min
   let notesErreur = null;
   const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; });
+  top('chiffres connus');
   const persoNotes = avecNotes(PERSO, notes, notesErreur);
   // 05/12 (COL2) : fiches d'identité des papiers (contenu lu la nuit) ; base non lue → classement par le nom seulement, et c'est dit
   const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => ((x && x.fichiers) || []).map((f) => f.id))).catch((e) => ({ fiches: null, erreur: e.message }));
+  top('fiches des pièces');
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
     const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
     data.chiffresARelire = chiffresARelire(notes); // 05/12 (faille A09)
   }
+  top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
   data.autocontrole = autocontroleGestion(data);
