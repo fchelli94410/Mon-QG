@@ -18,7 +18,7 @@ export function avecConsigneChiffres(r) {
 // Audit 04/12 (M11) : mail retenu par une recherche (un seul candidat) : toujours montré, jamais pris en silence
 const mailVu = (m) => ({ sujet: m.subject, recu: m.receivedDateTime, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address) });
 // Lignes de etat_gestion pour un état de case (pure, testée) ; 04/12 (audit) : mal_adresse transmis à Claude
-export const lignesEtatGestion = (d, etat) => (d.groupes || []).flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.malAdresse ? { mal_adresse: c.malAdresse } : {}), ...(c.connu ? { deja_connu: c.connu.texte || `${c.connu.libelle} : ${c.connu.montant} €` } : {}) }))));
+export const lignesEtatGestion = (d, etat) => (d.groupes || []).flatMap((g) => g.docs.flatMap((doc) => doc.cases.filter((c) => c.etat === etat).map((c) => ({ groupe: g.nom, document: doc.nom, periode: c.periode, cle: `doc|${g.id}|${doc.id}|${c.periode}`, libelle: c.libelle, ou: doc.ou, ...(c.demande ? { deja_demande: `à ${c.demande.a || '?'} le ${c.demande.date} (« ${c.demande.objet} »)` } : c.aDemander ? { pas_encore_demande: true } : {}), ...(c.malAdresse ? { mal_adresse: c.malAdresse } : {}), ...(c.connu ? { deja_connu: c.connu.texte || `${c.connu.libelle} : ${c.connu.montant} €` } : {}) }))));
 export const OUTILS = [
   {
     name: 'noter_bilan',
@@ -313,8 +313,23 @@ export const OUTILS = [
         const d = await etatGestion(at, { societe: a.societe, an: a.an, frais: true });
         if (d.erreur) return d;
         const lignes = (etat) => lignesEtatGestion(d, etat);
-        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
+    }
+  },
+  {
+    name: 'decider_gestion',
+    title: "Enregistrer une décision sur l'écran « Ce qui manque » (FCI, Chelsy, perso, participations)",
+    description: "Fait le clic de l'écran « Ce qui manque » d'une société. cle vient de etat_gestion : a_verifier[].cle ou manquants[].cle (doc|… : decision « sansobjet », « introuvable » ou « depose ») ou a_classer[].cle (fic|… : « ignore », « doublon », « suivre » ou « <groupe>|<doc> »). preuve = ce qui prouve la décision (ex. relevé PayPal : aucun paiement OpenAI en juin) ou les mots de Franck. Rien n'est effacé ; refusé sans sauvegarde de moins de 26 h.",
+    inputSchema: { type: 'object', required: ['societe', 'cle', 'decision', 'preuve'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy', 'perso', 'participations'] }, cle: { type: 'string' }, decision: { type: 'string' }, preuve: { type: 'string', description: 'Pièce ou mots de Franck qui justifient la décision.' }, an: { type: 'number' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    async run(a) {
+      if (!String(a.preuve || '').trim()) return { erreur: 'Preuve absente : dis ce qui justifie la décision.' };
+      const at = await jetonServeur('Files.ReadWrite offline_access');
+      if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
+      const an = Number(a.an) || Number(dayParis(new Date()).slice(0, 4));
+      try { const { deciderGestion } = await import('./_gestion.js'); return await deciderGestion(at, a.societe, an, a.cle, a.decision); }
+      catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
   {
