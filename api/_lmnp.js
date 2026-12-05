@@ -364,18 +364,26 @@ export function decisionsCorrigees(decisions, autresAnnees = []) {
 const TYPE_DOC = /\.(pdf|jpe?g|png|heic)$/i;
 const PAS_JUSTIFICATIF = CONFIG_LMNP.pasJustificatif; // documents de travail jamais demandés (config/lmnp.json). // 26/11 : une dépense (facture d'achat, ticket) se suit par les dépenses, pas ici
 const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
-export function nonReconnus(docs, fichiers, an, decisions = {}) {
+// 05/12 (audit 11, M1) : un fichier RECONNU mais SANS période ne disparaît jamais : il est « à classer » partout, même dans les
+// dossiers où les inconnus ne sont pas signalés (banques et fiscal LMNP, groupes « sansClasser » ou « tout fichier » des sociétés :
+// opts.reconnusSeulement) et même sans aucune date dans le nom (il est dans les dossiers lus pour l'année). opts.periode(nom, d, doc, f) :
+// période propre à l'appelant (revenus « apres » des sociétés : dossier « Revenus AAAA »), sinon periodeDuDocument.
+export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
+  const periode = opts.periode || ((nom, d, doc) => periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
   return fichiers.filter((f) => {
     if (!f.id || vus.has(f.id)) return false;
     vus.add(f.id);
     const nom = nfc(f.nom);
     if (f.pour || decisions[`fic|${f.id}`] || !TYPE_DOC.test(nom) || EXCLU.test(nom) || MONTANT.test(nom) || PAS_JUSTIFICATIF.test(nom)) return false;
     const d = dateDuNom(nom) || anneeDuNom(nom); // 04/12 (audit gestion-M7) : un nom sans date mais qui cite l'année n'est plus invisible
-    if (!d || d.an !== an) return false;
-    const lus = docs.filter((doc) => doc.mots && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
+    // opts.tous : dossier propre à un document (relevés d'une banque) : chaque fichier y est ce document
+    const lus = opts.tous ? docs : docs.filter((doc) => doc.mots && String(doc.mots) !== '/./' && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
     // 04/12 (audit 5, M1) : reconnu mais sans période pour aucun de ses documents (ni mois, ni trimestre, ni exercice) : signalé, pas avalé
-    return !lus.length || lus.every((doc) => doc.freq !== 'unique' && doc.freq !== 'cumul' && !periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
+    const sansPeriode = lus.length > 0 && lus.every((doc) => doc.freq !== 'unique' && doc.freq !== 'cumul' && !periode(nom, d, doc, f));
+    if (sansPeriode) return !d || d.an === an;
+    if (opts.reconnusSeulement || !d || d.an !== an) return false;
+    return !lus.length;
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
 // Questions LMNP posées à Franck (Journal Mon QG, Type Coach, Titre « LMNP : … », pas encore répondues)
@@ -470,7 +478,10 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     }).filter((d) => d.cases.length); // document absent cette année-là (parAn) : pas de ligne
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
-    const aClasser = b.id === 'banques' || b.id === 'fiscal' ? [] : nonReconnus(b.docs, fichiersBien, an, decisions);
+    // 05/12 (audit 11, M1) : banques et fiscal : pas d'inconnus signalés, mais un fichier reconnu sans période y est « à classer »
+    // dossier propre d'un document (« {BANQUES}/BRED/2025 ») : tout fichier de l'année y est ce document ; sans période → à classer
+    const aClasser = [...nonReconnus(b.docs, fichiersBien, an, decisions, { reconnusSeulement: b.id === 'banques' || b.id === 'fiscal' }),
+      ...b.docs.filter((doc) => doc.dossier).flatMap((doc) => nonReconnus([doc], ((lus.get(`${doc.dossier}/${an}`) || {}).fichiers || []).map(classe), an, decisions, { tous: true }))];
     return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
