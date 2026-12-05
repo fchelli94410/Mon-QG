@@ -295,6 +295,10 @@
     "DSAA": 0
    },
    "expliquees": {
+    "0VA": "Normal : en 2024 la déclaration a été déposée par la comptable comme tiers de confiance (case 0VA « Tiers de confiance » sur la déclaration 2024) ; en 2025 elle ne l’a pas été (lu le 05/12/2026 dans les deux PDF).",
+    "5RO": "Normal : en 2024 le déficit LMNP de 2019 (14 219 €) était écrit deux fois, en 5RO (BIC « autres que locations meublées ») et en 5GF (locations meublées). Sa disparition en 2025 corrige ce doublon (lu le 05/12/2026).",
+    "5RP": "Normal : même doublon en 2024 pour le déficit LMNP de 2020 (7 718 €), écrit en 5RP et en 5GG. Disparition = correction du doublon (lu le 05/12/2026).",
+    "7JW": "Oubli du Pinel (4 340 €) dans la déclaration déposée le 03/06/2026, corrigé en ligne le 30/11/2026 (mail des impôts « Votre correction en ligne a bien été enregistrée » et confirmation de Marie Soubise, Fideliance).",
     "DSCA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : cotisations à réintégrer (DSCA) et facultatives (DSEA) remplacées par la rémunération brute de cotisations (DSEC).",
     "DSEA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : remplacée par DSEC.",
     "DSEC": "Nouvelle case de la DRI (revenus 2025), remplace DSCA et DSEA."

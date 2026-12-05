@@ -36,11 +36,12 @@ test('déclaration pas encore préparée : orange, jamais vert', () => {
   assert.ok(r.blocs.filter((b) => b.feu === 'orange').length >= 4);
 });
 
-test('données réelles : 2025 en rouge sur la 2042 (7JW disparue), 2026 jamais vert tant que rien n’est préparé', () => {
+test('données réelles : 2025 en rouge sur la 2042 (déficit 5GG disparu), 2026 jamais vert tant que rien n’est préparé', () => {
   const e = etatPerso();
   const a25 = e.avantDepot.find((x) => x.annee === e.anneeCloturee), a26 = e.avantDepot.find((x) => x.annee === e.annee);
   assert.equal(a25.blocs[0].feu, 'rouge');
-  assert.ok(a25.blocs[0].points.some((p) => /7JW/.test(p.texte)));
+  assert.ok(a25.blocs[0].points.some((p) => /5GG/.test(p.texte)));
+  assert.ok(!a25.blocs[0].points.some((p) => /7JW|5RO|5RP|0VA/.test(p.texte)), 'causes écrites le 05/12');
   assert.ok(a25.changements.some((c) => c.case === '7JW' && c.quoi === 'disparue'));
   assert.notEqual(a26.feu, 'vert');
   assert.ok(!a25.blocs.some((b) => b.points.some((p) => /Loi de finances|Étape du/.test(p.texte))), 'la loi 2027 ne concerne pas les revenus 2025');
