@@ -211,11 +211,11 @@
   // mais en ORANGE « vérifier » (en cours d'année un écart partiel peut être normal) ; le rouge reste aux erreurs du moteur
   // 05/12 (audit 8) : une source non lue (base commune en panne, correction ignorée, provisions illisibles) = orange aussi
   const nonFiable = (c) => bloquant(c) || ecartsCommun(c).length > 0 || sourcesNonLues(c).length > 0;
-  const sourcesNonLues = (c) => (c && c.sourcesNonLues) || [];
+  const sourcesNonLues = (c) => (c && c.sourcesNonLues) || [], noteFEC = (c) => ((c && c.notesFEC) || []).length ? `<p class="sous" style="color:#d35400">⚠ ${c.notesFEC.map(esc).join(' · ')}</p>` : ''; // audit 12 (m3) : FEC non conforme, chiffres justes
   function alerteSources(c) {
-    const l = sourcesNonLues(c); if (!l.length) return '';
+    const l = sourcesNonLues(c); if (!l.length) return noteFEC(c);
     return `<section class="bloc alerte"><h2>⚠ ${c.sourceCommune ? 'Base commune non lue / correction ignorée' : 'Source non lue'} — vérifier avant de déclarer</h2>
-      <ul class="points">${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="sous">Le contrôle n'a pas pu se faire sur les vrais chiffres : actualise dans une minute. <a href="/perso?o=commun">Voir ou corriger la base</a></p></section>`;
+      <ul class="points">${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="sous">Le contrôle n'a pas pu se faire sur les vrais chiffres : actualise dans une minute. <a href="/perso?o=commun">Voir ou corriger la base</a></p>${noteFEC(c)}</section>`;
   }
   const bloquant = (c) => !!c && (((c.erreurs || []).length > 0) || !!(c.autocontrole && !c.autocontrole.ok));
   const ecartsCommun = (c) => ((c && c.coherence) || []).filter((x) => !x.ok);

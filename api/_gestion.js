@@ -7,7 +7,7 @@ import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
-import { cases, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
+import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 // 04/12 : sociétés, groupes, dossiers OneDrive et documents attendus (FCI, Chelsy Invest, perso, sociétés en contrôle) :
@@ -36,9 +36,17 @@ export function anneeRevenus(f, apres) {
   const p1 = m ? periodeDuDocument(f.nom, m, sorte, 'modif') : null;
   return p1 ? p1.annee : null;
 }
+// Période d'un fichier pour « à classer » : même règle que les cases (revenus « apres » : anneeRevenus, dossier « Revenus AAAA » compris)
+const periodeGestion = (nom, d, doc, f) => {
+  if (!doc.apres) return periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite');
+  const a = anneeRevenus({ ...f, pour: undefined }, doc.apres);
+  return a === null ? null : { annee: a };
+};
 // Cases d'un document : moteur LMNP, plus « apres » (document des revenus d'une année, reçu l'année suivante)
 // et « siDossier » ([dossier, nom]) : dans un dossier dont le chemin dit déjà le bien, un nom plus court suffit
 export function casesGestion(doc, fichiers, an, auj) {
+  doc = docDeLAnnee(doc, an); // 05/12 (audit 16, m2) : même document de l'année que cases() et « à classer »
+  if (doc.absent) return [];
   if (doc.siDossier) {
     const [reD, reN] = doc.siDossier;
     fichiers = fichiers.map((f) => (!f.pour && reD.test(String(f.dossier || '').normalize('NFC')) && reN.test(f.nom) && !EXCLU.test(f.nom) ? { ...f, pour: doc.id } : f));
@@ -254,7 +262,8 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     const entiteGr = soc.id === 'perso' ? entite : gr.attendu || soc.attendu;
     // perso : un mail qui cite une société (FCI, Chelsy, participations) n'est pas une demande pour les impôts perso
     const entiteMails = soc.id === 'perso' ? (soc.horsMails ? { test: (t) => !soc.horsMails.test(t) } : null) : gr.attendu || soc.attendu;
-    const docs = gr.docs.map((doc) => {
+    const docs = gr.docs.map((d0) => {
+      const doc = docDeLAnnee(d0, an); // 05/12 (audit 16, m2) : document de l'année partout (cases, décisions, demandes, ligne)
       let fs = fichiers;
       // dossiers propres au document (ex. factures Fideliance de Chelsy Invest dans 224)
       // dossiersMots : filtre des fichiers venus de ces dossiers seulement (ex. dans 211 Juridique, seules les décisions sur les comptes)
@@ -262,7 +271,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
       // « tout fichier » (factures du mois) : sauf ceux reconnus ou classés comme un autre document du groupe (un Navigo n'est pas la note du mois)
       if (String(doc.mots) === '/./') fs = fs.filter((f) => (f.pour ? f.pour === doc.id : !autres.some((d) => d.mots.test(f.nom))));
       const cs = appliquerDecisions(gr.id, doc, casesGestion(doc, fs, an, auj), decisions, auj)
-        .map((c) => { const t = partout.length ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, entiteGr) : null; return t ? marquerAilleurs(c, t) : c; })
+        .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
         // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
         .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
       return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), cases: cs };
@@ -270,7 +279,12 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     // « À classer » : seulement là où chaque fichier doit être un document précis (pas le dossier des factures du mois)
-    const aClasser = gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./') ? [] : nonReconnus(docsSociete, fichiers, an, decisions);
+    // 05/12 (audit 11, M1) : ailleurs (« sansClasser », factures du mois), seul un fichier reconnu SANS période y est signalé : jamais avalé
+    // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
+    const ids = new Set(fichiers.map((f) => f.id));
+    const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
+      ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser };
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };

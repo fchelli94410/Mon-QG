@@ -3,6 +3,7 @@
 
 export const COLONNES_FEC = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'];
 const OBLIGATOIRES = ['JournalCode', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit'];
+export const SEP_NON_REGLEMENTAIRE = 'FEC séparé par « ; » : format non réglementaire (art. A47 A-1 du LPF : tabulation ou « | ») ; chiffres lus et contrôlés, mais redemande au cabinet un FEC conforme avant tout envoi à l’administration';
 
 export function montantCentimes(v) {
   const s = String(v == null ? '' : v).replace(/[\s  ]/g, '').replace(',', '.');
@@ -20,8 +21,16 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
   const brut = String(texte || '').replace(/^﻿/, '');
   const lignes = brut.split(/\r?\n/).filter((l) => l.trim() !== '');
   if (!lignes.length) return { erreurs: ['FEC vide'], lignes: 0 };
-  const sep = lignes[0].includes('\t') ? '\t' : lignes[0].includes('|') ? '|' : null;
+  // 05/12 (audit 11, M3) : « ; » toléré AVEC une remarque, seulement si l'en-tête porte toutes les colonnes obligatoires.
+  // L'art. A47 A-1 du LPF n'admet que la tabulation ou « | » : un FEC en « ; » (export CSV du logiciel du cabinet) n'est pas
+  // réglementaire, mais ses chiffres sont ceux du cabinet et passent les mêmes contrôles (colonnes, montants, équilibre ;
+  // un « ; » dans un libellé fait une colonne de trop → ligne refusée). Le refuser renverrait sur la balance de la config,
+  // moins sûre. La remarque reste visible (contrôle « format réglementaire » en échec) : à redemander au cabinet avant
+  // tout envoi à l'administration (FEC non conforme = amende, art. 1729 D du CGI).
+  const pv = !/[\t|]/.test(lignes[0]) && OBLIGATOIRES.every((k) => lignes[0].split(';').map((x) => x.trim()).includes(k));
+  const sep = lignes[0].includes('\t') ? '\t' : lignes[0].includes('|') ? '|' : pv ? ';' : null;
   if (!sep) return { erreurs: ['séparateur introuvable (tabulation ou barre verticale attendues)'], lignes: 0 };
+  const remarques = pv ? [SEP_NON_REGLEMENTAIRE] : [];
   const en = lignes[0].split(sep).map((x) => x.trim());
   const ix = Object.fromEntries(en.map((k, i) => [k, i]));
   const manque = OBLIGATOIRES.filter((k) => !(k in ix));
@@ -52,7 +61,7 @@ export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'
   const fnp = comptes['408100'] || null;
   return {
     // 04/12 (audit) : exercice = année de la dernière écriture (un exercice juillet-juin a autant de lignes sur 2 années)
-    lignes: n, erreurs, annee: Number(derniere.slice(0, 4)) || null,
+    lignes: n, erreurs, remarques, annee: Number(derniere.slice(0, 4)) || null,
     equilibre: { debit, credit, ok: debit === credit },
     ecrituresDesequilibrees: desequilibrees,
     comptes,
