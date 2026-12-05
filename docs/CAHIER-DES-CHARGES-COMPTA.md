@@ -69,6 +69,7 @@ liées : T9, SUI2, SUI3.
 | COL9 | Une facture pour plusieurs paiements, et l'inverse | S | Cad. | les deux cas rapprochés sans doublon ni trou | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
 | COL10 | Factures électroniques : import depuis la plateforme agréée (Factur-X, UBL, CII), fichier d'origine gardé | S | Off. (réception obligatoire depuis le 1/09/2026) | une facture de la plateforme arrive dans la bonne case avec son fichier d'origine | à écrire (étape 5) | à faire | daté (plateforme choisie avant le 15/12) | 2 |
 | COL11 | Relance des gérants de SCI pour la 2072 en avril ; alerte si absente au 30 avril | S | Cad. | brouillon de relance prêt le 1/04 ; alerte le 30/04 | à écrire (étape 5) | à faire | daté (avril 2027) | 0,5 |
+| COL12 | La banque juge aussi les entrées d'argent (coupons, dividendes, loyers hors plateforme) : un mois « seulement si mouvement » passe seul à « sans objet » s'il n'y a rien sur le relevé, sinon le papier est exigé ; plus aucune case « à vérifier » laissée à deviner (trou vu le 05/12 : compte-titres FCI) | M | F | 0 case « à vérifier » quand le relevé du mois est rangé ; un coupon fictif sur le relevé rend son avis obligatoire | à écrire (étape 5) | à faire | à faire | 2 |
 
 ### 4.2 Location meublée (LMNP)
 
