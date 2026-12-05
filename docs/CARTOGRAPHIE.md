@@ -1,6 +1,6 @@
 # Mon QG — Cartographie complète (fonctionnelle et technique)
 
-Version 1 du 03/12/2026, partie « QG » revue à l'audit de cohérence du même jour (`docs/AUDIT-2026-12-03.md`). Règles en vigueur : `docs/REGLES.md`. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
+Version 1 du 03/12/2026 (moteur des déclarations ajouté le 05/12, § 4.10), partie « QG » revue à l'audit de cohérence du même jour (`docs/AUDIT-2026-12-03.md`). Règles en vigueur : `docs/REGLES.md`. Rédigée à partir du code réel du dépôt (pas de mémoire). Les points non vérifiés sont marqués **À CONFIRMER**.
 Objet : donner à n'importe quel développeur (ou à Claude dans une nouvelle discussion) la carte entière de l'outil, pour l'auditer, le corriger et le faire évoluer sans rien casser.
 
 ---
@@ -91,6 +91,16 @@ Répond à une question de compta avec les lignes du grand livre / FEC / registr
 
 ### 4.9 Configuration (`config/*.json`, `api/_config.js`, 04/12)
 Les biens, sociétés, gestionnaires, dossiers OneDrive, documents attendus, contrats des robots, chiffres de référence (bilans, déclarations, base commune) et règles fiscales sont des fichiers JSON dans `config/`, lus et **vérifiés au chargement** par `api/_config.js` (une configuration fausse arrête le chargement). Ajouter un bien = l'ajouter dans `config/lmnp.json`, sans code. Les écrans reçoivent les couleurs et la liste des sites des robots par l'API. Détail et format : `docs/CONFIGURATION.md`. Gardes : `tests/config.test.js` (mêmes résultats qu'avant, aucun nom de bien ni montant écrit en dur).
+
+### 4.10 Moteur des 4 déclarations (04-05/12, objectif « zéro faille »)
+Chaîne complète, du papier à la case à taper sur impots.gouv.fr :
+1. **Documents** : OneDrive + pièces jointes Outlook (`_pj.js`), lus par `lire_piece_jointe` ; chiffre tiré d'un scan relu deux fois (`noter_chiffre`, T7).
+2. **Écritures** (FCI, Chelsy) : `_releves.js` lit les relevés Crédit Agricole de chaque compte (contrôle des totaux et soldes au centime), `_ecritures.js` (`comptaTenue`) passe les écritures à partie double (virements internes 580000, intérêts courus extournés, plus-values titres), points à trancher listés.
+3. **Liasses IS** (FCI, Chelsy) : `_liasse_is.js` + `config/liasse_is.json` : 2033-A à G, 2065, 2065 bis, 2572, depuis le FEC ou les écritures ; parts des SCI calculées depuis leurs comptes (`_chelsy.js`, C3).
+4. **LMNP** : `_lmnp.js`, `_lmnp_calculs.js` (2033-A/B, 2031, 2031 bis, limite 39 C), registre 2026.
+5. **Perso** : `_perso.js` (barème, 2042, 2044, DRI, 3916 ; `rejouerAvis` rejoue l'avis depuis les cases déposées), comparaison case par case N-1/N.
+6. **Contrôles transverses** : plafond du réel simplifié (`_regime.js`), règles fiscales datées et sourcées (`config/fiscalite.json`, veille), calendrier des dates limites, écran « Avant dépôt » (`_avant_depot.js`, feu par déclaration).
+7. **Preuves** : `docs/MATRICE-EXIGENCES.md` (une exigence → un test) et `docs/AUDIT-FAILLES.md` (compteur `scripts/compteur-failles.mjs`) ; 2025 refait à l'euro dans `tests/liasse-is.test.js`, `tests/liasse-lmnp-2025.test.js`, `tests/perso.mjs`.
 
 ### 4.8 Voix
 Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
