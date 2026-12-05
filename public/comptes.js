@@ -174,10 +174,19 @@
     const du = ok + reste + verif;
     return { pct: du ? Math.floor((ok * 100) / du) : 100, reste, verif };
   }
+  // 05/12 (T9) : 100 % seulement si les papiers, la banque (aucun débit bloquant) et la signature de la feuille sont verts
+  // (signer n'est possible que si tous les contrôles sont verts) ; sinon 99 % au plus, avec ce qui reste.
+  function arrivee(o) {
+    const m = (etat[o.id] || {}).manque, a = avancement(m);
+    if (!a) return a;
+    const juge = m && m.pointage && m.pointage.juge, sig = feuxEtat && feuxEtat.signatures ? feuxEtat.signatures[o.id] : undefined;
+    const autres = [juge && juge.bloquant ? 'banque : débits à justifier' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
+    return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
+  }
   function blocArrivee() {
     const lignes = OUTILS.filter((o) => !o.controle).map((o) => {
-      const a = avancement((etat[o.id] || {}).manque), err = ((etat[o.id] || {}).manque || {}).erreur;
-      const txt = !a ? (err ? 'illisible pour l’instant' : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : ''].filter(Boolean).join(', ');
+      const a = arrivee(o), err = ((etat[o.id] || {}).manque || {}).erreur;
+      const txt = !a ? (err ? 'illisible pour l’instant' : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : '', ...a.autres].filter(Boolean).join(', ');
       const pct = a ? a.pct : 0;
       return `<a class="arr-ligne" href="${o.url}${o.url.includes('?') ? '&' : '?'}o=manque"><span class="arr-nom">${esc(o.nom)}</span>
         <span class="arr-barre"><span style="width:${pct}%;background:${pct === 100 ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"></span></span>
@@ -197,7 +206,7 @@
     let vieux = 0;
     for (const o of dec) { const m = etat[o.id].manque; if (m.erreur) continue; for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) if (c.etat === 'manque' && c.limite && c.limite < lim) vieux++; }
     const arr = dec.map((o) => { const a = avancement(avant[o.id]); return `${o.nom}:${a ? a.pct : '-'}`; }).join(',');
-    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}`).then((j) => { feuxEtat = j; rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
+    api(`/api/home?op=feux&arrivee=${encodeURIComponent(arr)}&vieux=${vieux}&an=${AN}`).then((j) => { feuxEtat = j; rendu(); }).catch((e) => { feuxEtat = { erreur: window.QG_lisible(e.message) }; rendu(); });
   }
   function blocFeux() {
     if (!feuxEtat) return '<section class="carte2 feux"><h3>Terminé quand les 3 feux sont verts</h3><p>Lecture…</p></section>';

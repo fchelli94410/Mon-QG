@@ -278,5 +278,9 @@ export async function declarationSociete(op, texteAn, jeton) {
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
   const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null;
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
-  return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue), horsLigne: !at };
+  const r = /** @type {any} */ (liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue));
+  // 05/12 (FC1, FC2) : feuille de contrôle dans l'ordre de saisie (config/efi.json › is) ; pièce source = FEC ou balance lue
+  const { EFI } = await import('./_config.js'); const { construireFeuille } = await import('./_feuille.js');
+  const feuille = r.a && !r.nonLu && !r.provisoire ? construireFeuille(/** @type {any} */ (EFI).is, { ...r, controles: [...(r.controles || []), ...(r.erreurs || []).map((e) => ({ nom: `erreur : ${e}`, ok: false }))] }, { an, sources: { fec: [{ nom: r.source.nom }] } }) : null;
+  return { ...r, feuille, horsLigne: !at };
 }

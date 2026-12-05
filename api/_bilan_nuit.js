@@ -100,7 +100,10 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
     return echeances(CALENDRIER, date).echeances.filter((e) => /déclaration|liasse|2031|2033|2065|2042|solde/i.test(e.quoi));
   })();
   const arrivee = (await lit('arrivee').catch(() => null))?.lignes || [];
-  const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, maintenant });
+  // R2 (CP32) : une règle gelée modifiée = alerte bloquante
+  const { FISCALITE_BRUT } = await import('./_config.js'); const { gelsRompus } = await import('./_regles_gel.js');
+  const controles = gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }));
+  const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);
   await ecrit(`nuit:${date}`, { ...nuit, quand: new Date(maintenant).toISOString() });
@@ -121,11 +124,13 @@ export async function noterDefaut(d, { lire, ecrire } = {}) {
 }
 
 // SUI4 : feux pour l'écran. L'écran donne la Ligne d'arrivée qu'il vient de calculer (elle est gardée pour le bilan de nuit).
-/** @param {{ arrivee: { nom: string, pct: number | null }[], vieuxManques?: number, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number }} o */
-export async function feuxEcran({ arrivee, vieuxManques = 0, lire, ecrire, maintenant = Date.now() }) {
+/** @param {{ arrivee: { nom: string, pct: number | null }[], vieuxManques?: number, an?: number | null, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number }} o */
+export async function feuxEcran({ arrivee, vieuxManques = 0, an = null, lire, ecrire, maintenant = Date.now() }) {
   const s = lire && ecrire ? null : await import('./_souvenirs.js');
   const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
   const [compteur, demandes] = await Promise.all([lit('compteur-nuits').catch(() => null), lit('demandes-defaut').catch(() => null)]);
   if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
-  return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes || [], maintenant }), nuits: (compteur && compteur.nuits) || [] };
+  // T9 : signatures de l'année en cours (la Ligne d'arrivée n'est à 100 % que si la feuille est signée)
+  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).catch(() => null)]))) : {};
+  return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes || [], maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
 }

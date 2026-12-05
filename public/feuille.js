@@ -1,0 +1,49 @@
+// Feuille de contrôle et « Je signe » (05/12/2026, étape 6 ; FC1, FCR3, FCR4 ; spécifications § 3).
+// Toute balise <div class="feuille-ctrl" data-decl="lmnp|fci|chelsy|perso" data-an="AAAA"> est remplie : une ligne par case
+// à saisir sur impots.gouv, dans l'ordre de l'écran de saisie, avec son montant, sa pièce source et ses contrôles.
+// « Je signe » n'est possible que si la feuille est signable ; la signature est vérifiée et enregistrée par le serveur.
+(function () {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const eur = (v) => (v == null ? '—' : `${Number(v).toLocaleString('fr-FR')} €`);
+  const quand = (d) => new Date(d).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+  function rendu(f, decl, an) {
+    if (!f) return `<section class="bloc"><h2>Feuille de contrôle ${esc(an)}</h2><p class="sous">Pas encore de feuille : les chiffres de ${esc(an)} ne sont pas prêts.</p></section>`;
+    const s = f.signature || { etat: 'non signée' };
+    const etat = s.etat === 'signée' ? `✅ Signée le ${esc(quand(s.quand))}` : s.etat === 'à resigner' ? '⚠ À resigner : un chiffre a changé depuis la signature' : 'Pas encore signée';
+    const bouton = s.etat === 'signée' ? '' : f.signable ? `<button class="plein" data-signer="${esc(decl)}" data-an="${esc(an)}">Je signe</button>` : `<p class="erreur">Signature impossible : ${esc(f.raisons.join(' ; '))}</p>`;
+    const lignes = f.lignes.map((l) => `<tr${l.controles.some((c) => !c.ok) ? ' class="ko"' : ''}><td class="num">${l.n}</td><td>${esc(l.formulaire)}</td><td class="num">${esc(l.case)}</td><td class="txt">${esc(l.clair)}</td><td>${eur(l.montant)}${l.ecartN1 ? ' <small class="a-verifier">très différent de l’an dernier</small>' : ''}</td><td class="txt"><small>${esc(l.sources.map((x) => x.nom).join(', ') || 'sans pièce')}</small></td></tr>`).join('');
+    const totaux = f.totaux.length ? `<p class="sous">Totaux de contrôle à comparer avec impots.gouv : ${f.totaux.map((t) => `${esc(t.nom)} = ${eur(t.montant)}`).join(' · ')}</p>` : '';
+    return `<section class="bloc feuille"><h2>Feuille de contrôle : ${esc(f.titre)} ${esc(an)}</h2>
+      <p><b>${etat}</b></p>${bouton}${totaux}
+      <details><summary>${f.lignes.length} case${f.lignes.length > 1 ? 's' : ''} à saisir, dans l’ordre de l’écran impots.gouv</summary>
+      <table class="calcul"><thead><tr><th>N°</th><th>Formulaire</th><th>Case</th><th></th><th>Montant</th><th>Pièce</th></tr></thead><tbody>${lignes}</tbody></table></details>
+      <p class="sous">Version ${esc(f.empreinte.slice(0, 12))}. Un chiffre qui change annule la signature.</p></section>`;
+  }
+
+  async function remplir(el) {
+    el.dataset.fait = '1';
+    const decl = el.dataset.decl, an = el.dataset.an || String(new Date().getFullYear() - 1);
+    el.innerHTML = '<p class="charge">Feuille de contrôle…</p>';
+    try {
+      const r = await fetch(`/api/home?op=feuille&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}`, { credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || j.error || 'Erreur ' + r.status);
+      el.innerHTML = rendu(j.feuille, decl, an);
+    } catch (e) { el.innerHTML = `<section class="bloc"><p class="erreur">Feuille de contrôle illisible : ${esc(e.message)}</p></section>`; }
+  }
+
+  document.addEventListener('click', async (ev) => {
+    const b = ev.target instanceof Element ? ev.target.closest('[data-signer]') : null;
+    if (!b) return;
+    if (!confirm('Je signe : j’ai relu la feuille, chaque case a sa pièce, et je recopierai ces montants sur impots.gouv.')) return;
+    b.setAttribute('disabled', '');
+    const r = await fetch('/api/home?op=signer', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decl: b.dataset.signer, an: Number(b.dataset.an) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { alert(j.message || j.error || 'Signature refusée'); b.removeAttribute('disabled'); return; }
+    const el = b.closest('.feuille-ctrl'); if (el) remplir(el);
+  });
+  const chercher = () => document.querySelectorAll('.feuille-ctrl:not([data-fait])').forEach(remplir);
+  new MutationObserver(chercher).observe(document.documentElement, { childList: true, subtree: true });
+  chercher();
+})();

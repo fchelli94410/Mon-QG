@@ -121,6 +121,7 @@ const fisc = chiffres('fiscalite.json');
 // JSON n'a pas « Infinity » : la dernière tranche du barème est écrite « null » (sans plafond)
 fisc.baremeIR = { ...fisc.baremeIR, tranches: fisc.baremeIR.tranches.map(([haut, taux]) => [haut === null ? Infinity : haut, taux]) };
 export const FISCALITE = fisc;
+export const FISCALITE_BRUT = lire('fiscalite.json'); // 05/12 (R2) : texte brut, pour l'empreinte des règles gelées (api/_regles_gel.js)
 export const POINTAGE = chiffres('pointage.json');
 export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique des attentes (04/12)
 /** @type {typeof import('../config/liasse_is.json')} */

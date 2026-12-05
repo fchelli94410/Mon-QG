@@ -344,5 +344,1713 @@
     "source": "resultat"
    }
   ]
+ },
+ "is": {
+  "id": "is",
+  "declaration": "Liasse IS (2065, 2033 A à D, 2572)",
+  "unite": "euros",
+  "masquerZeros": true,
+  "totaux": [
+   {
+    "nom": "Total du bilan (2033-A, case 180)",
+    "valeur": "a.cases.180"
+   },
+   {
+    "nom": "Résultat comptable (2033-B, ligne 310)",
+    "valeur": "b.cases.310"
+   },
+   {
+    "nom": "Résultat fiscal (2033-B, 370 − 372)",
+    "valeur": [
+     "b.cases.370",
+     "-b.cases.372"
+    ]
+   }
+  ],
+  "lignes": [
+   {
+    "formulaire": "2033-A",
+    "case": "010",
+    "clair": "Fonds commercial (brut)",
+    "valeur": "a.cases.010",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "012",
+    "clair": "Fonds commercial (amortissements)",
+    "valeur": "a.cases.012",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "014",
+    "clair": "Autres immobilisations incorporelles (brut)",
+    "valeur": "a.cases.014",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "016",
+    "clair": "Autres immobilisations incorporelles (amortissements)",
+    "valeur": "a.cases.016",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "028",
+    "clair": "Immobilisations corporelles (brut)",
+    "valeur": "a.cases.028",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "030",
+    "clair": "Immobilisations corporelles (amortissements)",
+    "valeur": "a.cases.030",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "040",
+    "clair": "Immobilisations financières (brut)",
+    "valeur": "a.cases.040",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "042",
+    "clair": "Immobilisations financières (amortissements)",
+    "valeur": "a.cases.042",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "044",
+    "clair": "Total I (brut)",
+    "valeur": "a.cases.044",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "048",
+    "clair": "Total I (amortissements)",
+    "valeur": "a.cases.048",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "050",
+    "clair": "Matières premières, en-cours (brut)",
+    "valeur": "a.cases.050",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "052",
+    "clair": "Matières premières, en-cours (amortissements)",
+    "valeur": "a.cases.052",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "060",
+    "clair": "Marchandises (brut)",
+    "valeur": "a.cases.060",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "062",
+    "clair": "Marchandises (amortissements)",
+    "valeur": "a.cases.062",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "064",
+    "clair": "Avances et acomptes versés (brut)",
+    "valeur": "a.cases.064",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "066",
+    "clair": "Avances et acomptes versés (amortissements)",
+    "valeur": "a.cases.066",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "068",
+    "clair": "Clients (brut)",
+    "valeur": "a.cases.068",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "070",
+    "clair": "Clients (amortissements)",
+    "valeur": "a.cases.070",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "072",
+    "clair": "Autres créances (brut)",
+    "valeur": "a.cases.072",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "074",
+    "clair": "Autres créances (amortissements)",
+    "valeur": "a.cases.074",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "092",
+    "clair": "Charges constatées d’avance (brut)",
+    "valeur": "a.cases.092",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "094",
+    "clair": "Charges constatées d’avance (amortissements)",
+    "valeur": "a.cases.094",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "080",
+    "clair": "Valeurs mobilières de placement (brut)",
+    "valeur": "a.cases.080",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "082",
+    "clair": "Valeurs mobilières de placement (amortissements)",
+    "valeur": "a.cases.082",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "084",
+    "clair": "Disponibilités (brut)",
+    "valeur": "a.cases.084",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "086",
+    "clair": "Disponibilités (amortissements)",
+    "valeur": "a.cases.086",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "096",
+    "clair": "Total II (brut)",
+    "valeur": "a.cases.096",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "098",
+    "clair": "Total II (amortissements)",
+    "valeur": "a.cases.098",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "110",
+    "clair": "Total général (I + II) (brut)",
+    "valeur": "a.cases.110",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "112",
+    "clair": "Total général (I + II) (amortissements)",
+    "valeur": "a.cases.112",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "120",
+    "clair": "Capital social",
+    "valeur": "a.cases.120",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "124",
+    "clair": "Écarts de réévaluation",
+    "valeur": "a.cases.124",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "126",
+    "clair": "Réserve légale",
+    "valeur": "a.cases.126",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "130",
+    "clair": "Réserves réglementées",
+    "valeur": "a.cases.130",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "132",
+    "clair": "Autres réserves",
+    "valeur": "a.cases.132",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "134",
+    "clair": "Report à nouveau",
+    "valeur": "a.cases.134",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "136",
+    "clair": "Résultat de l’exercice",
+    "valeur": "a.cases.136",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "137",
+    "clair": "Subventions d’investissement",
+    "valeur": "a.cases.137",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "140",
+    "clair": "Provisions réglementées",
+    "valeur": "a.cases.140",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "142",
+    "clair": "Total I",
+    "valeur": "a.cases.142",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "154",
+    "clair": "Provisions pour risques et charges (Total II)",
+    "valeur": "a.cases.154",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "156",
+    "clair": "Emprunts et dettes assimilées",
+    "valeur": "a.cases.156",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "164",
+    "clair": "Avances et acomptes reçus",
+    "valeur": "a.cases.164",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "166",
+    "clair": "Fournisseurs",
+    "valeur": "a.cases.166",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "172",
+    "clair": "Dettes fiscales et sociales",
+    "valeur": "a.cases.172",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "169",
+    "clair": "dont TVA",
+    "valeur": "a.cases.169",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "173",
+    "clair": "Comptes courants d’associés",
+    "valeur": "a.cases.173",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "175",
+    "clair": "Autres dettes",
+    "valeur": "a.cases.175",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "174",
+    "clair": "Produits constatés d’avance",
+    "valeur": "a.cases.174",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "176",
+    "clair": "Total III",
+    "valeur": "a.cases.176",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "180",
+    "clair": "Total général (I + II + III)",
+    "valeur": "a.cases.180",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "199",
+    "clair": "Renvoi (3) : dont comptes courants d’associés débiteurs",
+    "valeur": "a.cases.199",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-A",
+    "case": "182",
+    "clair": "Renvoi (5) : immobilisations acquises dans l’année",
+    "valeur": "a.cases.182",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "210",
+    "clair": "Ventes de marchandises",
+    "valeur": "b.cases.210",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "214",
+    "clair": "Production vendue (biens)",
+    "valeur": "b.cases.214",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "218",
+    "clair": "Production vendue (services)",
+    "valeur": "b.cases.218",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "222",
+    "clair": "Production stockée",
+    "valeur": "b.cases.222",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "224",
+    "clair": "Production immobilisée",
+    "valeur": "b.cases.224",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "226",
+    "clair": "Subventions d’exploitation",
+    "valeur": "b.cases.226",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "230",
+    "clair": "Autres produits",
+    "valeur": "b.cases.230",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "232",
+    "clair": "Total des produits d’exploitation (I)",
+    "valeur": "b.cases.232",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "234",
+    "clair": "Achats de marchandises",
+    "valeur": "b.cases.234",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "236",
+    "clair": "Variation de stock (marchandises)",
+    "valeur": "b.cases.236",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "238",
+    "clair": "Achats de matières premières",
+    "valeur": "b.cases.238",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "240",
+    "clair": "Variation de stock (matières)",
+    "valeur": "b.cases.240",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "242",
+    "clair": "Autres charges externes",
+    "valeur": "b.cases.242",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "244",
+    "clair": "Impôts, taxes",
+    "valeur": "b.cases.244",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "243",
+    "clair": "dont CFE",
+    "valeur": "b.cases.243",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "250",
+    "clair": "Rémunérations du personnel",
+    "valeur": "b.cases.250",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "252",
+    "clair": "Cotisations sociales",
+    "valeur": "b.cases.252",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "254",
+    "clair": "Dotations aux amortissements",
+    "valeur": "b.cases.254",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "256",
+    "clair": "Dotations aux dépréciations",
+    "valeur": "b.cases.256",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "262",
+    "clair": "Autres charges",
+    "valeur": "b.cases.262",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "264",
+    "clair": "Total des charges d’exploitation (II)",
+    "valeur": "b.cases.264",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "270",
+    "clair": "Résultat d’exploitation (I − II)",
+    "valeur": "b.cases.270",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "280",
+    "clair": "Produits financiers",
+    "valeur": "b.cases.280",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "290",
+    "clair": "Produits exceptionnels",
+    "valeur": "b.cases.290",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "294",
+    "clair": "Charges financières",
+    "valeur": "b.cases.294",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "300",
+    "clair": "Charges exceptionnelles",
+    "valeur": "b.cases.300",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "306",
+    "clair": "Impôt sur les bénéfices",
+    "valeur": "b.cases.306",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "310",
+    "clair": "Bénéfice ou perte",
+    "valeur": "b.cases.310",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "312",
+    "clair": "Bénéfice comptable",
+    "valeur": "b.cases.312",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "314",
+    "clair": "Déficit comptable",
+    "valeur": "b.cases.314",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "316",
+    "clair": "Rémunérations non déductibles",
+    "valeur": "b.cases.316",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "318",
+    "clair": "Amortissements non déductibles",
+    "valeur": "b.cases.318",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "322",
+    "clair": "Provisions non déductibles",
+    "valeur": "b.cases.322",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "324",
+    "clair": "Impôts et taxes non déductibles (dont impôt sur les sociétés)",
+    "valeur": "b.cases.324",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "330",
+    "clair": "Divers à réintégrer",
+    "valeur": "b.cases.330",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "342",
+    "clair": "Exonérations (entreprises nouvelles…)",
+    "valeur": "b.cases.342",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "350",
+    "clair": "Divers à déduire",
+    "valeur": "b.cases.350",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "352",
+    "clair": "Résultat fiscal avant pertes d’avant : bénéfice",
+    "valeur": "b.cases.352",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "354",
+    "clair": "Résultat fiscal avant pertes d’avant : déficit",
+    "valeur": "b.cases.354",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "360",
+    "clair": "Pertes d’avant reportables",
+    "valeur": "b.cases.360",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "360 (imputées)",
+    "clair": "dont imputées sur le résultat",
+    "valeur": "b.cases.360_imputes",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "370",
+    "clair": "Résultat fiscal : bénéfice",
+    "valeur": "b.cases.370",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-B",
+    "case": "372",
+    "clair": "Résultat fiscal : déficit",
+    "valeur": "b.cases.372",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "400",
+    "clair": "Fonds commercial : début",
+    "valeur": "c.400",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "402",
+    "clair": "Fonds commercial : augmentations",
+    "valeur": "c.402",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "404",
+    "clair": "Fonds commercial : diminutions",
+    "valeur": "c.404",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "406",
+    "clair": "Fonds commercial : fin",
+    "valeur": "c.406",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "410",
+    "clair": "Autres incorporelles : début",
+    "valeur": "c.410",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "412",
+    "clair": "Autres incorporelles : augmentations",
+    "valeur": "c.412",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "414",
+    "clair": "Autres incorporelles : diminutions",
+    "valeur": "c.414",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "416",
+    "clair": "Autres incorporelles : fin",
+    "valeur": "c.416",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "420",
+    "clair": "Terrains : début",
+    "valeur": "c.420",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "422",
+    "clair": "Terrains : augmentations",
+    "valeur": "c.422",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "424",
+    "clair": "Terrains : diminutions",
+    "valeur": "c.424",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "426",
+    "clair": "Terrains : fin",
+    "valeur": "c.426",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "430",
+    "clair": "Constructions : début",
+    "valeur": "c.430",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "432",
+    "clair": "Constructions : augmentations",
+    "valeur": "c.432",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "434",
+    "clair": "Constructions : diminutions",
+    "valeur": "c.434",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "436",
+    "clair": "Constructions : fin",
+    "valeur": "c.436",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "440",
+    "clair": "Installations techniques : début",
+    "valeur": "c.440",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "442",
+    "clair": "Installations techniques : augmentations",
+    "valeur": "c.442",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "444",
+    "clair": "Installations techniques : diminutions",
+    "valeur": "c.444",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "446",
+    "clair": "Installations techniques : fin",
+    "valeur": "c.446",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "450",
+    "clair": "Agencements, aménagements : début",
+    "valeur": "c.450",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "452",
+    "clair": "Agencements, aménagements : augmentations",
+    "valeur": "c.452",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "454",
+    "clair": "Agencements, aménagements : diminutions",
+    "valeur": "c.454",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "456",
+    "clair": "Agencements, aménagements : fin",
+    "valeur": "c.456",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "460",
+    "clair": "Matériel de transport : début",
+    "valeur": "c.460",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "462",
+    "clair": "Matériel de transport : augmentations",
+    "valeur": "c.462",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "464",
+    "clair": "Matériel de transport : diminutions",
+    "valeur": "c.464",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "466",
+    "clair": "Matériel de transport : fin",
+    "valeur": "c.466",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "470",
+    "clair": "Autres corporelles : début",
+    "valeur": "c.470",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "472",
+    "clair": "Autres corporelles : augmentations",
+    "valeur": "c.472",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "474",
+    "clair": "Autres corporelles : diminutions",
+    "valeur": "c.474",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "476",
+    "clair": "Autres corporelles : fin",
+    "valeur": "c.476",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "480",
+    "clair": "Financières : début",
+    "valeur": "c.480",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "482",
+    "clair": "Financières : augmentations",
+    "valeur": "c.482",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "484",
+    "clair": "Financières : diminutions",
+    "valeur": "c.484",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "486",
+    "clair": "Financières : fin",
+    "valeur": "c.486",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "490",
+    "clair": "Total : début",
+    "valeur": "c.490",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "492",
+    "clair": "Total : augmentations",
+    "valeur": "c.492",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "494",
+    "clair": "Total : diminutions",
+    "valeur": "c.494",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "496",
+    "clair": "Total : fin",
+    "valeur": "c.496",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "495",
+    "clair": "Amortissements fonds commercial : début",
+    "valeur": "c.495",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "497",
+    "clair": "Amortissements fonds commercial : dotations",
+    "valeur": "c.497",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "498",
+    "clair": "Amortissements fonds commercial : reprises",
+    "valeur": "c.498",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "499",
+    "clair": "Amortissements fonds commercial : fin",
+    "valeur": "c.499",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "500",
+    "clair": "Amortissements autres incorporelles : début",
+    "valeur": "c.500",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "502",
+    "clair": "Amortissements autres incorporelles : dotations",
+    "valeur": "c.502",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "504",
+    "clair": "Amortissements autres incorporelles : reprises",
+    "valeur": "c.504",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "506",
+    "clair": "Amortissements autres incorporelles : fin",
+    "valeur": "c.506",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "510",
+    "clair": "Amortissements terrains : début",
+    "valeur": "c.510",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "512",
+    "clair": "Amortissements terrains : dotations",
+    "valeur": "c.512",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "514",
+    "clair": "Amortissements terrains : reprises",
+    "valeur": "c.514",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "516",
+    "clair": "Amortissements terrains : fin",
+    "valeur": "c.516",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "520",
+    "clair": "Amortissements constructions : début",
+    "valeur": "c.520",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "522",
+    "clair": "Amortissements constructions : dotations",
+    "valeur": "c.522",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "524",
+    "clair": "Amortissements constructions : reprises",
+    "valeur": "c.524",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "526",
+    "clair": "Amortissements constructions : fin",
+    "valeur": "c.526",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "530",
+    "clair": "Amortissements installations techniques : début",
+    "valeur": "c.530",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "532",
+    "clair": "Amortissements installations techniques : dotations",
+    "valeur": "c.532",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "534",
+    "clair": "Amortissements installations techniques : reprises",
+    "valeur": "c.534",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "536",
+    "clair": "Amortissements installations techniques : fin",
+    "valeur": "c.536",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "540",
+    "clair": "Amortissements agencements, aménagements : début",
+    "valeur": "c.540",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "542",
+    "clair": "Amortissements agencements, aménagements : dotations",
+    "valeur": "c.542",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "544",
+    "clair": "Amortissements agencements, aménagements : reprises",
+    "valeur": "c.544",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "546",
+    "clair": "Amortissements agencements, aménagements : fin",
+    "valeur": "c.546",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "550",
+    "clair": "Amortissements matériel de transport : début",
+    "valeur": "c.550",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "552",
+    "clair": "Amortissements matériel de transport : dotations",
+    "valeur": "c.552",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "554",
+    "clair": "Amortissements matériel de transport : reprises",
+    "valeur": "c.554",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "556",
+    "clair": "Amortissements matériel de transport : fin",
+    "valeur": "c.556",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "560",
+    "clair": "Amortissements autres corporelles : début",
+    "valeur": "c.560",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "562",
+    "clair": "Amortissements autres corporelles : dotations",
+    "valeur": "c.562",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "564",
+    "clair": "Amortissements autres corporelles : reprises",
+    "valeur": "c.564",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "566",
+    "clair": "Amortissements autres corporelles : fin",
+    "valeur": "c.566",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "570",
+    "clair": "Amortissements total : début",
+    "valeur": "c.570",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "572",
+    "clair": "Amortissements total : dotations",
+    "valeur": "c.572",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "574",
+    "clair": "Amortissements total : reprises",
+    "valeur": "c.574",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-C",
+    "case": "576",
+    "clair": "Amortissements total : fin",
+    "valeur": "c.576",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "600",
+    "clair": "Amortissements dérogatoires : début",
+    "valeur": "d.600",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "602",
+    "clair": "Amortissements dérogatoires : dotations",
+    "valeur": "d.602",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "604",
+    "clair": "Amortissements dérogatoires : reprises",
+    "valeur": "d.604",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "606",
+    "clair": "Amortissements dérogatoires : fin",
+    "valeur": "d.606",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "610",
+    "clair": "Autres provisions réglementées : début",
+    "valeur": "d.610",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "612",
+    "clair": "Autres provisions réglementées : dotations",
+    "valeur": "d.612",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "614",
+    "clair": "Autres provisions réglementées : reprises",
+    "valeur": "d.614",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "616",
+    "clair": "Autres provisions réglementées : fin",
+    "valeur": "d.616",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "620",
+    "clair": "Risques et charges : début",
+    "valeur": "d.620",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "622",
+    "clair": "Risques et charges : dotations",
+    "valeur": "d.622",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "624",
+    "clair": "Risques et charges : reprises",
+    "valeur": "d.624",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "626",
+    "clair": "Risques et charges : fin",
+    "valeur": "d.626",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "630",
+    "clair": "Dépréciation des immobilisations : début",
+    "valeur": "d.630",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "632",
+    "clair": "Dépréciation des immobilisations : dotations",
+    "valeur": "d.632",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "634",
+    "clair": "Dépréciation des immobilisations : reprises",
+    "valeur": "d.634",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "636",
+    "clair": "Dépréciation des immobilisations : fin",
+    "valeur": "d.636",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "640",
+    "clair": "Dépréciation des stocks : début",
+    "valeur": "d.640",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "642",
+    "clair": "Dépréciation des stocks : dotations",
+    "valeur": "d.642",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "644",
+    "clair": "Dépréciation des stocks : reprises",
+    "valeur": "d.644",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "646",
+    "clair": "Dépréciation des stocks : fin",
+    "valeur": "d.646",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "650",
+    "clair": "Dépréciation des clients : début",
+    "valeur": "d.650",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "652",
+    "clair": "Dépréciation des clients : dotations",
+    "valeur": "d.652",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "654",
+    "clair": "Dépréciation des clients : reprises",
+    "valeur": "d.654",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "656",
+    "clair": "Dépréciation des clients : fin",
+    "valeur": "d.656",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "660",
+    "clair": "Autres dépréciations : début",
+    "valeur": "d.660",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "662",
+    "clair": "Autres dépréciations : dotations",
+    "valeur": "d.662",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "664",
+    "clair": "Autres dépréciations : reprises",
+    "valeur": "d.664",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "666",
+    "clair": "Autres dépréciations : fin",
+    "valeur": "d.666",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "680",
+    "clair": "Total : début",
+    "valeur": "d.680",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "682",
+    "clair": "Total : dotations",
+    "valeur": "d.682",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "684",
+    "clair": "Total : reprises",
+    "valeur": "d.684",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "686",
+    "clair": "Total : fin",
+    "valeur": "d.686",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "982",
+    "clair": "Pertes restant à reporter de l’an dernier",
+    "valeur": "d.982",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "983",
+    "clair": "Pertes imputées cette année",
+    "valeur": "d.983",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "984",
+    "clair": "Pertes reportables",
+    "valeur": "d.984",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "860",
+    "clair": "Perte de l’exercice",
+    "valeur": "d.860",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2033-D",
+    "case": "870",
+    "clair": "Total des pertes restant à reporter",
+    "valeur": "d.870",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2065",
+    "case": "beneficeTauxReduit",
+    "clair": "Bénéfice imposable au taux réduit",
+    "valeur": "d2065.beneficeTauxReduit",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2065",
+    "case": "beneficeTauxNormal",
+    "clair": "Bénéfice imposable au taux normal",
+    "valeur": "d2065.beneficeTauxNormal",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2065",
+    "case": "deficit",
+    "clair": "Déficit",
+    "valeur": "d2065.deficit",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2065",
+    "case": "impot",
+    "clair": "Impôt sur les sociétés",
+    "valeur": "d2065.impot",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2572",
+    "case": "impot",
+    "clair": "Impôt sur les sociétés",
+    "valeur": "d2572.impot",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2572",
+    "case": "reductionsImputees",
+    "clair": "Réductions d’impôt imputées",
+    "valeur": "d2572.reductionsImputees",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2572",
+    "case": "acomptes",
+    "clair": "Acomptes versés",
+    "valeur": "d2572.acomptes",
+    "source": "fec"
+   },
+   {
+    "formulaire": "2572",
+    "case": "solde",
+    "clair": "Solde à payer",
+    "valeur": "d2572.solde",
+    "source": "fec"
+   }
+  ]
+ },
+ "perso": {
+  "id": "perso",
+  "declaration": "Revenus du foyer (2042, 2042 C PRO, RICI, DRI)",
+  "unite": "euros",
+  "masquerZeros": true,
+  "note": "Cases de config/perso.json › anneeAAAA.cases2042.cases, dans l’ordre de la 2042 en ligne. Une case préparée absente d’ici = test rouge (tests/feuille-societes.test.js).",
+  "totaux": [],
+  "lignes": [
+   {
+    "formulaire": "2042",
+    "case": "0VA",
+    "clair": "Déclaration déposée par un tiers de confiance",
+    "valeur": "cases.0VA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "1GB",
+    "clair": "Rémunérations de gérant (article 62)",
+    "valeur": "cases.1GB",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "2DC",
+    "clair": "Revenus distribués (dividendes) avec abattement de 40 %",
+    "valeur": "cases.2DC",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "2TR",
+    "clair": "Intérêts et autres produits de placement",
+    "valeur": "cases.2TR",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "2BH",
+    "clair": "Revenus déjà soumis aux prélèvements sociaux, avec CSG déductible",
+    "valeur": "cases.2BH",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "2CK",
+    "clair": "Crédit d’impôt : prélèvement forfaitaire déjà payé",
+    "valeur": "cases.2CK",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "4BA",
+    "clair": "Revenus fonciers imposables (report de la 2044)",
+    "valeur": "cases.4BA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5NA",
+    "clair": "Location meublée non professionnelle : bénéfice (report de la 2031)",
+    "valeur": "cases.5NA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5RO",
+    "clair": "Déficits de BIC non professionnels des années passées (1)",
+    "valeur": "cases.5RO",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5RP",
+    "clair": "Déficits de BIC non professionnels des années passées (2)",
+    "valeur": "cases.5RP",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GF",
+    "clair": "Déficits de location meublée des années passées (1)",
+    "valeur": "cases.5GF",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 C PRO",
+    "case": "5GG",
+    "clair": "Déficits de location meublée des années passées (2)",
+    "valeur": "cases.5GG",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "6DE",
+    "clair": "CSG déductible",
+    "valeur": "cases.6DE",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042 RICI",
+    "case": "7JW",
+    "clair": "Réduction d’impôt Pinel",
+    "valeur": "cases.7JW",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "8HW",
+    "clair": "Case 8HW (libellé à relire sur la déclaration déposée)",
+    "valeur": "cases.8HW",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "8HX",
+    "clair": "Case 8HX (libellé à relire sur la déclaration déposée)",
+    "valeur": "cases.8HX",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "2042",
+    "case": "8UU",
+    "clair": "Comptes à l’étranger (report du 3916)",
+    "valeur": "cases.8UU",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "DRI",
+    "case": "DSAE",
+    "clair": "DRI : case DSAE (activité déclarée)",
+    "valeur": "cases.DSAE",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "DRI",
+    "case": "DSAA",
+    "clair": "DRI : case DSAA",
+    "valeur": "cases.DSAA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "DRI",
+    "case": "DSCA",
+    "clair": "DRI : case DSCA",
+    "valeur": "cases.DSCA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "DRI",
+    "case": "DSEA",
+    "clair": "DRI : case DSEA",
+    "valeur": "cases.DSEA",
+    "source": "declaration"
+   },
+   {
+    "formulaire": "DRI",
+    "case": "DSEC",
+    "clair": "DRI : case DSEC",
+    "valeur": "cases.DSEC",
+    "source": "declaration"
+   }
+  ]
  }
 }

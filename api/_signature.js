@@ -1,0 +1,58 @@
+// « Je signe » la feuille de contrôle (05/12/2026, étape 6 ; FC1, FCR3, FCR4 ; spécifications techniques § 4).
+// La feuille est recalculée ici, côté serveur (jamais celle envoyée par l'écran) : signée seulement si elle est signable
+// (toutes les cases avec pièce, aucun contrôle rouge). On garde qui, quand, l'empreinte de la version (état
+// `signature:<decl>:<an>`), la version elle-même (`feuille:<decl>:<an>:<empreinte courte>`) et une ligne « H4 » au journal.
+// Un chiffre qui change ensuite change l'empreinte : la feuille passe « à resigner ».
+import { signer, etatSignature } from './_feuille.js';
+import { porteEcriture } from './_porte.js';
+
+export const DECLARATIONS = ['lmnp', 'fci', 'chelsy', 'perso'];
+
+/** Feuille perso : cases 2042 préparées (config/perso.json › anneeAAAA.cases2042), contrôles rouges de « Avant dépôt ». */
+export async function feuillePerso(an) {
+  const { PERSO, EFI } = await import('./_config.js');
+  const a = /** @type {any} */ (PERSO)[`annee${an}`];
+  if (!a || !a.cases2042) return null; // cases pas encore préparées (revenus de l'année pas encore connus)
+  const { etatPerso } = await import('./_perso.js'); const { construireFeuille } = await import('./_feuille.js');
+  const ad = (etatPerso().avantDepot || []).find((x) => x.annee === an);
+  const controles = ad ? ad.blocs.flatMap((b) => b.points.filter((p) => p.niveau === 'rouge').map((p) => ({ nom: `${b.nom} : ${p.texte}`, ok: false }))) : [];
+  const cases = Object.fromEntries(Object.entries(a.cases2042.cases || {}).map(([k, v]) => [k, v === true ? 1 : v === false ? 0 : v])); // case cochée = 1
+  return construireFeuille(/** @type {any} */ (EFI).perso, { cases, controles }, { an, sources: { declaration: [{ nom: a.cases2042.source }] } });
+}
+
+/** Feuille de contrôle recalculée pour une déclaration et une année. */
+export async function feuilleDe(decl, an, jeton) {
+  if (decl === 'lmnp') {
+    const at = await jeton();
+    if (!at) throw new Error('OneDrive indisponible : feuille non recalculée');
+    return (await (await import('./_lmnp.js')).chiffresLMNP(at, { an })).feuille;
+  }
+  if (decl === 'perso') return feuillePerso(an);
+  return (await (await import('./_liasse_is.js')).declarationSociete(/** @type {'fci'|'chelsy'} */ (decl), String(an), jeton)).feuille;
+}
+
+/** Ajoute à la feuille l'état de sa signature (signée / à resigner / non signée). */
+export async function avecSignature(feuille, decl, an, lire) {
+  if (!feuille) return feuille;
+  const lit = lire || (await import('./_souvenirs.js')).etatLire;
+  const s = await lit(`signature:${decl}:${an}`).catch(() => null);
+  return { ...feuille, signature: { etat: etatSignature(feuille, s), quand: s ? s.quand : null, qui: s ? s.qui : null } };
+}
+
+/**
+ * @param {{ decl: string, an: number, qui?: string, jeton: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, journal?: (l: any) => Promise<any>, feuille?: any, maintenant?: string }} o
+ */
+export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire, ecrire, journal, feuille, maintenant = new Date().toISOString() }) {
+  if (!DECLARATIONS.includes(decl)) throw Object.assign(new Error(`déclaration inconnue : ${decl}`), { status: 400 });
+  await porteEcriture(lire ? { lire: () => lire('sauvegarde') } : {});
+  const f = feuille || (await feuilleDe(decl, an, jeton));
+  if (!f) throw Object.assign(new Error('feuille absente (chiffres illisibles)'), { status: 409 });
+  let sig;
+  try { sig = signer(f, { qui, quand: maintenant }); } catch (e) { throw Object.assign(e, { status: 409 }); }
+  const ecrit = ecrire || (await import('./_souvenirs.js')).etatEcrire;
+  await ecrit(`feuille:${decl}:${an}:${f.empreinte.slice(0, 12)}`, { lignes: f.lignes, totaux: f.totaux, empreinte: f.empreinte, creee: f.version });
+  await ecrit(`signature:${decl}:${an}`, sig);
+  const note = journal || (async (l) => (await import('./_coeur/guichetProd.js')).noterJournal(l));
+  await note({ type: 'Décision', titre: `H4 : feuille ${f.titre} ${an} signée par ${qui}`, resume: `Empreinte ${f.empreinte.slice(0, 12)} ; ${f.lignes.length} cases. Un chiffre qui change annule la signature.` }).catch(() => {});
+  return { ok: true, signature: sig };
+}
