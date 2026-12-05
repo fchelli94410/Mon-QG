@@ -5,6 +5,10 @@ import {
   tacheModifiee, questionsOuvertes, repondreQuestion, demandesPourClaude, demandeFaite, TZ, dayParis, txt, sel, num, CASE_NAMES, allItems, norm,
   contexteRdv, ECHEANCE_PARAM, avecEcheance, MAIL_PARAM, avecMail, parisDate, findProject, journalDs, rdvParTitre, rdvOutlookFait
 } from './_outils_aides.js';
+import { echeances } from './_calendrier.js';
+import { CALENDRIER, PERSO } from './_config.js';
+// 05/12 (faille A12) : dates limites fiscales en retard ou à moins de 30 jours, rappelées chaque jour
+const echeancesFiscales = (day) => echeances(CALENDRIER, day, { perso: PERSO }).aRappeler;
 
 export const OUTILS = [
   {
@@ -86,7 +90,7 @@ export const OUTILS = [
   {
     name: 'ma_journee',
     title: 'Ma journée',
-    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date. Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
+    description: "Journée de Franck pour aujourd'hui (ou une date donnée) : rendez-vous de l'agenda Outlook (acceptés et provisoires), tâches du jour, tâches en retard non faites, attentes et échéances arrivées à date, et dates limites fiscales en retard ou à moins de 30 jours (echeances_fiscales : à dire à Franck). Chaque rendez-vous Outlook arrive avec son contexte : personnes, derniers mails échangés, fiche du dossier liée, site de leur société, et son id (ms_…) : rendez-vous passé ou fait = modifier_tache avec cet id et fait=true. Lecture seule.",
     inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Jour voulu au format AAAA-MM-JJ. Par défaut : aujourd’hui (heure de Paris).' } } },
     annotations: { readOnlyHint: true },
     async run(args) {
@@ -117,7 +121,7 @@ export const OUTILS = [
           } else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
         } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
         return { jour: day, rendez_vous_outlook: outlook, du_jour: j.du_jour.map((t) => QG.courteTache(t, dossiers)), en_retard: j.en_retard.map((t) => QG.courteTache(t, dossiers)),
-          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), ...(note ? { note } : {}) };
+          attentes_a_relancer: j.a_relancer.map((r) => QG.courteRelance(r, dossiers)), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}) };
       }
       // 18/11 (chrono) : seulement les fiches utiles ici (datées, et les dossiers pour leur nom) : moins de pages à lire
       const items = await allItems({ or: [{ property: 'Date', date: { is_not_empty: true } }, { property: 'Type', select: { equals: 'Projet' } }] });
@@ -144,7 +148,7 @@ export const OUTILS = [
         }
         else note = 'Rendez-vous Outlook indisponibles (' + (r.error || 'connexion') + ') : utiliser le connecteur Microsoft 365.';
       } catch { note = 'Rendez-vous Outlook indisponibles : utiliser le connecteur Microsoft 365.'; }
-      return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), ...(note ? { note } : {}) };
+      return { jour: day, rendez_vous_outlook: outlook, du_jour: ofDay.map(short), en_retard: late.map(short), echeances_fiscales: echeancesFiscales(day), ...(note ? { note } : {}) };
     }
   },
   {

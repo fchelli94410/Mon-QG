@@ -18,7 +18,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | fermée | tests/double-lecture.test.js : noter_chiffre exige une seconde lecture (montant_relu) ; lectures différentes refusées, lecture unique signalée « à relire » dans le pointage |
 | A10 | Règles fiscales sans source ni date de contrôle (ex. déduction 10 % 2025 « à vérifier ») | règle non sourcée | T2 | fermée | tests/veille.test.js : chaque règle de config/fiscalite.json a verifieLe et annees ; api/_veille.js liste à l’écran perso celles sans source, contrôlées il y a plus d’un an ou non confirmées pour l’année |
 | A11 | Loi de finances 2027 non suivie | règle non sourcée | L4 | fermée | tests/loi-finances.test.js : config/fiscalite.json › loiFinances2027 (statut, étapes, mesures, source, date) ; écran perso : alerte quand une étape passe ou que le suivi a plus de 30 jours ; rien ne s’applique avant publication |
-| A12 | Aucun calendrier des dates limites ni rappel | fonction absente | T1 | ouverte | |
+| A12 | Aucun calendrier des dates limites ni rappel | fonction absente | T1 | fermée | tests/calendrier.test.js : config/calendrier.json + api/_calendrier.js (date des liasses calculée par la règle, égale aux dates publiées 2025 et 2026) ; rappel dans ma_journee (echeances_fiscales) et sur l’écran perso |
 | A13 | Copie de test du registre 2026 périmée (7 841 € et 13 292 € « provisoires ») | test périmé | L3 | ouverte | tests/registre-2026.json |
 | A14 | Sauvegarde de nuit jamais restaurée en test | reprise non testée | T5 | ouverte | .github/workflows/sauvegarde.yml |
 | A15 | Pas d'écran de contrôle avant dépôt | fonction absente | T3 | ouverte | |
