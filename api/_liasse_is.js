@@ -32,7 +32,7 @@ export function classer(comptes, regles, garder) {
 // Chaque règle donne les 4 codes de cases (début, augmentations, diminutions, fin) ; totaux 490-496 et 570-576.
 function immobilisations(comptes, regles) {
   const cases = {}; const tot = { b: [0, 0, 0, 0], a: [0, 0, 0, 0] };
-  const pris = new Set();
+  const pris = new Set(), mouvements = ['492', '494', '572', '574']; // cases augmentations / diminutions (dotations / reprises)
   for (const r of regles) {
     const b = [0, 0, 0, 0], a = [0, 0, 0, 0];
     for (const [num, c] of Object.entries(comptes)) {
@@ -46,18 +46,20 @@ function immobilisations(comptes, regles) {
         a[0] += o.credit - o.debit; a[1] += c.credit - o.credit; a[2] += c.debit - o.debit; a[3] += c.credit - c.debit;
       }
     }
+    mouvements.push(r.brut[1], r.brut[2], ...(r.amort ? [r.amort[1], r.amort[2]] : []));
     b.forEach((v, i) => { cases[r.brut[i]] = euros(v); tot.b[i] += v; });
     if (r.amort) a.forEach((v, i) => { cases[r.amort[i]] = euros(v); tot.a[i] += v; });
   }
   tot.b.forEach((v, i) => { cases[String(490 + 2 * i)] = euros(v); });
   tot.a.forEach((v, i) => { cases[String(570 + 2 * i)] = euros(v); });
-  return { cases, augmentations: euros(tot.b[1]) };
+  return { cases, augmentations: euros(tot.b[1]), mouvements };
 }
 
 // 2033-D cadre I (provisions) : même lecture que les amortissements (début, dotations, reprises, fin) ; totaux 680-686.
 function provisions(comptes, regles) {
-  const cases = {}, tot = [0, 0, 0, 0], pris = new Set();
+  const cases = {}, tot = [0, 0, 0, 0], pris = new Set(), mouvements = ['682', '684'];
   for (const r of regles || []) {
+    mouvements.push(r.cases[1], r.cases[2]);
     const v = [0, 0, 0, 0];
     for (const [num, c] of Object.entries(comptes)) {
       if (pris.has(num) || !commence(num, r.p)) continue;
@@ -68,7 +70,7 @@ function provisions(comptes, regles) {
     v.forEach((x, i) => { cases[r.cases[i]] = euros(x); tot[i] += x; });
   }
   tot.forEach((x, i) => { cases[String(680 + 2 * i)] = euros(x); });
-  return cases;
+  return { cases, mouvements };
 }
 
 // Correction fiscale lue dans la configuration : { case, libelle, montant (euros) }. Montant illisible = erreur.
@@ -94,7 +96,7 @@ export function balanceVersComptes(lignes) {
     const c = { lib: l.lib || '', ouverture: ouv, debit: ouv.debit + Math.max(s - o, 0), credit: ouv.credit + Math.max(o - s, 0) };
     comptes[num] = c; debit += c.debit; credit += c.credit;
   }
-  return { comptes, erreurs, equilibre: { debit, credit, ok: debit === credit }, annee: null };
+  return { comptes, erreurs, equilibre: { debit, credit, ok: debit === credit }, annee: null, depuisBalance: true };
 }
 
 /**
@@ -166,7 +168,8 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   const rep = reporterDeficits(stock || 0, fiscalRes);
   B['360'] = stock || 0; B['360_imputes'] = rep.imputes;
   B['370'] = rep.imposable; B['372'] = B['354'];
-  const D = { ...provisions(comptes, regles.provisions), 982: stock || 0, 983: rep.imputes, 984: (stock || 0) - rep.imputes, 860: B['354'], 870: rep.fin };
+  const P = provisions(comptes, regles.provisions);
+  const D = { ...P.cases, 982: stock || 0, 983: rep.imputes, 984: (stock || 0) - rep.imputes, 860: B['354'], 870: rep.fin };
 
   // 2065 : récapitulation (cadre C) et impôt
   const plafond = FISCALITE.impotSocietes.plafondTauxReduit;
@@ -204,23 +207,36 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
   if (!F) points.push({ titre: '2033-F à compléter', detail: 'Associés détenant 10 % ou plus du capital : à saisir dans la configuration (bloc « societe.capital »).' });
   if (!G) points.push({ titre: '2033-G à compléter', detail: 'Sociétés détenues à 10 % ou plus : à saisir dans la configuration (bloc « societe.filiales »).' });
 
+  // 05/12 (audit 10, m1) : une balance ne donne que les soldes (ouverture, fin) : un achat et une cession de la même année
+  // se compensent. Augmentations / diminutions (et dotations / reprises) = variations nettes → « à vérifier », jamais à recopier tel quel.
+  const aVerifier = fec.depuisBalance ? [...new Set([...C.mouvements, ...P.mouvements, '182'])] : [];
+  if (aVerifier.length) points.unshift({ titre: 'Augmentations / diminutions nettes calculées depuis la balance — à vérifier avec le détail des immobilisations', detail: 'La balance ne donne que les soldes de début et de fin : un achat et une vente (ou une dotation et une reprise) de la même année se compensent. Les cases marquées « à vérifier » (2033-C augmentations et diminutions, 2033-D dotations et reprises, case 182) sont à contrôler avec le tableau des immobilisations du cabinet avant de les recopier.' });
   points.push({ titre: 'Totaux arrondis', detail: 'Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels.' });
   return { annee: fec.annee || null, corrections: { reintegrations: (fiscal && fiscal.reintegrations) || [], deductions: (fiscal && fiscal.deductions) || [], automatiques: autoDetail }, a: { cases: A, net, details: { ...bil.details, ...dont.details } }, b: { cases: B, details: res.details }, c: C.cases, d: D, f: F, g: G, d2065, d2065bis, d2572,
-    controles, points, erreurs };
+    controles, points, erreurs, aVerifier };
 }
 
 // Liasse d'une société pour une année : le FEC de l'année (OneDrive) s'il est lu et juste ; sinon la balance saisie dans
 // la configuration (soldes du grand livre) ; sinon rien, avec la raison. cfg = config/fci.json ou config/chelsy.json.
-/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent) */
+// 05/12 (audit 10, M2) : fecAnnee rend { nonLu, erreur } quand OneDrive est en panne (ou sans connexion) : jamais « pas de FEC »
+// (il existe peut-être) ni « ✅ Tous les contrôles passent » sur la balance prise en silence → nonLu + alerte (bandeau orange).
+export const FEC_NON_LU = 'FEC non lu (OneDrive en panne) — rien n’est sûr';
+/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) */
 export function liasseSociete(cfg, an, fec) {
   const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
   const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
-  if (fec && fec.comptes && !fec.rejete) return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...liasseIS(fec, opts) };
+  if (fec && fec.comptes && !fec.rejete && !fec.nonLu) return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...liasseIS(fec, opts) };
+  const panne = !!(fec && fec.nonLu);
+  const alerte = panne ? `${FEC_NON_LU} : le FEC ${an} n’a pas pu être lu (${fec.erreur || 'erreur inconnue'}). Réessaie dans une minute.` : null;
   if (annee && annee.balance) {
     const r = liasseIS(balanceVersComptes(annee.balance), opts);
+    const enTete = panne ? [{ titre: FEC_NON_LU, detail: `${alerte} Chiffres ci-dessous tirés de la balance de la configuration, à revérifier quand le FEC sera lu.` }]
+      : fec && fec.rejete ? [{ titre: 'FEC refusé', detail: `${fec.nom} : ${fec.anomalies.map((x) => x.detail).join(' ; ')}` }] : [];
     return { an, source: { type: 'balance', nom: annee.source || 'balance saisie dans la configuration' }, ...r,
-      points: [...(fec && fec.rejete ? [{ titre: 'FEC refusé', detail: `${fec.nom} : ${fec.anomalies.map((x) => x.detail).join(' ; ')}` }] : []), ...(r.points || [])] };
+      ...(panne ? { nonLu: true, alerte, controles: [{ nom: `FEC ${an} lu dans OneDrive`, ok: false, detail: 'OneDrive en panne : balance de la configuration prise à la place, rien n’est sûr' }, ...(r.controles || [])] } : {}),
+      points: [...enTete, ...(r.points || [])] };
   }
+  if (panne) return { an, absent: true, nonLu: true, alerte, raison: `${alerte} Aucune balance ${an} dans la configuration non plus : rien à montrer tant que le FEC n’est pas lu.` };
   return { an, absent: true, raison: fec && fec.rejete ? `FEC ${an} refusé (${fec.nom}) : ${fec.anomalies.map((x) => x.detail).join(' ; ')}`
     : `Pas de FEC ${an} dans OneDrive ni de balance ${an} dans la configuration : demande le FEC ${an} au cabinet (ou exporte-le de ton logiciel) et range-le dans le dossier « Bilans et impôts » de la société.` };
 }
@@ -237,6 +253,7 @@ export async function declarationSociete(op, texteAn, jeton) {
   const { fecAnnee } = await import('./_compta.js');
   const { FCI, CHELSY } = await import('./_config.js');
   const at = await jeton();
-  const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : null;
+  // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
+  const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
   return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec), horsLigne: !at };
 }

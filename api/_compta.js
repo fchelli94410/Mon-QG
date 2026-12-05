@@ -85,6 +85,7 @@ const ENTITES = { lmnp: /lmnp|meubl|maurice/, fci: /\bfci\b/, chelsy: /chelsy/, 
 const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
 // 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
 export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
+const FEC_TEXTE = /\.(txt|csv)$/i;
 const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|registre|plaquette|comptes annuels|bilan/;
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
@@ -211,14 +212,17 @@ export async function fecAnnee(at, an, { entite } = {}) {
   try {
     const { parseFEC, controleFEC } = await import('./_fec.js');
     const trouves = await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]);
-    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => FEC_NOM.test(sansAccent(d.nom)));
+    // 05/12 (audit 10, m2) : un FEC est un fichier texte (.txt/.csv) ; un PDF ou un tableur nommé « FEC 2025 » (courrier, scan)
+    // n'est pas un candidat (avant : PDF scanné illisible → « non lu » orange pour toujours)
+    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => FEC_NOM.test(sansAccent(d.nom)) && FEC_TEXTE.test(d.nom));
     if (!docs.length && (trouves.pannes || []).length) nonLu = `recherche OneDrive en panne (${trouves.pannes[0]})`;
     let rejete = null;
     for (const d of docs) {
       let texte;
       try { texte = await texteDe(at, d); } catch (e) {
         if (e && e.reconnect) throw e;
-        if (e && e.statut === 404) continue; // fichier de l'index disparu : absent
+        if (e && e.statut && e.statut < 500 && ![408, 429].includes(e.statut)) continue; // 404 : fichier de l'index disparu (absent) ; autre 4xx : pas une panne
+        // seules les vraies pannes (5xx, réseau) donnent « non lu »
         nonLu = nonLu || `${d.nom} : ${e && e.message}`; continue;
       }
       const r = parseFEC(texte);

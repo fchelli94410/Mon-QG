@@ -210,7 +210,8 @@ export async function suivreEnvois(at, etat, inbox, debut) {
     const { coeur } = await import('./_coeur/index.js');
     const k = coeur({ qui: 'tri' });
     const seules = (await k.base.lire('qg_relances', { statut: 'ouverte' }).catch(() => [])).filter((r) => !r.notion_id && r.genre === 'attente');
-    if (seules.length) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
+    // audit 10 : accusés illisibles (lus = null) → rien n'est fermé (un accusé déjà lu pourrait passer pour la réponse) ; au passage suivant
+    if (seules.length && lus) for (const m of recus.slice(0, 100)) await k.mailRecu({ id: m.id, de: ((m.from || {}).emailAddress || {}).address, de_nom: ((m.from || {}).emailAddress || {}).name, objet: m.subject, conversation_id: m.conversationId, recu: m.receivedDateTime, lien: m.webLink, texte: m.bodyPreview }, { seulementSansNotion: true, lus }).catch(() => {});
   }
   // 03/12 (Franck) : « nouveau message dans votre espace » d'un organisme (impôts, Ameli, AG2R…) avec une attente ouverte
   // → tâche « Lire sur <site> la réponse » (la réponse n'arrive jamais par mail)

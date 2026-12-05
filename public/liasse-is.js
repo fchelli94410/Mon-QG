@@ -23,14 +23,20 @@
   const codes4 = (c) => (Array.isArray(c) ? c : [0, 2, 4, 6].map((i) => String(Number(c) + i).padStart(3, '0')));
   const vide = (o, cles) => cles.every((k) => !o[k]);
 
-  const ligne = (n, lib, v, cls = '') => `<tr class="${cls}"><td class="num">${esc(n)}</td><td class="txt">${esc(lib)}</td><td>${eur(v)}</td></tr>`;
-  const quatre = (lib, cs, o) => `<tr><td class="txt">${esc(lib)}</td>${cs.map((k) => `<td><span class="num">${k}</span> ${eur(o[k])}</td>`).join('')}</tr>`;
+  const ligne = (n, lib, v, cls = '') => `<tr class="${cls}"><td class="num">${esc(n)}</td><td class="txt">${esc(lib)}</td><td>${eur(v)}${n === '182' ? verif(n) : ''}</td></tr>`;
+  // 05/12 (audit 10) : cases calculées depuis une balance (variations nettes) marquées « à vérifier »
+  let aVerifier = [];
+  const verif = (k) => (aVerifier.includes(String(k)) ? ' <small class="a-verifier">à vérifier</small>' : '');
+  const quatre = (lib, cs, o) => `<tr><td class="txt">${esc(lib)}</td>${cs.map((k) => `<td><span class="num">${k}</span> ${eur(o[k])}${verif(k)}</td>`).join('')}</tr>`;
+  // 05/12 (audit 10, M2) : FEC non lu (OneDrive en panne ou hors ligne) → bandeau orange, jamais « pas de FEC » ni « ✅ »
+  const bandeau = (x) => (x.nonLu || x.horsLigne ? `<div class="bloc" style="border-left:4px solid var(--orange);background:var(--orange-doux)"><p><b>⚠ FEC non lu (OneDrive en panne) — rien n’est sûr</b><br><span class="sous">${esc(x.alerte || 'OneDrive ne répond pas. Réessaie dans une minute.')}</span></p></div>` : '');
 
   function html(x, nom) {
     if (!x) return '<p class="charge">Lecture du FEC…</p>';
     if (x.erreur) return `<div class="bloc"><p class="erreur">${esc(x.erreur)}</p></div>`;
     const choix = `<p><label class="champ">Exercice <select id="liasse-an">${[0, 1, 2].map((i) => { const a = new Date().getFullYear() - i; return `<option ${a === x.an ? 'selected' : ''}>${a}</option>`; }).join('')}</select></label></p>`;
-    if (x.absent) return `<section class="bloc"><h2>Déclaration ${esc(x.an)}</h2>${choix}<p class="erreur">${esc(x.raison)}</p></section>`;
+    if (x.absent) return `${bandeau(x)}<section class="bloc"><h2>Déclaration ${esc(x.an)}</h2>${choix}${x.nonLu ? '' : `<p class="erreur">${esc(x.raison)}</p>`}</section>`;
+    aVerifier = (x.aVerifier || []).map(String);
     const a = x.a.cases, n = x.a.net, b = x.b.cases;
     const ko = x.controles.filter((c) => !c.ok);
     const controles = `<ul class="afaire">${x.controles.map((c) => `<li><span>${c.ok ? '✅' : '❌'}</span><span>${esc(c.nom)}${c.detail ? ` : ${esc(c.detail)}` : ''}</span></li>`).join('')}</ul>`;
@@ -38,9 +44,9 @@
     const points = x.points.map((p) => `<div class="point"><b>${esc(p.titre)}</b><br><span class="sous">${esc(p.detail)}</span></div>`).join('');
     const corr = (l) => (l.length ? `<ul>${l.map((r) => `<li>${esc(r.libelle || '')} : ${eur(r.montant)} (case ${esc(r.case)})</li>`).join('')}</ul>` : '<p class="sous">Aucune.</p>');
     const f = x.f, g = x.g;
-    return `<section class="bloc"><h2>Déclaration ${esc(x.an)} de ${esc(nom)}</h2>${choix}
+    return `${bandeau(x)}<section class="bloc"><h2>Déclaration ${esc(x.an)} de ${esc(nom)}</h2>${choix}
       <p class="sous">Cases à recopier sur impots.gouv (espace professionnel, déclarer le résultat, régime simplifié : 2065 et 2033-A à G ; la 2033-E n’est pas exigée sous 152 500 € de chiffre d’affaires). Source : ${x.source.type === 'fec' ? 'FEC' : 'soldes du grand livre'} (${esc(x.source.nom)}).</p>
-      <p class="phrase">${ko.length || x.erreurs.length ? '❌ Un contrôle ne passe pas : corrige avant de déclarer.' : '✅ Tous les contrôles passent.'}</p>${controles}</section>${erreurs}
+      <p class="phrase">${x.nonLu || x.horsLigne ? '⚠ FEC non lu : rien n’est sûr, ne déclare pas avant de l’avoir relu.' : ko.length || x.erreurs.length ? '❌ Un contrôle ne passe pas : corrige avant de déclarer.' : '✅ Tous les contrôles passent.'}</p>${controles}</section>${erreurs}
       <section class="bloc"><h2>2065 : impôt sur les sociétés</h2><table class="calcul"><tbody>
         ${ligne('2065', 'Bénéfice imposable à 15 %', x.d2065.beneficeTauxReduit)}${ligne('2065', 'Bénéfice imposable au taux normal', x.d2065.beneficeTauxNormal)}${ligne('2065', 'Déficit', x.d2065.deficit)}
         ${ligne('', 'Impôt sur les sociétés', x.d2065.impot, 'tot')}${ligne('2572', 'Réductions d’impôt imputées', x.d2572.reductionsImputees)}${x.d2572.reductionsReportees ? ligne('2572', 'Réductions reportées sur les années suivantes', x.d2572.reductionsReportees) : ''}
