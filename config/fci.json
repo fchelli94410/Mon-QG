@@ -132,56 +132,76 @@
   "moisLoyerConnus": 7,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613200"
    },
    {
     "libelle": "Honoraires Fideliance (comme 2025)",
-    "montant": 2224
+    "montant": 2224,
+    "compte": "622600"
    },
    {
     "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
-    "montant": 2400
+    "montant": 2400,
+    "compte": "625700"
    },
    {
     "libelle": "Banque, assurance, bourse (comme 2025)",
-    "montant": 1054
+    "montant": 1054,
+    "compte": "627500"
    },
    {
     "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
-    "montant": 1134
+    "montant": 1134,
+    "compte": "635110"
    },
    {
     "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
-    "montant": 1200
+    "montant": 1200,
+    "compte": "646100"
    },
    {
     "calcul": "per",
     "libelle": "Plan retraite AG2R",
-    "commun": "per_ag2r"
+    "commun": "per_ag2r",
+    "compte": "646400"
    },
    {
     "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
-    "montant": 4663
+    "montant": 4663,
+    "compte": "646210"
    },
    {
     "libelle": "Amortissements",
-    "montant": 115
+    "montant": 115,
+    "compte": "681120",
+    "contrepartie": "281810"
    }
   ],
   "produits": [
    {
     "calcul": "missions",
-    "libelle": "Missions facturées"
+    "libelle": "Missions facturées",
+    "compte": "706000",
+    "contrepartie": "411"
    },
    {
     "libelle": "Intérêts des avances aux SCI (comme 2025)",
-    "montant": 5269
+    "montant": 5269,
+    "compte": "763800",
+    "contrepartie": "455870"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 3386
+    "montant": 3386,
+    "compte": "768000",
+    "contrepartie": "512200"
    }
-  ]
+  ],
+  "ecritures": {
+   "banque": "512001",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie ». Affectation du résultat : décision d'AG (vide = perte au report à nouveau, bénéfice aux autres réserves)."
+  }
  },
  "liasse": {
   "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. ouverture = à-nouveaux, lus seulement pour les classes 1 et 2 (tableaux 2033-C et provisions sur titres) ; 0 ailleurs, sans effet sur les cases. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",
@@ -832,5 +852,169 @@
   ],
   "note": "2033-G : la liasse Fideliance 2025 liste aussi les sociétés détenues à 5 % (sous le seuil de 10 %).",
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant). « comptes » : un compte bancaire par relevé (même dossier) ; virements entre eux par 580000, qui revient à 0 si les deux côtés sont lus. « autres » : comptes pas encore lus, dits à l'écran.",
+  "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque/{an}",
+  "regles": [
+   {
+    "re": "Ech Pr[êe]t.*Int[ée]r[êe]ts",
+    "compte": "661160",
+    "lib": "Intérêts de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Capital",
+    "compte": "164100",
+    "lib": "Remboursement de l'emprunt"
+   },
+   {
+    "re": "Ech Pr[êe]t.*Com Gar",
+    "compte": "627503",
+    "lib": "Commission de garantie"
+   },
+   {
+    "re": "Commission d.intervention|Cotis Offre Compte|Offre Pro by CA|Int[ée]r[ée]ts d[ée]biteurs|Frais annuels",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "La Mondiale Retraite",
+    "compte": "646220",
+    "lib": "Retraite supplémentaire La Mondiale"
+   },
+   {
+    "re": "La Mondiale",
+    "compte": "646210",
+    "lib": "Prévoyance La Mondiale"
+   },
+   {
+    "re": "AXA",
+    "compte": "646200",
+    "lib": "Mutuelle et prévoyance AXA"
+   },
+   {
+    "re": "URSSAF",
+    "compte": "646100",
+    "lib": "Cotisations Urssaf du gérant"
+   },
+   {
+    "re": "Virement Web chelli Sg.*Lyr",
+    "compte": "613200",
+    "lib": "Loyer du bureau de Saint-Maurice"
+   },
+   {
+    "re": "Vir Inst vers chelli Sg",
+    "compte": "625700",
+    "lib": "Frais du gérant (note de frais)"
+   },
+   {
+    "re": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
+   },
+   {
+    "re": "Up My Factory",
+    "compte": "411",
+    "lib": "Règlement client Up My Factory",
+    "sens": "credit"
+   },
+   {
+    "re": "othenys|S\\.a\\.s\\. Othe",
+    "compte": "455006",
+    "lib": "Compte courant Othenys"
+   },
+   {
+    "re": "sleeping paris",
+    "compte": "455011",
+    "lib": "Compte courant SleepingParis (société où Franck a des parts)"
+   },
+   {
+    "re": "boost invest",
+    "compte": "455009",
+    "lib": "Compte courant Boost Invest"
+   },
+   {
+    "re": "Freeriders",
+    "compte": "455003",
+    "lib": "Compte courant Freeriders"
+   },
+   {
+    "re": "Dormez Bien",
+    "compte": "455005",
+    "lib": "Compte courant Dormez Bien Chez Nous"
+   },
+   {
+    "re": "antinea courtage",
+    "compte": "616000",
+    "lib": "Assurance (Antinea courtage)"
+   },
+   {
+    "re": "Dgfip.*TVA",
+    "compte": "445510",
+    "lib": "TVA payée"
+   },
+   {
+    "re": "Capex.*compta",
+    "compte": "622600",
+    "lib": "Honoraires comptables (Capex)"
+   },
+   {
+    "re": "SFR|Radioteleph|Free (Telecom|Mobile)",
+    "compte": "626000",
+    "lib": "Téléphone et internet"
+   },
+   {
+    "re": "Int[ée]r[êe]ts Dat",
+    "compte": "768000",
+    "lib": "Intérêts du dépôt à terme",
+    "sens": "credit"
+   }
+  ],
+  "remplace": [
+   "768000"
+  ],
+  "comptes": [
+   {
+    "compte": "512001",
+    "motif": "Releve CA Compte courant"
+   },
+   {
+    "compte": "512200",
+    "motif": "Releve CA Compte excedent pro"
+   },
+   {
+    "compte": "512300",
+    "motif": "Releve CA Especes titres",
+    "regles": [
+     {
+      "re": "^Achat Stmicroelectronics",
+      "compte": "503128",
+      "sens": "debit",
+      "lib": "Achat d'actions STMicroelectronics"
+     },
+     {
+      "re": "^Vente Stmicroelectronics",
+      "compte": "503128",
+      "sens": "credit",
+      "lib": "Vente d'actions STMicroelectronics"
+     },
+     {
+      "re": "^(Coupon|Dividende)",
+      "compte": "764000",
+      "sens": "credit",
+      "lib": "Dividendes"
+     },
+     {
+      "re": "Frais|Droits de garde|Courtage",
+      "compte": "627500",
+      "sens": "debit",
+      "lib": "Frais du compte titres"
+     }
+    ]
+   }
+  ],
+  "autres": [
+   "503200 (dépôt à terme : mouvements seulement à l'échéance)"
+  ]
  }
 }

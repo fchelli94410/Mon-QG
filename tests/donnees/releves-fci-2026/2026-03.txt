@@ -1,0 +1,49 @@
+=== Page 1 ===
+RELEVE DE COMPTES EN EUROS N° 003
+þ
+Ancien solde créditeur au 28.02.2026 1 419,02
+03.03 04.03 Cotis Offre Compte à composer Pro
+Facture N°2606200357620
+35,00 ¨
+04.03 04.03 Ech Prêt 00002241765 04/03/26 Intérêts 1,16 ¨
+04.03 04.03 Ech Prêt 00002241765 04/03/26 Capital 630,88 ¨
+04.03 04.03 Ech Prêt 00002241765 04/03/26 Com Gar Eta 2,10 ¨
+05.03 06.03 Prlv ** Commission d'intervention
+Facture N°2606400361636
+4,00 ¨
+05.03 05.03 Prlv AXA France Vie SA
+FR14ZZZ391832 Core
+46,14 ¨
+05.03 05.03 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+05.03 05.03 Prlv La Mondiale
+La MONDIALE/AN135332072000202603019
+284,36 ¨
+05.03 05.03 Prlv URSSAF D'ile De France
+Ur 117000001518437210 MARS26326131843721050326
+2 163,00 ¨
+06.03 06.03 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+09.03 09.03 Virement Vir Inst de Up My Factory 1 250,00 ¨
+10.03 10.03 Virement appport compte courant S.a.r.l.
+appport compte courant
+3 000,00 ¨
+10.03 05.03 Ristourne ** Commission d'intervention
+Avoir Facture N°2606400361636
+4,00 ¨
+11.03 11.03 Intérêts Dat Prof Revenu 5 107,92 ¨
+19.03 19.03 Intérêts Dat Prof Revenu 5 503,62 ¨
+24.03 24.03 Prlv SFR
+SFR Prlvt Sepa 99-1ELIYG-01003196705765GP202603020307172032
+40,90 ¨
+28.03 28.03 Intérêts Dat Prof Revenu 5 107,92 ¨
+Total des opérations 4 129,89 4 973,46
+Nouveau solde créditeur au 31.03.2026 2 262,59

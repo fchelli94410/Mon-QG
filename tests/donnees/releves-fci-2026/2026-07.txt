@@ -1,0 +1,42 @@
+=== Page 1 ===
+þ
+Ancien solde créditeur au 30.06.2026 15 147,30
+01.07 01.07 Prlv AXA France Coll
+63,42 ¨
+03.07 04.07 Cotis Offre Compte à composer Pro
+35,00 ¨
+06.07 06.07 Prlv AXA France Vie SA
+48,60 ¨
+06.07 06.07 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+06.07 06.07 Prlv La Mondiale
+284,36 ¨
+06.07 06.07 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+07.07 08.07 Prlv Intérets débiteurs
+Période : 2 Trim 26 TEG=19,01%/facture N°2618800602165
+1,78 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+08.07 08.07 Virement Web S.a.r.l. Fci 10 000,00 ¨
+17.07 05.05 Ristourne ** Commission d'intervention
+Avoir Facture N°2612500532221
+4,00 ¨
+17.07 01.04 Ristourne Intérets débiteurs
+Période : 1 Trim 26 TEG=18,94%/avoir Facture N°2609701711698
+6,42 ¨
+17.07 01.07 Ristourne Intérets débiteurs
+Période : 2 Trim 26 TEG=19,01%/avoir Facture N°2618800602165
+1,78 ¨
+17.07 17.07 Virement Vir Inst vers boost invest 2 500,00 ¨
+21.07 21.07 Virement SAS Dormez Bien Chez Nous
+Remb Cc Associes
+1 000,00 ¨
+Total des opérations 13 855,51 1 012,20
+Nouveau solde créditeur au 31.07.2026 2 303,99

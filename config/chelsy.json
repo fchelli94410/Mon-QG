@@ -88,26 +88,36 @@
   "moisLoyerConnus": 10,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613000"
    },
    {
     "libelle": "Honoraires Fideliance (bilan et AG, comme les factures de 2026)",
-    "montant": 1645
+    "montant": 1645,
+    "compte": "622600"
    },
    {
     "libelle": "Banque et assurance (comme 2025)",
-    "montant": 385
+    "montant": 385,
+    "compte": "627500"
    }
   ],
   "produits": [
    {
-    "calcul": "partsSCI"
+    "calcul": "partsSCI",
+    "fiscal": "330"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 1011
+    "montant": 1011,
+    "compte": "768000",
+    "contrepartie": "512100"
    }
-  ]
+  ],
+  "ecritures": {
+   "banque": "512000",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie » ; parts de SCI = réintégration fiscale (case 330), pas une écriture, comme le cabinet en 2025."
+  }
  },
  "liasse": {
   "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",
@@ -379,5 +389,55 @@
    }
   ],
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
+ },
+ "releves": {
+  "note": "Relevés du compte courant Crédit Agricole 60305135245 (api/_releves.js) : tous les relevés dans un seul dossier, le nom commence par l'année. Règles de haut en bas, la première gagne ; sans règle : compte d'attente 471000, « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus. « comptes » et « autres » : comme FCI.",
+  "dossier": "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque",
+  "remplace": [
+   "768000"
+  ],
+  "regles": [
+   {
+    "re": "Commission de mouvement|Tenue de compte|Cotis.*Offre|Frais annuels|Commission d'intervention|Intérêts débiteurs",
+    "compte": "627500",
+    "lib": "Frais bancaires"
+   },
+   {
+    "re": "Franck Chelli Gs",
+    "compte": "613000",
+    "sens": "debit",
+    "lib": "Loyer du siège"
+   },
+   {
+    "re": "Fideliance",
+    "compte": "622600",
+    "sens": "debit",
+    "lib": "Honoraires Fideliance"
+   },
+   {
+    "re": "Intérêts (Dat|créditeurs|Du Trimestre)",
+    "compte": "768000",
+    "sens": "credit",
+    "lib": "Intérêts du dépôt à terme et du compte excédent"
+   },
+   {
+    "re": "^Virement (Web |De )?Chelsy Invest|Virement interne",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
+   }
+  ],
+  "comptes": [
+   {
+    "compte": "512000",
+    "motif": "compte courant 60305135245"
+   },
+   {
+    "compte": "512100",
+    "motif": "compte excédent 65104199288"
+   }
+  ],
+  "autres": [
+   "503000 (dépôt à terme)"
+  ]
  }
 }

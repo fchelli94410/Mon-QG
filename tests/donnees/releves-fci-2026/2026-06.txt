@@ -1,0 +1,38 @@
+=== Page 1 ===
+þ
+Ancien solde créditeur au 31.05.2026 9 746,00
+03.06 04.06 Cotis Offre Compte à composer Pro
+Facture N°2615400750484
+35,00 ¨
+04.06 04.06 Ech Prêt 00002241765 04/06/26 Intérêts 0,29 ¨
+04.06 04.06 Ech Prêt 00002241765 04/06/26 Capital 631,93 ¨
+04.06 04.06 Ech Prêt 00002241765 04/06/26 Com Gar Eta 0,53 ¨
+05.06 05.06 Prlv AXA France Vie SA
+46,14 ¨
+05.06 05.06 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+05.06 05.06 Prlv La Mondiale
+La MONDIALE/AN135332072000202606019
+284,36 ¨
+05.06 05.06 Prlv URSSAF D'ile De France
+2 163,00 ¨
+08.06 08.06 Virement Web chelli Sg
+Lyr MselS.a.r.l. Fci
+799,00 ¨
+11.06 11.06 Intérêts Dat Prof Revenu 5 110,32 ¨
+19.06 19.06 Intérêts Dat Prof Revenu 5 514,85 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+23.06 23.06 Prlv SFR
+103,59 ¨
+28.06 28.06 Intérêts Dat Prof Revenu 5 110,32 ¨
+30.06 30.06 Virement URSSAF Ile De France
+I0000066263669Rembt URSSAF 117000001518437210
+8 853,00 ¨
+Total des opérations 4 187,19 9 588,49
+Nouveau solde créditeur au 30.06.2026 15 147,30

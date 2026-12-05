@@ -1,0 +1,37 @@
+=== Page 1 ===
+þ
+Ancien solde créditeur au 31.07.2026 2 303,99
+05.08 05.08 Prlv AXA France Vie SA
+I0000978940820-CONTRAT0000011387273
+004
+00AX000000000024385037
+FR14ZZZ391832 Core
+48,60 ¨
+05.08 05.08 Prlv Free Telecom
+Free Hautdebit 148941995351078089 FR83ZZZ459654 Core
+65,97 ¨
+05.08 05.08 Prlv URSSAF D Ile De France
+Ur 117000001518437210 AOUT26326321843721050826
+511,00 ¨
+06.08 06.08 Prlv La Mondiale
+284,36 ¨
+06.08 06.08 Prlv La Mondiale Retraite Supplementa
+La Mondiale Retraite Supplementaire
+123,35 ¨
+09.08 09.08 Virement De S.a.r.l. Fci 4 000,00 ¨
+10.08 10.08 Virement Web Capex Lcl facture compta
+facture compta
+2 409,60 ¨
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
+
+=== Page 2 ===
+þ
+20.08 21.08 Prlv Offre Pro by CA - Essentiel
+Facture N°2623200273979
+15,36 ¨
+24.08 24.08 Prlv SFR
+1,89 ¨
+Total des opérations 3 460,13 4 000,00
+Nouveau solde créditeur au 31.08.2026 2 843,86
