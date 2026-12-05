@@ -86,12 +86,17 @@ const EXCLURE = { lmnp: /\bsci\b|\bsas\b/ };
 // 04/12 (audit) : nom officiel du FEC « SIRENFECAAAAMMJJ » (812345678FEC20251231.txt) reconnu
 export const FEC_NOM = /\bfec\b|\d{9}fec\d{8}/;
 const FEC_TEXTE = /\.(txt|csv)$/i;
+// 05/12 (audit 11, M3) : FEC rangé dans un format que Mon QG ne lit pas (archive, XML, tableur) : « trouvé, format non lu », jamais « absent ».
+// Seulement un fichier qui EST un FEC (nom officiel SIRENFECAAAAMMJJ ou nom qui commence par « FEC ») : « Envoi du FEC 2025.xlsx »
+// (courrier) n'en est pas un ; un PDF non plus (scan, audit 10 m2).
+const FEC_AUTRE_FORMAT = /\.(zip|7z|rar|xml|xlsx?|ods)$/i;
+const FEC_LUI_MEME = /^(\d{4}-\d{2}(-\d{2})?\s*-\s*)?(fec\b|\d{9}fec\d{8})/;
 const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|registre|plaquette|comptes annuels|bilan/;
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
-/** @param {any[]} liste @param {{ annee?: any, entite?: string }} [opts] */
-export function documentsCompta(liste, { annee, entite } = {}) {
+/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp }} [opts] */
+export function documentsCompta(liste, { annee, entite, lisible = LISIBLE } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
   const ordre = (n) => (/livre/.test(n) ? 0 : FEC_NOM.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
@@ -103,7 +108,7 @@ export function documentsCompta(liste, { annee, entite } = {}) {
     const ans = /** @type {string[]} */ (off ? [off[1]] : sansDate.match(/20\d\d/g) || []);
     if (annee && ans.length && !ans.includes(String(annee))) return false;
     const k = tout;
-    if (vus.has(k) || !LISIBLE.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
+    if (vus.has(k) || !lisible.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
     if (ent && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
   }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
@@ -206,9 +211,14 @@ export async function verifierCompta({ mots, annee, entite } = {}) {
 // FEC d'une année lu dans OneDrive (n'importe quelle année, n'importe quel nom contenant « FEC »). Jamais une valeur inventée :
 // null = absent (rien trouvé, ou fichier disparu : 404) ; { rejete } = FEC faux ; { nonLu, erreur } = OneDrive en panne
 // (05/12, audit 9 : avant, la panne rendait null comme « absent » → provisions codées en dur utilisées sans le dire, écran vert).
+// 05/12 (audit 11, M3) : TROUVÉ mais illisible ≠ absent. Avant, un FEC présent mais refusé par parseFEC (séparateur, colonnes)
+// ou répondu 4xx par OneDrive (423 verrouillé…) était sauté comme s'il n'existait pas → liasse sur la balance de la config
+// avec « ✅ », ou « Pas de FEC dans OneDrive… demande-le au cabinet » alors qu'il y est. Désormais
+// { nonLu: true, illisible: true, erreur: 'FEC trouvé mais illisible : <nom> (<raison>)' } (bandeau orange, contrôle « FEC lu » en échec).
+// Un FEC rangé en .zip/.xml/.xlsx : { nonLu, illisible, erreur: 'FEC trouvé dans un format non lu (<nom>)…' }.
 /** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
 export async function fecAnnee(at, an, { entite } = {}) {
-  let nonLu = null;
+  let nonLu = null, illisible = null;
   try {
     const { parseFEC, controleFEC } = await import('./_fec.js');
     const trouves = await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`]);
@@ -221,12 +231,16 @@ export async function fecAnnee(at, an, { entite } = {}) {
       let texte;
       try { texte = await texteDe(at, d); } catch (e) {
         if (e && e.reconnect) throw e;
-        if (e && e.statut && e.statut < 500 && ![408, 429].includes(e.statut)) continue; // 404 : fichier de l'index disparu (absent) ; autre 4xx : pas une panne
-        // seules les vraies pannes (5xx, réseau) donnent « non lu »
+        if (e && e.statut === 404) continue; // 404 : fichier de l'index disparu (absent)
+        // audit 11 (M3) : autre 4xx (423 verrouillé, 400…) sur un fichier TROUVÉ = illisible, pas absent
+        if (e && e.statut && e.statut < 500 && ![408, 429].includes(e.statut)) { illisible = illisible || `FEC trouvé mais illisible : ${d.nom} (${e.message})`; continue; }
+        // vraies pannes (5xx, réseau, 408, 429) : « non lu », réessayer
         nonLu = nonLu || `${d.nom} : ${e && e.message}`; continue;
       }
       const r = parseFEC(texte);
-      if (!r.equilibre || (r.annee && r.annee !== Number(an))) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
+      // audit 11 (M3) : format refusé (séparateur, colonnes, vide) = illisible signalé, plus jamais sauté en silence
+      if (!r.equilibre) { illisible = illisible || `FEC trouvé mais illisible : ${d.nom} (${(r.erreurs || []).join(' ; ') || 'format inconnu'})`; continue; }
+      if (r.annee && r.annee !== Number(an)) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
       // 04/12 (audit) : un FEC déséquilibré ou avec des lignes illisibles n'est plus pris pour juste : il est signalé
       const anomalies = controleFEC(r);
       if (!anomalies.length) return { nom: d.nom, ...r };
@@ -234,6 +248,11 @@ export async function fecAnnee(at, an, { entite } = {}) {
     }
     if (nonLu) return { nonLu: true, erreur: nonLu };
     if (rejete) return rejete;
+    if (illisible) return { nonLu: true, illisible: true, erreur: illisible };
+    if (!docs.length) {
+      const autre = documentsCompta(trouves, { annee: an, entite, lisible: FEC_AUTRE_FORMAT }).find((d) => FEC_LUI_MEME.test(sansAccent(d.nom)));
+      if (autre) return { nonLu: true, illisible: true, erreur: `FEC trouvé dans un format non lu (${autre.nom}) : il faut le fichier texte (.txt), dézippé ou réexporté` };
+    }
   } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); return { nonLu: true, erreur: (e && e.message) || 'erreur inconnue' }; }
   return null;
 }

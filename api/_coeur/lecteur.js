@@ -3,7 +3,9 @@
 //   - « accuse »   : simple accusé de réception / « on revient vers vous » → l'attente reste ouverte ;
 //   - « question » : la personne demande quelque chose à Franck → l'attente est close ET une tâche « Répondre à… » est créée ;
 //   - « doute »    : l'IA n'est pas sûre à 90 % → question Oui/Non à Franck (comme avant pour les réponses probables).
-// Sans IA (clé absente, panne) : « inconnu » → on garde l'ancienne règle (fermeture), pour ne rien bloquer.
+// Sans IA (clé absente, panne, JSON illisible) : « inconnu » → audit 11 (M2) : l'attente reste OUVERTE et le mail est relu au
+// passage suivant ; après LECTURE_ESSAIS_MAX échecs, tâche « Réponse à lire à la main » (voir reponseLue dans index.js).
+// Avant : « inconnu » fermait l'attente, même sur un simple accusé de réception automatique.
 import { CERTITUDE_MIN } from './juge.js';
 
 const CONSIGNE = `Franck attend une réponse de quelqu'un. Un mail vient d'arriver dans le même échange. Classe-le :
@@ -38,4 +40,38 @@ export function titreRepondre(qui, demande, objet) {
   const q = String(qui || '').replace(/<[^>]*>/g, '').trim() || 'ton contact';
   const d = String(demande || '').trim().replace(/\.$/, '');
   return d ? `${q} demande : ${d}` : `Répondre à ${q} (« ${String(objet || '').slice(0, 50)} »)`;
+}
+
+// ---------- audit 11 (M2) : IA en panne → l'attente reste ouverte, jamais fermée « à l'aveugle » ----------
+// Échecs comptés par (attente, mail) dans qg_etat « lecture:<attente>:<mail> ». Au LECTURE_ESSAIS_MAX-ième (comme ESSAIS_MAX
+// des mails LMNP), une tâche visible « Réponse à lire à la main » (une seule : même source_id) et le mail n'est plus relu.
+export const LECTURE_ESSAIS_MAX = 10;
+const cleEchec = (r, cleMail) => `lecture:${r.id}:${String(cleMail || '').toLowerCase()}`;
+const court = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
+
+// État des lectures ratées : { n, tache } ; { illisible: true } si la base ne répond pas (rien n'est fermé ce passage).
+/** @returns {Promise<{ n?: number, tache?: any, illisible?: boolean }>} */
+export async function echecLecture(base, r, cleMail) {
+  const cle = cleEchec(r, cleMail);
+  try { return (await base.etats(cle))[''] || {}; } catch (e) { console.warn('lectures ratées illisibles', e.message); return { illisible: true }; }
+}
+
+/** @param {{ base: any, trace: Function, creerTache: Function, aujourdhui: () => string }} k */
+export async function lectureRatee({ base, trace, creerTache, aujourdhui }, r, mail, cleMail, echec = {}) {
+  const n = (echec.n || 0) + 1;
+  if (n < LECTURE_ESSAIS_MAX) {
+    await base.etatEcrire(cleEchec(r, cleMail), { n, le: aujourdhui() });
+    await trace('qg_relances', r.id, 'lecture-ratee', null, { mail: cleMail, essai: n });
+    return { fait: 'garder', panne: true, essai: n };
+  }
+  const qui = String(mail.de_nom || mail.de || r.contact || '').replace(/<[^>]*>/g, '').trim() || 'ton contact';
+  const res = await creerTache({
+    titre: `Réponse à lire à la main : ${qui} (« ${court(mail.objet || r.objet, 50)} »)`,
+    detail: `L'IA n'a pas pu lire cette réponse ${n} fois de suite : vraie réponse, accusé de réception ou question ? Ton attente « ${court(r.objet, 60)} » reste ouverte : ferme-la toi-même si c'est réglé.`,
+    source: 'reponse', source_id: `lire:${r.id}:${cleMail || 'sans-id'}`, mail_lien: mail.lien || null, dossier_id: r.dossier_id || null, forcer: true
+  });
+  const tache = (res && res.tache && res.tache.id) || null;
+  await base.etatEcrire(cleEchec(r, cleMail), { n, le: aujourdhui(), tache: tache || true });
+  await trace('qg_relances', r.id, 'a-lire-a-la-main', null, { mail: cleMail, essais: n, tache });
+  return { fait: 'a-lire', tache };
 }

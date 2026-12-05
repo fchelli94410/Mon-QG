@@ -150,7 +150,8 @@ export async function attenteDepuisEnvoi(m, x) {
 export const lierNotion = (relanceId, notionId) => c().base.modifier('qg_relances', relanceId, { notion_id: notionId });
 
 // 03/12 : réponse certaine à une relance Notion → l'IA la lit avant de fermer (voir lecteur.js / reponseLue).
-// Renvoie 'fermer' (vraie réponse, ou question de la personne : la tâche est créée) ou 'garder' (accusé de réception, doute).
+// Renvoie 'fermer' (vraie réponse, ou question de la personne : la tâche est créée) ou 'garder' (accusé de réception, doute,
+// IA en panne — audit 11 (M2) : relue au passage suivant, tâche « Réponse à lire à la main » au 10e échec).
 export async function lireAvantFermer(r, rep) {
   const k = c();
   const rc = (await k.base.lire('qg_relances', { notion_id: r.id }))[0];

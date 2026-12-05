@@ -29,7 +29,7 @@
   const verif = (k) => (aVerifier.includes(String(k)) ? ' <small class="a-verifier">à vérifier</small>' : '');
   const quatre = (lib, cs, o) => `<tr><td class="txt">${esc(lib)}</td>${cs.map((k) => `<td><span class="num">${k}</span> ${eur(o[k])}${verif(k)}</td>`).join('')}</tr>`;
   // 05/12 (audit 10, M2) : FEC non lu (OneDrive en panne ou hors ligne) → bandeau orange, jamais « pas de FEC » ni « ✅ »
-  const bandeau = (x) => (x.nonLu || x.horsLigne ? `<div class="bloc" style="border-left:4px solid var(--orange);background:var(--orange-doux)"><p><b>⚠ FEC non lu (OneDrive en panne) — rien n’est sûr</b><br><span class="sous">${esc(x.alerte || 'OneDrive ne répond pas. Réessaie dans une minute.')}</span></p></div>` : '');
+  const bandeau = (x) => (x.nonLu || x.horsLigne ? `<div class="bloc" style="border-left:4px solid var(--orange);background:var(--orange-doux)"><p><b>⚠ ${esc(x.titreAlerte || 'FEC non lu (OneDrive en panne) — rien n’est sûr')}</b><br><span class="sous">${esc(x.alerte || 'OneDrive ne répond pas. Réessaie dans une minute.')}</span></p></div>` : '');
 
   function html(x, nom) {
     if (!x) return '<p class="charge">Lecture du FEC…</p>';
