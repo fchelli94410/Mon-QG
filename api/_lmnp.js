@@ -151,25 +151,19 @@ export function cases(doc, fichiers, an, auj) {
 // Une case rouge n'est montrée que si le document est introuvable dans TOUT OneDrive (index de la mémoire Mon QG) :
 // même mots que le document attendu, même période, et le nom ou le dossier cite le bien / la société.
 const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-// 04/12 (audit LMNP-H3, gestion-H1/H2, chain-H5) : mêmes règles de période que les cases (exercice, reçu en N+1, revenus N,
-// moisSuivant / couvrePrecedent) ; un nom sans date au début qui cite l'année compte aussi.
-export function fichierCouvreCase(doc, c, f) {
-  const nom = nfc(f.nom);
+// 04/12 (audit LMNP-H3, gestion-H1/H2, chain-H5) : mêmes règles de période que les cases.
+// 05/12 (audit 15, M2) : plus de copie des règles ici (elle passait { freq: 'trimestre' } sans le vrai document : « 2025-12-15 - Citya
+// - exigible au 01.01.2026 » couvrait T4 2025 ailleurs et T1 2026 dans les cases). Le fichier est passé, seul et rattaché au VRAI
+// document de la case, au moteur des cases lui-même (cases, ou casesGestion pour la gestion) : il couvre la case ssi le moteur la
+// met « ok ». Seuls le nom et le dossier comptent (pas la date de modification d'un fichier vu ailleurs).
+export function fichierCouvreCase(doc, c, f, moteur = cases) {
   if (c.periode === 'unique') return true;
-  const lib = String(c.libelle || ''), per = String(c.periode || '');
-  const n = dateDuNom(nom), d = n || anneeDuNom(nom);
-  const ex = /^exercice (20\d\d)/.exec(lib), rv = /^revenus (20\d\d)/.exec(lib);
-  const y = ex ? +ex[1] : rv ? +rv[1] : Number(per.slice(0, 4));
-  const mois = /^\d{4}-\d{2}$/.test(per), trim = /^\d{4}-T\d$/.test(per);
-  const sorte = ex ? { freq: 'an-1', anneeEvenement: !!doc.anneeEvenement } : rv ? { freq: 'an', apres: doc.apres || 6 } : /^reçu en/.test(lib) ? { freq: 'an+1' }
-    : mois ? { ...doc, freq: 'mois', cloture: false, apres: undefined } : trim ? { freq: 'trimestre' } : { freq: 'an' };
-  const r = periodeDuDocument(nom, d, sorte, n ? 'nom' : 'cite');
-  if (!r || r.annee !== y) return false;
-  if (mois) return r.mois === Number(per.slice(5, 7));
-  if (trim) return per === `${y}-T${r.trimestre}`;
-  return true;
+  const an = Number(String(c.periode || '').slice(0, 4));
+  if (!an) return false;
+  const seul = { nom: nfc(f.nom), lien: f.lien, dossier: f.dossier, pour: doc.id };
+  return moteur(doc, [seul], an, '2000-01-01').some((x) => x.periode === c.periode && x.etat === 'ok');
 }
-export function trouverAilleurs(doc, c, fichiers, entite) {
+export function trouverAilleurs(doc, c, fichiers, entite, moteur = cases) {
   if (!doc || !doc.mots || String(doc.mots) === '/./' || !(c.etat === 'manque' || c.etat === 'introuvable')) return null;
   return fichiers.find((f) => {
     const nom = nfc(f.nom);
@@ -179,7 +173,7 @@ export function trouverAilleurs(doc, c, fichiers, entite) {
     // 04/12 (audit 2) : nom brut, sans accents (casse gardée) et en minuscules : « dossier/CI » (Chelsy) se perdait en minuscules
     const ou = nfc(`${f.dossier}/${fin}`);
     if (entite && !entite.test(ou) && !entite.test(ou.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !entite.test(sansAccents(ou))) return false;
-    return fichierCouvreCase(doc, c, f);
+    return fichierCouvreCase(doc, c, f, moteur);
   }) || null;
 }
 export const marquerAilleurs = (c, f) => ({ ...c, etat: 'ok', fichiers: [{ nom: f.nom, lien: f.lien }], ailleurs: f.dossier });

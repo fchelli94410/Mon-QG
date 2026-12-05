@@ -318,8 +318,10 @@ function periodeBrute(nom, d, doc, source) {
   if (sorteDe(doc) === 'mois' && pd && pd.mois && n && n.jour && TETE_JOUR.test(lu(nom))) {
     // 05/12 (audit 13, m2) : date nue égale (à un jour près) à la tête de réception et dans les 7 derniers jours de son mois : relevé
     // ARRÊTÉ et reçu le jour même → son mois (« 2025-11-30 - Relevé gérance Poulet 30.11.2025 » = novembre, pas octobre par moisSuivant)
+    // 05/12 (audit 15, M1) : ordre des règles = celui de moisCouvert : 1) date dans la fenêtre d'ÉMISSION (±7 j du `jour` de la config)
+    // → mois précédent ; 2) seulement ensuite, arrêté. « 2025-12-28 - E-relevé des frais bancaires du 27 12 2025 » (jour 28) = novembre.
     const ecartJours = Math.abs(Date.UTC(dc.an, dc.mois - 1, dc.jour) - Date.UTC(n.an, (n.mois || 1) - 1, n.jour || 1)) / 864e5;
-    if (ecartJours <= 1 && dc.jour > new Date(Date.UTC(dc.an, dc.mois, 0)).getUTCDate() - 7 && !moisAvecAnnee(nom)) return { annee: dc.an, mois: dc.mois };
+    if (ecartJours <= 1 && dateArrete(doc, dc) && !moisAvecAnnee(nom)) return { annee: dc.an, mois: dc.mois };
     const pr = periodeLue(nom, { ...n, reception: true }, doc, 'reception');
     if (pr && pr.mois && pd.annee * 12 + pd.mois > pr.annee * 12 + pr.mois) return pr;
   }
