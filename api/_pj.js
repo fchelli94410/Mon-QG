@@ -30,15 +30,26 @@ const chemin = (dossier, nom) => '/me/drive/root:/' + [...propre(dossier).split(
 export const nomMailJoint = (n) => { const b = String(n || 'mail joint').trim() || 'mail joint'; return /\.(eml|msg)$/i.test(b) ? b : b + '.eml'; };
 // Liste des pièces jointes d'un mail (sans le contenu). Audit 4 (M2) : cid = contentId (image citée dans le corps HTML par « cid: »)
 export async function listerPJ(at, messageId) {
-  const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,contentType,isInline,contentId`);
+  // 05/12 : contentId n'existe que sur fileAttachment ; le demander dans $select sur la liste (type attachment)
+  // fait répondre 400 à Graph (toutes les lectures de pièces jointes Outlook étaient en panne depuis le 04/12).
+  // On liste sans lui, puis on lit le contentId des seules petites images (une par une, quelques Ko).
+  const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments?$select=id,name,size,contentType,isInline`);
   if (!r.ok) throw new Error('Outlook a répondu ' + r.status + ' (pièces jointes)');
   // Audit 3 (M-1) : un mail joint (itemAttachment, « transférer en pièce jointe ») était écarté sans un mot ; il est gardé
   // et rangé en .eml (Graph rend son contenu MIME par /$value). Seuls les liens vers un fichier en ligne (referenceAttachment) restent hors liste.
-  return ((await r.json()).value || [])
-    .filter((x) => /(file|item)Attachment$/.test(String(x['@odata.type'] || '')))
-    .map((x) => String(x['@odata.type']).endsWith('itemAttachment')
-      ? { id: x.id, nom: nomMailJoint(x.name), taille_ko: Math.round((x.size || 0) / 1024), type: 'message/rfc822', image: false, inline: false, mail_joint: true }
-      : { id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline, ...(x.contentId ? { cid: String(x.contentId).replace(/^<|>$/g, '') } : {}) });
+  const liste = ((await r.json()).value || []).filter((x) => /(file|item)Attachment$/.test(String(x['@odata.type'] || '')));
+  return Promise.all(liste.map(async (x) => {
+    if (String(x['@odata.type']).endsWith('itemAttachment')) return { id: x.id, nom: nomMailJoint(x.name), taille_ko: Math.round((x.size || 0) / 1024), type: 'message/rfc822', image: false, inline: false, mail_joint: true };
+    const pj = { id: x.id, nom: x.name, taille_ko: Math.round((x.size || 0) / 1024), type: x.contentType || '', image: estImage(x), inline: !!x.isInline };
+    let cid = x.contentId;
+    if (cid === undefined && pj.image && (x.size || 0) < 30 * 1024) {
+      try {
+        const d = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}`);
+        if (d.ok) cid = (await d.json()).contentId;
+      } catch (e) { if (e.reconnect) throw e; }
+    }
+    return cid ? { ...pj, cid: String(cid).replace(/^<|>$/g, '') } : pj;
+  }));
 }
 
 // Vérifie que le dossier existe (on ne crée pas de dossier au hasard : règle « en cas de doute, demander »)
