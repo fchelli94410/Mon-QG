@@ -83,8 +83,9 @@ L'application compta est terminée quand les 3 critères sont verts en même tem
 
 1. **Ligne d'arrivée** : les 4 lignes (LMNP, perso, FCI, Chelsy) à 100 % pour 2025, et à jour pour 2026.
 2. **30 nuits de suite sans alerte** des robots : collecte, lecture des papiers, contrôles des chiffres, sauvegarde.
-3. **Franck n'intervient que pour ce qui est permis** (voir la question ouverte ci-dessous). Tout le reste se fait
-   seul, et c'est vérifié dans le journal Mon QG sur ces 30 jours.
+3. **Franck n'intervient que pour H1 à H4** (décision de Franck du 05/12) : choisir quand il y a un choix, taper un
+   code SMS, donner un papier introuvable ailleurs, envoyer ou payer. Tout le reste se fait seul, et c'est vérifié
+   dans le journal Mon QG sur ces 30 jours.
 
 Règles attachées :
 
@@ -92,9 +93,6 @@ Règles attachées :
 - Les 3 critères s'affichent en haut de l'écran « Ligne d'arrivée » (Mes comptes), avec leur état.
 - Une exigence n'est « faite » que si deux colonnes sont vertes. **Code** : la fonction et son test. **Réel** :
   vérifiée sur les vraies données de Franck.
-
-Question ouverte à poser à Franck : critère 3 = « seulement envoyer ou payer », ou bien H1 à H4 (décider, code SMS,
-papier introuvable, envoyer ou payer) ?
 
 ## 4. Voir où on en est (à prévoir dans le cadrage, construit plus tard)
 
@@ -122,7 +120,7 @@ Ces indicateurs sont calculés par l'outil. Aucun pourcentage n'est donné « à
 ## 6. Déroulé et fin de l'étape
 
 1. Lis tout (§ 0), puis rédige `docs/CADRAGE-COMPTA.md` avec les 10 rubriques du § 2.
-2. Pose à Franck, une par une, les seules questions qui restent ouvertes. Commence par celle du § 3.
+2. Pose à Franck, une par une, les seules questions qui restent ouvertes. Le critère 3 est déjà tranché : ne le redemande pas.
 3. Quand il dit « validé », note la date dans le document, mets l'étape 1 à « validée » et propose de passer à
    l'étape 2.
 4. Le document part sur la branche de travail, puis sur `recette`, jamais directement sur `main`.
