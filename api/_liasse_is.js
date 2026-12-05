@@ -221,22 +221,34 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
 // 05/12 (audit 10, M2) : fecAnnee rend { nonLu, erreur } quand OneDrive est en panne (ou sans connexion) : jamais « pas de FEC »
 // (il existe peut-être) ni « ✅ Tous les contrôles passent » sur la balance prise en silence → nonLu + alerte (bandeau orange).
 export const FEC_NON_LU = 'FEC non lu (OneDrive en panne) — rien n’est sûr';
+// 05/12 (audit 11, M3) : FEC TROUVÉ mais illisible (format refusé, 4xx, .zip) : même bandeau orange, autre cause, autre conseil
+export const FEC_ILLISIBLE = 'FEC trouvé mais illisible — rien n’est sûr';
 /** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) */
 export function liasseSociete(cfg, an, fec) {
   const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
   const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
-  if (fec && fec.comptes && !fec.rejete && !fec.nonLu) return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...liasseIS(fec, opts) };
+  if (fec && fec.comptes && !fec.rejete && !fec.nonLu) {
+    const r = liasseIS(fec, opts);
+    // audit 11 (M3) : FEC lu malgré un format non réglementaire (« ; ») : dit en tête et contrôle en échec (jamais « ✅ » muet)
+    const rq = fec.remarques || [];
+    if (!rq.length) return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...r };
+    return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...r, remarques: rq,
+      controles: [{ nom: 'FEC au format réglementaire (tabulation ou « | »)', ok: false, detail: rq.join(' ; ') }, ...(r.controles || [])],
+      points: [{ titre: 'FEC au format non réglementaire', detail: `${fec.nom || `FEC ${an}`} : ${rq.join(' ; ')}` }, ...(r.points || [])] };
+  }
   const panne = !!(fec && fec.nonLu);
-  const alerte = panne ? `${FEC_NON_LU} : le FEC ${an} n’a pas pu être lu (${fec.erreur || 'erreur inconnue'}). Réessaie dans une minute.` : null;
+  const titre = fec && fec.illisible ? FEC_ILLISIBLE : FEC_NON_LU;
+  const alerte = !panne ? null : fec.illisible ? `${fec.erreur} — rien n’est sûr. ${/OneDrive a répondu/.test(fec.erreur) ? 'Ferme le fichier s’il est ouvert ailleurs (ou vérifie son partage), puis relance.' : /format non lu/.test(fec.erreur) ? 'Range le .txt à côté, puis relance.' : `Demande au cabinet le FEC ${an} au format réglementaire (texte, tabulation ou « | »), puis relance.`}`
+    : `${FEC_NON_LU} : le FEC ${an} n’a pas pu être lu (${fec.erreur || 'erreur inconnue'}). Réessaie dans une minute.`;
   if (annee && annee.balance) {
     const r = liasseIS(balanceVersComptes(annee.balance), opts);
-    const enTete = panne ? [{ titre: FEC_NON_LU, detail: `${alerte} Chiffres ci-dessous tirés de la balance de la configuration, à revérifier quand le FEC sera lu.` }]
+    const enTete = panne ? [{ titre, detail: `${alerte} Chiffres ci-dessous tirés de la balance de la configuration, à revérifier quand le FEC sera lu.` }]
       : fec && fec.rejete ? [{ titre: 'FEC refusé', detail: `${fec.nom} : ${fec.anomalies.map((x) => x.detail).join(' ; ')}` }] : [];
     return { an, source: { type: 'balance', nom: annee.source || 'balance saisie dans la configuration' }, ...r,
-      ...(panne ? { nonLu: true, alerte, controles: [{ nom: `FEC ${an} lu dans OneDrive`, ok: false, detail: 'OneDrive en panne : balance de la configuration prise à la place, rien n’est sûr' }, ...(r.controles || [])] } : {}),
+      ...(panne ? { nonLu: true, alerte, titreAlerte: titre, controles: [{ nom: `FEC ${an} lu dans OneDrive`, ok: false, detail: `${fec.illisible ? fec.erreur : 'OneDrive en panne'} : balance de la configuration prise à la place, rien n’est sûr` }, ...(r.controles || [])] } : {}),
       points: [...enTete, ...(r.points || [])] };
   }
-  if (panne) return { an, absent: true, nonLu: true, alerte, raison: `${alerte} Aucune balance ${an} dans la configuration non plus : rien à montrer tant que le FEC n’est pas lu.` };
+  if (panne) return { an, absent: true, nonLu: true, alerte, titreAlerte: titre, raison: `${alerte} Aucune balance ${an} dans la configuration non plus : rien à montrer tant que le FEC n’est pas lu.` };
   return { an, absent: true, raison: fec && fec.rejete ? `FEC ${an} refusé (${fec.nom}) : ${fec.anomalies.map((x) => x.detail).join(' ; ')}`
     : `Pas de FEC ${an} dans OneDrive ni de balance ${an} dans la configuration : demande le FEC ${an} au cabinet (ou exporte-le de ton logiciel) et range-le dans le dossier « Bilans et impôts » de la société.` };
 }

@@ -8,7 +8,7 @@ import { empreinte, comparer, contactCle, hash, mots } from './texte.js';
 import { jourParis, ajouterJours } from './dates.js';
 import { reponseFerme, prochaineRelanceParDefaut, apresRelanceEnvoyee, estEvenement, relancesADecider } from './regles.js';
 import { jugerDoublon, choisirDossier } from './juge.js';
-import { lireReponse, titreRepondre } from './lecteur.js';
+import { lireReponse, titreRepondre, echecLecture, lectureRatee } from './lecteur.js';
 import { guichet, brancheCoach, choixReel } from './guichet.js';
 
 export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), qui = 'mon-qg', juge = jugerDoublon, choisir = choisirDossier, lire = lireReponse } = {}) {
@@ -391,12 +391,17 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
   }
 
   // 03/12 : réponse certaine (même fil) → l'IA la LIT avant de fermer (lecteur.js).
-  //   reponse / inconnu (pas d'IA) → fermée ; accuse → reste ouverte (mail marqué lu, plus jamais pris pour une réponse) ;
+  //   reponse → fermée ; accuse → reste ouverte (mail marqué lu, plus jamais pris pour une réponse) ;
   //   question → fermée + tâche « X demande : … » ; doute → question Oui/Non à Franck.
+  //   inconnu (IA en panne) → audit 11 (M2) : l'attente RESTE OUVERTE, relue au passage suivant ; au 10e échec, tâche
+  //   « Réponse à lire à la main », jamais de fermeture (lecteur.js : lectureRatee). Retours en plus : 'garder' | 'a-lire'.
   // mail : { id, internet_id, de, de_nom, objet, texte, lien }
   async function reponseLue(r, mail) {
     const cleMail = String(mail.id || mail.internet_id || '');
+    const echec = await echecLecture(base, r, cleMail);
+    if (echec.illisible || echec.tache) return echec.tache ? { fait: 'a-lire', tache: echec.tache } : { fait: 'garder', panne: true };
     const l = /** @type {{ genre: string, demande?: string }} */ (await lire(r, mail).catch(() => ({ genre: 'inconnu' })));
+    if (l.genre === 'inconnu' || !l.genre) return lectureRatee({ base, trace, creerTache, aujourdhui }, r, mail, cleMail, echec);
     if (l.genre === 'accuse') {
       if (cleMail) await base.etatEcrire('accuse:' + cleMail, { relance: r.id, le: aujourdhui() });
       await trace('qg_relances', r.id, 'accuse-reception', null, { mail: cleMail, objet: mail.objet || null });

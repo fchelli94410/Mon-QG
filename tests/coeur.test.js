@@ -160,7 +160,8 @@ test('Un jour depuis plus de 30 jours = reproposé (date ou poubelle)', () => {
 
 // ---------- 3. Jamais de relance sur une chose passée ou réglée ----------
 test('Relance : la réponse dans le fil du mail ferme la relance toute seule', async () => {
-  const c = neuf();
+  // audit 11 (M2) : l'IA lit la réponse (« reponse ») ; sans IA (inconnu), l'attente resterait ouverte (audit-11-0512.test.js)
+  const c = coeur({ base: baseMemoire(), aujourdhui: () => JOUR, lire: async () => ({ genre: 'reponse' }) });
   const r = await c.creerRelance({ objet: 'Factures 2019 Le Havre', contact: 'ImmocitiZ', destinataires: ['vanessa@immocitiz.fr'], mail_internet_id: '<envoi1@altedis.com>', conversation_id: 'CONV1', envoye_le: '2026-10-26', envoye_a_instant: '2026-10-26T10:00:00Z' });
   const res = await c.mailRecu({ de: 'autre@immocitiz.fr', in_reply_to: '<envoi1@altedis.com>', internet_id: '<rep1@immocitiz.fr>', recu: '2026-11-02T09:00:00Z' });
   assert.deepEqual(res.fermees, [r.relance.id]);

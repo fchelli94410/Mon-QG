@@ -193,12 +193,14 @@ export async function suivreEnvois(at, etat, inbox, debut) {
   const { appliquer, bloquees } = gardeFouReponses(trouvees);
   if (bloquees) { console.warn('réponses aux relances : ' + trouvees.length + ' d’un coup, ' + bloquees + ' probable(s) bloquée(s) (garde-fou)'); etat.gardeFou = (etat.gardeFou || 0) + 1; }
   for (const { r, rep, v } of appliquer) {
-    // Le cœur ne répond pas : on ne ferme rien (on réessaie au passage suivant).
-    // cœur muet : seule une réponse certaine ferme la relance ; aucune question (elle ne pourrait pas être posée)
+    // Sans cœur (Supabase pas configuré, COEUR_SANS_PONT) : ancienne règle, seule une réponse certaine ferme la relance, sans
+    // lecture IA ni question (ni l'une ni l'autre ne peuvent être notées). Ce n'est pas une panne de lecture : voir audit 11 (M2).
     if (!coeurActif()) { if (v === 'certain') await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message)); continue; }
     if (v === 'certain') {
       // 03/12 : l'IA lit la réponse d'abord : simple accusé de réception ou doute → l'attente reste ouverte
-      if ((await lireAvantFermer(r, rep).catch(() => 'garder')) === 'garder') continue; // audit 9 : lecture en panne → on réessaie au passage suivant
+      // audit 9 / audit 11 (M2) : lecture en panne (base ou IA) → 'garder', on réessaie au passage suivant ; au 10e échec de l'IA,
+      // tâche « Réponse à lire à la main » et l'attente reste ouverte (reponseLue, lecteur.js) : jamais fermée à l'aveugle
+      if ((await lireAvantFermer(r, rep).catch(() => 'garder')) === 'garder') continue;
       // 05/11 15 h 16 : la réponse est un mail -> elle apparaît dans le compteur Mails (non lu) ; pas de tâche en double
       await reponseRecue(r, 'mail', { sansCarte: true, mail: rep }).then(() => { recues++; r.fini = true; }).catch((e) => console.warn('reçu auto', e.message));
       const { relanceModifiee } = await import('./_coeur/pont.js');

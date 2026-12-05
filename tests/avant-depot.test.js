@@ -1,0 +1,47 @@
+// Faille A15 : écran de contrôle avant dépôt. Un feu par déclaration (rouge : à corriger, orange : à vérifier, vert : prête)
+// et ce qui a changé depuis l'an dernier. Sur 2025, il aurait mis la 2042 en rouge (Pinel 7JW oublié).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { avantDepot } from '../api/_avant_depot.js';
+import { etatPerso } from '../api/_perso.js';
+
+const ok = { erreurs: [], controles: [{ nom: 'x', ok: true }], points: [] };
+const etat = (sur) => ({
+  comparaisons: [{ annee: 2026, aVoir: [], disparues: [], nouvelles: [{ case: '7UF', apres: 100, explication: null }], variations: [] }],
+  d2044: [{ annee: 2026, ...ok }],
+  dri3916: [{ annee: 2026, dri: { controles: [], points: [] }, d3916: { controles: [{ nom: 'case 8UU cochée', ok: true }], points: [] } }],
+  regles: [], loiFinances: { alertes: [] },
+  calendrier: { echeances: [{ id: 'revenus-2026', date: '2027-05-20', jours: 30, etat: 'à venir', confirmee: true }] },
+  ...sur
+});
+
+test('tout contrôlé : feu vert, changements listés', () => {
+  const r = avantDepot(etat({}), 2026);
+  assert.equal(r.feu, 'vert');
+  assert.deepEqual(r.changements, [{ case: '7UF', quoi: 'nouvelle', avant: null, apres: 100, explication: null }]);
+});
+
+test('case disparue sans raison ou contrôle raté : rouge ; règle à revérifier ou date estimée : orange', () => {
+  const disp = { case: '7JW', avant: 4340, explication: null };
+  assert.equal(avantDepot(etat({ comparaisons: [{ annee: 2026, aVoir: [disp], disparues: [disp], nouvelles: [], variations: [] }] }), 2026).feu, 'rouge');
+  assert.equal(avantDepot(etat({ d2044: [{ annee: 2026, erreurs: [], controles: [{ nom: 'case 4BA', ok: false }], points: [] }] }), 2026).feu, 'rouge');
+  assert.equal(avantDepot(etat({ regles: [{ regle: 'pfu', raisons: ['jamais contrôlée'] }] }), 2026).feu, 'orange');
+  assert.equal(avantDepot(etat({ calendrier: { echeances: [{ id: 'revenus-2026', date: '2027-05-20', jours: 30, etat: 'à venir', confirmee: false }] } }), 2026).feu, 'orange');
+  assert.equal(avantDepot(etat({ calendrier: { echeances: [{ id: 'revenus-2026', date: '2026-05-20', jours: -3, etat: 'en retard', confirmee: true }] } }), 2026).feu, 'rouge');
+});
+
+test('déclaration pas encore préparée : orange, jamais vert', () => {
+  const r = avantDepot(etat({ comparaisons: [], d2044: [], dri3916: [] }), 2026);
+  assert.equal(r.feu, 'orange');
+  assert.ok(r.blocs.filter((b) => b.feu === 'orange').length >= 4);
+});
+
+test('données réelles : 2025 en rouge sur la 2042 (7JW disparue), 2026 jamais vert tant que rien n’est préparé', () => {
+  const e = etatPerso();
+  const a25 = e.avantDepot.find((x) => x.annee === e.anneeCloturee), a26 = e.avantDepot.find((x) => x.annee === e.annee);
+  assert.equal(a25.blocs[0].feu, 'rouge');
+  assert.ok(a25.blocs[0].points.some((p) => /7JW/.test(p.texte)));
+  assert.ok(a25.changements.some((c) => c.case === '7JW' && c.quoi === 'disparue'));
+  assert.notEqual(a26.feu, 'vert');
+  assert.ok(!a25.blocs.some((b) => b.points.some((p) => /Loi de finances|Étape du/.test(p.texte))), 'la loi 2027 ne concerne pas les revenus 2025');
+});

@@ -216,9 +216,9 @@ export const OUTILS = [
           .then(({ item }) => ({ id: item.id, titre: item.title, rangee: true }))
           .catch((e) => ({ id: a.tache, rangee: false, raison: e.message }));
       }
-      await relanceCreee(relance(c)); // inscrite aussi dans le cœur
+      const copie = await relanceCreee(relance(c)); // inscrite aussi dans le cœur ; audit 12 (M2) : échec dit, plus avalé
       if (tacheRangee && tacheRangee.rangee) await tacheModifiee(tacheRangee.id, { abandon: true });
-      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}));
+      return avecMail(a, Object.assign({ cree: true }, relance(c), tacheRangee ? { tache_remplacee: tacheRangee } : {}, copie && copie.action === 'echec' ? { copie_coeur: `ratée (${copie.erreur}) : rattrapée à la prochaine synchro` } : {}));
     }
   },
   {
