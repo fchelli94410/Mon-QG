@@ -110,6 +110,7 @@ Chemin de chaque déclaration, du papier à la case. Règles : `docs/SPECIFICATI
 | Papiers attendus | `config/lmnp.json` (catalogue par bien) | `config/perso.json`, `config/gestion.json` | `config/fci.json`, `config/chelsy.json`, `config/gestion.json` |
 | Collecte | `_lmnp_mails.js`, `robots/ohm.mjs`, `robots/sites.mjs` (workflows `robot-ohm`, `robots-sites`), séance SMS | `_lmnp_mails.js` (`fiscalPerso`), `_pj.js` | `_pj.js`, `robots/depenses.mjs` |
 | Fiche du papier | `_pieces.js` → table `qg_pieces` (workflow `pieces`) | idem | idem |
+| Boîte d'arrivée | `_boite_arrivee.js` (réponse retenue par fournisseur) | (à faire, avec les fiches) | (à faire, avec les fiches) |
 | Ce qui manque | `_lmnp.js` | `_gestion.js` | `_gestion.js` |
 | Banque | `robots/pointage.mjs` (workflow `lmnp-pointage`) | (à faire) | `_releves.js`, `robots/depenses.mjs` |
 | Calcul | registre Excel → `_lmnp_calculs.js` | `_perso.js`, `_foncier.js`, `_dri3916.js` | `_ecritures.js` → `_fec.js` → `_liasse_is.js` (+ `config/liasse_is.json`), `_chelsy.js` (parts des SCI) |
