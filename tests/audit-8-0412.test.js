@@ -17,11 +17,10 @@ const REG0 = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.m
 const nomCommun = C.FICHIER.split('/').pop();
 const PLOMBIER = ['2026-01-20', 'Montévrain', 'Entretien', 'Plombier Zed', 'Réparation fuite', 480, 480, 'Charge', 'Rangé', ''];
 
-// Faux OneDrive : registre 2026 (+ prêt LCL au montant de la base, pour une cohérence juste), fichier commun et provisions réglables
+// Faux OneDrive : registre 2026 (prêt LCL au montant de la base déjà dans la copie), fichier commun et provisions réglables
 function fauxFetch({ commun = { status: 404 }, provisions = { status: 404 }, plus = [] } = {}) {
   const REG = JSON.parse(JSON.stringify(REG0));
-  REG.Charges.push(['2026-06-30', 'Montévrain', 'Banque', 'LCL', 'Intérêts du prêt', 99.04, 99.04, 'Charge', 'Rangé', ''],
-    ['2026-06-30', 'Montévrain', 'Assurance', 'LCL', 'Assurance du prêt LCL', 296.12, 296.12, 'Charge', 'Rangé', ''], ...plus);
+  REG.Charges.push(...plus); // 05/12 (faille A13) : la copie à jour contient déjà les lignes LCL du studio
   const appels = { n: 0 };
   globalThis.fetch = async (url) => {
     const u = decodeURIComponent(String(url));

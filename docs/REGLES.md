@@ -99,6 +99,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C13 | **Règle fiscale datée** (05/12) : chaque règle de `config/fiscalite.json` a sa source, sa date de contrôle (`verifieLe`) et les années de revenus confirmées (`annees`) ; sinon elle est montrée « à revérifier » sur l'écran perso. | `api/_veille.js` `reglesAVerifier` |
 | C14 | **Loi en discussion** (05/12) : une loi de finances non publiée est suivie (`loiFinances2027` : statut, prochaine étape, mesures, effet pour Franck) mais ne s'applique pas ; étape passée ou suivi de plus de 30 jours = alerte sur l'écran perso. | `api/_veille.js` `suiviLoiFinances` |
 | C15 | **Date limite** (05/12) : chaque déclaration a sa date dans `config/calendrier.json` ; non publiée, elle est calculée par la règle de la loi et dite « à confirmer » ; en retard ou à moins de 30 jours, elle sort dans `ma_journee`. | `api/_calendrier.js` `echeances`, `dateLiasse` |
+| C16 | **Copie de test = registre réel** (05/12) : `tests/registre-2026.json` est refaite depuis le vrai registre, son empreinte écrite dans `config/lmnp.json › copieTest` ; à chaque lecture, un écart avec le vrai registre sort « copie_test_perimee » dans `autocontrole.entretien` (sans effet sur les chiffres). | `api/_copie_test.js`, `api/_lmnp.js` `chiffresLMNP` |
 
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |
