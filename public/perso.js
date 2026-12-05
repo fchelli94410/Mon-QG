@@ -127,7 +127,33 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+  }
+
+  // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv
+  function vue2044(x) {
+    if (!x) return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2><p class="sous">Montants par immeuble pas encore saisis (config/perso.json › d2044).</p></section>`;
+    const lignes = (im) => Object.entries(im.lignes).map(([k, v]) => `<tr><td>Ligne ${k}</td><td>${eur(v)}</td></tr>`).join('');
+    const ko = x.controles.filter((c) => !c.ok);
+    const cases = ['420', '431', '432', '433', '436', '437', '438', '439', '441', '442', '4BA', '4BB', '4BC', '4BD'].filter((k) => x.cases[k] != null && (x.cases[k] !== 0 || /^4B/.test(k)));
+    return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2>
+      ${x.erreurs.map((e) => `<p class="sous">❌ ${esc(e)}</p>`).join('')}
+      ${x.immeubles.map((im) => `<h3>${esc(im.nom)}</h3><table class="calcul"><tbody>${lignes(im)}
+        <tr class="tot"><td>215 Total des recettes</td><td>${eur(im[215])}</td></tr><tr class="tot"><td>240 Total des frais</td><td>${eur(im[240])}</td></tr>
+        <tr class="tot"><td>263 Bénéfice ou déficit</td><td>${eur(im[263])}</td></tr></tbody></table>`).join('')}
+      <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${eur(x.cases[k])}</td></tr>`).join('')}</tbody></table>
+      ${x.points.map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
+      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'} Source : ${esc(x.source || '')}.</p></section>`;
+  }
+
+  // 05/12 (faille A08) : chaque case de l'an dernier absente cette année est signalée, sauf cause écrite
+  function vueComparaison(x) {
+    if (!x) return '';
+    const val = (v) => (v === true ? 'cochée' : v == null ? '—' : eur(v));
+    const ligne = (e, sens) => `<tr><td>${sens} ${esc(e.case)}${e.explication ? `<br><span class="sous">${esc(e.explication)}</span>` : ''}</td><td>${val(e.avant)} → ${val(e.apres)}</td></tr>`;
+    return `<section class="bloc"><h2>Cases ${x.annee - 1} → ${x.annee}</h2>
+      <p class="${x.ok ? 'sous' : 'erreur'}">${x.ok ? '✅ Aucune case de l’an dernier n’a disparu sans raison écrite.' : `⚠ ${x.aVoir.length} case(s) de ${x.annee - 1} absente(s) en ${x.annee} sans raison écrite : ${x.aVoir.map((e) => esc(e.case)).join(', ')}.`}</p>
+      <table class="calcul"><tbody>${x.disparues.map((e) => ligne(e, e.explication ? '✓ Disparue' : '❌ Disparue')).join('')}${x.nouvelles.map((e) => ligne(e, '＋ Nouvelle')).join('')}${x.variations.map((e) => ligne(e, '≠ Montant très différent')).join('')}</tbody></table></section>`;
   }
 
   function vue2026() {
@@ -154,7 +180,23 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}`;
+  }
+
+  // 05/12 (faille A07) : déclaration des revenus des indépendants (DRI) et comptes à l'étranger (3916), case par case
+  function vueDri3916(an) {
+    const x = (d.dri3916 || []).find((y) => y.annee === an);
+    if (!x) return '';
+    const r = x.dri, t = x.d3916, ko = [...r.controles, ...t.controles].filter((c) => !c.ok);
+    const val = (v) => (v == null ? '<span class="erreur">à remplir</span>' : v === true ? '☑ cochée' : v === false ? '☐' : eur(v));
+    return `<section class="bloc"><h2>Indépendants (DRI) et comptes à l’étranger (3916) ${an}</h2><table class="calcul"><tbody>
+      <tr><td>DSAE Affilié au régime des indépendants</td><td>${val(r.cases.DSAE)}</td></tr>
+      <tr><td>DSEC Rémunération de gérant brute de cotisations</td><td>${val(r.cases.DSEC)}</td></tr>
+      <tr><td>DSAA Dividendes soumis à cotisations</td><td>${val(r.cases.DSAA)}</td></tr>
+      <tr><td>8UU Compte à l’étranger</td><td>${val(t.case8UU)}</td></tr>
+      ${t.comptes.map((c) => `<tr><td>3916 : ${esc(c.nom)} (${esc(c.type)}${c.ouvert ? `, ouvert en ${c.ouvert}` : ''})</td><td>à déclarer</td></tr>`).join('')}</tbody></table>
+      ${[...r.points, ...t.points].map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
+      ${r.controles.length || t.controles.length ? `<p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'}</p>` : ''}</section>`;
   }
 
   function vueManque() {

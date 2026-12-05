@@ -410,6 +410,7 @@ export default async function handler(req, res) {
       return send(res, 200, await lireDepenses(at, an, op === 'fci' ? 'FCI' : 'Chelsy'));
     } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); }
   }
+  if ((op === 'chelsy' || op === 'fci') && new URL(req.url, 'http://x').searchParams.get('vue') === 'declaration') { if (!guard(req, res)) return; try { return send(res, 200, await (await import('./_liasse_is.js')).declarationSociete(op, new URL(req.url, 'http://x').searchParams.get('an'), () => jetonServeur('Files.Read.All offline_access'))); } catch (e) { const r = reponseErreur(e, 'Lecture impossible.'); return send(res, r.status, r.corps); } } // 05/12 (A02, A04) : liasse 2033/2065 case par case
   if (op === 'chelsy') {
     if (!guard(req, res)) return;
     const { base, etat } = await baseAffichee(() => jetonServeur('Files.Read.All offline_access')); // 04/12 (audit M3)

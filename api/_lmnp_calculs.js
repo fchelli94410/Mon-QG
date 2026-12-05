@@ -236,3 +236,62 @@ export function saisiesProjection(json) {
   }
   return { plus, illisibles };
 }
+
+// Répartit un total (centimes) au prorata de poids entiers, au centime près (méthode du plus fort reste) : la somme des parts
+// vaut toujours le total (05/12/2026, état 39 C par bien). Poids tous nuls : tout reste « non réparti » (parts à 0).
+export function repartirProrata(total, poids) {
+  const somme = poids.reduce((s, p) => s + Math.max(0, p || 0), 0);
+  if (!total || somme <= 0) return { parts: poids.map(() => 0), nonReparti: total || 0 };
+  const brutes = poids.map((p) => (total * Math.max(0, p || 0)) / somme);
+  const parts = brutes.map(Math.floor);
+  let reste = total - parts.reduce((s, x) => s + x, 0);
+  brutes.map((b, i) => ({ i, f: b - Math.floor(b) })).sort((x, y) => y.f - x.f || x.i - y.i).forEach(({ i }) => { if (reste > 0) { parts[i] += 1; reste -= 1; } });
+  return { parts, nonReparti: 0 };
+}
+
+// État de suivi des amortissements dont la déduction est écartée (art. 39 C, II du CGI), modèle de la liasse 2025 de Fideliance :
+// A % de détention, B non déduits des exercices antérieurs, C non déduits de l'exercice, D = B + C, F limite (loyers − autres
+// charges), G imputés sur le résultat de l'exercice, H restant à déduire (= D − G, à reporter en B l'an prochain).
+// La limite s'apprécie sur l'ensemble de l'activité de loueur en meublé (un seul résultat BIC) : la colonne « total » donne les
+// chiffres de la liasse. Le formulaire demande un état par bien : C est réparti au prorata des dotations de chaque bien,
+// B au prorata des reports par bien (colonne « Bien » de l'onglet Reports) sinon au prorata des dotations, G au prorata de B.
+// Toute répartition est signalée « au prorata » (à confirmer avec l'expert qui relit 2026).
+export function etat39C(biens, { B, C, G, ardParBien = {} }) {
+  const noms = biens.map((b) => b.nom);
+  const dot = biens.map((b) => b.amort || 0);
+  const connusB = noms.map((n) => ardParBien[n] || 0);
+  const sommeConnus = connusB.reduce((s, x) => s + x, 0);
+  const bParBien = sommeConnus === B ? { parts: connusB, nonReparti: 0, source: 'onglet Reports (colonne Bien)' }
+    : { ...repartirProrata(B, dot), source: 'prorata des dotations (pas de colonne Bien dans l\'onglet Reports)' };
+  const cParBien = repartirProrata(C, dot);
+  const gParBien = repartirProrata(G, bParBien.parts);
+  const lignes = biens.map((b, i) => {
+    const Bb = bParBien.parts[i], Cb = cParBien.parts[i], Gb = gParBien.parts[i];
+    return { nom: b.nom, detention: 100, loyers: b.recettes, autresCharges: b.charges, limite: Math.max(0, b.recettes - b.charges), dotations: dot[i], B: Bb, C: Cb, D: Bb + Cb, G: Gb, H: Bb + Cb - Gb };
+  });
+  const loyers = biens.reduce((s, b) => s + b.recettes, 0), charges = biens.reduce((s, b) => s + b.charges, 0);
+  const total = { detention: 100, loyers, autresCharges: charges, limite: Math.max(0, loyers - charges), dotations: dot.reduce((s, x) => s + x, 0), B, C, D: B + C, G, H: B + C - G };
+  const nonReparti = { B: bParBien.nonReparti, C: cParBien.nonReparti, G: gParBien.nonReparti };
+  return { total, biens: lignes, sourceB: bParBien.source, nonReparti, prorata: true };
+}
+
+// Bilan de fin d'exercice (onglet « Bilan N » du registre : Poste, Montant, Remarque) → montants en centimes.
+// Plusieurs lignes du même poste s'additionnent (une ligne par prêt : « Emprunt LCL Le Havre »…). Un poste absent vaut null
+// (« à compléter »), jamais 0 ; un montant illisible est une erreur.
+/** @param {any[]} lignes @returns {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
+export function postesBilan(lignes) {
+  /** @type {{ emprunts: number|null, disponibilites: number|null, fournisseurs: number|null, detailEmprunts: { poste: string, montant: number }[], erreurs: string[] }} */
+  const out = { emprunts: null, disponibilites: null, fournisseurs: null, detailEmprunts: [], erreurs: [] };
+  /** @type {[('emprunts'|'disponibilites'|'fournisseurs'), RegExp][]} */
+  const regles = [['emprunts', /emprunt|pr[êe]t\b|capital restant/i], ['disponibilites', /disponibilit|banque|tr[ée]sorerie/i], ['fournisseurs', /fournisseur/i]];
+  (lignes || []).forEach((r, i) => {
+    const poste = String(r.Poste || '');
+    const k = (regles.find(([, re]) => re.test(poste)) || [])[0];
+    if (!k) return;
+    const m = montantObligatoire(r.Montant);
+    if (m === null) { out.erreurs.push(`Bilan N ligne ${i + 2} : montant illisible ou vide pour « ${poste} »`); return; }
+    out[k] = (out[k] || 0) + /** @type {number} */ (m);
+    if (k === 'emprunts') out.detailEmprunts.push({ poste, montant: /** @type {number} */ (m) });
+  });
+  return out;
+}

@@ -11,10 +11,15 @@
 | `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
 | `api/_controles.js` | Contrôles comptables en centimes entiers, second regard indépendant du moteur, tolérance zéro |
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
-| `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité |
+| `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
+| `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
+| `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
+| `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
+| `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
-| `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits) |
+| `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |
+| `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
@@ -67,8 +72,10 @@
 | Fichier | Rôle |
 |---|---|
 | `public/depenses.js` | Onglet « Dépenses du mois » de FCI et Chelsy (écarts à régler, notes de frais) |
+| `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
 | `public/lmnp.css` | Styles de l'écran LMNP |
+| `public/lmnp-etat39c.js` | Écran Déclaration du LMNP : annexe 2031 bis et état de suivi des amortissements écartés (art. 39 C), total et par bien |
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 
@@ -104,6 +111,7 @@
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |
 | `config/fiscalite.json` | Règles fiscales par année (source écrite à côté) |
+| `config/liasse_is.json` | Passage des comptes du plan comptable aux cases 2033 (formulaire et notice 2026) |
 | `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |

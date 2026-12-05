@@ -38,9 +38,9 @@ Règles d'or d'architecture (écrites dans le code) :
 |---|---|---|
 | `/` , `/jour` | `index.html`, `jour.js`, `jour.css` | Accueil de la refonte : compteurs (rendez-vous, à faire, dossiers), **une** question Oui/Non à la fois, onglets Aujourd'hui / Programme / Dossiers (une seule liste, objectif de fin, bouton « Reconnecter Outlook ») / Idées |
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
-| `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
+| `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js`, `lmnp-etat39c.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
-| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois |
+| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois, Déclaration (liasse case par case, `liasse-is.js`) |
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
@@ -75,7 +75,7 @@ Copie cherchable (Postgres) de tous les mails, éléments Notion, fichiers OneDr
 ### 4.4 Outil LMNP (`api/_lmnp.js`, ~990 lignes, le plus critique)
 Principe : un **catalogue** de documents attendus par bien (lu dans `config/lmnp.json`, voir §4.9) × une **périodicité** (mois, trimestre, an, unique, an-1, an+1, cumul). L'écran lit OneDrive en direct (Graph, dossiers jusqu'à 5 niveaux, dossiers « archive » ignorés), date chaque fichier par son nom (`AAAA-MM-JJ - …`), puis classe chaque case : **reçu / manque / à vérifier / à venir / introuvable**. Avant d'afficher « manque », il cherche le document dans tout OneDrive (index mémoire). Les fichiers qu'aucune case ne reconnaît vont dans **À classer**.
 - Décisions de Franck (« payé sans justificatif », « n'existe pas »…) : fichiers JSON dans OneDrive, appliquées par-dessus le catalogue.
-- « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan N-1), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP`) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
+- « Les chiffres » : lit le registre `LMNP AAAA - Registre.xlsx` (onglets Charges, Recettes, Amortissements, Reports — colonne « Bien » facultative pour les amortissements reportés —, Immobilisations, Bilan N-1, et « Bilan N » facultatif : Poste / Montant des emprunts restant dus, disponibilités et fournisseurs au 31/12), calcule **en centimes entiers** (`calculerChiffres`), produit la liasse (`liasseLMNP` : 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO) et la fiscalité (`fiscalite`), avec contrôle de cohérence contre la base commune.
 - Collecte : mails des gestionnaires/syndics rangés tout seuls (`_lmnp_mails.js`), robots de sites (OHM, SFR, Orange…) avec accès chiffrés AES-256-GCM (`_lmnp_coffre.js`).
 - Pointage bancaire : chaque débit des relevés doit avoir un justificatif (`robots/pointage*.mjs`, mensuel).
 - Fraîcheur : à chaque ouverture et à chaque changement d'année, relecture directe (cache de 5 min contourné) ; alerte rouge si une lecture OneDrive échoue.

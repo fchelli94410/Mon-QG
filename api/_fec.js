@@ -13,7 +13,9 @@ export function montantCentimes(v) {
   return neg ? -c : c;
 }
 
-export function parseFEC(texte) {
+/** @param {string} texte @param {{ journauxOuverture?: string[] }} [opts] */
+/** @param {any} texte @param {{ journauxOuverture?: string[] }} [opts] */
+export function parseFEC(texte, { journauxOuverture = ['AN', 'RAN', 'ANO', 'ANX'] } = {}) {
   const erreurs = [];
   const brut = String(texte || '').replace(/^﻿/, '');
   const lignes = brut.split(/\r?\n/).filter((l) => l.trim() !== '');
@@ -37,7 +39,9 @@ export function parseFEC(texte) {
     if (d && k) erreurs.push(`ligne ${i + 2} : débit et crédit renseignés ensemble`);
     n++; debit += d; credit += k;
     const dt = 'EcritureDate' in ix ? String(c[ix.EcritureDate] || '').trim() : '', y = dt.slice(0, 4); if (/^20\d\d$/.test(y)) { ans[y] = (ans[y] || 0) + 1; if (dt > derniere) derniere = dt; } // 04/12 : exercice du FEC
-    const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0 }); o.debit += d; o.credit += k;
+    const o = comptes[num] || (comptes[num] = { lib: c[ix.CompteLib] || '', debit: 0, credit: 0, ouverture: { debit: 0, credit: 0 } }); o.debit += d; o.credit += k;
+    // 05/12 (liasse IS) : à-nouveaux à part, pour le tableau des immobilisations (début, augmentations, diminutions)
+    if (journauxOuverture.includes(String(c[ix.JournalCode] || '').trim().toUpperCase())) { o.ouverture.debit += d; o.ouverture.credit += k; }
     const cle = `${c[ix.JournalCode]}|${c[ix.EcritureNum]}`; const e = ecritures[cle] || (ecritures[cle] = { debit: 0, credit: 0 }); e.debit += d; e.credit += k;
   });
   const desequilibrees = Object.entries(ecritures).filter(([, e]) => e.debit !== e.credit).map(([cle, e]) => ({ ecriture: cle, ecart: e.debit - e.credit }));
