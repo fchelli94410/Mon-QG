@@ -5,7 +5,7 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 
 | N° | Exigence | État | Tests existants | Test d'acceptation à écrire |
 | --- | --- | --- | --- | --- |
-| L1 | Liasse LMNP : 2033 A à D, 2031, 2031 bis et suite, suivi 39 C (2033-E seulement au-dessus de 152 500 €, règle testée dans tests/regime.test.js) | partiel | tests/lmnp.mjs | refaire la liasse 2025 de Fideliance, chaque case à l'euro |
+| L1 | Liasse LMNP : 2033 A à D, 2031, 2031 bis et suite, suivi 39 C (2033-E seulement au-dessus de 152 500 €, règle testée dans tests/regime.test.js) | fait | tests/lmnp.mjs, tests/declaration-lmnp.test.js | relecture case par case de 2026 par l'expert (répartition 39 C par bien au prorata à confirmer) |
 | L2 | Recouper chaque année la liasse avec la plaquette du cabinet | partiel | tests/lmnp.mjs | même recoupement pour 2026 |
 | L3 | Reports mis à jour après toute correction de liasse | partiel | tests/ecarts-2025.test.js | refuser une copie de test différente du registre réel |
 | L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | manque | | valeurs datées et sourcées, alerte au vote |

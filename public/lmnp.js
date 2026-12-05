@@ -318,22 +318,43 @@
       <p class="sous">Les impôts retirent eux-mêmes les déficits passés du bénéfice déclaré en 5NA.</p></section>
       <section class="bloc"><h2>2. Liasse 2031 (1re page)</h2><table class="calcul"><tbody>
       <tr><td>Ligne 7 — BIC non professionnels : bénéfice</td><td>${eur(L.d2031.benefice)}</td></tr><tr><td>Ligne 7 — déficit</td><td>${eur(L.d2031.deficit)}</td></tr></tbody></table></section>
+      ${L.d2031bis ? `<section class="bloc"><h2>2 bis. Annexe 2031 bis</h2><table class="calcul"><tbody>
+      <tr><td>Cadre E — ${esc(L.d2031bis.E.associe)} : quote-part du bénéfice ou du déficit non professionnel</td><td>${eur(L.d2031bis.E.quotePartNonPro)}</td></tr>
+      <tr><td>Cadre I — Autres locations meublées non professionnelles : bénéfice (case 7a) / déficit (case 7b)</td><td>${eur(L.d2031bis.I.autresLocationsMeublees.benefice)} / ${eur(L.d2031bis.I.autresLocationsMeublees.deficit)}</td></tr>
+      <tr><td>Cadre I — Locations meublées non professionnelles soumises aux contributions sociales : bénéfice / déficit</td><td>${eur(L.d2031bis.I.soumisesContributionsSociales.benefice)} / ${eur(L.d2031bis.I.soumisesContributionsSociales.deficit)}</td></tr></tbody></table>
+      <p class="sous">Résultat avant imputation des déficits antérieurs. Les autres cadres (frais généraux, rémunérations, plus-values en franchise) restent vides, comme en 2025.</p></section>` : ''}
       <section class="bloc"><h2>3. Compte de résultat 2033-B</h2><div class="defile"><table class="chiffres liasse"><thead><tr><th class="num">Ligne</th><th class="txt">Libellé</th><th>Montant</th></tr></thead>
       <tbody>${B.map(([n, lib, v, cls]) => row(n, lib, v, cls)).join('')}</tbody></table></div></section>
       <section class="bloc"><h2>4. Immobilisations et amortissements 2033-C</h2><div class="defile"><table class="chiffres liste"><thead><tr><th class="txt"></th><th>Valeur début</th><th>Achats</th><th>Valeur fin</th><th>Amort. début</th><th>Dotations</th><th>Amort. fin</th></tr></thead>
       <tbody>${lignesC}<tr class="tot"><td class="txt">Total</td><td>${eur(C.brutDebut)}</td><td>${eur(C.augmentations)}</td><td>${eur(C.brutFin)}</td><td>${eur(C.amortDebut)}</td><td>${eur(C.dotations)}</td><td>${eur(C.amortFin)}</td></tr></tbody></table></div></section>
-      <section class="bloc"><h2>5. Bilan simplifié 2033-A</h2><table class="calcul"><tbody>
-      <tr><td>Immobilisations — valeur brute (ligne 028)</td><td>${eur(L.a.brut)}</td></tr><tr><td>Amortissements (ligne 030)</td><td>${eur(L.a.amort)}</td></tr>
-      <tr><td>Valeur nette</td><td>${eur(L.a.net)}</td></tr><tr><td>Résultat de l'exercice (ligne 136)</td><td>${eur(L.a.resultat)}</td></tr>
-      <tr><td>Emprunts restant dus au 31/12 (ligne 156)</td><td><small>à compléter avec les tableaux de prêt${L.a.empruntsN1 != null ? ` (fin ${c.an - 1} : ${eur(L.a.empruntsN1)})` : ''}</small></td></tr></tbody></table></section>
+      <section class="bloc"><h2>5. Bilan simplifié 2033-A</h2>${L.a.cases ? `<table class="chiffres liasse"><thead><tr><th class="num">Case</th><th class="txt">Libellé</th><th>Montant</th></tr></thead><tbody>
+      ${[['028', 'Immobilisations corporelles — brut'], ['030', 'Immobilisations corporelles — amortissements'], ['044', 'Total I — brut'], ['048', 'Total I — amortissements'], ['084', 'Disponibilités'], ['096', 'Total II'], ['110', 'Total général — brut', 'tot'], ['112', 'Total général — amortissements', 'tot'],
+        ['120', 'Capital individuel (solde : compte de l\'exploitant)'], ['136', 'Résultat de l\'exercice'], ['142', 'Total I (capitaux propres)', 'tot'], ['156', 'Emprunts et dettes assimilées (restant dû au 31/12)'], ['166', 'Fournisseurs et comptes rattachés'], ['176', 'Total III (dettes)', 'tot'], ['180', 'Total général du passif', 'tot'], ['182', 'Renvoi (5) : coût des immobilisations acquises dans l\'année']]
+        .map(([n, lib, cls]) => row(n, lib, L.a.cases[n], cls || '')).join('')}</tbody></table>
+      ${L.a.detailEmprunts.length > 1 ? `<p class="sous">Emprunts : ${L.a.detailEmprunts.map((x) => `${esc(x.poste)} ${eur(x.montant)}`).join(' ; ')}.</p>` : ''}
+      ${L.a.remboursementCapital != null ? `<p class="sous">Capital remboursé dans l'année (fin ${c.an - 1} − fin ${c.an}) : ${eur(L.a.remboursementCapital)}.</p>` : ''}` : `<table class="calcul"><tbody>
+      <tr><td>Immobilisations — valeur brute (case 028)</td><td>${eur(L.a.brut)}</td></tr><tr><td>Amortissements (case 030)</td><td>${eur(L.a.amort)}</td></tr>
+      <tr><td>Valeur nette</td><td>${eur(L.a.net)}</td></tr><tr><td>Résultat de l'exercice (case 136)</td><td>${eur(L.a.resultat)}</td></tr></tbody></table>
+      <p class="erreur">À compléter dans l'onglet « Bilan N » du registre (une ligne par poste : Poste, Montant) : ${(L.a.manque || []).map(esc).join(' ; ')}.${L.a.empruntsN1 != null ? ` Rappel fin ${c.an - 1} : emprunts ${eur(L.a.empruntsN1)}.` : ''}</p>`}</section>
       <section class="bloc"><h2>6. Déficits et amortissements reportés 2033-D</h2><table class="calcul"><tbody>
       <tr><td>Déficits restant au début (ligne 982)</td><td>${eur(L.d[982])}</td></tr><tr><td>Déficits utilisés (ligne 983)</td><td>${eur(L.d[983])}</td></tr>
       <tr><td>Déficit de l'année (ligne 860)</td><td>${eur(L.d[860])}</td></tr>${L.d.perdus ? `<tr><td>Déficits perdus (plus de 10 ans, non reportables)</td><td>${eur(L.d.perdus)}</td></tr>` : ''}<tr class="tot"><td>Déficits restant à reporter (ligne 870)</td><td>${eur(L.d[870])}</td></tr>
       <tr><td>Amortissements reportés au début</td><td>${eur(L.d.ard.debut)}</td></tr><tr><td>— utilisés cette année</td><td>${eur(L.d.ard.utilises)}</td></tr>
       <tr><td>— nouveaux (non déduits cette année)</td><td>${eur(L.d.ard.nouveaux)}</td></tr><tr class="tot"><td>Amortissements reportés à la fin</td><td>${eur(L.d.ard.fin)}</td></tr></tbody></table></section>
+      ${L.e39 ? blocEtat39C(L.e39) : ''}
       ${(L.points || []).length || c.biens.some((x) => x.aVerifier.length) ? `<section class="bloc"><h2>Points à trancher avec Fideliance</h2><ul class="points">${(L.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}${c.biens.flatMap((x) => x.aVerifier.map((p) => `<li>${esc(x.nom)} — ${esc(p)}</li>`)).join('')}</ul></section>` : ''}
       <section class="bloc"><h2>Contrôles de cohérence</h2><ul class="points">${L.controles.map((x) => `<li>${x.ok ? '✅' : '❌'} ${esc(x.libelle)}</li>`).join('')}</ul></section>
       <p class="sous">Mêmes numéros de lignes que la liasse 2025 de Fideliance. Source : ${esc(c.registre)}</p>`;
+  }
+
+  // 05/12 : état de suivi des amortissements dont la déduction est écartée (art. 39 C), total de l'activité puis un état par bien
+  function blocEtat39C(e) {
+    const lignes = [['detention', 'A — % de détention (personne physique)'], ['B', 'B — Amortissements non déduits des exercices antérieurs'], ['C', 'C — Amortissements non déduits de l\'exercice'], ['D', 'D — Total avant imputation (B + C)'],
+      ['limite', 'F — Limite : loyers acquis diminués des autres charges'], ['G', 'G — Imputés sur le résultat de l\'exercice'], ['H', 'H — Restant à déduire sur les exercices suivants (B de l\'an prochain)']];
+    const val = (o, k) => (k === 'detention' ? `${o[k]} %` : eur(o[k]));
+    return `<section class="bloc"><h2>7. État de suivi des amortissements (article 39 C)</h2><div class="defile"><table class="chiffres liste"><thead><tr><th class="txt"></th><th>Total (liasse)</th>${e.biens.map((b) => `<th>${esc(b.nom)}</th>`).join('')}</tr></thead>
+      <tbody>${lignes.map(([k, lib]) => `<tr class="${k === 'D' || k === 'H' ? 'tot' : ''}"><td class="txt">${lib}</td><td>${val(e.total, k)}</td>${e.biens.map((b) => `<td>${val(b, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="sous">Un état par bien est demandé par le formulaire ; le total est sûr (une seule activité de loueur en meublé). Répartition par bien : ${esc(e.sourceB)} pour B, prorata des dotations pour C, prorata de B pour G.</p></section>`;
   }
 
   function blocParMois(c) {

@@ -1,4 +1,4 @@
-# Audit des failles (compteur) — version 1, 05/12/2026
+# Audit des failles (compteur) — version 1, 05/12/2026 (A05 fermée le 05/12 : écran Déclaration LMNP complété)
 
 Une **faille** = un cas où l'outil peut afficher un résultat faux, ou ne pas faire ce qu'il doit, sans prévenir (définition de Franck, 04/12). Chaque faille est reliée à une exigence de `docs/MATRICE-EXIGENCES.md`. Objectif : **0 faille ouverte**. Le compteur s'affiche avec `node scripts/compteur-failles.mjs`.
 
@@ -11,7 +11,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A02 | FCI : liasse 2033 A à D, F et G (la E n'est pas exigée sous 152 500 €), 2065, 2065 bis et ter non produite | fonction absente | F2 | ouverte | aucune trace dans api/, config/, docs/ |
 | A03 | Chelsy : pas de comptabilité à partie double | fonction absente | C1 | ouverte | api/_chelsy.js, config/chelsy.json |
 | A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | ouverte | solde d'IS lu dans un document |
-| A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | ouverte | grep des formulaires dans api/ |
+| A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | fermée | tests/declaration-lmnp.test.js, tests/lmnp.mjs (2033-A refaite contre le bilan 2025 déposé, 1 € d'arrondi expliqué) |
 | A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
 | A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |
 | A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | ouverte | |
