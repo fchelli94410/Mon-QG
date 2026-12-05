@@ -26,7 +26,7 @@ test('copropriété Montévrain 2025 : 3 508,50 € partagés entre studio, F2 e
   assert.equal(Math.round(t.parking), 351);
 });
 
-test('registre LMNP 2026 comparé à la base : loyers du bureau OK, assurance du prêt (part studio) manquante', async () => {
+test('registre LMNP 2026 comparé à la base : loyers du bureau et prêt LCL (part studio) OK', async () => {
   const { calculerChiffres } = await import('../api/_lmnp.js');
   const { controleCommun } = await import('../api/_commun.js');
   const fs = await import('node:fs');
@@ -36,8 +36,10 @@ test('registre LMNP 2026 comparé à la base : loyers du bureau OK, assurance du
   const r = Object.fromEntries(controleCommun(ch, BASE, 2026).map((x) => [x.libelle, x]));
   assert.ok(r['Loyer du bureau payé par FCI'].ok);
   assert.ok(r['Loyer du bureau payé par Chelsy Invest'].ok);
+  // 05/12 (faille A13) : copie remise à jour ; la ligne ajoutée le 20/11 (+ arrondi 0,01 €) donne les 296,12 € attendus
   assert.equal(r['Assurance du prêt LCL (part du studio)'].attendu, 29612);
-  assert.equal(r['Assurance du prêt LCL (part du studio)'].registre, 0);
+  assert.equal(r['Assurance du prêt LCL (part du studio)'].registre, 29612);
+  assert.ok(r['Intérêts du prêt LCL (part du studio)'].ok);
 });
 
 test('ligne de dépense LMNP : vérifiée avant d’être écrite', async () => {

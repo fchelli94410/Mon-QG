@@ -25,8 +25,7 @@ const REGLE = [{ sujet: 'Plombier Zed : provision extournée par Fideliance', mo
 // enPanne : clé d'adresse servie en 503 ; servies : clés effectivement demandées.
 function fauxOneDrive(enPanne = null) {
   const REG = JSON.parse(JSON.stringify(REG0));
-  REG.Charges.push(['2026-06-30', 'Montévrain', 'Banque', 'LCL', 'Intérêts du prêt', 99.04, 99.04, 'Charge', 'Rangé', ''],
-    ['2026-06-30', 'Montévrain', 'Assurance', 'LCL', 'Assurance du prêt LCL', 296.12, 296.12, 'Charge', 'Rangé', ''], PLOMBIER);
+  REG.Charges.push(PLOMBIER); // 05/12 (faille A13) : la copie à jour contient déjà les lignes LCL du studio
   const modifie = new Date(Date.now() + Math.random() * 1e6).toISOString(); // contourne le cache du texte des FEC
   const FECF = { name: 'FEC 2025 LMNP.txt', parentReference: { path: '/drive/root:/01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP' }, file: {}, webUrl: 'u', lastModifiedDateTime: modifie };
   const servies = new Set(), panneServie = { oui: false };

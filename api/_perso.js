@@ -4,10 +4,13 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER } from './_config.js';
+import { echeances } from './_calendrier.js';
+import { avantDepot } from './_avant_depot.js';
 import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
+import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 const P26 = CONFIG_PERSO.annee2026;
 // 04/12 (audit M10) : années tirées de la configuration (la plus récente « anneeAAAA » = année estimée), plus écrites en dur
 export const ANNEE_ESTIMEE = Math.max(...Object.keys(CONFIG_PERSO).filter((k) => /^annee\d{4}$/.test(k)).map((k) => Number(k.slice(5))));
@@ -152,15 +155,21 @@ export function etatPerso(base = BASE_COMMUNE) {
   const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
   const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
   const d = annee2026(base);
-  return {
+  const e = {
     maj: new Date().toISOString(),
     bareme: BAREME.annee,
     annee: ANNEE_ESTIMEE, anneeCloturee: ANNEE_CLOSE, // 04/12 (audit M10) : libellés des onglets tirés des données
     d2044: declarations2044(CONFIG_PERSO), // 05/12 (faille A06) : 2044 case par case, contrôlée sur la déclaration déposée
     dri3916: etatDri3916(CONFIG_PERSO), // 05/12 (faille A07) : DRI et 3916 case par case, contrôlés sur la déclaration déposée
+    regles: reglesAVerifier(FISCALITE, ANNEE_ESTIMEE, new Date().toISOString().slice(0, 10)), // 05/12 (faille A10) : règles à revérifier
+    loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
+    calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };
+  // 05/12 (faille A15) : contrôle avant dépôt, année à déclarer puis année déposée (ce que le contrôle y aurait trouvé)
+  const jour = new Date().toISOString().slice(0, 10);
+  return { ...e, avantDepot: [ANNEE_ESTIMEE, ANNEE_CLOSE].map((an) => avantDepot({ ...e, regles: reglesAVerifier(FISCALITE, an, jour), loiFinances: an === ANNEE_ESTIMEE ? e.loiFinances : null }, an)) };
 }

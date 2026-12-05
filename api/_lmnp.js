@@ -17,6 +17,7 @@ import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisations
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
 import { liasseLMNP } from './_lmnp_liasse.js';
+import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js';
 export { liasseLMNP };
  import { fermerAnnee } from './_annee_close.js';
 
@@ -846,8 +847,9 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
+  const copie = CONFIG_LMNP.copieTest?.annee === an ? ecartsCopieTest(empreinteRegistre({ Charges: charges, Recettes: recettes, Amortissements: amortissements, Reports: reports, Immobilisations: immobilisations, 'Bilan N-1': bilan }), CONFIG_LMNP.copieTest).map((e) => ({ code: 'copie_test_perimee', detail: `Copie de test du registre à refaire (${CONFIG_LMNP.copieTest.fichier}) : ${e.detail}` })) : []; // 05/12 (faille A13) : entretien, sans effet sur les chiffres
   const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
-  data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
+  data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
   if (sourcesNonLues.length) data.sourcesNonLues = sourcesNonLues; cacheChiffres = !illisibles.length && !sourcesNonLues.length ? { an, t: Date.now(), data } : null; // audit 8 : ni gardé, ni ancien servi

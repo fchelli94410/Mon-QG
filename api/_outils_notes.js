@@ -13,7 +13,7 @@ import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
 export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
-  return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus." };
+  return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre (avec montant_relu : le chiffre relu une seconde fois) pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus." };
 }
 // Audit 04/12 (M11) : mail retenu par une recherche (un seul candidat) : toujours montré, jamais pris en silence
 const mailVu = (m) => ({ sujet: m.subject, recu: m.receivedDateTime, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address) });
@@ -296,7 +296,7 @@ export const OUTILS = [
         const d = await etatGestion(at, { societe: a.societe, an: a.an, frais: true });
         if (d.erreur) return d;
         const lignes = (etat) => lignesEtatGestion(d, etat);
-        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
@@ -304,7 +304,7 @@ export const OUTILS = [
     name: 'noter_chiffre',
     title: 'Noter un chiffre connu (impôts, revenus)',
     description: "Enregistre dans Mon QG un chiffre lu dans une déclaration de revenus, un avis d'impôt ou un document du comptable, pour que le pointage (« Ce qui manque ») le sache et que personne ne le redemande. an = année des REVENUS (avis 2026 sur revenus 2025 → 2025). libelle : mets le code de la case quand il existe (« Revenus de gérant (case 1GB) », « CSG déductible (case 6DE) »). cle (facultatif) : avis.impot, avis.avance, avis.rembourse, avis.rfr. Appelle-le pour CHAQUE chiffre clé dès que tu lis un de ces documents.",
-    inputSchema: { type: 'object', properties: { an: { type: 'number' }, libelle: { type: 'string' }, montant: { type: 'number' }, cle: { type: 'string' }, source: { type: 'string', description: 'Nom du document lu.' } }, required: ['an', 'libelle', 'montant'] },
+    inputSchema: { type: 'object', properties: { an: { type: 'number' }, libelle: { type: 'string' }, montant: { type: 'number' }, montant_relu: { type: 'number', description: 'Le même montant relu une seconde fois dans le document, sans recopier le premier (obligatoire pour qu’il compte comme sûr).' }, cle: { type: 'string' }, source: { type: 'string', description: 'Nom du document lu.' } }, required: ['an', 'libelle', 'montant'] },
     async run(a) {
       try { const { noterChiffre } = await import('./_gestion.js'); return await noterChiffre(a); }
       catch (e) { return { erreur: e.message }; }

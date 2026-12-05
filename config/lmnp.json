@@ -2052,5 +2052,6 @@
  "pasJustificatif": {
   "re": "guide|livret|book(let)?|annonce|affiche|manuel|version|m[ée]nage|info|arriv[ée]e|\\bcl[ée]\\b|keybox|entry|suivi|capture|devis|contrat|\\bbail\\b|employeur|cerfa|notice|pouvoir|preuves|liste d[ée]penses|attestation (de )?paiement|attestation tva|taxe d.?habitation|rejet|destination|annonce|vitrine|\\bjustif\\b|preuve d.achat|lit\\b|d[ée]pense|facturette|\\bticket|\\bachat\\b|facture (?!.*(cleerz|poulet|baltard|edf|ohm|free|orange|sfr|eau|syndic))",
   "f": "i"
- }
+ },
+ "copieTest": {"note": "Faille A13 : empreinte de tests/registre-2026.json (lignes, somme des montants en centimes par onglet). Copie refaite = nouvelle empreinte et nouvelle date ; l'outil compare le vrai registre à chaque lecture.", "annee": 2026, "fichier": "tests/registre-2026.json", "extraiteLe": "2026-12-05", "empreinte": {"Charges": {"lignes": 177, "somme": 10454534}, "Recettes": {"lignes": 52, "somme": 7394459}, "Amortissements": {"lignes": 13, "somme": 2430300}, "Reports": {"lignes": 3, "somme": 4529800}, "Immobilisations": {"lignes": 4, "somme": 87374700}, "Bilan N-1": {"lignes": 3, "somme": 56618800}}}
 }

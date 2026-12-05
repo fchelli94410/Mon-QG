@@ -7,8 +7,8 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | --- | --- | --- | --- | --- |
 | L1 | Liasse LMNP : 2033 A à D, 2031, 2031 bis et suite, suivi 39 C (2033-E seulement au-dessus de 152 500 €, règle testée dans tests/regime.test.js) | fait | tests/lmnp.mjs, tests/declaration-lmnp.test.js | relecture case par case de 2026 par l'expert (répartition 39 C par bien au prorata à confirmer) |
 | L2 | Recouper chaque année la liasse avec la plaquette du cabinet | partiel | tests/lmnp.mjs | même recoupement pour 2026 |
-| L3 | Reports mis à jour après toute correction de liasse | partiel | tests/ecarts-2025.test.js | refuser une copie de test différente du registre réel |
-| L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | manque | | valeurs datées et sourcées, alerte au vote |
+| L3 | Reports mis à jour après toute correction de liasse | fait | tests/ecarts-2025.test.js, tests/copie-test.test.js | refuser une copie de test différente du registre réel |
+| L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | fait | tests/loi-finances.test.js | valeurs datées et sourcées, alerte au vote |
 | P1 | Impôt du foyer (2042, 2042 C PRO) | partiel | tests/perso.mjs | rejouer l'avis 2025 : 1 203 € après Pinel |
 | P2 | Revenus fonciers (2044) | fait | tests/foncier.test.js | même contrôle sur la 2044 2026 (montants par immeuble à saisir) |
 | P3 | Comparer chaque case N-1 et N, signaler toute case disparue | fait | tests/comparer-cases.test.js | même contrôle pour la 2031/2033 du LMNP et les liasses des sociétés |
@@ -19,11 +19,11 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | C1 | Comptabilité à partie double de Chelsy Invest | partiel | tests/liasse-is.test.js | FEC 2024 et grand livre 2025 relus et contrôlés ; passer soi-même les écritures 2026 reste à faire |
 | C2 | Liasse de Chelsy et solde d'IS | fait | tests/liasse-is.test.js | liasses 2024 et 2025 refaites : résultat 4 349 €, fiscal −226 € |
 | C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | partiel | tests/participations.test.js | à définir |
-| T1 | Date limite de chaque déclaration, rappel automatique | manque | | calendrier testé contre impots.gouv.fr |
-| T2 | Règles fiscales avec source et date de contrôle | manque | | échoue si la valeur de l'année est absente ou non contrôlée |
-| T3 | Écran de contrôle avant dépôt : ce qui a changé depuis l'an dernier | manque | | maquette validée par Franck |
+| T1 | Date limite de chaque déclaration, rappel automatique | fait | tests/calendrier.test.js | calendrier testé contre impots.gouv.fr |
+| T2 | Règles fiscales avec source et date de contrôle | fait | tests/veille.test.js | échoue si la valeur de l'année est absente ou non contrôlée |
+| T3 | Écran de contrôle avant dépôt : ce qui a changé depuis l'an dernier | partiel | tests/avant-depot.test.js | maquette validée par Franck |
 | T4 | Dépôt gratuit en ligne de la liasse : écran qui donne chaque chiffre case par case (choix de Franck, 05/12) | manque | | chaque case des 2033, 2031 et 2065 de 2025 est sortie et égale à la liasse déposée |
 | T8 | Contrôle du plafond du réel simplifié (dépôt gratuit possible) | fait | tests/regime.test.js | chiffre d'affaires aux bornes : 80 %, plafond, plafond + 1 € |
-| T5 | Restauration de la sauvegarde testée | manque | | restaurer dans une base vide et comparer |
+| T5 | Restauration de la sauvegarde testée | fait | tests/restauration.test.js | restaurer dans une base vide et comparer |
 | T6 | Aucun test ne s'appuie sur un chiffre périmé | partiel | tests/ecarts-2025.test.js | même test que L3 |
-| T7 | Double lecture de tout chiffre tiré d'un scan avant de l'enregistrer | manque | | enregistrer un chiffre lu une seule fois doit être refusé ou signalé |
+| T7 | Double lecture de tout chiffre tiré d'un scan avant de l'enregistrer | fait | tests/double-lecture.test.js | |

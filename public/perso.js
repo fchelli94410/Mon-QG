@@ -127,7 +127,7 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
   }
 
   // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv
@@ -160,7 +160,7 @@
     const a = d.a2026, e = estimation || a.sansSalaire;
     const anS = anE() + 1; // la déclaration des revenus de l'année estimée se fait au printemps suivant
     // 04/12 (audit M4) : le champ = revenu de gérant AVANT plan retraite ; premier affichage et « Calculer » donnent le même résultat
-    return `${alerteOneDrive(estimation || d)}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
+    return `${alerteOneDrive(estimation || d)}${vueAvantDepot(anE())}<section class="bloc"><h2>Ton impôt ${anE()} (estimation)</h2>
       <p class="sous">Revenus connus (mis à jour le 20/11/2026) : ${a.connus.map((c) => `${esc(c.libelle)} ${eur(c.montant)}`).join(' ; ')}. Plan retraite AG2R : ${eur(a.per)}, déduit du revenu de gérant. Barème ${d.bareme}${d.bareme < anE() ? ` en attendant celui de ${anE()}` : ''}.</p>
       <form id="f-gerant" class="champ"><label>Revenu de gérant ${anE()} (après cotisations, avant plan retraite) <input inputmode="decimal" value="${String(e.revenuGerant).replace('.', ',')}"></label><button class="btn">Calculer</button></form>
       ${erreurGerant ? `<p class="erreur">${esc(erreurGerant)}</p>` : ''}
@@ -180,7 +180,51 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}${vueLoiFinances()}${vueCalendrier()}`;
+  }
+
+  // 05/12 (faille A15) : contrôle avant dépôt : un feu par déclaration, puis ce qui a changé depuis l'an dernier
+  function vueAvantDepot(an) {
+    const x = (d.avantDepot || []).find((y) => y.annee === an);
+    if (!x) return '';
+    const f = { rouge: '🔴', orange: '🟠', vert: '🟢' };
+    const mot = { rouge: 'à corriger avant de déposer', orange: 'à vérifier ou compléter', vert: 'prête' };
+    const v = (n) => (n == null ? '—' : typeof n === 'boolean' ? (n ? 'cochée' : 'non') : eur(n));
+    return `<section class="bloc"><h2>${f[x.feu]} Avant dépôt des revenus ${an} : ${mot[x.feu]}</h2>
+      ${x.limite ? `<p class="sous">Date limite : ${esc(x.limite.date.split('-').reverse().join('/'))}${x.limite.confirmee ? '' : ' (à confirmer)'}${x.limite.jours >= 0 ? `, dans ${x.limite.jours} jours` : ''}.</p>` : ''}
+      <table class="tab"><tbody>${x.blocs.map((b) => `<tr><td>${f[b.feu]} ${esc(b.nom)}</td><td>${b.points.length ? `<ul class="points">${b.points.map((p) => `<li>${f[p.niveau]} ${esc(p.texte)}</li>`).join('')}</ul>` : 'rien à redire'}</td></tr>`).join('')}</tbody></table>
+      ${x.changements.length ? `<h3>Ce qui a changé depuis ${an - 1}</h3><table class="tab"><thead><tr><th>Case</th><th>Changement</th><th>${an - 1}</th><th>${an}</th><th>Raison écrite</th></tr></thead><tbody>
+        ${x.changements.map((c) => `<tr><td>${esc(c.case)}</td><td>${esc(c.quoi)}</td><td style="white-space:nowrap">${v(c.avant)}</td><td style="white-space:nowrap">${v(c.apres)}</td><td>${c.explication ? esc(c.explication) : (c.quoi === 'disparue' ? '🔴 aucune' : '—')}</td></tr>`).join('')}</tbody></table>` : ''}
+    </section>`;
+  }
+
+  // 05/12 (faille A12) : dates limites des déclarations ; une date estimée est dite « à confirmer »
+  function vueCalendrier() {
+    const c = d.calendrier;
+    if (!c) return '';
+    const ic = { 'en retard': '🔴', proche: '🟠', 'à venir': '⚪', faite: '✅' };
+    return `<section class="bloc"><h2>Dates limites</h2><table class="tab"><tbody>
+      ${c.echeances.map((e) => `<tr><td>${ic[e.etat] || ''} ${esc(e.date.split('-').reverse().join('/'))}${e.confirmee ? '' : ' <span class="sous">(à confirmer)</span>'}</td><td>${esc(e.quoi)}<br><span class="sous">${esc((e.qui || []).join(', '))} — ${esc(e.source || '')}</span></td><td>${e.etat === 'faite' ? 'fait' : e.jours < 0 ? `${-e.jours} j de retard` : `dans ${e.jours} j`}</td></tr>`).join('')}
+      </tbody></table></section>`;
+  }
+
+  // 05/12 (faille A11) : loi de finances 2027 en discussion : rien ne s'applique avant sa publication
+  function vueLoiFinances() {
+    const l = d.loiFinances;
+    if (!l) return '';
+    return `<section class="bloc"><h2>Loi de finances 2027 : ${esc(l.statut || '')}</h2>
+      ${(l.alertes || []).map((a) => `<p>⚠ ${esc(a)}</p>`).join('')}
+      ${l.etape ? `<p class="sous">${esc(l.etape)}</p>` : ''}
+      <ul class="points">${(l.mesures || []).map((m) => `<li>${m.applicable ? '✅' : '⏳'} <b>${esc(m.sujet)}</b> : ${esc(m.texte)}${m.effet ? `<br><span class="sous">Pour Franck : ${esc(m.effet)}</span>` : ''}</li>`).join('')}</ul>
+      <p class="sous">Suivi du ${esc(l.verifieLe || '?')} — ${esc(l.source || '')}</p></section>`;
+  }
+
+  // 05/12 (faille A10) : règles fiscales sans contrôle récent ou pas confirmées pour l'année : à revérifier avant la déclaration
+  function vueRegles() {
+    const r = d.regles || [];
+    return `<section class="bloc"><h2>Règles fiscales à revérifier pour ${anE()} (${r.length})</h2>
+      ${r.length ? `<ul class="points">${r.map((x) => `<li>⚠ <b>${esc(x.nom || x.regle)}</b> : ${esc(x.raisons.join(' ; '))}<br><span class="sous">${esc(x.source || '')}</span></li>`).join('')}</ul>` : '<p class="sous">✅ Toutes les règles sont contrôlées et confirmées pour l’année.</p>'}
+      <p class="sous">Une règle revérifiée : mettre sa date dans « verifieLe » et l’année dans « annees » (config/fiscalite.json).</p></section>`;
   }
 
   // 05/12 (faille A07) : déclaration des revenus des indépendants (DRI) et comptes à l'étranger (3916), case par case
