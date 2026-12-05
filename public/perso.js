@@ -180,7 +180,17 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}${vueLoiFinances()}`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}${vueLoiFinances()}${vueCalendrier()}`;
+  }
+
+  // 05/12 (faille A12) : dates limites des déclarations ; une date estimée est dite « à confirmer »
+  function vueCalendrier() {
+    const c = d.calendrier;
+    if (!c) return '';
+    const ic = { 'en retard': '🔴', proche: '🟠', 'à venir': '⚪', faite: '✅' };
+    return `<section class="bloc"><h2>Dates limites</h2><table class="tab"><tbody>
+      ${c.echeances.map((e) => `<tr><td>${ic[e.etat] || ''} ${esc(e.date.split('-').reverse().join('/'))}${e.confirmee ? '' : ' <span class="sous">(à confirmer)</span>'}</td><td>${esc(e.quoi)}<br><span class="sous">${esc((e.qui || []).join(', '))} — ${esc(e.source || '')}</span></td><td>${e.etat === 'faite' ? 'fait' : e.jours < 0 ? `${-e.jours} j de retard` : `dans ${e.jours} j`}</td></tr>`).join('')}
+      </tbody></table></section>`;
   }
 
   // 05/12 (faille A11) : loi de finances 2027 en discussion : rien ne s'applique avant sa publication

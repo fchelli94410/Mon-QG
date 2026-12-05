@@ -4,7 +4,8 @@
 // Chiffres lus dans les documents OneDrive (avis et déclarations), règles fiscales écrites ici. Aucun calcul par l'IA.
 
 import { BASE as BASE_COMMUNE, repartir, valeur, lireMontantFr } from './_commun.js';
-import { PERSO as CONFIG_PERSO, FISCALITE } from './_config.js';
+import { PERSO as CONFIG_PERSO, FISCALITE, CALENDRIER } from './_config.js';
+import { echeances } from './_calendrier.js';
 import { declarations2044 } from './_foncier.js';
 import { etatDri3916 } from './_dri3916.js';
 import { comparaisons } from './_comparer_cases.js';
@@ -161,6 +162,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     dri3916: etatDri3916(CONFIG_PERSO), // 05/12 (faille A07) : DRI et 3916 case par case, contrôlés sur la déclaration déposée
     regles: reglesAVerifier(FISCALITE, ANNEE_ESTIMEE, new Date().toISOString().slice(0, 10)), // 05/12 (faille A10) : règles à revérifier
     loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
+    calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
