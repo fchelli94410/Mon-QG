@@ -1,103 +1,223 @@
-# Mon QG comptabilité — cahier des charges unique
+# Mon QG comptabilité — cahier des charges (étape 2 sur 10)
 
-Version 1 du 05/12/2026, **à valider par Franck**. Remplace, pour la compta, la lecture séparée de :
-`docs/LMNP-CAHIER-DES-CHARGES.md` (03/12), `docs/MATRICE-EXIGENCES.md` (04/12), `docs/AUDIT-FAILLES.md` (05/12),
-`docs/PLAN-COLLECTE-SANS-TROU.md` (05/12) et de l'état des lieux de l'autre session (05/12, 13 h). Ces documents restent
-le détail ; ce cahier est la seule liste de travail. **Rien ne se code s'il n'est pas écrit ici.**
-Une seule session Claude Code pilote la compta (décision de Franck, 05/12).
+| Version | Date | État | Remplace | Remplacé par |
+|---|---|---|---|---|
+| 2.0 | 05/12/2026 | **validée par Franck le 05/12/2026** (figée ; tout changement passe par une demande de changement) | v1 du 05/12 (même fichier), `LMNP-CAHIER-DES-CHARGES`, `PLAN-COLLECTE-SANS-TROU` (archivés, voir § 7) | — |
 
-## 1. Objectif (mots de Franck)
+Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026). Décisions : `docs/DECISIONS.md`.
+**Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
 
-Dès 2027, Franck fait seul, sans comptable, ses 4 déclarations annuelles : **location meublée (LMNP), impôts perso,
-FCI, Chelsy Invest**. « Je n'ai rien à faire : tu récupères tous les documents, tu fais tous les calculs et tu
-m'avertis. Je ne dois rien avoir à vérifier. »
+---
 
-Franck n'intervient que pour : **H1** trancher une décision, **H2** se connecter là où l'outil ne peut pas entrer
-(code SMS), **H3** fournir un papier introuvable ailleurs, **H4** envoyer ou payer. Tout autre besoin est un défaut.
+## Synthèse d'une page (c'est elle que Franck signe)
 
-## 2. Périmètre
+- **77 exigences** (hors « pas maintenant »), une idée chacune, chacune avec sa source, sa priorité, son critère d'acceptation et son test.
+- **Déjà faites (Code et Réel verts) : 19**, dont les 4 déclarations 2025 refaites à l'euro près. Rien n'est refait.
+- **Avec du travail restant : 52**, estimé à **49,5 jours de travail de Claude** (les autres attendent seulement une date ou un papier).
+- **Indispensables (« Must ») : 27,5 jours sur 49,5, soit 56 %** (règle : 60 % au plus). Si le temps manque, on
+  coupe dans les « Should » et « Could », jamais dans les « Must ».
+- Les plus gros morceaux restants, dans l'ordre :
+  1. **Collecte complète** des papiers 2026 pour les 4 (lecture du contenu, boîte d'arrivée, banque qui juge).
+  2. **Feuille de contrôle** par déclaration, dans l'ordre de saisie sur impots.gouv, que Franck signe.
+  3. **FEC verrouillé** des sociétés (écritures figées, exercice clos, Test Compta Demat).
+  4. **Règles par année** et **registre 39 C bien par bien** (loi de finances 2027).
+  5. **Comptes annuels et décision d'approbation** des sociétés.
+  6. **Compteur des 30 nuits** et **journal H1 à H4** (critères 2 et 3 de « terminé »).
+- Une exigence n'est « faite » que si ses deux colonnes sont vertes : **Code** (fonction + test) et **Réel**
+  (vérifiée sur tes vraies données).
 
-- Dedans : les 4 déclarations, années 2025 (preuve) et 2026 (à déposer en 2027), puis chaque année suivante.
-- Dehors (pour l'instant) : le reste de Mon QG (tâches, mails, agenda), les sociétés suivies en contrôle seulement,
-  clients, devis et factures FCI.
+Signature de Franck : « validé », le 05/12/2026 (décision D18 de `docs/DECISIONS.md`).
 
-## 3. Quand c'est terminé (définition de « fini »)
+---
 
-L'outil compta est **terminé** quand les 3 critères sont vrais en même temps, mesurés par l'outil lui-même :
+## 1. Règles d'écriture
 
-| N° | Critère | Mesuré où |
-|---|---|---|
-| T-1 | Les 4 lignes de la « Ligne d'arrivée » (Mes comptes) à **100 %** pour l'année à déclarer, et à jour pour l'année en cours | écran Mes comptes |
-| T-2 | **30 nuits de suite sans alerte** des robots (collecte, fiches des pièces, pointage, contrôles, sauvegarde) | surveillance de nuit |
-| T-3 | Sur ces 30 jours, Franck n'a eu à faire **que H1 à H4** | journal Mon QG |
+- Numéro unique par exigence ; une seule idée ; vérifiable (aucun « rapide » ou « fiable » sans chiffre) — ISO 29148.
+- Priorité MoSCoW : **M** (Must, indispensable : bloque une déclaration ou un critère de « terminé »), **S** (Should,
+  important), **C** (Could, si le temps le permet), **W** (Won't, pas maintenant, écrit pour mémoire).
+- Source : **Off.** = obligation officielle (formulaire, loi), **F** = besoin de Franck, **Cad.** = note de cadrage.
+- États : `fait`, `partiel`, `à faire`, `à vérifier` (repris d'un document ancien, pas revérifié), `daté` (attend
+  une date ou un papier, ce n'est pas un défaut).
+- Effort : jours de travail de Claude **restants** (0 si fait). Sert seulement à la règle des 60 %.
+- Test : fichier existant, ou « à écrire (étape 5) ». Le lien exigence → code → test complet est fait à l'étape 5.
 
-Une exigence n'est « faite » que si **les deux** colonnes sont vertes : **Code** (fonction écrite + test qui bloque
-son retour) et **Réel** (vérifiée sur les vraies données de Franck, pas seulement en test).
+## 2. Ce que Franck fait encore (H1 à H4)
+
+H1 choisir quand il y a un vrai choix · H2 taper un code SMS · H3 donner un papier introuvable ailleurs · H4 signer la
+feuille de contrôle, envoyer, payer. **Tout autre besoin est un défaut**, à écrire ici comme exigence.
+
+## 3. Définition de « terminé » (rappel du cadrage § 5)
+
+Les 3 en même temps, mesurés par l'outil : (1) Ligne d'arrivée à 100 % pour l'année à déclarer et à jour pour l'année
+en cours ; (2) 30 nuits de suite sans alerte bloquante ; (3) Franck n'a fait que H1 à H4 sur ces 30 jours. Exigences
+liées : T9, SUI2, SUI3.
 
 ## 4. Exigences
 
-Priorité : **I** indispensable (bloque une déclaration), **M** important, **P** plus tard.
-États : `fait`, `partiel`, `à faire`, `à vérifier` (état repris d'un document ancien, pas revérifié).
+### 4.1 Collecte des papiers
 
-### 4.1 Collecte : 100 % des papiers (le trou du 05/12)
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| COL1 | Liste des papiers attendus par déclaration, bien et mois | M | F | chaque papier attendu a sa case dans l'outil de sa déclaration | tests/config.test.js | fait | fait | 0 |
+| COL2 | Chaque fichier reconnu par son contenu (fiche d'identité `qg_pieces`), pas par son nom | M | F | 0 fichier lisible sans fiche, pour les 4 ; un papier mal nommé est reconnu | tests/pieces.test.js | fait | partiel (≈ 50 % LMNP ; FCI, Chelsy, perso pas lancés) | 2 |
+| COL3 | Un fichier qui bloque ne retient jamais les autres (8 règles du robot de lecture, annexe A) | M | F | un faux fichier bloquant finit en quarantaine ; arrêt et alerte après 3 passages vides | tests/pieces.test.js | fait | fait | 0 |
+| COL4 | Boîte d'arrivée : un fichier inconnu = une question « c'est quoi ? », réponse retenue | M | F | 0 fichier sans statut, contrôlé chaque nuit | à écrire (étape 5) | à faire | à faire | 2 |
+| COL5 | La banque juge : chaque débit a son papier ou « sans facture » décidé, pour les 4 | M | Off. (justification des charges) | 0 débit sans papier ni décision ; statut par opération (justifiée, à justifier, sans pièce possible) | tests/pointage (robots/pointage.mjs) | partiel (mensuel, LMNP) | à faire FCI, Chelsy, perso | 3 |
+| COL6 | Papiers sans paiement (acte, bail, IFU, attestations) : date limite, brouillon de demande prêt dans Outlook | S | F | papier en retard = brouillon prêt sans action de Franck | à écrire (étape 5) | partiel (relances) | à faire | 1 |
+| COL7 | Récupération seule : sites à mot de passe (robot du 8), sites à SMS (séance du 10), mails | M | F | chaque source a sa méthode et son dernier passage réussi affiché | à écrire (étape 5) | partiel | partiel | 2 |
+| COL8 | Veille : nouveau fournisseur en banque ou nouvel expéditeur avec pièce jointe → « nouveau papier à suivre ? » ; question de janvier | S | F | un fournisseur fictif déclenche la question | à écrire (étape 5) | à faire | à faire | 1,5 |
+| COL9 | Une facture pour plusieurs paiements, et l'inverse | S | Cad. | les deux cas rapprochés sans doublon ni trou | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| COL10 | Factures électroniques : import depuis la plateforme agréée (Factur-X, UBL, CII), fichier d'origine gardé | S | Off. (réception obligatoire depuis le 1/09/2026) | une facture de la plateforme arrive dans la bonne case avec son fichier d'origine | à écrire (étape 5) | à faire | daté (plateforme choisie avant le 15/12) | 2 |
+| COL11 | Relance des gérants de SCI pour la 2072 en avril ; alerte si absente au 30 avril | S | Cad. | brouillon de relance prêt le 1/04 ; alerte le 30/04 | à écrire (étape 5) | à faire | daté (avril 2027) | 0,5 |
 
-| N° | Exigence | Prio | Critère d'acceptation | Code | Réel |
-|---|---|---|---|---|---|
-| COL1 | Liste des papiers attendus par déclaration, bien et mois | I | chaque case attendue apparaît dans l'outil de sa déclaration | fait | fait |
-| COL2 | Chaque fichier reconnu par son **contenu**, pas son nom (fiche d'identité, `qg_pieces`) | I | 0 fichier lisible sans fiche ; un papier mal nommé est reconnu | fait (05/12) | partiel : ~50 % des fichiers LMNP lus, FCI/Chelsy/perso pas lancés |
-| COL3 | Un fichier qui bloque ne retient jamais les autres (8 règles du robot) | I | test du faux fichier bloquant ; arrêt + alerte après 3 passages vides | fait (05/12) | fait (arrêt vu le 05/12) |
-| COL4 | Boîte d'arrivée : un fichier inconnu = une question « c'est quoi ? », réponse retenue | I | 0 fichier sans statut, contrôlé chaque nuit | à faire | à faire |
-| COL5 | La banque juge : chaque débit a son papier ou « sans facture » décidé | I | 0 débit sans papier ni décision, pour les 4 | partiel (mensuel, LMNP) | à faire FCI/Chelsy/perso |
-| COL6 | Papiers sans paiement (acte, bail, IFU, attestations) : date limite, brouillon de demande prêt dans Outlook | M | papier en retard = brouillon prêt sans action de Franck | partiel (relance existante) | à faire |
-| COL7 | Récupération seule : sites à mot de passe (robot du 8), sites à SMS (séance du 10), mails | I | chaque source de la collecte a sa méthode et son dernier passage réussi | partiel | partiel |
-| COL8 | Veille : nouveau fournisseur en banque, nouvel expéditeur avec pièce jointe → « nouveau papier à suivre ? » ; question de janvier | M | un fournisseur fictif déclenche la question | à faire | à faire |
+### 4.2 Location meublée (LMNP)
 
-### 4.2 Calculs et déclarations
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| L1 | Liasse : 2031, 2031 bis, 2033 A à D, état 39 C (2033-E seulement au-dessus de 152 500 €) | M | Off. | 2025 refaite = liasse déposée | tests/liasse-lmnp-2025.test.js, tests/declaration-lmnp.test.js | fait | fait (2025) | 0 |
+| L2 | Recouper chaque année la liasse avec la plaquette du cabinet | S | F | même recoupement pour 2026 | tests/lmnp.mjs | partiel | daté (2027) | 1 |
+| L3 | Reports à jour après toute correction | M | Off. | copie de test = registre réel | tests/ecarts-2025.test.js, tests/copie-test.test.js | fait | fait | 0 |
+| L4 | Loi de finances 2027 : texte voté intégré, daté, sourcé | M | Off. | règles 2026 conformes au texte publié | tests/loi-finances.test.js | fait (suivi) | daté (après le vote) | 1 |
+| L5 | Registre 39 C bien par bien, avec date de mise en location et stock au 31/12/2026 | M | Off. (LF 2027 art. 7) | stock par bien = total de l'état 39 C | à écrire (étape 5) | partiel (39 C global) | à faire | 1 |
+| L6 | Cumul des amortissements réellement déduits, suivi à part (plus-value en cas de vente) | S | Off. (depuis le 15/02/2025) | cumul par bien affiché et égal à la somme des années | à écrire (étape 5) | à faire | à faire | 0,5 |
+| L7 | Contrôles bloquants : terrain jamais amorti ; composants = prix hors terrain ; l'amortissement ne crée pas de déficit | M | Off. | chaque cas faux bloque la déclaration | à écrire (étape 5) | partiel (terrain classé à part) | à vérifier | 1 |
+| L8 | Quote-part branchée sur les lignes mixtes (Montévrain 27,94 %, Saint-Maurice 64,1 %) | S | F | chaque ligne à quote-part recalculée au centime | tests/controles.test.js | partiel | à vérifier | 0,5 |
+| L9 | Même objet amorti deux fois détecté | S | F (incident chauffe-eau 26/11) | le cas du chauffe-eau est signalé | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| L10 | Même recette comptée sur deux biens détectée | S | F (incident « T1 Paix ») | le cas du 26/10 est signalé | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| L11 | Provisions de l'an passé lues seules dans le FEC (comptes 408) | S | F | 1 032 € de 2025 retrouvés sans valeur écrite en dur | tests/controles.test.js | fait (03/12) | à vérifier | 0 |
+| L12 | Fonds de travaux de copropriété traité | C | Off. | le fonds n'est pas déduit en charge | à écrire (étape 5) | à faire | à faire | 0,5 |
+| L13 | Seuils : 120 nuits (Saint-Maurice), LMNP ou LMP (23 000 € et autres revenus), CFE | S | Off. | chaque seuil testé à ses bornes | à écrire (étape 5) | partiel (120 nuits) | à vérifier | 0,5 |
+| L14 | Comparaison grand livre ↔ FEC | C | F | écart par compte nul ou expliqué | tests/lmnp.mjs | partiel | à vérifier | 0,5 |
+| L15 | À jour à chaque ouverture (cache de 5 minutes), date de mise à jour affichée | C | F | l'écran dit l'heure de ses chiffres | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
 
-| N° | Exigence | Prio | Critère d'acceptation | Code | Réel |
-|---|---|---|---|---|---|
-| L1 | Liasse LMNP (2031, 2031 bis, 2033 A à D, 39 C) | I | 2025 refaite = liasse déposée | fait | fait (2025) |
-| L2 | Recouper la liasse avec la plaquette du cabinet | M | même recoupement pour 2026 | partiel | 2027 |
-| L3 | Reports à jour après toute correction | I | copie de test = registre réel | fait | fait |
-| L4 | Loi de finances 2027 | I | texte voté intégré, daté, sourcé | fait (suivi) | après le 9/12 |
-| LX | Cas du catalogue LMNP du 03/12 restés ouverts : quote-part branchée (D3), même objet amorti deux fois (D4), recette sur deux biens (D6), comptes 408 lus seuls (D8), fonds de travaux (D9), seuils 120 nuits / LMP / CFE (D13), grand livre ↔ FEC (E), cache 5 min (G1) | M | chaque cas a sa détection et son test | à vérifier | à vérifier |
-| P1 | Impôt du foyer (2042, 2042 C PRO) | I | avis 2025 rejoué : 1 203 € | fait | fait (2025) |
-| P2 | Revenus fonciers (2044) | I | 2025 = déclaration déposée | fait | 2026 : montants par immeuble en janvier |
-| P3 | Cases N-1 / N comparées, case disparue signalée | I | 7JW (Pinel) détectée | fait | fait |
-| P4 | DRI et 3916 | I | 2025 = déposée | fait | 2026 : fiche de paie de décembre |
-| F1 | Compta à partie double FCI, depuis les relevés de tous les comptes | I | écritures, FEC, liasse ; relevés contrôlés au centime | fait | 2026 : décembre manque |
-| F2 | Liasse FCI (2033, 2065) | I | 2025 = déposée (−41 422 €) | fait | fait (2025) |
-| F3 | IS et déficits FCI | I | pertes 262 863 € | fait | fait (2025) |
-| C1 | Compta à partie double Chelsy | I | comme F1 | fait | 2026 : décembre manque |
-| C2 | Liasse Chelsy et solde d'IS | I | 2025 = déposée (4 349 €) | fait | fait (2025) |
-| C3 | Parts des SCI depuis leurs comptes | I | 146 + 1 872 + 1 943 € = liasse | fait | 2026 : plaquettes été 2027 |
+### 4.3 Impôts perso
 
-### 4.3 Contrôles, sécurité, exploitation
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| P1 | Impôt du foyer (2042, 2042 C PRO) | M | Off. | avis 2025 rejoué : 1 203 € | tests/perso.mjs | fait | fait (2025) | 0 |
+| P2 | Revenus fonciers (2044), montants par immeuble | M | Off. | 2025 = déclaration déposée | tests/foncier.test.js | fait | daté (montants 2026 en janvier) | 0 |
+| P3 | Cases N-1 et N comparées, case disparue signalée | M | F (oubli Pinel 7JW) | 7JW détectée | tests/comparer-cases.test.js | fait | fait | 0 |
+| P4 | DRI et 3916 | M | Off. | 2025 = déposée | tests/dri3916.test.js | fait | daté (fiche de paie de décembre) | 0 |
+| P5 | 3916 : tout compte qui disparaît d'une année sur l'autre est signalé (1 500 € par compte oublié) | M | Off. | un compte retiré de la liste déclenche l'alerte | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| P6 | Résultat LMNP = case 2042 C PRO, contrôle bloquant | M | Off. | écart d'1 € bloque | à écrire (étape 5) | partiel (case calculée) | à vérifier | 0,5 |
+| P7 | Déficits LMNP préremplis par l'administration vérifiés (cases à confirmer sur la notice 2027) | S | Off. | un préremplissage faux est signalé | à écrire (étape 5) | à faire | daté (avril 2027) | 0,5 |
+| P8 | Réduction Pinel (2042 RICI) préparée chaque année | M | Off. | 2025 = 4 340 € en 7JW | tests/comparer-cases.test.js | partiel | fait (2025) | 0,5 |
+| P9 | PDF de la déclaration et de l'avis archivés chaque année | S | Cad. | déclaration et avis de l'année trouvés dans l'outil | à écrire (étape 5) | à faire | à faire | 0,5 |
 
-| N° | Exigence | Prio | Critère d'acceptation | Code | Réel |
-|---|---|---|---|---|---|
-| T1 | Dates limites et rappels | I | calendrier = dates publiées | fait | fait |
-| T2 | Règles fiscales sourcées et datées | I | règle sans source signalée | fait | fait |
-| T3 | Écran « Avant dépôt » | I | validé par Franck (05/12) | fait | fait |
-| T4 | Chaque case à taper sur impots.gouv.fr, case par case | I | cases 2025 = liasses déposées | fait | fait (2025) |
-| T5 | Sauvegarde restaurée chaque nuit | I | restauration comparée | fait | fait |
-| T6 | Aucun test sur un chiffre périmé | M | copie de test comparée au réel | fait | fait |
-| T7 | Double lecture de tout chiffre tiré d'un scan | I | lectures différentes refusées | fait | fait |
-| T8 | Plafond du réel simplifié | M | bornes testées | fait | fait |
-| T9 | **Ligne d'arrivée** : un pourcentage par déclaration sur Mes comptes | I | la ligne passe à 100 % seulement si tout est là | fait (05/12) | à vérifier à l'écran |
-| T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | I | aucun envoi direct sur main | fait | fait |
+### 4.4 FCI et Chelsy Invest
 
-## 5. Ce qui reste, dans l'ordre
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| F1 | Compta à partie double de FCI depuis les relevés de tous les comptes | M | Off. | relevés contrôlés au centime ; écritures, FEC, liasse | tests/ecritures.test.js | fait | daté (décembre en janvier) | 0 |
+| F2 | Liasse FCI (2033 A à D, F, G ; 2065, 2065 bis et ter) | M | Off. | 2025 = déposée (−41 422 €) | tests/liasse-is.test.js | fait | fait (2025) | 0 |
+| F3 | IS et déficits FCI | M | Off. | pertes 262 863 € | tests/fci.test.js | fait | fait (2025) | 0 |
+| C1 | Compta à partie double de Chelsy | M | Off. | comme F1 | tests/ecritures.test.js | fait | daté (décembre en janvier) | 0 |
+| C2 | Liasse Chelsy et solde d'IS (2572) | M | Off. | 2025 = déposée (4 349 €) | tests/liasse-is.test.js | fait | fait (2025) | 0 |
+| C3 | Parts des SCI depuis leurs comptes | M | Off. | 146 + 1 872 + 1 943 € = liasse | tests/participations.test.js | fait | daté (plaquettes été 2027) | 0 |
+| S1 | FEC conforme par société, accepté par Test Compta Demat chaque année | M | Off. (art. A47 A-1 LPF ; 5 000 € d'amende) | FEC 2026 de FCI et de Chelsy acceptés sans erreur | tests/ecritures.test.js (format) | partiel (format relu) | à faire (Test Compta Demat) | 1 |
+| S2 | Écritures validées non modifiables ; correction par écriture inverse ; exercice clos | M | Off. (BOI-BIC-DECLA-30-10-20-40) | une modification d'écriture validée est refusée | à écrire (étape 5) | à faire (structure Supabase : décision de Franck, étape 4) | à faire | 2 |
+| S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | S | Off. | FEC de chaque année d'origine retrouvé | à écrire (étape 5) | à faire | à vérifier | 0,5 |
+| S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | S | Off. | règle testée à 3 000 € et 3 001 € | tests/liasse-is.test.js | partiel (saisie) | à vérifier | 0,5 |
+| S5 | Comptes annuels et décision d'approbation et d'affectation du résultat, par société | M | Off. (Code de commerce, 30/06) | documents 2026 prêts au 15/06/2027 | tests/ecritures.test.js (affectation) | partiel (affectation calculée) | à faire | 1,5 |
+| S6 | Dossier de dépôt au greffe (option de confidentialité) | S | Off. | dossier 2026 prêt au 30/06/2027 | à écrire (étape 5) | à faire | à faire | 1 |
+| S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | S | Off. | montants de TVA FCI = balance | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
 
-1. **COL2** finir les fiches : LMNP, puis FCI, Chelsy, perso (robots de nuit, Claude en secours de Gemini).
-2. **T9** vérifier la Ligne d'arrivée à l'écran avec les vraies données.
-3. **COL4** boîte d'arrivée, puis **COL5** banque qui juge pour les 4, puis **COL7**, **COL6**, **COL8**.
-4. **LX** revérifier les cas du catalogue LMNP du 03/12 un par un (fait ou à faire, avec test).
-5. Datés (pas des défauts) : loi de finances 2027 (après le 9/12), papiers de décembre (janvier 2027), plaquettes SCI
-   (été 2027), recoupement L2 et relecture unique par un expert (printemps 2027).
+### 4.5 Feuille de contrôle et dépôt
 
-## 6. Suivi
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| T3 | Écran « Avant dépôt » : un feu par déclaration | M | F | validé par Franck (05/12) | tests/avant-depot.test.js | fait | fait | 0 |
+| T4 | Chaque case à taper sur impots.gouv, case par case | M | F (D06) | cases 2025 = liasses déposées | tests/liasse-is.test.js, tests/liasse-lmnp-2025.test.js | fait | fait (2025) | 0 |
+| FC1 | Une feuille de contrôle par déclaration : montant, case officielle, pièce source, contrôles ; Franck la signe | M | F (D14) | 4 feuilles 2025 sorties ; chaque montant a sa pièce | à écrire (étape 5) | à faire | à faire | 2 |
+| FC2 | Feuille dans l'ordre de saisie de l'EFI, numéros de ligne officiels, annexes 2033 d'abord | M | Off. (fiche DGFiP RSI) | l'ordre suit l'écran EFI | à écrire (étape 5) | à faire | à faire | 1 |
+| FC3 | Comparer les totaux affichés par impots.gouv à ceux de Mon QG après saisie | S | Cad. | un écart de saisie est signalé | à écrire (étape 5) | à faire | daté (mai 2027) | 0,5 |
+| FC4 | Mode d'emploi manuel par déclaration (plan B) | S | F (D16) | un comptable peut reprendre le dossier avec ce seul document | à écrire (étape 5) | à faire | à faire | 1,5 |
 
-- Ce cahier est mis à jour à chaque lot mis en ligne (colonnes Code et Réel) ; la date de version change.
-- Écart entre ce cahier et l'outil = défaut, corrigé avant toute nouveauté.
-- Franck regarde **3 choses** : la Ligne d'arrivée (T-1), l'alerte de nuit (T-2), et ce cahier (section 5).
+### 4.6 Règles, dates et contrôles transverses
+
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| T1 | Dates limites et rappels | M | Off. | calendrier = dates publiées | tests/calendrier.test.js | fait | fait | 0 |
+| T2 | Règles fiscales sourcées et datées | M | Off. | règle sans source signalée | tests/veille.test.js | fait | fait | 0 |
+| T5 | Sauvegarde restaurée chaque nuit | M | F | restauration comparée | tests/restauration.test.js | fait | fait | 0 |
+| T6 | Aucun test sur un chiffre périmé | S | F | copie de test comparée au réel | tests/copie-test.test.js | fait | fait | 0 |
+| T7 | Double lecture de tout chiffre tiré d'un scan ; l'IA ne produit jamais seule un chiffre déclaré | M | Cad. | lectures différentes refusées | tests/double-lecture.test.js | fait | fait | 0 |
+| T8 | Plafond du réel simplifié | S | Off. | bornes testées | tests/regime.test.js | fait | fait | 0 |
+| R1 | Règles de calcul rangées par année d'imposition | M | Off. (LF 2027) | changer une règle 2027 ne change aucun chiffre 2025 | tests/veille.test.js (années) | partiel | à vérifier | 0,5 |
+| R2 | Date de gel des règles 2026, fixée après parution de la loi | M | Cad. | après le gel, une règle 2026 modifiée bloque | à écrire (étape 5) | à faire | daté | 0,5 |
+| R3 | Dates 2027 : on ne compte pas sur les 15 jours du dépôt en ligne tant que la DGFiP ne les a pas publiés | M | Cad. (X1) | liasses 2026 affichées au 4/05/2027, solde d'IS au 18/05/2027 | tests/calendrier.test.js | à faire (corriger `config/calendrier.json`) | à faire | 0,5 |
+
+### 4.7 Suivi, « terminé » et documentation
+
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| T9 | Ligne d'arrivée : un pourcentage par déclaration, 100 % seulement si tout est là | M | F | vérifiée à l'écran sur les vraies données | tests (Ligne d'arrivée) | fait (05/12) | à vérifier | 0,5 |
+| T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | M | F | aucun envoi direct sur main | .github/workflows/recette.yml | fait | fait | 0 |
+| SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | S | Cad. § 6 | chaque indicateur calculé, aucun « à l'œil » | à écrire (étape 5) | à faire | à faire | 1 |
+| SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | M | F (critère 2) | une alerte bloquante remet à 0, une mineure non | à écrire (étape 5) | à faire | daté (au plus tard le 15/03/2027) | 1 |
+| SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | M | F (critère 3, D10) | une demande hors H1-H4 apparaît comme défaut | à écrire (étape 5) | à faire | à faire | 1 |
+| SUI4 | Les 3 critères de « terminé » en haut de l'écran Ligne d'arrivée | M | Cad. § 5 | les 3 états visibles | à écrire (étape 5) | à faire | à faire | 1 |
+| DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | S | F (05/12) | un document absent de l'index bloque la mise en ligne | tests/cartographie.test.js | fait (05/12) | fait | 0 |
+| DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | S | F (05/12) | chaque déclaration a son chemin, avec fichiers et robots | tests/cartographie.test.js | à faire | — | 1 |
+| DOC3 | Matrice exigence → code → test, à jour à chaque lot | S | Cad. | chaque exigence cite au moins un fichier de code et un test qui existent | tests/matrice.test.js | partiel (exigence → test) | — | 1 |
+
+### 4.8 Sécurité et conservation
+
+| N° | Exigence | Prio | Source | Critère d'acceptation | Test | Code | Réel | Effort |
+|---|---|---|---|---|---|---|---|---|
+| SEC1 | Interdits bloqués techniquement : aucun dépôt ni envoi automatique ; aucune écriture sur les vraies données sans sauvegarde | M | Cad. | la tentative est refusée par un hook ou une permission, pas seulement par un texte | à écrire (étape 5) | à faire | à faire | 1 |
+| SEC2 | Rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA | M | Off. (RGPD) | un tel fichier n'est jamais lu par l'IA | à écrire (étape 5) | à faire | à faire | 0,5 |
+| SEC3 | Aucun mot de passe impots.gouv ou FranceConnect gardé ; aucune connexion à impots.gouv | M | Cad. | aucun tel secret dans le code, la config ou la base | tests/garde-fous.test.js | fait (aucun) | fait | 0 |
+| CON1 | Conservation 10 ans : empreinte et date de chaque pièce | S | Off. (L123-22 C. com.) | empreinte vérifiée chaque nuit sur un échantillon | à écrire (étape 5) | partiel (fiches) | à faire | 1 |
+| CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | S | Cad. | export relu sans aucun de ces services | à écrire (étape 5) | à faire | à faire | 1,5 |
+
+### 4.9 Pas maintenant (W)
+
+| N° | Exigence | Raison |
+|---|---|---|
+| W1 | Dépôt par télétransmission (EDI) | dépôt gratuit EFI choisi (D06) |
+| W2 | Sociétés suivies en contrôle seulement (hors parts de SCI de Chelsy) | hors périmètre (cadrage § 2) |
+| W3 | Clients, devis et factures émises par FCI | hors périmètre ; émission électronique obligatoire au 1/09/2027 : à rouvrir avant |
+| W4 | Version commerciale de Mon QG | hors périmètre |
+
+## 5. Bilan chiffré
+
+| | Nombre | Effort restant (jours) |
+|---|---|---|
+| Must | 46 | 27,5 |
+| Should | 28 | 20,5 |
+| Could | 3 | 1,5 |
+| **Total (hors W)** | **77** | **49,5** |
+| Part des Must dans l'effort | | **56 %** (≤ 60 %) |
+
+Comptes faits par script sur ce fichier le 05/12/2026 (lignes du § 4, colonne Prio et Effort). Faites (Code et Réel verts) : 19.
+
+## 6. Ordre de travail (après signature, et après les étapes 3 à 5)
+
+1. Must de collecte : COL2, COL4, COL5, COL7.
+2. Must de déclaration : FC1, FC2, L5, L7, P5, P6, P8, R1, R3, S1, S5.
+3. Must de structure : S2 (après décision de Franck à l'étape 4), SEC1, SEC2.
+4. Must de suivi : T9, SUI2 (avant le 15/03/2027), SUI3, SUI4.
+5. Datés : L4 et R2 (loi de finances), papiers de décembre (janvier), P7 (avril), plaquettes SCI (été).
+6. Puis Should, puis Could.
+
+## 7. Rangement à la signature (fait le 05/12/2026)
+
+| Document | Devient |
+|---|---|
+| `docs/LMNP-CAHIER-DES-CHARGES.md` | `docs/archives/`, « remplacé par CAHIER-DES-CHARGES-COMPTA v2 » (catalogue A à H repris en L8 à L15, COL) |
+| `docs/PLAN-COLLECTE-SANS-TROU.md` | `docs/archives/` ; ses 8 règles du robot sont l'annexe A ci-dessous |
+| `docs/LMNP-PLAN-DE-TRAVAIL.md`, `docs/LMNP-PLAN-V2.md`, `docs/LMNP-JOURNAL-DE-PROJET.md`, `docs/ETAT-DES-LIEUX.md` | `docs/archives/`, « remplacé par CADRAGE-COMPTA et CAHIER-DES-CHARGES-COMPTA » |
+| `docs/MATRICE-EXIGENCES.md` | reste en place (lue par `tests/matrice.test.js` et `tests/failles.test.js`) jusqu'à l'étape 5, où elle devient la matrice exigence → code → test |
+| `docs/INDEX-DOCUMENTS.md` | créé avec le test (DOC1) |
+
+## Annexe A — Règles du robot de lecture (reprises de `PLAN-COLLECTE-SANS-TROU.md`, 05/12)
+
+1. La fiche est écrite « en cours » avant d'ouvrir le fichier ; un plantage compte comme un essai.
+2. 20 secondes au plus par fichier ; au-delà : « trop long », on passe au suivant.
+3. Quarantaine au 2e échec, visible ; un fichier déjà en échec passe après les neufs.
+4. Fichier de plus de 15 Mo : quarantaine directe, visible.
+5. 3 passages de suite sans fiche nouvelle : le robot s'arrête en échec (alerte).
+6. Test automatique : un faux fichier qui ne répond jamais finit en quarantaine sans retenir les autres.
+7. 6 robots en même temps, chacun sa part de la pile, sans doublon.
+8. IA saturée : repris au passage suivant (1 minute).

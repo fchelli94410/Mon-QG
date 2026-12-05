@@ -7,15 +7,15 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
    `docs/INDEX-FICHIERS.md` : à quoi sert chaque fichier non cité dans la carte (la carte + l'index couvrent tous les fichiers ; un test le vérifie).
    `docs/MATRICE-EXIGENCES.md` : les exigences de l'outil pour les 4 déclarations, leur état et leurs tests (un test vérifie que chaque test cité existe).
    `docs/AUDIT-FAILLES.md` : la liste des failles connues, par classe, reliées aux exigences ; `node scripts/compteur-failles.mjs` donne le compteur (objectif 0).
-   `docs/ETAT-DES-LIEUX.md` : où on en est, en clair (but, plan en 5 étapes, preuves 2025, ce qui reste et qui doit le faire).
+   `docs/INDEX-DOCUMENTS.md` : chaque document, son rôle, son état, et ce qui remplace les archives (`docs/archives/`) ; un test le vérifie.
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.
 3. `docs/CAHIER-DES-CHARGES.md` : les exigences numérotées de la refonte (en cas de différence, `REGLES.md` gagne). Dernier audit : `docs/AUDIT-2026-12-03.md`.
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
-7. `docs/PLAN-COLLECTE-SANS-TROU.md` : plan validé de la collecte des papiers sans trou (lire le contenu, boîte d’arrivée, banque juge) et son avancement.
-8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 1 du 05/12 à valider ; seule liste de travail.
-   `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), à signer par Franck ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
+7. Compta, un document par niveau : cadrage, cahier des charges, décisions (ci-dessous) ; les anciens plans sont dans `docs/archives/`.
+8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 2 du 05/12 (77 exigences numérotées, priorités MoSCoW), validée le 05/12/2026 ; seule liste de travail.
+   `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), validée le 05/12/2026 ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
 
 ## Démarrage rapide
 - Installer : `npm install`

@@ -1,4 +1,4 @@
-// Fiche d'identité de chaque fichier suivi (05/12/2026, plan « collecte sans trou », docs/PLAN-COLLECTE-SANS-TROU.md, étapes 1 et 2).
+// Fiche d'identité de chaque fichier suivi (05/12/2026, plan « collecte sans trou », docs/archives/PLAN-COLLECTE-SANS-TROU.md, étapes 1 et 2 ; exigences COL du cahier des charges compta).
 // Étape 1 : chaque fichier des dossiers suivis est lu UNE fois dans son CONTENU (texte du PDF, sinon OCR : lireContenu de _pj.js),
 // puis une IA (Gemini, comme le reste du code : gemini() de _secours.js) dit ce que c'est parmi les documents attendus du bien :
 // { type_doc, periode, montant, fournisseur, bien, confiance }. La fiche est gardée dans la table qg_pieces (clé = id OneDrive) et

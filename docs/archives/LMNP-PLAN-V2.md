@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/CADRAGE-COMPTA.md` et `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (contradiction X3 de `docs/DECISIONS.md`).** Gardé pour l'historique ; ne plus le suivre.
+
 # Plan de travail v2 — outil compta fiable (LMNP, puis FCI, Chelsy, perso)
 Date : 03/12/2026. Remplace le plan v1 (docs/LMNP-PLAN-DE-TRAVAIL.md) pour les points restants.
 

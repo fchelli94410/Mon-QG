@@ -1,0 +1,47 @@
+# Index des documents de Mon QG
+
+À jour du 05/12/2026 (exigence DOC1 du cahier des charges compta). Un document par ligne : à quoi il sert, son état,
+et ce qui le remplace s'il est archivé. `tests/cartographie.test.js` échoue si un fichier de `docs/` ou de
+`docs/archives/` manque ici, si une ligne désigne un fichier disparu, ou si une archive n'a pas sa mention « remplacé par ».
+
+**Compta : un document par niveau.** Cadrage → `CADRAGE-COMPTA.md` ; exigences → `CAHIER-DES-CHARGES-COMPTA.md` ;
+décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAILLES.md` ; tests → `MATRICE-EXIGENCES.md`
+(devient la matrice exigence → code → test à l'étape 5).
+
+## Documents en vigueur
+
+| Fichier | Rôle | État |
+|---|---|---|
+| `docs/CADRAGE-COMPTA.md` | Note de cadrage de la compta (étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | validée le 05/12/2026, figée |
+| `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | v2 validée le 05/12/2026, figée |
+| `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
+| `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
+| `docs/MATRICE-EXIGENCES.md` | Exigences des 4 déclarations reliées à leurs tests (lue par les tests) | en vigueur jusqu'à l'étape 5 |
+| `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | en vigueur ; annexe du plan de tests à l'étape 5 |
+| `docs/CARTOGRAPHIE.md` | Carte complète de l'application (écrans, modules, robots, outils Claude, variables) | en vigueur ; carte de la compta à l'étape 4 |
+| `docs/INDEX-FICHIERS.md` | Rôle de chaque fichier de code non cité dans la carte | en vigueur |
+| `docs/INDEX-DOCUMENTS.md` | Ce fichier : rôle et état de chaque document | en vigueur |
+| `docs/CONFIGURATION.md` | Biens, sociétés et chiffres en `config/*.json`, jamais dans le code | en vigueur |
+| `docs/BONNES-PRATIQUES.md` | Étude des bonnes pratiques, conforme / écart avec preuves | en vigueur ; reprise à l'étape 4 |
+| `docs/CAHIER-DES-CHARGES.md` | Exigences de Mon QG en général (hors compta) | en vigueur, hors compta |
+| `docs/REFONTE-PHASE1.md` | Plan de migration vers le cœur Supabase (26/11) | historique de la refonte |
+| `docs/schema-coeur.sql` | Structure du cœur des données Supabase | en vigueur |
+| `docs/schema-memoire.sql` | Table de la mémoire | en vigueur |
+| `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
+| `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
+| `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
+| `docs/PROMPT-FERMETURE-AUTO.md` | Consigne de session : fermeture automatique des attentes (04/12) | à usage unique |
+| `docs/PROMPT-TEST-ECRAN.md` | Consigne de session : tester Mon QG à l'écran comme Franck | à usage unique |
+| `docs/AUDIT-2026-12-03.md` | Audit de cohérence du 03/12 | historique |
+| `docs/AUDIT-COMPTA-2026-12-05.md` | Audit de la compta du 05/12 | historique (preuve) |
+
+## Archives
+
+| Fichier | Rôle | Remplacé par |
+|---|---|---|
+| `docs/archives/LMNP-CAHIER-DES-CHARGES.md` | Ancien cahier des charges LMNP (03/12) | `CAHIER-DES-CHARGES-COMPTA.md` v2 |
+| `docs/archives/PLAN-COLLECTE-SANS-TROU.md` | Plan de la collecte sans trou (05/12) | `CAHIER-DES-CHARGES-COMPTA.md` v2 (COL, annexe A) |
+| `docs/archives/LMNP-PLAN-DE-TRAVAIL.md` | Ancien plan de travail LMNP (04/12) | `CADRAGE-COMPTA.md` et `CAHIER-DES-CHARGES-COMPTA.md` v2 |
+| `docs/archives/LMNP-PLAN-V2.md` | Ancien plan LMNP v2 (03/12) | `CADRAGE-COMPTA.md` et `CAHIER-DES-CHARGES-COMPTA.md` v2 |
+| `docs/archives/LMNP-JOURNAL-DE-PROJET.md` | Ancien journal du projet LMNP | `DECISIONS.md` et `CADRAGE-COMPTA.md` § 0 |
+| `docs/archives/ETAT-DES-LIEUX.md` | État des lieux et preuves 2025 (05/12) | `CADRAGE-COMPTA.md` § 0 |
