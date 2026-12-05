@@ -42,14 +42,17 @@ const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2]
 // (séparateur espace, -, _, . ou /, le même deux fois ; « du », « le », « émis le », « daté du » devant) est lue comme une date
 // (datesCitees, pour moisCouvert) et retirée du texte AVANT toute lecture de trimestre, de mois ou d'année. Un numéro de pièce
 // (« 15-12-2025-0045 », « FAC-2026-02-12-623 ») ou une date après un mot de référence (« lot 03 12 2025 ») n'est pas une date.
-const DATE_TEXTE = /(?:(?<![a-zà-ÿ])(?:[ée]mise?s?\s+le|dat[ée]e?s?\s+du|du|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\6(20\d\d))(?!\d)(?![-_./]\d)/gi;
+const DATE_TEXTE = /(?:(?<![a-zà-ÿ])([ée]mise?s?\s+le|dat[ée]e?s?\s+du|arr[êe]t[ée]e?s?\s+au|du|au|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\3(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\7(20\d\d))(?!\d)(?![-_./]\d)/gi;
+// 05/12 (audit 10) : chaque date garde son mot d'introduction : « du », « au », « arrêté au », « daté du », « émis le » = date PROPRE
+// du document ; « le » seul (« né le », « envoyée le », « payée le ») ou date nue = autre date, ignorée pour la période
 function lireDates(s) {
-  const dates = [];
-  const texte = String(s).replace(DATE_TEXTE, (x, a1, s1, m1, j1, j2, s2, m2, a2) => {
+  const dates = [], propres = [];
+  const texte = String(s).replace(DATE_TEXTE, (x, intro, a1, s1, m1, j1, j2, s2, m2, a2) => {
     dates.push(a1 ? { an: +a1, mois: +m1, jour: +j1 } : { an: +a2, mois: +m2, jour: +j2 });
+    propres.push(!!intro && !/^le$/i.test(intro));
     return ' ';
   });
-  return { texte, dates };
+  return { texte, dates, propres };
 }
 const lirePlages = (s) => String(s).replace(PLAGE, (x, j1, s1, m1, a1, j2, s2, m2, a2) => {
   if (a1 !== a2) return ' ';
@@ -60,6 +63,8 @@ const lirePlages = (s) => String(s).replace(PLAGE, (x, j1, s1, m1, a1, j2, s2, m
 });
 // Dates complètes citées dans le nom, hors date du début et hors plages (« du 01-10-2025 au 31-12-2025 ») : [{ an, mois, jour }]
 export const datesCitees = (nom) => lireDates(lirePlages(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')))).dates;
+// Première date PROPRE du document écrite au milieu du nom (« du 30 11 2025 », « arrêté au 31.12.2025 », « émis le 05/02/2026 ») ou null
+export const datePropre = (nom) => { const l = lireDates(lirePlages(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')))); return l.dates[l.propres.indexOf(true)] || null; };
 const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
 const sansAccent = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export function normaliserPeriodes(s) {
@@ -172,27 +177,50 @@ function moisAvecAnnee(nom) {
 // au milieu « du 30 11 2025 », derrière l'année seule « 2025 - … du 30 11 2025 ») car chaque endroit avait sa règle :
 // « 2025 - Relevé de gérance Poulet du 30 11 2025 » donnait octobre, la même date sans « 2025 - » novembre ; « LCL attestation
 // intérêts du 15 01 2026 » comptait pour 2026 et « 2026-01-15 - LCL attestation intérêts » pour 2025.
-// Désormais : 1) dateDuDocument lit LA date complète du nom, où qu'elle soit (tête AAAA-MM-JJ, « du JJ MM AAAA » avec tout
-// séparateur, derrière « AAAA - ») ; 2) periodeDeDate, seule fonction, dit quelle période couvre une date selon le type de document
-// (config : moisSuivant, couvrePrecedent, jour, reçu en N+1, exercice, anneeEvenement, apres). Une tête « AAAA-MM - » (période
-// posée par les robots) et la date de modification passent par la même fonction ; seule l'année seule (« 2025 - … ») ou citée
-// garde ses règles d'année. Les périodes écrites dans le nom (« novembre 2025 », « T4 2025 », « exercice 2025 ») passent avant.
+// Audit 9 : dateDuDocument lisait LA date complète du nom où qu'elle soit, et periodeDeDate (seule fonction) disait la période.
+// 05/12 (audit 10) : excès corrigé. La règle dépend de la SORTE de date, pas de l'endroit ni du séparateur :
+//  - DATE DE RÉCEPTION : date de modification (source 'modif') et tête « AAAA-MM-JJ - » (posée par les robots, repli sur le jour de
+//    réception dans api/_boite.js dateDoc). moisSuivant : toujours le mois précédent, JAMAIS « 7 derniers jours = arrêté » (un relevé
+//    Poulet rangé le 26/11 ou reçu le 26/11 n'est pas arrêté au 26/11 : il est d'octobre).
+//  - DATE PROPRE DU DOCUMENT : date complète au milieu du nom introduite par « du », « au », « arrêté au », « daté du », « émis le »,
+//    ou plage (lue par lirePlages). moisSuivant : ±7 jours du `jour` = émission → mois précédent ; 7 derniers jours = arrêté → son mois.
+//  - toute autre date au milieu (« né le », « envoyée le », « payée le », date nue) n'est pas celle du document : ignorée pour la
+//    période (et retirée du texte par resteDuNom, comme toutes les dates).
+//  - année seule en tête (« 2025 - … ») : règle d'année (audit 6, A : exercice / année du papier) ; une date propre au milieu ne
+//    la remplace que si elle est COHÉRENTE (même année de période ; mois/trimestre : date ou période de cette année), sinon l'année gagne
+//    (« 2024 - Liasse FCI du 02.05.2026 » = exercice 2024, pas 2025).
+// Les périodes écrites dans le nom (« novembre 2025 », « T4 2025 », « exercice 2025 ») passent avant tout.
 // Tête AAAA-MM sans jour : période du document posée par les robots (pas une date complète)
 const TETE_MOIS = /^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/;
+const TETE_JOUR = /^\s*20\d\d[-_. ](0[1-9]|1[0-2])[-_. ](0[1-9]|[12]\d|3[01])(?!\d)/;
+const TETE_AN = /^\s*(20\d\d)(?![-_. ](?:0[1-9]|1[0-2])(?!\d))(?!\d)/;
+// Date complète du document : { an, mois, jour, reception: true } (tête AAAA-MM-JJ) ou { an, mois, jour } (date propre au milieu) ou null
 export function dateDuDocument(nom) {
   const n = dateDuNom(nom);
-  if (n && n.jour) return n; // « 2025-11-30 - … », « 2025 - … du 30 11 2025 », « 2025 - … daté du 5 déc. »
-  if (n && n.mois) return null; // « 2025-11 - … » ; « 2025 - Relevé n°12 du 02_01_2026 » = décembre 2025 (contre-audit 20/11)
-  return datesCitees(nom)[0] || null; // « … du 30 11 2025 », « … 30.11.2025 » sans date en tête
+  if (n && n.jour && TETE_JOUR.test(nfc(nom))) return { ...n, reception: true }; // « 2025-11-30 - … » : date de réception
+  if (n && n.mois && !n.jour) return null; // « 2025-11 - … » ; « 2025 - Relevé n°12 du 02_01_2026 » = décembre 2025 (contre-audit 20/11)
+  // « … du 30 11 2025 », « 2025 - … arrêté au 30.11.2025 » ; « 2025 - … daté du 5 déc. » (lu par dateDuNom seulement)
+  return datePropre(nom) || (n && n.jour ? n : null);
 }
 // nom, date lue (dateDuNom / anneeDuNom / date de modification), doc (freq, cloture, apres, moisSuivant, couvrePrecedent),
 // source 'nom' | 'cite' | 'modif' → { annee, mois?, trimestre? } ou null (période inconnue). Une date complète écrite dans le nom
-// (dateDuDocument) remplace toujours la date passée : même période où qu'elle soit écrite.
+// (dateDuDocument) remplace la date passée, selon sa sorte (réception ou propre) ; derrière « AAAA - », seulement si cohérente.
 export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
+  const dc = dateDuDocument(nom);
+  if (!dc) return periodeLue(nom, d, doc, source);
+  if (dc.reception) return periodeLue(nom, dc, doc, 'reception');
+  const pd = periodeLue(nom, dc, doc, 'date');
+  const t = TETE_AN.exec(nfc(nom));
+  if (!t) return pd;
+  const Y0 = +t[1];
+  const pa = periodeLue(nom, { an: Y0, mois: null, jour: null }, doc, 'nom');
+  const s = sorteDe(doc);
+  const coherente = !!pd && (s === 'mois' || s === 'trimestre' ? pd.annee === Y0 || dc.an === Y0 : !pa || pd.annee === pa.annee);
+  return coherente ? pd : pa;
+}
+function periodeLue(nom, d, doc, source) {
   const s = sorteDe(doc);
   const { annee: Y, marquee, cites } = anneesDuNom(nom);
-  const dc = dateDuDocument(nom);
-  if (dc) { d = dc; source = 'date'; }
   // papier de clôture daté qui cite seulement l'année de sa date, sans « exercice / comptes AAAA » : c'est l'année de
   // l'événement (« 2026-06-20 - PV AGO 2026 » approuve l'exercice 2025), pas l'exercice → exercice d'avant
   // 04/12 (audit 4, M4) : seulement pour les papiers qui nomment l'événement (doc.anneeEvenement dans config/gestion.json :
@@ -201,14 +229,14 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   // (« 2026-06-28 - Procès-verbal de l'Assemblée 2025 », vrai nom vu dans OneDrive, tests/gestion.mjs)
   const evenement = s === 'exercice' && !!doc.anneeEvenement;
   if (evenement && marquee === null && Y !== null && d && Y === d.an) return { annee: Y - 1 };
-  // daté au mois : date complète (n'importe où dans le nom, ou de modification) ou tête AAAA-MM
-  const date = !!d && !!d.mois && (source === 'date' || source === 'modif' || (source === 'nom' && TETE_MOIS.test(nfc(nom))));
+  // daté au mois : date propre, date de réception (tête AAAA-MM-JJ ou modification) ou tête AAAA-MM
+  const date = !!d && !!d.mois && (source === 'date' || source === 'modif' || source === 'reception' || (source === 'nom' && TETE_MOIS.test(nfc(nom))));
   if (s === 'mois') {
     // 04/12 (audit 4, G1) : le nom cite le mois avec son année (« relevé de décembre 2026 » reçu le 05/01/2027) : cette période-là ;
     // sinon la date seule (année ET mois) : jamais l'année du nom avec le mois de la date ; sinon mois cité seul (« relevé de mars »)
     const c = moisAvecAnnee(nom);
     if (c) return { annee: c.an, mois: c.mois };
-    if (d && d.mois) return periodeDeDate(doc, d, nom, cites);
+    if (d && d.mois) return periodeDeDate(doc, d, nom, cites, source);
     const p = periodeCitee(nom, d, !!doc.moisSuivant);
     return p ? { annee: p.an, mois: p.mois } : null;
   }
@@ -216,7 +244,7 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
     // 04/12 (audit 4, G1) : trimestre cité (« T1 2027 », « 1er trimestre 2027 ») ; sinon la date seule (année ET trimestre)
     const tq = trimestreCite(nom);
     if (tq) return { annee: tq.an, trimestre: tq.q };
-    return d && d.mois ? periodeDeDate(doc, d, nom, cites) : null;
+    return d && d.mois ? periodeDeDate(doc, d, nom, cites, source) : null;
   }
   // document annuel « sur les revenus 2025 » (avis, déclaration, avance de janvier) : papier de l'année 2026
   const rv = s === 'an' ? /\brevenus\s+(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/i.exec(resteDuNom(nom)) : null;
@@ -227,7 +255,7 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
     const avant = cites.filter((a) => a <= d.an);
     if (avant.length) return { annee: Math.max(...avant) };
   }
-  if (date) return periodeDeDate(doc, d, nom, cites, source === 'modif');
+  if (date) return periodeDeDate(doc, d, nom, cites, source);
   // année seule (« 2025 - … ») ou citée sans date : règles d'année
   if (s === 'recu') return source === 'cite' ? { annee: d.an } : cites.includes(d.an - 1) || (d.mois || 1) <= 6 ? { annee: d.an - 1 } : null;
   // 04/12 (audit 6, A) : année seule en tête = exercice, SAUF papier de l'événement (« 2026 - PV AGO », « 2026 - Certificat de dépôt
@@ -237,8 +265,9 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   return { annee: d.an };
 }
 // ---------- LA règle d'une date : quelle période elle couvre selon le type de document (04/12, audit 9) ----------
-// d = { an, mois, jour? } : date complète lue n'importe où dans le nom, date de modification (modif), ou tête AAAA-MM (jour null)
-//   mois       → moisCouvert (moisSuivant, couvrePrecedent, jour d'émission : voir plus bas) ;
+// d = { an, mois, jour? } : date propre (source 'date'), de réception (tête AAAA-MM-JJ 'reception', modification 'modif'), ou tête
+// AAAA-MM (jour null, 'nom')
+//   mois       → moisCouvert (moisSuivant, couvrePrecedent, jour d'émission, sorte de date : voir plus bas) ;
 //   trimestre  → trimestre de la date ;  an → année de la date ;
 //   revenus    → date au plus tard à la fin du mois « apres » → année précédente, sinon l'année de la date ;
 //   recu (N+1) → nom qui cite l'année d'avant ou date du 1er semestre → année précédente, sinon inconnue ;
@@ -246,9 +275,9 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
 //                (ou une seule plus ancienne) → celle-ci ; daté de janvier à juillet ou papier de l'événement (AGO, dépôt au
 //                greffe : dépôt dans les deux mois de l'AGO) → exercice d'avant ; reçu plus tard sans exercice cité → inconnue.
 // Les périodes écrites dans le nom (mois, trimestre, année citée) sont lues AVANT, par periodeDuDocument.
-export function periodeDeDate(doc, d, nom, cites = anneesDuNom(nom).cites, modif = false) {
-  const s = sorteDe(doc);
-  if (s === 'mois') { const p = moisCouvert(doc, d, nom); return { annee: p.an, mois: p.mois }; }
+export function periodeDeDate(doc, d, nom, cites = anneesDuNom(nom).cites, source = 'date') {
+  const s = sorteDe(doc), modif = source === 'modif';
+  if (s === 'mois') { const p = moisCouvert(doc, d, nom, modif || source === 'reception'); return { annee: p.an, mois: p.mois }; }
   if (s === 'trimestre') return { annee: d.an, trimestre: Math.ceil(d.mois / 3) };
   if (s === 'an') return { annee: d.an };
   if (s === 'revenus') return { annee: d.mois <= (Number(doc.apres) || 6) ? d.an - 1 : d.an };
@@ -266,9 +295,11 @@ export function periodeDeDate(doc, d, nom, cites = anneesDuNom(nom).cites, modif
 // moisSuivant (relevé de gérance de novembre émis vers le 10 décembre ; frais bancaires de janvier émis le 28 février) : le nom
 // qui cite la période passe avant ; sinon (04/12, audit 9, remplace la règle « jour ≤ 12 / > 12 » de l'audit 8), avec J = champ
 // `jour` de la config (5 par défaut, comme l'échéance des cases) :
-//   1) date à 7 jours au plus de J (« du 27 02 2026 », frais jour 28) = date d'ÉMISSION → mois précédent ;
-//   2) sinon date dans les 7 derniers jours du mois (« Relevé de gérance du 30 11 2025 », jour 10) = date d'ARRÊTÉ → son mois ;
-//   3) sinon (reçu en retard ou en avance, en milieu de mois) → mois précédent, comme toute date de réception.
+//   0) 05/12 (audit 10) : date de RÉCEPTION (tête AAAA-MM-JJ, date de modification) → toujours le mois précédent : le jour où le
+//      papier est arrivé ou a été rangé n'est jamais une date d'arrêté (relevé Poulet rangé le 26/11 = octobre) ;
+//   1) date propre à 7 jours au plus de J (« du 27 02 2026 », frais jour 28) = date d'ÉMISSION → mois précédent ;
+//   2) sinon date propre dans les 7 derniers jours du mois (« Relevé de gérance du 30 11 2025 », jour 10) = date d'ARRÊTÉ → son mois ;
+//   3) sinon (en retard ou en avance, en milieu de mois) → mois précédent.
 // 7 jours : un relevé part au plus une semaine avant ou après son jour habituel ; une date d'arrêté est la fin du mois couvert.
 // Un nom AAAA-MM sans jour (robots : période du document) garde son mois.
 const precedent = (d) => (d.mois === 1 ? { an: d.an - 1, mois: 12 } : { an: d.an, mois: d.mois - 1 });
@@ -280,10 +311,10 @@ export function dateArrete(doc, d) {
   if (Math.abs(d.jour - J) <= FENETRE_EMISSION) return false;
   return d.jour > joursDu(d.an, d.mois) - FENETRE_EMISSION;
 }
-export function moisCouvert(doc, d, nom) {
+export function moisCouvert(doc, d, nom, reception = false) {
   if (!d || !d.mois) return d;
   if (doc.couvrePrecedent && d.jour && d.jour <= 12) return precedent(d);
-  if (doc.moisSuivant && !doc.couvrePrecedent && d.jour) return periodeCitee(nom, d) || (dateArrete(doc, d) ? { an: d.an, mois: d.mois } : precedent(d));
+  if (doc.moisSuivant && !doc.couvrePrecedent && d.jour) return periodeCitee(nom, d) || (!reception && dateArrete(doc, d) ? { an: d.an, mois: d.mois } : precedent(d));
   return d;
 }
 // Année d'un document « reçu en N+1 » (attestation d'intérêts…) et exercice d'un papier de clôture : règle unique (periodeDuDocument)
