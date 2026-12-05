@@ -76,10 +76,13 @@ export async function fichiersDe(at, dossier) {
 }
 
 // ---------- Règles ----------
+// parAn : le rythme d'un document peut changer d'une année à l'autre (ex. EDF tous les 2 mois en 2025, OHM chaque mois en 2026).
+// 05/12 (audit 16, m2) : UNE seule règle « document effectif pour l'année », lue par cases(), casesGestion, nonReconnus (« à classer »),
+// trouverAilleurs / fichierCouvreCase et les demandes : un même fichier n'est plus « ok » dans la case et « à classer » à côté
+export const docDeLAnnee = (doc, an) => (doc && doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc);
 // Pour un document du catalogue et une liste de fichiers, renvoie une case par période attendue.
 export function cases(doc, fichiers, an, auj) {
-  // parAn : le rythme d'un document peut changer d'une année à l'autre (ex. EDF tous les 2 mois en 2025, OHM chaque mois en 2026)
-  if (doc.parAn && doc.parAn[an]) doc = { ...doc, ...doc.parAn[an] };
+  doc = docDeLAnnee(doc, an);
   if (doc.absent) return []; // document qui n'existait pas cette année-là (aucune case)
   // 26/11 (Franck) : une année = un EXERCICE. Les papiers de clôture (bilan, liasse, approbation, greffe, IS, honoraires du bilan)
   // arrivent l'année suivante mais sont rangés sous l'exercice qu'ils concernent ; pour l'année en cours ils sont « à venir ».
@@ -156,14 +159,16 @@ const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, 
 // - exigible au 01.01.2026 » couvrait T4 2025 ailleurs et T1 2026 dans les cases). Le fichier est passé, seul et rattaché au VRAI
 // document de la case, au moteur des cases lui-même (cases, ou casesGestion pour la gestion) : il couvre la case ssi le moteur la
 // met « ok ». Seuls le nom et le dossier comptent (pas la date de modification d'un fichier vu ailleurs).
-export function fichierCouvreCase(doc, c, f, moteur = cases) {
+export function fichierCouvreCase(doc, c, f, moteur = cases, auj = aujourdhuiParis()) {
   if (c.periode === 'unique') return true;
   const an = Number(String(c.periode || '').slice(0, 4));
   if (!an) return false;
   const seul = { nom: nfc(f.nom), lien: f.lien, dossier: f.dossier, pour: doc.id };
-  return moteur(doc, [seul], an, '2000-01-01').some((x) => x.periode === c.periode && x.etat === 'ok');
+  // 05/12 (audit 16, m1) : la VRAIE date du jour (celle des cases) : un export « cumul » vieux de plus de 40 jours ne couvre rien
+  return moteur(docDeLAnnee(doc, an), [seul], an, auj).some((x) => x.periode === c.periode && x.etat === 'ok');
 }
-export function trouverAilleurs(doc, c, fichiers, entite, moteur = cases) {
+export function trouverAilleurs(doc, c, fichiers, entite, moteur = cases, auj = aujourdhuiParis()) {
+  doc = docDeLAnnee(doc, Number(String((c && c.periode) || '').slice(0, 4)));
   if (!doc || !doc.mots || String(doc.mots) === '/./' || !(c.etat === 'manque' || c.etat === 'introuvable')) return null;
   return fichiers.find((f) => {
     const nom = nfc(f.nom);
@@ -173,7 +178,7 @@ export function trouverAilleurs(doc, c, fichiers, entite, moteur = cases) {
     // 04/12 (audit 2) : nom brut, sans accents (casse gardée) et en minuscules : « dossier/CI » (Chelsy) se perdait en minuscules
     const ou = nfc(`${f.dossier}/${fin}`);
     if (entite && !entite.test(ou) && !entite.test(ou.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && !entite.test(sansAccents(ou))) return false;
-    return fichierCouvreCase(doc, c, f, moteur);
+    return fichierCouvreCase(doc, c, f, moteur, auj);
   }) || null;
 }
 export const marquerAilleurs = (c, f) => ({ ...c, etat: 'ok', fichiers: [{ nom: f.nom, lien: f.lien }], ailleurs: f.dossier });
@@ -375,6 +380,7 @@ export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
   const periode = opts.periode || ((nom, d, doc) => periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
   const closes = opts.anneesCloses || ANNEES_CLOSES; // config/lmnp.json ; les sociétés (_gestion.js) n'ont pas d'année close : {}
+  docs = docs.map((doc) => docDeLAnnee(doc, an)); // 05/12 (audit 16, m2) : même document que les cases de l'année
   return fichiers.filter((f) => {
     if (!f.id || vus.has(f.id)) return false;
     vus.add(f.id);
@@ -479,10 +485,11 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     // les cases lisent aussi le dossier N+1 du bien (les règles de période trient) ; « à classer » ne regarde que l'année
     const fichiersCases = [...fichiersBien, ...fichiersPropres(b, dossiersLus(b, an).filter((c) => !dossiersBien.includes(c)).flatMap((c) => (lus.get(c) || {}).fichiers || []), CATALOGUE, an).map(classe)];
     const absents = dossiersBien.filter((c) => (lus.get(c) || {}).absent);
-    const docs = b.docs.map((doc) => {
+    const docs = b.docs.map((d0) => {
+      const doc = docDeLAnnee(d0, an); // 05/12 (audit 16, m2) : document de l'année partout (cases, décisions, demandes, ligne)
       const src = doc.dossier ? [`${doc.dossier}/${an}`, `${doc.dossier}/${an + 1}`].flatMap((c) => (lus.get(c) || {}).fichiers || []).map(classe) : fichiersCases;
       const cs = appliquerDecisions(b.id, doc, cases(doc, src, an, auj), decisions, auj)
-        .map((c) => { const t = ENTITE[b.id] ? trouverAilleurs(doc.parAn && doc.parAn[an] ? { ...doc, ...doc.parAn[an] } : doc, c, partout, ENTITE[b.id]) : null; return t ? marquerAilleurs(c, t) : c; });
+        .map((c) => { const t = ENTITE[b.id] ? trouverAilleurs(doc, c, partout, ENTITE[b.id], cases, auj) : null; return t ? marquerAilleurs(c, t) : c; });
       return { id: doc.id, nom: doc.nom, freq: doc.freq, collecte: doc.collecte, source: doc.collecte === 'mail' ? 'mail' : doc.collecte === 'toi' ? 'toi' : 'site', ou: doc.ou || '', activite: !!doc.activite, regle: !!doc.regle, ajout: !!doc.ajout, cases: cs };
     }).filter((d) => d.cases.length); // document absent cette année-là (parAn) : pas de ligne
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
