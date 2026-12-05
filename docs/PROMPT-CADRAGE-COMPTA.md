@@ -1,6 +1,6 @@
 # Prompt de départ — Étape 1 : cadrage de Mon QG comptabilité
 
-À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 4 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
+À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 5 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
 
 ---
 
@@ -19,6 +19,19 @@ font **à partir de l'existant** : tu écris et tu fais valider ce qui est déj�
 - Le travail restant porte seulement sur les trous : ce qui manque, ce qui n'est pas prouvé, ce qui contredit la
   loi ou la recherche du 05/12.
 - Interdit : relancer un calcul, un test ou un chantier déjà prouvé, sauf si une donnée a changé (dis laquelle).
+
+**Remettre au propre en avançant** (demande de Franck du 05/12). À la fin, tout doit être bien fait : documents,
+rangement, code, méthode. On ne refait pas, on **remet au propre** ce qu'on touche, au fil des étapes :
+- Documents : un seul document par niveau (cadrage, cahier des charges, spécifications, tests). Les anciens
+  documents (`LMNP-*`, `MATRICE-EXIGENCES`, `PLAN-COLLECTE-SANS-TROU`, etc.) sont fusionnés dedans, puis déplacés
+  dans `docs/archives/` avec la mention « remplacé par ». La note de cadrage dresse cette liste de rangement.
+- Code : chaque lot remet au propre ce qu'il touche (noms clairs, doublons retirés, chaque fonction reliée à une
+  exigence). Pas de grand chantier de réécriture à part.
+- Garde-fou : une remise au propre ne doit **rien changer aux résultats**. Tous les tests restent verts, et les
+  chiffres 2025 restent identiques à l'euro près, vérifiés automatiquement après chaque lot. Si un résultat bouge,
+  on annule le lot.
+- Alerte : une refonte sans limite fait retourner en rond. Elle se fait seulement sur ce que l'étape en cours touche,
+  et elle est notée au planning.
 
 Durée : le cadrage tient en **2 séances au plus**. S'il déborde, dis-le à Franck avec la cause, au lieu de continuer.
 
@@ -189,7 +202,9 @@ l'impression de « tourner en rond ».
 9. **Planning par étapes**, avec des dates réalistes jusqu'aux dépôts de mai 2027.
    Ordre imposé : les liasses des sociétés et de la LMNP avant l'impôt perso. Liasses prêtes fin avril 2027.
    Compteur des 30 nuits lancé au plus tard mi-mars 2027.
-10. **Règles de suivi** : qui met à jour quoi et quand, et une seule session pilote la compta.
+10. **Règles de suivi** : qui met à jour quoi et quand, et une seule session pilote la compta. Ajouter le **plan de
+    rangement** : la liste des documents et des parties du code à remettre au propre, à quelle étape, et ce qui
+    part aux archives.
 11. **Glossaire** en mots simples : EFI, EDI, FEC, 2031, 2065, 2572, 39 C, plateforme agréée…
 
 ## 3. Définition de « terminé » (proposée par Claude le 05/12, à faire valider)
