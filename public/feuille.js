@@ -23,7 +23,8 @@
 
   async function remplir(el) {
     el.dataset.fait = '1';
-    const decl = el.dataset.decl, an = el.dataset.an || String(new Date().getFullYear() - 1);
+    // 05/12 : année de la PROCHAINE déclaration (de juin à décembre : l'année en cours ; de janvier à mai : l'année passée)
+    const auj = new Date(), decl = el.dataset.decl, an = el.dataset.an || String(auj.getMonth() >= 5 ? auj.getFullYear() : auj.getFullYear() - 1);
     el.innerHTML = '<p class="charge">Feuille de contrôle…</p>';
     try {
       const r = await fetch(`/api/home?op=feuille&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}`, { credentials: 'same-origin' });
