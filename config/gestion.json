@@ -856,7 +856,7 @@
        "nom": "Relevé du compte excédent",
        "freq": "trimestre",
        "mots": {
-        "re": "exc[ée]dent"
+        "re": "exc[ée]dent|cptexc"
        },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro"

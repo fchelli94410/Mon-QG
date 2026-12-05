@@ -1129,7 +1129,7 @@
        "nom": "Relevé du compte excédent",
        "freq": "trimestre",
        "mots": {
-        "re": "exc[ée]dent",
+        "re": "exc[ée]dent|cptexc",
         "f": "i"
        },
        "collecte": "toi",
