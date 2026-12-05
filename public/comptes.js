@@ -163,12 +163,36 @@
     for (const o of OUTILS) { const m = (etat[o.id] || {}).manque; if (!m) { pret = false; continue; } if (m.erreur) erreurs.push(o.nom); else n += compter(m); }
     return { n, pret, erreurs };
   }
+  // 05/12 (Franck : « qu'est-ce qui fait qu'on arrive au bout ? ») : la ligne d'arrivée, une ligne par déclaration.
+  // % = papiers reçus (ou vérifiés) sur papiers dus à ce jour ; « pas encore dus » et « introuvables » (tranchés) ne comptent pas.
+  function avancement(m) {
+    if (!m || m.erreur) return null;
+    let ok = 0, reste = 0, verif = 0;
+    for (const g of m.biens || m.groupes || []) for (const d of g.docs || []) for (const c of d.cases || []) {
+      if (c.etat === 'ok') ok++; else if (c.etat === 'manque') reste++; else if (c.etat === 'a_verifier') verif++;
+    }
+    const du = ok + reste + verif;
+    return { pct: du ? Math.floor((ok * 100) / du) : 100, reste, verif };
+  }
+  function blocArrivee() {
+    const lignes = OUTILS.filter((o) => !o.controle).map((o) => {
+      const a = avancement((etat[o.id] || {}).manque), err = ((etat[o.id] || {}).manque || {}).erreur;
+      const txt = !a ? (err ? 'illisible pour l’instant' : 'lecture…') : a.pct === 100 ? 'tout est là' : [a.reste ? `${a.reste} papier${a.reste > 1 ? 's' : ''} à récupérer` : '', a.verif ? `${a.verif} à vérifier` : ''].filter(Boolean).join(', ');
+      const pct = a ? a.pct : 0;
+      return `<a class="arr-ligne" href="${o.url}${o.url.includes('?') ? '&' : '?'}o=manque"><span class="arr-nom">${esc(o.nom)}</span>
+        <span class="arr-barre"><span style="width:${pct}%;background:${pct === 100 ? 'var(--ok, #1F7A45)' : 'var(--manque, #C2410C)'}"></span></span>
+        <span class="arr-pct">${a ? pct + ' %' : '…'}</span><span class="arr-reste">${esc(txt)}</span></a>`;
+    }).join('');
+    return `<section class="carte2 arrivee"><h3>Ligne d’arrivée ${AN}</h3><p>Une déclaration est prête quand sa ligne est à 100 %. Touche une ligne pour voir ce qui reste.</p>${lignes}</section>`;
+  }
+
   function rendu() {
     const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const tm = totalManque();
     app.innerHTML = `<header class="haut"><div><div class="date">${esc(auj)}</div><h1>Mes comptes</h1>
         <p>Cinq outils, une seule base de chiffres : une correction faite dans l’un se retrouve dans les autres.</p></div>
         <div class="bilan"><button class="jouer" id="jeu-tout" ${tm.pret ? '' : 'disabled'}>🎯 On en est où ?</button><span class="pastille-g" style="--c:var(--manque)"><span class="point-c"></span>${!tm.pret ? 'Comptage en cours…' : tm.erreurs.length === OUTILS.length ? 'Documents illisibles pour l’instant' : `<b>${tm.n}</b> document${tm.n > 1 ? 's' : ''} à récupérer${tm.erreurs.length ? ' (incomplet)' : ''}`}</span></div></header>
+      ${blocArrivee()}
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
       <section class="bas">

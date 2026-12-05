@@ -52,6 +52,11 @@
   @media (max-width: 760px) { .bas { grid-template-columns: 1fr; } }
   .carte2 { background: var(--carte); border: 1px solid var(--trait); border-radius: 20px; padding: 18px 22px; }
   .carte2 h3 { margin: 0 0 4px; font-size: 17px; }
+  .arrivee { margin: 0 0 18px; } .arrivee h3 { font-size: 20px; }
+  .arr-ligne { display: grid; grid-template-columns: 170px 1fr 52px; grid-template-areas: "nom barre pct" "nom reste reste"; gap: 2px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--trait); color: inherit; text-decoration: none; }
+  .arr-nom { grid-area: nom; font-weight: 700; } .arr-pct { grid-area: pct; font-weight: 800; text-align: right; } .arr-reste { grid-area: reste; color: var(--doux); font-size: 13px; }
+  .arr-barre { grid-area: barre; height: 10px; border-radius: 99px; background: var(--trait); overflow: hidden; } .arr-barre span { display: block; height: 100%; border-radius: 99px; }
+  @media (max-width: 600px) { .arr-ligne { grid-template-columns: 1fr 52px; grid-template-areas: "nom pct" "barre barre" "reste reste"; } }
   .carte2 p { margin: 0 0 12px; color: var(--doux); font-size: 14px; }
   .feuille { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .feuille li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; font-weight: 600; }
@@ -72,6 +77,6 @@
 <body>
 <div id="app"><p class="charge">Chargement…</p></div>
 <script src="/lmnp-jeu.js?v=8"></script>
-<script src="/comptes.js?v=9"></script>
+<script src="/comptes.js?v=10"></script>
 </body>
 </html>
