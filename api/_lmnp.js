@@ -353,7 +353,8 @@ export const INTROUVABLES = CONFIG_LMNP.introuvables || [], ANNEES_CLOSES = CONF
 // 04/12 : Arles DPE et meubles « introuvable » en 2026 mais rouges en 2025 : la décision d'un document unique vaut pour toutes les années.
 export function decisionsCorrigees(decisions, autresAnnees = []) {
   const d = { ...(decisions || {}) };
-  for (const o of autresAnnees) for (const [k, v] of Object.entries(o || {})) if (/\|unique$/.test(k) && !(k in d)) d[k] = v;
+  // 05/12 (audit 12, m2) : « ignorer » un fichier (fic|<id>) vaut aussi pour toutes les années
+  for (const o of autresAnnees) for (const [k, v] of Object.entries(o || {})) if ((/\|unique$/.test(k) || (/^fic\|/.test(k) && v === 'ignore')) && !(k in d)) d[k] = v;
   for (const k of INTROUVABLES) if (!d[k] || d[k] === 'sansobjet') d[k] = 'introuvable';
   return d;
 }
@@ -368,6 +369,14 @@ const MONTANT = /\d[\d .]*[,.]\d\d\s*(€|eur)/i;
 // dossiers où les inconnus ne sont pas signalés (banques et fiscal LMNP, groupes « sansClasser » ou « tout fichier » des sociétés :
 // opts.reconnusSeulement) et même sans aucune date dans le nom (il est dans les dossiers lus pour l'année). opts.periode(nom, d, doc, f) :
 // période propre à l'appelant (revenus « apres » des sociétés : dossier « Revenus AAAA »), sinon periodeDuDocument.
+// 05/12 (audit 12, m2/m4) : année portée par le dossier (« LMNP25 », « 2025 », « Revenus 2025 ») ; null = dossier permanent du bien
+export const anneeDuDossier = (chemin) => {
+  for (const s of String(chemin || '').split('/').reverse().map((x) => nfc(x).trim())) {
+    const m = /^LMNP\s?(\d\d)$/i.exec(s) || /^(?:(?:revenus|exercice|ann[ée]e)\s+)?(20\d\d)$/i.exec(s);
+    if (m) return m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
+  }
+  return null;
+};
 export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
   const periode = opts.periode || ((nom, d, doc) => periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
@@ -381,8 +390,11 @@ export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
     const lus = opts.tous ? docs : docs.filter((doc) => doc.mots && String(doc.mots) !== '/./' && (doc.mots.test(nom) || (doc.freq === 'unique' && doc.mots.test(`${f.dossier || ''}/${nom}`))));
     // 04/12 (audit 5, M1) : reconnu mais sans période pour aucun de ses documents (ni mois, ni trimestre, ni exercice) : signalé, pas avalé
     const sansPeriode = lus.length > 0 && lus.every((doc) => doc.freq !== 'unique' && doc.freq !== 'cumul' && !periode(nom, d, doc, f));
-    if (sansPeriode) return !d || d.an === an;
-    if (opts.reconnusSeulement || !d || d.an !== an) return false;
+    // 05/12 (audit 12) : sans date dans le nom, l'année est celle du dossier (m4 : « LMNP25/Le Havre/Scan facture plombier.pdf » est
+    // à classer en 2025) ; dossier permanent du bien (m2) : proposé UNE fois, l'année de sa date de modification (sinon l'année en cours)
+    const anF = d ? d.an : (anneeDuDossier(f.dossier) || (dateModif(f.modifie) || {}).an || Number(aujourdhuiParis().slice(0, 4)));
+    if (sansPeriode) return anF === an;
+    if (opts.reconnusSeulement || anF !== an || (!d && !anneeDuDossier(f.dossier))) return false;
     return !lus.length;
   }).map((f) => ({ id: f.id, nom: f.nom, lien: f.lien, dossier: f.dossier }));
 }
@@ -721,7 +733,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
     coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,
-    erreurs, autocontrole, coherence, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok) && !coherence.some((x) => !x.ok) && !sourcesNonLues.length, sourcesNonLues, ...(ch.sourceCommune ? { sourceCommune: ch.sourceCommune } : {})
+    erreurs, autocontrole, coherence, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok) && !coherence.some((x) => !x.ok) && !sourcesNonLues.length, sourcesNonLues, ...(ch.sourceCommune ? { sourceCommune: ch.sourceCommune } : {}), ...((ch.notesFEC || []).length ? { notesFEC: ch.notesFEC } : {})
   };
 }
 
@@ -825,7 +837,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
   // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; FEC de N = totaux au centime
-  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); // audit 9 : FEC en panne ≠ absent
+  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes, notesFEC } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3) // audit 9 : FEC en panne ≠ absent
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;

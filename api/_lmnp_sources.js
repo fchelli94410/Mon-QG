@@ -5,6 +5,7 @@
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi } from './_jsonsur.js';
 import { fecAnnee } from './_compta.js';
+import { SEP_NON_REGLEMENTAIRE } from './_fec.js';
 
 // Message lisible de l'état de la base commune (null si tout a été lu)
 export function messageCommun(etat) {
@@ -44,7 +45,8 @@ export async function jsonFacultatif(at, chemin, nom, suite = 'contrôle sauté'
 // 05/12/2026 (audit 9) : FEC de N-1 (provisions) et de N (comparaison au centime) du LMNP. Absent = rien à dire ;
 // FEC faux = constat « fec_rejete » ; OneDrive en panne = alerte (sourcesNonLues) : jamais « pas d'écart » ni provisions
 // codées en dur prises en silence pour un FEC qui n'a pas pu être lu.
-/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[] }>} */
+// 05/12 (audit 12, m3) : remarques d'un FEC utilisé (séparateur « ; ») → notesFEC, note orange à l'écran ; chiffres justes (fiable inchangé)
+/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[] }>} */
 export async function lireFECs(at, an) {
   const lire = (a) => fecAnnee(at, a, { entite: 'LMNP' }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
   const [prec, cour] = [await lire(an - 1), await lire(an)];
@@ -53,5 +55,7 @@ export async function lireFECs(at, an) {
   if (prec && prec.nonLu) alertes.push(`FEC ${an - 1} non lu (${prec.erreur}) : provisions du 31/12/${an - 1} pas vérifiées (risque de charge déduite deux fois)`);
   if (cour && cour.nonLu) alertes.push(`FEC ${an} non lu (${cour.erreur}) : comparaison au centime avec Fideliance pas faite`);
   const fecRejetes = [prec, cour].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
-  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes };
+  const notesFEC = [bon(prec), bon(cour)].filter(Boolean).flatMap((f) => (f.remarques || []).map((r) => (r === SEP_NON_REGLEMENTAIRE
+    ? `FEC non conforme : séparateur ; — à redemander au cabinet (${f.nom})` : `${f.nom} : ${r}`)));
+  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC };
 }
