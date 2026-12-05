@@ -123,6 +123,28 @@
    "prelevementsSociaux": 413,
    "rfr": 48404,
    "tmi": 30
+  },
+  "cases2042": {
+   "source": "2025-06-04 - Declaration revenus 2024.pdf",
+   "cases": {
+    "0VA": true,
+    "1GB": 49071,
+    "2DC": 1,
+    "2TR": 1835,
+    "2BH": 1836,
+    "2CK": 235,
+    "4BA": 2404,
+    "7JW": 4340,
+    "8HW": 5043,
+    "5RO": 14219,
+    "5RP": 7718,
+    "5GF": 14219,
+    "5GG": 7718,
+    "DSAE": true,
+    "DSCA": 20405,
+    "DSEA": 12408,
+    "DSAA": 0
+   }
   }
  },
  "annee2025": {
@@ -252,6 +274,31 @@
     "Binance"
    ],
    "8UU": true
+  },
+  "cases2042": {
+   "source": "2026-06-03 - Declaration revenus 2025.pdf",
+   "cases": {
+    "1GB": 27655,
+    "2DC": 1,
+    "2TR": 2007,
+    "2BH": 2008,
+    "2CK": 257,
+    "4BA": 15,
+    "6DE": 163,
+    "8HW": 6219,
+    "8HX": 102,
+    "8UU": true,
+    "5NA": 0,
+    "5GF": 7841,
+    "DSAE": true,
+    "DSEC": 61650,
+    "DSAA": 0
+   },
+   "expliquees": {
+    "DSCA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : cotisations à réintégrer (DSCA) et facultatives (DSEA) remplacées par la rémunération brute de cotisations (DSEC).",
+    "DSEA": "Réforme de l'assiette sociale des indépendants (revenus 2025) : remplacée par DSEC.",
+    "DSEC": "Nouvelle case de la DRI (revenus 2025), remplace DSCA et DSEA."
+   }
   }
  },
  "annee2026": {
