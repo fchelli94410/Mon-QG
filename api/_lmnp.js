@@ -657,7 +657,7 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
 
   const fiscal = fiscalite(R - C, A, deficitsParAn, ard, an);
   return {
-    biens: liste,
+    an, biens: liste, // 04/12 (audit 6) : l'année voyage avec les chiffres (projeter en a besoin pour la règle des 10 ans)
     total: { recettes: R, charges: C, avantAmort: R - C, amort: A },
     fiscal,
     parLigne, acquisitions, dotationsParCategorie,
@@ -765,7 +765,10 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   const dR = biens.reduce((s, b) => s + b.recettes, 0);
   const dC = biens.reduce((s, b) => s + b.charges, 0);
   const R = ch.total.recettes + dR, C = ch.total.charges + dC;
-  const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard);
+  // 04/12 (audit 6) : mêmes paramètres que le moteur principal, année comprise (sinon un déficit de N-10 passe en N+1)
+  if (!Number.isInteger(ch.an)) throw new Error('projeter : année des chiffres absente (règle des 10 ans des déficits)');
+  const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard, ch.an);
+  const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null; // audit 6 : l'écran Impôt porte les erreurs du moteur
   const impotIR = Math.round(f.imposable * tauxIR / 100);
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
@@ -773,7 +776,8 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     fin: { recettes: R, charges: C, avantAmort: R - C, amort: ch.total.amort },
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
-    coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX
+    coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,
+    erreurs, autocontrole, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok)
   };
 }
 
@@ -866,7 +870,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
   const liasse = liasseLMNP(ch, { immobilisations, bilan });
   ch.erreurs.push(...liasse.erreurs);
-  const data = /** @type {any} */ ({ an, registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
+  const data = /** @type {any} */ ({ registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);

@@ -46,7 +46,7 @@ test('FCI : la perte 2026 s’ajoute aux pertes à reporter', () => {
   assert.equal(e.deficitsFin, e.deficitsReportes - e.resultat);
 });
 test('LMNP : taux d’impôt absent → 30 % par défaut, pas 0 %', () => {
-  const ch = { biens: [{ nom: 'X', moisCouverts: 12, recettes: 1000000, recurrentes: 0 }], total: { recettes: 1000000, charges: 0, amort: 0 }, fiscal: { reportsDebut: { deficits: 0, ard: 0 } } };
+  const ch = { an: 2026, biens: [{ nom: 'X', moisCouverts: 12, recettes: 1000000, recurrentes: 0 }], total: { recettes: 1000000, charges: 0, amort: 0 }, fiscal: { reportsDebut: { deficits: 0, ard: 0 } } };
   assert.equal(projeter(ch, { tmi: null }).impot.ir, projeter(ch, { tmi: 30 }).impot.ir);
 });
 test('LMNP : une durée « 0 an » ne donne pas une dotation infinie', () => {

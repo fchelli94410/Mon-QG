@@ -117,7 +117,9 @@
       const d25 = e.chiffres25 && e.chiffres25.total ? e.chiffres25.total.avantAmort / 100 : null;
       const imposable = (d.fiscal ? d.fiscal.imposable : 0) / 100;
       return memes(d.an || AN, d.total.avantAmort / 100, 'à ce jour (avant amortissements)', d.total.recettes / 100,
-        imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25);
+        imposable ? `${eur(imposable)} imposable (dans l’impôt perso)` : '0 € (rien d’imposable)', d25,
+        // 04/12 (audit 6) : erreurs du moteur ou autocontrôle KO = la carte le dit, jamais « rien d'imposable » sans réserve
+        (d.erreurs || []).length || (d.autocontrole && !d.autocontrole.ok) ? [['⚠ Registre en erreur', 'ne pas déclarer']] : []);
     }
     return null;
   }
