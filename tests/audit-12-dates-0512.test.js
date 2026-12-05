@@ -64,8 +64,9 @@ test('m1 — dates de paiement = autre chose ; date nue LCL incohérente avec la
   assert.equal(per('2026-02-05 - LCL relevé 31.12.2025.pdf', DOCS.lcl), '2025-12');
   assert.equal(per('2026-01-05 - Relevé BRED 31.12.2025.pdf', DOCS.mois), '2025-12');
   assert.equal(per('2025-12-10 - Relevé de gérance Poulet 30.11.2025.pdf', DOCS.crg), '2025-11');
-  // date introduite : pas de contrôle (date propre explicite)
-  assert.equal(per('2026-01-05 - LCL relevé du 15.01.2026.pdf', DOCS.lcl), '2026-1');
+  // 05/12 (audit 14, m2) : date introduite aussi contrôlée (avant : '2026-1') — un relevé reçu le 05/01 ne peut pas couvrir janvier
+  // 2026 (jour 5 + couvrePrecedent) ; « du 15.01.2026 » postérieur à la réception passait janvier au vert en silence
+  assert.equal(per('2026-01-05 - LCL relevé du 15.01.2026.pdf', DOCS.lcl), '2025-12');
 });
 
 // ---------- Invariance chiffres / mots ----------
