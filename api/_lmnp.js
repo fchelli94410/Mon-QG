@@ -535,7 +535,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
       const n = pointage ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).length : 0;
       if (!pointage || periode >= dernier) return { periode, libelle: MOIS_NOMS[m - 1], etat: 'a_venir' };
       const preuve = n ? undefined : { type: 'pointage', maj: pointage.maj, ...(pointage.parMois && pointage.parMois[periode] || { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 }) };
-      const debits = n ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).map((l) => ({ date: l.date, montant: l.montant, libelle: l.libelle, compte: l.compte })) : undefined; // 05/12 : quels débits, pas seulement combien
+      const debits = n ? pointage.aJustifier.filter((l) => l.date.startsWith(periode)).map((l) => ({ cle: l.cle, date: l.date, montant: l.montant, libelle: l.libelle, compte: l.compte })) : undefined; // 05/12 : quels débits (cle = pour decider_lmnp), pas seulement combien
       return { periode, libelle: n ? `${MOIS_NOMS[m - 1]} (${n})` : MOIS_NOMS[m - 1], etat: n ? 'manque' : 'ok', ...(preuve ? { preuve } : {}), ...(debits ? { debits } : {}) };
     });
     banques.docs.unshift({ id: 'depenses', nom: 'Justificatifs de toutes les dépenses (achats, travaux, frais)', freq: 'mois', collecte: 'pointage', source: 'toi', ou: 'factures, tickets ou notes de frais, à ranger dans le dossier du bien', activite: false, cases: cs });
