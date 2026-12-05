@@ -52,7 +52,8 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 | X2 | `docs/CAHIER-DES-CHARGES-COMPTA.md` § 2 met « les sociétés suivies en contrôle seulement » dehors ; le prompt dit « à trancher » | les garder dehors, sauf ce qui entre dans un calcul déclaré (quote-part des SCI de Chelsy, C3) |
 | X3 | `docs/LMNP-PLAN-V2.md` : « oui de Franck avant push main » ; décision du 05/12 : Claude met en ligne seul chaque lot testé | la décision du 05/12 gagne (plus récente) ; LMNP-PLAN-V2 à archiver |
 | X4 | Journal Mon QG : l'attente « Espace impots.gouv pro » fermée le 04/12 sur une réponse de Vanessa ; rien ne prouve que chaque SIREN a son espace actif avec « Déclarer le résultat » | rouvrir le point (urgent, voir cadrage § 0.9) |
-| X5 | `docs/ETAT-DES-LIEUX.md` : « 1 000 tests » ; `docs/AUDIT-COMPTA-2026-12-05.md` : « 944 » | compter une fois à l'étape 5, la commande et son résultat dans la matrice |
+| X5 | `docs/ETAT-DES-LIEUX.md` : « 1 000 tests » ; `docs/AUDIT-COMPTA-2026-12-05.md` : « 944 » | **close le 05/12** : compté une fois (`npm test`), résultat dans `docs/PLAN-TESTS-COMPTA.md` |
+| X8 | `CLAUDE.md` et D05 : toute mise en ligne passe par la recette ; `.github/workflows/maintenance.yml` publie directement sur `main` après ses propres tests | faire passer la maintenance par la recette (lot T10) ; d'ici là, `tests/plan-tests.test.js` interdit tout autre robot de publier sur `main` |
 | X7 | Budget de relecture 100 € (D15) ; le marché relevé le 05/12 commence vers 249 € par an pour la LMNP seule avec expert (`reports/Cadrage compta confronté au réel.md`) | demander 2 devis en février 2027 ; si aucun ne tient dans 100 €, Franck choisit : payer plus, relire seulement une déclaration, ou s'en passer |
 | X6 | Rapport du 05/12 : 3 sources sur la date de la 2031 (5 avril en droit, mi-mai en pratique) | suivre le calendrier DGFiP dès sa sortie ; d'ici là, 2031 prête le 30/04 |
 
@@ -65,8 +66,9 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` (v2, 05/12) | v2 validée le 05/12/2026, figée (D18) | — |
 | `docs/SPECIFICATIONS-COMPTA.md` (v1.0, 05/12) | validée le 05/12/2026, figée (D19) | — |
 | `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` (v1.0, 05/12) | validée le 05/12/2026, figée (D20) | — |
+| `docs/PLAN-TESTS-COMPTA.md` (v0.1, 05/12) | écrit, **à signer par Franck** (étape 5) | — |
+| `docs/MATRICE-EXIGENCES.md` (v2, 05/12) | matrice exigence → code → test des 77 exigences, contrôlée par `tests/matrice.test.js` | — |
 | `docs/archives/ETAT-DES-LIEUX.md` (05/12) | archivé le 05/12 | cadrage § 0 |
-| `docs/MATRICE-EXIGENCES.md` (04/12) | à jour pour 22 exigences | fusionnée dans le cahier des charges (étape 2) puis dans le plan de tests (étape 5) |
 | `docs/AUDIT-FAILLES.md` (05/12) | à jour, 0 faille ouverte sur 18 | annexe du plan de tests (étape 5) |
 | `docs/AUDIT-COMPTA-2026-12-05.md` | à jour, historique | archive (preuve), étape 5 |
 | `docs/archives/LMNP-CAHIER-DES-CHARGES.md` (03/12) | archivé le 05/12 | cahier des charges compta v2 |

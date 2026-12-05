@@ -7,7 +7,7 @@ import { lireFailles } from '../scripts/compteur-failles.mjs';
 
 const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const failles = lireFailles(lire('docs/AUDIT-FAILLES.md'));
-const exigences = new Set(lire('docs/MATRICE-EXIGENCES.md').split('\n').filter((l) => /^\| [A-Z]\d+ \|/.test(l)).map((l) => l.split('|')[1].trim()));
+const exigences = new Set(lire('docs/MATRICE-EXIGENCES.md').split('\n').filter((l) => /^\| [A-Z]+\d+ \|/.test(l)).map((l) => l.split('|')[1].trim()));
 const CLASSES = ['fonction absente', 'chiffre non contrôlé', 'règle non sourcée', 'test périmé', 'reprise non testée'];
 
 test('failles : références uniques, classes et états connus', () => {

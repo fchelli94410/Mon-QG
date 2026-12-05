@@ -6,8 +6,7 @@ et ce qui le remplace s'il est archivé. `tests/cartographie.test.js` échoue si
 
 **Compta : un document par niveau.** Cadrage → `CADRAGE-COMPTA.md` ; exigences → `CAHIER-DES-CHARGES-COMPTA.md` ;
 spécifications → `SPECIFICATIONS-COMPTA.md` (fonctionnelles) et `SPECIFICATIONS-TECHNIQUES-COMPTA.md` ;
-décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAILLES.md` ; tests → `MATRICE-EXIGENCES.md`
-(devient la matrice exigence → code → test à l'étape 5).
+décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAILLES.md` ; tests → `PLAN-TESTS-COMPTA.md` et sa matrice `MATRICE-EXIGENCES.md`.
 
 ## Documents en vigueur
 
@@ -19,8 +18,9 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` | Spécifications techniques de la compta (étape 4 sur 10) : données, verrou des écritures, feuille de contrôle, robots, sécurité, conservation | v1.0 validée le 05/12/2026, figée |
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
 | `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
-| `docs/MATRICE-EXIGENCES.md` | Exigences des 4 déclarations reliées à leurs tests (lue par les tests) | en vigueur jusqu'à l'étape 5 |
-| `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | en vigueur ; annexe du plan de tests à l'étape 5 |
+| `docs/MATRICE-EXIGENCES.md` | Matrice exigence → code → test des 77 exigences (lue par les tests) | v2 du 05/12/2026, à jour à chaque lot |
+| `docs/PLAN-TESTS-COMPTA.md` | Plan de tests et de recette de la compta (étape 5 sur 10) : niveaux, règles, tests par lot, scénario de recette | v0.1 à signer |
+| `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | annexe du plan de tests |
 | `docs/CARTOGRAPHIE.md` | Carte complète de l'application (écrans, modules, robots, outils Claude, variables) | en vigueur ; carte de la compta au § 4.11 |
 | `docs/INDEX-FICHIERS.md` | Rôle de chaque fichier de code non cité dans la carte | en vigueur |
 | `docs/INDEX-DOCUMENTS.md` | Ce fichier : rôle et état de chaque document | en vigueur |
@@ -36,7 +36,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/PROMPT-FERMETURE-AUTO.md` | Consigne de session : fermeture automatique des attentes (04/12) | à usage unique |
 | `docs/PROMPT-TEST-ECRAN.md` | Consigne de session : tester Mon QG à l'écran comme Franck | à usage unique |
 | `docs/AUDIT-2026-12-03.md` | Audit de cohérence du 03/12 | historique |
-| `docs/AUDIT-COMPTA-2026-12-05.md` | Audit de la compta du 05/12 | historique (preuve) |
+| `docs/AUDIT-COMPTA-2026-12-05.md` | Audit de la compta du 05/12 | historique (preuve), annexe du plan de tests |
 
 ## Archives
 
