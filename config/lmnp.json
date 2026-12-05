@@ -11,7 +11,7 @@
   "TF": "taxe fonci|\\bTF\\b|avis.*fonci",
   "ASSU": "assurance|\\baxa\\b|\\bpno\\b|multirisque",
   "PRET": "int[ée]r[êe]ts|tableau d.amortissement|attestation.*pr[êe]t",
-  "ACTE": "\\bacte\\b|notari|attestation de (vente|propri)",
+  "ACTE": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
   "TABLEAU": "tableau.{0,6}amortissement|[ée]ch[ée]ancier.{0,10}pr[êe]t|offre de pr[êe]t",
   "BOOKING": "booking.*commission|commission.*booking",
   "ELEC": "\\b(edf|ohm)\\b|[ée]lectricit"
@@ -650,7 +650,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"
@@ -914,7 +914,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"
@@ -1193,7 +1193,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage"
      },
      "collecte": "toi",
      "ou": "mairie (téléservice)"

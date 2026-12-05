@@ -1883,7 +1883,7 @@
      "nom": "Acte d'achat (notaire)",
      "freq": "unique",
      "mots": {
-      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
       "f": "i"
      },
      "collecte": "toi",
@@ -2097,7 +2097,7 @@
      "nom": "Acte d'achat (notaire)",
      "freq": "unique",
      "mots": {
-      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
       "f": "i"
      },
      "collecte": "toi",
@@ -2386,7 +2386,7 @@
      "nom": "Acte d'achat (notaire)",
      "freq": "unique",
      "mots": {
-      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
       "f": "i"
      },
      "collecte": "toi",
@@ -2452,7 +2452,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
       "f": "i"
      },
      "collecte": "toi",
@@ -2679,7 +2679,7 @@
      "nom": "Acte d'achat (notaire)",
      "freq": "unique",
      "mots": {
-      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
       "f": "i"
      },
      "collecte": "toi",
@@ -2745,7 +2745,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
       "f": "i"
      },
      "collecte": "toi",
@@ -2970,7 +2970,7 @@
      "nom": "Acte d'achat (notaire)",
      "freq": "unique",
      "mots": {
-      "re": "\\bacte\\b|notari|attestation de (vente|propri)",
+      "re": "\\bacte\\b|notari|attestation de (vente|propri)|(?<!promesse de |compromis de )\\bvente\\b",
       "f": "i"
      },
      "collecte": "toi",
@@ -3047,7 +3047,7 @@
      "nom": "Déclaration en mairie du meublé de tourisme (n° d’enregistrement)",
      "freq": "unique",
      "mots": {
-      "re": "meubl[ée] de tourisme|num[ée]ro d.enregistrement|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
+      "re": "meubl[ée] de tourisme|num[ée]ro (d.)?enregistrement|declaloc|cerfa.?14004|d[ée]claration.{0,20}mairie|changement d.usage",
       "f": "i"
      },
      "collecte": "toi",

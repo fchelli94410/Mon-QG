@@ -33,3 +33,13 @@ test('écran : 4 onglets, bandeau à un bouton, biens repliés, collecte et « t
   assert.match(af, /<details class="pb">/);
   assert.ok(html.indexOf('lmnp-afaire.js') < html.indexOf('/lmnp.js'), 'lmnp-afaire.js chargé avant lmnp.js');
 });
+
+test('collecte 05/12 : acte « VENTE » et n° « DeclaLoc » reconnus ; une promesse de vente n’est pas l’acte', async () => {
+  const { cases } = await import('../api/_lmnp.js');
+  const avec = (id) => BIENS.find((b) => b.type === 'bien' && b.docs.some((d) => d.id === id)).docs.find((d) => d.id === id);
+  const f2 = (nom) => ({ nom, dossier: 'Immo/X/1 - Achat', lien: 'x', modifie: '2026-10-21T00:00:00Z' });
+  assert.equal(cases(avec('acte'), [f2('2020-07-02 - VENTE - BEN - YOUNES.pdf')], 2026, '2026-12-05')[0].etat, 'ok');
+  assert.equal(cases(avec('acte'), [f2('2019-11-13 - CBV Promesse de vente Ben Younes.pdf')], 2026, '2026-12-05')[0].etat, 'manque');
+  assert.equal(cases(avec('acte'), [f2('2019-11-13 - Compromis de vente.pdf')], 2026, '2026-12-05')[0].etat, 'manque');
+  assert.equal(cases(avec('tourisme'), [f2('2026-11-09 - DeclaLoc - Numero enregistrement.txt')], 2026, '2026-12-05')[0].etat, 'ok');
+});
