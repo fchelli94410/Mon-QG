@@ -39,7 +39,9 @@ test('G2 : mois abrégés, plage de dates, « Facture-11-2025 » ; un montant n�
   for (const t of ['Facture-11-2025', 'Facture_11_2025', 'Facture 11-2025'])
     assert.deepEqual(ok(cases(dl('arles', 'box'), f1(`2025-12-02 - SFR - Facture RED by SFR (${t}) - Arles.pdf`), 2025, '2027-03-01')), ['2025-11'], t);
   // une date complète n'est pas un mois cité ; « daté du 5 déc. 2025 » est une date
-  assert.equal(D.normaliserPeriodes('Relevé 01-11-2025'), 'Relevé 01-11-2025');
+  // (audit 8 : la date complète est lue comme date puis RETIRÉE avant les lecteurs de période, quel que soit le séparateur)
+  for (const sep of ['-', '_', '.', '/', ' ']) assert.equal(D.normaliserPeriodes(`Relevé 01${sep}11${sep}2025`).trim(), 'Relevé', sep);
+  assert.deepEqual(D.datesCitees('Relevé 01-11-2025.pdf'), [{ an: 2025, mois: 11, jour: 1 }]);
   assert.deepEqual(dateDuNom('2025 - Relevé daté du 5 déc. 2025.pdf'), { an: 2025, mois: 12, jour: 5 });
   // montants : toujours ignorés
   for (const mt of ['2026,00 €', '2 040 €', '2025 €'])

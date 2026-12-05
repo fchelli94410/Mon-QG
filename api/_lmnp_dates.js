@@ -34,18 +34,36 @@ const ABREGES = [/^(?:janv?|january)$/i, /^(?:f[ée]vr?|feb|february)$/i, /^(?:m
   /^(?:juil|jul|july)$/i, /^(?:ao[ûu]|aug|august)$/i, /^(?:sept?|september)$/i, /^(?:oct|october)$/i, /^(?:nov|november)$/i, /^(?:d[ée]c|december)$/i];
 const ABREGE = 'janv?|january|f[ée]vr?|feb|february|mar|march|avr|apr|april|may|jun|june|juil|jul|july|ao[ûu]|aug|august|sept?|september|oct|october|nov|november|d[ée]c|december';
 const MOIS_ABREGE = new RegExp(`(?<![a-zà-ÿ])(${ABREGE})(?:\\.|(?![a-zà-ÿ]))[\\s_-]*(20\\d\\d)(?!\\d)`, 'gi');
-const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])[-_/.](0?[1-9]|1[0-2])[-_/.](20\d\d)\s+(?:au|à|-)\s+(0?[1-9]|[12]\d|3[01])[-_/.](0?[1-9]|1[0-2])[-_/.](20\d\d)(?!\d)/gi;
+const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2])\2(20\d\d)\s+(?:au|à|-)\s+(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2])\6(20\d\d)(?!\d)/gi;
+// ---------- Dates complètes : lues et RETIRÉES en une seule étape (04/12, audit 8) ----------
+// Avant, une date complète n'était retirée que pour certains séparateurs (tirets, soulignés) : « du 15-12-2025 Q1 2026 » était
+// retirée mais « 15.12.2025 Q1 2026 », « émis le 15/12/2025 » ou « du 05 02 2026 » laissaient leurs morceaux aux lecteurs de
+// trimestre et de mois (« 2025 Q1 2026 » → T1 2025, « 02 2026 » → février). Désormais toute date « jj?mm?aaaa » ou « aaaa?mm?jj »
+// (séparateur espace, -, _, . ou /, le même deux fois ; « du », « le », « émis le », « daté du » devant) est lue comme une date
+// (datesCitees, pour moisCouvert) et retirée du texte AVANT toute lecture de trimestre, de mois ou d'année. Un numéro de pièce
+// (« 15-12-2025-0045 », « FAC-2026-02-12-623 ») ou une date après un mot de référence (« lot 03 12 2025 ») n'est pas une date.
+const DATE_TEXTE = /(?:(?<![a-zà-ÿ])(?:[ée]mise?s?\s+le|dat[ée]e?s?\s+du|du|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\6(20\d\d))(?!\d)(?![-_./]\d)/gi;
+function lireDates(s) {
+  const dates = [];
+  const texte = String(s).replace(DATE_TEXTE, (x, a1, s1, m1, j1, j2, s2, m2, a2) => {
+    dates.push(a1 ? { an: +a1, mois: +m1, jour: +j1 } : { an: +a2, mois: +m2, jour: +j2 });
+    return ' ';
+  });
+  return { texte, dates };
+}
+const lirePlages = (s) => String(s).replace(PLAGE, (x, j1, s1, m1, a1, j2, s2, m2, a2) => {
+  if (a1 !== a2) return ' ';
+  const [p, q] = [+m1, +m2];
+  if (p === q) return ` ${NOMS_MOIS[p - 1]} ${a1} `;
+  if (q === p + 2 && p % 3 === 1) return ` T${(p + 2) / 3} ${a1} `;
+  return p === 1 && q === 12 ? ` année ${a1} ` : ' ';
+});
+// Dates complètes citées dans le nom, hors date du début et hors plages (« du 01-10-2025 au 31-12-2025 ») : [{ an, mois, jour }]
+export const datesCitees = (nom) => lireDates(lirePlages(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')))).dates;
 const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
 const sansAccent = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export function normaliserPeriodes(s) {
-  return lireTrimestres(String(s)
-    .replace(PLAGE, (x, j1, m1, a1, j2, m2, a2) => {
-      if (a1 !== a2) return ' ';
-      const [p, q] = [+m1, +m2];
-      if (p === q) return ` ${NOMS_MOIS[p - 1]} ${a1} `;
-      if (q === p + 2 && p % 3 === 1) return ` T${(p + 2) / 3} ${a1} `;
-      return p === 1 && q === 12 ? ` année ${a1} ` : ' ';
-    })
+  return lireTrimestres(lireDates(lirePlages(s)).texte
     .replace(MOIS_ABREGE, (x, m, a) => ` ${NOMS_MOIS[ABREGES.findIndex((r) => r.test(m))]} ${a} `));
 }
 // ---------- Trimestres : une seule lecture (04/12, audit 7, M1) ----------
@@ -115,10 +133,10 @@ function periodeCitee(nom, d, moisSeul = true) {
 //      sauf document annuel (avis, déclaration) qui cite « revenus AAAA » : il est de l'année AAAA + 1 ;
 //   2) sinon la date, selon la sorte de document (clôture, revenus « apres », reçu en N+1, mois, trimestre, année).
 const MARQUE = /\b(?:exercices?|revenus(?:\s+de\s+l.ann[ée]e)?|cotisations|comptes(?:\s+annuels)?)\s+(?:de\s+l.ann[ée]e\s+|du\s+|de\s+)?(20\d\d)(?!\d)/gi;
-// Une date complète dans le nom (« du 02_01_2026 », « clos le 31_12_2025 ») est une date, pas l'année citée du document
-const DATE_COMPLETE = /(?<!\d)(?:0?[1-9]|[12]\d|3[01])[_/.-](?:0?[1-9]|1[0-2])[_/.-]20\d\d(?!\d)/g;
+// Une date complète dans le nom (« du 02_01_2026 », « clos le 31 12 2025 ») est une date, pas l'année citée du document :
+// déjà retirée par resteDuNom (audit 8, quel que soit le séparateur)
 export function anneesDuNom(nom) {
-  const sansDates = resteDuNom(nom).replace(DATE_COMPLETE, ' ');
+  const sansDates = resteDuNom(nom);
   const reste = sansDates.replace(/\.[a-z0-9]{2,4}$/i, '');
   const marquees = [...new Set([...reste.matchAll(MARQUE)].map((m) => +m[1]).filter((a) => !FORMULAIRES.has(a)))];
   const cites = anneesCitees(sansDates);
@@ -138,13 +156,9 @@ export function trimestreCite(nom) {
 // 04/12 (audit 4, G1) : mois écrit À CÔTÉ d'une année dans le nom (« décembre 2026 », « 12/2026 », « 2026-12 ») : { an, mois } ou null.
 // Un numéro de pièce (« FAC-2026-02-623 ») ou une date complète (« du 02_01_2026 ») n'est pas un mois cité.
 function moisAvecAnnee(nom) {
-  const reste = resteDuNom(nom).replace(DATE_COMPLETE, ' ').replace(/\.[a-z0-9]{2,4}$/i, '');
+  const reste = resteDuNom(nom).replace(/\.[a-z0-9]{2,4}$/i, '');
   let m = new RegExp(`(?<![a-zà-ÿ])(${MOIS_LONGS.join('|')})(?![a-zà-ÿ])[\\s_-]+(20\\d\\d)(?!\\d)`, 'i').exec(reste);
   if (m) { const x = m[1]; return { an: +m[2], mois: MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)) + 1 }; }
-  // 04/12 (audit 7, m1) : « Relevé n 004 du 30 04 2025 » (vrai nom Crédit Agricole) : une date complète « jj mm aaaa » après « du »
-  // est une date (avril 2025), pas un numéro suivi d'un mois
-  m = /\bdu\s+(?:0?[1-9]|[12]\d|3[01])\s+(0[1-9]|1[0-2])\s+(20\d\d)(?!\d)/i.exec(reste);
-  if (m) return { an: +m[2], mois: +m[1] };
   m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?!\d)(?![-_./]\d)/.exec(reste);
   if (m) return { an: +m[1], mois: +m[2] };
   // 04/12 (audit 5, G2) : « Facture-11-2025 », « Releve_11_2025 » : un tiret ou un souligné avant le mois, sauf après un chiffre (date)
@@ -174,8 +188,10 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
     // sinon la date seule (année ET mois, moisCouvert) : jamais l'année du nom avec le mois de la date
     const c = moisAvecAnnee(nom);
     if (c) return { annee: c.an, mois: c.mois };
-    // sans mois dans la date : mois cité dans le nom sans année (« relevé de mars », année déduite de la date)
-    const p = d && d.mois ? moisCouvert(doc, d, nom) : periodeCitee(nom, d, !!doc.moisSuivant);
+    // 04/12 (audit 8) : sans mois dans la date du début, une date complète citée (« Relevé n 004 du 30 04 2025 », vrai nom Crédit
+    // Agricole → avril 2025) passe par moisCouvert comme une date du début ; sinon mois cité sans année (« relevé de mars »)
+    const dc = d && d.mois ? null : datesCitees(nom)[0];
+    const p = d && d.mois ? moisCouvert(doc, d, nom) : dc ? moisCouvert(doc, dc, nom, true) : periodeCitee(nom, d, !!doc.moisSuivant);
     return p ? { annee: p.an, mois: p.mois } : null;
   }
   if (s === 'trimestre') {
@@ -223,10 +239,12 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
 // de réception (AAAA-MM-JJ, collecte des mails) couvre le mois précédent, sauf si le nom cite la période ;
 // un nom AAAA-MM sans jour (robots : période du document) garde son mois.
 const precedent = (d) => (d.mois === 1 ? { an: d.an - 1, mois: 12 } : { an: d.an, mois: d.mois - 1 });
-export function moisCouvert(doc, d, nom) {
+// 04/12 (audit 8) : dateDuTexte = date complète écrite dans le nom (« du 03 02 2026 »), date du papier et non de réception :
+// pour moisSuivant, datée des premiers jours (≤ 12) = mois précédent, comme couvrePrecedent ; arrêtée plus tard (« du 30 11 2025 ») = ce mois
+export function moisCouvert(doc, d, nom, dateDuTexte = false) {
   if (!d || !d.mois) return d;
   if (doc.couvrePrecedent && d.jour && d.jour <= 12) return precedent(d);
-  if (doc.moisSuivant && !doc.couvrePrecedent && d.jour) return periodeCitee(nom, d) || precedent(d);
+  if (doc.moisSuivant && !doc.couvrePrecedent && d.jour) return periodeCitee(nom, d) || (dateDuTexte && d.jour > 12 ? { an: d.an, mois: d.mois } : precedent(d));
   return d;
 }
 // Année d'un document « reçu en N+1 » (attestation d'intérêts…) et exercice d'un papier de clôture : règle unique (periodeDuDocument)
@@ -236,7 +254,8 @@ export const exerciceDe = (nom, d, source = 'nom') => { const p = periodeDuDocum
 // 20/11 (audit) : nom avec l'année seule (« 2025 - Relevé n°12 du 31_12_2025 - … ») : le mois est lu dans
 // « du JJ_MM_AAAA », « du JJ/MM/AAAA » ou « daté du JJ mois » (relevé du 31_12 = décembre).
 const MOIS_LONGS = ['janvier', 'f[ée]vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao[ûu]t', 'septembre', 'octobre', 'novembre', 'd[ée]cembre'];
-const DU_DATE = /\bdu\s+(0?[1-9]|[12]\d|3[01])[_/.-](0?[1-9]|1[0-2])[_/.-](20\d\d)(?!\d)/i;
+// 04/12 (audit 8) : tout séparateur (espace aussi), le même deux fois
+const DU_DATE = /\bdu\s+(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2])\2(20\d\d)(?!\d)/i;
 // 04/12 (audit 5, G2) : « daté du 5 déc. 2025 », « daté du 3 sept » : mois abrégés FR/EN aussi (le « daté du » rend la lecture sûre)
 const DATE_DU_MOIS = new RegExp(`\\bdat[ée]e? du\\s+(0?[1-9]|[12]\\d|3[01])(?:er)?\\s+(${MOIS_LONGS.join('|')}|${ABREGE})\\.?(?![a-zà-ÿ])(?:\\s+(20\\d\\d))?`, 'i');
 const numMois = (x) => { const i = MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)); return i >= 0 ? i + 1 : ABREGES.findIndex((r) => r.test(x)) + 1; };
@@ -247,8 +266,8 @@ export function dateDuNom(nom) {
   if (!m[2]) {
     const d = DU_DATE.exec(s);
     // 20/11 (contre-audit) : « 2025 - Relevé n°12 du 02_01_2026 » = relevé de décembre 2025 arrêté début janvier
-    if (d && +d[3] === +m[1] + 1 && +d[2] === 1) return { an: +m[1], mois: 12, jour: null };
-    if (d) return { an: +d[3], mois: +d[2], jour: +d[1] };
+    if (d && +d[4] === +m[1] + 1 && +d[3] === 1) return { an: +m[1], mois: 12, jour: null };
+    if (d) return { an: +d[4], mois: +d[3], jour: +d[1] };
     const t = DATE_DU_MOIS.exec(s);
     if (t) return { an: t[3] ? +t[3] : +m[1], mois: numMois(t[2]), jour: +t[1] };
   }
