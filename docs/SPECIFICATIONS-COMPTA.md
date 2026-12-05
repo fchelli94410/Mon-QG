@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.1 | 05/12/2026 | **à signer par Franck** | — (premier document de ce niveau ; reprend les règles écrites dans le code et dans `docs/CARTOGRAPHIE.md` § 4.4 à 4.10) | — |
+| 1.0 | 05/12/2026 | **validée par Franck le 05/12/2026** (figée ; tout changement passe par une demande de changement) | — (premier document de ce niveau ; reprend les règles écrites dans le code et dans `docs/CARTOGRAPHIE.md` § 4.4 à 4.10) | — |
 
 Cadre : `docs/CADRAGE-COMPTA.md` v1.0 et `docs/CAHIER-DES-CHARGES-COMPTA.md` v2.0 (validés). Ce document dit **ce que
 l'outil montre et calcule**, écran par écran et règle par règle. Le « comment » (base, robots, verrous, sécurité) est
@@ -32,7 +32,7 @@ l'outil montre et calcule**, écran par écran et règle par règle. Le « comme
 Ce que Franck fait dans l'outil, et rien d'autre : **choisir** (H1), **taper un code SMS** (H2), **donner un papier
 introuvable** (H3), **signer la feuille, saisir sur impots.gouv, envoyer, payer** (H4).
 
-Signature de Franck : ______________ Date : ______________
+Signature de Franck : « validé », le 05/12/2026 (décision D19 de `docs/DECISIONS.md`).
 
 ---
 

@@ -14,7 +14,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 |---|---|---|
 | `docs/CADRAGE-COMPTA.md` | Note de cadrage de la compta (étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | validée le 05/12/2026, figée |
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | v2 validée le 05/12/2026, figée |
-| `docs/SPECIFICATIONS-COMPTA.md` | Spécifications fonctionnelles de la compta (étape 3 sur 10) : écrans, feuille de contrôle, règles de calcul, cas particuliers, alertes | v0.1 à signer |
+| `docs/SPECIFICATIONS-COMPTA.md` | Spécifications fonctionnelles de la compta (étape 3 sur 10) : écrans, feuille de contrôle, règles de calcul, cas particuliers, alertes | v1.0 validée le 05/12/2026, figée |
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
 | `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
 | `docs/MATRICE-EXIGENCES.md` | Exigences des 4 déclarations reliées à leurs tests (lue par les tests) | en vigueur jusqu'à l'étape 5 |
