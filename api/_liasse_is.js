@@ -223,8 +223,8 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
 export const FEC_NON_LU = 'FEC non lu (OneDrive en panne) — rien n’est sûr';
 // 05/12 (audit 11, M3) : FEC TROUVÉ mais illisible (format refusé, 4xx, .zip) : même bandeau orange, autre cause, autre conseil
 export const FEC_ILLISIBLE = 'FEC trouvé mais illisible — rien n’est sûr';
-/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) */
-export function liasseSociete(cfg, an, fec) {
+/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) */
+export function liasseSociete(cfg, an, fec, tenue = null) {
   const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
   const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
   if (fec && fec.comptes && !fec.rejete && !fec.nonLu) {
@@ -248,6 +248,13 @@ export function liasseSociete(cfg, an, fec) {
       ...(panne ? { nonLu: true, alerte, titreAlerte: titre, controles: [{ nom: `FEC ${an} lu dans OneDrive`, ok: false, detail: `${fec.illisible ? fec.erreur : 'OneDrive en panne'} : balance de la configuration prise à la place, rien n’est sûr` }, ...(r.controles || [])] } : {}),
       points: [...enTete, ...(r.points || [])] };
   }
+  // 05/12 (faille A01, A03) : année en cours sans FEC ni balance : écritures passées par l'outil (à-nouveaux + estimation)
+  if (tenue && tenue.fec) {
+    const r = liasseIS(tenue.fec, { fiscal: tenue.fiscal, societe: cfg && cfg.societe });
+    return { an, source: { type: 'tenue', nom: tenue.fec.nom }, ...r, provisoire: true, fecTexte: tenue.texte, affectation: tenue.affectation,
+      erreurs: [...(tenue.erreurs || []), ...(r.erreurs || [])],
+      points: [{ titre: 'Provisoire : année en cours', detail: `Écritures passées par Mon QG : à-nouveaux au 1er janvier ${an} (résultat ${an - 1} affecté) et opérations de l’estimation ${an}. À refaire avec les opérations réelles avant de déclarer.` }, ...(tenue.points || []), ...(r.points || [])] };
+  }
   if (panne) return { an, absent: true, nonLu: true, alerte, titreAlerte: titre, raison: `${alerte} Aucune balance ${an} dans la configuration non plus : rien à montrer tant que le FEC n’est pas lu.` };
   return { an, absent: true, raison: fec && fec.rejete ? `FEC ${an} refusé (${fec.nom}) : ${fec.anomalies.map((x) => x.detail).join(' ; ')}`
     : `Pas de FEC ${an} dans OneDrive ni de balance ${an} dans la configuration : demande le FEC ${an} au cabinet (ou exporte-le de ton logiciel) et range-le dans le dossier « Bilans et impôts » de la société.` };
@@ -267,5 +274,6 @@ export async function declarationSociete(op, texteAn, jeton) {
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
   const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
-  return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec), horsLigne: !at };
+  const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an); // 05/12 (A01, A03) : null hors année en cours
+  return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue), horsLigne: !at };
 }

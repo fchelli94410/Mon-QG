@@ -1,0 +1,107 @@
+// Failles A01 (FCI) et A03 (Chelsy) : l'outil passe lui-même les écritures (affectation, à-nouveaux, opérations, FEC, liasse).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { affecter, aNouveaux, passer, tenirAnnee, operationsEstimees, resultatDe } from '../api/_ecritures.js';
+import { liasseIS } from '../api/_liasse_is.js';
+import { FCI, CHELSY } from '../api/_config.js';
+import { estimer2026 as estFci } from '../api/_fci.js';
+import { estimer2026 as estChelsy, reporterDeficits } from '../api/_chelsy.js';
+
+const bal = (cfg) => cfg.liasse.annees['2025'].balance;
+const ouverture = (cfg) => bal(cfg).map((x) => ({ num: x.num, lib: x.lib, solde: x.ouverture }));
+const solde = (b, n) => (b.find((x) => x.num === n) || { solde: 0 }).solde;
+
+test('affectation 2024 refaite = celle des cabinets (FCI et Chelsy, classe 1 au 31/12/2025)', () => {
+  // FCI : bénéfice 2024 de 33 954,90 € tout en autres réserves (réserve légale déjà à 10 % du capital)
+  const f = affecter(ouverture(FCI));
+  assert.equal(f.resultat, 33954.9);
+  for (const n of ['101300', '106100', '106800']) assert.equal(solde(f.soldes, n), solde(bal(FCI), n), n);
+  assert.deepEqual(f.points, []);
+  // Chelsy : bénéfice 2024 de 5 635,45 € : apure d'abord le report à nouveau débiteur (3 638,53 €), le reste en autres réserves
+  const c = affecter(ouverture(CHELSY));
+  assert.equal(c.resultat, 5635.45);
+  for (const n of ['101300', '106800']) assert.equal(solde(c.soldes, n), solde(bal(CHELSY), n), n);
+  assert.equal(solde(c.soldes, '119000'), 0);
+  assert.deepEqual(c.lignes.map((l) => [l.vers, l.montant]), [['119000', 3638.53], ['106800', 1996.92]]);
+  // le cabinet n'a pas doté la réserve légale : l'outil le signale (5 % de 1 996,92 €)
+  assert.match(c.points[0].detail, /99\.85 € dus/);
+});
+
+test('à-nouveaux 2026 FCI : équilibrés, perte 2025 (41 422 €) au report à nouveau débiteur', () => {
+  const r = aNouveaux(bal(FCI), { an: 2026 });
+  assert.deepEqual(r.erreurs, []);
+  assert.equal(Math.round(r.affectation.resultat), FCI.annee2025.resultat);
+  const ran = r.ecriture.lignes.find((l) => l.compte === '119000');
+  assert.equal(Math.round(ran.debit / 100), -FCI.annee2025.resultat);
+  assert.ok(!r.ecriture.lignes.some((l) => /^[67]|^12/.test(l.compte)));
+  // trésorerie reprise au centime
+  assert.equal(r.ecriture.lignes.find((l) => l.compte === '503200').debit, 10000000);
+});
+
+test('FCI 2026 tenu par l’outil : FEC → liasse = estimation, contrôles verts', () => {
+  const est = estFci();
+  const ops = operationsEstimees(est, FCI.estimation2026, { an: 2026, banque: FCI.estimation2026.ecritures.banque });
+  assert.deepEqual(ops.erreurs, []);
+  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(FCI), operations: ops.operations });
+  assert.deepEqual(t.erreurs, []);
+  assert.ok(t.fec.equilibre.ok);
+  const stock = reporterDeficits(FCI.annee2025.fiscal.deficitsAvant, FCI.annee2025.fiscal.resultat).fin;
+  const l = liasseIS(t.fec, { fiscal: { deficitsAvant: stock, acomptes: 0, distributions: 0 } });
+  assert.deepEqual(l.erreurs, []);
+  assert.equal(l.b.cases['310'], est.resultat);
+  assert.equal(l.d[870], est.deficitsFin);
+  assert.equal(l.d2065.impot, est.impot);
+  for (const c of l.controles) assert.ok(c.ok, c.nom + ' ' + c.detail);
+});
+
+test('Chelsy 2026 tenu par l’outil : parts de SCI en réintégration, résultat fiscal = estimation', () => {
+  const est = estChelsy();
+  const ops = operationsEstimees(est, CHELSY.estimation2026, { an: 2026, banque: CHELSY.estimation2026.ecritures.banque });
+  assert.deepEqual(ops.erreurs, []);
+  assert.equal(ops.reintegrations.length, 1);
+  const t = tenirAnnee({ an: 2026, balancePrecedente: bal(CHELSY), operations: ops.operations });
+  assert.deepEqual(t.erreurs, []);
+  const parts = ops.reintegrations[0].montant;
+  const stock = reporterDeficits(CHELSY.annee2025.fiscal.deficitsAvant || 0, CHELSY.annee2025.fiscal.resultat).fin;
+  const l = liasseIS(t.fec, { fiscal: { reintegrations: ops.reintegrations, deficitsAvant: stock, acomptes: 0, distributions: 0 } });
+  assert.deepEqual(l.erreurs, []);
+  assert.equal(l.b.cases['310'], est.resultat - parts);
+  assert.equal(l.b.cases['370'], est.resultatImposable);
+  assert.equal(l.d2065.impot, est.impotAvantMecenat);
+  for (const c of l.controles) assert.ok(c.ok, c.nom + ' ' + c.detail);
+});
+
+test('écritures refusées avec la raison, jamais un zéro', () => {
+  const r = passer([
+    { date: '2026-03-01', libelle: 'ok', montant: 10, debit: '627500', credit: '512001' },
+    { date: '2026-03-01', libelle: 'montant', montant: 'abc', debit: '627500', credit: '512001' },
+    { date: '2025-03-01', libelle: 'date', montant: 5, debit: '627500', credit: '512001' },
+    { date: '2026-03-01', libelle: 'compte', montant: 5, debit: '62x', credit: '512001' }
+  ], { an: 2026 });
+  assert.equal(r.ecritures.length, 1);
+  assert.equal(r.erreurs.length, 3);
+  const faux = aNouveaux([{ num: '512000', solde: 100 }, { num: '101300', solde: -90 }], { an: 2026 });
+  assert.match(faux.erreurs[0], /déséquilibrés/);
+  assert.equal(resultatDe([{ num: '706000', solde: -100 }, { num: '613000', solde: 40 }]), -6000);
+  const trop = affecter([{ num: '101300', solde: -1000 }, { num: '512000', solde: 1100 }, { num: '706000', solde: -100 }], { dividendes: 200 });
+  assert.match(trop.erreurs[0], /dépassent/);
+});
+
+test('écran Déclaration 2026 : liasse tirée des écritures de l’outil, marquée provisoire, FEC téléchargeable', async () => {
+  const { comptaTenue } = await import('../api/_ecritures.js');
+  const { liasseSociete } = await import('../api/_liasse_is.js');
+  assert.equal(await comptaTenue('fci', 2025), null); // année close : FEC ou balance, pas d'écritures estimées
+  for (const [op, cfg] of [['fci', FCI], ['chelsy', CHELSY]]) {
+    const t = await comptaTenue(op, 2026);
+    assert.deepEqual(t.erreurs, []);
+    const r = liasseSociete(cfg, 2026, null, t);
+    assert.equal(r.source.type, 'tenue');
+    assert.ok(r.provisoire);
+    assert.match(r.fecTexte, /^JournalCode\t/);
+    assert.equal(r.points[0].titre, 'Provisoire : année en cours');
+    assert.deepEqual(r.erreurs, []);
+    for (const c of r.controles) assert.ok(c.ok, op + ' ' + c.nom);
+  }
+  // un FEC réel ou une balance 2026 passent toujours avant les écritures estimées
+  assert.equal(liasseSociete(FCI, 2025, null, await comptaTenue('fci', 2026)).source.type, 'balance');
+});

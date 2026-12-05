@@ -1,0 +1,154 @@
+// Faille A01 (FCI) et A03 (Chelsy) : l'outil passe lui-même les écritures en partie double, sans cabinet.
+// Chaîne : bilan de clôture de l'an dernier → résultat affecté (décision d'AG) → à-nouveaux → écritures de l'année
+// → FEC conforme (genererFEC) → relu par parseFEC → liasse (liasseIS). Tout en centimes entiers.
+// Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
+import { genererFEC, parseFEC } from './_fec.js';
+
+const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) : null);
+const eur = (/** @type {number} */ c) => c / 100;
+
+/**
+ * Résultat d'une balance (soldes en euros, débit +, crédit −) : classes 6 et 7 plus les comptes 12 déjà là.
+ * Négatif = bénéfice (solde créditeur), positif = perte.
+ * @param {{ num: string, solde: number }[]} balance
+ */
+export function resultatDe(balance) {
+  return (balance || []).filter((x) => /^(6|7|12)/.test(String(x.num))).reduce((s, x) => s + (cts(x.solde) || 0), 0);
+}
+
+/**
+ * Affectation du résultat (décision de l'assemblée, art. L232-10 et L232-11 du Code de commerce).
+ * Bénéfice : apure d'abord le report à nouveau débiteur (119), puis la réserve légale (5 % tant qu'elle est sous 10 % du
+ * capital : montant décidé, alerte s'il manque), puis les dividendes, le reste en « reste » (106800 autres réserves par défaut,
+ * ou 110000 report à nouveau). Perte : au report à nouveau débiteur (119000), sauf « reste » imposé.
+ * Comme les cabinets de FCI et Chelsy (2024 → 2025) : sans décision écrite, tout le bénéfice restant va aux autres réserves.
+ * @param {{ num: string, lib?: string, solde: number }[]} balance soldes de clôture en euros (avec les classes 6 et 7)
+ * @param {{ reserveLegale?: number, dividendes?: number, reste?: string, apurerReportANouveau?: boolean }} [decision]
+ */
+export function affecter(balance, decision = {}) {
+  const erreurs = [], points = [];
+  const r = resultatDe(balance); // centimes, négatif = bénéfice
+  const soldes = new Map();
+  for (const x of balance || []) {
+    const n = String(x.num);
+    if (!/^[1-5]/.test(n) || n.startsWith('12')) continue;
+    const c = cts(x.solde);
+    if (c === null) { erreurs.push(`compte ${n} : solde illisible`); continue; }
+    soldes.set(n, { num: n, lib: x.lib || '', c: (soldes.get(n)?.c || 0) + c });
+  }
+  const ajoute = (/** @type {string} */ n, /** @type {string} */ lib, /** @type {number} */ c) => { const o = soldes.get(n) || { num: n, lib, c: 0 }; o.c += c; soldes.set(n, o); };
+  const capital = [...soldes.values()].filter((x) => x.num.startsWith('101')).reduce((s, x) => s - x.c, 0);
+  const legale = [...soldes.values()].filter((x) => x.num.startsWith('1061')).reduce((s, x) => s - x.c, 0);
+  const lignes = [];
+  if (r < 0) {
+    let reste = -r;
+    const ran = [...soldes.values()].filter((x) => x.num.startsWith('119') && x.c > 0);
+    if (decision.apurerReportANouveau !== false) for (const x of ran) { const m = Math.min(reste, x.c); if (m) { x.c -= m; reste -= m; lignes.push({ vers: x.num, montant: eur(m), libelle: 'Apurement du report à nouveau débiteur' }); } }
+    const rl = cts(decision.reserveLegale || 0) || 0, div = cts(decision.dividendes || 0) || 0;
+    const due = Math.max(0, Math.min(Math.round(reste * 0.05), Math.round(capital / 10) - legale));
+    if (rl < due) points.push({ titre: 'Réserve légale à doter', detail: `5 % du bénéfice tant que la réserve légale est sous 10 % du capital (art. L232-10 du Code de commerce) : ${eur(due)} € dus, ${eur(rl)} € décidés. À trancher en assemblée.` });
+    if (rl + div > reste) erreurs.push(`affectation : réserve légale et dividendes (${eur(rl + div)} €) dépassent le bénéfice à affecter (${eur(reste)} €)`);
+    else {
+      if (rl) { ajoute('106100', 'Réserve légale', -rl); lignes.push({ vers: '106100', montant: eur(rl), libelle: 'Réserve légale' }); }
+      if (div) { ajoute('457000', 'Associés, dividendes à payer', -div); lignes.push({ vers: '457000', montant: eur(div), libelle: 'Dividendes' }); }
+      const dest = decision.reste || '106800', m = reste - rl - div;
+      if (m) { ajoute(dest, dest.startsWith('110') ? 'Report à nouveau (créditeur)' : 'Autres réserves', -m); lignes.push({ vers: dest, montant: eur(m), libelle: dest.startsWith('110') ? 'Report à nouveau' : 'Autres réserves' }); }
+    }
+  } else if (r > 0) {
+    const dest = decision.reste || '119000';
+    ajoute(dest, 'Report à nouveau (débiteur)', r); lignes.push({ vers: dest, montant: eur(r), libelle: 'Perte au report à nouveau' });
+  }
+  return { resultat: eur(-r), lignes, soldes: [...soldes.values()].filter((x) => x.c !== 0).map((x) => ({ num: x.num, lib: x.lib, solde: eur(x.c) })), erreurs, points };
+}
+
+/**
+ * Écriture d'à-nouveaux au 1er janvier : soldes des classes 1 à 5 après affectation. Équilibrée si la balance l'est.
+ * @param {{ num: string, lib?: string, solde: number }[]} balance clôture de l'an dernier
+ * @param {{ an: number, decision?: any }} opts
+ */
+export function aNouveaux(balance, { an, decision = {} }) {
+  const aff = affecter(balance, decision);
+  const lignes = aff.soldes.map((x) => { const c = Math.round(x.solde * 100); return { compte: x.num, compteLib: x.lib, debit: c > 0 ? c : 0, credit: c < 0 ? -c : 0 }; });
+  const ecriture = { journal: 'AN', journalLib: 'A-nouveaux', num: 'AN1', date: `${an}-01-01`, piece: `AN${an}`, lib: `A-nouveaux ${an} (résultat ${an - 1} affecté)`, lignes };
+  const d = lignes.reduce((s, l) => s + l.debit, 0), k = lignes.reduce((s, l) => s + l.credit, 0);
+  const erreurs = [...aff.erreurs];
+  if (d !== k) erreurs.push(`à-nouveaux ${an} déséquilibrés : ${eur(d)} € au débit, ${eur(k)} € au crédit (balance de clôture fausse ?)`);
+  return { ecriture, affectation: aff, erreurs, points: aff.points };
+}
+
+/**
+ * Opérations de l'année → écritures. Une opération : { date, libelle, montant (€, > 0), debit, credit, journal?, piece? } ;
+ * debit et credit = numéros de compte. Un compte ou un montant illisible = opération refusée avec la raison.
+ * @param {any[]} operations
+ * @param {{ an: number }} opts
+ */
+export function passer(operations, { an }) {
+  const ecritures = [], erreurs = [];
+  (operations || []).forEach((o, i) => {
+    const qui = `opération ${i + 1} « ${o && o.libelle} »`;
+    const c = cts(o && o.montant);
+    if (c === null || c <= 0) { erreurs.push(`${qui} : montant illisible`); return; }
+    if (!/^\d{3,}$/.test(String(o.debit)) || !/^\d{3,}$/.test(String(o.credit))) { erreurs.push(`${qui} : compte illisible`); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') || Number(o.date.slice(0, 4)) !== an) { erreurs.push(`${qui} : date hors exercice ${an}`); return; }
+    ecritures.push({ journal: o.journal || 'OD', journalLib: o.journal || 'Opérations diverses', num: `${o.journal || 'OD'}${i + 1}`, date: o.date, piece: o.piece || '', lib: o.libelle,
+      lignes: [{ compte: String(o.debit), compteLib: o.debitLib || '', debit: c, credit: 0 }, { compte: String(o.credit), compteLib: o.creditLib || '', debit: 0, credit: c }] });
+  });
+  return { ecritures, erreurs };
+}
+
+/**
+ * Comptabilité d'une année tenue par l'outil : à-nouveaux + opérations → FEC → relu.
+ * @param {{ an: number, balancePrecedente: any[], decision?: any, operations?: any[] }} p
+ */
+export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = [] }) {
+  const ouv = aNouveaux(balancePrecedente, { an, decision });
+  const ops = passer(operations, { an });
+  const fec = genererFEC([ouv.ecriture, ...ops.ecritures], { an });
+  const lu = parseFEC(fec.texte);
+  const erreurs = [...ouv.erreurs, ...ops.erreurs, ...fec.erreurs, ...(lu.erreurs || [])];
+  return { an, texte: fec.texte, fec: { ...lu, nom: `FEC ${an} tenu par Mon QG`, annee: an }, affectation: ouv.affectation, points: ouv.points, erreurs };
+}
+
+/**
+ * Opérations d'une année estimée (config estimation2026) : chaque ligne porte son compte ; contrepartie = la banque
+ * (ou « contrepartie » de la ligne). Les lignes « fiscal » (parts de SCI) ne sont pas des écritures : elles vont aux
+ * réintégrations (case 330), comme le cabinet en 2025.
+ * @param {{ charges: any[], produits: any[] }} estimation sortie de estimer2026
+ * @param {{ charges: any[], produits: any[] }} config bloc estimation2026 de la configuration (comptes)
+ * @param {{ an: number, banque: string }} opts
+ */
+export function operationsEstimees(estimation, config, { an, banque }) {
+  const operations = [], reintegrations = [], erreurs = [];
+  const une = (/** @type {any} */ x, /** @type {any} */ c, /** @type {boolean} */ charge) => {
+    if (!x.montant) return;
+    if (c.fiscal) { reintegrations.push({ case: c.fiscal, libelle: x.libelle, montant: x.montant }); return; }
+    if (!c.compte) { erreurs.push(`« ${x.libelle} » : aucun compte dans la configuration`); return; }
+    const autre = c.contrepartie || banque;
+    operations.push({ date: `${an}-12-31`, libelle: x.libelle, montant: x.montant, journal: 'EST', debit: charge ? c.compte : autre, credit: charge ? autre : c.compte });
+  };
+  estimation.charges.forEach((x, i) => une(x, config.charges[i] || {}, true));
+  estimation.produits.forEach((x, i) => une(x, config.produits[i] || {}, false));
+  return { operations, reintegrations, erreurs };
+}
+
+/**
+ * Comptabilité de l'année en cours (année estimée) tenue par l'outil pour FCI ou Chelsy : balance de clôture de l'an
+ * dernier (config liasse) + opérations de l'estimation. Provisoire tant que les opérations réelles ne sont pas saisies.
+ * null si l'année n'est pas l'année estimée ou si la clôture de l'an dernier manque.
+ * @param {'fci'|'chelsy'} op
+ * @param {number} an
+ */
+export async function comptaTenue(op, an) {
+  const { FCI, CHELSY } = await import('./_config.js');
+  const cfg = op === 'fci' ? FCI : CHELSY;
+  const mod = op === 'fci' ? await import('./_fci.js') : await import('./_chelsy.js');
+  const prec = cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
+  if (!prec || !prec.balance || mod.ANNEE_ESTIMEE !== an || !cfg.estimation2026.ecritures) return null;
+  const est = mod.estimer2026();
+  const ops = operationsEstimees(est, cfg.estimation2026, { an, banque: cfg.estimation2026.ecritures.banque });
+  const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation2026.ecritures).affectation || {}, operations: ops.operations });
+  // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
+  const impotAvant = cfg.annee2025 && cfg.annee2025.fiscal && cfg.annee2025.fiscal.impot;
+  const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: typeof impotAvant === 'number' && impotAvant <= 3000 ? 0 : null, distributions: 0 };
+  return { fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, points: t.points, erreurs: [...ops.erreurs, ...t.erreurs] };
+}

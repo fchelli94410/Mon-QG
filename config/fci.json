@@ -132,56 +132,76 @@
   "moisLoyerConnus": 7,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613200"
    },
    {
     "libelle": "Honoraires Fideliance (comme 2025)",
-    "montant": 2224
+    "montant": 2224,
+    "compte": "622600"
    },
    {
     "libelle": "Frais du gérant (notes de frais : 2 003 € de janvier à octobre)",
-    "montant": 2400
+    "montant": 2400,
+    "compte": "625700"
    },
    {
     "libelle": "Banque, assurance, bourse (comme 2025)",
-    "montant": 1054
+    "montant": 1054,
+    "compte": "627500"
    },
    {
     "libelle": "CFE (comme 2025, avis 2026 pas encore lu)",
-    "montant": 1134
+    "montant": 1134,
+    "compte": "635110"
    },
    {
     "libelle": "Cotisations Urssaf minimales (sans salaire, à confirmer)",
-    "montant": 1200
+    "montant": 1200,
+    "compte": "646100"
    },
    {
     "calcul": "per",
     "libelle": "Plan retraite AG2R",
-    "commun": "per_ag2r"
+    "commun": "per_ag2r",
+    "compte": "646400"
    },
    {
     "libelle": "Prévoyance La Mondiale et mutuelle AXA (comme 2025)",
-    "montant": 4663
+    "montant": 4663,
+    "compte": "646210"
    },
    {
     "libelle": "Amortissements",
-    "montant": 115
+    "montant": 115,
+    "compte": "681120",
+    "contrepartie": "281810"
    }
   ],
   "produits": [
    {
     "calcul": "missions",
-    "libelle": "Missions facturées"
+    "libelle": "Missions facturées",
+    "compte": "706000",
+    "contrepartie": "411"
    },
    {
     "libelle": "Intérêts des avances aux SCI (comme 2025)",
-    "montant": 5269
+    "montant": 5269,
+    "compte": "763800",
+    "contrepartie": "455870"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 3386
+    "montant": 3386,
+    "compte": "768000",
+    "contrepartie": "512200"
    }
-  ]
+  ],
+  "ecritures": {
+   "banque": "512001",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie ». Affectation du résultat : décision d'AG (vide = perte au report à nouveau, bénéfice aux autres réserves)."
+  }
  },
  "liasse": {
   "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. ouverture = à-nouveaux, lus seulement pour les classes 1 et 2 (tableaux 2033-C et provisions sur titres) ; 0 ailleurs, sans effet sur les cases. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",

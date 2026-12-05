@@ -13,10 +13,10 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | P2 | Revenus fonciers (2044) | fait | tests/foncier.test.js | même contrôle sur la 2044 2026 (montants par immeuble à saisir) |
 | P3 | Comparer chaque case N-1 et N, signaler toute case disparue | fait | tests/comparer-cases.test.js | même contrôle pour la 2031/2033 du LMNP et les liasses des sociétés |
 | P4 | DRI (revenus des indépendants) et 3916 (comptes à l'étranger) | fait | tests/dri3916.test.js | DSEC 2026 à remplir dès la fiche de paie et les cotisations FCI de décembre |
-| F1 | Comptabilité à partie double de FCI | partiel | tests/liasse-is.test.js | grand livre 2025 de Fideliance relu et contrôlé ; passer soi-même les écritures 2026 reste à faire |
+| F1 | Comptabilité à partie double de FCI | partiel | tests/liasse-is.test.js, tests/ecritures.test.js | écritures passées par l'outil (à-nouveaux, affectation, FEC, liasse) ; reste : opérations 2026 réelles depuis les relevés (A17) |
 | F2 | Liasse FCI : 2033 A à D, F et G, 2065, 2065 bis et ter (2033-E seulement au-dessus de 152 500 €) | fait | tests/liasse-is.test.js | liasse 2025 refaite : résultat comptable −41 422 €, fiscal −31 825 € |
 | F3 | IS et report des déficits FCI | fait | tests/fci.test.js, tests/audit-calculs-0412.test.js | |
-| C1 | Comptabilité à partie double de Chelsy Invest | partiel | tests/liasse-is.test.js | FEC 2024 et grand livre 2025 relus et contrôlés ; passer soi-même les écritures 2026 reste à faire |
+| C1 | Comptabilité à partie double de Chelsy Invest | partiel | tests/liasse-is.test.js, tests/ecritures.test.js | écritures passées par l'outil (à-nouveaux, affectation, FEC, liasse) ; reste : opérations 2026 réelles depuis les relevés (A17) |
 | C2 | Liasse de Chelsy et solde d'IS | fait | tests/liasse-is.test.js | liasses 2024 et 2025 refaites : résultat 4 349 €, fiscal −226 € |
 | C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | partiel | tests/participations.test.js | à définir |
 | T1 | Date limite de chaque déclaration, rappel automatique | fait | tests/calendrier.test.js | calendrier testé contre impots.gouv.fr |

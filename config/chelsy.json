@@ -88,26 +88,36 @@
   "moisLoyerConnus": 10,
   "charges": [
    {
-    "calcul": "loyer"
+    "calcul": "loyer",
+    "compte": "613000"
    },
    {
     "libelle": "Honoraires Fideliance (bilan et AG, comme les factures de 2026)",
-    "montant": 1645
+    "montant": 1645,
+    "compte": "622600"
    },
    {
     "libelle": "Banque et assurance (comme 2025)",
-    "montant": 385
+    "montant": 385,
+    "compte": "627500"
    }
   ],
   "produits": [
    {
-    "calcul": "partsSCI"
+    "calcul": "partsSCI",
+    "fiscal": "330"
    },
    {
     "libelle": "Intérêts du dépôt à terme et du compte excédent (comme 2025)",
-    "montant": 1011
+    "montant": 1011,
+    "compte": "768000",
+    "contrepartie": "512100"
    }
-  ]
+  ],
+  "ecritures": {
+   "banque": "512000",
+   "note": "Comptes des lignes de l'estimation (api/_ecritures.js) : contrepartie = la banque sauf « contrepartie » ; parts de SCI = réintégration fiscale (case 330), pas une écriture, comme le cabinet en 2025."
+  }
  },
  "liasse": {
   "note": "Liasse 2033 et 2065 (api/_liasse_is.js). balance = soldes du grand livre (débit +, crédit −) quand le FEC de l'année n'est pas dans OneDrive ; le FEC, s'il est là, passe avant. Corrections fiscales en euros, hors impôt sur les sociétés et réductions d'impôt (comptes 69, pris seuls).",
