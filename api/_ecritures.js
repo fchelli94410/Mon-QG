@@ -131,6 +131,9 @@ export function operationsEstimees(estimation, config, { an, banque }) {
   return { operations, reintegrations, erreurs };
 }
 
+/** dernière date de relevé lue, tous comptes confondus @param {any[]} c */
+const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
+
 /**
  * Comptabilité de l'année en cours (année estimée) tenue par l'outil pour FCI ou Chelsy : balance de clôture de l'an
  * dernier (config liasse) + opérations de l'estimation. Provisoire tant que les opérations réelles ne sont pas saisies.
@@ -183,6 +186,17 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
     if (remplace.has('768000') && courus > 0) {
       operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD' });
       pointsReleves.push({ titre: 'Intérêts courus extournés', detail: `${courus} € courus au 31/12/${an - 1} repris au 1er janvier ; ceux du 31/12/${an} restent à passer à la clôture.` });
+    }
+    // titres vendus plus cher qu'achetés : le compte de titres finit créditeur → plus-value en 767000 (titres tous vendus)
+    const titres = new Map();
+    for (const o of reels) { if (/^503/.test(o.debit)) titres.set(o.debit, (titres.get(o.debit) || 0) + Math.round(o.montant * 100)); if (/^503/.test(o.credit)) titres.set(o.credit, (titres.get(o.credit) || 0) - Math.round(o.montant * 100)); }
+    for (const [num, net] of titres) {
+      const ouvT = Math.round(((prec.balance.find((/** @type {any} */ x) => x.num === num) || {}).solde || 0) * 100);
+      if (ouvT + net < 0) {
+        const pv = -(ouvT + net) / 100;
+        operations.push({ date: String(derniere0(comptesLus)), libelle: `Plus-value de cession des titres ${num}`, montant: pv, debit: num, credit: '767000', journal: 'OD' });
+        pointsReleves.push({ titre: `Plus-value sur titres ${num} : ${pv} €`, detail: 'Ventes − achats − valeur au bilan, en supposant tous les titres vendus : à vérifier avec le relevé de titres de fin d’année.' });
+      }
     }
     const derniere = comptesLus.map((c) => c.jusquau).sort()[0];
     sourceReleves = { nombre: comptesLus.reduce((x, c) => x + c.nombre, 0), jusquau: derniere, solde: comptesLus[0].solde, comptes: comptesLus, aClasser };

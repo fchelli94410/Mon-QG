@@ -181,3 +181,17 @@ test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, san
   const courus = Math.round(FCI.liasse.annees['2025'].balance.find((x) => x.num === '518000').solde * 100);
   assert.equal(p.credit - p.debit, lus - courus); // extourne des intérêts courus au 31/12/2025
 });
+
+test('A18 : compte espèces titres FCI : achat et vente STMicro, plus-value en 767000, solde au centime', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { comptaTenue } = await import('../api/_ecritures.js');
+  const { parseFEC } = await import('../api/_fec.js');
+  const texte = readFileSync(new URL('./donnees/releves-fci-2026/titres-2026-01.txt', import.meta.url), 'utf8');
+  const t = await comptaTenue('fci', 2026, { releves: { '512300': [{ nom: 'titres-01', texte }] } });
+  assert.deepEqual(t.erreurs, []);
+  const c = parseFEC(t.texte).comptes;
+  assert.equal(c['512300'].debit - c['512300'].credit, 1331520);
+  assert.equal(c['767000'].credit - c['767000'].debit, 57096); // 13 269,04 − 12 698,08
+  assert.equal(c['503128'].debit - c['503128'].credit, 0);
+  assert.ok(t.points.some((p) => /Plus-value sur titres 503128 : 570.96/.test(p.titre)));
+});

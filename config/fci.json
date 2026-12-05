@@ -981,11 +981,40 @@
    {
     "compte": "512200",
     "motif": "Releve CA Compte excedent pro"
+   },
+   {
+    "compte": "512300",
+    "motif": "Releve CA Especes titres",
+    "regles": [
+     {
+      "re": "^Achat Stmicroelectronics",
+      "compte": "503128",
+      "sens": "debit",
+      "lib": "Achat d'actions STMicroelectronics"
+     },
+     {
+      "re": "^Vente Stmicroelectronics",
+      "compte": "503128",
+      "sens": "credit",
+      "lib": "Vente d'actions STMicroelectronics"
+     },
+     {
+      "re": "^(Coupon|Dividende)",
+      "compte": "764000",
+      "sens": "credit",
+      "lib": "Dividendes"
+     },
+     {
+      "re": "Frais|Droits de garde|Courtage",
+      "compte": "627500",
+      "sens": "debit",
+      "lib": "Frais du compte titres"
+     }
+    ]
    }
   ],
   "autres": [
-   "503200 (dépôt à terme)",
-   "512300 (compte titres)"
+   "503200 (dépôt à terme : mouvements seulement à l'échéance)"
   ]
  }
 }

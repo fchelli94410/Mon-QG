@@ -15,7 +15,7 @@ const lectures = (/** @type {string} */ s) => { const g = s.split(' '); return g
 // Sens au Crédit Agricole (les colonnes débit/crédit se perdent dans le texte du PDF) : crédit = argent qui entre.
 // Contrôlé ensuite par les totaux : une erreur de sens fait tomber le relevé faux, jamais un chiffre faux accepté.
 // Virement : sortant s'il est « Web », « Vir Inst vers » ou « Vir Perm » ; tout autre virement est reçu (« Virement De … », « Virement Les Freeriders »).
-export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre)|Remise|Versement|Avoir|Annulation)/i;
+export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre)|Remise|Versement|Avoir|Annulation|Vente |Coupon|Dividende)/i;
 
 /**
  * @param {string} texte texte du relevé (pages « === Page N === »)
