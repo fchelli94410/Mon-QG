@@ -51,10 +51,12 @@ test('M1 — cas du brief : date en mots = même lecture que la date en chiffres
 test('m1 — dates de paiement = autre chose ; date nue LCL incohérente avec la réception → la tête gagne', () => {
   assert.equal(per('2025-12-10 - Relevé de gérance Poulet - à régler 31.12.2025.pdf', DOCS.crg), '2025-11');
   for (const intro of ['à régler', 'à payer', 'à payer avant le', 'prélevé le', 'prélevée le', 'prélèvement', 'prélèvement du', 'virement', 'virement le',
-    'date limite', 'limite', 'valeur', 'exigible', 'exigible au', 'avant le']) {
+    'date limite', 'limite', 'exigible', 'exigible au', 'avant le']) {
     assert.equal(datePropre(`Relevé ${intro} 31.12.2025.pdf`), null, intro);
     assert.equal(per(`2025-12-10 - Relevé de gérance Poulet - ${intro} 31.12.2025.pdf`, DOCS.crg), '2025-11', intro);
   }
+  // 05/12 (audit 13, M2) : « valeur au » = date d'arrêté (date propre), plus une date de paiement
+  assert.deepEqual(datePropre('Relevé valeur au 31.12.2025.pdf'), { an: 2025, mois: 12, jour: 31 });
   // cohérence : « 2026-01-05 - LCL relevé 15.01.2026 » = comme sans la date
   assert.equal(per('2026-01-05 - LCL relevé 15.01.2026.pdf', DOCS.lcl), per('2026-01-05 - LCL relevé.pdf', DOCS.lcl));
   assert.equal(per('2026-01-05 - LCL relevé 15.01.2026.pdf', DOCS.lcl), '2025-12');
@@ -83,9 +85,9 @@ function ecritures({ an, mois, jour }) {
 let graine = 12;
 const hasard = () => ((graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648);
 const un = (l) => l[Math.floor(hasard() * l.length)];
-const PROPRES = ['', 'du ', 'le ', 'au ', 'émis le ', 'daté du ', 'arrêté au ', 'clos le '];
+const PROPRES = ['', 'du ', 'le ', 'au ', 'émis le ', 'daté du ', 'arrêté au ', 'clos le ', 'valeur au ']; // audit 13 (M2) : « valeur au » propre
 const AUTRES = ['envoyée le ', 'payé le ', 'né le ', 'reçu le ', 'signé le ', 'échéance ', 'bail du ', 'à régler ', 'à payer le ', 'prélevé le ',
-  'prélèvement du ', 'virement ', 'date limite ', 'valeur ', 'exigible le ', 'avant le '];
+  'prélèvement du ', 'virement ', 'date limite ', 'exigible le ', 'avant le '];
 const TETES = ['', '2026-01-08 - ', '2025-12-10 - ', '2025 - ', '2026 - '];
 const CORPS = ['Relevé de gérance Poulet ', 'Bilan LMNP ', 'Plaquette 2025 ', 'Appel de fonds Citya ', 'LCL relevé ', 'Attestation intérêts '];
 

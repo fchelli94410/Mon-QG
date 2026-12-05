@@ -380,6 +380,7 @@ export const anneeDuDossier = (chemin) => {
 export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
   const vus = new Set();
   const periode = opts.periode || ((nom, d, doc) => periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite'));
+  const closes = opts.anneesCloses || ANNEES_CLOSES; // config/lmnp.json ; les sociétés (_gestion.js) n'ont pas d'année close : {}
   return fichiers.filter((f) => {
     if (!f.id || vus.has(f.id)) return false;
     vus.add(f.id);
@@ -392,7 +393,9 @@ export function nonReconnus(docs, fichiers, an, decisions = {}, opts = {}) {
     const sansPeriode = lus.length > 0 && lus.every((doc) => doc.freq !== 'unique' && doc.freq !== 'cumul' && !periode(nom, d, doc, f));
     // 05/12 (audit 12) : sans date dans le nom, l'année est celle du dossier (m4 : « LMNP25/Le Havre/Scan facture plombier.pdf » est
     // à classer en 2025) ; dossier permanent du bien (m2) : proposé UNE fois, l'année de sa date de modification (sinon l'année en cours)
-    const anF = d ? d.an : (anneeDuDossier(f.dossier) || (dateModif(f.modifie) || {}).an || Number(aujourdhuiParis().slice(0, 4)));
+    // 05/12 (audit 13, m1) : année de modification close (anneesCloses : fermerAnnee vide « à classer ») → première année ouverte après
+    let anF = d ? d.an : (anneeDuDossier(f.dossier) || (dateModif(f.modifie) || {}).an || Number(aujourdhuiParis().slice(0, 4)));
+    if (!d && !anneeDuDossier(f.dossier)) while (closes[anF]) anF++;
     if (sansPeriode) return anF === an;
     if (opts.reconnusSeulement || anF !== an || (!d && !anneeDuDossier(f.dossier))) return false;
     return !lus.length;

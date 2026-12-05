@@ -40,7 +40,10 @@ const ABREGE = 'janv?|january|f[ée]vr?|feb|february|mar|march|avr|apr|april|may
 // « Relevé Poulet émis le 10 décembre 2025 » était lu « décembre 2025 » (période citée) au lieu de novembre.
 const MOIS_LONGS = ['janvier', 'f[ée]vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao[ûu]t', 'septembre', 'octobre', 'novembre', 'd[ée]cembre'];
 const numMois = (x) => { const i = MOIS_LONGS.findIndex((r) => new RegExp(`^${r}$`, 'i').test(x)); return i >= 0 ? i + 1 : ABREGES.findIndex((r) => r.test(x)) + 1; };
-const DATE_EN_MOTS = new RegExp(`(?<!\\d)(0?[1-9]|[12]\\d|3[01])(?:\\s?(?:er|ᵉʳ))?[\\s_-]+(${MOIS_LONGS.join('|')}|${ABREGE})\\.?(?![a-zà-ÿ])[\\s_-]*(20\\d\\d)(?!\\d)`, 'gi');
+// 05/12 (audit 13, M3) : un nombre après un mot de référence (lot, n°, réf, pièce, appt, appartement, bâtiment, porte, numéro) n'est
+// pas un jour : « Relevé de gérance Lot 3 novembre 2025 » cite novembre 2025 (pas le 03.11.2025) ; même exclusion que DATE_TEXTE.
+const REFERENCE = '(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?|appts?|appartements?|b[âa]t(?:iment)?s?|portes?)';
+const DATE_EN_MOTS = new RegExp(`(?<!\\d)(?<!(?:^|[^a-zà-ÿ])${REFERENCE}\\.?[\\s_:-]*)(0?[1-9]|[12]\\d|3[01])(?:\\s?(?:er|ᵉʳ))?[\\s_-]+(${MOIS_LONGS.join('|')}|${ABREGE})\\.?(?![a-zà-ÿ])[\\s_-]*(20\\d\\d)(?!\\d)`, 'gi');
 const deux = (n) => String(n).padStart(2, '0');
 // Nom prêt à lire : NFC, dates en mots → « jj.mm.aaaa »
 export const lu = (nom) => nfc(nom).replace(DATE_EN_MOTS, (x, j, m, a) => `${deux(j)}.${deux(numMois(m))}.${a}`);
@@ -53,7 +56,7 @@ const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2]
 // (séparateur espace, -, _, . ou /, le même deux fois ; « du », « le », « émis le », « daté du » devant) est lue comme une date
 // (datesCitees, pour moisCouvert) et retirée du texte AVANT toute lecture de trimestre, de mois ou d'année. Un numéro de pièce
 // (« 15-12-2025-0045 », « FAC-2026-02-12-623 ») ou une date après un mot de référence (« lot 03 12 2025 ») n'est pas une date.
-const DATE_TEXTE = /(?:(?<![a-zà-ÿ])([ée]mise?s?\s+le|dat[ée]e?s?\s+du|arr[êe]t[ée]e?s?\s+au|clos(?:es?)?\s+le|du|au|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\3(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\7(20\d\d))(?!\d)(?![-_./]\d)/gi;
+const DATE_TEXTE = /(?:(?<![a-zà-ÿ])([ée]mise?s?\s+le|dat[ée]e?s?\s+du|arr[êe]t[ée]e?s?\s+au|clos(?:es?)?\s+le|du|au|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?|appts?|appartements?|b[âa]t(?:iment)?s?|portes?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\3(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\7(20\d\d))(?!\d)(?![-_./]\d)/gi;
 // 05/12 (audit 11) : la sorte d'une date dépend du mot qui la RATTACHE, pas de la présence d'un mot d'introduction.
 // Date PROPRE du document : « du », « au », « arrêté au », « daté du », « émis le », « clos le », « le » seul, ou date NUE (dans un nom de
 // fichier, une date nue est presque toujours celle du document : « Bilan LMNP 15.04.2026 », « Releve BRED 30.11.2025 »).
@@ -65,20 +68,35 @@ const DATE_TEXTE = /(?:(?<![a-zà-ÿ])([ée]mise?s?\s+le|dat[ée]e?s?\s+du|arr[�
 // 05/12 (audit 12, m1) : aussi les dates de PAIEMENT : « à régler / à payer (le|au|avant le) », « prélevé(e) le », « prélèvement (le|du|au) »,
 // « virement (le|du|au) », « (date) limite », « valeur », « exigible », « avant le » (« 2025-12-10 - Relevé Poulet - à régler 31.12.2025 »
 // = novembre par la tête de réception, pas décembre par une date d'arrêté).
-const AUTRE_CHOSE = new RegExp('(?:^|[^a-zà-ÿ])(?:' + [
+// 05/12 (audit 13, M2) : plus « valeur » : « valeur au 31.12.2025 » est une date d'ARRÊTÉ (relevé de portefeuille, attestation
+// d'intérêts) = date propre (« 2026-03-10 - Relevé portefeuille titres valeur au 31.12.2025 » = 2025, pas 2026).
+// 05/12 (audit 13, M1) : les mots d'EXIGIBILITÉ (« exigible au », « (date) limite », « à payer / à régler (avant le) », « avant le »,
+// « échéance ») sont mis à part : pour un APPEL DE FONDS (trimestriel), cette date est le 1er jour du trimestre appelé, donc la date
+// propre (« 2025-12-15 - Appel de fonds Citya - exigible au 01.01.2026 » = T1 2026, comme « Appel de fonds Citya 01-10-2025 » = T4 2025).
+// Pour les autres papiers (taxe foncière « à payer avant le 15-10-2026 », factures, relevés) elle reste la date d'une autre chose.
+// Réglage par document : doc.exigibilitePropre (config) ; par défaut vrai pour les documents trimestriels (appels de fonds).
+const AUTRE_CHOSE_TOUJOURS = [
   '(?:n[ée]e?s?|envoy[ée]e?s?|pay[ée]e?s?|re[çc]ue?s?|sign[ée]e?s?|vers[ée]e?s?|pr[ée]lev[ée]e?s?)[\\s_-]+le',
-  '[ée]ch[ée]ances?(?:[\\s_-]+(?:le|du|au))?',
   '(?:bail|baux|pr[êe]ts?|emprunts?|contrats?|actes?|avenants?|promesses?|compromis|naissance|jugement)[\\s_-]+du',
+  '(?:pr[ée]l[èe]vements?|virements?)(?:[\\s_-]+(?:le|du|au|[àa]))?',
+];
+const EXIGIBILITE = [
+  '[ée]ch[ée]ances?(?:[\\s_-]+(?:le|du|au))?',
   '[àa][\\s_-]+(?:r[ée]gler|payer)(?:[\\s_-]+(?:le|au|avant(?:[\\s_-]+le)?))?',
-  '(?:pr[ée]l[èe]vements?|virements?|valeur|exigibles?|(?:date[\\s_-]+)?limite)(?:[\\s_-]+(?:le|du|au|[àa]))?',
+  '(?:exigibles?|(?:date[\\s_-]+)?limite)(?:[\\s_-]+(?:le|du|au|[àa]))?',
   'avant(?:[\\s_-]+le)?',
-].join('|') + ')[\\s_-]*$', 'i');
+];
+const autreChose = (l) => new RegExp('(?:^|[^a-zà-ÿ])(?:' + l.join('|') + ')[\\s_-]*$', 'i');
+const AUTRE_CHOSE = autreChose([...AUTRE_CHOSE_TOUJOURS, ...EXIGIBILITE]), AUTRE_CHOSE_SAUF_EXIGIBLE = autreChose(AUTRE_CHOSE_TOUJOURS);
+// La date d'exigibilité est-elle la date propre de ce document ? (appels de fonds : oui)
+const exigibilitePropre = (doc) => !!doc && (doc.exigibilitePropre ?? doc.freq === 'trimestre');
 // propres : date du document (pas d'une autre chose) ; nues : date propre sans aucun mot d'introduction (« Relevé LCL 15.01.2026 »)
-function lireDates(s) {
+function lireDates(s, exigible = false) {
+  const autre = exigible ? AUTRE_CHOSE_SAUF_EXIGIBLE : AUTRE_CHOSE;
   const dates = [], propres = [], nues = [];
   const texte = String(s).replace(DATE_TEXTE, (x, intro, a1, s1, m1, j1, j2, s2, m2, a2, pos, tout) => {
     dates.push(a1 ? { an: +a1, mois: +m1, jour: +j1 } : { an: +a2, mois: +m2, jour: +j2 });
-    const propre = !AUTRE_CHOSE.test(tout.slice(0, pos) + (intro || ''));
+    const propre = !autre.test(tout.slice(0, pos) + (intro || ''));
     propres.push(propre);
     nues.push(propre && !intro);
     return ' ';
@@ -96,8 +114,8 @@ const lirePlages = (s) => String(s).replace(PLAGE, (x, j1, s1, m1, a1, j2, s2, m
 // Dates complètes citées dans le nom, hors date du début et hors plages (« du 01-10-2025 au 31-12-2025 ») : [{ an, mois, jour }]
 export const datesCitees = (nom) => lireDates(lirePlages(sansMontants(lu(nom).replace(PREFIXE_DATE, '')))).dates;
 // Première date PROPRE du document écrite au milieu du nom (« du 30 11 2025 », « arrêté au 31.12.2025 », « émis le 05/02/2026 ») ou null
-const lirePropre = (nom) => { const l = lireDates(lirePlages(sansMontants(lu(nom).replace(PREFIXE_DATE, '')))); const i = l.propres.indexOf(true); return i < 0 ? null : { date: l.dates[i], nue: l.nues[i] }; };
-export const datePropre = (nom) => { const p = lirePropre(nom); return p ? p.date : null; };
+const lirePropre = (nom, doc) => { const l = lireDates(lirePlages(sansMontants(lu(nom).replace(PREFIXE_DATE, ''))), exigibilitePropre(doc)); const i = l.propres.indexOf(true); return i < 0 ? null : { date: l.dates[i], nue: l.nues[i] }; };
+export const datePropre = (nom, doc) => { const p = lirePropre(nom, doc); return p ? p.date : null; };
 const ORDINAUX_T = { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 };
 const sansAccent = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 export function normaliserPeriodes(s) {
@@ -234,18 +252,19 @@ const TETE_AN = /^\s*(20\d\d)(?![-_. ](?:0[1-9]|1[0-2])(?!\d))(?!\d)/;
 // Date complète du document : { an, mois, jour, reception: true } (tête AAAA-MM-JJ) ou { an, mois, jour } (date propre au milieu) ou null
 // 05/12 (audit 11, m1) : une date propre au milieu l'emporte sur la date de réception en tête (« 2026-01-05 - Relevé BRED 31.12.2025 »
 // = décembre 2025 ; « 2026-01-08 - Appel de fonds Citya 01.10.2025 » = T4 2025)
-export function dateDuDocument(nom) {
+// doc (facultatif) : règle d'exigibilité du document (appel de fonds : « exigible au 01.01.2026 » est sa date propre)
+export function dateDuDocument(nom, doc) {
   const n = dateDuNom(nom);
-  if (n && n.jour && TETE_JOUR.test(lu(nom))) return datePropre(nom) || { ...n, reception: true }; // « 2025-11-30 - … » : date de réception
+  if (n && n.jour && TETE_JOUR.test(lu(nom))) return datePropre(nom, doc) || { ...n, reception: true }; // « 2025-11-30 - … » : date de réception
   if (n && n.mois && !n.jour) return null; // « 2025-11 - … » ; « 2025 - Relevé n°12 du 02_01_2026 » = décembre 2025 (contre-audit 20/11)
   // « … du 30 11 2025 », « 2025 - … arrêté au 30.11.2025 » ; « 2025 - … daté du 5 déc. » (lu par dateDuNom seulement)
-  return datePropre(nom) || (n && n.jour ? n : null);
+  return datePropre(nom, doc) || (n && n.jour ? n : null);
 }
 // nom, date lue (dateDuNom / anneeDuNom / date de modification), doc (freq, cloture, apres, moisSuivant, couvrePrecedent),
 // source 'nom' | 'cite' | 'modif' → { annee, mois?, trimestre? } ou null (période inconnue). Une date complète écrite dans le nom
 // (dateDuDocument) remplace la date passée, selon sa sorte (réception ou propre) ; derrière « AAAA - », seulement si cohérente.
 export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
-  const dc = dateDuDocument(nom);
+  const dc = dateDuDocument(nom, doc);
   if (!dc) return periodeLue(nom, d, doc, source);
   if (dc.reception) return periodeLue(nom, dc, doc, 'reception');
   const pd = periodeLue(nom, dc, doc, 'date');
@@ -256,7 +275,11 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   // nue cohérente l'emporte toujours (« 2026-02-05 - LCL relevé 31.12.2025 » = décembre 2025) ; une date introduite (« du », « le »,
   // « arrêté au »…) aussi, sans ce contrôle.
   const n = dateDuNom(nom);
-  if (sorteDe(doc) === 'mois' && pd && pd.mois && n && n.jour && TETE_JOUR.test(lu(nom)) && (lirePropre(nom) || {}).nue) {
+  if (sorteDe(doc) === 'mois' && pd && pd.mois && n && n.jour && TETE_JOUR.test(lu(nom)) && (lirePropre(nom, doc) || {}).nue) {
+    // 05/12 (audit 13, m2) : date nue égale (à un jour près) à la tête de réception et dans les 7 derniers jours de son mois : relevé
+    // ARRÊTÉ et reçu le jour même → son mois (« 2025-11-30 - Relevé gérance Poulet 30.11.2025 » = novembre, pas octobre par moisSuivant)
+    const ecartJours = Math.abs(Date.UTC(dc.an, dc.mois - 1, dc.jour) - Date.UTC(n.an, (n.mois || 1) - 1, n.jour || 1)) / 864e5;
+    if (ecartJours <= 1 && dc.jour > new Date(Date.UTC(dc.an, dc.mois, 0)).getUTCDate() - 7 && !moisAvecAnnee(nom)) return { annee: dc.an, mois: dc.mois };
     const pr = periodeLue(nom, { ...n, reception: true }, doc, 'reception');
     if (pr && pr.mois && pd.annee * 12 + pd.mois > pr.annee * 12 + pr.mois) return pr;
   }

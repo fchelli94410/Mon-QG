@@ -109,7 +109,9 @@ test('Propriété 1 — une date d’une autre chose ajoutée au nom ne change J
   for (const nom of genere(400)) {
     const frag = `${un(AUTRES)} ${date(un(SEPS.slice(0, 4)), un([2001, 2019, 2024, 2025, 2026, 2027, 2028]))}`;
     const autre = avecAutre(nom, frag);
-    for (const [k, doc] of Object.entries(DOCS)) { assert.deepEqual(per(autre, doc), per(nom, doc), `${k} : ${nom} / ${autre}`); n++; }
+    // 05/12 (audit 13, M1) : pour un appel de fonds (trimestriel), l'échéance est la date propre (1er jour du trimestre appelé) :
+    // la propriété vaut pour un trimestriel réglé à l'ancienne (exigibilitePropre: false)
+    for (const [k, d] of Object.entries(DOCS)) { const doc = d.freq === 'trimestre' ? { ...d, exigibilitePropre: false } : d; assert.deepEqual(per(autre, doc), per(nom, doc), `${k} : ${nom} / ${autre}`); n++; }
     assert.deepEqual(anneesCitees(autre), anneesCitees(nom), autre);
     assert.deepEqual(datePropre(autre), datePropre(nom), autre);
   }

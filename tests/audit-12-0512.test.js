@@ -119,11 +119,15 @@ const noms = (l) => l.map((f) => f.nom);
 
 test('m2 : reconnu sans date dans le dossier permanent → « à classer » une seule fois (année de modification)', () => {
   const fs1 = ['Taxe foncière.pdf', 'Attestation assurance PNO.pdf'].map((nom, i) => ({ id: 'P' + i, nom, lien: 'l', dossier: PERMANENT, modifie: '2025-03-10T10:00:00Z' }));
-  assert.deepEqual(noms(L.nonReconnus(havre.docs, fs1, 2025)), ['Taxe foncière.pdf', 'Attestation assurance PNO.pdf']);
-  assert.deepEqual(L.nonReconnus(havre.docs, fs1, 2024), []);
-  assert.deepEqual(L.nonReconnus(havre.docs, fs1, 2026), []);
+  // 05/12 (audit 13, m1) : 2025 est close dans config/lmnp.json → ressort en 2026 ; ici années toutes ouvertes (anneesCloses: {})
+  const ouv = { anneesCloses: {} };
+  assert.deepEqual(noms(L.nonReconnus(havre.docs, fs1, 2025, {}, ouv)), ['Taxe foncière.pdf', 'Attestation assurance PNO.pdf']);
+  assert.deepEqual(L.nonReconnus(havre.docs, fs1, 2024, {}, ouv), []);
+  assert.deepEqual(L.nonReconnus(havre.docs, fs1, 2026, {}, ouv), []);
+  assert.deepEqual(noms(L.nonReconnus(havre.docs, fs1, 2026)), ['Taxe foncière.pdf', 'Attestation assurance PNO.pdf']);
+  assert.deepEqual(L.nonReconnus(havre.docs, fs1, 2025), []);
   // modifié le 31/12 à 23 h 30 à Paris (UTC : 22 h 30) : année de Paris
-  assert.equal(L.nonReconnus(havre.docs, [{ ...fs1[0], modifie: '2025-12-31T22:30:00Z' }], 2025).length, 1);
+  assert.equal(L.nonReconnus(havre.docs, [{ ...fs1[0], modifie: '2025-12-31T22:30:00Z' }], 2025, {}, ouv).length, 1);
   assert.equal(L.anneeDuDossier(PERMANENT), null);
   assert.equal(L.anneeDuDossier(DE_L_ANNEE), 2025);
   assert.equal(L.anneeDuDossier('{BANQUES}/BRED/2026'), 2026);
