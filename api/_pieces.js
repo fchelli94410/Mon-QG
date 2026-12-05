@@ -279,6 +279,23 @@ export async function lireFichierParId(at, f) {
   return lireContenu(type, Buffer.from(await r.arrayBuffer()));
 }
 
+// Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
+export async function claude(texte, { fetch: f = fetch, modele = process.env.PIECES_CLAUDE_MODEL || 'claude-haiku-5-5' } = {}) {
+  const key = (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!key) return null;
+  try {
+    const r = await f('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modele, max_tokens: 600, messages: [{ role: 'user', content: texte + '\n\nRéponds UNIQUEMENT par l\'objet JSON demandé, sans texte autour.' }] })
+    });
+    if (!r.ok) { console.warn('pieces claude', r.status); return null; }
+    const d = await r.json();
+    const t = (d.content || []).map((c) => c.text || '').join('');
+    const m = t.match(/\{[\s\S]*\}/);
+    return m ? { out: JSON.parse(m[0]), model: modele } : null;
+  } catch (e) { console.warn('pieces claude', (e && e.message) || e); return null; }
+}
+
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
 /** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number, part?: number, parts?: number }} [o] */
 export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
@@ -295,7 +312,10 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
     await depot.listeEcrire(cleListe, { fichiers: fichiers.map(({ id, nom, dossier, modifie, taille, bien }) => ({ id, nom, dossier, modifie, taille, bien })), docs, biens: (fichiers[0] && fichiers[0].biens) || [] }).catch(() => {});
   }
   const { gemini } = await import('./_secours.js');
+  // 05/12 (accord de Franck) : Gemini (gratuit) sature au premier remplissage ; Claude prend le relais pour le reste du lot
+  let geminiSature = false;
+  const ia = async (t) => { if (!geminiSature) { const g = await gemini(t, 600); if (g) return g; geminiSature = true; } return claude(t); };
   // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
-  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia: (t) => gemini(t, 600), budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
+  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia, budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
   return { domaine, an: annee, part, parts, ...r };
 }
