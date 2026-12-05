@@ -22,6 +22,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 | D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
 | D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
 | D17 | 05/12/2026 | Note de cadrage `docs/CADRAGE-COMPTA.md` v1.0 **validée** ; étape 1 fermée, étape 2 (cahier des charges) ouverte | — | v0.2 | « validé » de Franck, 16 h 15 |
+| D18 | 05/12/2026 | Cahier des charges `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 **validé** (77 exigences, Must 56 % de l'effort) ; étape 2 fermée, étape 3 (spécifications) ouverte ; anciens plans archivés dans `docs/archives/` | — | v1 du 05/12 | « validé » de Franck, 05/12 |
 | D16 | 05/12/2026 | **Plan B le lundi 15/03/2027** : si les 3 critères de « terminé » ne sont pas verts, le dossier 2026 part chez un comptable ; Mon QG continue à côté | laisser le temps à un comptable avant mai 2027 | — | réponse de Franck (Q-g), cette session ; journal Mon QG |
 | D15 | 05/12/2026 | Relecture unique de 2026 par un expert-comptable : **budget maximum 100 €** | choix de Franck (Q-e) | D07 sans budget | réponse de Franck, cette session ; journal Mon QG |
 | D14 | 05/12/2026 | Une **feuille de contrôle** par déclaration (montant, case officielle dans l'ordre de saisie, pièce source, contrôles) ; Franck la lit et la signe avant d'envoyer (fait partie de H4) | la loi laisse Franck responsable, même si l'erreur vient de l'outil | « je ne dois rien avoir à vérifier » | réponse de Franck (Q-a), cette session ; journal Mon QG « Décision » du 05/12 |
@@ -59,17 +60,17 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 |---|---|---|
 | `docs/PROMPT-CADRAGE-COMPTA.md` (v6) | en vigueur pour l'étape 1 | — |
 | `docs/CADRAGE-COMPTA.md` | v1.0 validée le 05/12/2026, figée | — |
-| `docs/CAHIER-DES-CHARGES-COMPTA.md` (v2, 05/12) | v2 écrite (77 exigences, Must 56 % de l'effort), **à signer par Franck** | à la signature : rangement de son § 7 |
-| `docs/ETAT-DES-LIEUX.md` (05/12) | à jour ; preuve de 2025 | repris dans le cadrage § 0 ; archivé après l'étape 2 |
+| `docs/CAHIER-DES-CHARGES-COMPTA.md` (v2, 05/12) | v2 validée le 05/12/2026, figée (D18) | — |
+| `docs/archives/ETAT-DES-LIEUX.md` (05/12) | archivé le 05/12 | cadrage § 0 |
 | `docs/MATRICE-EXIGENCES.md` (04/12) | à jour pour 22 exigences | fusionnée dans le cahier des charges (étape 2) puis dans le plan de tests (étape 5) |
 | `docs/AUDIT-FAILLES.md` (05/12) | à jour, 0 faille ouverte sur 18 | annexe du plan de tests (étape 5) |
 | `docs/AUDIT-COMPTA-2026-12-05.md` | à jour, historique | archive (preuve), étape 5 |
-| `docs/LMNP-CAHIER-DES-CHARGES.md` (03/12) | en partie périmé (états « à faire » non revérifiés : cas LX) | cahier des charges compta (étape 2) |
-| `docs/LMNP-PLAN-DE-TRAVAIL.md` (04/12) | périmé (remplacé par LMNP-PLAN-V2 puis par la méthode en 10 étapes) | archive dès l'étape 2 |
-| `docs/LMNP-PLAN-V2.md` (03/12) | périmé (X3) | archive dès l'étape 2 |
-| `docs/LMNP-JOURNAL-DE-PROJET.md` | historique utile (incidents devenus tests) | ce registre + plan de tests |
+| `docs/archives/LMNP-CAHIER-DES-CHARGES.md` (03/12) | archivé le 05/12 | cahier des charges compta v2 |
+| `docs/archives/LMNP-PLAN-DE-TRAVAIL.md` (04/12) | archivé le 05/12 | cadrage + cahier des charges v2 |
+| `docs/archives/LMNP-PLAN-V2.md` (03/12) | archivé le 05/12 (X3) | cadrage + cahier des charges v2 |
+| `docs/archives/LMNP-JOURNAL-DE-PROJET.md` | archivé le 05/12 (historique) | ce registre + cadrage § 0 |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | en partie périmé (« 414 tests », push direct sur main) | guide d'exploitation compta (étape 10) |
-| `docs/PLAN-COLLECTE-SANS-TROU.md` (05/12) | à jour ; 8 règles du robot de lecture en vigueur | exigences COL du cahier des charges (étape 2) + spécifications (étape 3) |
+| `docs/archives/PLAN-COLLECTE-SANS-TROU.md` (05/12) | archivé le 05/12 ; ses 8 règles sont l'annexe A du cahier des charges | exigences COL + spécifications (étape 3) |
 | `docs/REGLES.md` | en vigueur (règles C1 à C18) | — (reste le registre des règles) |
 | `docs/BONNES-PRATIQUES.md` (04/12) | à jour (51 conformes) | spécifications techniques (étape 4) |
 | `docs/CARTOGRAPHIE.md` | en vigueur ; manque la carte de la compta par déclaration | complété à l'étape 4 |

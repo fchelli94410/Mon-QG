@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/CADRAGE-COMPTA.md` (planning) et `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (ordre de travail).** Gardé pour l'historique ; ne plus le suivre.
+
 # Plan de travail — Outil LMNP autonome (suivi tenu à jour à chaque étape)
 
 Dernière mise à jour : 04/12/2026. Règle : ce fichier et la fiche Notion « Outils Gestion LMNP » sont mis à jour à chaque étape, et lus avant toute réponse sur l'avancement.

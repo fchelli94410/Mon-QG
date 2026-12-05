@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 2.0 | 05/12/2026 | **à signer par Franck** | v1 du 05/12 (même fichier) ; à la signature : `LMNP-CAHIER-DES-CHARGES`, `MATRICE-EXIGENCES`, `PLAN-COLLECTE-SANS-TROU` (voir § 7) | — |
+| 2.0 | 05/12/2026 | **validée par Franck le 05/12/2026** (figée ; tout changement passe par une demande de changement) | v1 du 05/12 (même fichier), `LMNP-CAHIER-DES-CHARGES`, `PLAN-COLLECTE-SANS-TROU` (archivés, voir § 7) | — |
 
 Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026). Décisions : `docs/DECISIONS.md`.
 **Rien ne se code s'il n'est pas écrit ici.** Toute idée nouvelle reçoit un numéro et une priorité ici, puis suit le cycle.
@@ -26,7 +26,7 @@ Cadre : `docs/CADRAGE-COMPTA.md` v1.0 (validé le 05/12/2026). Décisions : `doc
 - Une exigence n'est « faite » que si ses deux colonnes sont vertes : **Code** (fonction + test) et **Réel**
   (vérifiée sur tes vraies données).
 
-Signature de Franck : ______________ Date : ______________
+Signature de Franck : « validé », le 05/12/2026 (décision D18 de `docs/DECISIONS.md`).
 
 ---
 
@@ -157,7 +157,7 @@ liées : T9, SUI2, SUI3.
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | M | F (critère 2) | une alerte bloquante remet à 0, une mineure non | à écrire (étape 5) | à faire | daté (au plus tard le 15/03/2027) | 1 |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | M | F (critère 3, D10) | une demande hors H1-H4 apparaît comme défaut | à écrire (étape 5) | à faire | à faire | 1 |
 | SUI4 | Les 3 critères de « terminé » en haut de l'écran Ligne d'arrivée | M | Cad. § 5 | les 3 états visibles | à écrire (étape 5) | à faire | à faire | 1 |
-| DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | S | F (05/12) | un document absent de l'index bloque la mise en ligne | tests/cartographie.test.js | à faire | — | 0,5 |
+| DOC1 | Index des documents (`docs/INDEX-DOCUMENTS.md`), contrôlé par `tests/cartographie.test.js` | S | F (05/12) | un document absent de l'index bloque la mise en ligne | tests/cartographie.test.js | fait (05/12) | fait | 0 |
 | DOC2 | Carte de la compta : par déclaration, papier → collecte → fiche → calcul → contrôle → case | S | F (05/12) | chaque déclaration a son chemin, avec fichiers et robots | tests/cartographie.test.js | à faire | — | 1 |
 | DOC3 | Matrice exigence → code → test, à jour à chaque lot | S | Cad. | chaque exigence cite au moins un fichier de code et un test qui existent | tests/matrice.test.js | partiel (exigence → test) | — | 1 |
 
@@ -201,7 +201,7 @@ Comptes faits par script sur ce fichier le 05/12/2026 (lignes du § 4, colonne P
 5. Datés : L4 et R2 (loi de finances), papiers de décembre (janvier), P7 (avril), plaquettes SCI (été).
 6. Puis Should, puis Could.
 
-## 7. Rangement à la signature
+## 7. Rangement à la signature (fait le 05/12/2026)
 
 | Document | Devient |
 |---|---|

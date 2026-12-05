@@ -64,6 +64,21 @@ test('chaque document de docs/ est cité dans le README (point d’entrée du pr
   assert.deepEqual(absents, [], `documents absents du README : ${absents.join(', ')}`);
 });
 
+// 05/12 (cahier des charges compta, DOC1) : un document par ligne dans docs/INDEX-DOCUMENTS.md, archives comprises.
+test('chaque document de docs/ et docs/archives/ est dans INDEX-DOCUMENTS, sans ligne morte, et chaque archive dit par quoi elle est remplacée', () => {
+  const index = lire('docs/INDEX-DOCUMENTS.md');
+  const docs = (d) => readdirSync(join(RACINE, d)).filter((f) => /\.(md|sql)$/.test(f)).map((f) => `${d}/${f}`);
+  const tous = [...docs('docs'), ...(existsSync(join(RACINE, 'docs/archives')) ? docs('docs/archives') : [])];
+  assert.ok(tous.length > 20, 'les documents sont lus');
+  const absents = tous.filter((p) => !index.includes(`| \`${p}\` |`));
+  assert.deepEqual(absents, [], `documents absents de docs/INDEX-DOCUMENTS.md : ${absents.join(', ')}`);
+  const lignes = [...index.matchAll(/^\| `(docs\/[^`]+)` \|/gm)].map((m) => m[1]);
+  const morts = lignes.filter((p) => !existsSync(join(RACINE, p)));
+  assert.deepEqual(morts, [], `lignes vers des documents disparus : ${morts.join(', ')}`);
+  const sansMention = tous.filter((p) => p.startsWith('docs/archives/') && !/remplacé par/i.test(lire(p).slice(0, 400)));
+  assert.deepEqual(sansMention, [], `archives sans « remplacé par » en tête : ${sansMention.join(', ')}`);
+});
+
 test('la règle C11 est inscrite au registre et renvoie à ce test', () => {
   const regles = lire('docs/REGLES.md');
   assert.match(regles, /\| C11 \|[^\n]*Carte toujours complète[^\n]*tests\/cartographie\.test\.js/);

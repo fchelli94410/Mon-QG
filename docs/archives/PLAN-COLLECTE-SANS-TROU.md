@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (exigences COL, règles du robot en annexe A).** Gardé pour l'historique ; ne plus le suivre.
+
 # Plan : collecte des papiers sans trou (05/12/2026)
 
 But : plus aucun papier ne passe à travers, quel que soit le nom du fichier. Modèle : les outils du métier

@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/DECISIONS.md` (décisions) et `docs/CADRAGE-COMPTA.md` § 0 (historique).** Gardé pour l'historique ; ne plus le suivre.
+
 # Outil LMNP — Journal de projet
 
 ## Décisions de Franck (reprises du journal Mon QG)

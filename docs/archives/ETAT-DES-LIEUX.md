@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/CADRAGE-COMPTA.md` § 0 (état et preuves de 2025).** Gardé pour l'historique ; ne plus le suivre.
+
 # Mon QG — état des lieux de l'outil compta (05/12/2026, 13h)
 
 ## 1. Le but

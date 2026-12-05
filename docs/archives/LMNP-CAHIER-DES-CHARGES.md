@@ -1,3 +1,5 @@
+> **Archivé le 05/12/2026 — remplacé par `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 (catalogue repris en exigences L8 à L15 et COL).** Gardé pour l'historique ; ne plus le suivre.
+
 # Outil LMNP — Cahier des charges « autonome à 100 % »
 
 Version 1 du 03/12/2026. Source : demande de Franck du 03/12 (voix), recopiée sans rien retirer dans la section 1. Version éditable et commentable : https://claude.ai/artifact/PGLwyavo9Pybobs7qc9QTa (même contenu, plus détaillé).
