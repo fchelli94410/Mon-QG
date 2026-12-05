@@ -22,6 +22,7 @@ une ancienne raye l'ancienne ici, dans le même changement. Rien ne se décide h
 | D12 | 05/12/2026 | On ne recommence pas à zéro ; on remet au propre ce qu'on touche, sans changer un seul résultat | un mois de travail prouvé | — | `docs/PROMPT-CADRAGE-COMPTA.md` |
 | D13 | 04/12/2026 | Quote-part Saint-Maurice 64,1 % : réglée, ne plus demander | — | 33 % de l'ancien cahier | mémoire d20261204-6hvuju (04/12) |
 | D17 | 05/12/2026 | Note de cadrage `docs/CADRAGE-COMPTA.md` v1.0 **validée** ; étape 1 fermée, étape 2 (cahier des charges) ouverte | — | v0.2 | « validé » de Franck, 16 h 15 |
+| D21 | 05/12/2026 | Plan de tests et de recette `docs/PLAN-TESTS-COMPTA.md` v1.0 **validé**, avec la matrice v2 (77 exigences) ; étape 5 fermée, étape 6 (développement par lots, Must d'abord) ouverte | — | — | « validé » de Franck, 05/12 |
 | D20 | 05/12/2026 | Spécifications techniques `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` v1.0 **validées** ; verrou des écritures = **option B** (instantané de clôture dans OneDrive + empreinte dans `qg_etat`, comparée chaque nuit), sans changement de structure Supabase ; étape 4 fermée, étape 5 (plan de tests et recette) ouverte | pas de structure Supabase changée par Claude | — | « validé » de Franck, 05/12 |
 | D19 | 05/12/2026 | Spécifications fonctionnelles `docs/SPECIFICATIONS-COMPTA.md` v1.0 **validées** (écrans, feuille de contrôle, règles de calcul, 37 cas particuliers, alertes) ; étape 3 fermée, étape 4 (spécifications techniques) ouverte | — | v0.1 | « validé » de Franck, 05/12 |
 | D18 | 05/12/2026 | Cahier des charges `docs/CAHIER-DES-CHARGES-COMPTA.md` v2 **validé** (77 exigences, Must 56 % de l'effort) ; étape 2 fermée, étape 3 (spécifications) ouverte ; anciens plans archivés dans `docs/archives/` | — | v1 du 05/12 | « validé » de Franck, 05/12 |
@@ -66,7 +67,7 @@ aucun compte de TVA dans sa balance 2025 tenue par Fideliance (`config/chelsy.js
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` (v2, 05/12) | v2 validée le 05/12/2026, figée (D18) | — |
 | `docs/SPECIFICATIONS-COMPTA.md` (v1.0, 05/12) | validée le 05/12/2026, figée (D19) | — |
 | `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` (v1.0, 05/12) | validée le 05/12/2026, figée (D20) | — |
-| `docs/PLAN-TESTS-COMPTA.md` (v0.1, 05/12) | écrit, **à signer par Franck** (étape 5) | — |
+| `docs/PLAN-TESTS-COMPTA.md` (v1.0, 05/12) | validé le 05/12/2026, figé (D21) | — |
 | `docs/MATRICE-EXIGENCES.md` (v2, 05/12) | matrice exigence → code → test des 77 exigences, contrôlée par `tests/matrice.test.js` | — |
 | `docs/archives/ETAT-DES-LIEUX.md` (05/12) | archivé le 05/12 | cadrage § 0 |
 | `docs/AUDIT-FAILLES.md` (05/12) | à jour, 0 faille ouverte sur 18 | annexe du plan de tests (étape 5) |

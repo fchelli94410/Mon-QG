@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.1 | 05/12/2026 | **à signer par Franck** | `docs/MATRICE-EXIGENCES.md` v1 (04/12, 22 exigences) → v2 (77) ; `docs/AUDIT-FAILLES.md` et `docs/AUDIT-COMPTA-2026-12-05.md` deviennent ses annexes | — |
+| 1.0 | 05/12/2026 | **validé par Franck le 05/12/2026** (figé ; tout changement passe par une demande de changement) | `docs/MATRICE-EXIGENCES.md` v1 (04/12, 22 exigences) → v2 (77) ; `docs/AUDIT-FAILLES.md` et `docs/AUDIT-COMPTA-2026-12-05.md` deviennent ses annexes | — |
 
 Cadre : cahier des charges v2, spécifications fonctionnelles v1.0 et techniques v1.0 (validés le 05/12/2026).
 Ce document dit **comment on prouve** que chaque exigence est tenue : par un test automatique (Code) et par un
@@ -28,7 +28,7 @@ contrôle sur les vraies données (Réel). La liste exigence par exigence est da
    sans passer par la recette (X8). Il n'est pas modifié aujourd'hui ; sa correction est ajoutée au lot T10. Un
    test empêche tout autre robot de faire pareil.
 
-Signature de Franck : ______________ Date : ______________
+Signature de Franck : « validé », le 05/12/2026 (décision D21 de `docs/DECISIONS.md`).
 
 ---
 

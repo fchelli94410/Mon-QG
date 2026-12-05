@@ -5,7 +5,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 **Pour reprendre le projet, lire dans cet ordre :**
 1. `docs/CARTOGRAPHIE.md` : la carte complète (architecture, écrans, modules, robots, outils Claude, variables, tests, risques connus, conventions).
    `docs/INDEX-FICHIERS.md` : à quoi sert chaque fichier non cité dans la carte (la carte + l'index couvrent tous les fichiers ; un test le vérifie).
-   `docs/MATRICE-EXIGENCES.md` : matrice exigence → code → test des 77 exigences de la compta (un test vérifie qu'aucune ne manque et que chaque fichier cité existe) ; `docs/PLAN-TESTS-COMPTA.md` : plan de tests et de recette (étape 5 sur 10), à signer.
+   `docs/MATRICE-EXIGENCES.md` : matrice exigence → code → test des 77 exigences de la compta (un test vérifie qu'aucune ne manque et que chaque fichier cité existe) ; `docs/PLAN-TESTS-COMPTA.md` : plan de tests et de recette (étape 5 sur 10), validé le 05/12/2026.
    `docs/AUDIT-FAILLES.md` : la liste des failles connues, par classe, reliées aux exigences ; `node scripts/compteur-failles.mjs` donne le compteur (objectif 0).
    `docs/INDEX-DOCUMENTS.md` : chaque document, son rôle, son état, et ce qui remplace les archives (`docs/archives/`) ; un test le vérifie.
 2. `docs/REGLES.md` : **les règles en vigueur et celles remplacées** (la plus récente gagne). À mettre à jour à chaque nouvelle règle, après avoir cherché l'ancienne partout.

@@ -19,7 +19,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
 | `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
 | `docs/MATRICE-EXIGENCES.md` | Matrice exigence → code → test des 77 exigences (lue par les tests) | v2 du 05/12/2026, à jour à chaque lot |
-| `docs/PLAN-TESTS-COMPTA.md` | Plan de tests et de recette de la compta (étape 5 sur 10) : niveaux, règles, tests par lot, scénario de recette | v0.1 à signer |
+| `docs/PLAN-TESTS-COMPTA.md` | Plan de tests et de recette de la compta (étape 5 sur 10) : niveaux, règles, tests par lot, scénario de recette | v1.0 validé le 05/12/2026, figé |
 | `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | annexe du plan de tests |
 | `docs/CARTOGRAPHIE.md` | Carte complète de l'application (écrans, modules, robots, outils Claude, variables) | en vigueur ; carte de la compta au § 4.11 |
 | `docs/INDEX-FICHIERS.md` | Rôle de chaque fichier de code non cité dans la carte | en vigueur |
