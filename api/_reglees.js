@@ -97,7 +97,22 @@ export const REGLES_INITIALES = [
 // Entrées du registre tirées automatiquement des fiches Notion (lignes « RÉGLÉ jj/mm : … » dans « Où on en est » et l'historique).
 // Prudence (tolérance zéro) : une ligne n'entre que si elle porte au moins un MONTANT précis ; les mots-clés sont ce(s) montant(s).
 // Ces entrées servent à ne jamais reposer une question déjà tranchée ; elles ne masquent jamais un écart de calcul (pas d'empreinte).
-export function entreesDepuisFiches(fiches = [], { annee = new Date().getFullYear() } = {}) {
+// 04/12 (audit 6) : « jj/mm » ou « jj/mm/aaaa » d'une ligne RÉGLÉ → AAAA-MM-JJ. « 12/2025 » (mois/année) n'est jamais lu comme
+// un jour 12 du mois 20 ; une date impossible est refusée ; sans année écrite, une date future (« 26/12 » lu le 04/12) est de l'an passé.
+export function dateReglee(ligne, annee, aujourdhui) {
+  const j = /(?<![\d/])(\d{2})\/(\d{2})(?:\/(20\d\d))?(?![\d/])/.exec(String(ligne || ''));
+  if (!j) return null;
+  const jour = Number(j[1]), mois = Number(j[2]);
+  let an = j[3] ? Number(j[3]) : Number(annee);
+  const iso = (a) => `${a}-${j[2]}-${j[1]}`;
+  const vraie = (a) => { const d = new Date(Date.UTC(a, mois - 1, jour)); return d.getUTCFullYear() === a && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour; };
+  if (!Number.isInteger(an) || !vraie(an)) return null;
+  if (!j[3] && aujourdhui && iso(an) > aujourdhui) an -= 1;
+  return vraie(an) ? iso(an) : null; // 29/02 sans année : refusé si l'an passé n'est pas bissextile
+}
+const aujourdhuiParis = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+
+export function entreesDepuisFiches(fiches = [], { annee = Number(aujourdhuiParis().slice(0, 4)), aujourdhui = aujourdhuiParis() } = {}) {
   const sorties = [];
   for (const f of fiches || []) {
     const fiche = f.fiche || f;
@@ -106,8 +121,7 @@ export function entreesDepuisFiches(fiches = [], { annee = new Date().getFullYea
       if (!/R[ÉE]GL[ÉE]/i.test(l)) continue;
       const montants = [...new Set((l.match(/\d{1,3}(?:[   ]\d{3})+(?:,\d{1,2})?|\d{3,}(?:,\d{1,2})?/g) || []).map((m) => norm(m).replace(/\s+/g, ' ')))].filter((m) => !/^20\d\d$/.test(m) && (/,\d{1,2}$/.test(m) || m.replace(/\D/g, '').length >= 4)); // 04/12 (audit LMNP-M3) : vrais montants seulement (centimes, ou 1 000 et plus)
       if (!montants.length) continue;
-      const j = /(\d{2})\/(\d{2})/.exec(l);
-      const date = j ? `${annee}-${j[2]}-${j[1]}` : null;
+      const date = dateReglee(l, annee, aujourdhui);
       if (!date) continue;
       const r = normaliserEntree({ sujet: String(l).replace(/^\d{2}\/\d{2}\s*(\d{2}\/\d{2})?\s*/, '').slice(0, 200), mots: montants, date, preuve: `fiche Notion « ${f.titre || 'sans titre'} »`, decision: 'réglé' });
       if (r.entree) sorties.push(r.entree);

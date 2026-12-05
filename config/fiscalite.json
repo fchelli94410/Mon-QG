@@ -33,10 +33,10 @@
  "deficitFoncier": { "source": "CGI art. 156, I, 3° : la part d'un déficit foncier due aux intérêts d'emprunt ne s'impute que sur les revenus fonciers des 10 années suivantes ; le reste s'impute sur le revenu global dans la limite de 10 700 € par an, l'excédent se reporte aussi sur les revenus fonciers des 10 années suivantes", "plafondRevenuGlobal": 10700, "dureeReport": 10 },
  "amendesComptesEtranger": { "source": "CGI art. 1736, IV (compte bancaire à l'étranger non déclaré : 1 500 € par compte) et 1736, X (compte d'actifs numériques à l'étranger non déclaré : 750 € par compte, 1 500 € si sa valeur dépasse 50 000 €)", "compteBancaire": 1500, "compteActifsNumeriques": 750, "compteActifsNumeriquesGros": 1500, "seuilGros": 50000 },
  "regimeSimplifie": {
-  "source": "service-public.fr, fiche BIC régime réel (vérifiée le 21/02/2026) : au-dessus du plafond, régime réel normal (dépôt par EDI obligatoire) ; en dessous, réel simplifié (saisie en ligne gratuite sur impots.gouv.fr, Déclarer > Résultat). Seuils BIC ; le plafond de l'impôt sur les sociétés suit les mêmes montants à confirmer avant 2027.",
+  "source": "service-public.fr, fiche BIC régime réel (vérifiée le 21/02/2026) : au-dessus du plafond, régime réel normal (dépôt par EDI obligatoire) ; en dessous, réel simplifié (saisie en ligne gratuite sur impots.gouv.fr, Déclarer > Résultat). Seuils BIC (BOFiP BOI-BAREME-000044-20260819, CGI art. 302 septies A bis, relus le 04/12/2026) : revenus 2023 à 2025 = 840 000 € (vente, fourniture de logement, meublé de tourisme classé) et 254 000 € (services, meublé de tourisme non classé) ; revenus 2026 à 2028 = 945 000 € et 286 000 €. Le plafond de l'impôt sur les sociétés suit les mêmes montants à confirmer avant 2027.",
   "plafonds": {
-   "services": { "2025": 286000, "2026": 286000 },
-   "vente": { "2025": 945000, "2026": 945000 },
+   "services": { "2025": 254000, "2026": 286000 },
+   "vente": { "2025": 840000, "2026": 945000 },
    "meuble_tourisme_non_classe": { "2025": 254000, "2026": 286000 },
    "meuble_tourisme_classe": { "2025": 840000, "2026": 945000 }
   },
