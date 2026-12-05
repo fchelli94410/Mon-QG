@@ -520,7 +520,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     const aClasser = [...nonReconnus(b.docs, fichiersBien, an, decisions, { reconnusSeulement: b.id === 'banques' || b.id === 'fiscal' }),
       ...b.docs.filter((doc) => doc.dossier).flatMap((doc) => nonReconnus([doc], ((lus.get(`${doc.dossier}/${an}`) || {}).fichiers || []).map(classe), an, decisions, { tous: true }))];
     const nomReconnu = (f) => docsAn.some((d) => d.mots && String(d.mots) !== '/./' && d.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom)));
-    aClasser.push(...aClasserDouteux(fichiersBien, docsAn, an, Number(auj.slice(0, 4)), nomReconnu).filter((x) => !aClasser.some((y) => y.id === x.id))); // fiche peu sûre : jamais « ok » seule
+    aClasser.push(...aClasserDouteux(fichiersBien, docsAn, an, Number(auj.slice(0, 4)), nomReconnu).filter((x) => !aClasser.some((y) => y.id === x.id) && !decisions[`fic|${x.id}`])); // fiche peu sûre : jamais « ok » seule ; 05/12 : fichier déjà tranché par Franck (ignore, doublon…) = plus à classer
     return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser, aSuivre: fichiersBien.filter((f) => /^suivre\|/.test(String(decisions[`fic|${f.id}`] || ''))).map((f) => ({ nom: f.nom, dossier: f.dossier, depuis: String(decisions[`fic|${f.id}`]).slice(7) })) }; // COL4 : nouveau papier à suivre = case à ajouter au catalogue
   });
 
