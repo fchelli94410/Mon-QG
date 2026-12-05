@@ -18,12 +18,12 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | F3 | IS et report des déficits FCI | fait | tests/fci.test.js, tests/audit-calculs-0412.test.js | |
 | C1 | Comptabilité à partie double de Chelsy Invest | fait | tests/liasse-is.test.js, tests/ecritures.test.js | écritures passées par l'outil (à-nouveaux, affectation, FEC, liasse) ; opérations 2026 réelles lues sur les relevés (A17, A18) |
 | C2 | Liasse de Chelsy et solde d'IS | fait | tests/liasse-is.test.js | liasses 2024 et 2025 refaites : résultat 4 349 €, fiscal −226 € |
-| C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | partiel | tests/participations.test.js | à définir |
+| C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | fait | tests/participations.test.js | résultat de chaque SCI × parts détenues (config sci2025) = liasse 2025 déposée |
 | T1 | Date limite de chaque déclaration, rappel automatique | fait | tests/calendrier.test.js | calendrier testé contre impots.gouv.fr |
 | T2 | Règles fiscales avec source et date de contrôle | fait | tests/veille.test.js | échoue si la valeur de l'année est absente ou non contrôlée |
 | T3 | Écran de contrôle avant dépôt : ce qui a changé depuis l'an dernier | partiel | tests/avant-depot.test.js | maquette validée par Franck |
 | T4 | Dépôt gratuit en ligne de la liasse : écran qui donne chaque chiffre case par case (choix de Franck, 05/12) | fait | tests/liasse-is.test.js, tests/liasse-lmnp-2025.test.js | chaque case des 2033, 2031 et 2065 de 2025 est sortie et égale à la liasse déposée |
 | T8 | Contrôle du plafond du réel simplifié (dépôt gratuit possible) | fait | tests/regime.test.js | chiffre d'affaires aux bornes : 80 %, plafond, plafond + 1 € |
 | T5 | Restauration de la sauvegarde testée | fait | tests/restauration.test.js | restaurer dans une base vide et comparer |
-| T6 | Aucun test ne s'appuie sur un chiffre périmé | partiel | tests/ecarts-2025.test.js | même test que L3 |
+| T6 | Aucun test ne s'appuie sur un chiffre périmé | fait | tests/ecarts-2025.test.js, tests/copie-test.test.js | même preuve que L3 (fait) |
 | T7 | Double lecture de tout chiffre tiré d'un scan avant de l'enregistrer | fait | tests/double-lecture.test.js | |

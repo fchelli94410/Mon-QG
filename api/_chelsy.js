@@ -32,7 +32,11 @@ const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 
 export const moisConnus = (n) => (n >= 12 ? '12 mois' : n <= 1 ? MOIS[0] : `${MOIS[0]} à ${MOIS[n - 1]}`);
 export const moisRestants = (n) => (n >= 12 ? '' : n === 11 ? MOIS[11] : n === 10 ? `${MOIS[10]} et ${MOIS[11]}` : `${/^[aeiou]/.test(MOIS[n]) ? 'd’' : 'de '}${MOIS[n]} à ${MOIS[11]}`);
 
-export const ANNEE_2025 = CONFIG_CHELSY.annee2025; // config/chelsy.json (bilan 2025 lu dans les documents)
+// Exigence C3 : la part de Chelsy dans chaque SCI se calcule depuis les comptes de la SCI
+// (résultat de l'exercice × parts détenues / parts totales, arrondi à l'euro comme la 2072-AN2).
+export const quotePartSCI = (s) => Math.round(s.resultat * s.parts / s.totalParts);
+export const quotesPartsSCI = (sci) => Object.fromEntries(Object.entries(sci).map(([id, s]) => [id, quotePartSCI(s)]));
+export const ANNEE_2025 = { ...CONFIG_CHELSY.annee2025, quotesParts2025: quotesPartsSCI(CONFIG_CHELSY.annee2025.sci2025) }; // config/chelsy.json (bilan 2025 lu dans les documents)
 export const ANNEE_CLOSE = anneeDe(CONFIG_CHELSY), ANNEE_ESTIMEE = ANNEE_CLOSE + 1;
 
 // Estimation 2026. En comptabilité, 2026 compte les parts des SCI 2025 ; pour l'impôt, on les remplace par celles de 2026
