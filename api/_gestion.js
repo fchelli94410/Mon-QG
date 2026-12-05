@@ -342,6 +342,7 @@ const caches = new Map(); // société|an → { t, data }
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
+const ENVOIS = new Map(); // an → { t, l } : mails envoyés de l'année (lecture lente), communs aux 4 sociétés
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const soc = societeDe(societe);
@@ -374,16 +375,18 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null, envoisCoupe = false;
   // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
-  const envois = await import('./_souvenirs.js').then(async (m) => {
+  // 05/12 soir (chronomètre) : cette lecture prenait 10 à 17 s et chaque société la refaisait : gardée 10 min, commune aux 4
+  const envC = ENVOIS.get(an), envois = envC && Date.now() - envC.t < 600000 ? envC.l : await import('./_souvenirs.js').then(async (m) => {
     const tous = [];
-    for (let p = 0; p < 10; p++) {
-      const r = (await m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc&limit=1000&offset=${p * 1000}`)) || [];
-      tous.push(...r);
-      if (r.length < 1000) break;
-      if (p === 9) envoisCoupe = true; // 04/12 (audit) : plafond de 10 pages atteint, dit (plus de coupure muette)
+    const page = (p) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc,id&limit=1000&offset=${p * 1000}`).then((r) => r || []);
+    for (const lot of [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]) { // 05/12 soir : 5 pages à la fois (une à une : 10 à 17 s)
+      const rs = await Promise.all(lot.map(page)); let fin = false;
+      for (const r of rs) { if (fin) break; tous.push(...r); if (r.length < 1000) fin = true; }
+      if (fin) break;
+      if (lot[0] === 5) envoisCoupe = true; // 04/12 (audit) : plafond de 10 pages atteint, dit (plus de coupure muette)
     }
     return tous;
-  }).catch((e) => { envoisErreur = e.message; return []; });
+  }).then((l) => { if (!envoisCoupe) ENVOIS.set(an, { t: Date.now(), l }); return l; }).catch((e) => { envoisErreur = e.message; return []; });
   top('mails envoyés');
   // 05/12 (audit 9) : avant `.catch(() => ({}))` mis en cache → un chiffre déjà connu redevenait « à demander » pendant 5 min
   let notesErreur = null;
