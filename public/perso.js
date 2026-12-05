@@ -127,7 +127,7 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+      <p class="sous">${a.controleOk && a.rejoue && !a.rejoue.ecarts.length ? `✅ Refait depuis les cases de ta déclaration (1GB, 4BA, 6DE) : revenu ${eur(a.rejoue.revenuImposable)}, impôt ${eur(a.rejoue.impot)}, exactement ton avis.` : `❌ Écart avec l’avis : ${esc(((a.rejoue && a.rejoue.ecarts) || []).join(' ; ') || 'à vérifier')}.`} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueAvantDepot(anC())}${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}${vueDri3916(anC())}${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
   }
 
   // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv

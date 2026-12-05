@@ -45,6 +45,7 @@ function instantane() {
   delete out.etatPerso.d2044; delete out.etatPerso.a2025.d2044; // 05/12 (faille A06) : 2044 ajoutée, testée dans tests/foncier.test.js
   delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
   delete out.etatPerso.comparaisons; delete out.etatPerso.a2025.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
+  delete out.etatPerso.a2025.rejoue; delete out.etatPerso.a2025.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;
