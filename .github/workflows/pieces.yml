@@ -19,27 +19,33 @@ permissions:
   id-token: write
   contents: read
 concurrency:
-  group: pieces
+  group: pieces-${{ inputs.domaine || 'lmnp' }}
   cancel-in-progress: false
 jobs:
   fiches:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5] # 05/12 (règle 7) : 6 robots en même temps, chacun sa part de la pile
     steps:
       - name: Lire les fichiers sans fiche
         env:
           DOMAINE: ${{ inputs.domaine || 'lmnp' }}
           AN: ${{ inputs.an }}
+          PART: ${{ matrix.part }}
         run: |
-          COMPTEURS='{domaine, an, suivis, aJour, lues, restants, fin, erreurs: (.erreurs|length?), message}'
+          COMPTEURS='{part, suivis, aJour, lues, restants, fin, erreurs: (.erreurs|length?), message}'
+          VIDE=0
           for i in $(seq 1 60); do
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$AN" || echo '{}')
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$AN&part=$PART&parts=6" || echo '{}')
             echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
             [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && exit 0
-            [ "$(echo "$R" | jq -r '.lues // 0' 2>/dev/null)" = "0" ] && { echo 'aucun fichier lu à ce passage : arrêt (voir le message ci-dessus)'; exit 1; }
-            # tout le lot en échec (IA ou OneDrive en panne) : inutile d'insister, la nuit prochaine relira
-            [ "$(echo "$R" | jq -r '([.erreurs[] | select(.erreur | test("^illisible") | not)] | length) == .lues' 2>/dev/null)" = "true" ] && { echo 'lot entier en échec : arrêt'; exit 1; }
-            sleep 3
+            # règle 5 : passage sans fiche nouvelle (réponse illisible, rien lu, ou tout le lot en échec hors scans) ; 3 de suite = arrêt et alerte
+            if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and (([.erreurs[]? | select(.erreur | test("^(illisible|quarantaine)") | not)] | length) < .lues)' 2>/dev/null)" = "true" ]; then VIDE=0; else VIDE=$((VIDE+1)); fi
+            [ "$VIDE" -ge 3 ] && { echo '3 passages de suite sans fiche nouvelle : arrêt (alerte)'; exit 1; }
+            [ "$VIDE" -gt 0 ] && sleep 20 || sleep 2
           done
-          echo 'pas fini en 60 lots : la suite la nuit prochaine'
+          echo 'pas fini en 60 lots : la suite au prochain tour'

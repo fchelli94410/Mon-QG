@@ -58,7 +58,7 @@ export async function fichiersDe(at, dossier) {
     const lot = file.splice(0, 6);
     const res = await Promise.all(lot.map(async (d) => {
       const out = [];
-      let url = `/me/drive/items/${d.id}/children?$top=999&$select=id,name,folder,file,webUrl,lastModifiedDateTime`;
+      let url = `/me/drive/items/${d.id}/children?$top=999&$select=id,name,folder,file,webUrl,lastModifiedDateTime,size`;
       // 04/12 (audit LMNP-M7) : une page qui disparaît pendant la lecture (404) = lecture incomplète, jamais une liste « complète »
       while (url) {
         const r = await g(at, url);
@@ -70,7 +70,7 @@ export async function fichiersDe(at, dossier) {
     for (const { d, out } of res) {
       for (const it of out) {
         if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
-        else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime });
+        else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size });
       }
     }
   }

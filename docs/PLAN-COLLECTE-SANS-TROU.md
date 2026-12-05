@@ -70,3 +70,4 @@ Un fichier ne doit jamais bloquer les autres (« message poison » : quarantaine
 6. **Test automatique** : un faux fichier qui ne répond jamais doit finir en quarantaine sans retenir les autres ; bloque la mise en ligne sinon.
 7. **6 robots en même temps**, chacun sa part de la pile (une part par fichier, sans doublon) : environ 35 fichiers par minute,
    premier remplissage (environ 850 fichiers) en moins d'une heure. Si l'IA freine, le reste passe au tour suivant, sans perte.
+8. **IA saturée (« ia indisponible »)** : repris au passage suivant (1 minute), pas 12 heures plus tard.

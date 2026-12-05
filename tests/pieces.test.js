@@ -164,3 +164,37 @@ test('base Supabase des fiches : lecture par lots d’identifiants, écriture en
     assert.match((await P.fichesPour(['x'], panne)).erreur, /base 500/);
   } finally { delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_KEY; }
 });
+
+// 05/12 (règles du robot, « fichier poison ») : un fichier qui ne répond jamais ne retient pas les autres et finit en quarantaine
+test('fichier qui bloque : « trop long 1 », puis quarantaine au 2e essai ; les autres sont lus ; trop gros = quarantaine sans lecture', async () => {
+  const depot = P.depotMemoire();
+  const bloque = pourIA(fic('POISON', 'facture bloquante.pdf'));
+  const bon = pourIA(fic('BON', NOM));
+  const gros = pourIA(fic('GROS', 'scan géant.pdf', { taille: 50e6 }));
+  let lusGros = 0;
+  const lire = async (f) => { if (f.id === 'GROS') lusGros++; return f.id === 'POISON' ? new Promise(() => {}) : lireActe(); };
+  const r1 = await P.remplirFiches([bloque, bon, gros], { depot, lire, ia: iaSure, limiteMs: 50 });
+  assert.equal(r1.lues, 3);
+  assert.equal(depot.lignes.get('BON').type_doc, 'acte');
+  assert.equal(depot.lignes.get('POISON').erreur, 'trop long 1');
+  assert.match(depot.lignes.get('GROS').erreur, /^quarantaine : trop gros/);
+  assert.equal(lusGros, 0);
+  // repris une fois, après 2 minutes, puis quarantaine définitive
+  const plusTard = () => Date.now() + 3 * 60e3;
+  await P.remplirFiches([bloque, bon, gros], { depot, lire, ia: iaSure, limiteMs: 50, horloge: plusTard });
+  assert.equal(depot.lignes.get('POISON').erreur, 'quarantaine : trop long à lire');
+  const r3 = await P.remplirFiches([bloque, bon, gros], { depot, lire, ia: iaSure, limiteMs: 50, horloge: () => Date.now() + 99 * 3600e3 });
+  assert.deepEqual([r3.lues, r3.fin], [0, true]);
+  // plantage pendant la lecture (fonction tuée) : la trace « en cours 1 » reste et compte comme un essai
+  assert.equal(P.aRelire({ erreur: 'en cours 1', lu_le: new Date(Date.now() - 3 * 60e3).toISOString(), modifie: bon.modifie }, bon), true);
+  assert.equal(P.aRelire({ erreur: 'en cours 2', lu_le: new Date(Date.now() - 3 * 60e3).toISOString(), modifie: bon.modifie }, bon), false);
+  // IA saturée : reprise au passage suivant, pas 12 h plus tard
+  assert.equal(P.aRelire({ erreur: 'ia indisponible', lu_le: new Date(Date.now() - 2 * 60e3).toISOString(), modifie: bon.modifie }, bon), true);
+});
+
+test('6 robots : chaque fichier appartient à une seule part', () => {
+  const ids = Array.from({ length: 600 }, (_, i) => 'id' + i);
+  const parts = ids.map((id) => P.partDe(id, 6));
+  for (let k = 0; k < 6; k++) assert.ok(parts.filter((p) => p === k).length > 50, 'part ' + k + ' trop petite');
+  assert.ok(ids.every((id) => P.partDe(id, 6) === P.partDe(id, 6)));
+});

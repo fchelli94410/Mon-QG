@@ -75,8 +75,19 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   if (!fiche) return true;
   if (fiche.source === 'franck') return false;
   if (instant(fiche.modifie) !== instant(f.modifie)) return true;
-  return !!fiche.erreur && !/^illisible/.test(fiche.erreur) && maintenant - (instant(fiche.lu_le) || 0) > ATTENTE_ECHEC_MS;
+  const e = String(fiche.erreur || '');
+  // 05/12 (fichier « poison ») : « en cours N » = lecture commencée et jamais finie (plantage), « trop long N » = plus de 20 s.
+  // Repris une fois, après les autres et 2 minutes plus tard ; au 2e échec, quarantaine : plus jamais relu tout seul.
+  const essai = /^(en cours|trop long) (\d+)/.exec(e);
+  if (essai) return Number(essai[2]) < ESSAIS_MAX && maintenant - (instant(fiche.lu_le) || 0) > 2 * 60e3;
+  if (/^(illisible|quarantaine)/.test(e)) return false;
+  if (/^ia indisponible/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 60e3; // IA saturée : repris au passage suivant
+  return !!e && maintenant - (instant(fiche.lu_le) || 0) > ATTENTE_ECHEC_MS;
 }
+export const ESSAIS_MAX = 2, LIMITE_FICHIER_MS = 20000, TAILLE_MAX = 15e6;
+const numeroEssai = (fiche) => { const m = /^(?:en cours|trop long) (\d+)/.exec(String((fiche && fiche.erreur) || '')); return m ? Number(m[1]) : 0; };
+// Partage de la pile entre robots lancés en même temps (part k sur n) : chaque fichier appartient à une seule part
+export const partDe = (id, n) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; };
 
 // Fiche sûre pour ce bien ? (type attendu de ce bien, confiance suffisante, période lisible quand le document en a une)
 function verdict(fiche, bienId, docs, seuil) {
@@ -182,19 +193,36 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   return { ...base, ...ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null }), erreur: null };
 }
 
+// Lecture bornée : trop gros = quarantaine sans téléchargement ; plus de limiteMs = « trop long N » (repris une fois, puis quarantaine)
+async function lireBornee(f, { lire, ia, limiteMs, essai }) {
+  const base = { id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, bien: f.bien || null, source: 'contenu', confiance: 0, fournisseur: null, type_doc: null, periode: null, montant_centimes: null, lu_le: new Date().toISOString() };
+  if (Number(f.taille) > TAILLE_MAX) return { ...base, erreur: `quarantaine : trop gros (${Math.round(Number(f.taille) / 1e6)} Mo)` };
+  let minuteur;
+  const delai = new Promise((resolve) => { minuteur = setTimeout(() => resolve(null), limiteMs); });
+  try {
+    const r = await Promise.race([lireUneFiche(f, { lire, ia }), delai]);
+    if (r) return r;
+    return { ...base, erreur: essai >= ESSAIS_MAX ? 'quarantaine : trop long à lire' : `trop long ${essai}` };
+  } finally { clearTimeout(minuteur); }
+}
+
 // Un lot borné : fichiers sans fiche (ou changés) lus un par un tant qu'il reste du temps. fin = true quand tout est à jour.
 const PARALLELE = 4;
 /** @param {any[]} fichiers @param {{ depot?: any, lire: (f: any) => Promise<any>, ia: (consigne: string) => Promise<any>, budgetMs?: number, max?: number, horloge?: () => number, reserveMs?: number }} o */
-export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, ia, budgetMs = 45000, max = 15, horloge = Date.now, reserveMs = 20000 }) {
+export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, ia, budgetMs = 45000, max = 15, horloge = Date.now, reserveMs = 20000, limiteMs = LIMITE_FICHIER_MS, part = 0, parts = 1 }) {
   const debut = horloge();
-  const lisibles = fichiers.filter((f) => f.id && LISIBLE.test(String(f.nom || '')));
+  const lisibles = fichiers.filter((f) => f.id && LISIBLE.test(String(f.nom || '')) && (parts <= 1 || partDe(f.id, parts) === part));
   const connues = await depot.lire(lisibles.map((f) => f.id));
-  const afaire = lisibles.filter((f) => aRelire(connues.get(f.id), f, horloge()));
+  // les fichiers déjà en échec passent après les neufs : un fichier qui bloque ne retient jamais la pile
+  const afaire = lisibles.filter((f) => aRelire(connues.get(f.id), f, horloge())).sort((a, b) => numeroEssai(connues.get(a.id)) - numeroEssai(connues.get(b.id)));
   const lues = [];
   // 05/12 : 4 fichiers lus en même temps (un par un, un lot n'en lisait qu'un : 927 fichiers = 13 h)
   for (let i = 0; i < afaire.length; i += PARALLELE) {
     if (lues.length >= max || horloge() - debut > budgetMs - reserveMs) break;
-    const fiches = await Promise.all(afaire.slice(i, Math.min(i + PARALLELE, i + max - lues.length)).map((f) => lireUneFiche(f, { lire, ia })));
+    const lot = afaire.slice(i, Math.min(i + PARALLELE, i + max - lues.length));
+    // noté « en cours N » AVANT la lecture : si la fonction est tuée pendant la lecture, la trace reste et compte comme un essai
+    await depot.ecrire(lot.map((f) => ({ id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, bien: f.bien || null, source: 'contenu', confiance: 0, lu_le: new Date(horloge()).toISOString(), erreur: `en cours ${numeroEssai(connues.get(f.id)) + 1}` })));
+    const fiches = await Promise.all(lot.map((f) => lireBornee(f, { lire, ia, limiteMs, essai: numeroEssai(connues.get(f.id)) + 1 })));
     await depot.ecrire(fiches); // écrites tout de suite : un lot coupé par le temps ne perd rien
     lues.push(...fiches);
   }
@@ -250,7 +278,7 @@ export async function lireFichierParId(at, f) {
 
 // Passage du robot (home.js, op=pieces, appelé seulement par GitHub) : un lot du domaine pour l'année
 /** @param {any} at @param {{ domaine?: string, an?: any, budgetMs?: number, max?: number }} [o] */
-export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15 } = {}) {
+export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000, max = 15, part = 0, parts = 1 } = {}) {
   const source = SOURCES[domaine];
   if (!source) throw new Error('domaine inconnu : ' + domaine);
   const t0 = Date.now();
@@ -258,6 +286,6 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
   const fichiers = await source(at, annee);
   const { gemini } = await import('./_secours.js');
   // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
-  const r = await remplirFiches(fichiers, { lire: (f) => lireFichierParId(at, f), ia: (t) => gemini(t, 600), budgetMs: budgetMs - (Date.now() - t0), max });
-  return { domaine, an: annee, ...r };
+  const r = await remplirFiches(fichiers, { lire: (f) => lireFichierParId(at, f), ia: (t) => gemini(t, 600), budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
+  return { domaine, an: annee, part, parts, ...r };
 }
