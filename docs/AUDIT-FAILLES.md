@@ -12,7 +12,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A03 | Chelsy : pas de comptabilité à partie double ; partielle (05/12) comme A01 | fonction absente | C1 | ouverte | api/_liasse_is.js, tests/liasse-is.test.js |
 | A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | fermée | tests/liasse-is.test.js : liasses Chelsy 2024 (FEC) et 2025 (grand livre) égales à celles déposées ; solde d'IS (2572) avec réduction mécénat reportée |
 | A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | fermée | tests/declaration-lmnp.test.js, tests/lmnp.mjs (2033-A refaite contre le bilan 2025 déposé, 1 € d'arrondi expliqué) |
-| A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
+| A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | fermée | tests/foncier.test.js : 2044 2025 refaite ligne par ligne (F2 et parking) = déclaration déposée, 15 € en case 4BA ; répartition du déficit (lignes 435 à 442, 10 700 €) et déficits d'avant testés |
 | A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |
 | A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | ouverte | |
 | A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | ouverte | outil noter_chiffre |

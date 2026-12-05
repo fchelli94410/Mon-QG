@@ -30,6 +30,7 @@
  },
  "prelevementsFonciers": { "source": "Revenus fonciers (location nue), inchangé par la LFSS 2026", "taux": 0.172 },
  "seuilRecouvrementPS": { "source": "CSS art. L136-6 III : les prélèvements sociaux sur les revenus du patrimoine (revenus fonciers, plus-values) ne sont pas mis en recouvrement s'ils sont inférieurs à 61 €", "montant": 61 },
+ "revenusFonciers2044": { "source": "Notice 2044 (revenus 2025) : 20 € de frais de gestion forfaitaires par local (ligne 222) ; déficit imputable sur le revenu global plafonné à 10 700 € + travaux de rénovation énergétique (ligne 434), au plus 21 400 € ; 15 300 € avec un immeuble Cosse déficitaire", "fraisParLocal": 20, "plafondAvecTravaux": 21400, "plafondCosse": 15300 },
  "deficitFoncier": { "source": "CGI art. 156, I, 3° : la part d'un déficit foncier due aux intérêts d'emprunt ne s'impute que sur les revenus fonciers des 10 années suivantes ; le reste s'impute sur le revenu global dans la limite de 10 700 € par an, l'excédent se reporte aussi sur les revenus fonciers des 10 années suivantes", "plafondRevenuGlobal": 10700, "dureeReport": 10 },
  "amendesComptesEtranger": { "source": "CGI art. 1736, IV (compte bancaire à l'étranger non déclaré : 1 500 € par compte) et 1736, X (compte d'actifs numériques à l'étranger non déclaré : 750 € par compte, 1 500 € si sa valeur dépasse 50 000 €)", "compteBancaire": 1500, "compteActifsNumeriques": 750, "compteActifsNumeriquesGros": 1500, "seuilGros": 50000 },
  "regimeSimplifie": {

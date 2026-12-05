@@ -188,7 +188,56 @@
     "qui": "Fideliance",
     "regle": true
    }
-  ]
+  ],
+  "d2044": {
+   "source": "2026-06-03 - Declaration revenus fonciers 2025.pdf (n° 2044, déposée par Fideliance)",
+   "immeubles": [
+    {
+     "nom": "F2 Pinel Montévrain",
+     "adresse": "22 avenue François Mitterrand 77144 Montévrain",
+     "acquisition": "2020-07-31",
+     "locaux": 1,
+     "lignes": {
+      "211": 8452,
+      "221": 591,
+      "222": 20,
+      "223": 808,
+      "224": 380,
+      "227": 1279,
+      "229": 998,
+      "250": 5226
+     },
+     "travaux": [
+      {
+       "nature": "Travaux divers",
+       "entreprise": "Lemaire Peinture Rénovation",
+       "date": "2025-03-14",
+       "montant": 380
+      }
+     ]
+    },
+    {
+     "nom": "Parking Montévrain",
+     "adresse": "22 avenue François Mitterrand 77144 Montévrain",
+     "locaux": 1,
+     "lignes": {
+      "211": 1080,
+      "221": 117,
+      "222": 20,
+      "227": 78,
+      "250": 0
+     }
+    }
+   ],
+   "deficitsAnterieurs": [],
+   "declare": {
+    "420": 15,
+    "431": 9532,
+    "432": 5226,
+    "433": 4291,
+    "4BA": 15
+   }
+  }
  },
  "annee2026": {
   "allocation": {
