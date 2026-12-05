@@ -327,7 +327,7 @@ export function cleDoc(bien, doc, periode) { return `doc|${bien}|${doc}|${period
 export function decisionValide(cle, decision) {
   cle = String(cle || ''); decision = String(decision || '');
   if (/^doc\|[a-z]+\|[a-z0-9]+\|[\w-]+$/i.test(cle)) return /^(sansobjet|introuvable|depose)$/.test(decision);
-  if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|[a-z]+\|[a-z0-9]+)$/i.test(decision);
+  if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|doublon|[a-z]+\|[a-z0-9]+)$/i.test(decision); // 05/12 (COL4) : « doublon » = ce fichier seul, rien appris
   return false;
 }
 export async function deciderDoc(at, an, cle, decision) {

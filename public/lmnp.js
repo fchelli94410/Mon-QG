@@ -130,14 +130,15 @@
 
   // « À classer » : fichiers rangés dans le dossier d'un bien que l'outil ne reconnaît pas ; Franck dit ce que c'est
   function aClasser(d) {
-    const lignes = [];
+    const lignes = []; let vieux = 0; // 05/12 (COL4) : âge de chaque fichier ; plus de 7 jours = alerte
     for (const b of d.biens) for (const f of (b.aClasser || [])) {
+      const j = Number.isNaN(Date.parse(f.modifie)) ? null : Math.floor((Date.now() - Date.parse(f.modifie)) / 864e5); if (j !== null && j > 7) vieux++;
       const options = b.docs.filter((x) => x.id !== 'depenses').map((x) => `<option value="${esc(b.id + '|' + x.id)}">${esc(x.nom)}</option>`).join('');
       lignes.push(`<li><span class="bien">${esc(b.nom)}</span><span><a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.nom)}</a><br>
-        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Facture d’achat / dépense (fournitures, travaux, ticket)</option><option value="ignore">Pas un document à suivre</option></select>
-        <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand"></span></li>`);
+        <select id="cl-${esc(f.id)}" aria-label="Quel document ?"><option value="">C'est quel document ?</option>${options}<option value="ignore">Facture d’achat / dépense (fournitures, travaux, ticket)</option><option value="ignore">Pas un document à suivre</option><option value="doublon">Doublon d’un papier déjà rangé</option></select>
+        <button class="btn petit" data-classer="${esc(f.id)}">OK</button></span><span class="quand">${j === null ? '' : `<span class="etat ${j > 7 ? 'rouge' : 'gris'}">depuis ${j} j</span>`}</span></li>`);
     }
-    return lignes.length && !d.close ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers rangés que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
+    return lignes.length && !d.close ? `<section class="bloc"><h2>À classer (${lignes.length})</h2><p class="sous">Fichiers rangés que je ne reconnais pas à leur nom : dis-moi ce que c'est, ils seront comptés.${vieux ? ` <b>⚠ ${vieux} attend${vieux > 1 ? 'ent' : ''} depuis plus de 7 jours.</b>` : ''}</p><ul class="afaire">${lignes.join('')}</ul></section>` : '';
   }
   async function classer(id, bouton) {
     const choix = (document.getElementById('cl-' + id) || {}).value;

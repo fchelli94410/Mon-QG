@@ -55,3 +55,10 @@ test('âge de la boîte : plus de 7 jours = alerte mineure, plus de 30 = Ligne d
   assert.deepEqual(a, { total: 4, plus7: 2, plus30: 1, sansDate: 1, plusVieux: '2026-10-01' });
   assert.deepEqual(ageBoite([], now), { total: 0, plus7: 0, plus30: 0, sansDate: 0, plusVieux: null });
 });
+
+test('COL4 : « doublon » classe ce fichier seul, sans rien apprendre pour le fournisseur', async () => {
+  const { decisionValide } = await import('../api/_lmnp.js');
+  const { regleDepuisDecision } = await import('../api/_boite_arrivee.js');
+  assert.ok(decisionValide('fic|01ABCDEF2345', 'doublon'));
+  assert.equal(regleDepuisDecision('fic|01ABCDEF2345', 'doublon', { fournisseur: 'EDF', bien: 'arles' }), null);
+});

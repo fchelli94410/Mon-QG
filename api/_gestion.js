@@ -74,7 +74,7 @@ export function decisionGestionValide(cle, decision, soc = null) {
   const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
-    if (decision === 'ignore') return true;
+    if (decision === 'ignore' || decision === 'doublon') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
     return !!v && existe(v[1], v[2]);
   }
