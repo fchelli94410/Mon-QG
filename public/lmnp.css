@@ -214,3 +214,4 @@ details.pb .bien-carte { margin: 0 0 12px; }
 .pb-aide { margin-top: 10px !important; }
 .legende-pli > summary { font-size: 14px; font-weight: 600; color: var(--accent); padding: 8px 0; }
 .lien-reglages { border: 0; background: none; padding: 10px 0; color: var(--accent); font-weight: 600; font-size: 15px; cursor: pointer; }
+@media (max-width: 640px) { .onglets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; -webkit-mask-image: none; mask-image: none; padding-right: 0; } .onglets button { padding: 10px 2px; font-size: 14px; } } /* 05/12 : 4 onglets tiennent sur l'écran */
