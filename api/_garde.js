@@ -236,7 +236,8 @@ export async function controle({ finA = Date.now() + 45000 } = {}) {
       return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
     }));
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
-    await Promise.all([...lmnp, ...Object.keys(SOCIETES).map((s) => essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 })))]);
+    await Promise.all(lmnp); // puis les 4 sociétés ensemble (les 6 à la fois saturaient OneDrive : 20 s chacune)
+    await Promise.all(Object.keys(SOCIETES).map((s) => essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }))));
   }
   return bilanControle(controles);
 }

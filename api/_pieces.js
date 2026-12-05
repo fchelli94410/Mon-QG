@@ -151,9 +151,12 @@ export function depotSupabase(opts = {}) {
   return {
     async lire(ids) {
       const out = new Map(), liste = [...new Set(ids.filter(Boolean))];
-      for (let i = 0; i < liste.length; i += 80) {
-        const lot = liste.slice(i, i + 80).map((x) => `"${String(x).replace(/["\\]/g, '')}"`).join(',');
-        for (const l of (await appel(`${TABLE}?select=*&id=in.(${encodeURIComponent(lot)})`)) || []) out.set(l.id, l);
+      // 05/12 soir : lots lus 6 à la fois (un à un, les écrans LMNP et sociétés avaient pris 8 à 10 s de plus)
+      const lots = [];
+      for (let i = 0; i < liste.length; i += 80) lots.push(liste.slice(i, i + 80).map((x) => `"${String(x).replace(/["\\]/g, '')}"`).join(','));
+      for (let i = 0; i < lots.length; i += 6) {
+        const res = await Promise.all(lots.slice(i, i + 6).map((lot) => appel(`${TABLE}?select=*&id=in.(${encodeURIComponent(lot)})`)));
+        for (const r of res) for (const l of r || []) out.set(l.id, l);
       }
       return out;
     },
