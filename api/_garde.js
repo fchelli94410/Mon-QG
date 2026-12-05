@@ -227,15 +227,16 @@ export async function controle({ finA = Date.now() + 45000 } = {}) {
     const { correspond } = await import('./_reglees.js');
     const an = new Date().getFullYear();
     // 04/12 (Cleerz redemandé pendant 1 mois) : sur les vraies données, un point réglé ne doit jamais ressortir dans ce que Claude lit
-    for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, async () => {
+    // 05/12 soir : LMNP 2025 et 2026 passés de 9 à 17 s chacun : les contrôles d'écran OneDrive tournent ensemble (temps = le plus long)
+    const lmnp = [an - 1, an].map((a) => essai(`ce qui manque LMNP ${a}`, async () => {
       const r = resumeEtatLMNP(await etatLMNP(at, { an: a }));
       const ressort = r.manquants.filter((m) => registreLMNP().some((e) => correspond(m, e)));
       if (ressort.length) return { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') };
       // 04/12 : la vérification « partout dans OneDrive » lisait 0 fichier sans le dire (cases rouges pour des documents rangés ailleurs)
       return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
-    });
+    }));
     const { etatGestion, SOCIETES } = await import('./_gestion.js');
-    for (const s of Object.keys(SOCIETES)) await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
+    await Promise.all([...lmnp, ...Object.keys(SOCIETES).map((s) => essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 })))]);
   }
   return bilanControle(controles);
 }
