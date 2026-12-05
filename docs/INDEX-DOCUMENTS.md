@@ -5,6 +5,7 @@ et ce qui le remplace s'il est archivé. `tests/cartographie.test.js` échoue si
 `docs/archives/` manque ici, si une ligne désigne un fichier disparu, ou si une archive n'a pas sa mention « remplacé par ».
 
 **Compta : un document par niveau.** Cadrage → `CADRAGE-COMPTA.md` ; exigences → `CAHIER-DES-CHARGES-COMPTA.md` ;
+spécifications → `SPECIFICATIONS-COMPTA.md` (fonctionnelles) et `SPECIFICATIONS-TECHNIQUES-COMPTA.md` ;
 décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAILLES.md` ; tests → `MATRICE-EXIGENCES.md`
 (devient la matrice exigence → code → test à l'étape 5).
 
@@ -15,11 +16,12 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/CADRAGE-COMPTA.md` | Note de cadrage de la compta (étape 1 sur 10) : objectif, périmètre, « terminé », planning, risques | validée le 05/12/2026, figée |
 | `docs/CAHIER-DES-CHARGES-COMPTA.md` | Cahier des charges de la compta (étape 2 sur 10) : 77 exigences numérotées et priorisées | v2 validée le 05/12/2026, figée |
 | `docs/SPECIFICATIONS-COMPTA.md` | Spécifications fonctionnelles de la compta (étape 3 sur 10) : écrans, feuille de contrôle, règles de calcul, cas particuliers, alertes | v1.0 validée le 05/12/2026, figée |
+| `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` | Spécifications techniques de la compta (étape 4 sur 10) : données, verrou des écritures, feuille de contrôle, robots, sécurité, conservation | v0.1 à signer |
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
 | `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
 | `docs/MATRICE-EXIGENCES.md` | Exigences des 4 déclarations reliées à leurs tests (lue par les tests) | en vigueur jusqu'à l'étape 5 |
 | `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | en vigueur ; annexe du plan de tests à l'étape 5 |
-| `docs/CARTOGRAPHIE.md` | Carte complète de l'application (écrans, modules, robots, outils Claude, variables) | en vigueur ; carte de la compta à l'étape 4 |
+| `docs/CARTOGRAPHIE.md` | Carte complète de l'application (écrans, modules, robots, outils Claude, variables) | en vigueur ; carte de la compta au § 4.11 |
 | `docs/INDEX-FICHIERS.md` | Rôle de chaque fichier de code non cité dans la carte | en vigueur |
 | `docs/INDEX-DOCUMENTS.md` | Ce fichier : rôle et état de chaque document | en vigueur |
 | `docs/CONFIGURATION.md` | Biens, sociétés et chiffres en `config/*.json`, jamais dans le code | en vigueur |

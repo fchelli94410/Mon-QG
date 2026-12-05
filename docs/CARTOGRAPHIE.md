@@ -102,6 +102,23 @@ Chaîne complète, du papier à la case à taper sur impots.gouv.fr :
 6. **Contrôles transverses** : plafond du réel simplifié (`_regime.js`), règles fiscales datées et sourcées (`config/fiscalite.json`, veille), calendrier des dates limites, écran « Avant dépôt » (`_avant_depot.js`, feu par déclaration).
 7. **Preuves** : `docs/MATRICE-EXIGENCES.md` (une exigence → un test) et `docs/AUDIT-FAILLES.md` (compteur `scripts/compteur-failles.mjs`) ; 2025 refait à l'euro dans `tests/liasse-is.test.js`, `tests/liasse-lmnp-2025.test.js`, `tests/perso.mjs`.
 
+### 4.11 Carte de la compta, déclaration par déclaration (05/12, exigence DOC2)
+Chemin de chaque déclaration, du papier à la case. Règles : `docs/SPECIFICATIONS-COMPTA.md` ; technique : `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md`. « (à faire) » = prévu aux lots de l'étape 6.
+
+| Étape | LMNP (2031, 2033, 39 C, 2042 C PRO) | Foyer (2042, 2044, DRI, 3916) | FCI et Chelsy Invest (2065, 2033, 2572) |
+|---|---|---|---|
+| Papiers attendus | `config/lmnp.json` (catalogue par bien) | `config/perso.json`, `config/gestion.json` | `config/fci.json`, `config/chelsy.json`, `config/gestion.json` |
+| Collecte | `_lmnp_mails.js`, `robots/ohm.mjs`, `robots/sites.mjs` (workflows `robot-ohm`, `robots-sites`), séance SMS | `_lmnp_mails.js` (`fiscalPerso`), `_pj.js` | `_pj.js`, `robots/depenses.mjs` |
+| Fiche du papier | `_pieces.js` → table `qg_pieces` (workflow `pieces`) | idem | idem |
+| Ce qui manque | `_lmnp.js` | `_gestion.js` | `_gestion.js` |
+| Banque | `robots/pointage.mjs` (workflow `lmnp-pointage`) | (à faire) | `_releves.js`, `robots/depenses.mjs` |
+| Calcul | registre Excel → `_lmnp_calculs.js` | `_perso.js`, `_foncier.js`, `_dri3916.js` | `_ecritures.js` → `_fec.js` → `_liasse_is.js` (+ `config/liasse_is.json`), `_chelsy.js` (parts des SCI) |
+| Cases | `_lmnp_liasse.js` | `_perso.js` (cases), comparaison N-1/N | `_liasse_is.js` |
+| Contrôles | `_lmnp_liasse.js` (contrôles), `_regime.js` ; registre unique `_controles_compta.js` (à faire) | `_avant_depot.js` | `_liasse_is.js`, `_fec.js` (`controleFEC`) |
+| Feuille de contrôle | `_feuille.js` + `config/efi.json` (à faire) | idem | idem ; clôture et empreinte (à faire) |
+| Écran | `/lmnp` | `/perso` | `/fci`, `/chelsy` |
+| Suivi | Ligne d'arrivée (`/comptes`), robot `bilan-nuit` (à faire) | idem | idem |
+
 ### 4.8 Voix
 Voix directe (Gemini Live) retirée le 03/12/2026 sur décision de Franck (peu utilisée, lente). Restent : la dictée du bouton micro (dictée du navigateur) et Siri (`siri.html`, `/api/home?op=siri`).
 
