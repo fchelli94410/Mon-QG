@@ -15,6 +15,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
 7. `docs/PLAN-COLLECTE-SANS-TROU.md` : plan validé de la collecte des papiers sans trou (lire le contenu, boîte d’arrivée, banque juge) et son avancement.
 8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 1 du 05/12 à valider ; seule liste de travail.
+   `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), à signer par Franck ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
 
 ## Démarrage rapide
 - Installer : `npm install`
