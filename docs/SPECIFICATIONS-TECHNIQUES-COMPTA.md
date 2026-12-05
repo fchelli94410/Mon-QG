@@ -2,7 +2,7 @@
 
 | Version | Date | État | Remplace | Remplacé par |
 |---|---|---|---|---|
-| 0.1 | 05/12/2026 | **à signer par Franck** | — (premier document de ce niveau ; reprend `docs/CARTOGRAPHIE.md` § 2, 4.4 à 4.10 et 6 pour la compta) | — |
+| 1.0 | 05/12/2026 | **validée par Franck le 05/12/2026** (figée ; tout changement passe par une demande de changement) | — (premier document de ce niveau ; reprend `docs/CARTOGRAPHIE.md` § 2, 4.4 à 4.10 et 6 pour la compta) | — |
 
 Cadre : `docs/SPECIFICATIONS-COMPTA.md` v1.0 (le « quoi », validé). Ici : **où vivent les données, quel module calcule
 quoi, quel robot tourne quand, comment les interdits sont bloqués**. Chaque paragraphe cite les paragraphes des
@@ -32,7 +32,7 @@ spécifications fonctionnelles qu'il réalise (ex. « § 3 FCR4 », « RS12 »).
    complet mensuel (CSV + PDF) dans OneDrive, relisible sans Vercel, Supabase ni Notion.
 6. **3 nouveaux robots** seulement : bilan de nuit (compteur des 30 nuits), PDF de la feuille, export mensuel.
 
-Signature de Franck : ______________ Date : ______________
+Signature de Franck : « validé », le 05/12/2026 (décision D20 de `docs/DECISIONS.md`, option B du verrou retenue).
 
 ---
 

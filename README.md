@@ -16,7 +16,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 7. Compta, un document par niveau : cadrage, cahier des charges, décisions (ci-dessous) ; les anciens plans sont dans `docs/archives/`.
 8. `docs/CAHIER-DES-CHARGES-COMPTA.md` : cahier des charges unique de la compta (4 déclarations), version 2 du 05/12 (77 exigences numérotées, priorités MoSCoW), validée le 05/12/2026 ; seule liste de travail.
    `docs/SPECIFICATIONS-COMPTA.md` : spécifications fonctionnelles de la compta (étape 3 sur 10 : écrans, feuille de contrôle, règles de calcul, cas particuliers), validées le 05/12/2026.
-   `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` : spécifications techniques de la compta (étape 4 sur 10 : données, verrou, robots, sécurité), à signer.
+   `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` : spécifications techniques de la compta (étape 4 sur 10 : données, verrou, robots, sécurité), validées le 05/12/2026.
    `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), validée le 05/12/2026 ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
 
 ## Démarrage rapide
