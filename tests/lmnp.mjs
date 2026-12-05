@@ -31,8 +31,9 @@ assert.equal(eau[0].etat, 'manque');
 
 // Booking : absence = « à vérifier » (pas de réservation possible), jamais « manquant »
 const bk = cases(doc('saintmaurice', 'booking'), f('2026-02-03 - Booking - Commission janvier - 56,45 € - Saint-Maurice.pdf'), 2026, AUJ);
-assert.equal(bk[0].etat, 'a_verifier');
-assert.equal(bk[1].etat, 'ok');
+// 05/12 : la facture émise le 3 du mois couvre les nuits du mois d'avant (moisSuivant) : « Commission janvier » reçue le 03/02 = janvier
+assert.equal(bk[0].etat, 'ok');
+assert.equal(bk[1].etat, 'a_verifier');
 
 // Cleerz : rapport et facture ne se confondent pas
 const cl = f('2026-01 Rapport gestion Cleerz Courbevoie (fiche1).pdf', '2026-01 - CBV Cleerz Facture FAC-2026-02-623 (janvier).pdf', '2026-02 Facture Cleerz Courbevoie F-554.pdf');

@@ -2291,6 +2291,7 @@
       12
      ],
      "jour": 5,
+     "moisSuivant": true,
      "mots": {
       "re": "booking.*commission|commission.*booking",
       "f": "i"
@@ -2580,6 +2581,7 @@
       12
      ],
      "jour": 5,
+     "moisSuivant": true,
      "mots": {
       "re": "booking.*commission|commission.*booking",
       "f": "i"

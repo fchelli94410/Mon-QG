@@ -446,6 +446,7 @@
       12
      ],
      "jour": 5,
+     "moisSuivant": true,
      "mots": "@BOOKING",
      "collecte": "toi",
      "ou": "Booking (extranet, code SMS)",
@@ -702,6 +703,7 @@
       12
      ],
      "jour": 5,
+     "moisSuivant": true,
      "mots": "@BOOKING",
      "collecte": "toi",
      "ou": "Booking (extranet, code SMS)",
