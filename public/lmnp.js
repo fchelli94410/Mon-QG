@@ -210,7 +210,14 @@
   // erreur ou anomalie = bandeau rouge « ne pas déclarer », jamais un résultat en vert
   // 05/12 (audit 7) : un écart non expliqué avec la base commune (coherence, règle zéro écart) rend aussi le résultat non fiable,
   // mais en ORANGE « vérifier » (en cours d'année un écart partiel peut être normal) ; le rouge reste aux erreurs du moteur
-  const nonFiable = (c) => bloquant(c) || ecartsCommun(c).length > 0;
+  // 05/12 (audit 8) : une source non lue (base commune en panne, correction ignorée, provisions illisibles) = orange aussi
+  const nonFiable = (c) => bloquant(c) || ecartsCommun(c).length > 0 || sourcesNonLues(c).length > 0;
+  const sourcesNonLues = (c) => (c && c.sourcesNonLues) || [];
+  function alerteSources(c) {
+    const l = sourcesNonLues(c); if (!l.length) return '';
+    return `<section class="bloc alerte"><h2>⚠ ${c.sourceCommune ? 'Base commune non lue / correction ignorée' : 'Source non lue'} — vérifier avant de déclarer</h2>
+      <ul class="points">${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="sous">Le contrôle n'a pas pu se faire sur les vrais chiffres : actualise dans une minute. <a href="/perso?o=commun">Voir ou corriger la base</a></p></section>`;
+  }
   const bloquant = (c) => !!c && (((c.erreurs || []).length > 0) || !!(c.autocontrole && !c.autocontrole.ok));
   const ecartsCommun = (c) => ((c && c.coherence) || []).filter((x) => !x.ok);
   function alerteCommun(coherence, autocontrole) {
@@ -269,7 +276,7 @@
     const ligneRec = rec.map((x) => `<tr class="${x.compte ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.source)}</td><td class="txt">${esc(x.objet)}${x.compte ? '' : ' <small>(pas compté)</small>'}</td><td>${eur(x.montant)}</td></tr>`).join('');
     const ligneDep = dep.map((x) => `<tr class="${x.deductible || x.traitement === 'Charge' ? '' : 'barre'}"><td>${esc(dateFr(x.date))}</td>${filtreBien === 'Tous' ? `<td class="txt">${esc(x.bien)}</td>` : ''}<td class="txt">${esc(x.categorie)}</td><td class="txt">${esc(x.fournisseur)} — ${esc(x.objet)}${x.traitement !== 'Charge' ? ` <small>(${esc(x.traitement || 'non compté')})</small>` : ''}</td><td>${eur(x.montant)}</td><td>${eur(x.deductible)}</td></tr>`).join('');
     const nb = filtreBien === 'Tous' ? 5 : 4;
-    return `${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}<section class="bloc"><div class="boutons-l"><label>Bien <select id="filtre-bien">${choix}</select></label>
+    return `${bandeauNePasDeclarer(c)}${alerteSources(c)}${alerteCommun(c.coherence, c.autocontrole)}<section class="bloc"><div class="boutons-l"><label>Bien <select id="filtre-bien">${choix}</select></label>
       <span class="pastille ${ok ? 'ok' : ''}">${ok ? 'Mêmes totaux que « Les chiffres »' : 'Écart avec « Les chiffres » : à vérifier'}</span></div>
       <div class="resume">${[['Loyers encaissés', totRec, '--ok'], ['Dépenses déductibles', totDep, '--manque'], ['Achats à amortir', achats.reduce((s, a) => s + a.montant, 0), '--verif']].map(([n, v, k]) => `<div class="tuile" style="--c:var(${k})"><div class="nb">${eur(v)}</div><div class="nom">${n}</div></div>`).join('')}</div></section>
       <section class="bloc"><h2>Tous les loyers encaissés (${rec.length} lignes)</h2>
@@ -309,8 +316,8 @@
     const d42 = L.d2042;
     return `<section class="bloc"><h2>Ta déclaration LMNP ${c.an}, pré-remplie</h2>
       <p class="phrase">Calculée avec les chiffres connus aujourd'hui (la plupart jusqu'à septembre ou octobre). Elle se complète toute seule au fil des mois ; les chiffres définitifs seront là en janvier.</p>
-      <span class="pastille ${toutJuste ? 'ok' : ''}"${toutJuste ? '' : ' style="color:#c0392b"'}>Contrôles : ${nbOk}/${L.controles.length} justes${bloquant(c) ? ' · registre en erreur : ne pas déclarer' : ecartsCommun(c).length ? ' · écart avec la base commune : vérifier' : ''}</span></section>
-      ${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}${alerteReports(c)}
+      <span class="pastille ${toutJuste ? 'ok' : ''}"${toutJuste ? '' : ' style="color:#c0392b"'}>Contrôles : ${nbOk}/${L.controles.length} justes${bloquant(c) ? ' · registre en erreur : ne pas déclarer' : ecartsCommun(c).length ? ' · écart avec la base commune : vérifier' : sourcesNonLues(c).length ? ' · source non lue : vérifier' : ''}</span></section>
+      ${bandeauNePasDeclarer(c)}${alerteSources(c)}${alerteCommun(c.coherence, c.autocontrole)}${alerteReports(c)}
       <section class="bloc"><h2>1. Déclaration de revenus 2042 C PRO</h2><table class="calcul"><tbody>
       <tr><td>Case <b>5NA</b> — bénéfice LMNP au réel</td><td>${eur(d42['5NA'])}</td></tr>
       <tr><td>Case <b>5NY</b> — déficit LMNP au réel</td><td>${eur(d42['5NY'])}</td></tr>
@@ -377,10 +384,10 @@
   function blocCoherence(c) {
     const l = c.coherence || [];
     if (!l.length) return '';
-    const ko = l.filter((x) => !x.ok).length;
-    return `<section class="bloc"><h2>Chiffres communs avec les autres outils ${ko ? `(${ko} écart${ko > 1 ? 's' : ''})` : '✅'}</h2>
+    const ko = l.filter((x) => !x.ok).length, nl = !!c.sourceCommune; // audit 8 : base non lue = jamais ✅
+    return `<section class="bloc"><h2>Chiffres communs avec les autres outils ${nl ? '⚠ base commune non lue / correction ignorée' : ko ? `(${ko} écart${ko > 1 ? 's' : ''})` : '✅'}</h2>
       <p class="sous">Ce que le registre compte, comparé à la base commune (prêts, copropriété, loyers partagés avec les autres outils). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
-      <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok ? '✅' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? (x.cause ? ` · écart ${eur(x.ecart)} expliqué : ${esc(x.cause)}` : '') : ` · écart ${eur(x.ecart)} sans cause écrite`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
+      <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok && !nl ? '✅' : x.ok ? '❔' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? (x.cause ? ` · écart ${eur(x.ecart)} expliqué : ${esc(x.cause)}` : '') : ` · écart ${eur(x.ecart)} sans cause écrite`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
   }
   function vueChiffres() {
     const c = chiffres;
@@ -394,7 +401,7 @@
     const etapes = f.etapes.map((e) => `<tr><td>${esc(e.libelle)}</td><td>${eur(e.montant)}</td></tr>`).join('');
     // 04/12 (audit LMNP-B3) : les doublons possibles (registre) sont montrés, pas seulement calculés
     const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`)), ...((c.controles && c.controles.doublons_possibles) || []).map((x) => `Doublon possible — ${x.bien || ''} ${x.document || ''} : ${x.detail || ''}`)];
-    return `${bandeauNePasDeclarer(c)}<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
+    return `${bandeauNePasDeclarer(c)}${alerteSources(c)}<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable || nonFiable(c) ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
       ${alerteReports(c)}
@@ -440,7 +447,7 @@
     const recettesLMP = fin.recettes;
     const illisibles = (c.saisiesIllisibles || []).length ? `<p class="erreur">Montant(s) non lu(s), non pris en compte : ${esc(c.saisiesIllisibles.join(' ; '))}</p>` : '';
     const ko = bloquant(c), doute = ko || nonFiable(c) || c.fiable === false, vert = (x) => x || doute ? '--manque' : '--ok'; // audit 7 : rouge = erreurs, orange = écart base commune
-    return `${bandeauNePasDeclarer(c)}${alerteCommun(c.coherence, c.autocontrole)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
+    return `${bandeauNePasDeclarer(c)}${alerteSources(c)}${alerteCommun(c.coherence, c.autocontrole)}${illisibles}<div class="resume six">${tuile(fin.avantAmort, 'Résultat prévu au 31/12 avant amortissements', '--texte')}
       ${tuile(f.imposable, 'Résultat LMNP imposable prévu', vert(f.imposable))}
       ${tuile(c.impot.total, 'Impôt LMNP prévu (impôt + prélèvements sociaux)', vert(c.impot.total))}
       ${tuile(f.marge, 'Marge restante avant de payer un impôt', '--accent')}
@@ -449,7 +456,7 @@
       <section class="bloc"><h2>Ce qu'il faut retenir</h2><p class="phrase">${ko
         ? `<b style="color:#c0392b">Calcul non fiable : le registre contient des erreurs (liste en haut).</b> Impôt affiché à titre indicatif seulement (${eur(c.impot.total)}) : ne rien déclarer ni décider avant correction.`
         : doute
-        ? `<b>À vérifier : le registre ne compte pas les mêmes montants que la base commune (liste en haut).</b> Impôt prévu ${eur(c.impot.total)} sous réserve : vérifier avant de déclarer.`
+        ? `<b>À vérifier : ${sourcesNonLues(c).length ? 'une source n’a pas pu être lue ou une correction a été ignorée' : 'le registre ne compte pas les mêmes montants que la base commune'} (liste en haut).</b> Impôt prévu ${eur(c.impot.total)} sous réserve : vérifier avant de déclarer.`
         : f.imposable
         ? `Au rythme actuel, ton LMNP serait imposable sur <b>${eur(f.imposable)}</b>, soit environ <b>${eur(c.impot.total)}</b> d'impôt. Chaque euro de bénéfice en plus coûte ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`
         : `Au rythme actuel, tu ne paieras <b>aucun impôt</b> sur ton LMNP en ${c.an}. Tu peux encore faire <b>${eur(f.marge)}</b> de bénéfice (recettes moins charges) avant de payer quoi que ce soit ; au-delà, chaque euro coûterait ${c.coutParEuroAuDela.toLocaleString('fr-FR')} centimes.`}</p></section>

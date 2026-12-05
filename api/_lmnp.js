@@ -5,7 +5,7 @@
 
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { lireCommun, controleCommun } from './_commun.js';
+import { coherenceCommune, jsonFacultatif } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -702,7 +702,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   // 04/12 (audit 6) : mêmes paramètres que le moteur principal, année comprise (sinon un déficit de N-10 passe en N+1)
   if (!Number.isInteger(ch.an)) throw new Error('projeter : année des chiffres absente (règle des 10 ans des déficits)');
   const f = fiscalite(R - C, ch.total.amort, (ch.fiscal.deficitsParAn && ch.fiscal.deficitsParAn.debut) || ch.fiscal.reportsDebut.deficits, ch.fiscal.reportsDebut.ard, ch.an);
-  const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null, coherence = ch.coherence || []; // audit 6/7 : l'écran Impôt porte erreurs, autocontrôle et écarts avec la base commune
+  const erreurs = [...(ch.erreurs || [])], autocontrole = ch.autocontrole || null, coherence = ch.coherence || [], sourcesNonLues = ch.sourcesNonLues || []; // audit 6/7/8 : erreurs, autocontrôle, écarts et sources non lues
   const impotIR = Math.round(f.imposable * tauxIR / 100);
   const impotPS = Math.round(f.imposable * PRELEVEMENTS_SOCIAUX / 100);
   return {
@@ -711,7 +711,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
     fiscal: f, impot: { ir: impotIR, ps: impotPS, total: impotIR + impotPS },
     // Chaque euro de bénéfice au-delà de la marge coûterait (TMI + 18,6 %) d'impôt
     coutParEuroAuDela: tauxIR + PRELEVEMENTS_SOCIAUX,
-    erreurs, autocontrole, coherence, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok) && !coherence.some((x) => !x.ok)
+    erreurs, autocontrole, coherence, fiable: !erreurs.length && !(autocontrole && !autocontrole.ok) && !coherence.some((x) => !x.ok) && !sourcesNonLues.length, sourcesNonLues, ...(ch.sourceCommune ? { sourceCommune: ch.sourceCommune } : {})
   };
 }
 
@@ -802,18 +802,18 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   const ch = calculerChiffres({ charges, recettes, amortissements, reports, an });
   ch.erreurs.unshift(...illisibles);
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
-  let coherence = [];
-  try { coherence = controleCommun(ch, (await lireCommun(at)).base, an); } catch (e) { if (e.reconnect) throw e; console.warn('commun', e.message); }
+  // 05/12 (audit 8) : base non lue, correction ignorée ou contrôle en échec → sourcesNonLues (fiable = false, bandeau orange)
+  const { coherence, sourceCommune } = await coherenceCommune(at, ch, an), sourcesNonLues = sourceCommune ? [sourceCommune.message] : [];
   const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN });
   ch.erreurs.push(...liasse.erreurs);
-  const data = /** @type {any} */ ({ registre: chemin, maj: new Date().toISOString(), ...ch, coherence, liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
+  const data = /** @type {any} */ ({ registre: chemin, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
   const ac = autocontroleChiffres(ch);
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
   const lues = await contenuJson(at, reglesChemin(an));
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
-  const provLues = await contenuJson(at, provisionsChemin(an)).catch(() => null);
+  const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
   // 03/12 (B8) : provisions N-1 lues dans le FEC de l'année précédente ; la valeur codée en dur ne sert que s'il n'y a pas de FEC
   const fecPrecLu = await fecAnnee(at, an - 1, { entite: 'LMNP' }).catch((e) => { if (e.reconnect) throw e; return null; }), fecPrec = fecPrecLu && !fecPrecLu.rejete ? fecPrecLu : null; // 04/12 (audit) : FEC du LMNP seulement
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
@@ -825,7 +825,7 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   data.autocontrole = { ok: anomalies.length === 0, anomalies, second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };
-  if (!illisibles.length) cacheChiffres = { an, t: Date.now(), data };
+  if (sourcesNonLues.length) data.sourcesNonLues = sourcesNonLues; cacheChiffres = !illisibles.length && !sourcesNonLues.length ? { an, t: Date.now(), data } : null; // audit 8 : ni gardé, ni ancien servi
   return data;
 }
 
