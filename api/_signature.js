@@ -25,7 +25,8 @@ export async function feuilleDe(decl, an, jeton) {
   if (decl === 'lmnp') {
     const at = await jeton();
     if (!at) throw new Error('OneDrive indisponible : feuille non recalculée');
-    return (await (await import('./_lmnp.js')).chiffresLMNP(at, { an })).feuille;
+    const ch = await (await import('./_lmnp.js')).chiffresLMNP(at, { an });
+    return ch.feuille ? { ...ch.feuille, e39: ch.e39 } : ch.feuille;
   }
   if (decl === 'perso') return feuillePerso(an);
   return (await (await import('./_liasse_is.js')).declarationSociete(/** @type {'fci'|'chelsy'} */ (decl), String(an), jeton)).feuille;
@@ -54,6 +55,8 @@ export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire,
   await ecrit(`signature:${decl}:${an}`, sig);
   const note = journal || (async (l) => (await import('./_coeur/guichetProd.js')).noterJournal(l));
   await note({ type: 'Décision', titre: `H4 : feuille ${f.titre} ${an} signée par ${qui}`, resume: `Empreinte ${f.empreinte.slice(0, 12)} ; ${f.lignes.length} cases. Un chiffre qui change annule la signature.` }).catch(() => {});
+  // L5 : feuille LMNP signée = registre 39 C de l'année gardé (B de l'an prochain par bien)
+  if (decl === 'lmnp' && f.e39) { const r = await import('./_registre39c.js'); await ecrit(`registre39c:${an}`, r.registreDe(f.e39, an, await r.datesMiseEnLocation())); }
   // S2 : feuille d'une société signée pour un exercice passé = clôture (instantané signé, sans écraser)
   let cloture = null;
   if (['fci', 'chelsy'].includes(decl) && an < new Date().getFullYear()) {

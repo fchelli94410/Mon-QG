@@ -35,6 +35,7 @@
 | `api/_controles_compta.js` | Contrôles bloquants des déclarations (lot 2, 05/12) : terrain amorti, amortissement qui crée un déficit, composants ≠ prix hors terrain, 2042 C PRO ≠ 2031, compte du 3916 disparu |
 | `api/_locataires.js` | Quarantaine locataires (SEC2, 05/12) : pièce d’identité, dossier de location, garant, avis d’impôt dans 11.LMNP… jamais lus ni envoyés à l’IA (règles dans config/lmnp.json « locataires ») |
 | `api/_porte.js` | Porte d’écriture compta (SEC1, 05/12) : toute écriture compta refusée (423) si la dernière sauvegarde vérifiée a plus de 26 h |
+| `api/_registre39c.js` | Registre 39 C par bien (L5, 05/12) : H de chaque bien gardé à la signature LMNP, devient B l’an prochain ; date de mise en location ; stock = total de l’état 39 C |
 | `api/_regles_gel.js` | Règles par année et gel (R1, R2, 05/12) : règles d’une année = celles qui la couvrent ; empreinte gelée dans config/fiscalite.json › gels ; règle gelée modifiée = test rouge et alerte bloquante |
 | `api/_signature.js` | « Je signe » (FCR3, 05/12) : feuille recalculée côté serveur, refus si rouge ou sans sauvegarde, signature et version gardées, ligne H4 au journal ; feuille perso |
 | `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer |

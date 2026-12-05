@@ -28,7 +28,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | L2 | Recouper chaque année la liasse avec la plaquette du cabinet | partiel | tests/lmnp.mjs | même recoupement pour 2026 | api/_lmnp.js | S |
 | L3 | Reports à jour après toute correction | fait | tests/ecarts-2025.test.js, tests/copie-test.test.js |  | api/_lmnp_calculs.js | M |
 | L4 | Loi de finances 2027 : texte voté intégré, daté, sourcé | fait | tests/loi-finances.test.js | texte voté intégré, daté, sourcé | config/fiscalite.json | M |
-| L5 | Registre 39 C bien par bien, avec date de mise en location et stock au 31/12/2026 | manque |  | stock par bien = total de l'état 39 C | api/_lmnp_calculs.js | M |
+| L5 | Registre 39 C bien par bien, avec date de mise en location et stock au 31/12/2026 | fait | tests/registre39c.test.js | stock par bien = total de l'état 39 C | api/_registre39c.js, api/_signature.js | M |
 | L6 | Cumul des amortissements réellement déduits, suivi à part (plus-value en cas de vente) | manque |  | cumul par bien = somme des années |  | S |
 | L7 | Contrôles bloquants : terrain jamais amorti ; composants = prix hors terrain ; l'amortissement ne crée pas de déficit | partiel | tests/controles-compta.test.js | terrain amorti et amortissement créant un déficit bloquent (CP19, CP20, contrôles de la liasse) ; composants ≠ prix hors terrain : règle prête, prix d’achat hors terrain par bien à renseigner (actes) | api/_controles_compta.js, api/_lmnp_liasse.js, api/_lmnp_calculs.js | M |
 | L8 | Quote-part branchée sur les lignes mixtes (Montévrain 27,94 %, Saint-Maurice 64,1 %) | partiel | tests/controles.test.js | chaque ligne mixte recalculée au centime (CP17) | api/_lmnp_calculs.js | S |
