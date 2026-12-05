@@ -183,6 +183,7 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
 }
 
 // Un lot borné : fichiers sans fiche (ou changés) lus un par un tant qu'il reste du temps. fin = true quand tout est à jour.
+const PARALLELE = 4;
 /** @param {any[]} fichiers @param {{ depot?: any, lire: (f: any) => Promise<any>, ia: (consigne: string) => Promise<any>, budgetMs?: number, max?: number, horloge?: () => number, reserveMs?: number }} o */
 export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, ia, budgetMs = 45000, max = 15, horloge = Date.now, reserveMs = 20000 }) {
   const debut = horloge();
@@ -190,11 +191,12 @@ export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, i
   const connues = await depot.lire(lisibles.map((f) => f.id));
   const afaire = lisibles.filter((f) => aRelire(connues.get(f.id), f, horloge()));
   const lues = [];
-  for (const f of afaire) {
+  // 05/12 : 4 fichiers lus en même temps (un par un, un lot n'en lisait qu'un : 927 fichiers = 13 h)
+  for (let i = 0; i < afaire.length; i += PARALLELE) {
     if (lues.length >= max || horloge() - debut > budgetMs - reserveMs) break;
-    const fiche = await lireUneFiche(f, { lire, ia });
-    await depot.ecrire([fiche]); // écrite tout de suite : un lot coupé par le temps ne perd rien
-    lues.push(fiche);
+    const fiches = await Promise.all(afaire.slice(i, Math.min(i + PARALLELE, i + max - lues.length)).map((f) => lireUneFiche(f, { lire, ia })));
+    await depot.ecrire(fiches); // écrites tout de suite : un lot coupé par le temps ne perd rien
+    lues.push(...fiches);
   }
   const erreurs = lues.filter((x) => x.erreur).map((x) => ({ nom: x.nom, erreur: x.erreur }));
   return { suivis: lisibles.length, aJour: lisibles.length - afaire.length, lues: lues.length, erreurs, restants: afaire.length - lues.length, fin: afaire.length === lues.length };
@@ -207,14 +209,16 @@ export async function fichiersLMNP(at, an) {
   const L = await import('./_lmnp.js');
   const cat = L.catalogueRegle(L.BIENS, null), out = [], vus = new Set();
   const biens = cat.map((b) => ({ id: b.id, nom: b.nom }));
-  for (const b of cat) {
+  // 05/12 : tous les dossiers listés en même temps (un par un, la liste mangeait le temps du lot)
+  const taches = cat.flatMap((b) => {
     const docs = b.docs.map((d0) => L.docDeLAnnee(d0, an)).filter((d) => !d.absent).map((d) => ({ id: d.id, nom: d.nom, freq: d.freq }));
     const chemins = [...L.dossiersLus(b, an), ...b.docs.filter((d) => d.dossier).flatMap((d) => [`${d.dossier}/${an}`, `${d.dossier}/${an + 1}`])];
-    for (const c of chemins) {
-      const lu = await L.fichiersDe(at, c);
-      for (const f of L.fichiersPropres(b, lu.fichiers || [], cat, an)) if (!vus.has(f.id)) { vus.add(f.id); out.push({ ...f, bien: b.id, docs, biens }); }
-    }
-  }
+    return chemins.map((c) => ({ b, docs, c }));
+  });
+  const listes = await Promise.all(taches.map((t) => L.fichiersDe(at, t.c)));
+  taches.forEach(({ b, docs }, i) => {
+    for (const f of L.fichiersPropres(b, listes[i].fichiers || [], cat, an)) if (!vus.has(f.id)) { vus.add(f.id); out.push({ ...f, bien: b.id, docs, biens }); }
+  });
   return out;
 }
 export async function fichiersGestion(at, societe, an) {
