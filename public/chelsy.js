@@ -6,6 +6,7 @@
   const eur = (n) => (n == null ? '–' : Math.round(n).toLocaleString('fr-FR') + ' €');
   let onglet = new URLSearchParams(location.search).get('o') || 'manque';
   const AN = new Date().getFullYear(); // année des documents attendus (20/11, audit : plus d'année écrite en dur)
+  let liasse = null, liasseAn = AN - 1; // 05/12 : onglet Déclaration (public/liasse-is.js)
   let dep = null; // 26/11 : dépenses du mois et note de frais (public/depenses.js)
   let d = null, manque = null, loyer12 = true;
   // 04/12 (audit M10) : années lues dans la réponse (d.annee = année estimée, d.anneeCloturee), plus écrites en dur
@@ -36,6 +37,10 @@
     try { manque = await api('/api/gestion?s=chelsy&an=' + AN); } catch (e) { if (e.message === 'connexion') return; manque = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'manque' || onglet === 'collecte') rendu();
   }
+  async function chargerLiasse() {
+    try { liasse = await api('/api/chelsy?vue=declaration&an=' + liasseAn); } catch (e) { if (e.message === 'connexion') return; liasse = { erreur: window.QG_lisible(e.message) }; }
+    if (onglet === 'declaration') rendu();
+  }
   async function chargerDep() {
     try { dep = await api('/api/chelsy?vue=depenses&an=' + AN); } catch (e) { if (e.message === 'connexion') return; dep = { erreur: window.QG_lisible(e.message) }; }
     if (onglet === 'depenses') rendu();
@@ -54,7 +59,7 @@
 
   // 26/11 (Franck) : mêmes onglets, même ordre dans les 4 outils : Ce qui manque, année en cours, année clôturée, …, Collecte
   // 04/12 (audit M10) : noms des onglets d'année tirés des données (en janvier suivant : « AAAA à clôturer », pas « en cours »)
-  const ONGLETS = () => [['manque', 'Ce qui manque'], ['encours', `${anE()} ${new Date().getFullYear() > anE() ? 'à clôturer' : 'en cours'}`], ['cloture', `${anC()} clôturé`], ['depenses', 'Dépenses du mois'], ['collecte', 'Collecte']];
+  const ONGLETS = () => [['manque', 'Ce qui manque'], ['encours', `${anE()} ${new Date().getFullYear() > anE() ? 'à clôturer' : 'en cours'}`], ['cloture', `${anC()} clôturé`], ['depenses', 'Dépenses du mois'], ['declaration', 'Déclaration'], ['collecte', 'Collecte']];
   function entete() {
     return `<header class="entete"><h1>Chelsy Invest</h1><a class="btn" href="/comptes" style="margin-left:auto;text-decoration:none">← Mes comptes</a></header>
       <nav class="onglets">${ONGLETS().map(([id, nom]) => `<button data-o="${id}" class="${id === onglet ? 'actif' : ''}">${nom}</button>`).join('')}</nav>`;
@@ -121,11 +126,12 @@
   const chiffres = (vue) => (!d ? '<p class="charge">Chargement…</p>' : d.erreur ? `<div class="bloc"><p class="erreur">Chiffres indisponibles : ${esc(d.erreur)}</p></div>` : vue());
   function rendu() {
     ongletAnnee();
-    const corps = onglet === 'depenses' ? window.Depenses.html(dep, 'Chelsy') : onglet === 'encours' ? chiffres(vue2026) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vue2025);
+    const corps = onglet === 'declaration' ? window.LiasseIS.html(liasse, 'Chelsy Invest') : onglet === 'depenses' ? window.Depenses.html(dep, 'Chelsy') : onglet === 'encours' ? chiffres(vue2026) : /^\d{4}$/.test(onglet) ? chiffres(() => '') : onglet === 'manque' ? vueManque() : onglet === 'collecte' ? window.OuTrouver.html(manque, 'de Chelsy Invest') : chiffres(vue2025);
     app.innerHTML = entete() + corps;
     brancherJeu();
+    if (onglet === 'declaration' && liasse) window.LiasseIS.brancher(app, (an) => { liasseAn = an; liasse = null; rendu(); chargerLiasse(); });
     if (onglet === 'depenses' && dep) window.Depenses.brancher(app, { dep, an: AN, recharger: () => { dep = null; rendu(); chargerDep(); } });
-    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if ((onglet === 'manque' || onglet === 'collecte') && !manque) chargerManque(); if (onglet === 'depenses' && !dep) chargerDep(); rendu(); }; });
+    app.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { onglet = b.dataset.o; history.replaceState(null, '', '/chelsy?o=' + onglet); if ((onglet === 'manque' || onglet === 'collecte') && !manque) chargerManque(); if (onglet === 'depenses' && !dep) chargerDep(); if (onglet === 'declaration' && !liasse) chargerLiasse(); rendu(); }; });
     const c = document.getElementById('c-loyer');
     if (c) c.onchange = () => { loyer12 = c.checked; rendu(); };
   }
@@ -134,4 +140,5 @@
   charger();
   if (onglet === 'manque' || onglet === 'collecte') chargerManque();
   if (onglet === 'depenses') chargerDep();
+  if (onglet === 'declaration') chargerLiasse();
 })();

@@ -1,0 +1,242 @@
+// Liasse des sociétés à l'impôt sur les sociétés (FCI, Chelsy Invest), régime simplifié : cases 2033-A, B, C, D, F, G et 2065
+// à recopier soi-même sur impots.gouv (05/12/2026, failles A01 à A04).
+// Source : le FEC de l'année (lu par api/_fec.js) = la comptabilité en partie double tenue par le cabinet.
+// Passage des comptes aux cases : config/liasse_is.json (formulaire 2033-SD 2026 et sa notice). Corrections fiscales
+// (réintégrations, déductions, pertes d'avant) : config/<société>.json, bloc « liasse », car elles ne sont pas dans le FEC.
+// Montants calculés en centimes, cases rendues en euros arrondis. Un compte non classé ou un écart = signalé, jamais un zéro caché.
+import { LIASSE_IS, FISCALITE } from './_config.js';
+import { impotSocietes, reporterDeficits } from './_chelsy.js';
+
+const euros = (c) => Math.round(c / 100);
+const commence = (num, pref) => pref.some((p) => num.startsWith(p));
+const somme = (o, cles) => cles.reduce((s, k) => s + (o[k] || 0), 0);
+
+// Classe chaque compte du FEC dans une case. → { centimes: {case: c}, details: {case: [{num, lib, montant}]}, nonClasses: [] }
+/** @param {Record<string, any>} comptes @param {any[]} regles @param {(num: string) => boolean} garder */
+export function classer(comptes, regles, garder) {
+  const centimes = {}, details = {}, nonClasses = [];
+  for (const [num, c] of Object.entries(comptes).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!garder(num)) continue;
+    const solde = c.debit - c.credit; // débit moins crédit
+    if (!solde) continue;
+    const r = regles.find((x) => commence(num, x.p) && (!x.solde || x.solde === 'net' || (x.solde === 'debiteurs' ? solde > 0 : solde < 0)));
+    if (!r) { nonClasses.push({ num, lib: c.lib, solde }); continue; }
+    const m = r.sens === 'P' ? -solde : solde;
+    centimes[r.case] = (centimes[r.case] || 0) + m;
+    (details[r.case] || (details[r.case] = [])).push({ num, lib: c.lib, montant: m });
+  }
+  return { centimes, details, nonClasses };
+}
+
+// Tableau 2033-C (immobilisations et amortissements) : début = à-nouveaux, augmentations = débits de l'année, diminutions = crédits.
+// Chaque règle donne les 4 codes de cases (début, augmentations, diminutions, fin) ; totaux 490-496 et 570-576.
+function immobilisations(comptes, regles) {
+  const cases = {}; const tot = { b: [0, 0, 0, 0], a: [0, 0, 0, 0] };
+  const pris = new Set();
+  for (const r of regles) {
+    const b = [0, 0, 0, 0], a = [0, 0, 0, 0];
+    for (const [num, c] of Object.entries(comptes)) {
+      if (pris.has(num)) continue;
+      const o = c.ouverture || { debit: 0, credit: 0 };
+      if (commence(num, r.p) && !/^2[89]/.test(num)) {
+        pris.add(num);
+        b[0] += o.debit - o.credit; b[1] += c.debit - o.debit; b[2] += c.credit - o.credit; b[3] += c.debit - c.credit;
+      } else if (r.pa && commence(num, r.pa)) {
+        pris.add(num);
+        a[0] += o.credit - o.debit; a[1] += c.credit - o.credit; a[2] += c.debit - o.debit; a[3] += c.credit - c.debit;
+      }
+    }
+    b.forEach((v, i) => { cases[r.brut[i]] = euros(v); tot.b[i] += v; });
+    if (r.amort) a.forEach((v, i) => { cases[r.amort[i]] = euros(v); tot.a[i] += v; });
+  }
+  tot.b.forEach((v, i) => { cases[String(490 + 2 * i)] = euros(v); });
+  tot.a.forEach((v, i) => { cases[String(570 + 2 * i)] = euros(v); });
+  return { cases, augmentations: euros(tot.b[1]) };
+}
+
+// 2033-D cadre I (provisions) : même lecture que les amortissements (début, dotations, reprises, fin) ; totaux 680-686.
+function provisions(comptes, regles) {
+  const cases = {}, tot = [0, 0, 0, 0], pris = new Set();
+  for (const r of regles || []) {
+    const v = [0, 0, 0, 0];
+    for (const [num, c] of Object.entries(comptes)) {
+      if (pris.has(num) || !commence(num, r.p)) continue;
+      pris.add(num);
+      const o = c.ouverture || { debit: 0, credit: 0 };
+      v[0] += o.credit - o.debit; v[1] += c.credit - o.credit; v[2] += c.debit - o.debit; v[3] += c.credit - c.debit;
+    }
+    v.forEach((x, i) => { cases[r.cases[i]] = euros(x); tot[i] += x; });
+  }
+  tot.forEach((x, i) => { cases[String(680 + 2 * i)] = euros(x); });
+  return cases;
+}
+
+// Correction fiscale lue dans la configuration : { case, libelle, montant (euros) }. Montant illisible = erreur.
+function corrections(liste, nom, erreurs) {
+  const parCase = {};
+  for (const [i, x] of (liste || []).entries()) {
+    if (!x || !/^\d{3}$/.test(String(x.case)) || typeof x.montant !== 'number' || !Number.isFinite(x.montant)) { erreurs.push(`${nom} ligne ${i + 1} illisible (case et montant en euros attendus)`); continue; }
+    parCase[x.case] = (parCase[x.case] || 0) + Math.round(x.montant);
+  }
+  return parCase;
+}
+
+// Balance (soldes du grand livre, quand le cabinet n'a pas encore donné le FEC) → même forme que parseFEC.
+// lignes : [{ num, lib, ouverture, solde }] en euros, débit positif, crédit négatif. Montant illisible = erreur.
+/** @param {any[]} lignes */
+export function balanceVersComptes(lignes) {
+  const comptes = {}, erreurs = []; let debit = 0, credit = 0;
+  for (const [i, l] of (lignes || []).entries()) {
+    const num = String(l && l.num || '');
+    if (!/^\d{3,}$/.test(num) || typeof l.solde !== 'number' || typeof l.ouverture !== 'number') { erreurs.push(`balance ligne ${i + 1} illisible`); continue; }
+    const o = Math.round(l.ouverture * 100), s = Math.round(l.solde * 100);
+    const ouv = { debit: Math.max(o, 0), credit: Math.max(-o, 0) };
+    const c = { lib: l.lib || '', ouverture: ouv, debit: ouv.debit + Math.max(s - o, 0), credit: ouv.credit + Math.max(o - s, 0) };
+    comptes[num] = c; debit += c.debit; credit += c.credit;
+  }
+  return { comptes, erreurs, equilibre: { debit, credit, ok: debit === credit }, annee: null };
+}
+
+/**
+ * @param {any} fec résultat de parseFEC (ou de balanceVersComptes) (comptes avec à-nouveaux)
+ * @param {{ fiscal?: any, societe?: any, regles?: any }} [opts]
+ */
+export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_IS } = {}) {
+  const erreurs = [], points = [], controles = [];
+  if (!fec || !fec.comptes) return { erreurs: ['FEC absent ou illisible'] };
+  const comptes = fec.comptes;
+  for (const e of fec.erreurs || []) erreurs.push(e);
+  // Bilan : classes 1 à 5 ; résultat : classes 6 et 7
+  const bil = classer(comptes, regles.bilan, (n) => /^[1-5]/.test(n));
+  const res = classer(comptes, regles.resultat, (n) => /^[67]/.test(n));
+  const dont = classer(comptes, regles.dont, (n) => /^[1-5]/.test(n));
+  const dontR = classer(comptes, regles.dontResultat || [], (n) => /^6/.test(n));
+  for (const x of [...bil.nonClasses, ...res.nonClasses]) erreurs.push(`compte ${x.num} « ${x.lib} » (solde ${(x.solde / 100).toFixed(2)} €) : aucune case prévue dans config/liasse_is.json`);
+
+  // 2033-B : compte de résultat. Totaux = total exact en centimes arrondi (comme la liasse déposée par le cabinet).
+  const Bc = { ...res.centimes };
+  const PROD = ['210', '214', '218', '222', '224', '226', '230'], CHEX = ['234', '236', '238', '240', '242', '244', '250', '252', '254', '256', '262'];
+  Bc['232'] = somme(Bc, PROD); Bc['264'] = somme(Bc, CHEX); Bc['270'] = Bc['232'] - Bc['264'];
+  Bc['310'] = Bc['232'] + somme(Bc, ['280', '290']) - Bc['264'] - somme(Bc, ['294', '300', '306']);
+  const B = {};
+  for (const k of [...PROD, '232', ...CHEX, '264', '270', '280', '290', '294', '300', '306', '310']) B[k] = euros(Bc[k] || 0);
+  for (const [k, v] of Object.entries(dontR.centimes)) B[k] = euros(v);
+
+  // 2033-A : bilan (colonne 1 brut, 2 amortissements, 3 net ; passif en net)
+  const Ac = { ...bil.centimes };
+  Ac['136'] = (Ac['136'] || 0) + Bc['310']; // résultat de l'exercice : comptes 12 + produits − charges
+  const lignesActif = [['010', '012'], ['014', '016'], ['028', '030'], ['040', '042'], ['050', '052'], ['060', '062'], ['064', '066'], ['068', '070'], ['072', '074'], ['092', '094'], ['080', '082'], ['084', '086']];
+  Ac['044'] = somme(Ac, ['010', '014', '028', '040']); Ac['048'] = somme(Ac, ['012', '016', '030', '042']);
+  Ac['096'] = somme(Ac, ['050', '060', '064', '068', '072', '092', '080', '084']); Ac['098'] = somme(Ac, ['052', '062', '066', '070', '074', '094', '082', '086']);
+  Ac['110'] = Ac['044'] + Ac['096']; Ac['112'] = Ac['048'] + Ac['098'];
+  const PASSIF = ['120', '124', '126', '130', '132', '134', '136', '137', '140', '154', '156', '164', '166', '172', '173', '175', '174'];
+  Ac['142'] = somme(Ac, ['120', '124', '126', '130', '132', '134', '136', '137', '140']);
+  Ac['176'] = somme(Ac, ['156', '164', '166', '172', '173', '175', '174']);
+  Ac['180'] = Ac['142'] + (Ac['154'] || 0) + Ac['176'];
+  const A = {};
+  for (const [b, a] of [...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']]) { A[b] = euros(Ac[b] || 0); A[a] = euros(Ac[a] || 0); }
+  for (const k of [...PASSIF, '142', '176', '180']) A[k] = euros(Ac[k] || 0);
+  const net = Object.fromEntries([...lignesActif, ['044', '048'], ['096', '098'], ['110', '112']].map(([b, a]) => [b, euros((Ac[b] || 0) - (Ac[a] || 0))]));
+  for (const [k, v] of Object.entries(dont.centimes)) A[k] = euros(v);
+
+  // 2033-C : immobilisations
+  const C = immobilisations(comptes, regles.immobilisations);
+  A['182'] = C.augmentations;
+
+  // 2033-B cadre B : résultat fiscal ; corrections fiscales venues de la configuration
+  if (!fiscal) points.push({ titre: 'Corrections fiscales à saisir', detail: 'Aucune réintégration ni déduction saisie (bloc « liasse » de la configuration) : le résultat fiscal ci-dessous est le résultat comptable plus l’impôt sur les sociétés.' });
+  const rein = corrections(fiscal && fiscal.reintegrations, 'réintégration', erreurs);
+  const ded = corrections(fiscal && fiscal.deductions, 'déduction', erreurs);
+  B['312'] = Math.max(0, B['310']); B['314'] = Math.max(0, -B['310']);
+  for (const k of ['316', '318', '322', '330']) B[k] = rein[k] || 0;
+  // L'impôt sur les sociétés (comptes 695 à 698) n'est pas déductible : réintégré ligne 324 (notice). Les réductions et
+  // crédits d'impôt passés en produit (699, ex. mécénat) ne sont pas imposables : déduits ligne 350, comme sur la liasse
+  // Chelsy 2025 (« MEC-Réduction d'impôt mécénat 600 » dans les divers à déduire).
+  const impotCharge = Object.entries(comptes).filter(([n]) => /^69[5-8]/.test(n)).reduce((t, [, c]) => t + c.debit - c.credit, 0);
+  const impotProduit = Object.entries(comptes).filter(([n]) => n.startsWith('699')).reduce((t, [, c]) => t + c.credit - c.debit, 0);
+  B['324'] = euros(impotCharge) + (rein['324'] || 0);
+  B['342'] = ded['342'] || 0; B['350'] = euros(impotProduit) + (ded['350'] || 0);
+  const autoDetail = { 324: euros(impotCharge), 350: euros(impotProduit) };
+  const inconnues = [...Object.keys(rein).filter((k) => !['316', '318', '322', '324', '330'].includes(k)), ...Object.keys(ded).filter((k) => !['342', '350'].includes(k))];
+  for (const k of inconnues) erreurs.push(`case ${k} : correction fiscale non prise en charge (cases 316, 318, 322, 324, 330, 342, 350)`);
+  const fiscalRes = B['310'] + somme(B, ['316', '318', '322', '324', '330']) - somme(B, ['342', '350']);
+  B['352'] = Math.max(0, fiscalRes); B['354'] = Math.max(0, -fiscalRes);
+  const stock = fiscal && typeof fiscal.deficitsAvant === 'number' ? Math.round(fiscal.deficitsAvant) : null;
+  if (stock === null) points.push({ titre: 'Pertes des années d’avant inconnues', detail: 'Saisir « deficitsAvant » (ligne 870 de la 2033-D de l’an dernier) dans le bloc « liasse » : sans elle, aucune perte ancienne n’est déduite.' });
+  const rep = reporterDeficits(stock || 0, fiscalRes);
+  B['360'] = stock || 0; B['360_imputes'] = rep.imputes;
+  B['370'] = rep.imposable; B['372'] = B['354'];
+  const D = { ...provisions(comptes, regles.provisions), 982: stock || 0, 983: rep.imputes, 984: (stock || 0) - rep.imputes, 860: B['354'], 870: rep.fin };
+
+  // 2065 : récapitulation (cadre C) et impôt
+  const plafond = FISCALITE.impotSocietes.plafondTauxReduit;
+  const d2065 = { beneficeTauxReduit: Math.min(rep.imposable, plafond), beneficeTauxNormal: Math.max(0, rep.imposable - plafond), deficit: B['354'], impot: impotSocietes(rep.imposable) };
+  // Relevé de solde 2572 : impôt − réductions et crédits d'impôt (mécénat…, reportables 5 ans) − acomptes versés
+  const reds = (fiscal && fiscal.reductions) || [];
+  const totalRed = reds.reduce((t, r) => t + (typeof r.montant === 'number' ? Math.round(r.montant) : 0), 0);
+  const imputees = Math.min(d2065.impot, totalRed);
+  const acomptes = fiscal && typeof fiscal.acomptes === 'number' ? Math.round(fiscal.acomptes) : null;
+  if (acomptes === null) points.push({ titre: 'Acomptes d’impôt inconnus', detail: 'Saisir « acomptes » (versés dans l’année, 0 si l’impôt de l’an dernier était sous 3 000 €) : sans eux, le solde à payer n’est pas calculé.' });
+  const d2572 = { impot: d2065.impot, reductions: reds, reductionsImputees: imputees, reductionsReportees: totalRed - imputees, acomptes, solde: acomptes === null ? null : d2065.impot - imputees - acomptes };
+  const ecartRed = totalRed - euros(impotProduit);
+  if (totalRed || impotProduit) controles.push({ nom: 'Réductions d’impôt saisies = compte 699', ok: ecartRed === 0, detail: ecartRed ? `écart ${ecartRed} € entre les réductions saisies et le compte 699` : '' });
+  if (rep.imposable > 0) points.push({ titre: 'Taux réduit de 15 %', detail: 'Pris sur les 42 500 premiers euros : la société doit être détenue à 75 % au moins par des personnes physiques et faire moins de 10 M€ de chiffre d’affaires.' });
+
+  // 2065 bis : cadre H (SARL : parts de chaque associé et sommes versées au gérant, comptes 644) et cadre G (distributions)
+  const remun = euros(Object.entries(comptes).filter(([n]) => n.startsWith('644')).reduce((t, [, c]) => t + c.debit - c.credit, 0));
+  const assoc = (societe && societe.capital && societe.capital.associes) || [];
+  const d2065bis = { H: assoc.map((x) => ({ nom: x.nom, parts: x.parts, remuneration: x.gerant ? remun : 0 })),
+    distributions: fiscal && typeof fiscal.distributions === 'number' ? Math.round(fiscal.distributions) : null };
+  if (remun && !assoc.some((x) => x.gerant)) points.push({ titre: '2065 bis : gérant à indiquer', detail: `${remun} € versés au gérant (comptes 644) : marquer l’associé gérant (« gerant »: true) dans la configuration.` });
+  if (d2065bis.distributions === null) points.push({ titre: '2065 bis : dividendes', detail: 'Saisir « distributions » (dividendes versés dans l’année, 0 si aucun) dans le bloc « liasse ».' });
+
+  // Contrôles : zéro écart sans cause écrite
+  const ecartBilan = Ac['110'] - Ac['112'] - Ac['180']; // en centimes : nul si le FEC est équilibré et tous les comptes classés
+  controles.push({ nom: 'Actif net = passif (110 − 112 = 180)', ok: ecartBilan === 0, detail: ecartBilan ? `écart ${(ecartBilan / 100).toFixed(2)} € : compte sans case ou FEC déséquilibré` : '' });
+  controles.push({ nom: 'Résultat du bilan = résultat du compte de résultat (136 = 310)', ok: Ac['136'] - (bil.centimes['136'] || 0) === Bc['310'] && A['136'] === B['310'], detail: A['136'] === B['310'] ? '' : `écart ${A['136'] - B['310']} € : comptes 12 non soldés (résultat d’une autre année ?)` });
+  controles.push({ nom: 'FEC équilibré', ok: !!(fec.equilibre && fec.equilibre.ok), detail: fec.equilibre && !fec.equilibre.ok ? 'débit ≠ crédit' : '' });
+  controles.push({ nom: 'Tous les comptes ont une case', ok: !bil.nonClasses.length && !res.nonClasses.length, detail: `${bil.nonClasses.length + res.nonClasses.length} compte(s) sans case` });
+  controles.push({ nom: 'Pertes reportées (2033-D) : 982 − 983 + 860 = 870', ok: D[982] - D[983] + D[860] === D[870], detail: '' });
+
+  // 2033-F (capital) et 2033-G (filiales) : lus dans la configuration de la société
+  const F = societe && societe.capital ? societe.capital : null;
+  const G = societe && societe.filiales ? societe.filiales : null;
+  if (!F) points.push({ titre: '2033-F à compléter', detail: 'Associés détenant 10 % ou plus du capital : à saisir dans la configuration (bloc « societe.capital »).' });
+  if (!G) points.push({ titre: '2033-G à compléter', detail: 'Sociétés détenues à 10 % ou plus : à saisir dans la configuration (bloc « societe.filiales »).' });
+
+  points.push({ titre: 'Totaux arrondis', detail: 'Chaque total est le total exact arrondi à l’euro, comme sur la liasse du cabinet : il peut différer d’1 € de la somme des lignes arrondies. Recopie les totaux tels quels.' });
+  return { annee: fec.annee || null, corrections: { reintegrations: (fiscal && fiscal.reintegrations) || [], deductions: (fiscal && fiscal.deductions) || [], automatiques: autoDetail }, a: { cases: A, net, details: { ...bil.details, ...dont.details } }, b: { cases: B, details: res.details }, c: C.cases, d: D, f: F, g: G, d2065, d2065bis, d2572,
+    controles, points, erreurs };
+}
+
+// Liasse d'une société pour une année : le FEC de l'année (OneDrive) s'il est lu et juste ; sinon la balance saisie dans
+// la configuration (soldes du grand livre) ; sinon rien, avec la raison. cfg = config/fci.json ou config/chelsy.json.
+/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent) */
+export function liasseSociete(cfg, an, fec) {
+  const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
+  const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
+  if (fec && fec.comptes && !fec.rejete) return { an, source: { type: 'fec', nom: fec.nom || `FEC ${an}` }, ...liasseIS(fec, opts) };
+  if (annee && annee.balance) {
+    const r = liasseIS(balanceVersComptes(annee.balance), opts);
+    return { an, source: { type: 'balance', nom: annee.source || 'balance saisie dans la configuration' }, ...r,
+      points: [...(fec && fec.rejete ? [{ titre: 'FEC refusé', detail: `${fec.nom} : ${fec.anomalies.map((x) => x.detail).join(' ; ')}` }] : []), ...(r.points || [])] };
+  }
+  return { an, absent: true, raison: fec && fec.rejete ? `FEC ${an} refusé (${fec.nom}) : ${fec.anomalies.map((x) => x.detail).join(' ; ')}`
+    : `Pas de FEC ${an} dans OneDrive ni de balance ${an} dans la configuration : demande le FEC ${an} au cabinet (ou exporte-le de ton logiciel) et range-le dans le dossier « Bilans et impôts » de la société.` };
+}
+
+/**
+ * Route « Déclaration » de FCI ou Chelsy : FEC de l'année lu sur OneDrive s'il y a un jeton, sinon la balance de la config.
+ * @param {'fci'|'chelsy'} op
+ * @param {string|null} texteAn année demandée (par défaut l'année dernière)
+ * @param {() => Promise<string|null>} jeton
+ */
+export async function declarationSociete(op, texteAn, jeton) {
+  const { anValide } = await import('./_lmnp_dates.js');
+  const an = anValide(texteAn) || new Date().getFullYear() - 1;
+  const { fecAnnee } = await import('./_compta.js');
+  const { FCI, CHELSY } = await import('./_config.js');
+  const at = await jeton();
+  const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : null;
+  return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec), horsLigne: !at };
+}
