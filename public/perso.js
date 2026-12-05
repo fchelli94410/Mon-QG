@@ -127,7 +127,23 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vue2044((d.d2044 || []).find((x) => x.annee === anC()))}`;
+  }
+
+  // 05/12 (faille A06) : déclaration des revenus fonciers 2044, chaque ligne à recopier sur impots.gouv
+  function vue2044(x) {
+    if (!x) return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2><p class="sous">Montants par immeuble pas encore saisis (config/perso.json › d2044).</p></section>`;
+    const lignes = (im) => Object.entries(im.lignes).map(([k, v]) => `<tr><td>Ligne ${k}</td><td>${eur(v)}</td></tr>`).join('');
+    const ko = x.controles.filter((c) => !c.ok);
+    const cases = ['420', '431', '432', '433', '436', '437', '438', '439', '441', '442', '4BA', '4BB', '4BC', '4BD'].filter((k) => x.cases[k] != null && (x.cases[k] !== 0 || /^4B/.test(k)));
+    return `<section class="bloc"><h2>Revenus fonciers (2044) ${anC()}</h2>
+      ${x.erreurs.map((e) => `<p class="sous">❌ ${esc(e)}</p>`).join('')}
+      ${x.immeubles.map((im) => `<h3>${esc(im.nom)}</h3><table class="calcul"><tbody>${lignes(im)}
+        <tr class="tot"><td>215 Total des recettes</td><td>${eur(im[215])}</td></tr><tr class="tot"><td>240 Total des frais</td><td>${eur(im[240])}</td></tr>
+        <tr class="tot"><td>263 Bénéfice ou déficit</td><td>${eur(im[263])}</td></tr></tbody></table>`).join('')}
+      <h3>Résultat et cases de la 2042</h3><table class="calcul"><tbody>${cases.map((k) => `<tr><td>${/^4B/.test(k) ? 'Case' : 'Ligne'} ${k}</td><td>${eur(x.cases[k])}</td></tr>`).join('')}</tbody></table>
+      ${x.points.map((p) => `<p class="sous">• ${esc(p.titre)} : ${esc(p.detail)}</p>`).join('')}
+      <p class="sous">${ko.length ? `❌ ${ko.map((c) => esc(c.nom)).join(' ; ')}` : '✅ Chaque case retombe sur la déclaration déposée.'} Source : ${esc(x.source || '')}.</p></section>`;
   }
 
   function vue2026() {
