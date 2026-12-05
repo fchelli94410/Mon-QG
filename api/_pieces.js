@@ -84,7 +84,7 @@ export function aRelire(fiche, f, maintenant = Date.now()) {
   if (/^ia indisponible/.test(e)) return maintenant - (instant(fiche.lu_le) || 0) > 60e3; // IA saturée : repris au passage suivant
   return !!e && maintenant - (instant(fiche.lu_le) || 0) > ATTENTE_ECHEC_MS;
 }
-export const ESSAIS_MAX = 2, LIMITE_FICHIER_MS = 20000, TAILLE_MAX = 15e6;
+export const LISTE_MS = 30 * 60e3, ESSAIS_MAX = 2, LIMITE_FICHIER_MS = 20000, TAILLE_MAX = 15e6;
 const numeroEssai = (fiche) => { const m = /^(?:en cours|trop long) (\d+)/.exec(String((fiche && fiche.erreur) || '')); return m ? Number(m[1]) : 0; };
 // Partage de la pile entre robots lancés en même temps (part k sur n) : chaque fichier appartient à une seule part
 export const partDe = (id, n) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; };
@@ -158,7 +158,10 @@ export function depotSupabase(opts = {}) {
     async ecrire(lignes) {
       if (!lignes.length) return;
       await appel(`${TABLE}?on_conflict=id`, { method: 'POST', body: JSON.stringify(lignes), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-    }
+    },
+    // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
+    async listeLire(c) { const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] && Date.now() - Date.parse(l[0].maj) < LISTE_MS ? l[0].valeur : null; },
+    async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); }
   };
 }
 // Version tests : en mémoire
@@ -283,9 +286,16 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
   if (!source) throw new Error('domaine inconnu : ' + domaine);
   const t0 = Date.now();
   const annee = Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
-  const fichiers = await source(at, annee);
+  const depot = depotSupabase(), cleListe = `pieces-liste:${domaine}:${annee}`;
+  let fichiers = null;
+  try { const v = await depot.listeLire(cleListe); if (v) fichiers = v.fichiers.map((f) => ({ ...f, docs: v.docs[f.bien] || [], biens: v.biens })); } catch { fichiers = null; }
+  if (!fichiers) {
+    fichiers = await source(at, annee);
+    const docs = {}; for (const f of fichiers) docs[f.bien] = f.docs;
+    await depot.listeEcrire(cleListe, { fichiers: fichiers.map(({ id, nom, dossier, modifie, taille, bien }) => ({ id, nom, dossier, modifie, taille, bien })), docs, biens: (fichiers[0] && fichiers[0].biens) || [] }).catch(() => {});
+  }
   const { gemini } = await import('./_secours.js');
   // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
-  const r = await remplirFiches(fichiers, { lire: (f) => lireFichierParId(at, f), ia: (t) => gemini(t, 600), budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
+  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia: (t) => gemini(t, 600), budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
   return { domaine, an: annee, part, parts, ...r };
 }
