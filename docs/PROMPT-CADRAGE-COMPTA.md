@@ -1,6 +1,6 @@
 # Prompt de départ — Étape 1 : cadrage de Mon QG comptabilité
 
-À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 3 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
+À coller tel quel au début d'une **nouvelle** discussion Claude Code (dépôt fchelli94410/mon-qg). Version 4 du 05/12/2026, confrontée au réel (rapport `reports/Cadrage compta confronté au réel.md`, sources citées).
 
 ---
 
@@ -11,6 +11,14 @@ que Franck valide.
 Passation : à partir de maintenant, c'est toi qui pilotes la compta. L'ancienne session (`d20261204-6hvuju`) n'ajoute
 plus rien. Les robots de nuit (collecte, lecture des papiers, contrôles) continuent de tourner : tu ne les arrêtes
 pas, et tu ne les modifies pas pendant le cadrage.
+
+**On ne recommence pas à zéro.** Mon QG compta existe et marche déjà en grande partie : plus de 1 000 tests verts,
+et les déclarations 2025 des 4 refaites à l'euro près (preuve dans `docs/ETAT-DES-LIEUX.md`). Les étapes 1 à 5 se
+font **à partir de l'existant** : tu écris et tu fais valider ce qui est déjà construit, tu ne le reconstruis pas.
+- Ce qui est déjà prouvé est marqué « fait », avec sa preuve (document, test, date). On ne le refait pas.
+- Le travail restant porte seulement sur les trous : ce qui manque, ce qui n'est pas prouvé, ce qui contredit la
+  loi ou la recherche du 05/12.
+- Interdit : relancer un calcul, un test ou un chantier déjà prouvé, sauf si une donnée a changé (dis laquelle).
 
 Durée : le cadrage tient en **2 séances au plus**. S'il déborde, dis-le à Franck avec la cause, au lieu de continuer.
 
@@ -35,8 +43,8 @@ Durée : le cadrage tient en **2 séances au plus**. S'il déborde, dis-le à Fr
    est à jour ou remplacé. Deux documents qui se contredisent : ne tranche pas, note-le et demande à Franck.
 7. Contrôle de reprise, avant tout travail, en 4 lignes sourcées : dernière décision, point bloquant, prochaine
    action, qui décide. Une ligne sans source : arrête-toi et demande.
-8. Retrouve les déclarations 2024 et 2025 déposées par le comptable (2031/2033, 2065/2033 de FCI et Chelsy Invest,
-   2042 et annexes, avis d'impôt) : ce sont les réponses de référence de tous les tests.
+8. Les déclarations 2025 du comptable ont déjà servi de référence, et Mon QG les refait à l'euro près (voir
+   `docs/ETAT-DES-LIEUX.md`). Ne les recompare pas : note seulement où elles sont rangées.
 9. **Urgent, à dire à Franck dès le début** : vérifier que l'espace professionnel impots.gouv existe pour chaque
    SIREN (LMNP, FCI, Chelsy Invest) avec le service « Déclarer le résultat ». Le code d'activation arrive par
    courrier et ne vaut que 60 jours.
@@ -67,9 +75,9 @@ Règles de méthode issues de la recherche :
 - Étape 2 : chaque exigence a un numéro, une priorité MoSCoW, sa source (formulaire officiel ou besoin de Franck) et
   son test. Critères ISO 29148 : nécessaire, sans ambiguïté, une seule idée, vérifiable (pas de « rapide » ou
   « fiable » sans chiffre). Les « Must » ne dépassent pas 60 % de l'effort estimé.
-- Étape 5 : le plan de recette contient un **essai en double**. Mon QG refait les déclarations 2025 du comptable à
-  partir des mêmes pièces, avec une tolérance de 0 € par case. Chaque écart est noté avec sa cause. Les critères de
-  sortie sont écrits avant de lancer l'essai.
+- Étape 5 : l'**essai en double** sur 2025 (Mon QG contre les déclarations du comptable, 0 € d'écart par case) est
+  **déjà fait** : reprends sa preuve dans `docs/ETAT-DES-LIEUX.md` et ne le refais pas. Pour 2026, il n'y a plus de
+  comptable : la vérification se fait par les contrôles de cohérence et par la relecture indépendante.
 - Une matrice relie chaque exigence à son test et à sa preuve. Jamais « fait » sur la seule parole de Claude : il
   faut la commande lancée et son résultat.
 - Chaque document (cadrage, cahier des charges, spécifications) porte une version et un champ « remplace / remplacé
@@ -86,7 +94,9 @@ l'impression de « tourner en rond ».
 
 ## 2. Ce que doit contenir la note de cadrage (étape 1)
 
-0. **Historique** : ce qui existe après un mois de travail, ce qu'on garde, ce qu'on jette.
+0. **Historique et existant** : ce qui existe après un mois de travail, et en particulier depuis 48 h de travail
+   continu. Pour chaque morceau : gardé (avec sa preuve), à compléter, ou à jeter (avec la raison). Par défaut, on
+   garde.
 
 1. **Objectif, dans les mots de Franck.** Dès 2027, Franck fait seul, sans comptable, ses 4 déclarations annuelles :
    LMNP, impôts perso, FCI, Chelsy Invest. Citation : « Je n'ai rien à faire : tu récupères tous les documents, tu
@@ -187,10 +197,9 @@ l'impression de « tourner en rond ».
 L'application compta est terminée quand les 3 critères sont verts en même temps, mesurés automatiquement :
 
 1. **Ligne d'arrivée** : les 4 lignes (LMNP, perso, FCI, Chelsy) à 100 % pour 2025, et à jour pour 2026.
-   Pour 2025, « 100 % » veut dire deux choses :
-   - les déclarations du comptable sont refaites à l'euro près, case par case ;
-   - tous les contrôles de cohérence sont verts : bilan équilibré, résultat 2033 = 2031/2065, résultat LMNP = case
-     2042 C PRO.
+   Pour 2025, c'est **déjà atteint** : les déclarations du comptable sont refaites à l'euro près (preuve dans
+   `docs/ETAT-DES-LIEUX.md`). Pour 2026, « 100 % » veut dire : tous les papiers sont là, et tous les contrôles de
+   cohérence sont verts (bilan équilibré, résultat 2033 = 2031/2065, résultat LMNP = case 2042 C PRO).
 2. **30 nuits de suite sans alerte** des robots : collecte, lecture des papiers, contrôles des chiffres, sauvegarde.
    Seule une alerte bloquante remet le compteur à zéro ; les mineures sont listées. Cette règle est écrite avant de
    lancer le compteur.
