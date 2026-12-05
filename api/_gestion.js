@@ -36,6 +36,12 @@ export function anneeRevenus(f, apres) {
   const p1 = m ? periodeDuDocument(f.nom, m, sorte, 'modif') : null;
   return p1 ? p1.annee : null;
 }
+// Période d'un fichier pour « à classer » : même règle que les cases (revenus « apres » : anneeRevenus, dossier « Revenus AAAA » compris)
+const periodeGestion = (nom, d, doc, f) => {
+  if (!doc.apres) return periodeDuDocument(nom, d, doc, dateDuNom(nom) ? 'nom' : 'cite');
+  const a = anneeRevenus({ ...f, pour: undefined }, doc.apres);
+  return a === null ? null : { annee: a };
+};
 // Cases d'un document : moteur LMNP, plus « apres » (document des revenus d'une année, reçu l'année suivante)
 // et « siDossier » ([dossier, nom]) : dans un dossier dont le chemin dit déjà le bien, un nom plus court suffit
 export function casesGestion(doc, fichiers, an, auj) {
@@ -270,7 +276,12 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
     // « À classer » : seulement là où chaque fichier doit être un document précis (pas le dossier des factures du mois)
-    const aClasser = gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./') ? [] : nonReconnus(docsSociete, fichiers, an, decisions);
+    // 05/12 (audit 11, M1) : ailleurs (« sansClasser », factures du mois), seul un fichier reconnu SANS période y est signalé : jamais avalé
+    // les dossiers propres d'un document (doc.dossiers) aussi : un fichier reconnu sans période n'y disparaît pas
+    const ids = new Set(fichiers.map((f) => f.id));
+    const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
+    const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion }),
+      ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion })];
     return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser };
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
