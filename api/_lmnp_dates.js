@@ -14,7 +14,8 @@ export const dateModif = (iso) => {
 export const nfc = (s) => String(s == null ? '' : s).normalize('NFC');
 // 04/12 (audit gestion-M7) : années citées dans le nom, hors date du début ; les numéros de formulaires fiscaux
 // (2031, 2033, 2035, 2065, 2072) ne sont jamais des années (« Bilan et liasse 2072 »)
-export const PREFIXE_DATE = /^\s*20\d\d(?:[-_. ]\d\d)?(?:[-_. ]\d\d)?(?!\d)/;
+// 04/12 (audit 6, C) : « 2026-Q1 - Appel de fonds » : l'année collée à un trimestre n'est pas une date du début (elle reste au trimestre)
+export const PREFIXE_DATE = /^\s*20\d\d(?![-_. ]?[TQ][1-4](?![A-Za-z0-9]))(?:[-_. ]\d\d)?(?:[-_. ]\d\d)?(?!\d)/;
 // 04/12 (audit 2) : aussi 2042, 2044, 2047 (déclarations perso) et 2050 à 2059 (liasse) : jamais des années
 const FORMULAIRES = new Set([2031, 2033, 2035, 2042, 2044, 2047, 2050, 2051, 2052, 2053, 2054, 2055, 2056, 2057, 2058, 2059, 2065, 2072]);
 // 04/12 (audit 3) : un montant dans le nom (« - 2040,00 € - », « 2 040 € », « 2025,00 € ») n'est pas une année :
@@ -46,11 +47,13 @@ export function normaliserPeriodes(s) {
       return p === 1 && q === 12 ? ` année ${a1} ` : ' ';
     })
     .replace(MOIS_ABREGE, (x, m, a) => ` ${NOMS_MOIS[ABREGES.findIndex((r) => r.test(m))]} ${a} `)
-    .replace(/(?<![A-Za-z0-9])(20\d\d)[\s_-]*[TQ]([1-4])(?![A-Za-z0-9])/g, ' T$2 $1 ')
     .replace(/(?<![A-Za-z0-9])[TQ]([1-4])[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
     .replace(/(?<![A-Za-z0-9])([1-4])\s?T[\s_-]*(20\d\d)(?!\d)/g, ' T$1 $2 ')
     .replace(/(?<![\wà-ÿ])(?:([1-4])\s*(?:er|[eè]re|re|e|[eè]me|ᵉʳ|ᵉ)?|(premier|deuxi[eè]me|second|troisi[eè]me|quatri[eè]me))[\s_-]+trim(?:estre|\.)?[\s_-]*(?:de\s+l.ann[ée]e\s+)?(20\d\d)(?!\d)/gi,
-      (x, n, o, a) => ` T${n ? +n : ORDINAUX_T[sansAccent(o)]} ${a} `);
+      (x, n, o, a) => ` T${n ? +n : ORDINAUX_T[sansAccent(o)]} ${a} `)
+    // 04/12 (audit 6, B) : « année puis T/Q » (« 2025-Q4 », « 2026 T2 ») EN DERNIER et sans voler d'année : ni l'année d'un trimestre
+    // déjà lu (« T2-2026 T1 2026 » → T2 2026 puis T1 2026), ni une année avant un trimestre qui a la sienne (« solde 2025 - T1 2026 »)
+    .replace(/(?<![A-Za-z0-9])(?<!T[1-4][\s_-]*)(20\d\d)[\s_-]*[TQ]([1-4])(?![A-Za-z0-9])(?![\s_-]*20\d\d(?!\d))/g, ' T$2 $1 ');
 }
 // Nom sans la date du début ni les montants, périodes normalisées : ce que lisent tous les lecteurs de période
 const resteDuNom = (nom) => normaliserPeriodes(sansMontants(nfc(nom).replace(PREFIXE_DATE, '')));
@@ -116,7 +119,9 @@ function moisAvecAnnee(nom) {
   m = /(?<!\d)(20\d\d)[-_. ](0[1-9]|1[0-2])(?!\d)(?![-_./]\d)/.exec(reste);
   if (m) return { an: +m[1], mois: +m[2] };
   // 04/12 (audit 5, G2) : « Facture-11-2025 », « Releve_11_2025 » : un tiret ou un souligné avant le mois, sauf après un chiffre (date)
-  m = /(?<![\d/.])(?<!\d[-_])(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)/.exec(reste);
+  // 04/12 (audit 6, D) : un numéro n'est pas un mois : ni après un mot de référence (« lot 03 2026 », « n°12 2025 », « réf. 01 2025 »)
+  // ou un autre nombre qui n'est pas une année (« ref 0045 01 2025 »), ni suivi de -chiffres (« 11-2025-0045 », numéro de pièce)
+  m = /(?<![\d/.])(?<!\d[-_])(?<!(?:^|\D)(?:\d{1,3}|\d{5,}|(?!20)\d{4})[ .])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(0[1-9]|1[0-2])[-_. /](20\d\d)(?!\d)(?![-_./]\d)/i.exec(reste);
   return m ? { an: +m[2], mois: +m[1] } : null;
 }
 // nom, date lue (dateDuNom / anneeDuNom / date de modification), doc (freq, cloture, apres, moisSuivant, couvrePrecedent),
@@ -172,7 +177,9 @@ export function periodeDuDocument(nom, d, doc = {}, source = 'nom') {
   // reçu après juillet : seulement si le nom cite l'exercice ; plusieurs années citées dont l'année d'avant : celle-ci
   if (source === 'modif') return { annee: d.an - 1 };
   if (source === 'cite') return { annee: evenement ? d.an - 1 : d.an };
-  if (!/^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(nfc(nom))) return { annee: d.an };
+  // 04/12 (audit 6, A) : année seule en tête = exercice, SAUF papier de l'événement (« 2026 - PV AGO », « 2026 - Certificat de dépôt
+  // greffe ») : l'année de l'événement passe avant → exercice d'avant, comme « PV AGO 2026 » et « 2026-06 - PV AGO »
+  if (!/^\s*20\d\d[-_. ](0[1-9]|1[0-2])(?!\d)/.test(nfc(nom))) return { annee: evenement ? d.an - 1 : d.an };
   if (d.mois === 12 && d.jour === 31) return { annee: d.an };
   if (cites.includes(d.an - 1)) return { annee: d.an - 1 };
   const anciens = cites.filter((a) => a < d.an - 1);
