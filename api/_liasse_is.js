@@ -276,7 +276,7 @@ export async function declarationSociete(op, texteAn, jeton) {
   const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
-  const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesAnnee(at, cfgOp.releves, an) : null;
+  const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null;
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
   return { ...liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue), horsLigne: !at };
 }

@@ -127,9 +127,35 @@ test('A17 : relevés réels FCI janvier–avril 2026 lus, contrôlés et passés
   assert.equal(t.releves.solde, 1175.11);
   const banque = parseFEC(t.texte).comptes['512001'];
   assert.equal(banque.debit - banque.credit, 117511); // solde du relevé d'avril, au centime
-  // aucune opération classée au hasard : les apports de « S.a.r.l. F… » restent à classer (compte d'attente)
-  assert.deepEqual(t.releves.aClasser.map((o) => o.montant), [2000, 2000, 3000]);
-  assert.ok(t.points.some((p) => /3 opération\(s\) à classer/.test(p.titre)));
+  // les « apports compte courant S.a.r.l. F… » sont des virements depuis le compte excédent de FCI : virements internes (580000)
+  assert.deepEqual(t.releves.aClasser, []);
+  // compte excédent pas lu : 580000 non soldé, signalé
+  assert.ok(t.points.some((p) => /Virements internes non soldés/.test(p.titre)));
+});
+
+test('A18 : compte courant + compte excédent FCI lus ensemble : virements internes soldés, deux soldes au centime', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { comptaTenue } = await import('../api/_ecritures.js');
+  const { parseFEC } = await import('../api/_fec.js');
+  const lit = (n) => readFileSync(new URL(`./donnees/releves-fci-2026/${n}.txt`, import.meta.url), 'utf8');
+  const mois = ['01', '02', '03', '04'];
+  const t = await comptaTenue('fci', 2026, { releves: {
+    '512001': mois.map((m) => ({ nom: `cc-${m}`, texte: lit(`2026-${m}`) })),
+    '512200': mois.map((m) => ({ nom: `exc-${m}`, texte: lit(`excedent-2026-${m}`) }))
+  } });
+  assert.deepEqual(t.erreurs, []);
+  const c = parseFEC(t.texte).comptes;
+  assert.equal(c['512001'].debit - c['512001'].credit, 117511);
+  assert.equal(c['512200'].debit - c['512200'].credit, 69744); // solde du relevé excédent d'avril
+  assert.equal(c['580000'].debit, c['580000'].credit);
+  assert.ok(!t.points.some((p) => /non soldés/.test(p.titre)));
+  assert.deepEqual(t.releves.comptes.map((x) => x.compte), ['512001', '512200']);
+  // intérêts courus au 31/12/2025 extournés (jamais comptés deux fois avec leur versement de 2026)
+  assert.ok(t.points.some((p) => /Intérêts courus extournés/.test(p.titre)));
+  assert.equal(c['518000'] ? c['518000'].debit - c['518000'].credit : 0, 0);
+  // un compte excédent non lu (OneDrive en panne) : dit, jamais pris pour « aucun mouvement »
+  const p = await comptaTenue('fci', 2026, { releves: { '512001': mois.map((m) => ({ nom: m, texte: lit(`2026-${m}`) })), '512200': { nonLu: true, erreur: 'OneDrive 503' } } });
+  assert.ok(p.points.some((x) => /512200 non lus/.test(x.titre)));
 });
 
 test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, sans double compte des intérêts', async () => {
@@ -140,6 +166,7 @@ test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, san
   assert.deepEqual(r.erreurs, []);
   assert.deepEqual(r.totaux, { debit: 1014.2, credit: 0 });
   const cl = classerOperations(r.operations, CHELSY.releves.regles, { banque: '512000' });
+  assert.equal(lireReleveCA(texte.replace('Prlv Commission', 'Intérêts Du Trimestre').replace('Total des opérations 1 014,20', 'Total des opérations 999,20 15,00').replace('5 618,29', '5 648,29'), { an: 2026 }).operations[0].sens, 'credit');
   assert.deepEqual(cl.aClasser, []);
   assert.deepEqual(cl.operations.map((o) => o.debit), ['627500', '613000', '627500', '622600']);
   // un total seul qui ne tombe pas juste avec les soldes : refusé
@@ -151,5 +178,6 @@ test('A17 : relevé Chelsy à un seul total (mois sans crédit) lu, classé, san
   const { parseFEC } = await import('../api/_fec.js');
   const p = parseFEC(t.texte).comptes['768000'];
   const lus = releves.flatMap((x) => lireReleveCA(x.texte, { an: 2026 }).operations).filter((o) => /Intérêts Dat/.test(o.libelle)).reduce((s, o) => s + Math.round(o.montant * 100), 0);
-  assert.equal(p.credit - p.debit, lus);
+  const courus = Math.round(FCI.liasse.annees['2025'].balance.find((x) => x.num === '518000').solde * 100);
+  assert.equal(p.credit - p.debit, lus - courus); // extourne des intérêts courus au 31/12/2025
 });

@@ -854,10 +854,8 @@
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
  },
  "releves": {
-  "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant).",
-  "compte": "512001",
+  "note": "Relevés du compte courant Crédit Agricole (api/_releves.js) : dossier par année, règles lues de haut en bas (la première gagne), sens facultatif. Une opération sans règle va au compte d'attente 471000, listée « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus (intérêts du dépôt à terme versés au compte courant). « comptes » : un compte bancaire par relevé (même dossier) ; virements entre eux par 580000, qui revient à 0 si les deux côtés sont lus. « autres » : comptes pas encore lus, dits à l'écran.",
   "dossier": "02 - Activités Professionnelles/21.FCI/215 - Banque/{an}",
-  "motif": "Releve CA Compte courant",
   "regles": [
    {
     "re": "Ech Pr[êe]t.*Int[ée]r[êe]ts",
@@ -910,9 +908,9 @@
     "lib": "Frais du gérant (note de frais)"
    },
    {
-    "re": "Virement (De|Web) S\\.a\\.r\\.l\\. Fci",
-    "compte": "512200",
-    "lib": "Virement avec le compte excédent"
+    "re": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
    },
    {
     "re": "Up My Factory",
@@ -974,6 +972,20 @@
   ],
   "remplace": [
    "768000"
+  ],
+  "comptes": [
+   {
+    "compte": "512001",
+    "motif": "Releve CA Compte courant"
+   },
+   {
+    "compte": "512200",
+    "motif": "Releve CA Compte excedent pro"
+   }
+  ],
+  "autres": [
+   "503200 (dépôt à terme)",
+   "512300 (compte titres)"
   ]
  }
 }

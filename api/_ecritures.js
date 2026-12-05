@@ -152,22 +152,47 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   const rcfg = /** @type {any} */ (cfg).releves;
   let operations = ops.operations, sourceReleves = null;
   const pointsReleves = [], erreursReleves = [];
-  if (rcfg && Array.isArray(releves) && releves.length) {
+  // Faille A18 : un compte bancaire par entrée de « comptes » (compte courant, compte excédent…) ; releves = tableau (premier
+  // compte) ou { [compte]: tableau | { nonLu } }. Les virements entre comptes passent par 580000 : il revient à 0 si chaque côté est lu.
+  const comptes = rcfg ? (rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) : [];
+  const parCompte = Array.isArray(releves) ? { [comptes[0] && comptes[0].compte]: releves } : (releves && !releves.nonLu ? releves : {});
+  const lusOk = comptes.filter((c) => Array.isArray(parCompte[c.compte]) && parCompte[c.compte].length);
+  if (rcfg && lusOk.length) {
     const { lireReleveCA, enchainer, classerOperations } = await import('./_releves.js');
-    const lus = releves.map((r) => ({ nom: r.nom, ...lireReleveCA(r.texte, { an }) }));
-    for (const l of lus) for (const e of l.erreurs) erreursReleves.push(`${l.nom} : ${e}`);
-    const depart = (prec.balance.find((/** @type {any} */ x) => x.num === rcfg.compte) || {}).solde;
-    const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
-    erreursReleves.push(...ch.erreurs);
-    const cl = classerOperations(ch.releves.flatMap((r) => r.operations), rcfg.regles, { banque: rcfg.compte });
-    // « remplace » : comptes que les relevés donnent déjà (intérêts du dépôt à terme versés sur le compte courant) : leur estimation est retirée, jamais comptée deux fois
+    const reels = [], aClasser = [], comptesLus = [];
+    for (const c of lusOk) {
+      const lus = parCompte[c.compte].map((/** @type {any} */ r) => ({ nom: r.nom, ...lireReleveCA(r.texte, { an }) }));
+      for (const l of lus) for (const e of l.erreurs) erreursReleves.push(`${l.nom} : ${e}`);
+      const depart = (prec.balance.find((/** @type {any} */ x) => x.num === c.compte) || {}).solde;
+      const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
+      erreursReleves.push(...ch.erreurs.map((e) => `compte ${c.compte} : ${e}`));
+      const cl = classerOperations(ch.releves.flatMap((r) => r.operations), c.regles || rcfg.regles, { banque: c.compte });
+      reels.push(...cl.operations); aClasser.push(...cl.aClasser);
+      comptesLus.push({ compte: c.compte, nombre: ch.releves.length, jusquau: ch.jusquau, solde: ch.solde });
+      pointsReleves.push({ titre: `Relevés du compte ${c.compte} lus jusqu’au ${String(ch.jusquau).split('-').reverse().join('/')}`, detail: `${ch.releves.length} relevé(s), solde ${ch.solde} € retrouvé au centime.` });
+    }
+    const lusSet = new Set(comptesLus.map((c) => c.compte));
+    const manquants = comptes.filter((c) => !lusSet.has(c.compte)).map((c) => c.compte);
+    if (rcfg.autres) pointsReleves.push({ titre: 'Comptes pas encore lus', detail: `${[...manquants, ...rcfg.autres].join(', ')} : leurs mouvements ${an} restent ceux de l’estimation (ou manquent).` });
+    // « remplace » : comptes que les relevés donnent déjà (intérêts) : leur estimation est retirée, jamais comptée deux fois
     const remplace = new Set(rcfg.remplace || []);
-    operations = [...cl.operations, ...ops.operations.filter((o) => o.debit !== banque && o.credit !== banque && !remplace.has(o.debit) && !remplace.has(o.credit))];
-    sourceReleves = { nombre: ch.releves.length, jusquau: ch.jusquau, solde: ch.solde, aClasser: cl.aClasser };
-    pointsReleves.push({ titre: `Relevés du compte ${rcfg.compte} lus jusqu’au ${String(ch.jusquau).split('-').reverse().join('/')}`, detail: `${ch.releves.length} relevé(s), solde ${ch.solde} € retrouvé au centime. Les autres comptes (compte excédent, dépôt à terme, compte titres) ne sont pas encore lus : leurs mouvements manquent.` });
-    if (cl.aClasser.length) pointsReleves.push({ titre: `${cl.aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: cl.aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
-  } else if (releves && !Array.isArray(releves) && releves.nonLu) pointsReleves.push({ titre: 'Relevés non lus (OneDrive)', detail: `${releves.erreur} : chiffres tirés de l’estimation.` });
+    const banques = new Set([banque, ...lusSet]);
+    operations = [...reels, ...ops.operations.filter((o) => !banques.has(o.debit) && !banques.has(o.credit) && !remplace.has(o.debit) && !remplace.has(o.credit))];
+    // intérêts courus au 31/12 de l'an dernier : extournés au 1er janvier (les relevés de l'année portent leur versement)
+    const courus = (prec.balance.find((/** @type {any} */ x) => x.num === '518000') || {}).solde;
+    if (remplace.has('768000') && courus > 0) {
+      operations.push({ date: `${an}-01-01`, libelle: `Extourne des intérêts courus au 31/12/${an - 1}`, montant: courus, debit: '768000', credit: '518000', journal: 'OD' });
+      pointsReleves.push({ titre: 'Intérêts courus extournés', detail: `${courus} € courus au 31/12/${an - 1} repris au 1er janvier ; ceux du 31/12/${an} restent à passer à la clôture.` });
+    }
+    const derniere = comptesLus.map((c) => c.jusquau).sort()[0];
+    sourceReleves = { nombre: comptesLus.reduce((x, c) => x + c.nombre, 0), jusquau: derniere, solde: comptesLus[0].solde, comptes: comptesLus, aClasser };
+    if (aClasser.length) pointsReleves.push({ titre: `${aClasser.length} opération(s) à classer (compte d’attente 471000)`, detail: aClasser.map((o) => `${o.date.split('-').reverse().join('/')} ${o.sens === 'debit' ? '−' : '+'}${o.montant} € ${o.libelle.slice(0, 70)}`).join(' ; ') });
+  }
+  for (const c of comptes) { const r = parCompte[c.compte] || (releves && releves.nonLu ? releves : null); if (r && r.nonLu) pointsReleves.push({ titre: `Relevés du compte ${c.compte} non lus (OneDrive)`, detail: `${r.erreur} : chiffres tirés de l’estimation.` }); }
   const t = tenirAnnee({ an, balancePrecedente: prec.balance, decision: /** @type {any} */ (cfg.estimation2026.ecritures).affectation || {}, operations });
+  // virements internes : 580000 revient à 0 quand les deux comptes sont lus ; sinon un côté manque
+  const vi = t.fec && t.fec.comptes && t.fec.comptes['580000'];
+  if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });
   // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
   const impotAvant = cfg.annee2025 && cfg.annee2025.fiscal && cfg.annee2025.fiscal.impot;
   const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: typeof impotAvant === 'number' && impotAvant <= 3000 ? 0 : null, distributions: 0 };

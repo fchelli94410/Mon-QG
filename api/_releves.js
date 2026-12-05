@@ -15,7 +15,7 @@ const lectures = (/** @type {string} */ s) => { const g = s.split(' '); return g
 // Sens au Crédit Agricole (les colonnes débit/crédit se perdent dans le texte du PDF) : crédit = argent qui entre.
 // Contrôlé ensuite par les totaux : une erreur de sens fait tomber le relevé faux, jamais un chiffre faux accepté.
 // Virement : sortant s'il est « Web », « Vir Inst vers » ou « Vir Perm » ; tout autre virement est reçu (« Virement De … », « Virement Les Freeriders »).
-export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs)|Remise|Versement|Avoir|Annulation)/i;
+export const CREDIT = /^(Virement (?!Web |Vir Inst vers |Vir Perm)|Ristourne|Intérêts (Dat|créditeurs|Du Trimestre)|Remise|Versement|Avoir|Annulation)/i;
 
 /**
  * @param {string} texte texte du relevé (pages « === Page N === »)
@@ -133,8 +133,10 @@ export async function relevesAnnee(at, cfg, an) {
     const r = await fetch(G + '/me/drive/root:/' + dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,lastModifiedDateTime&$top=999', { headers: { Authorization: 'Bearer ' + at } });
     if (r.status === 404) return [];
     if (!r.ok) return { nonLu: true, erreur: `dossier ${dossier} : OneDrive a répondu ${r.status}` };
-    const motif = cfg.motif.toLowerCase();
-    const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => n.toLowerCase().includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
+    // sans accents ni majuscules : « excédent » s'écrit de deux façons en Unicode selon l'outil qui a nommé le fichier
+    const plat = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const motif = plat(cfg.motif);
+    const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
     const { texteDe } = await import('./_compta.js');
     const lus = [];
     for (const nom of noms) lus.push({ nom, texte: await texteDe(at, { nom, dossier }) });
@@ -143,4 +145,16 @@ export async function relevesAnnee(at, cfg, an) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
     return { nonLu: true, erreur: `relevés ${an} non lus : ${(e && /** @type {any} */ (e).message) || 'erreur inconnue'}` };
   }
+}
+
+/**
+ * Relevés de chaque compte bancaire de la configuration (« comptes », même dossier) : { [compte]: [{ nom, texte }] | { nonLu, erreur } }.
+ * @param {string} at
+ * @param {any} rcfg configuration « releves » de la société
+ * @param {number} an
+ */
+export async function relevesComptes(at, rcfg, an) {
+  const res = /** @type {Record<string, any>} */ ({});
+  for (const c of rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an);
+  return res;
 }

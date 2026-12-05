@@ -391,10 +391,8 @@
   "source": "Liasse Fideliance 2025 (2033-F et 2033-G)"
  },
  "releves": {
-  "note": "Relevés du compte courant Crédit Agricole 60305135245 (api/_releves.js) : tous les relevés dans un seul dossier, le nom commence par l'année. Règles de haut en bas, la première gagne ; sans règle : compte d'attente 471000, « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus.",
-  "compte": "512000",
+  "note": "Relevés du compte courant Crédit Agricole 60305135245 (api/_releves.js) : tous les relevés dans un seul dossier, le nom commence par l'année. Règles de haut en bas, la première gagne ; sans règle : compte d'attente 471000, « à classer ». « remplace » : comptes dont l'estimation est retirée quand les relevés sont lus. « comptes » et « autres » : comme FCI.",
   "dossier": "02 - Activités Professionnelles/22.Chelsy Invest/222 - Banque",
-  "motif": "compte courant 60305135245",
   "remplace": [
    "768000"
   ],
@@ -417,11 +415,29 @@
     "lib": "Honoraires Fideliance"
    },
    {
-    "re": "Intérêts (Dat|créditeurs)",
+    "re": "Intérêts (Dat|créditeurs|Du Trimestre)",
     "compte": "768000",
     "sens": "credit",
-    "lib": "Intérêts du dépôt à terme"
+    "lib": "Intérêts du dépôt à terme et du compte excédent"
+   },
+   {
+    "re": "^Virement (Web |De )?Chelsy Invest|Virement interne",
+    "compte": "580000",
+    "lib": "Virement interne (compte courant ↔ compte excédent)"
    }
+  ],
+  "comptes": [
+   {
+    "compte": "512000",
+    "motif": "compte courant 60305135245"
+   },
+   {
+    "compte": "512100",
+    "motif": "compte excédent 65104199288"
+   }
+  ],
+  "autres": [
+   "503000 (dépôt à terme)"
   ]
  }
 }

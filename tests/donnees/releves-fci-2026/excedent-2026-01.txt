@@ -1,0 +1,14 @@
+=== Page 1 ===
+S.a.r.l. Fci - Compte Excédent Professionnel n° 65055498193
+þ
+Ancien solde créditeur au 30.11.2025 21 197,44
+06.01 01.01 Virement Web S.a.r.l. Fci 3 000,00 ¨
+08.01 01.01 Virement Web S.a.r.l. Fci 1 500,00 ¨
+20.01 16.01 Virement Web S.a.r.l. Fci 500,00 ¨
+30.01 16.01 Virement Web S.a.r.l. Fci 2 000,00 ¨
+Total des opérations 7 000,00
+Nouveau solde créditeur au 31.01.2026 14 197,44
+Compte Excédent Professionnel n° 65055498193
+Date
+opé. Date
+valeur Libellé des opérations Débit Crédit
