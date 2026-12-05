@@ -7,10 +7,10 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 
 | Réf | Faille | Classe | Exigence | État | Preuve ou test bloquant |
 | --- | --- | --- | --- | --- | --- |
-| A01 | FCI : pas de comptabilité à partie double (bilan 2025 saisi à la main) | fonction absente | F1 | ouverte | api/_fci.js, config/fci.json |
-| A02 | FCI : liasse 2033 A à D, F et G (la E n'est pas exigée sous 152 500 €), 2065, 2065 bis et ter non produite | fonction absente | F2 | ouverte | aucune trace dans api/, config/, docs/ |
-| A03 | Chelsy : pas de comptabilité à partie double | fonction absente | C1 | ouverte | api/_chelsy.js, config/chelsy.json |
-| A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | ouverte | solde d'IS lu dans un document |
+| A01 | FCI : pas de comptabilité à partie double (bilan 2025 saisi à la main) ; partielle (05/12) : FEC ou soldes du grand livre du cabinet lus, contrôlés et liasse refaite, mais l'outil ne passe pas encore lui-même les écritures | fonction absente | F1 | ouverte | api/_liasse_is.js, tests/liasse-is.test.js |
+| A02 | FCI : liasse 2033 A à D, F et G (la E n'est pas exigée sous 152 500 €), 2065, 2065 bis et ter non produite | fonction absente | F2 | fermée | tests/liasse-is.test.js : liasse FCI 2025 refaite case par case depuis le grand livre, égale à celle déposée (−41 422 €, fiscal −31 825 €, pertes 262 863 €) ; onglet Déclaration (public/liasse-is.js) |
+| A03 | Chelsy : pas de comptabilité à partie double ; partielle (05/12) comme A01 | fonction absente | C1 | ouverte | api/_liasse_is.js, tests/liasse-is.test.js |
+| A04 | Chelsy : liasse et solde d'IS non produits | fonction absente | C2 | fermée | tests/liasse-is.test.js : liasses Chelsy 2024 (FEC) et 2025 (grand livre) égales à celles déposées ; solde d'IS (2572) avec réduction mécénat reportée |
 | A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | ouverte | grep des formulaires dans api/ |
 | A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
 | A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |

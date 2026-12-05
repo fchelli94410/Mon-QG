@@ -13,11 +13,11 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | P2 | Revenus fonciers (2044) | manque | | refaire la 2044 2025 : 15 € nets Montévrain |
 | P3 | Comparer chaque case N-1 et N, signaler toute case disparue | manque | | rejouer 2024 vers 2025 : l'oubli Pinel (7JW) doit être signalé |
 | P4 | DRI et 3916 | manque | | à définir |
-| F1 | Comptabilité à partie double de FCI | manque | | refaire le grand livre 2025 de Fideliance |
-| F2 | Liasse FCI : 2033 A à D, F et G, 2065, 2065 bis et ter (2033-E seulement au-dessus de 152 500 €) | manque | | refaire la liasse 2025 : résultat comptable −41 422 €, fiscal −31 825 € |
+| F1 | Comptabilité à partie double de FCI | partiel | tests/liasse-is.test.js | grand livre 2025 de Fideliance relu et contrôlé ; passer soi-même les écritures 2026 reste à faire |
+| F2 | Liasse FCI : 2033 A à D, F et G, 2065, 2065 bis et ter (2033-E seulement au-dessus de 152 500 €) | fait | tests/liasse-is.test.js | liasse 2025 refaite : résultat comptable −41 422 €, fiscal −31 825 € |
 | F3 | IS et report des déficits FCI | fait | tests/fci.test.js, tests/audit-calculs-0412.test.js | |
-| C1 | Comptabilité à partie double de Chelsy Invest | manque | | refaire le grand livre 2025 |
-| C2 | Liasse de Chelsy et solde d'IS | partiel | tests/chelsy.test.js | refaire la liasse 2025 : résultat 4 349 €, fiscal −226 € |
+| C1 | Comptabilité à partie double de Chelsy Invest | partiel | tests/liasse-is.test.js | FEC 2024 et grand livre 2025 relus et contrôlés ; passer soi-même les écritures 2026 reste à faire |
+| C2 | Liasse de Chelsy et solde d'IS | fait | tests/liasse-is.test.js | liasses 2024 et 2025 refaites : résultat 4 349 €, fiscal −226 € |
 | C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | partiel | tests/participations.test.js | à définir |
 | T1 | Date limite de chaque déclaration, rappel automatique | manque | | calendrier testé contre impots.gouv.fr |
 | T2 | Règles fiscales avec source et date de contrôle | manque | | échoue si la valeur de l'année est absente ou non contrôlée |

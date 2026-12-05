@@ -40,7 +40,7 @@ Règles d'or d'architecture (écrites dans le code) :
 | `/comptes` | `comptes.html`, `comptes.js` | Accueil « Mes comptes » : 4 cartes (LMNP, Perso, Chelsy, FCI), chacune se remplit seule |
 | `/lmnp` | `lmnp.html`, `lmnp.js`, `lmnp-jeu.js` | **LMNP** : Ce qui manque / Les chiffres / L'impôt / Tout voir / mode « On en est où ? » / accès des robots / collecte |
 | `/perso` | `perso.html`, `perso.js` | Impôt sur le revenu du foyer : 2025, 2026, Ce qui manque, Au fil de l'eau |
-| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois |
+| `/chelsy` | `chelsy.html`, `chelsy.js` | Chelsy Invest : Bilan 2025, Estimation 2026, Ce qui manque, Dépenses du mois, Déclaration (liasse case par case, `liasse-is.js`) |
 | `/fci` | `fci.html`, `fci.js` | FCI : idem + Collecte |
 | `/gestion` | `gestion.html`, `gestion.js` | Moteur « Ce qui manque » commun FCI / Chelsy / Perso |
 | `/siri` | `siri.html` | Raccourci Siri (clé dérivée du mot de passe) |
