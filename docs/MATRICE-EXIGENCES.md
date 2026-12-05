@@ -55,7 +55,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | C2 | Liasse Chelsy et solde d'IS (2572) | fait | tests/liasse-is.test.js |  | api/_liasse_is.js | M |
 | C3 | Parts des SCI depuis leurs comptes | fait | tests/participations.test.js | parts 2026 depuis les plaquettes des SCI (été 2027) | api/_chelsy.js | M |
 | S1 | FEC conforme par société, accepté par Test Compta Demat chaque année | partiel | tests/ecritures.test.js | FEC 2026 de FCI et Chelsy acceptés par Test Compta Demat | api/_fec.js | M |
-| S2 | Écritures validées non modifiables ; correction par écriture inverse ; exercice clos | manque |  | empreinte de clôture comparée chaque nuit ; un centime de différence = alerte bloquante (CP27) |  | M |
+| S2 | Écritures validées non modifiables ; correction par écriture inverse ; exercice clos | fait | tests/cloture.test.js | empreinte de clôture comparée chaque nuit ; un centime de différence = alerte bloquante (CP27) | api/_cloture.js, api/_signature.js, api/_bilan_nuit.js | M |
 | S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | manque |  | FEC de chaque année d'origine des déficits retrouvé |  | S |
 | S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | partiel | tests/liasse-is.test.js | règle à 3 000 € et 3 001 € (CP24) | api/_liasse_is.js | S |
 | S5 | Comptes annuels et décision d'approbation et d'affectation du résultat, par société | partiel | tests/ecritures.test.js | comptes annuels et décision 2026 prêts au 15/06/2027 | api/_ecritures.js | M |

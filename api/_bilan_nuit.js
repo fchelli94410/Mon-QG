@@ -103,6 +103,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   // R2 (CP32) : une règle gelée modifiée = alerte bloquante
   const { FISCALITE_BRUT } = await import('./_config.js'); const { gelsRompus } = await import('./_regles_gel.js');
   const controles = gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }));
+  // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
+  controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);

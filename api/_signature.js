@@ -54,5 +54,12 @@ export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire,
   await ecrit(`signature:${decl}:${an}`, sig);
   const note = journal || (async (l) => (await import('./_coeur/guichetProd.js')).noterJournal(l));
   await note({ type: 'Décision', titre: `H4 : feuille ${f.titre} ${an} signée par ${qui}`, resume: `Empreinte ${f.empreinte.slice(0, 12)} ; ${f.lignes.length} cases. Un chiffre qui change annule la signature.` }).catch(() => {});
-  return { ok: true, signature: sig };
+  // S2 : feuille d'une société signée pour un exercice passé = clôture (instantané signé, sans écraser)
+  let cloture = null;
+  if (['fci', 'chelsy'].includes(decl) && an < new Date().getFullYear()) {
+    const c = await import('./_cloture.js');
+    const deposer = ecrire ? undefined : async (chemin, texte) => { const at = await (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access'); if (!at) throw new Error('OneDrive indisponible'); return c.deposerSansEcraser(at, chemin, texte); };
+    cloture = await c.cloturer({ op: decl, an, lire, ecrire, deposer }).catch((e) => ({ ok: false, message: e.message }));
+  }
+  return { ok: true, signature: sig, cloture };
 }
