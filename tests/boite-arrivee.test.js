@@ -62,3 +62,12 @@ test('COL4 : « doublon » classe ce fichier seul, sans rien apprendre pour le f
   assert.ok(decisionValide('fic|01ABCDEF2345', 'doublon'));
   assert.equal(regleDepuisDecision('fic|01ABCDEF2345', 'doublon', { fournisseur: 'EDF', bien: 'arles' }), null);
 });
+
+test('COL4 : « nouveau papier à suivre » accepté dans les 2 outils (ce fichier seul, rien appris)', async () => {
+  const { decisionValide } = await import('../api/_lmnp.js');
+  const { decisionGestionValide } = await import('../api/_gestion.js');
+  const { regleDepuisDecision } = await import('../api/_boite_arrivee.js');
+  assert.equal(decisionValide('fic|ABC123', 'suivre'), true);
+  assert.equal(decisionGestionValide('fic|ABC123', 'suivre'), true);
+  assert.equal(regleDepuisDecision('fic|ABC123', 'suivre', { fournisseur: 'EDF', bien: 'havre' }), null);
+});

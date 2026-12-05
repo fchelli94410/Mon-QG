@@ -74,7 +74,7 @@ export function decisionGestionValide(cle, decision, soc = null) {
   const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
-    if (decision === 'ignore' || decision === 'doublon') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
+    if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
     return !!v && existe(v[1], v[2]);
   }
@@ -291,7 +291,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
     const propres = gr.docs.filter((d) => d.dossiers).flatMap((d) => de(d.dossiers.map((x) => (typeof x === 'function' ? x(an) : x))).filter((f) => !ids.has(f.id) && (!d.dossiersMots || d.dossiersMots.test(f.nom))).map(classe));
     const aClasser = [...nonReconnus(docsSociete, fichiers, an, decisions, { reconnusSeulement: !!gr.sansClasser || gr.docs.some((d) => String(d.mots) === '/./'), periode: periodeGestion, anneesCloses: {} }),
       ...nonReconnus(docsSociete, unique(propres), an, decisions, { reconnusSeulement: true, periode: periodeGestion, anneesCloses: {} })];
-    return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser };
+    return { id: gr.id, nom: gr.nom, gestion: gr.gestion, docs, compte, dossiersAbsents: chemins.filter((c) => (lus.get(c) || {}).absent), aClasser, aSuivre: fichiers.filter((f) => /^suivre\|/.test(String(decisions[`fic|${f.id}`] || ''))).map((f) => ({ nom: f.nom, dossier: f.dossier, depuis: String(decisions[`fic|${f.id}`]).slice(7) })) }; // COL4 : nouveau papier à suivre
   });
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const gr of groupes) { for (const k of Object.keys(gr.compte)) total[k] += gr.compte[k]; total.a_classer += gr.aClasser.length; }
@@ -442,7 +442,7 @@ export async function deciderGestion(at, societe, an, cle, decision) {
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const chemin = soc.decisions(an);
-  const valeur = decision === 'depose' ? `depose|${aujourdhuiParis()}` : decision;
+  const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
   // 04/12 (audit) : même file d'attente que noter_chiffre (2 réponses de Franck en même temps : l'une effaçait l'autre)
   return enFile(`decisions|${chemin}`, async () => {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
