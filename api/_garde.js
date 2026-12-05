@@ -162,6 +162,44 @@ export function lecturesIncompletes(etats) {
   }
   return l;
 }
+// 05/12 (COL4, faille : 11 fichiers perso non classés depuis mai, jamais signalés ; cases « à vérifier » FCI laissées
+//   à deviner) : chaque nuit, les fichiers « à classer » et les cases « à vérifier » des 4 deviennent UNE tâche
+//   « à trancher » pour Claude (preuve sur le relevé ou le fichier, puis decider_gestion). Une ligne par document.
+/** @param {any[]} etats états etatGestion @returns {string[]} */
+export function aTrancherGestion(etats) {
+  const l = [];
+  for (const d of etats || []) for (const g of (d && d.groupes) || []) {
+    const n = (g.aClasser || []).length;
+    if (n) l.push(`${d.nom} · ${g.nom} : ${n} fichier${n > 1 ? 's' : ''} à classer (${g.aClasser.slice(0, 3).map((f) => f.nom).join(', ')}${n > 3 ? ', …' : ''})`);
+    for (const doc of g.docs || []) {
+      const p = (doc.cases || []).filter((c) => c.etat === 'a_verifier').map((c) => c.libelle || c.periode);
+      if (p.length) l.push(`${d.nom} · ${doc.nom} : à vérifier (${p.join(', ')})`);
+    }
+  }
+  return l;
+}
+/** @param {string[]} liste @param {string} quand @param {string | number} [an] */
+export function texteATrancher(liste, quand, an = '') {
+  const t = textePapiers(liste, quand, an), n = liste.length;
+  return {
+    titre: `${an ? an + ' : ' : ''}${n} point${n > 1 ? 's' : ''} à trancher (fichiers à classer, cases à vérifier)`,
+    detail: t.detail.replace(/\. Dire à Claude : .*$/, '. Dire à Claude : « tranche les points de la collecte » (preuve sur le relevé ou le fichier, puis decider_gestion).'),
+    source_id: `trancher:${an ? an + ':' : ''}${String(quand || '').slice(0, 10)}`
+  };
+}
+async function tacheGarde(t, quand) {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (!coeurActif()) return;
+  try {
+    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
+    if (r && r.action === 'cree' && r.tache) {
+      const { copierTache } = await import('./_coeur/miroir.js');
+      const n = await copierTache(r.tache, 'creee').catch(() => null);
+      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
+    }
+  } catch (e) { console.warn('tâche garde', e.message); }
+}
 /** @param {{ annee?: string | number | null }} [o] */
 export async function papiers({ annee } = {}) {
   const quand = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -175,19 +213,10 @@ export async function papiers({ annee } = {}) {
   const incomplet = lecturesIncompletes(etats);
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
-  if (!liste.length) return { ok: true, papiers: 0 };
-  const t = textePapiers(liste, quand, an);
-  const { coeurActif } = await import('./_coeur/robots.js');
-  if (coeurActif()) try {
-    const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
-    const r = await k.creerTache({ titre: t.titre, detail: t.detail, date: quand, source: 'garde', source_id: t.source_id, forcer: true });
-    if (r && r.action === 'cree' && r.tache) {
-      const { copierTache } = await import('./_coeur/miroir.js');
-      const n = await copierTache(r.tache, 'creee').catch(() => null);
-      if (n && n.id) await k.base.modifier('qg_taches', r.tache.id, { notion_id: n.id }).catch(() => {});
-    }
-  } catch (e) { console.warn('tâche papiers', e.message); }
-  return { ok: true, papiers: liste.length, liste };
+  const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
+  if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
+  if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher };
 }
 
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,

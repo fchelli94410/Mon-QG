@@ -61,7 +61,7 @@ liées : T9, SUI2, SUI3.
 | COL1 | Liste des papiers attendus par déclaration, bien et mois | M | F | chaque papier attendu a sa case dans l'outil de sa déclaration | tests/config.test.js | fait | fait | 0 |
 | COL2 | Chaque fichier reconnu par son contenu (fiche d'identité `qg_pieces`), pas par son nom | M | F | 0 fichier lisible sans fiche, pour les 4 ; un papier mal nommé est reconnu | tests/pieces.test.js | fait | partiel (≈ 50 % LMNP ; FCI, Chelsy, perso pas lancés) | 2 |
 | COL3 | Un fichier qui bloque ne retient jamais les autres (8 règles du robot de lecture, annexe A) | M | F | un faux fichier bloquant finit en quarantaine ; arrêt et alerte après 3 passages vides | tests/pieces.test.js | fait | fait | 0 |
-| COL4 | Boîte d'arrivée : un fichier inconnu = une question « c'est quoi ? », réponse retenue | M | F | 0 fichier sans statut, contrôlé chaque nuit | à écrire (étape 5) | à faire | à faire | 2 |
+| COL4 | Boîte d'arrivée : un fichier inconnu = une question « c'est quoi ? », réponse retenue | M | F | 0 fichier sans statut, contrôlé chaque nuit | tests/papiers-jamais-demandes.test.js (à trancher) | partiel (05/12 : tâche de nuit « à trancher » pour les 4) | à faire | 1,5 |
 | COL5 | La banque juge : chaque débit a son papier ou « sans facture » décidé, pour les 4 | M | Off. (justification des charges) | 0 débit sans papier ni décision ; statut par opération (justifiée, à justifier, sans pièce possible) | tests/pointage (robots/pointage.mjs) | partiel (mensuel, LMNP) | à faire FCI, Chelsy, perso | 3 |
 | COL6 | Papiers sans paiement (acte, bail, IFU, attestations) : date limite, brouillon de demande prêt dans Outlook | S | F | papier en retard = brouillon prêt sans action de Franck | à écrire (étape 5) | partiel (relances) | à faire | 1 |
 | COL7 | Récupération seule : sites à mot de passe (robot du 8), sites à SMS (séance du 10), mails | M | F | chaque source a sa méthode et son dernier passage réussi affiché | à écrire (étape 5) | partiel | partiel | 2 |
@@ -222,3 +222,12 @@ Comptes faits par script sur ce fichier le 05/12/2026 (lignes du § 4, colonne P
 6. Test automatique : un faux fichier qui ne répond jamais finit en quarantaine sans retenir les autres.
 7. 6 robots en même temps, chacun sa part de la pile, sans doublon.
 8. IA saturée : repris au passage suivant (1 minute).
+
+## Demandes de changement (après la validation du 05/12)
+
+Chaque faille trouvée en recette devient une demande ici, puis une exigence numérotée ; Franck la voit dans la réponse du jour.
+
+| N° | Date | Faille vue | Changement | Exigence |
+|---|---|---|---|---|
+| DC1 | 05/12/2026 | Compte-titres FCI : coupons et relevés laissés « à vérifier », personne ne savait s'il fallait un papier | La banque juge aussi les entrées d'argent | COL12 (nouvelle) |
+| DC2 | 05/12/2026 | 11 fichiers perso non classés depuis mai, jamais signalés (le résumé de nuit ne comptait que le LMNP) | Tâche de nuit « à trancher » pour les 4 | COL4 (avancée) |

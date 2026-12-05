@@ -96,3 +96,20 @@ test('papier du mois : un mail d’avant ce mois n’est pas une demande', async
   const e = (quand) => [{ titre: 'Chelsy Invest relevé des frais bancaires', texte: 'frais bancaires', personnes: 'Franck, Vanessa', quand }];
   assert.equal(demandeDe(fr, { etat: 'manque', periode: '2025-08' }, e('2025-04-08'), SOCIETES.chelsy.attendu), null);
 });
+
+// 05/12 (COL4) : fichiers « à classer » et cases « à vérifier » des 4 → une tâche « à trancher » chaque nuit
+import { aTrancherGestion, texteATrancher } from '../api/_garde.js';
+test('à trancher : fichiers à classer et cases à vérifier de chaque société, rien quand tout est vert', () => {
+  const etats = [
+    { nom: 'Compta perso', groupes: [{ nom: 'Déclaration', aClasser: [{ nom: 'a.pdf' }, { nom: 'b.pdf' }, { nom: 'c.pdf' }, { nom: 'd.pdf' }], docs: [] }] },
+    { nom: 'FCI', groupes: [{ nom: 'Banque', aClasser: [], docs: [{ nom: 'Avis de couponnement', cases: [{ etat: 'a_verifier', libelle: 'janv.' }, { etat: 'ok', libelle: 'juil.' }, { etat: 'a_verifier', libelle: 'août' }] }] }] },
+    { nom: 'Chelsy Invest', groupes: [{ nom: 'Banque', aClasser: [], docs: [{ nom: 'Relevé', cases: [{ etat: 'ok' }] }] }] }
+  ];
+  const l = aTrancherGestion(etats);
+  assert.deepEqual(l, ['Compta perso · Déclaration : 4 fichiers à classer (a.pdf, b.pdf, c.pdf, …)', 'FCI · Avis de couponnement : à vérifier (janv., août)']);
+  const t = texteATrancher(l, '2026-12-06', 2026);
+  assert.match(t.titre, /^2026 : 2 points à trancher/);
+  assert.match(t.detail, /tranche les points de la collecte/);
+  assert.equal(t.source_id, 'trancher:2026:2026-12-06');
+  assert.deepEqual(aTrancherGestion([etats[2]]), []);
+});
