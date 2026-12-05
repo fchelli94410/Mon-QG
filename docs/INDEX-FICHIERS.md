@@ -28,6 +28,7 @@
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
+| `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
@@ -133,6 +134,7 @@
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
+| `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) |
 | `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
 | `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |

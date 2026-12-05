@@ -10,6 +10,7 @@ export const TABLES = {
   qg_mails_suivis: ['id', 'internet_id', 'sens', 'conversation_id', 'decision', 'version', 'cree_le', 'maj'],
   qg_historique: ['id', 'table_nom', 'element_id', 'action', 'avant', 'apres', 'par', 'quand', 'version', 'cree_le', 'maj'],
   qg_etat: ['cle', 'valeur', 'maj'],
+  qg_pieces: ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'], // 05/12 : fiches des pièces (api/_pieces.js)
   qg_memoire: ['id', 'source', 'titre', 'personnes', 'texte', 'quand', 'lien', 'meta', 'refs', 'fiche_id', 'lien_score', 'maj', 'tsv'],
   qg_discussions: ['id', 'titre', 'resume', 'faits', 'echanges', 'sujets', 'debut', 'maj', 'origine']
 };

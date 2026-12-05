@@ -6,6 +6,7 @@
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECs } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
+import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -95,8 +96,10 @@ export function cases(doc, fichiers, an, auj) {
   // 04/12 (audit) : noms comparés en NFC ; nom sans date au début mais qui cite une seule année : cette année (gestion-M7) ;
   // 04/12 (audit 2) : la période de chaque fichier vient de la règle unique periodeDuDocument (_lmnp_dates.js), la même
   // que la recherche partout (fichierCouvreCase), les revenus des sociétés (anneeRevenus) et les mails de demande (demandeDe)
-  const bons = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom))))
+  // 05/12 (plan collecte sans trou, étape 2) : fiche sûre (_pieces.js) = pour + parFiche (le nom ne le rattache plus ailleurs) + pFiche (période lue)
+  const bons = fichiers.filter((f) => f.pour === doc.id || (!f.parFiche && doc.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom))))
     .map((f) => {
+      if (f.pFiche && f.pour === doc.id) return { ...f, d: f.pFiche.d, source: 'fiche', p: f.pFiche.p };
       const n = dateDuNom(f.nom), m = !n && f.pour === doc.id ? dateModif(f.modifie) : null, c = !n && !m ? anneeDuNom(f.nom) : null;
       return { ...f, d: n || m || c, source: n ? 'nom' : m ? 'modif' : 'cite', p: periodeDuDocument(f.nom, n || m || c, doc, n ? 'nom' : m ? 'modif' : 'cite') };
     }).filter((f) => f.d || anneesDuNom(f.nom).annee !== null);
@@ -130,7 +133,7 @@ export function cases(doc, fichiers, an, auj) {
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
     // 04/12 (audit LMNP-M8) : les mots sont cherchés dans le nom du fichier ; le nom du dossier ne compte que si le document
     // le permet (dansDossier) : une photo rangée dans « Bail et état des lieux » n'est pas le bail
-    const t = fichiers.filter((f) => f.pour === doc.id || (doc.mots.test(doc.dansDossier ? nfc(`${f.dossier || ''}/${f.nom}`) : nfc(f.nom)) && !EXCLU.test(nfc(f.nom))));
+    const t = fichiers.filter((f) => f.pour === doc.id || (!f.parFiche && doc.mots.test(doc.dansDossier ? nfc(`${f.dossier || ''}/${f.nom}`) : nfc(f.nom)) && !EXCLU.test(nfc(f.nom))));
     return [{ periode: 'unique', libelle: 'une fois', ...(t.length ? { etat: 'ok', fichiers: t.slice(0, 5).map((f) => ({ nom: f.nom, lien: f.lien })) } : { etat: 'manque' }) }];
   }
   if (doc.freq === 'an-1') { // document de l'exercice précédent (liasse) : règle de exerciceDe (même que la recherche partout)
@@ -161,10 +164,11 @@ const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, 
 // document de la case, au moteur des cases lui-même (cases, ou casesGestion pour la gestion) : il couvre la case ssi le moteur la
 // met « ok ». Seuls le nom et le dossier comptent (pas la date de modification d'un fichier vu ailleurs).
 export function fichierCouvreCase(doc, c, f, moteur = cases, auj = aujourdhuiParis()) {
+  if (f.parFiche && f.pour !== doc.id) return false; // 05/12 : fiche sûre d'un autre document
   if (c.periode === 'unique') return true;
   const an = Number(String(c.periode || '').slice(0, 4));
   if (!an) return false;
-  const seul = { nom: nfc(f.nom), lien: f.lien, dossier: f.dossier, pour: doc.id };
+  const seul = { nom: nfc(f.nom), lien: f.lien, dossier: f.dossier, pour: doc.id, ...(f.pFiche ? { pFiche: f.pFiche } : {}) };
   // 05/12 (audit 16, m1) : la VRAIE date du jour (celle des cases) : un export « cumul » vieux de plus de 40 jours ne couvre rien
   return moteur(docDeLAnnee(doc, an), [seul], an, auj).some((x) => x.periode === c.periode && x.etat === 'ok');
 }
@@ -478,10 +482,13 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; }); const msPartout = Date.now() - t0;
   const ENTITE = Object.fromEntries(CATALOGUE.filter((b) => b.entite).map((b) => [b.id, b.entite])); // config/lmnp.json « entite »
   const decisions = decisionsCorrigees(decisionsLues, [decAvant, decApres]);
+  // 05/12 (plan collecte sans trou, étape 2) : fiches d'identité (contenu lu) ; base en panne = nom seul + source non lue (orange, jamais vert)
+  const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => (x.fichiers || []).map((f) => f.id)));
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     // fichier classé à la main par Franck : fic|<id> = '<bien>|<doc>'
-    const classe = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(b.id + '|') ? { ...f, pour: v.slice(b.id.length + 1) } : f; };
+    const classe0 = (f) => { const v = decisions[`fic|${f.id}`]; return v && v.startsWith(b.id + '|') ? { ...f, pour: v.slice(b.id.length + 1) } : f; };
+    const docsAn = b.docs.map((d) => docDeLAnnee(d, an)), classe = (f) => appliquerFiches([classe0(f)], fiches, b.id, docsAn)[0]; // choix de Franck d'abord, puis la fiche
     const fichiersBien = fichiersPropres(b, dossiersBien.flatMap((c) => (lus.get(c) || {}).fichiers || []), CATALOGUE, an).map(classe);
     // 04/12 (audit chain-B6) : la collecte range par date de RÉCEPTION (relevé de décembre reçu en janvier → dossier de l'année suivante) :
     // les cases lisent aussi le dossier N+1 du bien (les règles de période trient) ; « à classer » ne regarde que l'année
@@ -500,6 +507,8 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
     // dossier propre d'un document (« {BANQUES}/BRED/2025 ») : tout fichier de l'année y est ce document ; sans période → à classer
     const aClasser = [...nonReconnus(b.docs, fichiersBien, an, decisions, { reconnusSeulement: b.id === 'banques' || b.id === 'fiscal' }),
       ...b.docs.filter((doc) => doc.dossier).flatMap((doc) => nonReconnus([doc], ((lus.get(`${doc.dossier}/${an}`) || {}).fichiers || []).map(classe), an, decisions, { tous: true }))];
+    const nomReconnu = (f) => docsAn.some((d) => d.mots && String(d.mots) !== '/./' && d.mots.test(nfc(f.nom)) && !EXCLU.test(nfc(f.nom)));
+    aClasser.push(...aClasserDouteux(fichiersBien, docsAn, an, Number(auj.slice(0, 4)), nomReconnu).filter((x) => !aClasser.some((y) => y.id === x.id))); // fiche peu sûre : jamais « ok » seule
     return { id: b.id, nom: b.nom, couleur: b.couleur, gestion: b.gestion, docs, compte, dossiersAbsents: absents, aClasser };
   });
 
@@ -522,13 +531,14 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   }
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = { an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture };
+  const data = /** @type {any} */ ({ an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
+  if (fichesErreur) { data.sourcesNonLues = [messageFiches(fichesErreur)]; data.fiable = false; }
   // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
   const ac = autocontroleEtat(data);
   const registre = [...REGLES_INITIALES, ...(Array.isArray(reglesLues) ? reglesLues : [])];
   const f = filtrerConstats(ac.anomalies, registre);
   data.autocontrole = { ...ac, ok: f.affiches.length === 0, anomalies: f.affiches, masquees: f.masques.map((m) => ({ code: m.constat.code, bien: m.constat.bien, periode: m.constat.periode, regle: m.regle })), rouvertes: f.rouverts.map((r) => ({ code: r.constat.code, bien: r.constat.bien, periode: r.constat.periode, raison: r.raison, regle: r.regle })) };
-  const fin = fermerAnnee(data, ANNEES_CLOSES[an]); cache = erreursLecture.length || partoutErreur ? null : { cle, t: Date.now(), data: fin }; // 04/12 : année close = rien à demander ; audit 9 : lecture en panne jamais gardée
+  const fin = fermerAnnee(data, ANNEES_CLOSES[an]); cache = erreursLecture.length || partoutErreur || fichesErreur ? null : { cle, t: Date.now(), data: fin }; // 04/12 : année close = rien à demander ; audit 9 : lecture en panne jamais gardée
   return fin;
 }
 
@@ -546,7 +556,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   }
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier })));
   const close = ANNEES_CLOSES[d.an], aClore = close ? manquants.splice(0) : []; // année close : rien à demander, Claude cherche et clôt lui-même
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], autocontrole: d.autocontrole || null };
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
 }
 
 // =====================================================================

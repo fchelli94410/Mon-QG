@@ -28,7 +28,7 @@ jobs:
         run: |
           set -e
           mkdir -p sauvegarde
-          for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat; do
+          for T in qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces; do
             : > "sauvegarde/$T.jsonl"
             for P in $(seq 0 500); do
               JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)

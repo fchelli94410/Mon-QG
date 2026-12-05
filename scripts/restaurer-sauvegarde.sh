@@ -9,7 +9,7 @@ DOS="${1:?dossier de la sauvegarde}"
 ICI="$(cd "$(dirname "$0")/.." && pwd)"
 P() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 P -c "set client_min_messages = warning" -f "$ICI/docs/schema-coeur.sql" >/dev/null
-TABLES="qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat"
+TABLES="qg_taches qg_relances qg_questions qg_dossiers qg_historique qg_mails_suivis qg_etat qg_pieces"
 ok=1
 for T in $TABLES; do
   F="$DOS/$T.jsonl"

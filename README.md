@@ -12,6 +12,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
 4. `docs/REFONTE-PHASE1.md` et `docs/schema-coeur.sql` : plan de migration et base du cœur ; `docs/schema-memoire.sql` : table de la mémoire ; `docs/fonctions-memoire.sql` : fonctions SQL de la mémoire.
 5. `docs/BONNES-PRATIQUES.md` : étude des bonnes pratiques de A à Z (conforme / écart / non concerné, avec preuves).
 6. `docs/CONFIGURATION.md` : les biens, sociétés et chiffres sont dans `config/*.json`, jamais dans le code.
+7. `docs/PLAN-COLLECTE-SANS-TROU.md` : plan validé de la collecte des papiers sans trou (lire le contenu, boîte d’arrivée, banque juge) et son avancement.
 
 ## Démarrage rapide
 - Installer : `npm install`
