@@ -16,6 +16,7 @@
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents |
+| `api/_veille.js` | Règles fiscales à revérifier : sans source, contrôle de plus d'un an, année de revenus non confirmée (faille A10) |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
 | `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |

@@ -20,7 +20,7 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | C2 | Liasse de Chelsy et solde d'IS | fait | tests/liasse-is.test.js | liasses 2024 et 2025 refaites : résultat 4 349 €, fiscal −226 € |
 | C3 | Quotes-parts des SCI détenues, traitées depuis leurs comptes | partiel | tests/participations.test.js | à définir |
 | T1 | Date limite de chaque déclaration, rappel automatique | manque | | calendrier testé contre impots.gouv.fr |
-| T2 | Règles fiscales avec source et date de contrôle | manque | | échoue si la valeur de l'année est absente ou non contrôlée |
+| T2 | Règles fiscales avec source et date de contrôle | fait | tests/veille.test.js | échoue si la valeur de l'année est absente ou non contrôlée |
 | T3 | Écran de contrôle avant dépôt : ce qui a changé depuis l'an dernier | manque | | maquette validée par Franck |
 | T4 | Dépôt gratuit en ligne de la liasse : écran qui donne chaque chiffre case par case (choix de Franck, 05/12) | manque | | chaque case des 2033, 2031 et 2065 de 2025 est sortie et égale à la liasse déposée |
 | T8 | Contrôle du plafond du réel simplifié (dépôt gratuit possible) | fait | tests/regime.test.js | chiffre d'affaires aux bornes : 80 %, plafond, plafond + 1 € |

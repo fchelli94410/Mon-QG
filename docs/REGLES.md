@@ -96,6 +96,7 @@ Outils comptables (LMNP, Perso, Chelsy, FCI, Gestion) : règles communes en sect
 | C11 | **Carte toujours complète** : tout fichier ajouté dans `api/`, `public/`, `robots/`, `pc/`, `scripts/`, `outils/`, `config/` ou `.github/workflows/`, et tout outil Claude, est écrit dans `docs/CARTOGRAPHIE.md` ou `docs/INDEX-FICHIERS.md` (une ligne de rôle) dans le même changement ; une ligne d'index qui désigne un fichier disparu est retirée. | `tests/cartographie.test.js` |
 | C10 | Avant toute nouvelle règle : chercher l'ancienne règle (ce fichier, code, tests) et la rayer en section 2 dans le même changement. | ce fichier |
 | C12 | **Double lecture** (05/12) : un chiffre lu dans un document (scan, avis, déclaration) n'est sûr qu'après une seconde lecture (`montant_relu`) ; deux lectures différentes = rien n'est noté ; une seule lecture = « à relire » dans le pointage. | `api/_gestion.js` `noterChiffre`, `chiffresARelire` |
+| C13 | **Règle fiscale datée** (05/12) : chaque règle de `config/fiscalite.json` a sa source, sa date de contrôle (`verifieLe`) et les années de revenus confirmées (`annees`) ; sinon elle est montrée « à revérifier » sur l'écran perso. | `api/_veille.js` `reglesAVerifier` |
 
 ## 2. Règles remplacées (ne plus appliquer)
 | Ancienne règle | Date | Remplacée par | Retirée du code |

@@ -180,7 +180,15 @@
       <p class="sous">${esc(a.noteGerant || '')}</p></section>
       <section class="bloc"><h2>Pour la déclaration de mai ${anS}</h2><ul class="points">
       ${a.comptesEtranger.map((c) => `<li>${c.aDeclarer ? '⚠' : '✓'} ${esc(c.nom)} : ${c.aDeclarer ? `${c.crypto ? 'compte d’actifs numériques' : 'compte'} à l’étranger à déclarer (${esc(c.amende || '')})` : 'rien à déclarer'}</li>`).join('')}
-      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}`;
+      <li>Allocation France Travail et Pinel (${eur(a.pinel)}) à reporter.</li></ul></section>${vueDri3916(anE())}${vueRegles()}`;
+  }
+
+  // 05/12 (faille A10) : règles fiscales sans contrôle récent ou pas confirmées pour l'année : à revérifier avant la déclaration
+  function vueRegles() {
+    const r = d.regles || [];
+    return `<section class="bloc"><h2>Règles fiscales à revérifier pour ${anE()} (${r.length})</h2>
+      ${r.length ? `<ul class="points">${r.map((x) => `<li>⚠ <b>${esc(x.regle)}</b> : ${esc(x.raisons.join(' ; '))}<br><span class="sous">${esc(x.source || '')}</span></li>`).join('')}</ul>` : '<p class="sous">✅ Toutes les règles sont contrôlées et confirmées pour l’année.</p>'}
+      <p class="sous">Une règle revérifiée : mettre sa date dans « verifieLe » et l’année dans « annees » (config/fiscalite.json).</p></section>`;
   }
 
   // 05/12 (faille A07) : déclaration des revenus des indépendants (DRI) et comptes à l'étranger (3916), case par case
