@@ -438,6 +438,53 @@
        },
        "collecte": "toi",
        "ou": "Crédit Agricole Pro (février-mars)"
+      },
+      {
+       "id": "especes",
+       "nom": "Relevé du compte espèces du compte-titres",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "activite": true,
+       "mots": {
+        "re": "esp[èe]ces titres"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des mouvements)"
+      },
+      {
+       "id": "comptetitres",
+       "nom": "Relevé trimestriel du compte-titres",
+       "freq": "trimestre",
+       "mots": {
+        "re": "relev[ée] .{0,15}compte[- ]titres"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres)"
+      },
+      {
+       "id": "coupons",
+       "nom": "Avis de couponnement (coupons reçus)",
+       "freq": "mois",
+       "mois": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+       "jour": 28,
+       "activite": true,
+       "mots": {
+        "re": "couponnement|avis de coupon"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro (compte-titres ; seulement les mois avec des coupons)"
+      },
+      {
+       "id": "dat",
+       "nom": "Dépôt à terme : attestation et intérêts",
+       "freq": "an",
+       "limite": 12,
+       "mots": {
+        "re": "\\bDAT\\b|d[ée]p[ôo]t [àa] terme"
+       },
+       "collecte": "toi",
+       "ou": "Crédit Agricole Pro"
       }
      ]
     },
