@@ -132,7 +132,7 @@ liasse Chelsy). Le passage à (b) reste possible si la ressaisie s'avère trop r
 | Franck | décide, signe la feuille de contrôle, envoie, paie | — |
 | Claude (une seule session) | construit, teste, surveille, prépare les brouillons | abonnement existant ; Claude en secours de Gemini accepté |
 | Robots de nuit | collecte, lecture des papiers, pointage, contrôles, sauvegarde | gratuit (GitHub, Vercel) |
-| Relecteur indépendant | relit 2026 une fois, sur la justesse seulement : expert-comptable, ou examen de conformité fiscale pour les sociétés | **à trancher (Q-e)** |
+| Relecteur indépendant | relit 2026 une fois, sur la justesse seulement : expert-comptable, ou examen de conformité fiscale pour les sociétés | **100 € au plus** (décision du 05/12) ; risque : le marché commence vers 249 € (`docs/DECISIONS.md` X7) |
 | Plateforme agréée de factures | reçoit les factures de FCI et Chelsy | Kolecto ou Pennylane, choix avant le 15/12/2026 |
 | SIE (service des impôts des entreprises) | questions écrites par la messagerie de l'espace pro (ex. factures électroniques pour la LMNP) | — |
 | Gérants des SCI | fournissent la 2072 avant fin avril | — |
