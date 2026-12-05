@@ -127,7 +127,17 @@
       <tr class="tot"><td>Revenu imposable</td><td>${eur(a.revenuImposable)}</td></tr>
       <tr><td>Impôt (barème, après décote)</td><td>${eur(a.avis.impot)}</td></tr>
       <tr><td>Avec la réduction Pinel</td><td>${eur(a.avecPinel.reste)}</td></tr></tbody></table>
-      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>`;
+      <p class="sous">${a.controleOk ? '✅ Le calcul de l’outil redonne exactement l’impôt de ton avis.' : '❌ Écart avec l’avis : à vérifier.'} Sources : avis et déclaration ${anC()} (OneDrive, 31 - Impôts).</p></section>${vueComparaison((d.comparaisons || []).find((x) => x.annee === anC()))}`;
+  }
+
+  // 05/12 (faille A08) : chaque case de l'an dernier absente cette année est signalée, sauf cause écrite
+  function vueComparaison(x) {
+    if (!x) return '';
+    const val = (v) => (v === true ? 'cochée' : v == null ? '—' : eur(v));
+    const ligne = (e, sens) => `<tr><td>${sens} ${esc(e.case)}${e.explication ? `<br><span class="sous">${esc(e.explication)}</span>` : ''}</td><td>${val(e.avant)} → ${val(e.apres)}</td></tr>`;
+    return `<section class="bloc"><h2>Cases ${x.annee - 1} → ${x.annee}</h2>
+      <p class="${x.ok ? 'sous' : 'erreur'}">${x.ok ? '✅ Aucune case de l’an dernier n’a disparu sans raison écrite.' : `⚠ ${x.aVoir.length} case(s) de ${x.annee - 1} absente(s) en ${x.annee} sans raison écrite : ${x.aVoir.map((e) => esc(e.case)).join(', ')}.`}</p>
+      <table class="calcul"><tbody>${x.disparues.map((e) => ligne(e, e.explication ? '✓ Disparue' : '❌ Disparue')).join('')}${x.nouvelles.map((e) => ligne(e, '＋ Nouvelle')).join('')}${x.variations.map((e) => ligne(e, '≠ Montant très différent')).join('')}</tbody></table></section>`;
   }
 
   function vue2026() {

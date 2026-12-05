@@ -11,7 +11,7 @@ Source : Doc « Étude zéro faille - outil compta Mon QG » (claude.ai), sectio
 | L4 | Règles de la loi de finances 2027 (amortissement, micro-BIC) | manque | | valeurs datées et sourcées, alerte au vote |
 | P1 | Impôt du foyer (2042, 2042 C PRO) | partiel | tests/perso.mjs | rejouer l'avis 2025 : 1 203 € après Pinel |
 | P2 | Revenus fonciers (2044) | manque | | refaire la 2044 2025 : 15 € nets Montévrain |
-| P3 | Comparer chaque case N-1 et N, signaler toute case disparue | manque | | rejouer 2024 vers 2025 : l'oubli Pinel (7JW) doit être signalé |
+| P3 | Comparer chaque case N-1 et N, signaler toute case disparue | fait | tests/comparer-cases.test.js | même contrôle pour la 2031/2033 du LMNP et les liasses des sociétés |
 | P4 | DRI et 3916 | manque | | à définir |
 | F1 | Comptabilité à partie double de FCI | manque | | refaire le grand livre 2025 de Fideliance |
 | F2 | Liasse FCI : 2033 A à D, F et G, 2065, 2065 bis et ter (2033-E seulement au-dessus de 152 500 €) | manque | | refaire la liasse 2025 : résultat comptable −41 422 €, fiscal −31 825 € |

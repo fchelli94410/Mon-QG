@@ -14,7 +14,7 @@ Classes : `fonction absente` (l'outil ne fait pas ce qu'il doit), `chiffre non c
 | A05 | LMNP : 2031 bis et suite, état 39 C, 2033-A complète non produits (la 2033-E n'est pas exigée sous 152 500 €) | fonction absente | L1 | ouverte | grep des formulaires dans api/ |
 | A06 | Revenus fonciers 2044 non calculée | fonction absente | P2 | ouverte | 15 € de revenus fonciers saisis à la main dans config/perso.json |
 | A07 | DRI et 3916 non traités (3916 : document collecté seulement) | fonction absente | P4 | ouverte | api/_lmnp_dates.js : 3916 seulement dans la liste des papiers |
-| A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | ouverte | |
+| A08 | Aucun contrôle des cases N-1 contre N (l'oubli Pinel 7JW a été vu à la main) | chiffre non contrôlé | P3 | fermée | tests/comparer-cases.test.js : 2024 → 2025 signale la case 7JW (Pinel) disparue, et les déficits 5RO, 5RP, 5GG ; une cause écrite fait taire l'alerte |
 | A09 | Chiffres lus dans un scan, enregistrés sans seconde lecture | chiffre non contrôlé | T7 | ouverte | outil noter_chiffre |
 | A10 | Règles fiscales sans source ni date de contrôle (ex. déduction 10 % 2025 « à vérifier ») | règle non sourcée | T2 | ouverte | config/fiscalite.json |
 | A11 | Loi de finances 2027 non suivie | règle non sourcée | L4 | ouverte | PLF 2027 en discussion |
