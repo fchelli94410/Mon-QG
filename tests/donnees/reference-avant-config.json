@@ -2716,6 +2716,23 @@
      "ou": "impots.gouv"
     },
     {
+     "id": "th",
+     "nom": "Taxe d'habitation (meublé de tourisme)",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "taxe.?d.?habitation",
+      "f": "i"
+     },
+     "collecte": "toi",
+     "ou": "impots.gouv (espace particulier)",
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
+    },
+    {
      "id": "assu",
      "nom": "Assurance",
      "freq": "an",
@@ -3005,6 +3022,23 @@
      },
      "collecte": "toi",
      "ou": "impots.gouv"
+    },
+    {
+     "id": "airbnb",
+     "nom": "Rapports de revenus Airbnb",
+     "freq": "an",
+     "limite": 12,
+     "mots": {
+      "re": "airbnb",
+      "f": "i"
+     },
+     "ou": "Airbnb (rapports de revenus)",
+     "activite": true,
+     "parAn": {
+      "2025": {
+       "absent": true
+      }
+     }
     },
     {
      "id": "assu",
