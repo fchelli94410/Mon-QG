@@ -64,3 +64,9 @@ test('Gardés — dates propres : arrêté en fin de mois, émission près du jo
   assert.deepEqual(per('Relev  n 004 du 30 04 2025.pdf', { freq: 'mois' }), { annee: 2025, mois: 4 });
   assert.deepEqual(per('LCL Relevé du 05 02 2026.pdf', { freq: 'mois', moisSuivant: true, couvrePrecedent: true, jour: 5 }), { annee: 2026, mois: 1 });
 });
+
+test('05/12 : « bail du », « prêt du », « contrat du » = date d’un autre acte, jamais la date propre du document', async () => {
+  const { datePropre } = await import('../api/_lmnp_dates.js');
+  for (const n of ['Relevé gérance Poulet - bail du 01-07-2019.pdf', 'Attestation intérêts - prêt du 05 06 2019.pdf', 'Quittance - contrat du 01.01.2020.pdf']) assert.equal(datePropre(n), null, n);
+  assert.deepEqual(datePropre('Relevé de gérance Poulet du 30 11 2025.pdf'), { an: 2025, mois: 11, jour: 30 });
+});

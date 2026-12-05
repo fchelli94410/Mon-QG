@@ -45,11 +45,13 @@ const PLAGE = /(?:\bdu\s+)?(?<!\d)(0?[1-9]|[12]\d|3[01])([-_/. ])(0?[1-9]|1[0-2]
 const DATE_TEXTE = /(?:(?<![a-zà-ÿ])([ée]mise?s?\s+le|dat[ée]e?s?\s+du|arr[êe]t[ée]e?s?\s+au|du|au|le)\s+)?(?<![\d])(?<!(?:^|[^a-zà-ÿ])(?:lots?|r[ée]f(?:[ée]rence)?s?|n[°o]|num(?:[ée]ro)?s?|pi[èe]ces?)\.?[\s_:-]*)(?:(20\d\d)([-_./ ])(0[1-9]|1[0-2])\3(0[1-9]|[12]\d|3[01])|(0?[1-9]|[12]\d|3[01])([-_./ ])(0?[1-9]|1[0-2])\7(20\d\d))(?!\d)(?![-_./]\d)/gi;
 // 05/12 (audit 10) : chaque date garde son mot d'introduction : « du », « au », « arrêté au », « daté du », « émis le » = date PROPRE
 // du document ; « le » seul (« né le », « envoyée le », « payée le ») ou date nue = autre date, ignorée pour la période
+const AUTRE_ACTE = /(?:^|[^a-zà-ÿ])(?:bail|baux|pr[êe]ts?|emprunts?|contrats?|actes?|avenants?|promesses?|compromis|naissance|jugement)[\s_-]*$/i;
 function lireDates(s) {
   const dates = [], propres = [];
-  const texte = String(s).replace(DATE_TEXTE, (x, intro, a1, s1, m1, j1, j2, s2, m2, a2) => {
+  const texte = String(s).replace(DATE_TEXTE, (x, intro, a1, s1, m1, j1, j2, s2, m2, a2, pos, tout) => {
     dates.push(a1 ? { an: +a1, mois: +m1, jour: +j1 } : { an: +a2, mois: +m2, jour: +j2 });
-    propres.push(!!intro && !/^le$/i.test(intro));
+    // 05/12 : « bail du 01-07-2019 », « prêt du … », « contrat du … » = date d'un AUTRE acte (« PV AGO du … » reste la date du PV), pas celle du document
+    propres.push(!!intro && !/^le$/i.test(intro) && !AUTRE_ACTE.test(tout.slice(0, pos)));
     return ' ';
   });
   return { texte, dates, propres };
