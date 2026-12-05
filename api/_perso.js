@@ -151,6 +151,22 @@ export function revenuPourPinel(d = ANNEE_2026) {
   return null;
 }
 
+// Exigence P1 : l'avis rejoué depuis les cases de la 2042 déposée (pas depuis le revenu imposable recopié de l'avis) :
+// 1GB − déduction de 10 % (plancher, plafond) + revenus fonciers nets (4BA) − CSG déductible (6DE) → revenu imposable → barème,
+// décote, puis Pinel (7JW, ou celui donné). Un écart avec l'avis est rendu, jamais caché.
+/** @param {any} a année de config/perso.json (cases2042, avis) @param {{ pinel?: number }} [o] */
+export function rejouerAvis(a, { pinel } = {}) {
+  const c = (a.cases2042 && a.cases2042.cases) || {};
+  const g = Number(c['1GB']) || 0;
+  const deduction = g > 0 ? Math.min(g, DEDUCTION_10.plafond, Math.max(DEDUCTION_10.minimum, Math.round(g * DEDUCTION_10.taux))) : 0;
+  const revenuImposable = Math.round(g - deduction + (Number(c['4BA']) || 0) - (Number(c['6DE']) || 0));
+  const imp = impotBareme(revenuImposable);
+  const r = avecReduction(imp.net, pinel ?? (Number(c['7JW']) || 0));
+  return { deduction, revenuImposable, ...imp, impot: r.reste, pinelUtilise: r.utilisee,
+    ecarts: [...(a.revenuImposable !== undefined && a.revenuImposable !== revenuImposable ? [`revenu imposable ${revenuImposable} € ≠ avis ${a.revenuImposable} €`] : []),
+      ...(pinel === undefined && a.avis && a.avis.impot !== r.reste ? [`impôt ${r.reste} € ≠ avis ${a.avis.impot} €`] : [])] };
+}
+
 export function etatPerso(base = BASE_COMMUNE) {
   const controle = impotBareme(ANNEE_2025.revenuImposable).net; // doit redonner l'impôt de l'avis
   const corrige = avecReduction(ANNEE_2025.avis.impot, ANNEE_2025.pinel);
@@ -165,7 +181,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
-    a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige },
+    a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(ANNEE_2025), rejoueAvecPinel: rejouerAvis(ANNEE_2025, { pinel: ANNEE_2025.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }
   };
