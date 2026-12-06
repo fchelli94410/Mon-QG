@@ -91,7 +91,10 @@ export function lireCoffre(idSite, totp = false) {
   const r = lancer(commandeCoffre('lire', cible(idSite, totp)));
   // la sortie de PowerShell n'est jamais recopiée dans l'erreur
   if (r.status !== 0) throw new Error(`coffre de Windows illisible pour ${idSite}`);
-  const d = JSON.parse(String(r.stdout || 'null').trim() || 'null');
+  const sortie = String(r.stdout || 'null').trim() || 'null';
+  let d;
+  // message fixe : la sortie de PowerShell n'est jamais recopiée dans l'erreur
+  try { d = JSON.parse(sortie); } catch { throw new Error(`coffre de Windows : réponse illisible pour ${idSite}`); }
   return d && d.p ? { identifiant: d.u || '', motDePasse: d.p } : null;
 }
 
@@ -118,9 +121,11 @@ async function ranger() {
   const cmd = commandeCoffre('ranger', cible(s.id));
   const r = spawnSync(cmd.exe, cmd.args, { stdio: 'inherit' });
   if (r.status !== 0) process.exit(1);
-  // Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site (demande en cours effacée).
-  const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', 'demandes-franck.json');
-  if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); delete d[s.id]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
+  // Nouveau mot de passe = le robot a de nouveau droit à son essai sur ce site : demande en cours et essai du jour effacés.
+  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
+    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
+    if (fs.existsSync(f)) { const d = JSON.parse(fs.readFileSync(f, 'utf8')); delete d[s.id]; fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv.includes('--ranger')) await ranger();

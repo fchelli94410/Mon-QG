@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, prochaineDemande, masquer, enTetePassage, heureParis, ETATS } from '../pc/sites.mjs';
+import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, prochaineDemande, masquer, enTetePassage, heureParis, ETATS, adressePermise, domaineDe, codeParSms, CHAMP_CODE, CAPTCHA_VISIBLE, sansRequete, dossierOneDrive, ADRESSES_INTERDITES } from '../pc/sites.mjs';
 import { commandeCoffre, cible } from '../pc/coffre.mjs';
 import { essaiDuJour, unEssai, bilanSeance } from '../pc/seance.mjs';
 
@@ -161,7 +161,8 @@ test('passage de relevé : lecture seule, texte visible seulement (jamais la val
   assert.doesNotMatch(releve, /\.click\(|\.fill\(|screenshot|content\(\)|innerHTML/);
   assert.match(src, /document\.body\.innerText/);
   assert.doesNotMatch(src, /inputValue|outerHTML|innerHTML|screenshot/);
-  assert.match(src, /'00 - Claude', 'Passages sites'/);
+  assert.match(src, /dossierOneDrive\(process\.env, fs\.existsSync\)/);
+  assert.match(src, /path\.join\(d, 'Passages sites', JOUR\)/);
   assert.match(src, /--passage/);
   assert.match(lire('pc/passage-sites.bat'), /factures\.mjs --passage/);
 });
@@ -176,4 +177,130 @@ test('Chrome : vrai Chrome lancé par le robot puis piloté, sans --enable-autom
   assert.match(src, /Browser\.close/);
   assert.match(src, /Chrome introuvable/);
   assert.match(src, /MAX_PAR_SITE = 12/);
+});
+
+// --- Relecture du 06/12 (G1 à G3, points mineurs)
+const FACTURES = lire('pc/factures.mjs');
+
+test('G1 : saisie seulement sur une page https du domaine du site ; jamais Google, Apple, Facebook, Microsoft, FranceConnect', () => {
+  assert.equal(domaineDe('https://login.orange.fr/'), 'orange.fr');
+  const orange = avecDefauts(CONF.sites.find((x) => x.id === 'orange'));
+  assert.deepEqual(orange.domaines, ['orange.fr']);
+  assert.equal(adressePermise('https://login.orange.fr/x?y=1', orange.domaines), true);
+  assert.equal(adressePermise('https://espace-client.orange.fr/', orange.domaines), true);
+  assert.equal(adressePermise('http://login.orange.fr/', orange.domaines), false, 'http refusé');
+  assert.equal(adressePermise('https://orange.fr.pirate.com/', orange.domaines), false);
+  assert.equal(adressePermise('https://faux-orange.fr/', orange.domaines), false);
+  assert.equal(adressePermise('https://accounts.google.com/', orange.domaines), false);
+  assert.equal(adressePermise('https://app.franceconnect.gouv.fr/', ['gouv.fr']), false, 'SEC3');
+  assert.equal(adressePermise('https://cfspart.impots.gouv.fr/', ['gouv.fr']), false, 'SEC3');
+  assert.ok(ADRESSES_INTERDITES.test('https://app.franceconnect.gouv.fr/api/v1/authorize'));
+  for (const t of ['Continuer avec Facebook', 'Continue with Google', 'Se connecter avec Apple', 'Compte Microsoft', 'S’identifier avec FranceConnect']) {
+    assert.equal(boutonPermis(t, false), false, t);
+    assert.equal(lienPermis({ texte: t, href: '/x.pdf' }), false, t);
+  }
+  assert.equal(boutonPermis('Continuer', false), true);
+  assert.match(validerConfig({ sites: [{ id: 'a', nom: 'A', type: 'logiciel', connexion: 'https://a.fr/', source: 'x', domaines: ['franceconnect.gouv.fr'] }] }).join(' '), /SEC3/);
+  // chaque saisie est précédée du contrôle du domaine, et la navigation vers impots.gouv / FranceConnect est coupée
+  const lignes = FACTURES.split('\n');
+  lignes.forEach((l, i) => { if (/\.fill\(/.test(l)) assert.match(lignes.slice(Math.max(0, i - 3), i).join('\n'), /horsDomaine\(page, s\)/, `contrôle du domaine avant : ${l.trim()}`); });
+  assert.match(FACTURES, /ctx\.route\(ADRESSES_INTERDITES, \(r\) => r\.abort\(\)\)/);
+});
+
+test('G2 : masquage renforcé (insécables, minuscules, compte, cryptogramme visuel, mot de passe à la ligne, jetons) ; code postal, e-mail et téléphone visibles', () => {
+  const t = masquer([
+    'IBAN FR76 3000 6000 0112 3456 7890 189',
+    'iban : fr76 3000 6000 0112 3456 7890 189',
+    'Carte 4970 1234 5678 9012',
+    'N° de compte : 0001234567A',
+    'Cryptogramme visuel : 123',
+    'Mot de passe',
+    'hunter2',
+    'Lien : https://site.fr/paiement?token=abc123&sid=XYZ#frag',
+    'Code postal : 13200',
+    'E-mail : franck@example.fr',
+    'Téléphone : 06 12 34 56 78'
+  ].join('\n'));
+  assert.doesNotMatch(t, /3000|0112|3456/);
+  assert.equal((t.match(/FR •••• 0189/g) || []).length, 2);
+  assert.match(t, /•••• •••• •••• 9012/);
+  assert.doesNotMatch(t, /4970/);
+  assert.doesNotMatch(t, /0001234567A/);
+  assert.match(t, /compte : •••• 567A/);
+  assert.match(t, /Cryptogramme visuel : •••/);
+  assert.doesNotMatch(t, /hunter2/);
+  assert.doesNotMatch(t, /token|abc123|XYZ|frag/);
+  assert.match(t, /https:\/\/site\.fr\/paiement/);
+  assert.match(t, /Code postal : 13200/);
+  assert.match(t, /franck@example\.fr/);
+  assert.match(t, /06 12 34 56 78/);
+  assert.equal(sansRequete('voir https://a.fr/p?x=1 et https://b.fr/q#y'), 'voir https://a.fr/p et https://b.fr/q');
+  assert.match(enTetePassage({ site: { id: 'a', nom: 'A' }, url: 'https://a.fr/p?session=123' }), /Adresse : https:\/\/a\.fr\/p\n/);
+});
+
+test('G3 : tout le travail après le lancement de Chrome est dans try/finally ; Chrome toujours fermé (arbre de processus sous Windows)', () => {
+  const debut = FACTURES.indexOf('const proc = lancerChrome(chrome, { visible: VOIR, port })');
+  assert.ok(debut > 0);
+  const suite = FACTURES.slice(debut);
+  assert.doesNotMatch(suite, /process\.exit\(/, 'aucune sortie brutale qui sauterait la fermeture');
+  assert.match(suite, /try \{[\s\S]*connectOverCDP[\s\S]*passerLesSites\(\)[\s\S]*\} finally \{\s*await fermerChrome\(navigateur, proc\);\s*\}/);
+  assert.match(FACTURES, /spawnSync\('taskkill', \['\/PID', String\(proc\.pid\), '\/T', '\/F'\]/);
+});
+
+test('mineur 1 : liens interdits élargis, liens anglais de facture permis', () => {
+  for (const t of ['Confirmer', 'Paiement', 'Recevoir par courrier', 'Activer', 'Désactiver', 'Demander un duplicata', 'Contester', 'Échelonner', "S'inscrire", 'Annuler', 'Enregistrer', 'Pay now', 'Confirm', 'Delete', 'Cancel', 'Submit']) assert.equal(lienPermis({ texte: t, href: '/x.pdf' }), false, t);
+  for (const t of ['Download invoice', 'Invoice', 'Receipt', 'télécharger']) assert.equal(lienPermis({ texte: t, href: '/doc/1' }), true, t);
+  assert.equal(lienPermis({ texte: '', href: 'https://espace-client.orange.fr/facture-paiement/123/f.pdf' }), true, 'le mot paiement dans le chemin ne bloque pas un PDF');
+});
+
+test('mineur 3 : champ de code jamais un code postal ; code par SMS = jamais de TOTP', () => {
+  assert.match(CHAMP_CODE, /:not\(\[name\*=postal i\]\)/);
+  assert.match(CHAMP_CODE, /:not\(\[name\*=zip i\]\)/);
+  assert.equal(codeParSms('Saisissez le code reçu par SMS'), true);
+  assert.equal(codeParSms('Code envoyé au téléphone 06 •• •• •• 12'), true);
+  assert.equal(codeParSms('Saisissez le code de votre appli d’authentification'), false);
+  assert.equal(codeParSms('Code de l’appli\nMot de passe oublié ? Recevez un code par SMS'), false);
+});
+
+test('mineur 4 : « mot de passe oublié ? code par SMS » et « protégé par reCAPTCHA » ne bloquent pas ; captcha visible seulement', () => {
+  assert.equal(blocage('Identifiant\nMot de passe oublié ? Recevez un code par SMS\nSe connecter'), null);
+  assert.equal(blocage('Ce site est protégé par reCAPTCHA et les règles de confidentialité de Google'), null);
+  assert.equal(blocage('This site is protected by reCAPTCHA and the Google Privacy Policy'), null);
+  assert.equal(blocage('Saisissez le code reçu par SMS'), 'code');
+  assert.match(CAPTCHA_VISIBLE, /:not\(\[src\*="size=invisible"\]\)/);
+  // avant l'envoi, seul un captcha visible arrête ; le texte n'est lu qu'après l'envoi
+  const conn = FACTURES.slice(FACTURES.indexOf('async function connecterSeul'), FACTURES.indexOf('const RESULTATS'));
+  assert.match(conn, /if \(await visiblePremier\(page, CAPTCHA_VISIBLE\)\) return \{ resultat: 'captcha'/);
+  assert.doesNotMatch(conn.slice(0, conn.indexOf('champMdp.fill')), /blocage\(await texteDe/);
+});
+
+test('mineur 5 : resté sur la page de connexion = « mot de passe refusé ? », plus d’essai jusqu’au nouveau rangement', () => {
+  const d = prochaineDemande({ free: { nom: 'Free (box)', depuis: '2026-12-06T10:00:00Z', raison: 'refuse' } });
+  assert.match(d.texte, /^Franck : Free \(box\) mot de passe refusé \?/);
+  assert.match(FACTURES, /if \(s\.deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier\(page, s\.selecteurs\.motDePasse\)\)\) return \{ resultat: 'refuse'/);
+  assert.match(FACTURES, /if \(demandes\[s\.id\]\) return/);
+});
+
+test('mineurs 6 et 7 : ranger un mot de passe efface la demande et l’essai du jour ; réponse du coffre illisible = message fixe', () => {
+  const c = lire('pc/coffre.mjs');
+  assert.match(c, /\['demandes-franck\.json', 'essais-connexion\.json'\]/);
+  assert.match(c, /try \{ d = JSON\.parse\(sortie\); \} catch \{ throw new Error\(`coffre de Windows : réponse illisible pour \$\{idSite\}`\); \}/);
+});
+
+test('mineurs 8 et 9 : journal sans requête et limité à 20 éléments ; délai global par site, onglets en plus fermés', () => {
+  assert.match(FACTURES, /log\(`\[\$\{s\.id\}\] page \$\{sansRequete\(page\.url\(\)\)\}/);
+  assert.match(FACTURES, /els\.slice\(0, 20\)/);
+  assert.match(FACTURES, /const fin = Date\.now\(\) \+ TEMPS_MAX_SITE;/);
+  assert.match(FACTURES, /await connecterSeul\(page, s, fin\)/);
+  assert.ok((FACTURES.match(/if \(Date\.now\(\) > fin\) return TEMPS;/g) || []).length >= 3);
+  assert.match(FACTURES, /for \(const p of ctx\.pages\(\)\) if \(!avant\.has\(p\)\) await p\.close\(\)/);
+});
+
+test('mineur 11 : OneDrive seulement si « 00 - Claude » existe (QG_ONEDRIVE, OneDriveCommercial, puis OneDrive), sinon message dans le bilan', () => {
+  const existe = (d) => d.replace(/\\/g, '/') === '/od-perso/00 - Claude';
+  assert.equal(dossierOneDrive({ OneDriveCommercial: '/od-pro', OneDrive: '/od-perso' }, existe).replace(/\\/g, '/'), '/od-perso/00 - Claude');
+  assert.equal(dossierOneDrive({ OneDriveCommercial: '/od-pro' }, existe), null);
+  assert.equal(dossierOneDrive({}, existe), null);
+  assert.match(FACTURES, /dossier OneDrive « 00 - Claude » introuvable/);
+  assert.match(FACTURES, /onedrive \? \{ onedrive \} : \{\}/);
 });

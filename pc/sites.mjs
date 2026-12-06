@@ -5,6 +5,8 @@
 // - code SMS, double authentification, captcha : arrêt pour ce site, une seule demande à Franck à la fois (la plus ancienne) ;
 // - passage de relevé (--passage) : texte des pages masqué avant écriture (mot de passe, code, cryptogramme, carte, IBAN).
 
+import path from 'node:path';
+
 // États d'un site dans le bilan (en plus de ceux de pc/seance.mjs : restée ouverte, fermée, reconnexion, erreur).
 export const ETATS = {
   seul: 'connecté seul',
@@ -14,10 +16,11 @@ export const ETATS = {
 };
 
 // Champs permis dans une fiche de site : aucun champ de secret (identifiant, mot de passe, code, numéro de compte).
-const CHAMPS = ['id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'remarque', 'source'];
+const CHAMPS = ['id', 'nom', 'type', 'connexion', 'documents', 'paiement', 'profil', 'deconnecte', 'selecteurs', 'deuxEtapes', 'connexionSeule', 'domaines', 'remarque', 'source'];
 const SELECTEURS = ['identifiant', 'motDePasse', 'bouton', 'suivant'];
 const TYPES = ['operateur', 'energie', 'plateforme', 'copropriete', 'assurance', 'administration', 'logiciel', 'banque'];
 const EXCLUS_TOUJOURS = /impots\.gouv|franceconnect/i; // SEC3
+export const ADRESSES_INTERDITES = /franceconnect\.gouv\.fr|impots\.gouv\.fr/i; // SEC3 : aucune navigation vers ces sites
 
 // Vérifie la configuration ; renvoie la liste des problèmes (vide = bonne).
 export function validerConfig(conf) {
@@ -39,7 +42,8 @@ export function validerConfig(conf) {
       if (typeof u !== 'string' || !/^https:\/\/[^\s]+$/.test(u)) pb.push(`${n} : ${k} doit être une adresse https (ou null)`);
       else if (EXCLUS_TOUJOURS.test(u)) pb.push(`${n} : ${k} vers impots.gouv ou FranceConnect interdit (SEC3)`);
     }
-    if (EXCLUS_TOUJOURS.test(`${s.id} ${s.nom}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
+    if (EXCLUS_TOUJOURS.test(`${s.id} ${s.nom} ${(s.domaines || []).join(' ')}`)) pb.push(`${n} : impots.gouv et FranceConnect sont exclus (SEC3)`);
+    if (s.domaines !== undefined && (!Array.isArray(s.domaines) || !s.domaines.every((d) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)))) pb.push(`${n} : domaines = liste de noms de domaine`);
     if (s.deconnecte) { try { new RegExp(s.deconnecte, 'i'); } catch { pb.push(`${n} : motif « déconnecté » illisible`); } }
     for (const [k, v] of Object.entries(s.selecteurs || {})) {
       if (!SELECTEURS.includes(k)) pb.push(`${n} : sélecteur « ${k} » non permis`);
@@ -47,6 +51,16 @@ export function validerConfig(conf) {
     }
   }
   return pb;
+}
+
+// Domaine de base d'une adresse (deux derniers morceaux : login.orange.fr → orange.fr).
+export const domaineDe = (url) => new URL(url).hostname.split('.').slice(-2).join('.');
+// Adresse sur laquelle le robot a le droit de remplir un champ : https, domaine permis (égal ou sous-domaine), jamais SEC3.
+export function adressePermise(url, domaines = []) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== 'https:' || ADRESSES_INTERDITES.test(u.hostname)) return false;
+  return domaines.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`));
 }
 
 // Valeurs par défaut sûres : champ mot de passe, champ e-mail ou identifiant visible, bouton d'envoi du formulaire.
@@ -59,58 +73,80 @@ export const DEFAUTS = {
 };
 export function avecDefauts(s) {
   const sel = { ...DEFAUTS, ...(s.selecteurs || {}) };
-  return { ...s, banque: s.type === 'banque', connexionSeule: s.connexionSeule !== false, selecteurs: { identifiant: sel.identifiant, motDePasse: sel.motDePasse, bouton: sel.bouton, suivant: sel.suivant || sel.bouton }, deconnecte: new RegExp(s.deconnecte || DEFAUTS.deconnecte, 'i') };
+  return { ...s, banque: s.type === 'banque', connexionSeule: s.connexionSeule !== false, domaines: s.domaines || [domaineDe(s.connexion)], selecteurs: { identifiant: sel.identifiant, motDePasse: sel.motDePasse, bouton: sel.bouton, suivant: sel.suivant || sel.bouton }, deconnecte: new RegExp(s.deconnecte || DEFAUTS.deconnecte, 'i') };
 }
 
 // Mots qui interdisent un clic (lecture seule, banques comprises).
-export const INTERDIT = /payer|paiement en ligne|r[ée]gler|valider|virement|virer|signer|signature|modifier|supprimer|r[ée]silier|commander|acheter|souscrire|ajouter|transf[ée]rer|envoyer/i;
-const PDF_TEXTE = /t[ée]l[ée]charg|\bpdf\b|facture|relev[ée]/i;
+export const INTERDIT = /payer|\bpay\b|paiement|r[ée]gler|valider|confirmer|\bconfirm|virement|virer|signer|signature|modifier|supprimer|\bdelete|r[ée]silier|annuler|\bcancel|commander|acheter|souscrire|s'inscrire|ajouter|transf[ée]rer|envoyer|\bsubmit|recevoir|d[ée]sactiver|activer|demander|duplicata|contester|[ée]chelonner|enregistrer/i;
+// Connexion par un autre compte (Google, Apple, Facebook, Microsoft, FranceConnect) : jamais.
+export const TIERS = /google|apple|facebook|microsoft|franceconnect/i;
+const HREF_INTERDIT = /payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
+const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b|facture|invoice|receipt|relev[ée]|statement/i;
 
 // Lien ou bouton de PDF permis : { texte, href, download } lus sur la page.
 export function lienPermis({ texte = '', href = '', download = null } = {}) {
   const t = String(texte).replace(/\s+/g, ' ').trim();
-  if (INTERDIT.test(t) || INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
+  if (INTERDIT.test(t) || TIERS.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
   if (/^\s*javascript:\s*(void|$)/i.test(href || '') && !PDF_TEXTE.test(t)) return false;
   return /\.pdf(\?|#|$)/i.test(href || '') || download !== null && download !== undefined || PDF_TEXTE.test(t);
 }
 
-// Bouton de connexion : jamais un mot interdit sur une banque (« Valider » compris) ; ailleurs, jamais payer, virement…
+// Bouton de connexion : jamais Google, Apple, Facebook, Microsoft, FranceConnect ; jamais un mot interdit sur une banque
+// (« Valider » compris) ; ailleurs, « Valider » permis mais jamais payer, virement…
 export function boutonPermis(texte, banque) {
   const t = String(texte || '');
+  if (TIERS.test(t)) return false;
   if (banque) return !INTERDIT.test(t);
   return !INTERDIT.test(t.replace(/valider/ig, ''));
 }
 
-// Ce que montre la page après l'envoi : code (SMS, double authentification), captcha, ou rien de bloquant.
+// Ce que montre la page APRÈS l'envoi du formulaire : code (SMS, double authentification), captcha, ou rien de bloquant.
+// Les lignes « mot de passe oublié ? recevez un code par SMS » et « protégé par reCAPTCHA » ne comptent pas.
 const CODE = /code (de v[ée]rification|de s[ée]curit[ée]|de confirmation|à usage unique|re[çc]u|envoy[ée])|double authentification|authentification forte|v[ée]rifi(ez|er|cation de) votre identit[ée]|saisissez le code|entrez le code|par sms|envoy[ée] par sms|one-time|two-factor|2fa|verification code|(validez|confirmez) (la connexion|depuis|sur)[^.\n]{0,30}(appli|t[ée]l[ée]phone)/i;
-const CAPTCHA = /captcha|je ne suis pas un robot|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|cloudflare|hcaptcha|recaptcha/i;
+const CAPTCHA = /je ne suis pas un robot|i'?m not a robot|v[ée]rifi(ez|cation) que vous [êe]tes (un )?humain|are you human|checking your browser|r[ée]solvez le captcha|saisissez les caract[èe]res|complete the captcha/i;
+const SANS_IMPORTANCE = /oubli|forgot|prot[ée]g[ée] par recaptcha|protected by recaptcha|recaptcha.{0,40}(confidentialit|privacy|conditions|terms)/i;
 export function blocage(texte = '') {
-  if (CAPTCHA.test(texte)) return 'captcha';
-  if (CODE.test(texte)) return 'code';
+  const t = String(texte).split('\n').filter((l) => !SANS_IMPORTANCE.test(l)).join('\n');
+  if (CAPTCHA.test(t)) return 'captcha';
+  if (CODE.test(t)) return 'code';
   return null;
 }
-// Le champ de code est-il un champ d'appli d'authentification (où un code TOTP calculé peut être mis) ?
-export const CHAMP_CODE = visible(['input[autocomplete=one-time-code]', 'input[name*=otp i]', 'input[name*=totp i]', 'input[id*=otp i]', 'input[name*=code i]', 'input[id*=code i]']);
+// Captcha visible sur la page (case à cocher ou défi), pas le badge invisible de reCAPTCHA.
+export const CAPTCHA_VISIBLE = visible(['iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"])', 'iframe[src*="recaptcha"][src*="bframe"]', 'iframe[src*="hcaptcha"]', 'iframe[src*="challenges.cloudflare.com"]', 'input[name*=captcha i]', 'img[src*=captcha i]']);
+// Champ d'un code d'appli d'authentification (jamais un code postal).
+export const CHAMP_CODE = visible(['input[autocomplete=one-time-code]', 'input[name*=otp i]', 'input[name*=totp i]', 'input[id*=otp i]', 'input[name*=code i]', 'input[id*=code i]'].map((x) => `${x}:not([name*=postal i]):not([id*=postal i]):not([name*=zip i]):not([id*=zip i]):not([autocomplete*=postal i])`));
+// Code demandé par SMS ou téléphone : jamais de code TOTP tapé, c'est Franck.
+export const codeParSms = (texte = '') => /sms|t[ée]l[ée]phone|\bphone\b|text message|mobile/i.test(String(texte).split('\n').filter((l) => !SANS_IMPORTANCE.test(l)).join('\n'));
 
 // Une seule demande à Franck à la fois : la plus ancienne d'abord. demandes : { idSite: { nom, depuis, raison } }.
 export function prochaineDemande(demandes = {}) {
   const l = Object.entries(demandes).map(([id, d]) => ({ id, ...d })).sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)) || a.id.localeCompare(b.id));
   if (!l.length) return null;
   const d = l[0];
-  return { ...d, texte: `Franck : ${d.nom || d.id} demande un code${d.raison && d.raison !== 'code' ? ` (${d.raison})` : ''}`, enAttente: l.length - 1 };
+  const nom = d.nom || d.id;
+  const texte = d.raison === 'refuse' ? `Franck : ${nom} mot de passe refusé ? (le ranger de nouveau par pc/ranger-mot-de-passe.bat)` : `Franck : ${nom} demande un code${d.raison === 'captcha' ? ' (captcha)' : ''}`;
+  return { ...d, texte, enAttente: l.length - 1 };
 }
 
+// Adresse sans requête ni fragment (les jetons de session n'y restent jamais).
+export const sansRequete = (texte = '') => String(texte).replace(/(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi, '$1');
+
 // --- Passage de relevé (--passage) : texte des pages de paiement et de profil, masqué avant écriture.
+// E-mail et téléphone restent visibles (utiles au tableau des sites).
 export function masquer(texte = '') {
-  let t = String(texte);
-  // IBAN : pays + 4 derniers caractères seulement
-  t = t.replace(/\b([A-Z]{2})\d{2}(?:[ -]?[A-Z0-9]{2,4}){3,8}\b/g, (m, pays) => { const c = m.replace(/[ -]/g, ''); return c.length >= 14 ? `${pays} •••• ${c.slice(-4)}` : m; });
+  let t = sansRequete(String(texte).replace(/[   ]/g, ' '));
+  // IBAN (majuscules ou minuscules) : pays + 4 derniers caractères seulement
+  t = t.replace(/\b([a-z]{2})\d{2}(?:[ -]?[a-z0-9]{2,4}){3,8}\b/gi, (m, pays) => { const c = m.replace(/[ -]/g, ''); return c.length >= 14 && /\d{6}/.test(c) ? `${pays.toUpperCase()} •••• ${c.slice(-4).toUpperCase()}` : m; });
   // carte (13 à 19 chiffres) : 4 derniers seulement
   t = t.replace(/\b(?:\d[ -]?){12,18}\d\b/g, (m) => `•••• •••• •••• ${m.replace(/\D/g, '').slice(-4)}`);
-  // cryptogramme, mot de passe, code, PIN : la valeur après le mot est effacée
-  t = t.replace(/(cryptogramme|cvv2?|cvc|code de s[ée]curit[ée])(\s*[:=]?\s*)\d{3,4}\b/gi, '$1$2•••');
-  t = t.replace(/(mot de passe|password|mdp|passcode)(\s*[:=]\s*)\S+/gi, '$1$2••••••');
-  t = t.replace(/\b(code|otp|pin)\b([^\n\d]{0,25}?[:=]?\s*)\d{4,8}\b/gi, '$1$2••••');
+  // numéro de compte, RIB : 4 derniers caractères seulement
+  t = t.replace(/((?:n[°o]\.?\s*(?:de\s+)?)?compte(?: bancaire)?|account(?: number)?|\brib\b)([^\n\w]{0,6})([a-z0-9][a-z0-9 ]{4,30}[a-z0-9])\b/gi, (m, l, sep, v) => (/\d{4}/.test(v) ? `${l}${sep}•••• ${v.replace(/\s/g, '').slice(-4)}` : m));
+  // cryptogramme : la valeur est effacée
+  t = t.replace(/(cryptogramme(?: visuel)?|cvv2?|cvc|code de s[ée]curit[ée])([^\d\n]{0,15})\d{3,4}\b/gi, '$1$2•••');
+  // mot de passe : la valeur est effacée, même à la ligne suivante
+  t = t.replace(/(mot de passe|password|mdp|passcode)([ \t]*[:=]?[ \t]*\n?[ \t]*)([^\s•]+)/gi, '$1$2••••••');
+  // code, OTP, PIN (jamais le code postal)
+  t = t.replace(/\b(code|otp|pin)\b(?![\s:]*(postal|zip))([^\n\d]{0,25}?[:=]?\s*)\d{4,8}\b/gi, '$1$3••••');
   return t;
 }
 
@@ -121,5 +157,13 @@ export function heureParis(d = new Date()) {
 
 // En-tête d'un fichier de passage : date et heure de Paris, site, adresse, résultat et mode de connexion.
 export function enTetePassage({ quand = new Date(), site = {}, url = '', connexion = '', mode = '' } = {}) {
-  return [`Passage du ${heureParis(quand).texte}`, `Site : ${site.nom || site.id} (${site.id})`, `Adresse : ${url || 'aucune'}`, `Connexion : ${connexion}`, `Mode de connexion constaté : ${mode || 'inconnu'}`, '---', ''].join('\n');
+  return [`Passage du ${heureParis(quand).texte}`, `Site : ${site.nom || site.id} (${site.id})`, `Adresse : ${sansRequete(url) || 'aucune'}`, `Connexion : ${connexion}`, `Mode de connexion constaté : ${mode || 'inconnu'}`, '---', ''].join('\n');
+}
+
+// Dossier OneDrive « 00 - Claude » du PC (QG_ONEDRIVE, puis OneDriveCommercial, puis OneDrive), ou null s'il n'existe pas.
+export function dossierOneDrive(env = {}, existe = () => false) {
+  for (const racine of [env.QG_ONEDRIVE, env.OneDriveCommercial, env.OneDrive]) {
+    if (racine && existe(path.join(racine, '00 - Claude'))) return path.join(racine, '00 - Claude');
+  }
+  return null;
 }

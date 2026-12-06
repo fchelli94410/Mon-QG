@@ -18,11 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
-import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, CAPTCHA_VISIBLE, codeParSms, adressePermise, ADRESSES_INTERDITES, sansRequete, dossierOneDrive, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
 import { lireCoffre } from './coffre.mjs';
 import { totp } from './totp.mjs';
 
@@ -36,7 +36,7 @@ const ESSAIS_F = path.join(SORTIE, 'essais-connexion.json'); // un essai par sit
 const DEMANDES_F = path.join(SORTIE, 'demandes-franck.json'); // codes à donner par Franck, la plus ancienne d'abord
 const PASSAGES = path.join(INDEX, 'Passages sites');
 const MAX_PAR_SITE = 12;
-const TEMPS_MAX_SITE = 4 * 60 * 1000;
+const TEMPS_MAX_SITE = 4 * 60 * 1000; // par site, connexion comprise
 const CONNECTER = process.argv.includes('--connecter');
 const PASSAGE = process.argv.includes('--passage');
 const VOIR = process.argv.includes('--voir') || CONNECTER;
@@ -81,10 +81,13 @@ async function attendreChrome(port, ms = 30000) {
   }
   return false;
 }
+// Fermeture sûre : Chrome est toujours fermé, même après une panne (arbre de processus compris sous Windows).
 async function fermerChrome(navigateur, proc) {
-  try { const s = await navigateur.newBrowserCDPSession(); await s.send('Browser.close'); } catch { /* déjà fermé */ }
-  const fini = await Promise.race([new Promise((ok) => proc.once('exit', () => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 8000))]);
-  if (!fini && proc.exitCode === null) proc.kill();
+  if (navigateur) { try { const s = await navigateur.newBrowserCDPSession(); await s.send('Browser.close'); } catch { /* déjà fermé */ } }
+  const fini = proc.exitCode !== null || await Promise.race([new Promise((ok) => proc.once('exit', () => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 8000))]);
+  if (fini) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  else proc.kill('SIGKILL');
 }
 
 const chrome = trouverChrome();
@@ -104,23 +107,15 @@ if (CONNECTER) {
   process.exit(0);
 }
 
-const port = await portLibre();
-const proc = lancerChrome(chrome, { visible: VOIR, port });
-if (!(await attendreChrome(port))) {
-  const erreur = 'Chrome du robot ne répond pas (déjà ouvert ? le fermer puis relancer) : rien fait.';
-  ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
-  log(erreur);
-  proc.kill();
-  process.exit(1);
-}
-const navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-const ctx = navigateur.contexts()[0] || await navigateur.newContext();
-
 // --- C. Connexion
 const REFUS_COOKIES = '#didomi-notice-disagree-button, #onetrust-reject-all-handler, button[id*="reject" i], button[id*="refus" i], [data-testid*="reject" i]';
 const attendre = async (page, ms = 3000) => { await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(ms); };
 const texteDe = (page) => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => ''); // innerText : jamais la valeur des champs
 const visiblePremier = async (page, sel) => { const l = page.locator(sel).first(); return (await l.count()) ? l : null; };
+// Avant chaque saisie : la page doit être en https sur un domaine permis du site (jamais une autre page, jamais SEC3).
+const horsDomaine = (page, s) => !adressePermise(page.url(), s.domaines);
+const HORS_DOMAINE = { resultat: 'page', mode: 'page de connexion hors du domaine du site : rien saisi' };
+const TEMPS = { resultat: 'page', mode: 'temps maximum du site dépassé' };
 async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
@@ -129,18 +124,28 @@ async function estConnecte(page, url, s) {
   await attendre(page);
   return !s.deconnecte.test(page.url()) && !(await visiblePremier(page, s.selecteurs.motDePasse));
 }
+// Premier bouton permis parmi ceux qui correspondent : jamais Google, Apple, Facebook, Microsoft, FranceConnect ;
+// banques : jamais « Valider ». Aucun bouton permis = rien cliqué.
 async function cliquerConnexion(page, s, sel) {
-  const b = await visiblePremier(page, sel);
-  if (!b) return false;
-  const t = await b.evaluate((e) => `${e.innerText || ''} ${e.value || ''} ${e.getAttribute('aria-label') || ''}`).catch(() => '');
-  if (!boutonPermis(t, s.banque)) return false; // banques : jamais « Valider », « Virement »…
-  await b.click({ timeout: 10000 });
-  await attendre(page);
-  return true;
+  const l = page.locator(sel);
+  for (let i = 0, n = Math.min(await l.count(), 10); i < n; i++) {
+    const b = l.nth(i);
+    const t = await b.evaluate((e) => `${e.innerText || ''} ${e.value || ''} ${e.getAttribute('aria-label') || ''} ${e.getAttribute('title') || ''}`).catch(() => '');
+    if (!boutonPermis(t, s.banque)) continue;
+    await b.click({ timeout: 10000 });
+    await attendre(page);
+    return true;
+  }
+  return false;
+}
+// Après l'envoi : code ou captcha visible, ou texte qui le demande.
+async function bloqueApresEnvoi(page) {
+  if (await visiblePremier(page, CAPTCHA_VISIBLE)) return 'captcha';
+  return blocage(await texteDe(page));
 }
 
-// Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page.
-async function connecterSeul(page, s) {
+// Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page. fin : heure limite du site.
+async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
   if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
   let acces = lireCoffre(s.id);
@@ -152,34 +157,44 @@ async function connecterSeul(page, s) {
     await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await attendre(page);
     await refuserCookies(page);
-    const avant = blocage(await texteDe(page));
-    if (avant) return { resultat: avant, mode };
+    if (await visiblePremier(page, CAPTCHA_VISIBLE)) return { resultat: 'captcha', mode };
     let champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
     const champId = await visiblePremier(page, s.selecteurs.identifiant);
-    if (champId && acces.identifiant) await champId.fill(acces.identifiant);
+    if (champId && acces.identifiant) {
+      if (horsDomaine(page, s)) return HORS_DOMAINE;
+      await champId.fill(acces.identifiant);
+    }
     if (!champMdp || s.deuxEtapes) {
       mode = 'identifiant puis mot de passe (deux écrans)';
-      if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable' };
+      if (Date.now() > fin) return TEMPS;
+      if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable ou interdit' };
       await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 10000 }).catch(() => {});
       champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
     }
-    if (!champMdp) { const b = blocage(await texteDe(page)); return b ? { resultat: b, mode } : { resultat: 'page', mode: 'champ mot de passe introuvable' }; }
+    if (!champMdp) { const b = await bloqueApresEnvoi(page); return b ? { resultat: b, mode } : { resultat: 'page', mode: 'champ mot de passe introuvable' }; }
+    if (Date.now() > fin) return TEMPS;
+    if (horsDomaine(page, s)) return HORS_DOMAINE;
     await champMdp.fill(acces.motDePasse);
     acces = null;
     if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
-    let b = blocage(await texteDe(page));
+    let b = await bloqueApresEnvoi(page);
     if (b === 'code') {
+      const texte = await texteDe(page);
       const champCode = await visiblePremier(page, CHAMP_CODE);
-      const secret = champCode ? lireCoffre(s.id, true) : null;
+      // code par SMS ou téléphone : jamais de code d'appli tapé, c'est Franck
+      const secret = champCode && !codeParSms(texte) ? lireCoffre(s.id, true) : null;
       if (!secret) return { resultat: 'code', mode: `${mode} + code demandé (SMS ou double authentification)` };
+      if (Date.now() > fin) return TEMPS;
+      if (horsDomaine(page, s)) return HORS_DOMAINE;
       const codeTotp = totp(secret.motDePasse);
       await champCode.fill(codeTotp);
       mode += ' + code d’appli calculé (TOTP)';
       await cliquerConnexion(page, s, s.selecteurs.bouton);
-      b = blocage(await texteDe(page));
+      b = await bloqueApresEnvoi(page);
     }
     if (b) return { resultat: b, mode };
-    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
+    // resté sur la page de connexion : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
+    if (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
     return { resultat: 'seul', mode };
   } finally { acces = null; }
 }
@@ -188,11 +203,10 @@ const RESULTATS = { seul: 'connecté seul', deja: 'déjà connecté (session gar
 const ETAT_DE = { seul: ETATS.seul, code: ETATS.code, captcha: ETATS.code, refuse: ETATS.code, absent: ETATS.absent, franck: 'reconnexion', page: ETATS.page };
 
 // --- F. Téléchargement prudent des PDF de la page des documents
-async function telecharger(page, s, b) {
-  const fin = Date.now() + TEMPS_MAX_SITE;
+async function telecharger(page, s, b, fin) {
   const tous = page.locator('a, button');
   const els = await tous.evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.getAttribute('href') || '', download: e.getAttribute('download') }))).catch(() => []);
-  log(`[${s.id}] page ${page.url()} — ${els.slice(0, 80).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + e.href.slice(0, 100) : ''}`).join(' ; ').slice(0, 2500)}`);
+  log(`[${s.id}] page ${sansRequete(page.url())} — ${els.slice(0, 20).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + sansRequete(e.href).slice(0, 100) : ''}`).join(' ; ').slice(0, 1500)}`);
   const candidats = els.map((e, i) => ({ ...e, i })).filter(lienPermis);
   log(`[${s.id}] ${candidats.length} lien(s) de PDF permis`);
   for (const c of candidats) {
@@ -217,6 +231,7 @@ async function telecharger(page, s, b) {
 
 // --- Passage de relevé : texte visible des pages paiement et profil, masqué, dans ~/IndexDocs/Passages sites/<jour>/
 // Lecture seule stricte : seulement des ouvertures de pages ; innerText ne contient jamais la valeur d'un champ.
+// masquer() enlève aussi requête et fragment des adresses (jetons de session).
 async function releve(page, s, connexion, mode, connecte) {
   const dossier = path.join(PASSAGES, JOUR);
   fs.mkdirSync(dossier, { recursive: true });
@@ -231,48 +246,76 @@ async function releve(page, s, connexion, mode, connecte) {
   fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
 }
 
-const bilan = {};
-const essai = unEssai();
-for (const s of LISTE) {
-  const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '' };
-  const page = await ctx.newPage();
-  try {
-    const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
-    let r = { resultat: 'page', mode: 'page des documents inconnue' };
-    if (url) {
-      if (await estConnecte(page, url, s)) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
-      else {
-        r = await connecterSeul(page, s);
-        if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+// Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
+async function passerLesSites() {
+  const bilan = {};
+  for (const s of LISTE) {
+    const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '' };
+    const fin = Date.now() + TEMPS_MAX_SITE; // délai global du site : connexion comprise
+    const avant = new Set(ctx.pages());
+    const page = await ctx.newPage();
+    try {
+      const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
+      let r = { resultat: 'page', mode: 'page des documents inconnue' };
+      if (url) {
+        if (await estConnecte(page, url, s)) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+        else {
+          r = await connecterSeul(page, s, fin);
+          if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+        }
       }
-    }
-    b.connexion = RESULTATS[r.resultat] || r.resultat;
-    b.mode = r.mode;
-    b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
-    if (['seul', 'deja'].includes(r.resultat)) delete demandes[s.id];
-    if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
-    if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
-    log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
-    if (PASSAGE) await releve(page, s, b.connexion, b.mode, ['seul', 'deja'].includes(r.resultat));
-    else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b);
-  } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${b.erreur}`); }
-  await page.close().catch(() => {});
-}
-fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
-fs.writeFileSync(DEMANDES_F, JSON.stringify(demandes, null, 1));
-await fermerChrome(navigateur, proc);
-
-// Copie du relevé dans OneDrive « 00 - Claude/Passages sites/<jour>/ » si le dossier OneDrive du PC existe
-// (QG_ONEDRIVE pour un autre chemin ; sinon les variables OneDriveCommercial ou OneDrive de Windows).
-if (PASSAGE) {
-  const od = process.env.QG_ONEDRIVE || process.env.OneDriveCommercial || process.env.OneDrive;
-  if (od && fs.existsSync(od)) { fs.cpSync(path.join(PASSAGES, JOUR), path.join(od, '00 - Claude', 'Passages sites', JOUR), { recursive: true }); log(`Relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`); } else log('Dossier OneDrive introuvable : relevé gardé sur le PC seulement.');
+      b.connexion = RESULTATS[r.resultat] || r.resultat;
+      b.mode = r.mode;
+      b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
+      if (['seul', 'deja'].includes(r.resultat)) delete demandes[s.id];
+      if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
+      if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
+      log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
+      if (PASSAGE) await releve(page, s, b.connexion, b.mode, ['seul', 'deja'].includes(r.resultat));
+      else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b, fin);
+    } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${sansRequete(b.erreur)}`); }
+    for (const p of ctx.pages()) if (!avant.has(p)) await p.close().catch(() => {}); // onglets du site, ceux ouverts par target=_blank compris
+  }
+  fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
+  fs.writeFileSync(DEMANDES_F, JSON.stringify(demandes, null, 1));
+  return bilan;
 }
 
-// G. Bilan : états de séance + une seule demande à Franck (la plus ancienne)
-const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
-const demande = prochaineDemande(demandes);
-ecrireBilan({ bilan, seance, demandeFranck: demande ? demande.texte : null });
-log('Séance : ' + seance.texte);
-if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
-log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));
+// Copie du relevé dans OneDrive « 00 - Claude/Passages sites/<jour>/ », seulement si le dossier « 00 - Claude » existe
+// (QG_ONEDRIVE, puis OneDriveCommercial, puis OneDrive).
+function copierOneDrive() {
+  const d = dossierOneDrive(process.env, fs.existsSync);
+  if (!d) return 'dossier OneDrive « 00 - Claude » introuvable sur ce PC : relevé gardé dans IndexDocs\\Passages sites seulement';
+  fs.cpSync(path.join(PASSAGES, JOUR), path.join(d, 'Passages sites', JOUR), { recursive: true });
+  return `relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`;
+}
+
+// --- A. Lancement de Chrome ; tout le travail est dans try/finally : Chrome est toujours fermé.
+const port = await portLibre();
+const proc = lancerChrome(chrome, { visible: VOIR, port });
+let navigateur = null;
+let ctx = null;
+const essai = unEssai();
+try {
+  if (!(await attendreChrome(port))) throw new Error('Chrome du robot ne répond pas (déjà ouvert ? le fermer puis relancer) : rien fait.');
+  navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  ctx = navigateur.contexts()[0] || await navigateur.newContext();
+  await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
+  const bilan = await passerLesSites();
+  const onedrive = PASSAGE ? copierOneDrive() : null;
+  if (onedrive) log(onedrive);
+  // G. Bilan : états de séance + une seule demande à Franck (la plus ancienne)
+  const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
+  const demande = prochaineDemande(demandes);
+  ecrireBilan({ bilan, seance, demandeFranck: demande ? demande.texte : null, ...(onedrive ? { onedrive } : {}) });
+  log('Séance : ' + seance.texte);
+  if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
+  log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));
+} catch (e) {
+  const erreur = e.message.split('\n')[0];
+  ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
+  log(erreur);
+  process.exitCode = 1;
+} finally {
+  await fermerChrome(navigateur, proc);
+}

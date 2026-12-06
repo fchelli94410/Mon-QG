@@ -35,7 +35,7 @@ test('SEC4 : champ sensible rempli seulement avec une valeur du coffre de Window
   for (const v of remplis) assert.ok(['acces.identifiant', 'acces.motDePasse', 'codeTotp'].includes(v), `valeur saisie non permise : ${v}`);
   assert.doesNotMatch(src, /\.type\(|keyboard\.|pressSequentially|\.fill\(\s*['"`]/);
   assert.match(src, /let acces = lireCoffre\(s\.id\)/);
-  assert.match(src, /const secret = champCode \? lireCoffre\(s\.id, true\) : null/);
+  assert.match(src, /const secret = champCode && !codeParSms\(texte\) \? lireCoffre\(s\.id, true\) : null/);
   assert.match(src, /const codeTotp = totp\(secret\.motDePasse\)/);
   // et jamais un secret écrit en dur dans le code du PC
   for (const f of ['factures.mjs', 'coffre.mjs', 'seance.mjs', 'sites.mjs', 'totp.mjs', 'sites-factures.json']) {
