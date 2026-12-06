@@ -230,6 +230,7 @@
    }
   }
  ],
+ "seuilsEcartN1": {"note": "Écart N/N-1 (DC4, 06/12) : un seul seuil partout (contrôle des liasses et feuille de contrôle). Signalé si l’écart dépasse le pourcentage ET atteint les euros (un poste nouveau ou disparu : les euros seuls).", "pourcent": 0.2, "euros": 500},
  "ecartsExpliques": [
   {"libelle": "Intérêts du prêt LCL (part du studio)", "an": 2025, "ecart": -101575, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie. Grand livre 2025 : intérêts LCL 2 119,31 €."},
   {"libelle": "Assurance du prêt LCL (part du studio)", "an": 2025, "ecart": 3143, "cause": "2025 close : la liasse déposée par Fideliance (FEC du 02/12/2026) fait foi ; le registre de l'outil garde l'ancienne saisie. Grand livre 2025 : assurance LCL 327,85 €."},

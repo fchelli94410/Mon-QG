@@ -1,14 +1,23 @@
 // Contrôle d'écart N / N-1 (06/12/2026, DC4, demandé par Franck : bloquer une erreur imprévue).
-// Générique (FCI, Chelsy, LMNP, toute année) : chaque poste de l'année N est comparé au même poste de N-1. Un écart de plus
-// de 20 % ET d'au moins 500 €, un poste nouveau ou un poste disparu (d'au moins 500 €) = alerte, sauf s'il a sa cause écrite
-// dans config/commun.json › ecartsExpliques (même libellé, même année N, même écart en centimes : le mécanisme existant).
+// Générique (FCI, Chelsy, LMNP, toute année) : chaque poste de l'année N est comparé au même poste de N-1. Un écart notable
+// (seuil unique de config/commun.json › seuilsEcartN1, le même que la feuille de contrôle), un poste nouveau ou disparu = alerte,
+// sauf s'il a sa raison écrite dans config/commun.json › ecartsExpliques (même poste, même année N ; le montant exact n'est pas exigé).
+// Bloquant : le compte de résultat (2033-B), sauf l'impôt (306). Le bilan (2033-A) et l'impôt : points « à vérifier », non bloquants
+// (un report à nouveau, un résultat ou une dette fiscale bougent normalement d'une année à l'autre).
 // Attrape ce qu'aucun contrôle de calcul ne voit : une charge saisie deux fois, une recette oubliée, un compte nouveau.
 // Règles pures, sans réseau (tests/ecart-n1.test.js). Montants en euros.
 import { classer } from './_liasse_is.js';
-import { LIASSE_IS } from './_config.js';
+import { LIASSE_IS, COMMUN } from './_config.js';
 
-export const SEUIL_POURCENT = 0.2;
-export const SEUIL_EUROS = 500;
+/** @type {{ pourcent: number, euros: number }} */
+export const SEUILS = /** @type {any} */ (COMMUN).seuilsEcartN1;
+const EXPLICATIONS = /** @type {any} */ (COMMUN).ecartsExpliques || [];
+
+/** Seuil unique (contrôle des liasses et feuille de contrôle) : écart d'au moins « euros » € ET de plus de « pourcent » (nouveau ou disparu : les euros seuls). */
+export function ecartNotable(n, n1, seuils = SEUILS) {
+  const e = Math.abs((n || 0) - (n1 || 0));
+  return e >= seuils.euros && (!n1 || e / Math.abs(n1) > seuils.pourcent);
+}
 
 // Noms en clair des cases 2033 comparées (les autres gardent leur seul numéro)
 const NOMS = {
@@ -23,9 +32,13 @@ const NOMS = {
   156: 'emprunts et dettes assimilées', 164: 'avances et acomptes reçus', 166: 'fournisseurs', 172: 'autres dettes', 173: 'dettes fiscales et sociales', 174: 'produits constatés d’avance', 175: 'dettes sur immobilisations'
 };
 const B_POSTES = ['210', '214', '218', '222', '224', '226', '230', '234', '236', '238', '240', '242', '244', '250', '252', '254', '256', '262', '280', '290', '294', '300', '306'];
+const B_NON_BLOQUANTS = ['306']; // impôt sur les bénéfices : suit le résultat
 const A_ACTIF = ['010', '014', '028', '040', '050', '060', '064', '068', '072', '080', '084', '092'];
 const A_PASSIF = ['120', '124', '126', '130', '132', '134', '136', '140', '154', '156', '164', '166', '172', '173', '174', '175'];
+export const CASES_LMNP = ['218', '242', '244', '254', '294']; // cases du 2033-B que le registre LMNP sait remplir
 const nom = (f, c) => `${f} ${c}${NOMS[c] ? ` (${NOMS[c]})` : ''}`;
+const norm = (s) => String(s || '').replace(/[’‘ʼ`]/g, '\'').replace(/\s+/g, ' ').trim().toLowerCase();
+const anneeParis = () => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date()));
 
 /** Liste [{ libelle, montant }] ou objet { libelle: montant } → { libelle: total } (deux lignes au même libellé s'additionnent). */
 function totaux(postes) {
@@ -40,26 +53,24 @@ function totaux(postes) {
 
 /**
  * Compare les postes de N à ceux de N-1. Rend les alertes non expliquées : { poste, n, n1, ecart, pct, type }.
- * type = 'ecart' (plus de 20 % et au moins 500 €), 'nouveau' (absent ou nul en N-1), 'disparu' (absent ou nul en N).
+ * type = 'ecart' (écart notable), 'nouveau' (absent ou nul en N-1), 'disparu' (absent ou nul en N).
+ * Explication (config/commun.json › ecartsExpliques) : même poste (apostrophes droites ou typographiques confondues), même année N,
+ * une raison écrite ; le montant de l'écart n'a pas à être exact.
  * @param {Record<string, number> | Array<{ libelle?: string, poste?: string, montant: number }>} postesN
  * @param {Record<string, number> | Array<{ libelle?: string, poste?: string, montant: number }>} postesN1
- * @param {Array<{ libelle: string, an?: number, ecart: number, cause: string }>} [explications] config/commun.json › ecartsExpliques (écart en centimes)
- * @param {{ an?: number, seuilPourcent?: number, seuilEuros?: number }} [o]
+ * @param {Array<{ libelle: string, an?: number, ecart?: number, cause: string }>} [explications]
+ * @param {{ an?: number, seuils?: { pourcent: number, euros: number } }} [o]
  */
-export function comparerAnnees(postesN, postesN1, explications = [], { an, seuilPourcent = SEUIL_POURCENT, seuilEuros = SEUIL_EUROS } = {}) {
+export function comparerAnnees(postesN, postesN1, explications = EXPLICATIONS, { an, seuils = SEUILS } = {}) {
   const N = totaux(postesN), N1 = totaux(postesN1);
   const alertes = [];
   for (const poste of [...new Set([...Object.keys(N), ...Object.keys(N1)])].sort()) {
     const n = Math.round((N[poste] || 0) * 100) / 100, n1 = Math.round((N1[poste] || 0) * 100) / 100;
+    if (!ecartNotable(n, n1, seuils)) continue;
     const ecart = Math.round((n - n1) * 100) / 100;
-    if (Math.abs(ecart) < seuilEuros) continue; // petit poste ou petit écart : ignoré
-    const type = !n1 ? 'nouveau' : !n ? 'disparu' : 'ecart';
-    const pct = n1 ? Math.round((ecart / Math.abs(n1)) * 1000) / 10 : null;
-    if (type === 'ecart' && Math.abs(ecart) <= seuilPourcent * Math.abs(n1)) continue;
-    const cent = Math.round(ecart * 100);
-    const explique = (explications || []).find((e) => e && e.libelle === poste && (an == null || e.an === an) && e.ecart === cent);
+    const explique = (explications || []).some((e) => e && norm(e.libelle) === norm(poste) && (an == null || e.an === an) && String(e.cause || '').trim());
     if (explique) continue;
-    alertes.push({ poste, n, n1, ecart, pct, type });
+    alertes.push({ poste, n, n1, ecart, pct: n1 ? Math.round((ecart / Math.abs(n1)) * 1000) / 10 : null, type: !n1 ? 'nouveau' : !n ? 'disparu' : 'ecart' });
   }
   return alertes;
 }
@@ -72,50 +83,83 @@ export function phraseAlerte(a) {
   return `Écart N/N-1 : ${a.poste} ${e(a.n)} contre ${e(a.n1)} l’an dernier (${a.pct > 0 ? '+' : ''}${a.pct} %)`;
 }
 
-/** Alertes → contrôles bloquants (format des liasses : { nom, libelle, ok, detail, bloquant }). */
+/** Alertes → contrôles bloquants (format des liasses), avec la case touchée (la feuille ne marque que cette ligne). */
 export function controlesEcartN1(alertes) {
-  return alertes.map((a) => ({ nom: phraseAlerte(a), libelle: phraseAlerte(a), ok: false, bloquant: true, code: 'ecart_n1',
-    detail: `sans explication écrite : vérifier (poste doublé, oublié, mal classé ?) ou ajouter la cause dans config/commun.json › ecartsExpliques (libellé « ${a.poste} », écart ${Math.round(a.ecart * 100)} centimes)` }));
+  return alertes.map((a) => {
+    const m = /(2033-[AB]) (\d{3})/.exec(a.poste);
+    return { nom: phraseAlerte(a), libelle: phraseAlerte(a), ok: false, bloquant: true, code: 'ecart_n1', ...(m ? { formulaire: m[1], case: m[2] } : {}),
+      detail: `sans explication écrite : vérifier (poste doublé, oublié, mal classé ?) ou écrire la raison dans config/commun.json › ecartsExpliques (libellé « ${a.poste} », année, cause)` };
+  });
 }
 
-/** Postes d'une liasse IS (api/_liasse_is.js, cases en euros) : 2033-B ligne par ligne, 2033-A actif net et passif. @returns {Record<string, number>} */
-export function postesLiasseIS(r, prefixe = '') {
+/** Postes d'une liasse IS (cases en euros). bloquants : 2033-B sauf 306 ; sinon : 306, 2033-A actif net et passif. @returns {Record<string, number>} */
+export function postesLiasseIS(r, prefixe = '', { bloquants = true } = {}) {
   /** @type {Record<string, number>} */ const out = {};
   const B = (r && r.b && r.b.cases) || {}, net = (r && r.a && r.a.net) || {}, A = (r && r.a && r.a.cases) || {};
-  for (const c of B_POSTES) if (B[c]) out[prefixe + nom('2033-B', c)] = B[c];
+  for (const c of B_POSTES) if (B[c] && B_NON_BLOQUANTS.includes(c) !== bloquants) out[prefixe + nom('2033-B', c)] = B[c];
+  if (bloquants) return out;
   for (const c of A_ACTIF) if (net[c]) out[prefixe + nom('2033-A', c)] = net[c];
   for (const c of A_PASSIF) if (A[c]) out[prefixe + nom('2033-A', c)] = A[c];
   return out;
 }
 
-/** Postes du compte de résultat d'une liasse LMNP (lignes b en centimes) → euros, mêmes libellés que les sociétés. @returns {Record<string, number>} */
+/** Postes du compte de résultat d'une liasse LMNP (lignes b en centimes) → euros, seulement les cases du registre. @returns {Record<string, number>} */
 export function postesLiasseLMNP(b, prefixe = '') {
   /** @type {Record<string, number>} */ const out = {};
-  for (const c of B_POSTES) if (b && typeof b[c] === 'number' && b[c]) out[prefixe + nom('2033-B', c)] = b[c] / 100;
+  for (const c of CASES_LMNP) if (b && typeof b[c] === 'number' && b[c]) out[prefixe + nom('2033-B', c)] = b[c] / 100;
   return out;
 }
 
 /** Postes du compte de résultat lus dans un FEC (parseFEC) : comptes 6 et 7 classés dans les cases 2033-B. @returns {Record<string, number>} */
-export function postesResultatFEC(fec, prefixe = '') {
+export function postesResultatFEC(fec, prefixe = '', cases = B_POSTES) {
   /** @type {Record<string, number>} */ const out = {};
   if (!fec || !fec.comptes) return out;
   const res = classer(fec.comptes, /** @type {any} */ (LIASSE_IS).resultat, (n) => /^[67]/.test(n));
-  for (const c of B_POSTES) if (res.centimes[c]) out[prefixe + nom('2033-B', c)] = res.centimes[c] / 100;
+  for (const c of cases) if (res.centimes[c]) out[prefixe + nom('2033-B', c)] = res.centimes[c] / 100;
   return out;
 }
 
-// LMNP : compte de résultat de la liasse comparé au FEC N-1. Ajoute les contrôles rouges à la liasse (et un point si N-1 manque) ;
-// rend les anomalies { code, detail } pour l'autocontrôle. FEC N-1 sans aucune recette (aucun compte 7 : FEC partiel, par exemple
-// les seules provisions) = pas comparable : un point le dit, aucune alerte inventée.
-/** @param {any} liasse @param {any} fecPrec @param {number} an @param {any[]} [explications] */
-export function ecartN1LMNP(liasse, fecPrec, an, explications = []) {
-  const avant = postesResultatFEC(fecPrec, 'LMNP — ');
+/**
+ * Sociétés à l'IS : liasse N (r) comparée à la liasse N-1 (avant, null si absente). Rend r complété : contrôles rouges (2033-B),
+ * points « à vérifier » (bilan, impôt), ou un point qui dit pourquoi rien n'est comparé.
+ * @param {any} r @param {any} avant @param {number} an
+ * @param {{ entite?: string, explications?: any[], raisonN1?: string | null }} [o] raisonN1 : pourquoi le FEC N-1 n'a pas été lu
+ */
+export function ecartN1Societe(r, avant, an, { entite = '', explications = EXPLICATIONS, raisonN1 = null } = {}) {
+  if (!r || !r.a) return r;
+  if (r.provisoire) return { ...r, points: [...(r.points || []), { titre: `Comparaison avec ${an - 1} à la clôture`, detail: `Année ${an} en cours : les écarts N/N-1 seront contrôlés quand l’année sera finie.` }] };
+  const pre = entite ? `${entite} — ` : '';
+  const nonLu = raisonN1 ? [{ titre: `FEC ${an - 1} non lu (${raisonN1})`, detail: avant ? `Comparaison N/N-1 faite avec la balance ${an - 1} de la configuration.` : 'Les écarts N/N-1 (poste doublé, oublié, nouveau) ne sont pas contrôlés cette fois.' }] : [];
+  const postesN1 = avant ? postesLiasseIS(avant, pre) : {};
+  if (!Object.keys(postesN1).length) {
+    const raison = nonLu.length ? nonLu : [{ titre: `Comparaison avec ${an - 1} impossible`, detail: avant ? `Liasse ${an - 1} sans compte de résultat.` : `Ni FEC ni balance ${an - 1} : les écarts N/N-1 (poste doublé, oublié, nouveau) ne sont pas contrôlés cette fois.` }];
+    return { ...r, points: [...(r.points || []), ...raison] };
+  }
+  const alertes = comparerAnnees(postesLiasseIS(r, pre), postesN1, explications, { an });
+  const aVerifier = comparerAnnees(postesLiasseIS(r, pre, { bloquants: false }), postesLiasseIS(avant, pre, { bloquants: false }), explications, { an });
+  return { ...r, ecartsN1: alertes, ecartsN1AVerifier: aVerifier,
+    controles: [...(r.controles || []), ...controlesEcartN1(alertes), ...(alertes.length ? [] : [{ nom: 'Écarts N/N-1 du compte de résultat : aucun sans explication', ok: true }])],
+    points: [...(r.points || []), ...nonLu, ...aVerifier.map((a) => ({ titre: 'À vérifier (non bloquant)', detail: phraseAlerte(a) }))] };
+}
+
+/**
+ * LMNP : compte de résultat de la liasse (cases 218, 242, 244, 254, 294) comparé au FEC N-1. Ajoute à la liasse les contrôles
+ * rouges et les points (cases du FEC N-1 que le registre ne remplit pas, N-1 manquant, année en cours) ; rend les anomalies
+ * { code, detail } pour l'autocontrôle. FEC N-1 sans aucune recette (aucun compte 7 : FEC partiel) = pas comparable.
+ * @param {any} liasse @param {any} fecPrec @param {number} an
+ * @param {{ explications?: any[], raisonN1?: string | null, enCours?: boolean }} [o]
+ */
+export function ecartN1LMNP(liasse, fecPrec, an, { explications = EXPLICATIONS, raisonN1 = null, enCours = an >= anneeParis() } = {}) {
+  if (!liasse) return [];
+  if (enCours) { liasse.points.push(`Comparaison avec ${an - 1} à la clôture : année ${an} en cours, les écarts N/N-1 seront contrôlés quand l'année sera finie.`); return []; }
   const recettes = Object.entries((fecPrec && fecPrec.comptes) || {}).some(([n, c]) => n.startsWith('7') && c.credit !== c.debit);
-  if (!recettes || !Object.keys(avant).length) {
-    liasse.points.push(`Comparaison avec ${an - 1} impossible (FEC ${an - 1} absent, non lu ou sans recette) : les écarts N/N-1 (poste doublé, oublié, nouveau) ne sont pas contrôlés cette fois.`);
+  if (!recettes) {
+    liasse.points.push(`Comparaison avec ${an - 1} impossible (${raisonN1 ? `FEC ${an - 1} non lu : ${raisonN1}` : `FEC ${an - 1} absent ou sans recette`}) : les écarts N/N-1 (poste doublé, oublié, nouveau) ne sont pas contrôlés cette fois.`);
     return [];
   }
-  const alertes = comparerAnnees(postesLiasseLMNP(liasse.b, 'LMNP — '), avant, explications || [], { an });
-  liasse.controles.push(...controlesEcartN1(alertes).map((c) => ({ libelle: c.libelle, ok: false })));
+  const alertes = comparerAnnees(postesLiasseLMNP(liasse.b, 'LMNP — '), postesResultatFEC(fecPrec, 'LMNP — ', CASES_LMNP), explications, { an });
+  const autres = postesResultatFEC(fecPrec, 'LMNP — ', B_POSTES.filter((c) => !CASES_LMNP.includes(c)));
+  for (const [p, m] of Object.entries(autres)) liasse.points.push(`À vérifier (non bloquant) : ${p} = ${Math.round(m).toLocaleString('fr-FR')} € en ${an - 1} (FEC), case que le registre ne remplit pas.`);
+  liasse.controles.push(...controlesEcartN1(alertes).map((c) => ({ libelle: c.libelle, ok: false, formulaire: c.formulaire, case: c.case })));
   return alertes.map((a) => ({ code: 'ecart_n1', detail: phraseAlerte(a) }));
 }

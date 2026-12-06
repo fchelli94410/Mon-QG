@@ -6,7 +6,7 @@
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { coherenceCommune, jsonFacultatif, lireFECs } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
+import { coherenceCommune, jsonFacultatif, lireFECsEtEcartN1 } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js';
 import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
@@ -15,7 +15,7 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites, fondsTravauxEnCharge } from './_controles.js'; import { seuilsLMNP } from './_controles_compta.js'; // 06/12 (L13)
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, COMMUN } from './_config.js'; import { ecartN1LMNP } from './_ecart_n1.js'; // 06/12 (DC4)
+import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI } from './_config.js';
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
@@ -861,15 +861,14 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   if (!Object.keys(ch.ardParBien || {}).length) ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); // 05/12 (L5) : B par bien = H du registre de l'an dernier
   const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null }); // 05/12 (P6) : 2042 C PRO déclarée comparée à la 2031
   ch.erreurs.push(...liasse.erreurs);
-  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes, notesFEC } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); // audit 9 : FEC en panne ≠ absent
-  const ecartsN1 = ecartN1LMNP(liasse, fecPrec, an, /** @type {any} */ (COMMUN).ecartsExpliques); // 06/12 (DC4) : écart N/N-1 bloquant
+  const { fecPrec, fecAn, fecRejetes, notesFEC, ecartsN1 } = await lireFECsEtEcartN1(at, an, liasse, sourcesNonLues); // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 (DC4) : écart N/N-1
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
   const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }], seuils = seuilsLMNP(ch.total.recettes, recettes, PERSO, an, BIENS); // 06/12 (L13) : seuil bloquant franchi = feuille non signable
   const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
   const data = /** @type {any} */ ({ registre: chemin, feuille, e39: liasse.e39, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
-  // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
-  // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
-  const ac = autocontroleChiffres(ch); if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
+  if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
+  // 03/12 : second moteur indépendant (écart zéro) ; doublons possibles = points à trancher, masqués s'ils sont déjà réglés (registre)
+  const ac = autocontroleChiffres(ch);
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
   const { v: lues, alerte: reglesAlerte } = await jsonFacultatif(at, reglesChemin(an), 'Fichier « Points réglés »', 'des points déjà réglés peuvent réapparaître'); if (reglesAlerte) sourcesNonLues.push(reglesAlerte); // audit 9
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
