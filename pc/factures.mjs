@@ -38,13 +38,18 @@ const PASSAGES = path.join(INDEX, 'Passages sites');
 const MAX_PAR_SITE = 12;
 const TEMPS_MAX_SITE = 4 * 60 * 1000; // par site, connexion comprise
 const CONNECTER = process.argv.includes('--connecter');
+const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pages, le robot note leurs adresses
 const PASSAGE = process.argv.includes('--passage');
-const VOIR = process.argv.includes('--voir') || CONNECTER;
+const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
 const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
 const PB = validerConfig(CONF);
 if (PB.length) { console.log(`Configuration des sites à corriger (pc/sites-factures.json) : ${PB.join(' ; ')}`); process.exit(1); }
+// Pages apprises sur ce PC (pc/apprendre-sites.bat) : complètent les adresses vides de la configuration.
+const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
+const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
+for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
 const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
 
@@ -246,6 +251,38 @@ async function releve(page, s, connexion, mode, connecte) {
   fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
 }
 
+// --apprendre : pour chaque site à qui il manque une page, Chrome visible ; le robot tente la connexion seul, puis Franck
+// va sur la page demandée et appuie sur Entrée : seule l'adresse est notée (sans paramètres), jamais le contenu.
+async function apprendreLesSites() {
+  const rl = (await import('node:readline/promises')).createInterface({ input: process.stdin, output: process.stdout });
+  const QUOI = { documents: 'des FACTURES / documents', paiement: 'du MOYEN DE PAIEMENT (IBAN, carte)', profil: 'du PROFIL (identité, adresse)' };
+  try {
+    for (const s of LISTE) {
+      const manque = ['documents', 'paiement', 'profil'].filter((k) => !s[k]);
+      if (!manque.length) continue;
+      const page = await ctx.newPage();
+      await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => {});
+      log(`[${s.id}] ${s.nom} : connecte-toi si besoin (code SMS compris).`);
+      const r0 = (await rl.question(`${s.nom} : Entree pour continuer, ou s pour passer ce site : `)).trim().toLowerCase();
+      if (r0 === 's') { await page.close().catch(() => {}); continue; }
+      for (const k of manque) {
+        const r = (await rl.question(`${s.nom} : va sur la page ${QUOI[k]}, puis Entree (n si elle n'existe pas) : `)).trim().toLowerCase();
+        if (r === 'n') continue;
+        const active = ctx.pages().filter((p) => !p.isClosed()).pop();
+        const u = new URL(active.url()); u.search = '';
+        if (!adressePermise(u.href, s.domaines)) { log(`[${s.id}] ${k} : page hors du domaine du site, pas notée`); continue; }
+        (APPRISES[s.id] ||= {})[k] = u.href;
+        fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
+        log(`[${s.id}] ${k} noté : ${u.origin}${u.pathname}`);
+      }
+      for (const p of ctx.pages()) await p.close().catch(() => {});
+    }
+  } finally { rl.close(); }
+  const d = dossierOneDrive(process.env, fs.existsSync);
+  if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
+}
+
 // Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
 async function passerLesSites() {
   const bilan = {};
@@ -301,6 +338,8 @@ try {
   navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   ctx = navigateur.contexts()[0] || await navigateur.newContext();
   await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
+  if (APPRENDRE) await apprendreLesSites();
+  else {
   const bilan = await passerLesSites();
   const onedrive = PASSAGE ? copierOneDrive() : null;
   if (onedrive) log(onedrive);
@@ -311,6 +350,7 @@ try {
   log('Séance : ' + seance.texte);
   if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
   log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));
+  }
 } catch (e) {
   const erreur = e.message.split('\n')[0];
   ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
