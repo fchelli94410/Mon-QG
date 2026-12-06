@@ -69,7 +69,7 @@ export function disparus3916(declaresPrec, comptes, an) {
  * @param {{ recettesMeublees: number, autresRevenusActivite?: number|null, autresRevenusAnPasse?: number|null, nuitsResidencePrincipale?: number|null, bienRP?: string, nuitsMax?: number, nuitsMaxConfirme?: boolean }} x
  *   recettes et revenus en centimes ; autresRevenusAnPasse : indication seulement (jamais utilisée pour trancher)
  */
-export const SEUIL_LMP = 2300000, NUITS_MAX = 120, NUITS_MARGE = 20;
+export const SEUIL_LMP = 2300000, NUITS_MAX = 120, NUITS_MARGE = 20, SEUIL_CFE = 500000;
 export function controlesSeuils(x) {
   /** @type {{ code: string, nom: string, ok: boolean, bloquant: boolean, bien?: string }[]} */
   const res = [];
@@ -89,6 +89,9 @@ export function controlesSeuils(x) {
   else if (n > alerte) res.push({ code: 'nuits_alerte', nom: `${bien} : ${n} nuits louées, plus de ${alerte} (maximum ${max}${commune})`, ok: false, bloquant: false });
   else res.push({ code: 'nuits_ok', nom: `${bien} : ${n} nuits louées (${max} au plus${commune})`, ok: true, bloquant: true });
   res.slice(avant).forEach((c) => { c.bien = bien; });
+  // CFE (L13) : cotisation minimum non due si recettes ≤ 5 000 € (CGI art. 1647 D, I) ; au-dessus, avis à prendre et charge à compter
+  if (r <= SEUIL_CFE) res.push({ code: 'cfe_exoneree', nom: `CFE : recettes ${euros(r)} ≤ 5 000 €, pas de cotisation minimum (CGI art. 1647 D)`, ok: true, bloquant: false });
+  else res.push({ code: 'cfe_due', nom: `CFE due (recettes ${euros(r)} > 5 000 €) : avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12, charge en case 244`, ok: false, bloquant: false });
   return res;
 }
 
