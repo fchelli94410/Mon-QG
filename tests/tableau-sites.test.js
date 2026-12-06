@@ -168,7 +168,7 @@ test('V7 : onglet « Ce qu’on va chercher » : attendus, trouvés, manquants p
     lmnp: { biens: [{ id: 'lehavre', docs: [{ id: 'crg', cases: [{ etat: 'ok' }] }] }] }
   };
   const t = trouvesDepuisEtats(etats);
-  assert.deepEqual(t['fci|banque|releve'], { trouves: 9, aVenir: 2, manque: 1, nonVerifies: 0 });
+  assert.deepEqual(t['fci|banque|releve'], { trouves: 9, aVenir: 2, manque: 1, introuvables: 0, nonVerifies: 0 });
   const cases = [
     { cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'mensuel', attendus: 12, module: 'fci', collecte: 'toi', ou: '' },
     { cle: 'lmnp|lehavre|crg', nom: 'CRG', frequence: 'mensuel', attendus: 12, module: 'lmnp:lehavre', collecte: 'mail', ou: '' },
@@ -181,7 +181,7 @@ test('V7 : onglet « Ce qu’on va chercher » : attendus, trouvés, manquants p
   const docs = o.sites[0].docs;
   assert.deepEqual(docs.map((d) => [d.type, d.attendus, d.trouves, d.manquants, d.etat]), [['Relevé', 12, 9, 1, 'manque'], ['CRG', 12, 1, 11, 'manque'], ['Attestation fausse', 1, null, null, 'non vérifié']]);
   assert.equal(o.sansSite[0].type, 'Relevé Chelsy', 'case sans site = manque');
-  assert.deepEqual({ ...o.total, an: undefined }, { an: undefined, attendus: 37, trouves: 10, manquants: 12, aVenir: 2, nonVerifies: 0, nonControles: 13, casesSansSite: 1, sitesIncomplets: 0 });
+  assert.deepEqual({ ...o.total, an: undefined }, { an: undefined, attendus: 37, trouves: 10, manquants: 12, aVenir: 2, nonVerifies: 0, introuvables: 0, nonControles: 13, casesSansSite: 1, sitesIncomplets: 0 });
   // module non lu (OneDrive en panne) : « contrôle impossible », ni vert ni rouge
   const panne = ceQuOnVaChercher(liste, cases, {}, 2026);
   assert.equal(panne.sites[0].docs[0].etat, 'contrôle impossible');
@@ -273,13 +273,13 @@ test('relecture GRAVE 2 : jamais « vérifié » sur une fiche ou un passage vid
 
 test('relecture GRAVE 3 : à vérifier (COL15), introuvable, inconnu = « non vérifié », jamais manque ni vert, comptés à part', () => {
   const t = trouvesDepuisEtats({ gestion: { fci: { groupes: [{ id: 'banque', docs: [{ id: 'releve', cases: [{ etat: 'ok' }, { etat: 'a_verifier' }, { etat: 'introuvable' }, { etat: 'inconnu' }] }] }] } } });
-  assert.deepEqual(t['fci|banque|releve'], { trouves: 1, aVenir: 0, manque: 0, nonVerifies: 3 });
+  assert.deepEqual(t['fci|banque|releve'], { trouves: 1, aVenir: 0, manque: 0, introuvables: 1, nonVerifies: 2 });
   let liste = site0().liste;
   liste = /** @type {any} */ (rattacherCase(liste, liste[0].id, 'fci|banque|releve', LE)).liste;
   const o = ceQuOnVaChercher(liste, [{ cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'mensuel', attendus: 4, module: 'fci', collecte: 'toi', ou: '' }], t, 2026);
   const d = o.sites[0].docs[0];
-  assert.deepEqual([d.etat, d.manquants, d.nonVerifies], ['non vérifié', 0, 3]);
-  assert.deepEqual([o.total.manquants, o.total.nonVerifies, o.total.trouves], [0, 3, 1]);
+  assert.deepEqual([d.etat, d.manquants, d.nonVerifies, d.introuvables], ['non vérifié', 0, 2, 1]);
+  assert.deepEqual([o.total.manquants, o.total.nonVerifies, o.total.introuvables, o.total.trouves], [0, 2, 1, 1]);
 });
 
 test('relecture MINEUR 1 : version sur la liste et les Descriptions ; une écriture dépassée est refusée, la Description jamais perdue', async () => {
@@ -359,4 +359,47 @@ test('relecture MINEUR 10 : LMNP qui rend une erreur (sans lever) = « LMNP non 
   vm.runInNewContext(lire('public/sites.js'), ctx);
   const page = ctx.globalThis.QGSites.htmlChercher({ an: 2026, total: { attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonControles: 0, casesSansSite: 0 }, parSite: [], sansSite: [], sitesOuverts: [], erreurs: ['LMNP non lu'] });
   assert.match(page, /LMNP non lu : « contrôle impossible »/);
+});
+
+// ---------- 2e contre-relecture du 06/12 ----------
+test('2e relecture GRAVE : valeurs légitimes acceptées (modes, e-mails, OAuth, paiement)', () => {
+  const modes = ['code personnel', 'code à 6 chiffres', 'Mot de passe Google', 'mot de passe + 2FA', 'mot de passe + application Authenticator', 'code envoyé par SMS au 06', 'mot de passe et SecurPass', 'mot de passe + Certicode Plus'];
+  for (const mode of modes) assert.ok('valeurs' in controlerSaisie({ ...FICHE, mode }), mode);
+  for (const identifiant of ['pin.franck@gmail.com', 'franck.code@gmail.com', 'code@fci-consulting.fr', 'secret.franck@x.fr', 'otp-franck@x.fr', 'mdp@x.fr', 'FR-PIN-2026']) assert.ok('valeurs' in controlerSaisie({ ...FICHE, identifiant }), identifiant);
+  for (const connexion of ['https://x.invalid/auth?response_type=code&client_id=abc123&scope=openid', 'https://x.invalid/login?code_challenge=Ab12Cd34Ef']) assert.ok('valeurs' in controlerSaisie({ ...FICHE, connexion }), connexion);
+  assert.ok('valeurs' in controlerSaisie({ ...FICHE, paiement: 'PayPal (compte pin.franck@gmail.com)' }));
+});
+
+test('2e relecture GRAVE : secrets toujours refusés ; % cassé = adresse illisible, pas secret', () => {
+  for (const connexion of ['https://user:pass@x.invalid/', 'https://franck@x.invalid/login', ...['password', 'passwd', 'pwd', 'mdp', 'pin', 'otp', 'secret'].map((p) => `https://x.invalid/login?${p}=a1`)]) {
+    assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, connexion })).erreur, /refusée : elle contient/, connexion);
+  }
+  for (const mode of ['mot de passe Secret123', 'mdp: azerty12', 'code SMS 123456', 'PIN 1234']) assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, mode })).erreur, /mot de passe ou un code/, mode);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, connexion: 'https://x.invalid/a%zz' })).erreur, /illisible/);
+});
+
+test('2e relecture MINEUR 1 : « introuvable » décidé par Franck = sa propre catégorie, ni manque ni non vérifié', () => {
+  const t = trouvesDepuisEtats({ gestion: { fci: { groupes: [{ id: 'banque', docs: [{ id: 'releve', cases: [{ etat: 'ok' }, { etat: 'introuvable' }] }] }] } } });
+  let liste = site0().liste;
+  liste = /** @type {any} */ (rattacherCase(liste, liste[0].id, 'fci|banque|releve', LE)).liste;
+  const o = ceQuOnVaChercher(liste, [{ cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'annuel', attendus: 2, module: 'fci', collecte: 'toi', ou: '' }], t, 2026);
+  const d = o.sites[0].docs[0];
+  assert.deepEqual([d.etat, d.manquants, d.nonVerifies, d.introuvables], ['introuvable (décidé)', 0, 0, 1]);
+  assert.equal(o.total.introuvables, 1);
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/sites.js'), ctx);
+  const page = ctx.globalThis.QGSites.htmlChercher({ an: 2026, total: { ...o.total }, parSite: o.sites, sansSite: [], sitesOuverts: [], erreurs: [] });
+  assert.match(page, /etat decide">introuvable \(décidé\)/);
+  assert.match(page, /introuvables \(décidé\) 1/);
+});
+
+test('2e relecture MINEURS 3 et 4 : une action ne perd ni une Description tapée ailleurs, ni la fiche après un 409', () => {
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/sites.js'), ctx);
+  const sites = [{ id: 's-a', description: 'ligne\r\nsuite' }, { id: 's-b', description: '' }];
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.globalThis.QGSites.brouillonsDe({ 's-a': 'ligne\nsuite', 's-b': 'tapé pas enregistré' }, sites))), { 's-b': 'tapé pas enregistré' }, 'seule la zone changée est un brouillon (\\r\\n d’origine = pas changé)');
+  const src = lire('public/sites.js');
+  assert.match(src, /function afficher\(\) \{\n    garder\(\);/, 'brouillons gardés avant chaque nouveau dessin');
+  assert.match(src, /if \(vue === 'sites'\) remettre\(\)/, 'et remis après');
+  assert.match(src, /e\.status === 409\) \{ if \(corps\.fiche\) fiche = /, 'fiche gardée après un 409');
 });

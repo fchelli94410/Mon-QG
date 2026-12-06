@@ -34,29 +34,43 @@ export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
-// Valeur qui contient un secret écrit (relecture du 06/12) : un mot-clé (mot de passe, mdp, code, PIN, OTP…) suivi d'une valeur,
-// avec ou sans « : » ou « = » (« mot de passe Secret123 », « code SMS : 123456 », « ?password=x »). Le mot-clé seul ou suivi
-// d'un mot ordinaire reste permis (« identifiant + mot de passe », « Code : SMS », « code SMS ») ; « returnCode= » n'est pas
-// le mot « code » (limite de mot).
+// Valeur qui contient un secret écrit (2e contre-relecture du 06/12). Texte libre : un mot-clé (mot de passe, mdp, password,
+// pwd, code, PIN, OTP, secret) suivi d'une valeur QUI RESSEMBLE à un secret : chiffres seuls (4 et plus), suite de 4 caractères
+// et plus qui mêle lettres ET chiffres, ou n'importe quel mot juste après « : » ou « = » (sauf mot ordinaire : « Code : SMS »).
+// Passent : « code personnel », « code à 6 chiffres », « Mot de passe Google », « mot de passe + 2FA », « code envoyé par SMS
+// au 06 », « FR-PIN-2026 » (mot-clé collé à un tiret, un point ou @). Une adresse e-mail n'est jamais passée au contrôle de mots
+// (pin.franck@…, code@…, mdp@…).
 const MOTS_SECRETS = 'mot\\s*de\\s*passe|motdepasse|password|passwd|mdp|pwd|code|pin|otp|secret';
-const MOTS_ORDINAIRES = new Set(['sms', 'mail', 'email', 'e', 'courriel', 'par', 'du', 'de', 'des', 'la', 'le', 'et', 'ou', 'sur', 'via', 'a', 'au', 'en', 'unique', 'oublie', 'envoye', 'recu', 'application', 'appli', 'telephone', 'temporaire', 'gestionnaire', 'chaque', 'fois', 'connexion', 'secret', 'pin', 'confidentiel', 'd', 'acces', 'client', 'postal', 'banque', 'carte', 'puis', 'avec', 'sans', 'cle', 'securise', 'securisee', 'authentification']);
-const RE_SECRET = new RegExp(`(?<![a-z0-9])(?:${MOTS_SECRETS})(?![a-z0-9])((?:[\\s:=+/-]*[a-z0-9@._#$!%*?&'-]+)*)`, 'g');
-/** Vrai si le texte écrit un secret : un mot-clé suivi d'un mot qui n'est ni ordinaire ni un autre mot-clé. @param {string} t */
+const MOTS_ORDINAIRES = new Set(['sms', 'mail', 'email', 'courriel', 'application', 'appli', 'telephone', 'oui', 'non', 'aucun', 'aucune', 'unique', 'temporaire', 'personnel', 'perso']);
+const RE_MOT_CLE = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_SECRETS})(?![a-z0-9_.@-])`, 'g');
+const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/gi;
+const ressembleSecret = (mot) => /^\d{4,}$/.test(mot) || (mot.length >= 4 && /[a-z]/.test(mot) && /\d/.test(mot));
+/** Vrai si le texte écrit un secret (règle ci-dessus). @param {string} t */
 export function contientSecret(t) {
-  const n = norm(t);
-  for (const m of n.matchAll(RE_SECRET)) {
-    const suite = m[1].split(/[\s:=+/]+/).filter(Boolean);
-    for (const mot of suite) {
-      if (MOTS_ORDINAIRES.has(mot) || /^(mot|de|passe|code|pin|otp|mdp)$/.test(mot)) continue;
-      return true; // première vraie valeur après le mot-clé
-    }
+  const n = norm(t).replace(RE_MAIL, ' ');
+  for (const m of n.matchAll(RE_MOT_CLE)) {
+    const reste = n.slice(Number(m.index) + m[0].length);
+    const apresDeuxPoints = /^\s*[:=]\s*([^\s]+)/.exec(reste);
+    if (apresDeuxPoints) { const mot = apresDeuxPoints[1].replace(/[.,;)!?]+$/, ''); if (mot && !MOTS_ORDINAIRES.has(mot)) return true; }
+    const mots = reste.split(/\s+/).map((x) => x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')).filter(Boolean).slice(0, 3);
+    if (mots.some(ressembleSecret)) return true;
   }
   return false;
 }
-/** Vrai si l'adresse porte un utilisateur ou un mot de passe (https://nom:secret@site) ou un paramètre secret. @param {string} u */
+const PARAMS_SECRETS = new Set(['password', 'passwd', 'pwd', 'mdp', 'pin', 'otp', 'secret', 'pass', 'motdepasse', 'mot_de_passe']);
+/**
+ * Contrôle d'une adresse https : 'secret' si elle porte un utilisateur (https://nom@ ou nom:secret@) ou un paramètre au nom de
+ * secret (password, passwd, pwd, mdp, pin, otp, secret…) ; 'illisible' si elle ne se lit pas (% cassé) ; null sinon.
+ * Jamais « code », « response_type », « code_challenge » (connexions OAuth ordinaires). @param {string} u
+ */
 export function adresseAvecSecret(u) {
-  if (!/^https?:/i.test(u)) return false;
-  try { const x = new URL(u); return !!(x.username || x.password) || contientSecret(decodeURIComponent(x.search + x.hash).replace(/[?&#]/g, ' ')); } catch { return true; }
+  if (!/^https?:/i.test(u)) return null;
+  let x;
+  try { x = new URL(u); decodeURIComponent(x.pathname + x.search + x.hash); } catch { return 'illisible'; }
+  if (x.username || x.password) return 'secret';
+  for (const k of x.searchParams.keys()) if (PARAMS_SECRETS.has(k.toLowerCase())) return 'secret';
+  for (const k of new URLSearchParams(x.hash.replace(/^#/, '')).keys()) if (PARAMS_SECRETS.has(k.toLowerCase())) return 'secret';
+  return null;
 }
 const SECRET_VALEUR = { test: contientSecret };
 
@@ -88,7 +102,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     if (v != null && typeof v !== 'string') return { erreur: `champ « ${k} » illisible` };
     const t = String(v ?? '').trim();
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
-    if (SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
+    if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
     valeurs[k] = t;
   }
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
@@ -96,7 +110,9 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   if (!partiel && !valeurs.module) return { erreur: 'il manque le module concerné' };
   if (valeurs.module && !modules.includes(valeurs.module)) return { erreur: `module « ${valeurs.module} » inconnu (${modules.join(', ')})` };
   if (valeurs.connexion && !/^(https?:\/\/[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i.test(valeurs.connexion)) return { erreur: 'adresse de connexion illisible : l’adresse exacte de la page de connexion (https://…) ou mailto:' };
-  if (valeurs.connexion && adresseAvecSecret(valeurs.connexion)) return { erreur: 'adresse de connexion refusée : elle contient un nom d’utilisateur, un mot de passe ou un code (SEC3)' };
+  const adr = valeurs.connexion ? adresseAvecSecret(valeurs.connexion) : null;
+  if (adr === 'illisible') return { erreur: 'adresse de connexion illisible (caractère % mal écrit ?)' };
+  if (adr === 'secret') return { erreur: 'adresse de connexion refusée : elle contient un nom d’utilisateur, un mot de passe ou un code (SEC3)' };
   return { valeurs };
 }
 
@@ -249,36 +265,37 @@ export function siteDeCase(c, liste) {
 
 /**
  * Trouvés par case d'après les états déjà calculés par les outils (etatGestion par société, etatLMNP) :
- * cases « ok » = trouvé et rapproché ; « a_venir » = pas encore dû ; « manque » = manquant ; tout autre état (« a_verifier »
- * de COL15, « introuvable », « inconnu »…) = non vérifié, compté à part, jamais manque ni vert (relecture du 06/12).
+ * cases « ok » = trouvé et rapproché ; « a_venir » = pas encore dû ; « manque » = manquant ; « introuvable » = décision de
+ * Franck (le papier existe mais il ne l'a pas) : sa propre catégorie « introuvable (décidé) », comptée à part ; tout autre
+ * état (« a_verifier » de COL15, « inconnu »…) = non vérifié, compté à part, jamais manque ni vert (relectures du 06/12).
  * Un module non lu n'a aucune entrée (contrôle impossible).
  * @param {{ gestion?: Record<string, any>, lmnp?: any }} etats
  */
 export function trouvesDepuisEtats(etats = {}) {
-  /** @type {Record<string, { trouves: number, aVenir: number, manque: number, nonVerifies: number }>} */
+  /** @type {Record<string, { trouves: number, aVenir: number, manque: number, nonVerifies: number, introuvables: number }>} */
   const t = {};
   const compter = (cle, cases) => {
     const n = (e) => cases.filter((c) => c.etat === e).length;
-    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque'].includes(c.etat)).length };
+    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque'), introuvables: n('introuvable'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque', 'introuvable'].includes(c.etat)).length };
   };
   for (const [sid, e] of Object.entries(etats.gestion || {})) for (const gr of (e && !e.erreur && e.groupes) || []) for (const d of gr.docs || []) compter(`${sid}|${gr.id}|${d.id}`, d.cases || []);
   for (const b of (etats.lmnp && !etats.lmnp.erreur && etats.lmnp.biens) || []) for (const d of b.docs || []) compter(`lmnp|${b.id}|${d.id}`, d.cases || []);
   return t;
 }
 
-// Ligne de l'onglet : seul un « manque » lu est rouge ; les cases non vérifiées sont grises, comptées à part.
+// Ligne de l'onglet : seul un « manque » lu est rouge ; non vérifiées (grises) et introuvables décidées comptées à part.
 const etatLigne = (attendus, t) => {
-  if (!t) return { etat: 'contrôle impossible', manquants: null, nonVerifies: null };
-  const nonVerifies = Math.min(t.nonVerifies || 0, attendus);
-  if (!attendus) return { etat: 'aucun document attendu', manquants: 0, nonVerifies: 0 };
-  const m = Math.max(0, attendus - t.trouves - (t.aVenir || 0) - nonVerifies); // ce qui n'est ni trouvé, ni à venir, ni non vérifié
-  return { etat: m ? 'manque' : nonVerifies ? 'non vérifié' : t.trouves >= attendus ? 'complet' : 'à venir', manquants: m, nonVerifies };
+  if (!t) return { etat: 'contrôle impossible', manquants: null, nonVerifies: null, introuvables: null };
+  if (!attendus) return { etat: 'aucun document attendu', manquants: 0, nonVerifies: 0, introuvables: 0 };
+  const nonVerifies = Math.min(t.nonVerifies || 0, attendus), introuvables = Math.min(t.introuvables || 0, attendus - nonVerifies);
+  const m = Math.max(0, attendus - t.trouves - (t.aVenir || 0) - nonVerifies - introuvables); // ni trouvé, ni à venir, ni non vérifié, ni introuvable décidé
+  return { etat: m ? 'manque' : nonVerifies ? 'non vérifié' : introuvables ? 'introuvable (décidé)' : t.trouves >= attendus ? 'complet' : 'à venir', manquants: m, nonVerifies, introuvables };
 };
 
 /**
  * Onglet « Ce qu'on va chercher » : par site, chaque document attendu (type, fréquence, nombre sur l'année, module),
  * trouvé, manquant ; en haut le total de l'année. Une case sans site est un manque (bloc « Sans site »).
- * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number, manque?: number, nonVerifies?: number }>} trouves
+ * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number, manque?: number, nonVerifies?: number, introuvables?: number }>} trouves
  */
 export function ceQuOnVaChercher(liste, cases, trouves, an) {
   const parSite = new Map(liste.filter((s) => !s.clos).map((s) => [s.id, { id: s.id, site: s.site, module: s.module, champsManquants: manquants(s), docs: /** @type {any[]} */ ([]) }]));
@@ -291,15 +308,15 @@ export function ceQuOnVaChercher(liste, cases, trouves, an) {
     else sansSite.push({ ...ligne, etat: 'sans site', manque: 'aucun site ne porte cette case' });
   }
   for (const s of liste.filter((x) => !x.clos)) for (const d of s.docs || []) {
-    /** @type {any} */ (parSite.get(s.id)).docs.push({ cle: `${s.id}|${d.id}`, type: d.type, frequence: FREQ[d.freq] || d.freq, attendus: d.nombre, module: d.module, moduleNom: d.module, trouves: null, aVenir: null, etat: 'non vérifié', manquants: null, nonVerifies: null, propre: true });
+    /** @type {any} */ (parSite.get(s.id)).docs.push({ cle: `${s.id}|${d.id}`, type: d.type, frequence: FREQ[d.freq] || d.freq, attendus: d.nombre, module: d.module, moduleNom: d.module, trouves: null, aVenir: null, etat: 'non vérifié', manquants: null, nonVerifies: null, introuvables: null, propre: true });
   }
   const sites = [...parSite.values()].sort((a, b) => a.site.localeCompare(b.site, 'fr'));
   const toutes = [...sites.flatMap((s) => s.docs), ...sansSite];
-  const total = { an, attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonVerifies: 0, nonControles: 0, casesSansSite: sansSite.length, sitesIncomplets: sites.filter((s) => s.champsManquants.length).length };
+  const total = { an, attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonVerifies: 0, introuvables: 0, nonControles: 0, casesSansSite: sansSite.length, sitesIncomplets: sites.filter((s) => s.champsManquants.length).length };
   for (const d of toutes) {
     total.attendus += d.attendus;
     if (d.trouves == null) total.nonControles += d.attendus;
-    else { total.trouves += Math.min(d.trouves, d.attendus); total.aVenir += Math.min(d.aVenir || 0, d.attendus); total.manquants += d.manquants || 0; total.nonVerifies += d.nonVerifies || 0; }
+    else { total.trouves += Math.min(d.trouves, d.attendus); total.aVenir += Math.min(d.aVenir || 0, d.attendus); total.manquants += d.manquants || 0; total.nonVerifies += d.nonVerifies || 0; total.introuvables += d.introuvables || 0; }
   }
   return { an, total, sites, sansSite };
 }

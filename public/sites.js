@@ -4,7 +4,7 @@
 // serveur (/api/home?op=sites) : l'écran ne compte rien et ne pose aucun statut. `html` et `htmlChercher` sont pures (testées).
 (function (racine) {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const COULEUR = { 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
+  const COULEUR = { 'introuvable (décidé)': 'decide', 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
   const pastille = (etat, texte) => `<span class="etat ${COULEUR[etat] || 'gris'}">${esc(texte || etat)}</span>`;
   const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button></nav>`;
 
@@ -40,23 +40,53 @@
       ${s.docs.length ? `<div class="defile"><table class="chiffres liste">${tete}<tbody>${s.docs.map(ligne).join('')}</tbody></table></div>` : '<p>Aucun document attendu rattaché.</p>'}</section>`).join('');
     const choix = `<option value="">rattacher à…</option>${c.sitesOuverts.map((s) => `<option value="${esc(s.id)}">${esc(s.site)}</option>`).join('')}`;
     const sans = c.sansSite.length ? `<section class="carte2"><h3>Sans site : ${c.sansSite.length} case(s) en manque</h3><p>Chaque case « toi », « mail » ou « robot » doit renvoyer à un site.</p><div class="defile"><table class="chiffres liste">${tete}<tbody>${c.sansSite.map((d) => ligne(d).replace('</tr>', `<td class="txt"><select data-rattacher="${esc(d.cle)}">${choix}</select></td></tr>`)).join('')}</tbody></table></div></section>` : '';
-    return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonVerifies ? ` · non vérifiés ${t.nonVerifies}` : ''}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
+    return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonVerifies ? ` · non vérifiés ${t.nonVerifies}` : ''}${t.introuvables ? ` · introuvables (décidé) ${t.introuvables}` : ''}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
       ${c.erreurs.length ? `<p class="erreur">${esc(c.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>${onglets('chercher')}${sans}${blocs}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
-  racine.QGSites = { html, htmlChercher };
+  /**
+   * Brouillons de Description (2e contre-relecture du 06/12) : textes tapés à l'écran et pas encore enregistrés, gardés quand
+   * une autre action redessine la page. valeurs : { id: texte de la zone } ; sites : sites affichés (Description d'origine).
+   */
+  function brouillonsDe(valeurs, sites) {
+    const o = {};
+    for (const [id, v] of Object.entries(valeurs || {})) { const s = (sites || []).find((x) => x.id === id); if (s && v !== String(s.description).replace(/\r\n?/g, '\n')) o[id] = v; }
+    return o;
+  }
+
+  racine.QGSites = { html, htmlChercher, brouillonsDe };
   if (typeof document === 'undefined') return;
   const app = /** @type {HTMLElement} */ (document.getElementById('app'));
   let vue = new URLSearchParams(location.search).get('vue') === 'chercher' ? 'chercher' : 'sites', donnees = null;
+  let brouillons = {}, fiche = null; // Descriptions tapées non enregistrées, fiche du formulaire gardée après un refus 409
   const api = (corps) => fetch('/api/home?op=sites', { method: corps ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
-  const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw new Error(j.erreur || j.message || `Erreur ${r.status}`); return j; };
+  const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
+  function garder() {
+    if (!donnees || !donnees.sites) return;
+    const valeurs = Object.fromEntries([...app.querySelectorAll('textarea[data-description]')].map((z) => [/** @type {HTMLElement} */ (z).dataset.description, /** @type {HTMLTextAreaElement} */ (z).value]));
+    brouillons = { ...brouillons, ...brouillonsDe(valeurs, donnees.sites) };
+  }
+  function remettre() {
+    for (const [id, v] of Object.entries(brouillons)) { const z = /** @type {HTMLTextAreaElement | null} */ (app.querySelector(`textarea[data-description="${CSS.escape(id)}"]`)); if (z) { z.value = v; z.title = 'brouillon non enregistré'; } }
+    const f = /** @type {HTMLFormElement | null} */ (document.getElementById('fiche'));
+    if (f && fiche) for (const [k, v] of Object.entries(fiche)) { const e = /** @type {any} */ (f.elements.namedItem(k)); if (e) e.value = v; }
+  }
   function afficher() {
+    garder();
     app.innerHTML = '<p class="charge">Chargement…</p>';
     const url = vue === 'chercher' ? '/api/home?op=sites&vue=chercher' : '/api/home?op=sites';
-    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { donnees = j; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : html(j); })
+    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : html(j); if (vue === 'sites') remettre(); })
       .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
   }
-  const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(afficher).catch((e) => { alert(e.message); });
+  const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(() => {
+    if (corps.action === 'description') { delete brouillons[corps.id]; const s = donnees.sites.find((x) => x.id === corps.id); if (s) s.description = corps.texte; }
+    if (corps.fiche) fiche = null;
+    afficher();
+  }).catch((e) => {
+    // 409 : la page est rechargée (version à jour) ; la fiche tapée et les Descriptions non enregistrées sont remises
+    if (e.status === 409) { if (corps.fiche) fiche = { ...corps.fiche, id: corps.id || '' }; alert(`${e.message} La page est rechargée, ce que tu as tapé est gardé.`); afficher(); return; }
+    alert(e.message);
+  });
   app.addEventListener('click', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
@@ -65,7 +95,7 @@
       // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé
       const id = b.dataset.enregistrer, zone = /** @type {HTMLTextAreaElement} */ (app.querySelector(`textarea[data-description="${CSS.escape(id)}"]`));
       const avant = donnees.sites.find((x) => x.id === id).description;
-      if (zone.value === avant.replace(/\r\n?/g, '\n')) { alert('Rien de changé : ta description reste telle quelle.'); return; }
+      if (zone.value === avant.replace(/\r\n?/g, '\n')) { delete brouillons[id]; alert('Rien de changé : ta description reste telle quelle.'); return; }
       agir({ action: 'description', id, texte: zone.value, avant }); return;
     }
     if (b.dataset.modifier) {
