@@ -34,6 +34,8 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/fonctions-memoire.sql` | Fonctions SQL de la mémoire | en vigueur |
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
+| `docs/ANALYSE-PROMPT-COLLECTE-2026-12-06.md` | Analyse du prompt de collecte contre le cahier (06/12) : couverture, 5 questions, demandes de changement DC5 à DC15 | en vigueur |
+| `docs/PROMPT-COLLECTE-CORRIGE-2026-12-06.md` | Prompt de collecte corrigé, à recoller dans Claude Chat (06/12) | en vigueur |
 | `docs/PROMPT-FERMETURE-AUTO.md` | Consigne de session : fermeture automatique des attentes (04/12) | à usage unique |
 | `docs/PROMPT-TEST-ECRAN.md` | Consigne de session : tester Mon QG à l'écran comme Franck | à usage unique |
 | `docs/AUDIT-2026-12-03.md` | Audit de cohérence du 03/12 | historique |
