@@ -260,8 +260,8 @@ export async function fecTrouve(at, an, { entite, siren } = {}) {
 
 // 06/12 (S3) : siren donné : on cherche aussi le nom officiel « SIRENFECAAAA1231 » (les FEC rangés par le cabinet, ex.
 // 21.FCI/299 - Archives/…/534399787FEC20201231.txt, ne sortent pas sur « FEC 2020 FCI » : ils auraient été dits absents).
-/** @param {any} at @param {any} an @param {{ entite?: string, siren?: string }} [opts] */
-export async function fecAnnee(at, an, { entite, siren } = {}) {
+/** @param {any} at @param {any} an @param {{ entite?: string, siren?: string, garderTexte?: boolean }} [opts] */
+export async function fecAnnee(at, an, { entite, siren, garderTexte = false } = {}) {
   let nonLu = null, illisible = null;
   try {
     const { parseFEC, controleFEC } = await import('./_fec.js');
@@ -283,7 +283,7 @@ export async function fecAnnee(at, an, { entite, siren } = {}) {
       if (r.annee && r.annee !== Number(an)) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
       // 04/12 (audit) : un FEC déséquilibré ou avec des lignes illisibles n'est plus pris pour juste : il est signalé
       const anomalies = controleFEC(r);
-      if (!anomalies.length) return { nom: d.nom, ...r };
+      if (!anomalies.length) return { nom: d.nom, ...(garderTexte ? { texte } : {}), ...r }; // 06/12 (CON2) : texte seulement pour l’export mensuel (api/_export_mensuel.js)
       rejete = rejete || { rejete: true, nom: d.nom, anomalies };
     }
     if (nonLu) return { nonLu: true, erreur: nonLu };
@@ -298,5 +298,26 @@ export async function fecAnnee(at, an, { entite, siren } = {}) {
     const pannes = trouves.pannes || [];
     if (pannes.length) return { nonLu: true, erreur: `recherche OneDrive en panne (${pannes.join(' ; ')})` };
   } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); return { nonLu: true, erreur: (e && e.message) || 'erreur inconnue' }; }
+  return null;
+}
+
+// 06/12/2026 (L14) : grand livre d'une année (PDF, tableur ou texte), pour le comparer au FEC compte par compte.
+// null = absent (toutes les recherches ont répondu) ; { nom, texte } = lu ; { nonLu, erreur } = trouvé mais pas lu, ou recherche en panne.
+/** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
+export async function grandLivreAnnee(at, an, { entite } = {}) {
+  try {
+    const e = entite ? ' ' + entite : '';
+    const trouves = await trouverFichiers(at, [`grand livre ${an}${e}`, `gd livre ${an}${e}`]);
+    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => /livre/.test(sansAccent(d.nom)));
+    for (const d of docs) {
+      try { return { nom: d.nom, texte: await texteDe(at, d) }; } catch (err) {
+        if (err && err.reconnect) throw err;
+        if (err && err.statut === 404) continue; // fichier de l'index disparu
+        return { nonLu: true, erreur: `${d.nom} : ${err && err.message}` };
+      }
+    }
+    const pannes = trouves.pannes || [];
+    if (pannes.length) return { nonLu: true, erreur: `recherche OneDrive en panne (${pannes.join(' ; ')})` };
+  } catch (err) { if (err && err.reconnect) throw err; return { nonLu: true, erreur: (err && err.message) || 'erreur inconnue' }; }
   return null;
 }

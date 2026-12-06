@@ -6,7 +6,7 @@ const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 
 
 /**
  * L7 : terrain jamais amorti (CP19) ; l'amortissement ne crée pas de déficit, art. 39 C (CP20) ; composants d'un bien = prix
- * d'achat hors terrain (RL9, écart de plus d'1 € bloque ; prix non renseigné = à renseigner, sans blocage).
+ * d'achat hors terrain (RL9, écart de plus d'1 € bloque ; prix non renseigné = à renseigner, bloquant à la clôture : 06/12, L7).
  * @param {{ dotationsParCategorie?: Record<string, number>, avant: number, apresAmort: number, ard?: { utilise?: number },
  *   composants?: Record<string, number>, prixHorsTerrain?: Record<string, number> }} x
  *   avant : recettes − charges ; apresAmort : résultat fiscal après amortissements de l'année et reports utilisés (352 − 354)
@@ -20,7 +20,7 @@ export function controlesAmortissement(x) {
   res.push({ code: 'amortissement_cree_deficit', nom: okDeficit ? 'L\'amortissement ne crée pas de déficit (art. 39 C)' : `L'amortissement crée un déficit : résultat avant amortissement ${euros(avant)}, après ${euros(apres)} (art. 39 C)`, ok: okDeficit, bloquant: true });
   const prix = x.prixHorsTerrain || {};
   for (const [bien, total] of Object.entries(x.composants || {})) {
-    if (prix[bien] == null) { res.push({ code: 'prix_a_renseigner', nom: `${bien} : prix d'achat hors terrain non renseigné, composants non vérifiés`, ok: true, bloquant: false }); continue; }
+    if (prix[bien] == null) { res.push({ code: 'prix_a_renseigner', nom: `${bien} : prix d'achat hors terrain à renseigner, composants non vérifiés`, ok: false, bloquant: true }); continue; } // 06/12 (L7) : jamais vert sans prix
     const ecart = total - prix[bien];
     res.push({ code: 'composants_prix', nom: `${bien} : composants ${euros(total)} ${Math.abs(ecart) > 100 ? '≠' : '='} prix hors terrain ${euros(prix[bien])}`, ok: Math.abs(ecart) <= 100, bloquant: true });
   }
@@ -69,7 +69,7 @@ export function disparus3916(declaresPrec, comptes, an) {
  * @param {{ recettesMeublees: number, autresRevenusActivite?: number|null, autresRevenusAnPasse?: number|null, nuitsResidencePrincipale?: number|null, bienRP?: string, nuitsMax?: number, nuitsMaxConfirme?: boolean }} x
  *   recettes et revenus en centimes ; autresRevenusAnPasse : indication seulement (jamais utilisée pour trancher)
  */
-export const SEUIL_LMP = 2300000, NUITS_MAX = 120, NUITS_MARGE = 20;
+export const SEUIL_LMP = 2300000, NUITS_MAX = 120, NUITS_MARGE = 20, SEUIL_CFE = 500000;
 export function controlesSeuils(x) {
   /** @type {{ code: string, nom: string, ok: boolean, bloquant: boolean, bien?: string }[]} */
   const res = [];
@@ -89,6 +89,9 @@ export function controlesSeuils(x) {
   else if (n > alerte) res.push({ code: 'nuits_alerte', nom: `${bien} : ${n} nuits louées, plus de ${alerte} (maximum ${max}${commune})`, ok: false, bloquant: false });
   else res.push({ code: 'nuits_ok', nom: `${bien} : ${n} nuits louées (${max} au plus${commune})`, ok: true, bloquant: true });
   res.slice(avant).forEach((c) => { c.bien = bien; });
+  // CFE (L13) : cotisation minimum non due si recettes ≤ 5 000 € (CGI art. 1647 D, I) ; au-dessus, avis à prendre et charge à compter
+  if (r <= SEUIL_CFE) res.push({ code: 'cfe_exoneree', nom: `CFE : recettes ${euros(r)} ≤ 5 000 €, pas de cotisation minimum (CGI art. 1647 D)`, ok: true, bloquant: false });
+  else res.push({ code: 'cfe_due', nom: `CFE due (recettes ${euros(r)} > 5 000 €) : avis de l'année dans l'espace professionnel impots.gouv, à payer avant le 15/12, charge en case 244`, ok: false, bloquant: false });
   return res;
 }
 

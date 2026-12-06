@@ -21,13 +21,13 @@ test('CP20 : l’amortissement ne crée pas de déficit (bénéfice avant amorti
   assert.deepEqual(ko(controlesAmortissement({ ...base, avant: -50000, apresAmort: -50000, ard: { utilise: 1 } })), ['amortissement_cree_deficit'], 'reports utilisés sur une perte');
 });
 
-test('RL9 : composants d’un bien = prix hors terrain (écart > 1 € bloque) ; prix non renseigné = à renseigner, pas bloquant', () => {
+test('RL9 : composants d’un bien = prix hors terrain (écart > 1 € bloque) ; prix non renseigné = à renseigner, bloquant (jamais vert)', () => {
   const c = (composants, prix) => controlesAmortissement({ dotationsParCategorie: {}, avant: 0, apresAmort: 0, ard: { utilise: 0 }, composants, prixHorsTerrain: prix });
   assert.deepEqual(ko(c({ Arles: 20000000 }, { Arles: 20000100 })), []);
   assert.deepEqual(ko(c({ Arles: 20000000 }, { Arles: 20000101 })), ['composants_prix']);
   const r = c({ Arles: 20000000 }, {});
-  assert.deepEqual(ko(r), []);
-  assert.ok(r.some((x) => x.code === 'prix_a_renseigner' && x.ok));
+  assert.deepEqual(ko(r), ['prix_a_renseigner']);
+  assert.ok(r.some((x) => x.code === 'prix_a_renseigner' && !x.ok && x.bloquant));
 });
 
 test('P6 : 5NA/5NY = ligne 7 de la 2031, écart d’1 € bloque', () => {

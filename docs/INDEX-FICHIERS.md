@@ -17,7 +17,13 @@
 | `api/_ecritures.js` | Écritures en partie double de FCI et Chelsy passées par l'outil : affectation du résultat, à-nouveaux, opérations, FEC relu, liasse de l'année en cours (provisoire) (05/12, failles A01, A03) |
 | `api/_home_ops.js` | Ops des robots GitHub sorties de `api/home.js` : fiches des pièces (`pieces`), empreintes de nuit (`empreintes`), pointage LMNP (`lmnp-pointage-sources`, `lmnp-pointage-depot`) ; jeton GitHub exigé (06/12) |
 | `api/_conservation.js` | Conservation 10 ans et export (CON1, CON2) : empreinte SHA-256, taille et date de chaque pièce (registre dans `qg_etat`), échantillon de 50 recalculé chaque nuit (op `empreintes`, 40 s au plus, 15 Mo au plus ; altération ou pièce disparue = rouge, modification datée = visible), export CSV complet (écritures, pièces, décisions) relu sans aucun service (06/12) |
+| `api/_export_pdf.js` | Export PDF lisible écrit à la main, sans librairie ni service (CON2, 06/12) : écritures du FEC avec totaux, pièces avec empreinte SHA-256 (ou « sans empreinte »), décisions ; codage WinAnsi (accents, €) ; relecture de la structure du PDF |
+| `api/_export_mensuel.js` | Export mensuel (CON2, 06/12) : CSV + PDF déposés une fois par mois dans OneDrive « Exports Mon QG/AAAA-MM » par le robot de nuit (op `export-mensuel`), avec l'écriture OneDrive existante ; seul un FEC absent est un « manque », toute lecture en échec = ok faux (refait la nuit suivante) ; dossier relu (nom, taille) ; arrêt propre à 40 s ; mois noté fait seulement si tout est déposé et relu |
 | `api/_societes_suivi.js` | Suivi des sociétés à l'IS (S3, S6, S7) : TVA de FCI = balance et Chelsy non assujettie, années d'origine des déficits et leurs FEC, dossier de dépôt au greffe et option de confidentialité (06/12) |
+| `api/_fec_conformite.js` | Contrôle local de conformité d'un FEC, proche de Test Compta Demat (S1) : 18 colonnes dans l'ordre, séparateur, caractères lisibles (UTF-8, BOM admis), dates, montants, équilibre, numérotation continue, lettrage, nom <SIREN>FEC<date>.txt (nom du fichier téléchargé) ; tâche Test Compta Demat (06/12) |
+| `api/_comptes_annuels.js` | Comptes annuels par société (S5) : bilan et compte de résultat tirés des écritures, projet de décision d'approbation et d'affectation (associé unique, AGO ou associés selon la config), affectation vide sans décision de Franck, dossier « prêt » au 15/06 (06/12) |
+| `api/_tva_declarations.js` | Déclarations de TVA de FCI comparées aux lignes du FEC (S7) : 4457x net et 4452, 4456x, liquidations 44551 (écart « à vérifier ») au centime ; inconnu sans déclaration ; tâche SIE pour Chelsy (06/12) |
+| `api/_societes_annuel.js` | Exercice d'une société pour l'écran « Déclaration » (S1, S5, S7) : FEC contrôlé (échec bloquant), comptes annuels, décision, TVA, tâches de Franck ; tâches fixes créées la nuit par le robot « papiers » (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
@@ -29,11 +35,14 @@
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
 | `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |
+| `api/_collecte_voyants.js` | Onglet « Collecte » de l'outil LMNP : voyant de chaque automatisme (passages GitHub) et bilan d'un site après un passage (sortis de `_lmnp.js` le 06/12) |
+| `api/_lmnp_recoupements.js` | Recoupements de la liasse LMNP (06/12) : plaquette du cabinet par année (L2), composants = prix d'achat hors terrain (L7), quote-part de chaque ligne mixte au centime (L8), grand livre ↔ FEC compte par compte (L14) ; jamais vert sans donnée |
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
 | `api/_papiers_demandes.js` | Demandes de papiers préparées seules (COL6, COL8, COL11, 06/12) : papier sans paiement en retard → brouillon de demande ou de relance {a, objet, corps} rangé dans Outlook (jamais envoyé, un par papier) ; 2072 des SCI : brouillon au gérant dès le 1er avril, alerte au 30 avril ; veille : fournisseur jamais vu en banque ou nouvel expéditeur avec pièce jointe → question « nouveau papier à suivre ? », question de janvier |
 | `api/_boite_arrivee.js` | Boîte d’arrivée (COL4, 05/12) : la réponse de Franck sur un fichier « à classer » est retenue pour son fournisseur (`four|<bien>|<fournisseur>` dans les décisions) ; les suivants se rangent seuls si leur fiche donne la période ; âge de la boîte (> 7 jours, > 30 jours) |
+| `api/_boite_question.js` | Question « c'est quoi ? » de la boîte d’arrivée de FCI, Chelsy et perso (COL4, 06/12) : fichier à classer depuis plus de 7 jours = question Oui / Non posée la nuit (plusieurs fichiers seulement si même fournisseur, même type et fiche sûre, 5 au plus ; sinon une par fichier) ; la réponse (action `boite_quoi`) écrit la décision de chaque fichier, et la règle du fournisseur seulement pour une question homogène |
 | `api/_bilan_nuit.js` | Bilan de nuit (SUI2-SUI4, 05/12) : alertes bloquantes de la nuit, compteur des 30 nuits, classe H1 à H4 ou « défaut » de chaque demande, 3 feux de « terminé » en haut de « Mes comptes » |
 | `api/_banque_juge.js` | La banque juge (COL5, 05/12) : chaque débit pointé a un statut (justifié, décidé, sans facture, à justifier) ; « à justifier » de plus de 45 jours ou statut inconnu = bloquant |
 | `api/_banque_societe.js` | La banque juge les débits de FCI et Chelsy (COL5, 05/12) : papier par montant ou fournisseur dans le nom, règle « sans facture » du relevé (piece: false), décision « banque » écrite ; sinon « à justifier » |
@@ -56,7 +65,8 @@
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
 | `api/_suivi_reel.js` | Tableau d'avancement : état Réel d'une exigence mesuré sur les vraies données (sauvegarde, compteur des nuits, Ligne d'arrivée, signatures, gel, loi de finances…), sinon « non mesuré » |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
-| `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) ; facture électronique : fournisseur, TTC et date pris dans le XML, détail gardé dans `qg_etat` (clé `facture:<id>`, 06/12, COL10) |
+| `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
+| `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
@@ -135,7 +145,7 @@
 |---|---|
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
-| `scripts/export-compta.mjs` | Export complet de la compta en CSV depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu avant d'être donné pour bon (CON2, 06/12) |
+| `scripts/export-compta.mjs` | Export complet de la compta en CSV et en PDF (06/12) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu avant d'être donné pour bon (CON2, 06/12) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
@@ -171,7 +181,7 @@
 | `.github/workflows/lmnp-pointage.yml` | Pointage bancaire, le 10 du mois |
 | `.github/workflows/mails-claude.yml` | Réponses de mails préparées par Claude, jamais d'envoi |
 | `.github/workflows/memoire.yml` | Mémoire totale et fermeture des attentes, chaque heure |
-| `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) |
+| `.github/workflows/pieces.yml` | Fiches des pièces : chaque fichier suivi lu une fois dans son contenu (texte, OCR, Gemini), par lots, chaque nuit (05/12) ; puis empreintes (CON1), taux de fiches des 4 outils (COL2) et export mensuel dans OneDrive (CON2) (06/12) |
 | `.github/workflows/methode-franck.yml` | Recherche complète par Claude avec garde-fou des 100 sources |
 | `.github/workflows/recette.yml` | Étape de test : les corrections vont sur `recette`, puis sur `main` si tout passe |
 | `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |

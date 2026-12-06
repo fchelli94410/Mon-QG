@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { destination, nomFichier, factureConnue, nomFacture, sujetCompta, COMPTABLE, DOSSIERS_COMPTA } from '../api/_lmnp_mails.js';
+import { recouperPlaquette, controleQuotesParts, recoupementsLMNP } from '../api/_lmnp_recoupements.js'; // 06/12 (L2, L8)
+import { LMNP as CONFIG_LMNP } from '../api/_config.js';
 import { BIENS, cases, dateDuNom, calculerChiffres, repartirParMois, centimes, projeter, liasseLMNP, ligneLiasse, dotationAchat, appliquerDecisions, cleDoc, voyant, catalogueRegle, decisionsCorrigees, decisionValide, nonReconnus } from '../api/_lmnp.js';
 
 const doc = (bien, id) => BIENS.find((b) => b.id === bien).docs.find((d) => d.id === id);
@@ -84,6 +86,22 @@ assert.equal(ch.reportsProvisoires, null); // liasse 2025 corrigée reçue : plu
 assert.equal(li.b[218], ch.total.recettes);
 assert.equal(li.c.brutFin, 71859355); // 715 194 + 3 399,55 €
 assert.equal(li.a.empruntsN1, 47132400);
+// 06/12 (L8, CP17) : chaque ligne mixte du vrai registre 2026 recalculée au centime avec la quote-part de la config (64,1 %).
+// Le registre arrondit au plus proche (21 lignes sur 26 le montrent). 5 lignes ont 1 centime de moins : 3 fautes d'1 centime
+// (appels T1 et T2, taxe foncière) et 2 demi-centimes exacts (349,345 et 246,785) : « à noter », non bloquantes
+assert.deepEqual(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).map((x) => [x.objet, x.lu, x.attendu]), [
+  ['Appel de fonds T1 2026', 100812, 100813], ['Appel de fonds T2 2026', 81570, 81571], ['Taxe foncière 2026', 118969, 118970],
+  ['Travaux plomberie (acompte)', 34934, 34935], ['Travaux plomberie (solde)', 24678, 24679]]);
+assert.equal(controleQuotesParts(ch, BIENS).filter((x) => x.ok).length, 21);
+assert.ok(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).every((x) => x.etat === 'a_noter' && !x.bloquant));
+assert.equal(controleQuotesParts(ch, BIENS).filter((x) => /demi-centime exact/.test(x.nom)).length, 2);
+// 06/12 (L2, L7, L14) : liasse 2026 avec ses recoupements : plaquette 2026 et FEC 2026 « à venir », prix d'achat hors terrain à renseigner
+const li26 = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']), verifs: { an: 2026, fecPrec: null, fecAn: null, grandLivre: null } });
+assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'a_venir', 'inconnu']);
+assert.equal(li26.points.filter((p) => /^À noter \(non bloquant\)/.test(p)).length, 5);
+assert.ok(li26.controles.some((x) => !x.ok && /prix d'achat hors terrain|composants/i.test(x.libelle)), 'composants non vérifiés = bloquant');
+assert.ok(!li26.controles.some((x) => /à venir/.test(x.libelle)), 'à venir : pas bloquant');
+assert.equal(recoupementsLMNP({ an: 2026, ch, liasse: li26, cfg: CONFIG_LMNP, close: true }).filter((x) => x.bloquant).length, 0);
 
 // ---------- Déclaration : on refait la liasse 2025 de Fideliance avec le moteur ----------
 const R25 = [['Saint-Maurice', 47240], ['Courbevoie', 23275], ['Montévrain', 8249], ['Le Havre', 5688], ['Arles', 4503]];
@@ -133,6 +151,11 @@ assert.deepEqual(['028', '030', '084', '110', '112', '120', '136', '142', '156',
 assert.equal(liasseLMNP(c25, { immobilisations: IM25 }).a.cases, null); // sans onglet « Bilan N » : à compléter, jamais 0
 // 2031 bis (cadres E et I) = 14 096 ; état 39 C 2025 avec 13 292 reportés : tout imputé (G = 13 292, H = 0, règle du Conseil d État)
 assert.equal(l25.d2031bis.E.quotePartNonPro, E(14096));
+// 06/12 (L2) : le même recoupement, générique et piloté par l'année (config/lmnp.json › plaquettes) : 2025 identique case par case,
+// 2026 « à venir » tant que la plaquette n'est pas reçue (jamais vert)
+const rp25 = recouperPlaquette(2025, l25, CONFIG_LMNP.plaquettes);
+assert.ok(rp25.length >= 17); assert.deepEqual(rp25.filter((x) => !x.ok), []);
+assert.deepEqual(recouperPlaquette(2026, l25, CONFIG_LMNP.plaquettes).map((x) => [x.etat, x.ok]), [['a_venir', false]]);
 assert.equal(l25.d2031bis.I.autresLocationsMeublees.benefice, E(14096));
 assert.deepEqual([l25b.e39.total.B, l25b.e39.total.C, l25b.e39.total.G, l25b.e39.total.H], [13292, 0, 13292, 0].map(E));
 // Lignes de la liasse : impôts → 244, intérêts → 294, assurance emprunteur (catégorie Prêt) → 242

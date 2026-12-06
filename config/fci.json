@@ -1058,9 +1058,28 @@
    "503200 (dépôt à terme : mouvements seulement à l'échéance)"
   ]
  },
+ "identite": {
+  "nom": "FCI",
+  "siren": "534399787",
+  "source": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique)"
+ },
+ "fec": {
+  "premierExercice": 2026,
+  "source": "cahier des charges compta, exigence S1 : FEC 2026 de FCI et de Chelsy produits par Mon QG ; 2025 et avant : FEC du cabinet"
+ },
+ "approbation": {
+  "note": "06/12/2026 (S5) : projet de décision d'approbation des comptes et d'affectation du résultat (api/_comptes_annuels.js). organe : associeUnique (SARL à associé unique : décisions de l'associé unique) ou ago (assemblée générale ordinaire). Affectation vide tant que Franck n'a pas décidé (qg_etat affectation:fci:<an>).",
+  "organe": "associeUnique",
+  "organeSource": "societe.capital : un seul associé (CHELLI Franck, 1 800 parts sur 1 800) ; à passer en « ago » si un deuxième associé entre au capital",
+  "echeance": "06-30",
+  "pretAvant": "06-15",
+  "source": "Code de commerce, art. L223-26 (approbation dans les 6 mois de la clôture) et L223-31 (associé unique) ; dossier prêt au 15/06 : cahier des charges compta, exigence S5"
+ },
  "tva": {
   "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",
   "assujettie": true,
+  "periodicite": null,
+  "periodiciteNote": "mensuelle, trimestrielle ou annuelle (régime de TVA de FCI) : à recopier depuis l'espace professionnel impots.gouv ; inconnue = déclarations jamais dites complètes (S7)",
   "source": "balance Fideliance 2025 (comptes 445510 à 445870) ; FCI facture ses missions avec TVA (compte 445712 TVA collectée 20 %)",
   "postes": [
    {

@@ -289,31 +289,32 @@ export const OUTILS = [
   {
     name: 'etat_lmnp',
     title: "Ce qui manque (écran LMNP de l'appli)",
-    description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer ». À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. Lecture seule.",
+    description: "Renvoie EXACTEMENT ce que l'écran « Ce qui manque » de l'outil LMNP affiche (même moteur, lecture OneDrive en direct, sans cache) : totaux reçus / manquants / à vérifier / à venir, la liste de chaque document manquant ou à vérifier (bien, document, période, où le trouver) et les fichiers « à classer », et fiches_pieces (taux de fichiers lisibles avec fiche d'identité, mesuré la nuit ; alerte = fichiers sans fiche listés). À appeler avant de dire « il manque » ou « tout est rangé » pour LMNP. Lecture seule.",
     inputSchema: { type: 'object', properties: { an: { type: 'number', description: 'Année (par défaut : année en cours). 2025 = exercice déjà déposé.' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
-      try { return resumeEtatLMNP(await etatLMNP(at, { an: a.an, frais: true })); }
+      // 06/12 (COL2) : taux de fichiers lisibles avec fiche d'identité, mesuré chaque nuit (sous 100 % = alerte avec la liste)
+      try { const { lireTaux } = await import('./_pieces_taux.js'); const [d, fp] = await Promise.all([etatLMNP(at, { an: a.an, frais: true }), lireTaux('lmnp')]); return { ...resumeEtatLMNP(d), fiches_pieces: fp }; }
       catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
   {
     name: 'etat_gestion',
     title: "Ce qui manque (FCI, Chelsy Invest, perso, participations)",
-    description: "Renvoie ce que l'écran « Ce qui manque » de l'outil de la société affiche (même moteur, lecture OneDrive en direct) : totaux et chaque document manquant, à vérifier ou introuvable (groupe, document, période, où le trouver), fichiers à classer, erreurs de lecture et autocontrôle. societe = fci, chelsy, perso ou participations. À appeler avant de dire « il manque » pour ces sociétés. Lecture seule.",
+    description: "Renvoie ce que l'écran « Ce qui manque » de l'outil de la société affiche (même moteur, lecture OneDrive en direct) : totaux et chaque document manquant, à vérifier ou introuvable (groupe, document, période, où le trouver), fichiers à classer, erreurs de lecture, autocontrôle et fiches_pieces (taux de fichiers lisibles avec fiche, mesuré la nuit ; alerte = fichiers sans fiche listés). societe = fci, chelsy, perso ou participations. À appeler avant de dire « il manque » pour ces sociétés. Lecture seule.",
     inputSchema: { type: 'object', required: ['societe'], properties: { societe: { type: 'string', enum: ['fci', 'chelsy', 'perso', 'participations'] }, an: { type: 'number', description: 'Année (par défaut : année en cours).' } } },
     annotations: { readOnlyHint: true },
     async run(a) {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return { erreur: 'OneDrive pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' };
       try {
-        const { etatGestion } = await import('./_gestion.js');
-        const d = await etatGestion(at, { societe: a.societe, an: a.an, frais: true });
+        const [{ etatGestion }, { lireTaux }] = await Promise.all([import('./_gestion.js'), import('./_pieces_taux.js')]);
+        const [d, fp] = await Promise.all([etatGestion(at, { societe: a.societe, an: a.an, frais: true }), lireTaux(a.societe)]); // 06/12 (COL2)
         if (d.erreur) return d;
         const lignes = (etat) => lignesEtatGestion(d, etat);
-        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), ...(d.banque ? { banque: d.banque } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole };
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), ...(d.banque ? { banque: d.banque } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, autocontrole: d.autocontrole, ...(fp ? { fiches_pieces: fp } : {}) };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },

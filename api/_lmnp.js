@@ -6,7 +6,7 @@
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
-import { coherenceCommune, jsonFacultatif, lireFECsEtEcartN1 } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
+import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js';
 import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
@@ -22,6 +22,8 @@ import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisations
 export * from './_lmnp_dates.js';
 export * from './_lmnp_calculs.js';
 import { liasseLMNP } from './_lmnp_liasse.js';
+import { voyant, bilanSuivant } from './_collecte_voyants.js'; // 06/12 : sortis d'ici (fichier au plafond)
+export { voyant, bilanSuivant };
 import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js';
 export { liasseLMNP };
  import { fermerAnnee } from './_annee_close.js';
@@ -857,10 +859,11 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   // 20/11 : cohérence avec la base commune des 4 outils (prêt et copropriété de Montévrain, loyers du bureau de Saint-Maurice)
   // 05/12 (audit 8) : base non lue, correction ignorée ou contrôle en échec → sourcesNonLues (fiable = false, bandeau orange)
   const { coherence, sourceCommune } = await coherenceCommune(at, ch, an), sourcesNonLues = sourceCommune ? [sourceCommune.message] : [];
+  const fecs = await lireFECsLMNP(at, an, sourcesNonLues, { close: !!ANNEES_CLOSES[an] }), { fecPrec, fecAn, fecRejetes, notesFEC, grandLivre } = fecs; // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 : lus une fois, avant la liasse (L7, L14)
   if (!Object.keys(ch.ardParBien || {}).length) ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); // 05/12 (L5) : B par bien = H du registre de l'an dernier
-  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null }); // 05/12 (P6) : 2042 C PRO déclarée comparée à la 2031
+  const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null, verifs: { an, fecPrec, fecAn, grandLivre, close: !!ANNEES_CLOSES[an] } }); // 05/12 (P6) : 2042 C PRO comparée à la 2031 ; 06/12 : recoupements L2, L7, L8, L14
   ch.erreurs.push(...liasse.erreurs);
-  const { fecPrec, fecAn, fecRejetes, notesFEC, ecartsN1 } = await lireFECsEtEcartN1(at, an, liasse, sourcesNonLues); // audit 9 : FEC en panne ≠ absent (alertes dans sourcesNonLues) ; 06/12 (DC4) : écart N/N-1
+  const ecartsN1 = ecartN1Apres(liasse, fecs, an); // 06/12 (DC4) : écart N/N-1, calculé sur la liasse avec les FEC déjà lus
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
   const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }], seuils = seuilsLMNP(ch.total.recettes, recettes, PERSO, an, BIENS); // 06/12 (L13) : seuil bloquant franchi = feuille non signable
   const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...seuils.filter((c) => c.bloquant && !c.ok).map((c) => ({ libelle: c.nom, ok: false })), ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
@@ -912,23 +915,6 @@ async function gh(url, opts = {}) {
   if (r.status === 204) return {};
   if (!r.ok) return { erreur: r.status };
   return r.json();
-}
-// Voyant d'un automatisme d'après ses derniers passages GitHub (pur, testable)
-export function voyant(runs) {
-  const liste = runs || [];
-  const enCours = liste.find((r) => r.status !== 'completed');
-  const dernier = liste.find((r) => r.status === 'completed');
-  if (enCours) return { etat: 'encours', texte: 'En cours…', quand: enCours.created_at, reussi: (liste.find((r) => r.status === 'completed' && r.conclusion === 'success') || {}).created_at || null };
-  if (!dernier) return { etat: 'jamais', texte: 'Jamais lancé', quand: null, reussi: null };
-  const ok = dernier.conclusion === 'success';
-  // 05/12 (COL7) : date du dernier passage réussi, même si le dernier a échoué (null si aucun succès dans les passages lus)
-  const reussi = (liste.find((r) => r.status === 'completed' && r.conclusion === 'success') || {}).created_at || null;
-  return { etat: ok ? 'ok' : 'panne', texte: ok ? 'A marché' : 'En panne', quand: dernier.created_at, lien: dernier.html_url, reussi };
-}
-// Bilan d'un site après un passage (pur, testable ; COL7) : la date du dernier passage réussi est gardée quand celui-ci échoue.
-export function bilanSuivant(ancien, b, quand) {
-  const erreur = String((b && b.erreur) || '').slice(0, 200), sansAcces = !!(b && b.sansAcces);
-  return { quand, ranges: Number(b && b.ranges) || 0, deja: Number(b && b.deja) || 0, erreur, sansAcces, reussi: !erreur && !sansAcces ? quand : (ancien && ancien.reussi) || null };
 }
 export async function etatCollecte(at, an) {
   an = Number(an);

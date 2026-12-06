@@ -127,7 +127,7 @@ test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la 
   assert.equal(autresRevenusActivite({ cases2042: { cases: { '1AJ': 30000, '1GB': 1000 } } }), 3100000);
   assert.equal(autresRevenusActivite(null), null);
   const reel = seuilsLMNP(7024459, vrai.recettes, PERSO, 2026);
-  assert.deepEqual(reel.map((c) => [c.code, c.ok, c.bloquant]), [['lmp_a_verifier', false, true], ['nuits_a_renseigner', false, false]], '2026 réel : autres revenus 2026 inconnus = bloquant (G3) ; nuits à renseigner');
+  assert.deepEqual(reel.map((c) => [c.code, c.ok, c.bloquant]), [['lmp_a_verifier', false, true], ['nuits_a_renseigner', false, false], ['cfe_due', false, false]], '2026 réel : autres revenus 2026 inconnus = bloquant (G3) ; nuits à renseigner ; CFE due');
   assert.equal(reel[1].bien, 'Saint-Maurice');
 });
 
@@ -153,4 +153,11 @@ test('L15 : l’onglet Chiffres affiche l’heure du calcul (maj), gardée avec 
   const srv = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   assert.match(srv, /maj: new Date\(\)\.toISOString\(\)/);
   assert.match(srv, /cacheChiffres\.t < 5 \* 60000\) return cacheChiffres\.data/, 'copie de 5 minutes au plus, avec son heure d’origine');
+});
+
+test('L13 : CFE : cotisation minimum non due jusqu’à 5 000 € de recettes, due au-dessus (à vérifier, non bloquant)', () => {
+  const c = (r) => code(controlesSeuils({ recettesMeublees: r, nuitsResidencePrincipale: 0 }), 'cfe');
+  assert.deepEqual([c(500000).code, c(500000).ok], ['cfe_exoneree', true], '5 000,00 € : exonérée');
+  assert.deepEqual([c(500001).code, c(500001).ok, c(500001).bloquant], ['cfe_due', false, false]);
+  assert.match(c(7024459).nom, /15\/12/);
 });
