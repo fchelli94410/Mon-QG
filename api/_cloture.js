@@ -46,7 +46,8 @@ export async function cloturer({ op, an, lire, ecrire, deposer, maintenant = new
   const s = lire && ecrire ? null : await import('./_souvenirs.js');
   const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
   await porteEcriture(lire ? { lire: () => lire('sauvegarde') } : {});
-  if (await lit(`cloture:${op}:${an}`).catch(() => null)) throw Object.assign(new Error(`exercice ${an} de ${op} déjà clos : rien n’est réécrit`), { status: 409 });
+  // etatLire rend {} pour un exercice pas clos : valeurEtat le ramène à null (api/_etat.js)
+  if (valeurEtat(await lit(`cloture:${op}:${an}`).catch(() => null))) throw Object.assign(new Error(`exercice ${an} de ${op} déjà clos : rien n’est réécrit`), { status: 409 });
   const i = await instantane(op, an);
   if (!i) throw Object.assign(new Error(`exercice ${an} de ${op} pas encore arrêté (pas de balance de clôture)`), { status: 409 });
   const { FCI, CHELSY } = await import('./_config.js');

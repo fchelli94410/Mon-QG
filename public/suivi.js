@@ -1,4 +1,4 @@
-// Écran « Tableau d'avancement » (SUI1, 06/12/2026) : les 10 étapes, les exigences (Code / Réel), les échéances, les lois
+// Écran « Tableau d'avancement » (SUI1, 06/12/2026) : les étapes de la méthode, les exigences (Code / Réel), les échéances, les lois
 // et les préalables d'une année d'imposition, tels que le serveur les calcule (/api/home?op=suivi&an=AAAA).
 // L'écran ne compte rien lui-même : il montre les nombres reçus. `html(t)` est pure (testée sans navigateur).
 (function (racine) {
@@ -57,7 +57,8 @@
 
   /** @param {any} t réponse de /api/home?op=suivi */
   function html(t) {
-    const choix = [t.an - 1, t.an, t.an + 1].map((a) => (a === t.an ? `<b>${a}</b>` : `<a href="?an=${a}">${a}</a>`)).join(' · ');
+    const b = t.bornes || { min: t.an, max: t.an };
+    const choix = [t.an - 1, t.an, t.an + 1].filter((a) => a >= b.min && a <= b.max).map((a) => (a === t.an ? `<b>${a}</b>` : `<a href="?an=${a}">${a}</a>`)).join(' · ');
     return `<header class="haut"><div><h1>Tableau d’avancement ${t.an}</h1><p>Calculé le ${esc(dateFr(t.aujourdhui))} à partir des documents de méthode, de la configuration et des vraies données. Année : ${choix}</p></div></header>
       ${blocEtapes(t.etapes)}${blocPrealables(t.prealables)}${blocEcheances(t.echeances, t.an)}${blocLois(t.lois)}${blocExigences(t.exigences)}
       <p><a class="lien" href="/comptes">← Mes comptes</a></p>`;

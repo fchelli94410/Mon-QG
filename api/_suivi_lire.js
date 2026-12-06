@@ -1,6 +1,6 @@
 // Tableau d'avancement (SUI1, 06/12/2026) : lecture des documents de méthode, sans rien écrire en dur.
 //  - Exigences : docs/MATRICE-EXIGENCES.md (colonne « État » = état Code).
-//  - 10 étapes : tableau « La méthode » de docs/PROMPT-CADRAGE-COMPTA.md (nom, livrable) et registre docs/DECISIONS.md
+//  - étapes : tableau « La méthode » de docs/PROMPT-CADRAGE-COMPTA.md (nom, livrable) et registre docs/DECISIONS.md
 //    (« étape N fermée » = validée, « étape N … ouverte » = en cours, avec la date et le numéro de la décision).
 import { readFileSync } from 'node:fs';
 

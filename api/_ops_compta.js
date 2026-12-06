@@ -25,7 +25,7 @@ export async function traiter(op, req, res) {
     if (op === 'feuille') {
       const decl = String(q.get('decl') || '');
       if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
-      return send(res, 200, { feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an) });
+      return send(res, 200, { an, feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an) }); // an : l'écran l'affiche (règle unique)
     }
     if (op === 'signer') {
       if (req.method !== 'POST') return send(res, 405, { error: 'POST attendu' });

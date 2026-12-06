@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { listeDe, listeEtat, valeurEtat, existe } from '../api/_etat.js';
 import { noterDefaut, feuxEcran } from '../api/_bilan_nuit.js';
-import { verifierClotures } from '../api/_cloture.js';
+import { verifierClotures, cloturer } from '../api/_cloture.js';
 import { avecSignature } from '../api/_signature.js';
 
 /** Même forme que etatLire : { ...valeur, _maj } si la clé existe, {} sinon. */
@@ -54,4 +54,13 @@ test('clôtures et signatures : une clé absente ({}) n’est ni une clôture ni
   assert.deepEqual(await verifierClotures({ lire: async () => ({}), annees: [2025] }), []);
   const feuille = { an: 2026, declaration: 'fci', empreinte: 'abc' };
   assert.equal((await avecSignature(feuille, 'fci', 2026, async () => ({}))).signature.etat, 'non signée');
+});
+
+test('clôture : base vide (forme réelle d’etatLire) → clôture écrite, puis 409 au 2e appel', async () => {
+  const e = etatSimule({ sauvegarde: { quand: new Date().toISOString() } });
+  const r = await cloturer({ op: 'fci', an: 2025, lire: e.lire, ecrire: e.ecrire, maintenant: '2026-12-06T10:00:00Z' });
+  assert.equal(r.ok, true);
+  assert.ok(e.kv.get('cloture:fci:2025').empreinte, 'clôture gardée');
+  await assert.rejects(cloturer({ op: 'fci', an: 2025, lire: e.lire, ecrire: e.ecrire }), (x) => x.status === 409 && /déjà clos/.test(x.message));
+  assert.deepEqual(await verifierClotures({ lire: e.lire, annees: [2025] }), [], 'clôture relue = même empreinte');
 });

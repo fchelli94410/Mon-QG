@@ -1,13 +1,13 @@
 // Tableau d'avancement (SUI1, 06/12/2026 ; cadrage § 6) : ce que Franck voit sans rien demander, pour une année
 // d'imposition `an` (jamais écrite en dur) :
-//  - les 10 étapes de la méthode (api/_suivi_lire.js) ;
+//  - les étapes de la méthode (leur nombre est lu, pas écrit) (api/_suivi_lire.js) ;
 //  - les exigences : état Code (docs/MATRICE-EXIGENCES.md) et état Réel (api/_suivi_reel.js, ou « non mesuré ») ;
 //  - les échéances de l'année (config/calendrier.json, ids qui finissent par -an) ;
 //  - les lois : loi de finances de l'année du dépôt, gel des règles de l'année, règles à revérifier ;
 //  - les préalables (config/suivi.json) : espace pro par SIREN, plateforme de factures, relecteur.
 // Chaque nombre est compté ici à partir de ces sources ; aucun pourcentage « à l'œil ».
 import { createRequire } from 'node:module';
-import { echeances as calculerEcheances, anneeSuivie } from './_calendrier.js';
+import { echeances as calculerEcheances, anneeSuivie, anneeMax, PREMIERE_ANNEE } from './_calendrier.js';
 import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 import { gelsRompus } from './_regles_gel.js';
 import { lireDocuments, lireMatrice, etapes } from './_suivi_lire.js';
@@ -105,6 +105,7 @@ export async function tableauSuivi(o = {}) {
   return {
     an,
     aujourdhui,
+    bornes: { min: PREMIERE_ANNEE, max: anneeMax(aujourdhui) }, // années que l'écran peut proposer
     etapes: { liste: lesEtapes, compte: compter(lesEtapes, 'etat'), lisible: lesEtapes.length > 0 },
     exigences: docs.matrice ? { ...exigences(docs.matrice, contexte), lisible: true } : { lignes: [], totaux: null, lisible: false },
     echeances: ech,

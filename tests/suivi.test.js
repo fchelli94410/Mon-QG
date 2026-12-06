@@ -106,7 +106,7 @@ test('SUI1 : année en paramètre (échéances, lois, préalables), rien de 2026
   assert.equal(anneeSuivie('2026-12-06'), 2026);
   assert.deepEqual(anneeDemandee(null, '2026-12-06'), { an: 2026 });
   assert.deepEqual(anneeDemandee('2027', '2026-12-06'), { an: 2027 });
-  for (const x of ['2019', '2028', '2026.5', 'abc']) assert.ok('erreur' in anneeDemandee(x, '2026-12-06'), x);
+  for (const x of ['2019', '2028', '2026.5', 'abc', '02026', ' 2026', '2026.0', '+2026', '2e3']) assert.ok('erreur' in anneeDemandee(x, '2026-12-06'), x);
   assert.equal(anneeSuivie('2027-05-10'), 2026);
   assert.equal(anneeSuivie('2027-07-01'), 2027);
   assert.equal(dateDe('{an+1}-02-28', 2030), '2031-02-28');
@@ -207,4 +207,19 @@ test('SUI1 : appel réel de /api/home?op=suivi (session simulée) ; année hors 
   for (const an of ['2019', String(max + 1), 'x']) assert.equal((await appel(`/api/home?op=suivi&an=${an}`)).code, 400, an);
   assert.equal((await appel(`/api/home?op=feuille&decl=fci&an=${max + 1}`)).code, 400);
   assert.equal((await appel('/api/home?op=suivi&an=2026', {})).code, 401);
+});
+
+test('année : une seule règle, côté serveur ; l’écran n’en calcule aucune et ne propose pas d’année hors bornes', async () => {
+  const feuille = lire('public/feuille.js');
+  assert.doesNotMatch(feuille, /getMonth|getFullYear/, 'la feuille ne choisit pas l’année elle-même');
+  assert.match(feuille, /j\.an/, 'elle affiche l’année renvoyée par le serveur');
+  assert.match(lire('api/_ops_compta.js'), /send\(res, 200, \{ an, feuille:/);
+  const max = Number(new Date().toISOString().slice(0, 4)) + 1;
+  const t = await base({ an: max, aujourdhui: new Date().toISOString().slice(0, 10) });
+  assert.deepEqual(t.bornes, { min: 2020, max });
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/suivi.js'), ctx);
+  const page = ctx.globalThis.QGSuivi.html(t);
+  assert.ok(!page.includes(`?an=${max + 1}`), 'pas de lien vers une année refusée (400)');
+  assert.ok(page.includes(`?an=${max - 1}`));
 });
