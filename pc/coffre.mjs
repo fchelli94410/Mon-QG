@@ -101,14 +101,17 @@ foreach ($f in $d.chemins) {
   catch { Write-Output ('  illisible : ' + $_.Exception.Message); continue }
   Write-Output ('  lignes : ' + $lignes.Count)
   $norme = { param($t) (([string]$t) -replace '\\s+', ' ').Trim().ToLower() }
-  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('mdp','homonyme','note perso franck') -contains (& $norme $v)) { $aTitre = $true } } }
+  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('mdp','homonyme','note perso franck','description 2') -contains (& $norme $v)) { $aTitre = $true } } }
   Write-Output ('  colonne MDP trouvee : ' + $aTitre)
   if (-not $aTitre) { continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = -1; $ip = -1
   foreach ($c in $lignes) {
     # chaque tableau a sa ligne de titres : les colonnes identifiant et mot de passe sont repérées par leur titre
     if ((& $norme $c[0]) -eq 'n°') { $iu = -1; $ip = -1
-      for ($j = 0; $j -lt $c.Count; $j++) { $t = & $norme $c[$j]; if ($t -eq 'identifiant') { $iu = $j }; if (@('mdp','homonyme','note perso franck') -contains $t) { $ip = $j } }
+      $titres = @($c | ForEach-Object { & $norme $_ })
+      for ($j = 0; $j -lt $c.Count; $j++) { $t = $titres[$j]; if ($t -eq 'identifiant') { $iu = $j }; if (@('mdp','homonyme','note perso franck') -contains $t) { $ip = $j } }
+      # tableau Immobilier de la v7 : la colonne des codes s'appelle « Description » (la vraie description est « Description 2 »)
+      if ($ip -lt 0 -and $iu -ge 0 -and ($titres -contains 'description 2')) { $ip = [array]::IndexOf($titres, 'description') }
       continue }
     if ($c.Count -lt 3 -or $ip -lt 0 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
@@ -127,12 +130,12 @@ if ($ranges.Count -and $env:QG_AUTO -eq '1') {
   # mode de nuit (demande de Franck 06/12) : tout est rangé sans rien afficher, seuls les numéros sont écrits
   $ok = @(); foreach ($l in $ranges) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] }
   $ranges = $null; $L = $null
-  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Sans mot de passe : ' + ($sans -join ', ')); exit 0
+  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', ')); exit 0
 }
 if ($ranges.Count) {
   Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
   foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
-  Write-Host ''; Write-Host ('Sans mot de passe : ' + ($sans -join ', '))
+  Write-Host ''; Write-Host ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', '))
   $non = Read-Host 'Numeros FAUX a ne pas ranger (ex. 5 12), ou Entree pour tout ranger, ou STOP'
   if ($non -match '^\\s*stop\\s*$') { Write-Host 'Rien range.'; exit 1 }
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
