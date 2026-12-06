@@ -48,6 +48,7 @@ function instantane() {
   delete out.etatPerso.a2025.rejoue; delete out.etatPerso.a2025.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
   delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
+  for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;
