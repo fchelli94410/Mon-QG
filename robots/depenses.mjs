@@ -8,7 +8,7 @@
 // La note de frais d'un mois est « définitive » quand chaque ligne a son justificatif et qu'aucune question ne reste.
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
 import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
-import { centimes, dansFenetre, typePiece, tiersConcorde, tiersDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const montantTexte = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -59,10 +59,11 @@ const proche = (j, o, jours) => { const d = dateNom(j); return d ? Math.abs(jour
 
 // Justificatif de la société pour un débit : même montant écrit dans le nom et date proche, sinon même fournisseur et date proche
 function chercherJustif(o, justifs, pris, f) {
-  // V5 : montant au centime, débit dans la fenêtre du type de papier, même tiers
-  const parMontant = justifs.filter((j) => !pris.has(j) && montantsNom(j).some((m) => centimes(m) === centimes(o.montant)) && !!dateNom(j)
-    && dansFenetre(typePiece(j, o.libelle), dateNom(j), o.date) && tiersConcorde(tiersDuNom(j), o.libelle))
-    .sort((a, b) => Math.abs(jour(dateNom(a) || o.date) - jour(o.date)) - Math.abs(jour(dateNom(b) || o.date) - jour(o.date)));
+  // V5 : montant au centime, débit dans la fenêtre du type de papier (depuis la date « PAYEE » si le nom la porte, mois entier
+  // pour un papier daté du mois seul : api/_rapprochement.js › periodePiece), même tiers
+  const parMontant = justifs.filter((j) => !pris.has(j) && montantsNom(j).some((m) => centimes(m) === centimes(o.montant))
+    && nomDansFenetre(j, o.libelle, o.date) && tiersConcorde(tiersDuNom(j), o.libelle))
+    .sort((a, b) => ecartJours(/** @type {any} */ (periodePiece(a)), o.date) - ecartJours(/** @type {any} */ (periodePiece(b)), o.date));
   if (parMontant.length) return { justif: parMontant[0], sur: true };
   // même fournisseur, sans autre montant écrit dans le nom (sinon c'est une autre facture)
   if (f) {

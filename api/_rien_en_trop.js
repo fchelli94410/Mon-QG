@@ -175,11 +175,19 @@ function chercher(v, debits, pp, pris, destDecision) {
   const compteOk = (l) => (v.dest === 'LMNP' ? !COMPTE_SOC.test(String(l.compte || '')) : !COMPTE_SOC.test(String(l.compte || '')) || String(l.compte).toLowerCase().startsWith(v.dest.toLowerCase()));
   const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(libre);
   const concord = cands.filter((l) => tiersConcorde(v.fournisseur, l.libelle));
-  // V5 : euros au centime ; devise à ±3 % au taux de l'année (COL21)
-  const bons = concord.filter((l) => montantRapproche(v.devise ? { devise: v.devise } : { euros: v.montant }, l.montant).ok);
+  // V5 : euros au centime ; devise à ±3 % au taux de l'année (COL21) : à compte égal, le débit le plus proche du montant
+  // converti d'abord (92,10 € avant 94,50 € pour une facture de 100 $), puis la date la plus proche
+  const ecartDevise = new Map();
+  const bons = concord.filter((l) => {
+    const m = montantRapproche(v.devise ? { devise: v.devise } : { euros: v.montant }, l.montant);
+    if (m.ok) ecartDevise.set(l, Math.abs(Number(m.ecart) || 0));
+    return m.ok;
+  });
   const rang = (l) => (COMPTE_SOC.test(String(l.compte || '')) ? 0 : l.compte === 'PayPal' ? 2 : 1);
-  const proche = (a, b) => rang(a) - rang(b) || Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du));
-  return { p: bons.sort(proche)[0] || null, tiers: concord.sort(proche)[0] || null };
+  const date = (a, b) => Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du));
+  const proche = (a, b) => rang(a) - rang(b) || date(a, b);
+  const meilleur = (a, b) => rang(a) - rang(b) || (ecartDevise.get(a) || 0) - (ecartDevise.get(b) || 0) || date(a, b);
+  return { p: bons.sort(meilleur)[0] || null, tiers: concord.sort(proche)[0] || null };
 }
 
 export const cleQuestion = (genre, id) => `rien-en-trop:${genre}:${id}`;

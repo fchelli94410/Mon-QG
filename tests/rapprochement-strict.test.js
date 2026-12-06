@@ -158,3 +158,49 @@ test('pièce en devise : jamais lue comme des euros, rapprochée de son montant 
   const p = pointer([{ compte: 'Crédit Agricole', date: '2026-05-02', montant: 20, sens: 'debit', libelle: 'CARTE GITHUB' }], ['LMNP26/Arles/2026-05-01 - GitHub - 20,00 USD - Arles.pdf'], {})[0];
   assert.ok(p.statut !== 'justifié' || p.approx, 'pointage : au plus « approx »');
 });
+
+// Relecture V5 (06/12) : mêmes dates de pièce partout (date « PAYEE », mois entier), exception écrite des papiers qui couvrent
+// plusieurs prélèvements, facture en devise rapprochée du débit le plus proche du montant converti.
+test('date de la pièce : « PAYEE jj-mm-aaaa » fait foi, un papier daté du mois seul couvre tout le mois', () => {
+  const paye = 'LMNP26/Arles/2026-08-01 - Durand plomberie facture - 450,00 EUR - PAYEE 27-10-2026 - Arles.pdf';
+  assert.equal(RP.periodePiece(paye), '2026-10-27');
+  assert.equal(RP.nomDansFenetre(paye, 'VIR SEPA DURAND PLOMBERIE', '2026-10-27'), true);
+  assert.equal(RP.nomDansFenetre(paye, 'VIR SEPA DURAND PLOMBERIE', '2026-11-08'), false, '12 jours après le paiement écrit : non');
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  assert.equal(pointer([op('2026-10-27', 450, 'VIR SEPA DURAND PLOMBERIE')], [paye], {})[0].statut, 'justifié', 'payée le jour écrit dans le nom');
+  const mois = 'LMNP26/Arles/2026-03 - Bouygues facture box - 29,99 EUR - Arles.pdf';
+  assert.deepEqual(RP.periodePiece(mois), { du: '2026-03-01', au: '2026-03-31' });
+  assert.equal(RP.ecartJours(RP.periodePiece(mois), '2026-03-04'), 0);
+  assert.equal(pointer([op('2026-03-04', 29.99, 'PRLV SEPA BOUYGUES TELECOM')], [mois], {})[0].statut, 'justifié', 'prélevé le 4 du mois de la facture');
+  assert.equal(pointer([op('2026-05-10', 29.99, 'PRLV SEPA BOUYGUES TELECOM')], [mois], {})[0].statut, 'à justifier', 'hors du mois + 35 jours');
+  assert.equal(RP.periodePiece('LMNP26/Arles/Facture sans date - 10,00 EUR.pdf'), null, 'sans date : jamais rapprochée');
+  // même règle pour les sociétés (api/_banque_societe.js) : même réponse pour le même papier
+  assert.equal(soc([opS('2026-03-04', 29.99, 'PRLV SEPA BOUYGUES TELECOM')], ['2026-03 - Bouygues facture box - 29,99 EUR.pdf']).lignes[0].statut, 'justifié');
+  assert.equal(soc([opS('2026-10-27', 450, 'VIR SEPA DURAND PLOMBERIE')], ['2026-08-01 - Durand plomberie facture - 450,00 EUR - PAYEE 27-10-2026.pdf']).lignes[0].statut, 'justifié');
+});
+
+test('exception écrite : contrat, échéancier ou mensualisation couvre plusieurs prélèvements ; ailleurs 1 papier = 1 ligne', () => {
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const pno = ['LMNP26/Arles/2026-03-01 - Pacifica assurance pno - Arles.pdf'];
+  const r = pointer(['2026-03-05', '2026-04-05', '2026-05-05'].map((d) => op(d, 30, 'PRLV SEPA PACIFICA')), pno, {});
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié', 'justifié'], 'contrat PNO : chaque mensualité');
+  assert.ok(r.every((x) => x.approx), 'toujours « approx » (à confirmer)');
+  assert.match(r[1].raison, /couvre plusieurs prélèvements/);
+  const edf = ['LMNP26/Arles/2026-03-19 - EDF facture electricite - 227,41 EUR - Arles.pdf'];
+  assert.deepEqual(pointer([op('2026-03-12', 190, 'Prlv Electricité De France'), op('2026-04-12', 190, 'Prlv Electricité De France')], edf, {}).map((x) => x.statut), ['justifié', 'justifié'], 'mensualisation EDF');
+  // fournisseur sans l'exception (Canal+) : le même papier ne sert qu'une fois
+  const canal = ['LMNP26/Arles/2026-03-01 - Canal abonnement - Arles.pdf'];
+  assert.deepEqual(pointer([op('2026-03-05', 25, 'PRLV CANAL+'), op('2026-04-05', 25, 'PRLV CANAL+')], canal, {}).map((x) => x.statut), ['justifié', 'à justifier']);
+  // papier libre d'abord : la facture EDF de mai sert au débit de mai, celle de mars n'est pas reprise
+  const deux = [...edf, 'LMNP26/Arles/2026-05-19 - EDF facture electricite - 231,00 EUR - Arles.pdf'];
+  const r2 = pointer([op('2026-03-12', 190, 'Prlv Electricité De France'), op('2026-05-12', 190, 'Prlv Electricité De France')], deux, {});
+  assert.deepEqual(r2.map((x) => x.justif), deux);
+});
+
+test('facture en devise : le débit le plus proche du montant converti, pas le premier venu', () => {
+  // 100 $ en 2026 (taux 0,86) = 86,00 € : 88,50 € (+2,9 %) est dans les 3 % mais 86,10 € est plus proche
+  const f = fiche('G100', { nom: '2026-05-02 Invoice GitHub.pdf', fournisseur: 'GitHub, Inc.', montant_centimes: null, facture: { devise: 'USD', ttc: 100, date: '2026-05-02' } });
+  const r = rienEnTrop({ fiches: [f], pointage: pointage([deb('FCI', '2026-05-02', 88.5, 'CB GITHUB.COM'), deb('FCI', '2026-05-09', 86.1, 'CB GITHUB.COM')]), an: 2026, aujourdhui: AUJ });
+  assert.equal(r.verdicts[0].statut, 'débit');
+  assert.equal(r.verdicts[0].preuve.montant, 86.1);
+});

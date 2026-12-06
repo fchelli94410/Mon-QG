@@ -3,7 +3,7 @@
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
-import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, sommeExacteCentimes } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
 const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -154,17 +154,22 @@ export function pointer(ops, justifs, decisions = {}) {
       // virement à une personne : seulement sa facture ou son attestation ; achat chez une enseigne : pas la facture d'une autre enseigne
       if (nomsPour.length && !nomsPour.some((w) => nj.includes(w))) continue;
       if (enseigne && ENSEIGNES.some((e) => e !== enseigne && a(e, nj)) && !a(enseigne === 'amzn' ? 'amazon' : enseigne, nj)) continue;
-      // V5 : papier daté, débit dans la fenêtre de son type (reçu PayPal : date du paiement, 10 jours), même tiers (chèque :
-      // tiers absent du relevé, justifié « approx » seulement)
-      const dj = dateNom(j);
-      if (!dj || !dansFenetre(/paypal/.test(lib) ? 'paye' : typePiece(j, o.libelle), dj, o.date)) continue;
+      // V5 : papier daté, débit dans la fenêtre de son type, mesurée depuis la date du paiement si le nom la porte (« PAYEE
+      // jj-mm-aaaa ») et sur le mois entier pour un papier daté du mois seul (« 2026-03 - … ») ; reçu PayPal : date du
+      // paiement, 10 jours ; même tiers (chèque : tiers absent du relevé, justifié « approx » seulement)
+      const pj = periodePiece(j);
+      if (!pj || !nomDansFenetre(j, o.libelle, o.date, /paypal/.test(lib) ? 'paye' : undefined)) continue;
       const cheque = /^ch[eè]que\b/.test(lib.trim());
       if (!cheque && !tiersConcorde(tiersDuNom(j), o.libelle)) continue;
-      const ecart = Math.abs(jour(dj) - jour(o.date));
+      const ecart = ecartJours(pj, o.date);
       couples.push({ k, j, cheque, score: ecart - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
   const attribue = new Map(), cumulNom = new Map(), parCheque = new Set();
+  // V5, exception écrite (config/pointage.json › noteFournisseurs, 5e élément d'une règle fournisseur) : contrat d'assurance,
+  // échéancier ou facture de mensualisation qui couvre plusieurs prélèvements du même fournisseur ; jamais un papier déjà pris
+  // pour un montant exact ou une référence
+  const couvrant = new Set();
   for (const c of couples.sort((a, b) => a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); if (c.cheque) parCheque.add(c.k); }
   for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
     const cle = cleDe(o);
@@ -193,10 +198,18 @@ export function pointer(ops, justifs, decisions = {}) {
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
     const tri = /\bappel (\d)\b/.exec(lib);
-    const proche = f && justifs.find((j) => !pris.has(j) && (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (f[3] || !/\d,\d{2}\s*(€|EUR)/i.test(j))
+    const couvre = !!(f && f[4] === true);
+    const convient = (j) => (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (f[3] || !/\d,\d{2}\s*(€|EUR)/i.test(j))
       && !j.includes(`LMNP${Number(o.date.slice(2, 4)) - 1}/`) && !new RegExp(`(janv?|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c)[a-z]*${Number(o.date.slice(2, 4)) - 1}\\b`, 'i').test(j)
-      && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
-    if (proche) { pris.add(proche); resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
+      && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2];
+    // d'abord un papier encore libre ; sinon, pour un fournisseur « couvrant », un papier qui couvre déjà d'autres prélèvements
+    const proche = f && (justifs.find((j) => !pris.has(j) && convient(j)) || (couvre && justifs.find((j) => couvrant.has(j) && convient(j))));
+    if (proche) {
+      const deja = couvrant.has(proche);
+      pris.add(proche); if (couvre) couvrant.add(proche);
+      resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true, ...(deja ? { raison: 'papier qui couvre plusieurs prélèvements (contrat, échéancier ou mensualisation) : à confirmer' } : {}) });
+      continue;
+    }
     // achats en ligne ou en magasin : une commande = plusieurs factures (une par article), ou un ticket groupé = plusieurs paiements
     const groupe = GROUPES.find(([re]) => re.test(lib));
     if (groupe) {

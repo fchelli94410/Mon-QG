@@ -61,6 +61,37 @@ export function dansFenetre(type, piece, dateLigne) {
   return t >= jour(du) - f.avant && t <= jour(au) + f.apres;
 }
 
+const finDuMois = (ym) => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
+/** Date du paiement écrite dans le nom d'une pièce (« PAYEE 27-10-2026 » → « 2026-10-27 »), sinon null. */
+export const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+/**
+ * Date de référence d'une pièce d'après son nom de fichier, pour dansFenetre (mêmes règles que api/_banque_societe.js) :
+ * « PAYEE jj-mm-aaaa » → la date du paiement (pas la date de la facture) ; « aaaa-mm-jj » en tête du nom → ce jour ;
+ * « aaaa-mm » seul → le mois entier { du, au } ; sans date → null (jamais rapprochée).
+ * @param {string} nom @returns {string | { du: string, au: string } | null}
+ */
+export function periodePiece(nom) {
+  const paye = payeDuNom(nom);
+  if (paye) return paye;
+  const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(String(nom || ''));
+  if (!m) return null;
+  return m[3] ? `${m[1]}-${m[2]}-${m[3]}` : { du: `${m[1]}-${m[2]}-01`, au: finDuMois(`${m[1]}-${m[2]}`) };
+}
+/** Écart en jours entre une ligne et la période d'une pièce (0 si la ligne tombe dedans). */
+export function ecartJours(piece, dateLigne) {
+  const du = typeof piece === 'string' ? piece : piece.du, au = typeof piece === 'string' ? piece : piece.au, t = jour(dateLigne);
+  return t < jour(du) ? jour(du) - t : t > jour(au) ? t - jour(au) : 0;
+}
+/**
+ * Une pièce connue par son seul nom de fichier rapproche-t-elle, côté date, la ligne du relevé ? Type d'après le nom
+ * (« PAYEE » → fenêtre « paye » autour de la date du paiement), ou `type` imposé (reçu PayPal : « paye »).
+ * @param {string} nom @param {string} libelle @param {string} dateLigne @param {string} [type]
+ */
+export function nomDansFenetre(nom, libelle, dateLigne, type) {
+  const p = periodePiece(nom);
+  return !!p && dansFenetre(payeDuNom(nom) ? 'paye' : type || typePiece(nom, libelle), p, dateLigne);
+}
+
 /**
  * Le montant de la ligne (euros du relevé) rapproche-t-il la pièce ? Euros : au centime. Devise : ±3 % au taux de l'année (COL21).
  * @param {{ euros?: number|null, centimes?: number|null, devise?: { montant: number, devise: string, annee?: any, taux?: number|null } | null }} piece
