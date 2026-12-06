@@ -110,10 +110,10 @@ foreach ($f in $d.chemins) {
     if ($c.Count -lt 5 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
-    if (-not $L.Contains($n)) { $L[$n] = @{ site = ($c[1] -replace '\\s+', ' '); u = ''; p = '' } }
+    if (-not $L.Contains("$n")) { $L["$n"] = @{ site = ($c[1] -replace '\\s+', ' '); u = ''; p = '' } }
     $u = ([string]$c[$iu] -replace '\\s*\\(.*$', '').Trim(); $p = [string]$c[$ip]
-    if (-not $L[$n].u -and $u) { $L[$n].u = $u }
-    if (-not $L[$n].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L[$n].p = $p }
+    if (-not $L["$n"].u -and $u) { $L["$n"].u = $u }
+    if (-not $L["$n"].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L["$n"].p = $p }
   }
   $x = $null
 }
