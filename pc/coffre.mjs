@@ -82,7 +82,7 @@ foreach ($f in $d.chemins) {
     $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close(); $z.Dispose(); $fs.Dispose() }
   catch { continue }
   $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
-  if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { $_.InnerText.Trim() -eq 'MDP' }).Count) { continue }
+  if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { @('MDP','Homonyme') -contains $_.InnerText.Trim() }).Count) { continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}
   foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
     $c = @(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() })
