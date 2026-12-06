@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sites et sources</title>
+<meta name="theme-color" content="#14532D">
+<link rel="icon" href="/icons/gestion.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/lmnp.css?v=8">
+<style>
+  /* Tableau des sites et onglet « Ce qu'on va chercher » (COL14, V7, 06/12) : mêmes cartes et pastilles que le tableau d'avancement */
+  #app { max-width: 1180px; }
+  .haut h1 { margin: 8px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -.6px; }
+  .haut p { margin: 6px 0 18px; color: var(--doux); font-size: 15px; }
+  .carte2 { background: var(--carte); border: 1px solid var(--trait); border-radius: 20px; padding: 18px 22px; margin-bottom: 16px; }
+  .carte2 h3 { margin: 0 0 4px; font-size: 19px; }
+  .carte2 p { margin: 0 0 12px; color: var(--doux); font-size: 14px; }
+  .etat { white-space: nowrap; display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+  .etat.rouge { background: var(--manque-fond); color: var(--manque); }
+  .etat.vert { background: var(--ok-fond); color: var(--ok); }
+  .etat.gris { background: var(--venir-fond); color: var(--doux); }
+  .etat.decide { background: var(--carte); color: var(--texte); border: 1px dashed var(--doux); } /* introuvable décidé par Franck : ni rouge, ni gris « non vérifié » */
+  td small { color: var(--doux); font-weight: 400; }
+  td.desc { white-space: pre-wrap; }
+  textarea { width: 100%; min-height: 54px; font: inherit; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--carte); }
+  form.ajout { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .bouton { border: 1px solid var(--trait); background: var(--carte); border-radius: 9px; padding: 6px 12px; font-weight: 700; }
+  a.lien { color: var(--accent); font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app"><p class="charge">Chargement…</p></div>
+<script src="/sites.js?v=1"></script>
+</body>
+</html>

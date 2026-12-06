@@ -1,0 +1,124 @@
+// Écran « Sites et sources » (COL14, V7, 06/12/2026) : tableau des sites (une ligne par site, 7 colonnes, aucune colonne mot
+// de passe), ajout / modification / retrait sans toucher au code, colonne « Description » de Franck écrite telle quelle,
+// onglet « Ce qu'on va chercher » (attendus, trouvés, manquants par site) et extraction du Word. Tout est calculé par le
+// serveur (/api/home?op=sites) : l'écran ne compte rien et ne pose aucun statut. `html` et `htmlChercher` sont pures (testées).
+(function (racine) {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const COULEUR = { 'introuvable (décidé)': 'decide', 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
+  const pastille = (etat, texte) => `<span class="etat ${COULEUR[etat] || 'gris'}">${esc(texte || etat)}</span>`;
+  const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button></nav>`;
+
+  function formulaire(t) {
+    const champ = (k, titre, type = 'text') => `<label>${esc(titre)}<input name="${k}" type="${type}" autocomplete="off"></label>`;
+    return `<section class="carte2"><h3>Ajouter ou modifier un site</h3><p>Aucun mot de passe ni code ici : ils restent dans ton gestionnaire de mots de passe. Un site ajouté commence « non vérifié » ; une modification le repasse « à revérifier ».</p>
+      <form class="ajout" id="fiche"><input type="hidden" name="id">${champ('site', 'Site')}${champ('connexion', 'Adresse de connexion (page de login)', 'url')}${champ('identifiant', 'Identifiant')}
+      ${champ('mode', 'Mode de connexion (ex. code SMS, FranceConnect, mail)')}<label>Module concerné<select name="module">${t.modules.map((m) => `<option>${esc(m)}</option>`).join('')}</select></label>${champ('paiement', 'Source de paiement (compte, carte, PayPal)')}
+      <button class="bouton" type="submit">Enregistrer</button></form><p id="message"></p></section>`;
+  }
+
+  /** @param {any} t réponse de /api/home?op=sites */
+  function html(t) {
+    const lignes = t.sites.map((s) => `<tr data-id="${esc(s.id)}"${s.clos ? ' class="barre"' : ''}>
+      <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}</td>
+      <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}</td>
+      <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
+      <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
+    const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
+    return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
+      ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
+      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'} <button class="bouton" data-word="1">Extraire le Word</button></p>
+      <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="8">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
+      ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+  }
+
+  /** @param {any} c réponse de /api/home?op=sites&vue=chercher */
+  function htmlChercher(c) {
+    const t = c.total;
+    const ligne = (d) => `<tr><td class="txt"><b>${esc(d.type)}</b><br><small>${esc(d.moduleNom)}${d.ou ? ` · ${esc(d.ou)}` : ''}</small></td><td class="txt">${esc(d.frequence)}</td><td>${d.attendus}</td><td>${d.trouves == null ? '—' : d.trouves}</td><td>${d.manquants == null ? '—' : d.manquants}</td><td class="txt">${pastille(d.etat)}</td></tr>`;
+    const tete = '<thead><tr><th class="txt">Document</th><th class="txt">Fréquence</th><th>Attendus</th><th>Trouvés</th><th>Manquants</th><th class="txt">État</th></tr></thead>';
+    const blocs = c.parSite.map((s) => `<section class="carte2"><h3>${esc(s.site)} <small>(${esc(s.module)})</small></h3>${s.champsManquants.length ? `<p>Fiche à compléter : ${esc(s.champsManquants.join(', '))}</p>` : ''}
+      ${s.docs.length ? `<div class="defile"><table class="chiffres liste">${tete}<tbody>${s.docs.map(ligne).join('')}</tbody></table></div>` : '<p>Aucun document attendu rattaché.</p>'}</section>`).join('');
+    const choix = `<option value="">rattacher à…</option>${c.sitesOuverts.map((s) => `<option value="${esc(s.id)}">${esc(s.site)}</option>`).join('')}`;
+    const sans = c.sansSite.length ? `<section class="carte2"><h3>Sans site : ${c.sansSite.length} case(s) en manque</h3><p>Chaque case « toi », « mail » ou « robot » doit renvoyer à un site.</p><div class="defile"><table class="chiffres liste">${tete}<tbody>${c.sansSite.map((d) => ligne(d).replace('</tr>', `<td class="txt"><select data-rattacher="${esc(d.cle)}">${choix}</select></td></tr>`)).join('')}</tbody></table></div></section>` : '';
+    return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonVerifies ? ` · non vérifiés ${t.nonVerifies}` : ''}${t.introuvables ? ` · introuvables (décidé) ${t.introuvables}` : ''}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
+      ${c.erreurs.length ? `<p class="erreur">${esc(c.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>${onglets('chercher')}${sans}${blocs}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+  }
+
+  /**
+   * Brouillons de Description (2e contre-relecture du 06/12) : textes tapés à l'écran et pas encore enregistrés, gardés quand
+   * une autre action redessine la page. valeurs : { id: texte de la zone } ; sites : sites affichés (Description d'origine).
+   */
+  function brouillonsDe(valeurs, sites) {
+    const o = {};
+    for (const [id, v] of Object.entries(valeurs || {})) { const s = (sites || []).find((x) => x.id === id); if (s && v !== String(s.description).replace(/\r\n?/g, '\n')) o[id] = v; }
+    return o;
+  }
+
+  racine.QGSites = { html, htmlChercher, brouillonsDe };
+  if (typeof document === 'undefined') return;
+  const app = /** @type {HTMLElement} */ (document.getElementById('app'));
+  let vue = new URLSearchParams(location.search).get('vue') === 'chercher' ? 'chercher' : 'sites', donnees = null;
+  let brouillons = {}, fiche = null; // Descriptions tapées non enregistrées, fiche du formulaire gardée après un refus 409
+  const api = (corps) => fetch('/api/home?op=sites', { method: corps ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
+  const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
+  function garder() {
+    if (!donnees || !donnees.sites) return;
+    const valeurs = Object.fromEntries([...app.querySelectorAll('textarea[data-description]')].map((z) => [/** @type {HTMLElement} */ (z).dataset.description, /** @type {HTMLTextAreaElement} */ (z).value]));
+    brouillons = { ...brouillons, ...brouillonsDe(valeurs, donnees.sites) };
+  }
+  function remettre() {
+    for (const [id, v] of Object.entries(brouillons)) { const z = /** @type {HTMLTextAreaElement | null} */ (app.querySelector(`textarea[data-description="${CSS.escape(id)}"]`)); if (z) { z.value = v; z.title = 'brouillon non enregistré'; } }
+    const f = /** @type {HTMLFormElement | null} */ (document.getElementById('fiche'));
+    if (f && fiche) for (const [k, v] of Object.entries(fiche)) { const e = /** @type {any} */ (f.elements.namedItem(k)); if (e) e.value = v; }
+  }
+  function afficher() {
+    garder();
+    app.innerHTML = '<p class="charge">Chargement…</p>';
+    const url = vue === 'chercher' ? '/api/home?op=sites&vue=chercher' : '/api/home?op=sites';
+    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : html(j); if (vue === 'sites') remettre(); })
+      .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
+  }
+  const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(() => {
+    if (corps.action === 'description') { delete brouillons[corps.id]; const s = donnees.sites.find((x) => x.id === corps.id); if (s) s.description = corps.texte; }
+    if (corps.fiche) fiche = null;
+    afficher();
+  }).catch((e) => {
+    // 409 : la page est rechargée (version à jour) ; la fiche tapée et les Descriptions non enregistrées sont remises
+    if (e.status === 409) { if (corps.fiche) fiche = { ...corps.fiche, id: corps.id || '' }; alert(`${e.message} La page est rechargée, ce que tu as tapé est gardé.`); afficher(); return; }
+    alert(e.message);
+  });
+  app.addEventListener('click', (ev) => {
+    const b = /** @type {HTMLElement} */ (ev.target);
+    if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
+    if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
+    if (b.dataset.enregistrer) {
+      // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé
+      const id = b.dataset.enregistrer, zone = /** @type {HTMLTextAreaElement} */ (app.querySelector(`textarea[data-description="${CSS.escape(id)}"]`));
+      const avant = donnees.sites.find((x) => x.id === id).description;
+      if (zone.value === avant.replace(/\r\n?/g, '\n')) { delete brouillons[id]; alert('Rien de changé : ta description reste telle quelle.'); return; }
+      agir({ action: 'description', id, texte: zone.value, avant }); return;
+    }
+    if (b.dataset.modifier) {
+      const s = donnees.sites.find((x) => x.id === b.dataset.modifier), f = /** @type {HTMLFormElement} */ (document.getElementById('fiche'));
+      for (const k of ['id', 'site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']) /** @type {any} */ (f.elements.namedItem(k)).value = s[k] || '';
+      f.scrollIntoView({ behavior: 'smooth' }); return;
+    }
+    if (b.dataset.word) {
+      fetch('/api/home?op=sites&vue=word', { credentials: 'same-origin' }).then(lire).then((j) => {
+        const a = document.createElement('a'); a.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${j.base64}`; a.download = j.nom; a.click();
+        if (j.omis && j.omis.length) alert(`Word extrait. Caractères invisibles omis dans le Word seulement (gardés dans l’outil) : ${j.omis.map((o) => `${o.site} (${o.colonne} : ${o.caracteres.join(', ')})`).join(' ; ')}`);
+      }).catch((e) => { alert(e.message); });
+    }
+  });
+  app.addEventListener('change', (ev) => {
+    const s = /** @type {HTMLSelectElement} */ (ev.target);
+    if (s.dataset.rattacher && s.value) agir({ action: 'rattacher', id: s.value, cle: s.dataset.rattacher });
+  });
+  app.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = /** @type {HTMLFormElement} */ (ev.target), d = Object.fromEntries(new FormData(f)), id = d.id;
+    delete d.id;
+    agir(id ? { action: 'modifier', id, fiche: d } : { action: 'ajouter', fiche: d });
+  });
+  afficher();
+})(typeof window !== 'undefined' ? window : globalThis);

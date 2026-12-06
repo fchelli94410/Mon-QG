@@ -32,3 +32,11 @@ test('lecture seule : sans secret ou secret trop court, rien ne passe', () => {
   assert.ok(!checkRobot('court'));
   process.env.ROBOT_LECTURE = avant;
 });
+
+test('COL14 (relecture du 06/12) : la session lecture seule ne lit pas le tableau des sites (identifiants), même en GET', () => {
+  for (const url of ['/api/home?op=sites', '/api/home?op=sites&vue=word', '/api/home?op=sites&vue=chercher']) {
+    const r = rep();
+    assert.equal(guard({ method: 'GET', url, headers: { cookie } }, r), false, url);
+    assert.equal(r.statusCode, 403);
+  }
+});
