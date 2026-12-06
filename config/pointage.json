@@ -46,9 +46,19 @@
   ],
   [
    {
-    "re": "basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue"
+    "re": "basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|ube?r ?\\*? ?eats|ube?r ?\\*? ?one|bolt ?(food|market)|bolt\\.eu/f|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue"
    },
    "personnel"
+  ]
+ ],
+ "noteParDefaut": "06/12/2026, décision de Franck : « tout en FCI par défaut … je parlais de Bolt et de Uber. Ça veut dire que les déplacements a priori sont des déplacements professionnels. Si ce n'est pas le cas, je le dirai directement par une remarque. » Une course Bolt ou Uber (jamais Uber Eats, Uber One, Bolt Food ni Bolt Market, qui restent « personnel ») payée sur un compte suivi (perso, LMNP, PayPal ; pas un compte de FCI ou de Chelsy) prend la destination « fci: … » comme une décision de Franck (api/_config.js › destinationParDefaut), à partir de parDefautDepuis (mois jusqu'à octobre 2026 : notes de frais FCI faites à la main, robots/depenses.mjs › NDF_MANUELLES ; la course y reste « personnel » comme avant) ; le libellé doit nommer le marchand (début de libellé, bolt.eu, uber.com, UBR*, Uber BV, Bolt Operations : jamais « VIR USAIN BOLT ») ; sur les comptes elle est « décidé » avec la raison « fci par défaut : … — dis-le si perso », sur PayPal elle reste « à justifier » avec la destination proposée (les dépenses PayPal n'entrent pas dans la note de frais FCI) ; une décision de Franck sur le débit (« perso » ou autre) gagne toujours. Le reçu reste à rattacher comme pour tout frais FCI : note de frais FCI, FCI/214 - Factures fournisseurs et frais/FRAIS 2026/<MMAA>.",
+ "parDefautDepuis": "2026-11",
+ "parDefaut": [
+  [
+   {
+    "re": "^(?!.*(?:\\beats|ubereats|\\bube?r ?\\*? ?one\\b|\\bbolt ?(food|market)\\b|bolt\\.eu/f))(?:(?:(?:carte|cb|paiement par carte|facture carte(?: du \\d{6})?|prlv(?: sepa)?|prelevement|achat)\\s+(?:x\\d{4}\\s+)?(?:\\d{2}[/.]\\d{2}(?:[/.]\\d{2,4})?\\s+)?)?(?:bolt|uber|ubr\\*)(?![a-z])|.*(?:\\bbolt\\.eu\\b|\\buber\\.com\\b|\\bubr\\*|\\buber ?bv\\b|\\bbolt operations\\b))"
+   },
+   "fci: Déplacement VTC (Bolt/Uber)"
   ]
  ],
  "fournisseurs": [

@@ -23,6 +23,7 @@ export function feries(an) {
 // 05/12 (R3, spécifications RT1) : années où la DGFiP a publié le délai de 15 jours du dépôt en ligne. Une année absente : on vise
 // la date légale (sans les 15 jours). À compléter dès la publication du calendrier fiscal (config/calendrier.json › delaiEnLignePublie).
 import { CALENDRIER } from './_config.js';
+import { developper, REGLES_SOCIETES } from './_agenda_societes.js';
 const enLignePublie = (an) => (CALENDRIER.delaiEnLignePublie || []).includes(an);
 const ouvre = (t, f) => { const d = new Date(t); return d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !f.has(iso(d)); };
 
@@ -51,27 +52,64 @@ export function dateSoldeIS(an) {
   return iso(new Date(t));
 }
 
+/** Date ISO reportée au jour ouvré suivant si elle tombe un samedi, un dimanche ou un jour férié. @param {string} jour AAAA-MM-JJ */
+export function jourOuvre(jour) {
+  let t = Date.parse(jour);
+  const f = feries(new Date(t).getUTCFullYear());
+  while (!ouvre(t, f)) t += JOUR;
+  return iso(new Date(t));
+}
+
+// 06/12 (T12, Agenda 2) : « applicabilite » d'une échéance conditionnelle : « s'applique » (par défaut), « sans objet » ou
+// « à confirmer » ; les deux dernières portent leur « condition » et leur « raison » et peuvent n'avoir aucune date.
+const MOTIVEE = new Set(['sans objet', 'à confirmer']);
+const motivee = (e) => MOTIVEE.has(e.applicabilite) && Boolean(e.raison);
+const resume = (e) => ({ id: e.id, quoi: e.quoi, qui: e.qui || [], obligation: e.obligation || null, condition: e.condition || null, raison: e.raison || null, source: e.source || null });
+
 /**
  * Échéances datées, triées, avec leur état : en retard, proche (≤ `proche` jours), à venir ; faites à part.
  * Les points du foyer qui ont une échéance (config/perso.json › anneeAAAA.points[].echeance) sont repris.
+ * Règles de société (TVA, acomptes d'IS) : api/_agenda_societes.js ; leurs alertes sont rappelées en tête.
  * @param {{ echeances: any[] }} cal
  * @param {string} aujourdhui AAAA-MM-JJ
- * @param {{ perso?: Record<string, any>, proche?: number }} [opts]
+ * @param {{ perso?: Record<string, any>, proche?: number, societes?: Record<string, any> }} [opts]
  */
-export function echeances(cal, aujourdhui, { perso, proche = 30 } = {}) {
+export function echeances(cal, aujourdhui, { perso, proche = 30, societes } = {}) {
   const t = Date.parse(aujourdhui);
-  const liste = (cal?.echeances || []).map((e) => ({ ...e, date: e.regle === 'liasse' ? dateLiasse(e.annee) : e.regle === 'soldeIS' ? dateSoldeIS(e.annee) : e.date }));
+  const alertes = [];
+  const liste = (cal?.echeances || []).flatMap((e) => {
+    if (REGLES_SOCIETES.has(e.regle)) {
+      const r = developper(e, { aujourdhui, societes, dateLiasse, jourOuvre });
+      alertes.push(...r.alertes);
+      return r.lignes;
+    }
+    return [{ ...e, date: e.regle === 'liasse' ? dateLiasse(e.annee) : e.regle === 'soldeIS' ? dateSoldeIS(e.annee) : e.date }];
+  });
   for (const [k, y] of Object.entries(perso || {})) {
     if (!/^annee\d{4}$/.test(k)) continue;
     for (const p of y.points || []) if (p.echeance && !/^Réglé/.test(String(p.action || ''))) liste.push({ id: `perso-${p.id}`, quoi: `${p.titre} : ${p.action || ''}`.trim(), qui: [p.qui || 'Franck'], date: p.echeance, confirmee: true, source: `config/perso.json › ${k}`, fait: null });
   }
-  const res = liste.filter((e) => e.date).map((e) => {
+  const res = liste.filter((e) => e.date && e.applicabilite !== 'sans objet').map((e) => {
     const jours = Math.round((Date.parse(e.date) - t) / JOUR);
-    const etat = e.fait ? 'faite' : jours < 0 ? 'en retard' : jours <= proche ? 'proche' : 'à venir';
-    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee: Boolean(e.confirmee), estimee: !e.confirmee, source: e.source || null };
+    // 06/12 (relecture T12) : une ligne « à confirmer » n'est jamais une obligation ferme : ni rouge ni orange, jamais « confirmée »,
+    // et son texte le dit (« à confirmer : <raison> ») ; proche ou passée, elle est rappelée comme une question à trancher.
+    const doute = (e.applicabilite || "s'applique") !== "s'applique";
+    const etat = e.fait ? 'faite' : doute ? 'à confirmer' : jours < 0 ? 'en retard' : jours <= proche ? 'proche' : 'à venir';
+    const confirmee = Boolean(e.confirmee) && !doute;
+    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee, estimee: !confirmee, source: e.source || null,
+      applicabilite: e.applicabilite || "s'applique", ...(doute ? { aConfirmer: `à confirmer : ${e.raison || e.condition || 'condition non écrite'}` } : {}),
+      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}) };
   }).sort((a, b) => a.date.localeCompare(b.date));
-  const sansDate = liste.filter((e) => !e.date).map((e) => e.id);
-  return { echeances: res, aRappeler: res.filter((e) => e.etat === 'en retard' || e.etat === 'proche'), sansDate };
+  const sansDate = liste.filter((e) => !e.date && !motivee(e)).map((e) => e.id);
+  return {
+    echeances: res,
+    aRappeler: [...alertes.map((a) => ({ ...a, alerte: true })), ...res.filter((e) => e.etat === 'en retard' || e.etat === 'proche' || (e.etat === 'à confirmer' && e.jours <= proche))
+      .map((e) => (e.etat === 'à confirmer' ? { ...e, quoi: `À confirmer avant le ${e.date.split('-').reverse().join('/')} : ${e.quoi} (${e.aConfirmer})` } : e))],
+    alertes,
+    sansObjet: liste.filter((e) => e.applicabilite === 'sans objet').map(resume),
+    aConfirmer: liste.filter((e) => !e.date && e.applicabilite === 'à confirmer').map(resume),
+    sansDate
+  };
 }
 
 /**

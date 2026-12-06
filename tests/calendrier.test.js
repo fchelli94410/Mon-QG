@@ -38,7 +38,8 @@ test('points du foyer avec échéance repris, sauf ceux réglés', () => {
 
 test('config réelle : chaque échéance a une source, une date ou une règle, et dit si elle est confirmée', () => {
   for (const e of CALENDRIER.echeances) {
-    assert.ok(e.source && e.quoi && (e.date || e.regle), e.id);
+    // 06/12 (T12) : une ligne « sans objet » ou « à confirmer » peut n'avoir aucune date, mais porte sa raison
+    assert.ok(e.source && e.quoi && (e.date || e.regle || (['sans objet', 'à confirmer'].includes(e.applicabilite) && e.raison)), e.id);
     assert.equal(typeof e.confirmee, 'boolean', e.id);
   }
   const r = echeances(CALENDRIER, '2026-12-05', { perso: PERSO });

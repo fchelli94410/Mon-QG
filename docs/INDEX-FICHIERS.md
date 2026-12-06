@@ -31,6 +31,7 @@
 | `api/_avant_depot.js` | Contrôle avant dépôt : feu rouge, orange ou vert par déclaration du foyer, et changements depuis l'an dernier (faille A15) |
 | `api/_copie_test.js` | Empreinte du registre LMNP (lignes, montants par onglet) ; écarts entre le vrai registre et la copie de test (faille A13) |
 | `api/_calendrier.js` | Dates limites des déclarations (règle des liasses, jours fériés), échéances en retard ou proches à rappeler (faille A12) |
+| `api/_agenda_societes.js` | Agenda 2 (T12) : échéances de FCI et de Chelsy calculées depuis leur config (TVA selon la périodicité, alerte si inconnue ; acomptes d'IS seulement si l'IS de référence dépasse 3 000 €) |
 | `api/_veille.js` | Règles fiscales à revérifier : sans source, contrôle de plus d'un an, année de revenus non confirmée (faille A10) ; suivi de la loi de finances en discussion (faille A11) |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
@@ -168,7 +169,7 @@
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
 | `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
-| `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le |
+| `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le ; obligations de FCI et de Chelsy (T12) avec « s'applique », « sans objet » ou « à confirmer », condition et raison |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
 | `config/fci.json` | FCI : bilan 2025 et références |

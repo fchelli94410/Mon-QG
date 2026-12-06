@@ -29,7 +29,7 @@
   }
 
   function blocEcheances(ech, an) {
-    const lignes = ech.liste.map((e) => `<li><span><b>${esc(dateFr(e.date))}</b> ${esc(e.quoi)}${e.estimee ? ' <small>(date calculée, à confirmer)</small>' : ' <small>(date officielle)</small>'}</span>${pastille(e.etat, e.etat === 'faite' ? 'faite' : e.jours < 0 ? `en retard de ${-e.jours} j` : `dans ${e.jours} j`)}</li>`).join('');
+    const lignes = ech.liste.map((e) => `<li><span><b>${esc(dateFr(e.date))}</b> ${esc(e.quoi)}${e.aConfirmer ? ` <small>(${esc(e.aConfirmer)})</small>` : e.estimee ? ' <small>(date calculée, à confirmer)</small>' : ' <small>(date officielle)</small>'}</span>${pastille(e.etat, e.etat === 'faite' ? 'faite' : e.etat === 'à confirmer' ? 'à confirmer' : e.jours < 0 ? `en retard de ${-e.jours} j` : `dans ${e.jours} j`)}</li>`).join('');
     const sans = ech.sansDate.length ? `<p>${ech.sansDate.length} échéance(s) sans date : ${esc(ech.sansDate.join(', '))}</p>` : '';
     return `<section class="carte2"><h3>Échéances ${an}</h3>${lignes ? `<ul class="feuille">${lignes}</ul>` : '<p>Aucune échéance de cette année dans le calendrier.</p>'}${sans}</section>`;
   }
