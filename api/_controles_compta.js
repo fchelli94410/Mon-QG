@@ -82,9 +82,9 @@ export function controlesSeuils(x) {
   else if (r > autres) res.push({ code: 'lmp', nom: `Passage en LMP : recettes meublées ${euros(r)} > 23 000 € et > autres revenus d'activité ${euros(autres)} (CGI art. 155, IV) : autre régime, ne pas déclarer en LMNP`, ok: false, bloquant: true });
   else res.push({ code: 'lmnp', nom: `LMNP : recettes meublées ${euros(r)} > 23 000 € mais ≤ autres revenus d'activité ${euros(autres)}`, ok: true, bloquant: true });
   const bien = x.bienRP || 'Saint-Maurice', n = x.nuitsResidencePrincipale, avant = res.length;
-  const max = Number.isInteger(x.nuitsMax) && /** @type {number} */ (x.nuitsMax) > 0 ? /** @type {number} */ (x.nuitsMax) : NUITS_MAX, alerte = Math.max(0, max - NUITS_MARGE);
+  const lu = Number(String(x.nuitsMax ?? '').trim()), max = String(x.nuitsMax ?? '').trim() !== '' && Number.isInteger(lu) && lu > 0 ? lu : NUITS_MAX, alerte = Math.max(0, max - NUITS_MARGE); // « 90 » écrit en texte = 90
   const commune = x.nuitsMaxConfirme ? '' : ` ; à vérifier : la commune a-t-elle abaissé la limite à 90 nuits (loi du 19/11/2024) ?`;
-  if (n == null || !Number.isFinite(Number(n))) res.push({ code: 'nuits_a_renseigner', nom: `${bien} : nombre de nuits louées de l'année à renseigner (${max} au plus${commune})`, ok: false, bloquant: false });
+  if (n == null || String(n).trim() === '' || !Number.isFinite(Number(n))) res.push({ code: 'nuits_a_renseigner', nom: `${bien} : nombre de nuits louées de l'année à renseigner (${max} au plus${commune})`, ok: false, bloquant: false });
   else if (n > max) res.push({ code: 'nuits_depassees', nom: `${bien} : ${n} nuits louées, plus de ${max} pour la résidence principale`, ok: false, bloquant: true });
   else if (n > alerte) res.push({ code: 'nuits_alerte', nom: `${bien} : ${n} nuits louées, plus de ${alerte} (maximum ${max}${commune})`, ok: false, bloquant: false });
   else res.push({ code: 'nuits_ok', nom: `${bien} : ${n} nuits louées (${max} au plus${commune})`, ok: true, bloquant: true });
@@ -98,12 +98,13 @@ export function controlesSeuils(x) {
  * sinon cases de la 2042. Un montant saisi à 0 vaut 0 ; null seulement si rien n'est connu.
  * @param {any} perso PERSO[`annee${an}`]
  */
-const ACTIVITE = /salaire|g[ée]rant|traitement|\bbic\b|\bbnc\b|\bba\b|b[ée]n[ée]fices? (industriels|non commerciaux|agricoles)/i;
+const ACTIVITE = /salaire|g[ée]rant|traitements et salaires|\bbic\b|\bbnc\b|\bba\b|b[ée]n[ée]fices? (industriels|non commerciaux|agricoles)/i;
+const PAS_ACTIVITE = /meubl|lmnp|\blmp\b|non[- ]pro|\b5n[ay]\b/i; // 2e relecture : BIC non professionnels, 5NA/5NY, meublé exclus
 const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', '5QC', '5HC', '5HO']; // cases BIC/BNC/BA à confirmer sur la notice
 export function autresRevenusActivite(perso) {
   if (!perso) return null;
   const nombre = (v) => v !== '' && v != null && Number.isFinite(Number(v));
-  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !/meubl|lmnp|\blmp\b/i.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0);
+  const lignes = (perso.revenus || []).filter((l) => ACTIVITE.test(l.libelle || '') && !PAS_ACTIVITE.test(l.libelle || '') && nombre(l.montant) && Number(l.montant) >= 0);
   if (lignes.length) return lignes.reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0);
   const c = (perso.cases2042 && perso.cases2042.cases) || {};
   const k = CASES_ACTIVITE.filter((x) => nombre(c[x]));
@@ -117,12 +118,14 @@ export function autresRevenusActivite(perso) {
  * @param {any[]} recettes @param {RegExp} bienRe
  */
 export function nuitsDuBien(recettes, bienRe) {
+  // 2e relecture : l'objet d'abord, sinon la remarque (jamais les deux : le même nombre y est souvent répété) ; « 2026 nuits » ou
+  // un nombre de 366 ou plus n'est pas un nombre de nuits ; « Oui (50 %) » est une ligne comptée
+  const nombres = (t) => [...String(t || '').matchAll(/(?<![\d.,])(\d{1,4})\s*nuit(?:s|[ée]es?)?(?![a-z])/gi), ...String(t || '').matchAll(/nuit(?:s|[ée]es?)?\s*:\s*(\d{1,4})(?![\d.,])/gi)].map((m) => Number(m[1])).filter((v) => v < 366);
   let n = 0, lignes = 0;
   for (const r of recettes || []) {
-    if (!bienRe.test(String(r.Bien || '')) || String(r['Compté'] || '').trim().toLowerCase() !== 'oui') continue;
+    if (!bienRe.test(String(r.Bien || '')) || !/^oui\b/i.test(String(r['Compté'] || '').trim())) continue;
     lignes++;
-    const t = `${r.Objet || ''} ${r.Remarque || ''}`;
-    const nb = [...t.matchAll(/(\d{1,3})\s*nuit(?:s|[ée]es?)?\b/gi), ...t.matchAll(/nuit(?:s|[ée]es?)?\s*:\s*(\d{1,3})\b/gi)].map((m) => Number(m[1]));
+    const o = nombres(r.Objet), nb = o.length ? o : nombres(r.Remarque);
     if (!nb.length) return null;
     n += nb.reduce((s, v) => s + v, 0);
   }

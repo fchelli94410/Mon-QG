@@ -2,6 +2,7 @@
 // À la signature de la feuille LMNP d'une année, le restant à déduire H de chaque bien est gardé, avec la date de mise en
 // location du bien (config/lmnp.json › biens[].miseEnLocation, sinon « à renseigner ») ; l'année suivante, B de chaque bien
 // = H gardé (plus de prorata). Stock au 31/12 = total de l'état 39 C (somme des H = amortissements reportés de fin).
+import { dateRegistre } from './_lmnp_calculs.js';
 
 // 06/12 (L6, RL14) : chaque bien garde aussi l'amortissement réellement déduit de l'année (dotations − C non déduits + G
 // reportés imputés) et le cumul depuis le début du suivi, utile en cas de vente. Relecture du 06/12 (G2) : un registre de l'ancien
@@ -13,7 +14,7 @@ export function registreDe(e39, an, dates = {}, prec = {}) {
   const biens = e39.biens.map((b) => {
     const deduit = deduitDe(b), p = prec[b.nom];
     const cumul = deduit == null ? null : p ? (p.cumul == null ? null : p.cumul + deduit) : deduit;
-    const complet = cumul != null && (p ? p.complet : Number(String(dates[b.nom] || '').slice(0, 4)) >= an);
+    const dm = dateRegistre(dates[b.nom]), complet = cumul != null && (p ? p.complet : !!dm && !dm.vide && dm.an === an); // 2e relecture : date Excel lue ; mise en location après l'année ≠ complet
     return { nom: b.nom, miseEnLocation: dates[b.nom] || null, B: b.B, C: b.C, G: b.G, H: b.H, dotations: b.dotations, deduit, cumulDeduit: cumul, cumulComplet: complet, cumulDepuis: p ? p.depuis : an };
   });
   return { an, stock: e39.total.H, biens, sansDate: biens.filter((b) => !b.miseEnLocation).map((b) => b.nom), sommeOk: biens.reduce((s, b) => s + b.H, 0) + (e39.nonReparti?.H || 0) === e39.total.H };
