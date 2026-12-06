@@ -162,6 +162,7 @@
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
 | `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site, aucun secret saisi, bilan « restée ouverte » / « reconnexion » |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
+| `pc/connecter-sites.bat` | Double-clic : ouvre Chrome sur les sites à connecter, Franck tape lui-même ses codes |
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |
