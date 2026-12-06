@@ -232,7 +232,16 @@ export async function papiers({ annee } = {}) {
   // jamais cochées par l'outil
   for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) await tacheGarde(t, t.date || quand);
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
+  // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
+  const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite };
+}
+async function questionsBoiteNuit(etats, an) {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  const k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null;
+  // question encore ouverte du même fournisseur et du même type : ses pièces en attente remplacent la liste (5 au plus, toutes nommées)
+  const ajouter = (anc, q) => /** @type {any} */ (k).base.modifier('qg_questions', anc.id, { texte: q.texte, action: { ...anc.action, fichiers: q.action.fichiers }, contexte: { ...anc.contexte, titre: q.contexte.titre, sous: q.contexte.sous, oui: q.contexte.oui, non: q.contexte.non } }, anc.version);
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: k ? (q) => k.poserQuestion(q) : null, ajouter });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées

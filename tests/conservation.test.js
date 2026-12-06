@@ -195,10 +195,10 @@ test('CON2 : montants « 1.234,56 », FEC en Montant + Sens (équilibre réel), 
 });
 
 test('CON2 : le module et le script d’export n’appellent ni Vercel, ni Supabase, ni Notion, ni le réseau', () => {
-  for (const f of ['../api/_conservation.js', '../scripts/export-compta.mjs']) {
+  for (const f of ['../api/_conservation.js', '../api/_export_pdf.js', '../scripts/export-compta.mjs']) {
     const s = readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
     assert.doesNotMatch(s, /supabase|notion|vercel|fetch\(|https?:\/\//i, f);
-    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && m !== '../api/_conservation.js'), [], f);
+    assert.deepEqual([...s.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => !m.startsWith('node:') && !['../api/_conservation.js', './_conservation.js', '../api/_export_pdf.js'].includes(m)), [], f);
   }
 });
 
@@ -211,6 +211,7 @@ test('CON2 : le script lit la sauvegarde de nuit et un FEC, écrit les CSV et le
   execFileSync('sh', ['-c', `cat > ${dir}/fec.txt`], { input: FEC });
   const out = execFileSync('node', ['scripts/export-compta.mjs', '--sauvegarde', sauv, '--sortie', sortie, '--fec', `fci:2026:${dir}/fec.txt`], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.match(out, /export relu : ok/);
-  assert.deepEqual(readdirSync(sortie).sort(), ['LISEZ-MOI.txt', 'decisions.csv', 'ecritures-fci-2026.csv', 'pieces.csv']);
+  assert.deepEqual(readdirSync(sortie).sort(), ['LISEZ-MOI.txt', 'decisions.csv', 'ecritures-fci-2026.csv', 'export-compta.pdf', 'pieces.csv']); // 06/12 : PDF aussi
+  assert.equal(readFileSync(join(sortie, 'export-compta.pdf')).subarray(0, 5).toString(), '%PDF-');
   assert.equal(C.lireCSV(readFileSync(join(sortie, 'pieces.csv'), 'utf8')).lignes[0].sha256, sha('a'));
 });

@@ -139,8 +139,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         const regime = { Oui: 'IR', IR: 'IR', Non: 'IS', IS: 'IS' }[choix]; if (!regime) throw new Error('réponse attendue : IR ou IS');
         await base.etatEcrire('regime-sci:' + action.groupe, { regime, nom: action.nom || null, le: aujourdhui() }); return { regime };
       }
-      case 'coach_claude':
-      case 'info':
+      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix); // 06/12 (COL4) : « c'est quoi ? » de la boîte d'arrivée
+      case 'coach_claude': // comme « info » (default) : aucune action
         return { rien: true };
       default:
         return { rien: true };

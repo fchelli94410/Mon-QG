@@ -41,11 +41,12 @@ export function classerParRegle(f, fiche, groupe, decisions, docs) {
 
 // Règle à retenir quand Franck classe un fichier (cle fic|<id>, decision '<groupe>|<doc>' ou 'ignore').
 // fiche : fiche du fichier (fournisseur, bien) ; sans fournisseur lisible → null (rien à apprendre).
-// 'ignore' n'est appris que si la fiche dit à quel bien ou groupe le fichier appartient.
+// 'ignore' n'est appris que si la fiche dit à quel bien ou groupe le fichier appartient. 06/12 (COL4) : fiche des sociétés
+// (bien = « société:groupe », api/_pieces.js) → règle du groupe, celle que lit classerParRegle (_gestion.js).
 export function regleDepuisDecision(cle, decision, fiche) {
   if (!/^fic\|/.test(String(cle || '')) || !fiche) return null;
   const d = String(decision || '');
-  if (d === 'ignore') { const k = cleFournisseur(fiche.bien, fiche.fournisseur); return k ? { cle: k, valeur: 'ignore' } : null; }
+  if (d === 'ignore') { const k = cleFournisseur(String(fiche.bien || '').split(':').pop(), fiche.fournisseur); return k ? { cle: k, valeur: 'ignore' } : null; }
   const m = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(d);
   if (!m) return null;
   const k = cleFournisseur(m[1], fiche.fournisseur);

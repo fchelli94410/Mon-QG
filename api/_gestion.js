@@ -555,7 +555,8 @@ export function libelleDecision(cle, libelle) {
   if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
   return { cle: `libelle|${cle}`, valeur: l };
 }
-export async function deciderGestion(at, societe, an, cle, decision, { libelle = '' } = {}) {
+/** 06/12 (COL4) : apprendre = faux → la règle du fournisseur n'est pas retenue (réponse sur un fichier à fiche douteuse) */
+export async function deciderGestion(at, societe, an, cle, decision, { libelle = '', apprendre = true } = {}) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
@@ -571,7 +572,7 @@ export async function deciderGestion(at, societe, an, cle, decision, { libelle =
     decisions[cle] = valeur;
     if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
-    if (/^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
+    if (apprendre && /^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
     const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
     if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
     caches.delete(`${soc.id}|${an}`);
