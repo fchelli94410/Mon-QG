@@ -124,7 +124,8 @@ export function controleQuotesParts(ch, biens) {
 }
 
 // ---------- L14 ----------
-const EN_TETE = /^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i;
+// 06/12 (vrai grand livre Fideliance) : « Compte 706300 LIBELLÉ » peut suivre les titres de colonnes sur la même ligne (« … Jnl Compte 706300 … »)
+const EN_TETE = /(?:^|\s)compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i;
 const EN_TETE_NU = /^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/;
 const TOTAL = /^\s*(totaux|total)\b/i;
 const PAS_UN_COMPTE = /g[ée]n[ée]ral|classe|journal|livre|report|page|sous[- ]?total/i;
@@ -152,7 +153,10 @@ export function soldesGrandLivre(texte) {
       const reste = l.slice(m[0].length), trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
       const nomC = n === num ? lib : '';
       if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
-      else if (a.length > 1) comptes[n] = { lib: nomC, debit: a[0], credit: a[1] };
+      else if (a.length === 2 && a[1] < 0) { // Fideliance : « Total crédit solde » (débit vide, solde créditeur signé « − »)
+        if (Math.abs(a[1]) === a[0]) comptes[n] = { lib: nomC, debit: 0, credit: a[0] };
+        else erreurs.push(`compte ${n} : total « ${l.trim()} » incohérent (crédit et solde différents)`);
+      } else if (a.length > 1) comptes[n] = { lib: nomC, debit: a[0], credit: a[1] }; // deux positifs égaux = débit et crédit (« débit et solde » sort en rouge, jamais en faux vert)
       else { // un seul montant : solde signé si le sens est écrit (« D », « C », débiteur, créditeur, « − » = créditeur), sinon sens inconnu
         const x = trouves[0], apres = SENS.exec(reste.slice(/** @type {number} */ (x.index) + x[0].length));
         const sens = a[0] < 0 ? 'C' : apres ? apres[1].toUpperCase() : null;
