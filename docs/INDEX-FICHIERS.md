@@ -13,6 +13,7 @@
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
 | `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
+| `api/_ecart_n1.js` | Contrôle d'écart N/N-1 (DC4, 06/12) : chaque poste comparé à l'an dernier, plus de 20 % et 500 €, nouveau ou disparu, sans cause écrite (ecartsExpliques) = contrôle bloquant de la liasse (FCI, Chelsy, LMNP) |
 | `api/_ecritures.js` | Écritures en partie double de FCI et Chelsy passées par l'outil : affectation du résultat, à-nouveaux, opérations, FEC relu, liasse de l'année en cours (provisoire) (05/12, failles A01, A03) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |

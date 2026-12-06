@@ -15,7 +15,7 @@ import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
 import { deuxiemeMoteur, doublonsCharges, recetteDeuxBiens, doubleAmortissement, provisionsRededuites } from './_controles.js';
 import { provisionsDepuisFEC, fusionProvisions, comparerFEC, reglesFEC } from './_fec.js';
-import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI } from './_config.js';
+import { LMNP as CONFIG_LMNP, FISCALITE, PERSO, EFI, COMMUN } from './_config.js'; import { ecartN1LMNP } from './_ecart_n1.js'; // 06/12 (DC4)
 import { construireFeuille } from './_feuille.js'; // 05/12 (FC1, FC2) : feuille de contrôle
 import { dateDuNom, dateModif, nfc, anneeDuNom, anneesDuNom, periodeDuDocument, moisCouvert, exerciceDe, anValide } from './_lmnp_dates.js';
 import { centimes, ligneLiasse, categorieImmo, colonneMontantAn, immobilisationsDebut, dateRegistre, isoRegistre, dotationAchat, horsTotaux, dateVide, quotePartLigne, TRAITEMENTS, traitementDe, compteDe, montantObligatoire, repartirParMois, fiscalite } from './_lmnp_calculs.js';
@@ -861,24 +861,25 @@ export async function chiffresLMNP(at, { an, frais = false } = {}) {
   if (!Object.keys(ch.ardParBien || {}).length) ch.ardParBien = await (await import('./_registre39c.js')).bDuRegistre(an).catch(() => ({})); // 05/12 (L5) : B par bien = H du registre de l'an dernier
   const liasse = liasseLMNP(ch, { immobilisations, bilan, bilanN, cases2042: (PERSO[`annee${an}`] && PERSO[`annee${an}`].cases2042) || null }); // 05/12 (P6) : 2042 C PRO déclarée comparée à la 2031
   ch.erreurs.push(...liasse.erreurs);
+  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes, notesFEC } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); // audit 9 : FEC en panne ≠ absent
+  const ecartsN1 = ecartN1LMNP(liasse, fecPrec, an, /** @type {any} */ (COMMUN).ecartsExpliques); // 06/12 (DC4) : écart N/N-1 bloquant
   // 05/12 (FC1, FC2) : feuille de contrôle de la liasse, dans l'ordre de saisie (config/efi.json) ; pièce source = onglet du registre
   const src = (onglets) => [{ nom: `${chemin} › ${onglets}` }];
   const feuille = illisibles.length ? null : construireFeuille(EFI.lmnp, { ...liasse, controles: [...liasse.controles, ...ch.erreurs.map((e) => ({ libelle: `erreur du registre : ${e}`, ok: false }))] }, { an, sources: { bilan: src('Bilan N, Immobilisations'), resultat: src('Recettes, Charges, Amortissements, Reports'), immobilisations: src('Immobilisations, Charges (À amortir)'), reports: src('Reports') } });
   const data = /** @type {any} */ ({ registre: chemin, feuille, e39: liasse.e39, maj: new Date().toISOString(), ...ch, coherence, ...(sourceCommune ? { sourceCommune, ...(sourceCommune.incomplet ? { incomplet: true } : {}), ...(sourceCommune.ignorees ? { ignorees: sourceCommune.ignorees } : {}) } : {}), liasse: illisibles.length ? null : liasse, ...(illisibles.length ? { liasseBloquee: illisibles } : {}) });
   // 03/12 : les calculs se recontrôlent à chaque lecture, par un second moteur indépendant (écart zéro) ; les doublons possibles
   // sont des points à trancher (jamais une erreur de calcul) et ne ressortent pas s'ils sont déjà réglés (registre)
-  const ac = autocontroleChiffres(ch);
+  const ac = autocontroleChiffres(ch); if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3)
   const sm = deuxiemeMoteur({ charges, recettes, amortissements, an }, ch);
   const { v: lues, alerte: reglesAlerte } = await jsonFacultatif(at, reglesChemin(an), 'Fichier « Points réglés »', 'des points déjà réglés peuvent réapparaître'); if (reglesAlerte) sourcesNonLues.push(reglesAlerte); // audit 9
   const registre = [...REGLES_INITIALES, ...(Array.isArray(lues) ? lues : [])];
   const { v: provLues, alerte: provAlerte } = await jsonFacultatif(at, provisionsChemin(an), 'Fichier « Provisions N-1 »'); if (provAlerte) sourcesNonLues.push(provAlerte);
   // 03/12 (B8/B7) : provisions N-1 lues dans le FEC de N-1 (valeur codée en dur seulement sans FEC) ; FEC de N = totaux au centime
-  const { fecPrec, fecAn, fecRejetes, alertes: fecAlertes, notesFEC } = await lireFECs(at, an); sourcesNonLues.push(...fecAlertes); if (notesFEC.length) data.notesFEC = notesFEC; // audit 12 (m3) // audit 9 : FEC en panne ≠ absent
   const provFEC = fecPrec ? provisionsDepuisFEC(fecPrec, { an: an - 1 }) : null;
   const ecartsFEC = fecAn ? comparerFEC(fecAn, { amort: ch.total.amort, recettes: ch.total.recettes, charges: ch.total.charges, recettesParBien: Object.fromEntries(ch.biens.map((b) => [b.nom, b.recettes])), chargesParLigne: ch.parLigne }, { amort: amortissements.length }, reglesFEC(BIENS, CONFIG_LMNP.fecComptes)).ecarts.map((c) => ({ ...c, document: fecAn.nom })) : [];
   const nouveaux = filtrerConstats([...recetteDeuxBiens(recettes), ...doubleAmortissement(amortissements, an), ...(ANNEES_CLOSES[an] ? [] : ecartsFEC), ...provisionsRededuites(fusionProvisions(fusionProvisions(provFEC || [], PROVISIONS_INITIALES[an] || []), Array.isArray(provLues) ? provLues : []), charges)], registre).affiches;
   const copie = CONFIG_LMNP.copieTest?.annee === an ? ecartsCopieTest(empreinteRegistre({ Charges: charges, Recettes: recettes, Amortissements: amortissements, Reports: reports, Immobilisations: immobilisations, 'Bilan N-1': bilan }), CONFIG_LMNP.copieTest).map((e) => ({ code: 'copie_test_perimee', detail: `Copie de test du registre à refaire (${CONFIG_LMNP.copieTest.fichier}) : ${e.detail}` })) : []; // 05/12 (faille A13) : entretien, sans effet sur les chiffres
-  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes];
+  const anomalies = [...ac.anomalies, ...sm.constats, ...nouveaux, ...fecRejetes, ...ecartsN1];
   data.autocontrole = { ok: anomalies.length === 0, anomalies, ...(copie.length ? { entretien: copie } : {}), second_moteur: { recettes: sm.recettes, charges: sm.charges, amortissements: sm.amortissements, lignes_par_traitement: sm.parTraitement }, ...(ANNEES_CLOSES[an] && ecartsFEC.length ? { ecarts_fec_info: ecartsFEC, cause: 'Année close : la liasse déposée par Fideliance (FEC) fait foi.' } : {}) };
   const dbl = filtrerConstats(doublonsCharges(charges), registre);
   data.controles = { doublons_possibles: dbl.affiches, deja_regles: dbl.masques.length };

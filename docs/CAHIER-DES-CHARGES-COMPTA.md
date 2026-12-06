@@ -154,6 +154,7 @@ liées : T9, SUI2, SUI3.
 |---|---|---|---|---|---|---|---|---|
 | T9 | Ligne d'arrivée : un pourcentage par déclaration, 100 % seulement si tout est là | M | F | vérifiée à l'écran sur les vraies données | tests (Ligne d'arrivée) | fait (05/12) | à vérifier | 0,5 |
 | T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | M | F | aucun envoi direct sur main | .github/workflows/recette.yml | fait | fait | 0 |
+| T11 | Contrôle d'écart N/N-1 : chaque poste de l'année (FCI, Chelsy, LMNP) comparé à l'an dernier ; plus de 20 % et 500 €, poste nouveau ou disparu, sans cause écrite = contrôle bloquant (DC4) | M | F | un poste doublé, disparu ou nouveau bloque la feuille ; un écart expliqué (ecartsExpliques) ne bloque pas ; FCI 2025 contre elle-même = 0 alerte | tests/ecart-n1.test.js | fait (06/12) | à vérifier | 0,5 |
 | SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | S | Cad. § 6 | chaque indicateur calculé, aucun « à l'œil » | à écrire (étape 5) | à faire | à faire | 1 |
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | M | F (critère 2) | une alerte bloquante remet à 0, une mineure non | à écrire (étape 5) | à faire | daté (au plus tard le 15/03/2027) | 1 |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | M | F (critère 3, D10) | une demande hors H1-H4 apparaît comme défaut | à écrire (étape 5) | à faire | à faire | 1 |
@@ -232,3 +233,4 @@ Chaque faille trouvée en recette devient une demande ici, puis une exigence num
 | DC1 | 05/12/2026 | Compte-titres FCI : coupons et relevés laissés « à vérifier », personne ne savait s'il fallait un papier | La banque juge aussi les entrées d'argent | COL12 (nouvelle) |
 | DC2 | 05/12/2026 | 11 fichiers perso non classés depuis mai, jamais signalés (le résumé de nuit ne comptait que le LMNP) | Tâche de nuit « à trancher » pour les 4 | COL4 (avancée) |
 | DC3 | 05/12/2026 | Le robot de pointage déclarait « sans facture » d'office tous les débits de FCI et Chelsy : aucun n'était jugé | Chaque débit de société a un statut, « à justifier » remonte la nuit | COL5 (avancée) |
+| DC4 | 06/12/2026 | Demandé par Franck : bloquer une erreur imprévue (poste doublé, oublié, nouveau) qu'aucun contrôle de calcul ne voit | Chaque poste de N comparé à N-1 : écart de plus de 20 % et 500 € sans cause écrite = contrôle rouge de la liasse | T11 (nouvelle) |

@@ -4,8 +4,9 @@
 // Passage des comptes aux cases : config/liasse_is.json (formulaire 2033-SD 2026 et sa notice). Corrections fiscales
 // (réintégrations, déductions, pertes d'avant) : config/<société>.json, bloc « liasse », car elles ne sont pas dans le FEC.
 // Montants calculés en centimes, cases rendues en euros arrondis. Un compte non classé ou un écart = signalé, jamais un zéro caché.
-import { LIASSE_IS, FISCALITE } from './_config.js';
+import { LIASSE_IS, FISCALITE, COMMUN } from './_config.js';
 import { impotSocietes, reporterDeficits } from './_chelsy.js';
+import { comparerAnnees, controlesEcartN1, postesLiasseIS } from './_ecart_n1.js'; // 06/12 (DC4) : écart N/N-1 bloquant
 
 const euros = (c) => Math.round(c / 100);
 const commence = (num, pref) => pref.some((p) => num.startsWith(p));
@@ -223,8 +224,30 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
 export const FEC_NON_LU = 'FEC non lu (OneDrive en panne) — rien n’est sûr';
 // 05/12 (audit 11, M3) : FEC TROUVÉ mais illisible (format refusé, 4xx, .zip) : même bandeau orange, autre cause, autre conseil
 export const FEC_ILLISIBLE = 'FEC trouvé mais illisible — rien n’est sûr';
-/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) */
-export function liasseSociete(cfg, an, fec, tenue = null) {
+// 06/12 (DC4) : chaque poste de N comparé à N-1 (api/_ecart_n1.js). N-1 = « precedent » (liasse N-1 déjà calculée, par exemple
+// depuis le FEC N-1) sinon la balance N-1 de la configuration. Écart non expliqué = contrôle rouge (feuille non signable).
+// Sans N-1 : un point le dit (rien n'est comparé), jamais un « ✅ » muet. Pas de comparaison sur l'année en cours (provisoire).
+/** @param {any} r @param {any} cfg @param {number} an @param {{ entite?: string, precedent?: any, explications?: any[] }} o */
+function avecEcartN1(r, cfg, an, { entite = '', precedent = null, explications = /** @type {any} */ (COMMUN).ecartsExpliques || [] } = {}) {
+  if (!r || !r.a || r.provisoire) return r;
+  const balN1 = cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
+  const avant = precedent && precedent.a ? precedent : balN1 && balN1.balance ? liasseIS(balanceVersComptes(balN1.balance), { fiscal: balN1.fiscal, societe: cfg.societe }) : null;
+  const pre = entite ? `${entite} — ` : '';
+  if (!avant) return { ...r, points: [...(r.points || []), { titre: `Comparaison avec ${an - 1} impossible`, detail: `Ni FEC ni balance ${an - 1} : les écarts N/N-1 (poste doublé, oublié, nouveau) ne sont pas contrôlés cette fois.` }] };
+  const postesN1 = postesLiasseIS(avant, pre);
+  if (!Object.keys(postesN1).length) return { ...r, points: [...(r.points || []), { titre: `Comparaison avec ${an - 1} impossible`, detail: `Liasse ${an - 1} vide : les écarts N/N-1 ne sont pas contrôlés cette fois.` }] };
+  const alertes = comparerAnnees(postesLiasseIS(r, pre), postesN1, explications, { an });
+  return { ...r, ecartsN1: alertes, controles: [...(r.controles || []), ...controlesEcartN1(alertes),
+    ...(alertes.length ? [] : [{ nom: `Écarts N/N-1 : aucun poste ne bouge de plus de 20 % (et 500 €) sans explication`, ok: true }])] };
+}
+
+/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) @param {{ entite?: string, precedent?: any, explications?: any[], sansN1?: boolean }} [n1] */
+export function liasseSociete(cfg, an, fec, tenue = null, n1 = {}) {
+  const r = liasseSocieteBrute(cfg, an, fec, tenue);
+  return n1.sansN1 ? r : avecEcartN1(r, cfg, an, n1);
+}
+/** @param {any} cfg @param {number} an @param {any} fec @param {any} tenue */
+function liasseSocieteBrute(cfg, an, fec, tenue) {
   const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
   const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
   if (fec && fec.comptes && !fec.rejete && !fec.nonLu) {
@@ -273,12 +296,16 @@ export async function declarationSociete(op, texteAn, jeton) {
   const { FCI, CHELSY } = await import('./_config.js');
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
-  const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
+  const entite = op === 'fci' ? 'FCI' : 'Chelsy';
+  // 06/12 (DC4) : FEC N-1 lu en même temps, pour comparer chaque poste à l'an dernier (en panne : balance N-1 de la configuration)
+  const [fec, fecN1] = /** @type {any[]} */ (at ? await Promise.all([fecAnnee(at, an, { entite }), fecAnnee(at, an - 1, { entite }).catch(() => null)]) : [{ nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' }, null]);
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
   const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null;
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
-  const r = /** @type {any} */ (liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue));
+  const cfg = op === 'fci' ? FCI : CHELSY;
+  const precedent = fecN1 && fecN1.comptes && !fecN1.rejete && !fecN1.nonLu ? liasseSociete(cfg, an - 1, fecN1, null, { sansN1: true }) : null;
+  const r = /** @type {any} */ (liasseSociete(cfg, an, fec, tenue, { entite, precedent }));
   // 05/12 (FC1, FC2) : feuille de contrôle dans l'ordre de saisie (config/efi.json › is) ; pièce source = FEC ou balance lue
   const { EFI } = await import('./_config.js'); const { construireFeuille } = await import('./_feuille.js');
   const feuille = r.a && !r.nonLu && !r.provisoire ? construireFeuille(/** @type {any} */ (EFI).is, { ...r, controles: [...(r.controles || []), ...(r.erreurs || []).map((e) => ({ nom: `erreur : ${e}`, ok: false }))] }, { an, sources: { fec: [{ nom: r.source.nom }] } }) : null;
