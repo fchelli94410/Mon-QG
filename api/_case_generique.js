@@ -23,14 +23,20 @@ const euros = (m) => Number(m).toFixed(2).replace('.', ',') + ' €';
 const re = (x) => (x instanceof RegExp ? x : new RegExp(x, 'i'));
 // marchand d'un débit : le même nom que la veille de la banque (une seule question pour les deux)
 export const marchand = fournisseurDuLibelle;
-// débit qui n'appelle pas de papier de collecte : règle « sans facture », décision de Franck ; PayPal n'est pas un marchand (COL5, COL16)
-const horsCollecte = (l) => l.statut === 'sans facture' || l.statut === 'décidé' || /paypal/i.test(String(l.libelle || ''));
+// débit qui n'appelle pas de question : règle « sans facture », décision de Franck, papier annuel ou contrat (déjà suivis), PayPal
+// (pas un marchand : COL5, COL16) ; et tout débit dont la règle du relevé porte piece: false, annuel, contrat ou sansQuestion
+// (virements au gérant : loyer du bureau, notes de frais, config/fci.json › releves › regles)
+const horsCollecte = (l) => l.statut === 'sans facture' || l.statut === 'décidé' || l.annuel || l.contrat || /paypal/i.test(String(l.libelle || ''));
+const regleDe = (l, regles) => (regles || []).find((r) => r && r.re && (!r.comptes || r.comptes.includes(l.compte)) && (!r.sens || r.sens === 'debit') && re(r.re).test(String(l.libelle || '')));
+const regleSansQuestion = (r) => !!r && (r.piece === false || !!r.annuel || !!r.contrat || !!r.sansQuestion);
 const enRetard = (l, maintenant) => { const t = Date.parse(String(l.date || '') + 'T12:00:00Z'); return Number.isNaN(t) || (maintenant - t) / 86400000 > DELAI_JUSTIFIER + 0.5; };
 
 /** Résumé par mois des débits d'une société (gardé dans etat.banque.generique, compact) et débits récurrents sans case.
  * rcfg = releves de la config de la société ({ comptes: [{ compte, virements? }] }) ; operations = toutes les opérations lues (débits et crédits).
- * @param {{ lignes: any[], operations?: any[], couverture: { compte: string, du: string, au: string }[], rcfg: any, docs?: any[], an: number|string, societe?: string, maintenant?: number }} o */
-export function resumeGenerique({ lignes, operations = [], couverture, rcfg, docs = [], an, societe = '', maintenant = Date.now() }) {
+ * @param {{ lignes: any[], operations?: any[], couverture: { compte: string, du: string, au: string }[], rcfg: any, docs?: any[], an: number|string, societe?: string, maintenant?: number, regles?: any[] | null }} o */
+export function resumeGenerique({ lignes, operations = [], couverture, rcfg, docs = [], an, societe = '', maintenant = Date.now(), regles = null }) {
+  // règles du relevé : celles de chaque compte (limitées à ce compte), puis celles de la société
+  const rg = regles || [...((rcfg && rcfg.comptes) || []).flatMap((c) => (c.regles || []).map((r) => ({ ...r, comptes: [c.compte] }))), ...((rcfg && rcfg.regles) || [])];
   const comptes = (rcfg && (rcfg.comptes || (rcfg.compte ? [{ compte: rcfg.compte }] : []))) || [];
   const principal = comptes[0] ? comptes[0].compte : null;
   const mois = /** @type {Record<string, any>} */ ({});
@@ -53,28 +59,31 @@ export function resumeGenerique({ lignes, operations = [], couverture, rcfg, doc
     mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length,
       ...(aj.length ? { exemples: (vieux.length ? vieux : aj).slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
   }
-  return { mois, maj: new Date(maintenant).toISOString(), recurrents: debitsRecurrents(debits, docs, societe) };
+  return { mois, maj: new Date(maintenant).toISOString(), recurrents: debitsRecurrents(debits, docs, societe, rg) };
 }
 
 /** Débits du même marchand sur 2 mois consécutifs, sans case de collecte dédiée (mots d'un document autre que la case générique).
- * @param {any[]} debits @param {any[]} docs @param {string} [societe] */
-export function debitsRecurrents(debits, docs = [], societe = '') {
+ * Marchands regroupés par leur premier mot (« mondiale » et « mondiale retraite supplementa ») ; la question porte le nom de la
+ * veille du dernier débit. @param {any[]} debits @param {any[]} docs @param {string} [societe] @param {any[]} [regles] */
+export function debitsRecurrents(debits, docs = [], societe = '', regles = []) {
   const dedies = (docs || []).filter((d) => d && d.mots && typeof d.mots.test === 'function' && !estGenerique(d));
   const parMarchand = new Map();
   for (const l of debits || []) {
     if (!l || l.sens === 'credit' || horsCollecte(l) || !/^\d{4}-\d{2}/.test(String(l.date))) continue;
-    if (dedies.some((d) => d.mots.test(l.libelle))) continue;
+    if (dedies.some((d) => d.mots.test(l.libelle)) || regleSansQuestion(regleDe(l, regles))) continue;
     const n = marchand(l.libelle);
     if (!n) continue;
-    (parMarchand.get(n) || parMarchand.set(n, []).get(n)).push(l);
+    const k = n.split(' ')[0];
+    (parMarchand.get(k) || parMarchand.set(k, []).get(k)).push(l);
   }
   const l = [];
-  for (const [n, ls] of parMarchand) {
+  for (const ls of parMarchand.values()) {
     const ms = [...new Set(ls.map((x) => String(x.date).slice(0, 7)))].sort();
     let paire = null;
     for (let i = 1; i < ms.length; i++) { const [a, b] = ms[i - 1].split('-').map(Number); const suiv = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`; if (ms[i] === suiv) paire = [ms[i - 1], ms[i]]; }
     if (!paire) continue;
     const dernier = ls.filter((x) => String(x.date).slice(0, 7) === paire[1]).pop();
+    const n = /** @type {string} */ (marchand(dernier.libelle));
     const qui = societe ? ` sur un compte ${societe}` : '';
     l.push({ cle: `veille:banque:${n}`, fournisseur: n, mois: paire,
       texte: `Débit qui revient chaque mois${qui} : « ${n} » (${paire.map((m) => m.split('-').reverse().join('/')).join(' et ')} ; dernier : ${String(dernier.libelle).slice(0, 60)}, ${euros(dernier.montant)}), sans case de collecte. Nouveau papier à suivre ?` });

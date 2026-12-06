@@ -280,7 +280,9 @@ export function fournisseurDuLibelle(libelle) {
     const n = mots.length ? normFournisseur(mots.slice(0, 3).join(' ')) : null;
     if (n) return n.replace(ETRANGER, '').trim() || n;
   }
-  return null;
+  // nom vide (« Prlv O2SWITCH » perd tous ses mots) : le 1er mot d'origine qui n'est ni du bruit ni une référence
+  const w = t.split('/')[0].split(/[^a-z0-9]+/).find((x) => x && /[a-z]{3}/.test(x) && !BRUIT.test(x) && !VILLES.test(x));
+  return w ? normFournisseur(w) : null;
 }
 
 // Débits dont le fournisseur n'est connu nulle part (catalogue, règles du relevé, question déjà posée).

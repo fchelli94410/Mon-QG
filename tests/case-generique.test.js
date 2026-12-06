@@ -109,6 +109,22 @@ test('critère COL20 : un 2e débit Vercel (mois suivant) crée la question « n
   assert.deepEqual(kv.get('veille-banque').fournisseurs, ['ohm energie', 'vercel']);
 });
 
+test('débit récurrent : règles annuel, contrat, sansQuestion ou sans facture = pas de question ; même premier mot regroupé ; nom jamais vide', () => {
+  const regles = [{ re: 'La Mondiale', compte: '646210', annuel: 'mondiale' }, { re: 'Vir Inst vers chelli Sg', compte: '625700', sansQuestion: true }, { re: 'Bureau', compte: '613200', contrat: 'convention' }, { re: 'SFR', compte: '626000' }];
+  const l = [debit('2026-09-07', 'Prlv La Mondiale / AN1', 40, 'à justifier'), debit('2026-10-07', 'Prlv La Mondiale / AN2', 40, 'à justifier'),
+    debit('2026-09-08', 'Virement Vir Inst vers chelli Sg', 900, 'à justifier'), debit('2026-10-08', 'Virement Vir Inst vers chelli Sg', 900, 'à justifier'),
+    debit('2026-09-09', 'Prlv Bureau', 800, 'à justifier'), debit('2026-10-09', 'Prlv Bureau', 800, 'à justifier'),
+    debit('2026-09-10', 'Prlv AXA France Vie SA', 46, 'justifié', { annuel: true }), debit('2026-10-10', 'Prlv AXA France Vie SA', 46, 'justifié', { annuel: true }),
+    debit('2026-09-11', 'Prlv SFR / SFR Prlvt 99', 30, 'à justifier'), debit('2026-10-11', 'Prlv SFR / SFR Prlvt 98', 30, 'justifié')];
+  assert.deepEqual(debitsRecurrents(l, docs, 'FCI', regles).map((r) => r.fournisseur), ['sfr']);
+  // même premier mot : « mondiale » puis « mondiale retraite supplementa » = un seul marchand (nom du dernier débit)
+  const m = debitsRecurrents([debit('2026-09-07', 'Prlv La Mondiale / AN1', 40, 'à justifier'), debit('2026-10-07', 'Prlv La Mondiale Retraite Supplementa', 40, 'à justifier')], docs, 'FCI');
+  assert.deepEqual(m.map((r) => r.cle), ['veille:banque:mondiale retraite supplementa']);
+  // nom vide : le mot d'origine est gardé
+  assert.equal(fournisseurDuLibelle('Prlv O2SWITCH / FA12345'), 'o2switch');
+  assert.deepEqual(debitsRecurrents([debit('2026-09-03', 'Prlv O2SWITCH', 9, 'à justifier'), debit('2026-10-03', 'Prlv O2SWITCH', 9, 'à justifier')], docs).map((r) => r.fournisseur), ['o2switch']);
+});
+
 test('débit récurrent : pas de question s’il a sa case, s’il est sans facture ou décidé, ni sur 2 mois non consécutifs', () => {
   assert.equal(marchand('Prlv Sepa Vercel Inc. Ref 88'), 'vercel');
   // vrais libellés du Crédit Agricole : coupés au « / », sans référence ; même nom que la veille de la banque
@@ -175,9 +191,11 @@ test('vrais relevés FCI 2026 : mois sans relevé titres non bloquants, virement
   const etat = appliquerCaseGenerique(etatDepuisFichiers(fci, lus([]), 2026, AUJ), g, idsGeneriques(fci));
   assert.equal(note(etat, '2026-06').etat, 'manque');
   assert.deepEqual(anomaliesNote(etat), []);
-  const noms = g.recurrents.map((r) => r.fournisseur);
-  assert.ok(noms.includes('axa vie'), noms.join(', ')); // prélèvement AXA de chaque mois, sans case de collecte
-  assert.ok(!noms.some((n) => /paypal|pret|urssaf|commission|cotis/.test(n)), noms.join(', ')); // sans facture par règle, ou PayPal
+  // liste figée : SFR et Free Mobile (règle 626000, aucune case) sont les vrais nouveaux papiers ; pas AXA ni La Mondiale
+  // (règles « annuel » : attestation suivie), pas les virements au gérant (« chelli sg » : règles sansQuestion), ni les
+  // prêts, Urssaf, frais bancaires (piece: false)
+  assert.deepEqual(g.recurrents.map((r) => r.fournisseur), ['free mobile', 'sfr']);
+  assert.deepEqual(g.recurrents.map((r) => r.cle), ['veille:banque:free mobile', 'veille:banque:sfr']);
 });
 
 test('relevé aux lignes illisibles : mois pas couvert (jamais vert)', async () => {
