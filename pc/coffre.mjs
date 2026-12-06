@@ -73,33 +73,40 @@ Write-Host 'Range dans le coffre de Windows.'`;
   if (action === 'importer') return `${TYPE_CS}Add-Type -AssemblyName System.IO.Compression
 $d = $env:QG_IMPORT | ConvertFrom-Json
 $W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+# Tous les tableaux de Franck, du plus récent au plus ancien : pour chaque n°, l'identifiant et le mot de passe viennent du
+# plus récent qui en a un (MDP laissé vide dans la v11 = mot de passe d'une version plus ancienne gardé).
+$L = [ordered]@{}; $lus = @()
 foreach ($f in $d.chemins) {
   if (-not (Test-Path -LiteralPath $f)) { continue }
   try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
     $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close(); $z.Dispose(); $fs.Dispose() }
-  catch { Write-Output ('illisible : ' + [IO.Path]::GetFileName($f)); continue }
+  catch { continue }
   $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
-  # seul un tableau de Franck avec sa colonne « MDP » sert (la copie v10 de Claude n'en a pas)
   if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { $_.InnerText.Trim() -eq 'MDP' }).Count) { continue }
-  $vus = @{}; $ranges = @(); $sans = @()
+  $lus += [IO.Path]::GetFileName($f); $vus = @{}
   foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
     $c = @(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() })
     if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
+    if (-not $L.Contains($n)) { $L[$n] = @{ site = ($c[1] -replace '\s+', ' '); u = ''; p = '' } }
     $u = ($c[3] -replace '\s*\(.*$', '').Trim(); $p = $c[4]
-    if (-not $u -or -not $p -or $p.Length -lt 4 -or $p -match '\s' -or $p -match '^(qrcode|github|-+|—)$') { $sans += $n; continue }
-    $ranges += ,@($n, ($c[1] -replace '\s+', ' '), $u, $p)
+    if (-not $L[$n].u -and $u) { $L[$n].u = $u }
+    if (-not $L[$n].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L[$n].p = $p }
   }
-  if (-not $ranges.Count) { continue }
-  Write-Host ('Tableau lu : ' + [IO.Path]::GetFileName($f)); Write-Host ''
+  $x = $null
+}
+$ranges = @(); $sans = @()
+foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
+if ($ranges.Count) {
+  Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
   foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
-  Write-Host ''; Write-Host ('Sans mot de passe dans le tableau : ' + ($sans -join ', '))
+  Write-Host ''; Write-Host ('Sans mot de passe : ' + ($sans -join ', '))
   $non = Read-Host 'Numeros FAUX a ne pas ranger (ex. 5 12), ou Entree pour tout ranger, ou STOP'
   if ($non -match '^\s*stop\s*$') { Write-Host 'Rien range.'; exit 1 }
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
   $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
-  $ranges = $null; $p = $null; $x = $null; Clear-Host
+  $ranges = $null; $L = $null; Clear-Host
   Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
 }
 Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;
@@ -169,7 +176,9 @@ export const EXCLUS_IMPORT = [4, 14, 27, 28];
 export function cheminsTableau(env = process.env) {
   const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
-  return racines.flatMap((r) => v.map((n) => path.join(r, 'Bureau', `Collecte compta 2026 - sites et sources v${n}.docx`)));
+  const dossiers = ['Bureau', path.join('Bureau', 'Anciennes versions sites')];
+  return racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
+    .sort((a, b) => Number(b.match(/v(\d+)\.docx$/)[1]) - Number(a.match(/v(\d+)\.docx$/)[1]));
 }
 function importer() {
   const cmd = commandeCoffre('importer', 'MonQG:import');
