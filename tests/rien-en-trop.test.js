@@ -104,6 +104,49 @@ test('un débit qui a déjà une décision (statut ou fichier des décisions) n�
   assert.deepEqual(R.questionsRienEnTrop(parFichier.verdicts, 2026).map((q) => q.action.genre), ['paiement']);
 });
 
+test('« Oui » puis nuit suivante : le débit décidé « fci: facture OVH » paie la facture en lecture seule, plus de question', () => {
+  const f = fiche('H3', { nom: '2026-06-01 Facture OVH 12,99 €.pdf', fournisseur: 'OVH', montant_centimes: 1299 });
+  const cle = 'N26|2026-06-20|12,99';
+  // juste après le « Oui » : décision écrite, robot pas encore repassé (la ligne garde son ancien statut)
+  const avant = R.rienEnTrop({ fiches: [f], pointage: pointage([deb('N26', '2026-06-20', 12.99, 'CB OVH SAS')]), decisionsPointage: { [cle]: 'fci: facture OVH' }, an: 2026, aujourdhui: AUJ });
+  assert.equal(avant.verdicts[0].statut, 'note de frais');
+  assert.equal(avant.verdicts[0].preuve.decide, true);
+  // robot repassé : ligne « décidé », ligne de note de frais FCI sans justificatif trouvé
+  const apres = R.rienEnTrop({ fiches: [f], pointage: pointage([deb('N26', '2026-06-20', 12.99, 'CB OVH SAS', { statut: 'décidé', raison: 'fci: facture OVH' })], [{ cle, compte: 'N26', date: '2026-06-20', montant: 12.99, libelle: 'CB OVH SAS', societe: 'FCI', paye: 'perso', statut: 'à justifier' }]),
+    decisionsPointage: { [cle]: 'fci: facture OVH' }, an: 2026, aujourdhui: AUJ });
+  assert.equal(apres.verdicts[0].statut, 'note de frais');
+  assert.deepEqual(R.questionsRienEnTrop([...avant.verdicts, ...apres.verdicts], 2026), []);
+  // décision vers une autre destination (Chelsy, perso) : ne paie pas une facture FCI
+  assert.equal(R.rienEnTrop({ fiches: [f], pointage: pointage([deb('N26', '2026-06-20', 12.99, 'CB OVH SAS')]), decisionsPointage: { [cle]: 'chelsy: x' }, an: 2026, aujourdhui: AUJ }).verdicts[0].statut, 'sans paiement');
+});
+
+test('course Bolt passée FCI par défaut (pointage) : elle paie la facture Bolt FCI, sans question ; LMNP décidé paie une facture du bien', () => {
+  const f = fiche('BO', { nom: '2026-09-12 Reçu Bolt 18,40 €.pdf', fournisseur: 'Bolt Operations OÜ', montant_centimes: 1840 });
+  const l = deb('SG', '2026-09-12', 18.4, 'CB BOLT.EU/O/2609', { statut: 'décidé', raison: 'FCI par défaut (course Bolt ou Uber)', destination: 'fci: déplacement VTC', parDefaut: true });
+  const r = R.rienEnTrop({ fiches: [f], pointage: pointage([l]), an: 2026, aujourdhui: AUJ });
+  assert.equal(r.verdicts[0].statut, 'note de frais');
+  const e = fiche('EL', { nom: '2026-03-04 Facture OHM 61,20 €.pdf', dossier: 'Arles/2026', bien: 'arles', type_doc: 'elec', fournisseur: 'OHM Énergie', montant_centimes: 6120 });
+  const r2 = R.rienEnTrop({ fiches: [e], pointage: pointage([deb('N26', '2026-03-06', 61.2, 'PRLV OHM ENERGIE', { statut: 'décidé', raison: 'LMNP Arles' })]), an: 2026, aujourdhui: AUJ });
+  assert.equal(r2.verdicts[0].statut, 'débit');
+});
+
+test('tiers concordant : mots entiers et significatifs seulement, alias connus (CLAUDE.AI ↔ Anthropic)', () => {
+  for (const [f, l] of [['Orange Mobile', 'PRLV FREE MOBILE'], ['Free', 'CB FREEDOM INVEST'], ['Veolia Eau', 'PRLV EAU DE PARIS'], ['Apple', 'CB APPLEBEES PARIS'], ['Société Générale Assurances', 'PRLV SOCIETE GENERALE']]) {
+    assert.equal(R.tiersConcorde(f, l), false, `${f} ↔ ${l}`);
+  }
+  assert.equal(R.tiersConcorde('Anthropic, PBC', 'CB CLAUDE.AI SUBSCRIPTION'), true);
+  assert.equal(R.tiersConcorde('Free', 'PRLV SEPA FREE TELECOM'), true);
+  assert.equal(R.tiersConcorde('Veolia Eau', 'PRLV VEOLIA EAU IDF'), true);
+});
+
+test('compte sans aucun débit pointé : facture « non vérifiée » (comptée à part), jamais « récente » en silence', () => {
+  const f = fiche('NV', { nom: '2026-03-01 Facture Chelsy 90,00 €.pdf', dossier: 'Chelsy/224 - Factures et frais', bien: 'chelsy:comptes', fournisseur: 'Fideliance', montant_centimes: 9000 });
+  const r = R.rienEnTrop({ fiches: [f], pointage: pointage([]), an: 2026, aujourdhui: AUJ });
+  assert.equal(r.verdicts[0].statut, 'non vérifiée');
+  assert.equal(r.compte['non vérifiée'], 1);
+  assert.deepEqual(R.questionsRienEnTrop(r.verdicts, 2026), []);
+});
+
 test('paiement trouvé : débit de la société, justificatif du pointage, PayPal, facture électronique en devise ; un débit ne paie qu’une facture', () => {
   const fiches = [
     fiche('A', { nom: '2026-02-10 Facture Free 29,99 €.pdf', fournisseur: 'Free', montant_centimes: 2999 }),

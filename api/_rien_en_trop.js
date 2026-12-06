@@ -12,7 +12,8 @@
 //   question « je l'ajoute ? » (Oui = décision « fci: … » du pointage, deciderPointage : le robot la met dans la note).
 // - paiement cherché de JOURS_AVANT jours avant à JOURS_APRES jours après la date de la facture, même montant au centime
 //   (devise : taux et tolérance de config/factures.json) ET tiers concordant (fournisseur de la facture retrouvé dans le libellé
-//   du débit ou le nom PayPal, V5) ; un débit ne paie qu'une facture ; un débit déjà décidé (COL16) n'est jamais pris ni réécrit.
+//   du débit ou le nom PayPal, V5) ; un débit ne paie qu'une facture ; un débit déjà décidé (COL16) n'est jamais réécrit ; il
+//   paie (lecture seule) une facture de la même destination que sa décision (fci, chelsy, lmnp ; Bolt/Uber par défaut compris).
 //   Même tiers, autre montant : rien d'affirmé, rien demandé (« tiers sans montant »).
 // - rien pour : une année close, une pièce qui n'est pas une facture (relevé, contrat, attestation…), une facture des
 //   45 derniers jours (ou que le dernier relevé pointé ne couvre pas encore : paiement pas encore passé), une facture sans
@@ -20,7 +21,7 @@
 // Pur sauf rienEnTropNuit et repondreRienEnTrop (réseau passé en paramètre dans les tests : tests/rien-en-trop.test.js).
 
 import { debitsPourFacture } from './_facture_controle.js';
-import { MAX_QUESTIONS, resteQuota, fournisseurDuLibelle } from './_papiers_demandes.js';
+import { MAX_QUESTIONS, resteQuota } from './_papiers_demandes.js';
 import { normFournisseur } from './_boite_arrivee.js';
 import { POINTAGE } from './_config.js';
 
@@ -33,7 +34,8 @@ const DOSSIER_FACTURES = /21[34] - Factures|224 - Factures/i; // FCI « 214 - Fa
 // cases LMNP qui sont des factures payées par débit (la commission Booking est retenue sur le versement : jamais débitée)
 const TYPES_LMNP = new Set(['eau', 'elec', 'box', 'facture', 'copro']);
 // mots qui ne disent rien du tiers (forme juridique, moyen de paiement, banque)
-const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|ltd|llc|inc|gmbh|bv|the|les|des|and|france|europe|international|services?|company|limited|paypal|prlv|sepa|carte|cb|vir|virement|facture|payment|payments|www|com|net|fr)$/;
+// et mots génériques qui ne désignent personne seuls (« Orange Mobile » ≠ « FREE MOBILE », « Veolia Eau » ≠ « EAU DE PARIS »)
+const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the|les|des|and|de|du|la|le|et|france|europe|european|international|services?|company|limited|paypal|prlv|sepa|carte|cb|vir|virement|facture|payment|payments|www|com|net|fr|mobile|mobiles|eau|eaux|societe|generale|general|assurances?|group|groupe|invest|investissement|telecom|energie|energy|banque|bank|credit|paris|holding|solutions?|digital|online|store|shop|market|gestion|conseil|immobilier|distribution|systems?|technologies|software|cloud|pro)$/;
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cents = (x) => Math.round(Number(x) * 100);
 const jour = (iso) => Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') / 864e5;
@@ -90,18 +92,28 @@ export function sertDeJustif(justif, f) {
   return parts(justif).some((p) => (dossier ? p.endsWith(`${dossier}/${f.nom}`) : p.endsWith('/' + f.nom)) || (p === f.nom && !/\//.test(p)));
 }
 
+// alias d'UNE même entreprise : libellé bancaire ↔ fournisseur de la facture (repris des entreprises seules de FOURNISSEURS_FCI,
+// robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
+/** @type {[RegExp, RegExp][]} */
+const ALIAS = [[/anthropic|claude\.ai/, /anthropic|claude/i], [/openai|chatgpt/, /openai|chatgpt/i], [/microsoft|msft/, /microsoft/i], [/amzn|amazon/, /amazon/i]];
 const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w));
-/** Le tiers du débit (libellé bancaire ou nom PayPal) est-il le fournisseur de la facture (V5 : tiers concordant) ? */
+/** Le tiers du débit (libellé bancaire ou nom PayPal) est-il le fournisseur de la facture (V5 : tiers concordant) ?
+ *  Un mot significatif du fournisseur (ni forme juridique ni mot générique) retrouvé ENTIER dans le libellé, ou un alias connu
+ *  (ALIAS : libellé « CLAUDE.AI » ↔ fournisseur « Anthropic »). */
 export function tiersConcorde(fournisseur, libelle) {
+  if (!normFournisseur(fournisseur)) return false;
+  const lib = plat(libelle).toLowerCase();
+  if (ALIAS.some(([re, justif]) => re.test(lib) && justif.test(plat(fournisseur)))) return true;
   const a = motsTiers(fournisseur);
   if (!a.length) return false;
-  const lib = ` ${normFournisseur(plat(libelle).replace(/\*/g, ' ')) || ''} `, d = fournisseurDuLibelle(libelle);
-  return a.some((w) => lib.includes(` ${w}`)) || (!!d && motsTiers(d).some((w) => a.some((x) => x.startsWith(w) || w.startsWith(x))));
+  const mots = new Set(lib.split(/[^a-z0-9]+/)); // « BOLT.EU/O » → bolt, eu, o
+  return a.some((w) => mots.has(w));
 }
 
 /**
  * Verdict de chaque facture rangée. Pur.
- * decisionsPointage : « Pointage décisions.json » (un débit déjà décidé n'est jamais pris ni réécrit : COL16).
+ * decisionsPointage : « Pointage décisions.json » (un débit déjà décidé n'est jamais réécrit : COL16 ; il ne paie qu'une facture
+ *   de la même destination).
  * factures : Map id → détail de la facture électronique (qg_etat facture:<id>, api/_pieces.js) : le XML n'est pas dans la fiche.
  * @param {{ fiches: any[], factures?: Map<string, any>, pointage: any, paypal?: any[], decisions?: Record<string, any>, decisionsPointage?: Record<string, any>, an: number, aujourdhui: string, closes?: Record<string, string> }} o
  */
@@ -119,9 +131,16 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
     const d = comptes.reduce((m, c) => (dernierPar.get(c) > m ? dernierPar.get(c) : m), '');
     return d ? (d < aujourdhui ? d : aujourdhui) : null; // aucun débit pointé sur ses comptes : rien à juger
   };
-  const attend = (v) => { const r = repereDe(v); return !r || v.au > ajoute(r, -JOURS_RECENT); };
-  const decide = (l) => l.statut === 'décidé' || !!decisionsPointage[l.cle];
-  const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.cle && (l.justif || decide(l))).map((l) => l.cle));
+  // aucun débit pointé sur les comptes de la facture : comptée à part « non vérifiée », jamais « récente » en silence
+  const attente2 = (v, sinon) => { const r = repereDe(v); return !r ? 'non vérifiée' : v.au > ajoute(r, -JOURS_RECENT) ? 'récente' : sinon; };
+  // débit déjà décidé (fichier des décisions, statut « décidé », destination par défaut Bolt/Uber) : jamais réécrit (COL16) ;
+  // il sert de paiement EN LECTURE SEULE quand sa décision va vers la destination de la facture (FCI, Chelsy, LMNP)
+  const destDecision = (l) => {
+    const d = String(decisionsPointage[l.cle] || l.destination || (l.statut === 'décidé' ? l.raison || '' : '')).trim();
+    if (!d && l.statut !== 'décidé') return null;
+    return /^fci\b/i.test(d) ? 'FCI' : /^chelsy\b/i.test(d) ? 'Chelsy' : /^lmnp\b/i.test(d) ? 'LMNP' : 'autre';
+  };
+  const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.cle && l.justif).map((l) => l.cle));
   const verdicts = [], attente = [];
   for (const f0 of fiches || []) {
     const f = f0 && factures.has(f0.id) ? { ...f0, facture: factures.get(f0.id) } : f0;
@@ -138,18 +157,20 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
   }
   // 2. paiement du même montant ET du même tiers dans la fenêtre (un débit ne paie qu'une facture ; la plus ancienne facture d'abord)
   for (const v of attente.sort((a, b) => a.du.localeCompare(b.du))) {
-    const c = (v.montant !== null || v.devise) ? chercher(v, debits, pp, pris) : { p: null, tiers: false };
+    const c = (v.montant !== null || v.devise) ? chercher(v, debits, pp, pris, destDecision) : { p: null, tiers: false };
     const p = c.p;
     if (p) {
       pris.add(p.cle);
       const perso = p.compte === 'PayPal' || !COMPTE_SOC.test(String(p.compte || ''));
+      // débit décidé vers cette société depuis un compte perso : il est dans la note de frais (ventiler, ajouterPaypal)
+      if (destDecision(p) && v.dest !== 'LMNP' && perso) { verdicts.push({ ...v, statut: 'note de frais', preuve: { ...preuve(p), decide: true } }); continue; }
       if (v.dest === 'LMNP' || !perso) { verdicts.push({ ...v, statut: p.compte === 'PayPal' ? 'PayPal' : 'débit', preuve: preuve(p) }); continue; }
       // payée de ta poche pour une société : elle doit être dans la note de frais du mois
       const dansNdf = dep.find((l) => l.cle === p.cle && l.paye === 'perso' && l.societe === v.dest);
       const via = !dansNdf && p.via && debits.find((l) => l.cle === p.via && COMPTE_SOC.test(String(l.compte || '')));
       if (dansNdf || via) { verdicts.push({ ...v, statut: dansNdf ? 'note de frais' : 'débit', preuve: preuve(dansNdf || via) }); continue; }
       const d = decisions[cleQuestion('ndf', v.id)];
-      verdicts.push({ ...v, preuve: preuve(p), ...(d ? { statut: 'décidé', decision: d.decision } : { statut: attend(v) ? 'récente' : 'hors note de frais' }) });
+      verdicts.push({ ...v, preuve: preuve(p), ...(d ? { statut: 'décidé', decision: d.decision } : { statut: attente2(v, 'hors note de frais') }) });
       continue;
     }
     const d = decisions[cleQuestion('paiement', v.id)];
@@ -157,7 +178,7 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
     if (v.montant === null && !v.devise) { verdicts.push({ ...v, statut: 'sans montant' }); continue; }
     // un débit du même tiers existe (autre montant : acompte, frais de change…) : rien d'affirmé, rien demandé
     if (c.tiers) { verdicts.push({ ...v, statut: 'tiers sans montant', preuve: preuve(c.tiers) }); continue; }
-    verdicts.push({ ...v, statut: attend(v) ? 'récente' : 'sans paiement' });
+    verdicts.push({ ...v, statut: attente2(v, 'sans paiement') });
   }
   const compte = {};
   for (const x of verdicts) compte[x.statut] = (compte[x.statut] || 0) + 1;
@@ -166,13 +187,14 @@ export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = []
 const preuve = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: court(l.libelle || l.nom || '', 60), ...(l.justif ? { justif: l.justif } : {}) });
 
 // Paiement d'une facture : même montant ET tiers concordant ; son compte d'abord (société), puis perso (LMNP : tout compte
-// hors sociétés), puis PayPal ; la date la plus proche. Débits décidés ou déjà justifiés : jamais candidats (pris).
+// hors sociétés), puis PayPal ; la date la plus proche. Débits déjà justifiés : jamais candidats (pris) ; débits décidés :
+// candidats seulement si leur décision va vers la destination de la facture.
 // → { p: le paiement ou null, tiers: un débit du même tiers à un autre montant (ou null) }
-function chercher(v, debits, pp, pris) {
+function chercher(v, debits, pp, pris, destDecision) {
   const du = jour(v.du) - JOURS_AVANT, au = jour(v.au) + JOURS_APRES;
-  const dansFenetre = (l) => !pris.has(l.cle) && jour(l.date) >= du && jour(l.date) <= au;
+  const dansFenetre = (l) => !pris.has(l.cle) && jour(l.date) >= du && jour(l.date) <= au && [null, v.dest].includes(destDecision(l));
   const compteOk = (l) => (v.dest === 'LMNP' ? !COMPTE_SOC.test(String(l.compte || '')) : !COMPTE_SOC.test(String(l.compte || '')) || String(l.compte).toLowerCase().startsWith(v.dest.toLowerCase()));
-  const cands = [...debits.filter(compteOk), ...pp.filter((x) => x.statut !== 'décidé').map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(dansFenetre);
+  const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(dansFenetre);
   const concord = cands.filter((l) => tiersConcorde(v.fournisseur, l.libelle));
   const bons = v.devise ? debitsPourFacture(v.devise, concord) : concord.filter((l) => cents(l.montant) === cents(v.montant));
   const rang = (l) => (COMPTE_SOC.test(String(l.compte || '')) ? 0 : l.compte === 'PayPal' ? 2 : 1);
