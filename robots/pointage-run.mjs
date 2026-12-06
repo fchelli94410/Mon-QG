@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { lireColonnes, lireBunq, lireN26, lireTradeRepublic, pointer } from './pointage.mjs';
 import { ventiler, noteDeFrais, ecarts } from './depenses.mjs';
+import { POINTAGE } from '../api/_config.js';
 
 const QG = 'https://mon-qg.vercel.app/api/home';
 const an = Number(process.env.AN) || new Date().getFullYear();
@@ -48,7 +49,12 @@ const depenses = { lignes: depLignes, ndf, ecarts: ecarts(depLignes) };
 console.log(`Sociétés : ${depLignes.length} dépenses, ${depenses.ecarts.length} écarts, ${ndf.length} notes de frais`);
 for (const n of ndf) console.log(`${n.numero} | ${n.etat} | ${n.items.length} lignes | ${n.total} €`);
 if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses }) });
+// 06/12 (COL12) : les entrées d'argent des comptes LMNP aussi (jugées à la lecture avec le registre : api/_lmnp_entrees.js),
+// et les relevés de versement des plateformes rangés dans LMNP (pour rapprocher les versements Airbnb, Booking, Abritel)
+const entrees = ops.filter((o) => o.sens === 'credit' && !POINTAGE.entrees.societes.test(o.compte)).map(({ compte: c, date, libelle, montant, sens }) => ({ compte: c, date, libelle, montant, sens }));
+const versements = justifs.filter((j) => POINTAGE.entrees.plateformes.some(([, re]) => re.test(j)));
+console.log(`${entrees.length} entrées d'argent, ${versements.length} papiers de plateformes`);
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements }) });
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');

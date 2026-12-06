@@ -28,41 +28,49 @@ const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|in
 
 // 06/12 (2e relecture COL9) : mots de catégorie (nature de la dépense, mois) : jamais un nom de fournisseur
 const MOTS_CATEGORIE = /^(assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|facture|factures|ttc|location|charges|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec)$/;
-const motsDe = (lib) => (plat(lib).match(/[a-z]{3,}/g) || []).filter((w) => !MOTS_VIDES.test(w) && !MOTS_CATEGORIE.test(w));
+export const motsDe = (lib) => (plat(lib).match(/[a-z]{3,}/g) || []).filter((w) => !MOTS_VIDES.test(w) && !MOTS_CATEGORIE.test(w));
 // groupes : un vrai mot de fournisseur, entier, commun au fichier et à TOUS les débits du groupe (« ovh » ne se trouve pas dans « couvhxx »)
 const motsCommuns = (f, ls) => [...f.mots].filter((w) => ls.every((l) => motsDe(l.libelle).includes(w)));
 const commun = (f, l) => motsCommuns(f, [l]).length > 0;
 const dateRef = (f) => f.paye || f.date;
 // fichier « PAYEE jj-mm-aaaa » : 10 jours autour du paiement ; sinon 45 jours autour de sa date
-const proche = (f, l) => !!dateRef(f) && Math.abs(jour(dateRef(f)) - jour(l.date)) <= (f.paye ? 10 : 45);
+const proche = (f, l, fenetre = 45) => !!dateRef(f) && Math.abs(jour(dateRef(f)) - jour(l.date)) <= (f.paye ? 10 : fenetre);
 const grand = (f) => Math.max(...f.montants); // HT et TTC dans le nom : seul le plus grand (TTC) compte
 // même papier en deux exemplaires (.pdf et .msg) : même montant, même date (ou même mois si l'un n'a pas le jour), un mot fournisseur commun
-const memePapier = (a, b) => a === b || (!!a.date && !!b.date && (a.montants.length ? grand(a) : 0) === (b.montants.length ? grand(b) : 0)
+export const memePapier = (a, b) => a === b || (!!a.date && !!b.date && (a.montants.length ? grand(a) : 0) === (b.montants.length ? grand(b) : 0)
   && (a.date === b.date || ((!a.jourConnu || !b.jourConnu) && a.date.slice(0, 7) === b.date.slice(0, 7))) && [...a.mots].some((w) => b.mots.has(w)));
-const serres = (ls) => { const j = ls.map((l) => jour(l.date)); return Math.max(...j) - Math.min(...j) <= 10; };
+const serres = (ls, serre = 10) => { const j = ls.map((l) => jour(l.date)); return Math.max(...j) - Math.min(...j) <= serre; };
 // 06/12 (COL9) : rapprochements « une facture pour plusieurs débits » et « deux factures pour un débit », sur les débits restés à justifier.
 // Garde-fous (relecture du 06/12) : débits d'un groupe à 10 jours au plus les uns des autres ; un papier en double (.pdf et .msg) compte
 // une fois ; les papiers annuels ou de contrat ne servent pas ; justification « approx » (à confirmer), comme le rapprochement par nom.
-function rapprocherGroupes(lignes, fs, pris, prendre) {
-  const restants = () => lignes.filter((l) => l.statut === 'à justifier');
-  const justifier = (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, ...b } = l; lignes[i] = { ...b, statut: 'justifié', approx: true, ...extra }; };
-  const libres = fs.filter((f) => f.montants.length);
-  // 1) une facture = somme de 2 ou 3 débits
-  for (const f of libres) {
+const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, ...b } = l; lignes[i] = { ...b, statut: 'justifié', approx: true, ...extra }; };
+// 1) une facture = somme de 2 ou 3 débits restés « à justifier » (lignes modifiées sur place). 06/12 (COL9 LMNP) : repris par le
+// pointage LMNP (robots/pointage_plusieurs.mjs) avec ses propres bornes : fenetre (jours papier-débit), serre (jours entre les
+// débits du groupe), accepte(f, l) (papier rangé dans un bien payé par ce compte). Par défaut : bornes des sociétés.
+/** @param {any[]} lignes @param {any[]} fs @param {Set<any>} pris @param {(f: any) => void} prendre @param {{ fenetre?: number, serre?: number, accepte?: (f: any, l: any) => boolean }} [o] */
+export function unPourPlusieurs(lignes, fs, pris, prendre, { fenetre = 45, serre = 10, accepte = () => true } = {}) {
+  const justifier = justifierDans(lignes);
+  for (const f of fs.filter((x) => x.montants.length)) {
     if (pris.has(f)) continue;
-    const c = restants().filter((l) => proche(f, l) && commun(f, l)).slice(0, 30), m = grand(f);
+    const c = lignes.filter((l) => l.statut === 'à justifier' && proche(f, l, fenetre) && commun(f, l) && accepte(f, l)).slice(0, 30), m = grand(f);
     let trouve = null;
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) {
-      if (cents(c[a].montant) + cents(c[b].montant) === m && serres([c[a], c[b]]) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
+      if (cents(c[a].montant) + cents(c[b].montant) === m && serres([c[a], c[b]], serre) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
     }
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) for (let d = b + 1; d < c.length && !trouve; d++) {
-      if (cents(c[a].montant) + cents(c[b].montant) + cents(c[d].montant) === m && serres([c[a], c[b], c[d]]) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
+      if (cents(c[a].montant) + cents(c[b].montant) + cents(c[d].montant) === m && serres([c[a], c[b], c[d]], serre) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
     }
     if (!trouve) continue;
     prendre(f);
     const cles = trouve.map((l) => l.cle);
     for (const l of trouve) justifier(l, { justif: f.nom, plusieursDebits: cles });
   }
+}
+function rapprocherGroupes(lignes, fs, pris, prendre) {
+  const restants = () => lignes.filter((l) => l.statut === 'à justifier');
+  const justifier = justifierDans(lignes);
+  const libres = fs.filter((f) => f.montants.length);
+  unPourPlusieurs(lignes, libres, pris, prendre);
   // 2) un débit = somme de 2 fichiers (jamais un papier et son double)
   for (const l of restants()) {
     const m = cents(l.montant);
@@ -77,17 +85,21 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
   }
 }
 
+// papier lu par son nom : montants, date (jour connu ou non), date de paiement, nom collé, mots du fournisseur
+/** @param {{ nom: string }} f */
+export function fichierBanque(f) {
+  const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
+  // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
+  return { ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), jourConnu: jourDuNom(f.nom), paye: payeDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
+}
+
 /**
  * @param {{ operations: any[], fichiers: { nom: string, lien?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number }} o
  * operations : [{ compte, date, libelle, montant, sens }] lues sur les relevés ; regles : règles « releves » de la société (première qui répond gagne)
  */
 export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now() }) {
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const fs = (fichiers || []).map((f) => {
-    const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
-    // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
-    return { ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), jourConnu: jourDuNom(f.nom), paye: payeDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
-  });
+  const fs = (fichiers || []).map(fichierBanque);
   const pris = new Set(), servis = new Set(), lignes = [];
   const prendre = (f) => { for (const x of fs) if (memePapier(f, x)) pris.add(x); };
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));

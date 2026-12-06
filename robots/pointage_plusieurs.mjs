@@ -1,0 +1,59 @@
+// Pointage bancaire LMNP, 06/12/2026 (exigence COL9) : un papier pour plusieurs débits.
+// robots/pointage.mjs rapprochait déjà 2 ou 3 papiers d'un même débit (achats groupés), pas l'inverse : une facture payée en
+// 3 fois, un appel de fonds réglé en 2 prélèvements restaient « à justifier ». Deux règles, sur les débits encore à justifier :
+// 1) somme exacte : le papier vaut la somme de 2 ou 3 débits (même règle que FCI et Chelsy, api/_banque_societe.js
+//    unPourPlusieurs), avec les bornes du LMNP : papier à 100 jours au plus de chaque débit (comme le 1 papier = 1 débit),
+//    débits du groupe à 62 jours au plus entre eux (3 échéances mensuelles) ;
+// 2) échéances égales : le papier vaut n fois le même débit (n de 2 à 12) ; les k échéances déjà sur les relevés (k ≥ 2,
+//    à 45 jours au plus l'une de l'autre) sont justifiées, jamais plus de n (« echeances : k/n »).
+// Garde-fous (repris des sociétés) : un vrai mot du fournisseur commun au papier et à chaque débit (les mots du dossier du
+// bien, « Arles », « LMNP26 », ne comptent pas) ; papier rangé dans un bien payé par ce compte ; un papier déjà servi (1 papier
+// = 1 débit, attestation, référence, fournisseur, ticket groupé) ne sert jamais une 2e fois ; un avoir, un papier « Hors LMNP »
+// ou « pas un justificatif » ne sert pas. Un papier ne justifie jamais plus que son montant : le reste demeure « à justifier ».
+// Justification « approx » (à confirmer), comme les autres rapprochements par somme. Règle pure (tests/banque-lmnp-plusieurs.test.js).
+import { fichierBanque, unPourPlusieurs, memePapier, motsDe } from '../api/_banque_societe.js';
+
+export const FENETRE = 100, SERRE = 62, ECART_ECHEANCES = 45, ECHEANCES_MAX = 12;
+const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
+const cents = (x) => Math.round(Number(x) * 100);
+
+/**
+ * @param {any[]} resultat lignes du pointage (débits), modifiées sur place
+ * @param {string[]} justifs chemins des papiers LMNP (« LMNP26/Arles/2026-03-02 - … - 900,00 € - Arles.pdf »)
+ * @param {{ accepte?: (papier: string, ligne: any) => boolean, exclu?: (papier: string) => boolean }} [o]
+ */
+export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false } = {}) {
+  const servis = new Set(resultat.flatMap((l) => (l.statut === 'justifié' && l.justif ? String(l.justif).split(' + ') : [])));
+  const fs = (justifs || []).filter((j) => !servis.has(j) && !exclu(j)).map((j) => {
+    const parts = String(j).split('/'), base = parts.pop();
+    const dossier = new Set(motsDe(parts.join(' ')));
+    const f = fichierBanque({ nom: base });
+    return { ...f, nom: j, mots: new Set([...f.mots].filter((w) => !dossier.has(w))) };
+  }).filter((f) => f.montants.length && f.mots.size);
+  const pris = new Set();
+  const prendre = (f) => { for (const x of fs) if (memePapier(f, x)) pris.add(x); };
+  // 1) somme exacte de 2 ou 3 débits
+  unPourPlusieurs(resultat, fs, pris, prendre, { fenetre: FENETRE, serre: SERRE, accepte: (f, l) => accepte(f.nom, l) });
+  // 2) échéances égales, paiement fini ou en cours
+  for (const f of fs) {
+    if (pris.has(f) || !(f.paye || f.date)) continue;
+    const m = Math.max(...f.montants), ref = jour(f.paye || f.date);
+    const cands = resultat.filter((l) => l.statut === 'à justifier' && Math.abs(jour(l.date) - ref) <= FENETRE && accepte(f.nom, l) && motsDe(l.libelle).some((w) => f.mots.has(w)));
+    let choix = null;
+    for (const a of new Set(cands.map((l) => cents(l.montant)))) {
+      const n = a > 0 && m % a === 0 ? m / a : 0;
+      if (n < 2 || n > ECHEANCES_MAX) continue;
+      const suite = [];
+      for (const l of cands.filter((x) => cents(x.montant) === a).sort((x, y) => x.date.localeCompare(y.date))) {
+        if (suite.length && jour(l.date) - jour(suite[suite.length - 1].date) > ECART_ECHEANCES) break;
+        if (suite.length < n) suite.push(l);
+      }
+      if (suite.length >= 2 && (!choix || suite.length > choix.suite.length)) choix = { suite, n };
+    }
+    if (!choix) continue;
+    prendre(f);
+    const cles = choix.suite.map((l) => l.cle);
+    for (const l of choix.suite) resultat[resultat.indexOf(l)] = { ...l, statut: 'justifié', approx: true, justif: f.nom, plusieursDebits: cles, echeances: `${choix.suite.length}/${choix.n}` };
+  }
+  return resultat;
+}

@@ -47,6 +47,7 @@
 | `api/_banque_juge.js` | La banque juge (COL5, 05/12) : chaque débit pointé a un statut (justifié, décidé, sans facture, à justifier) ; « à justifier » de plus de 45 jours ou statut inconnu = bloquant |
 | `api/_banque_societe.js` | La banque juge les débits de FCI et Chelsy (COL5, 05/12) : papier par montant ou fournisseur dans le nom, règle « sans facture » du relevé (piece: false), décision « banque » écrite ; sinon « à justifier » |
 | `api/_banque_entrees.js` | La banque juge aussi les entrées d'argent de FCI et Chelsy (COL12, 06/12) : crédit reconnu (règle du relevé ou famille connue : coupons, dividendes, loyers, remboursements, intérêts) = classé ; inconnu = question obligatoire (decider_gestion) ; mois couvert sans entrée = sans objet |
+| `api/_lmnp_entrees.js` | La banque LMNP juge aussi les entrées d'argent (COL12, 06/12) : recette de l'onglet Recettes (même montant à ±3 jours) ou versement d'une plateforme rapproché = classée ; virement entre tes comptes classé ; inconnue = question « c'est quoi ? » (decider_lmnp, libellé gardé) |
 | `api/_facturx.js` | Factures électroniques reçues (COL10, 06/12) : lit le XML d'un PDF Factur-X, d'un UBL ou d'un CII (fournisseur, n°, date, HT, TVA, TTC, SIREN), sans plateforme ni abonnement ; le fichier d'origine n'est jamais modifié |
 | `api/_cloture.js` | Verrou des écritures, option B (S2, 05/12) : à la signature d’un exercice passé, instantané déposé dans OneDrive sans écraser et empreinte gardée ; recalculé chaque nuit, un centime de différence = alerte bloquante |
 | `api/_controles_compta.js` | Contrôles bloquants des déclarations (lot 2, 05/12) : terrain amorti, amortissement qui crée un déficit, composants ≠ prix hors terrain, 2042 C PRO ≠ 2031, compte du 3916 disparu ; seuils LMP 23 000 € / autres revenus et 100-120 nuits (L13, 06/12) |
@@ -138,6 +139,7 @@
 | `robots/package.json` | Dépendances des robots |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
 | `robots/pointage.mjs` | Règles du pointage : chaque débit doit avoir un justificatif (aucune IA) |
+| `robots/pointage_plusieurs.mjs` | Pointage LMNP : un papier pour plusieurs débits (COL9, 06/12) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements ; jamais plus que le montant du papier |
 | `robots/sites.mjs` | Robots des autres sites LMNP (une fiche par site) |
 
 ## scripts/, pc/, outils/
