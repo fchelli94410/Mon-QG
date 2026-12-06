@@ -456,7 +456,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
-      couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet »
+      if (!(x.erreurs || []).length) couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet » ; COL20 : relevé aux lignes illisibles = pas couvert
     }
   }
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
@@ -467,7 +467,9 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
   const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
-  return { juge: { ...juge, lignes: undefined, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+  // 06/12 (COL20) : débits par mois pour la case générique « Factures et justificatifs du mois », débits récurrents sans case
+  const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() });
+  return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
@@ -538,6 +540,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
+  Object.assign(data, await import('./_case_generique.js').then((m) => m.appliquerCaseGenerique(data, jugeBanque && /** @type {any} */ (jugeBanque).generique, m.idsGeneriques(soc)))); // COL20 : jamais verte seule
   data.boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(data, data.groupes, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (data.boites.erreur) data.erreursLecture.push(data.boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié », source dans boites.trous ; année close jamais touchée
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
