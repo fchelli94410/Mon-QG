@@ -102,7 +102,7 @@ export async function poserQuestionsBoite(etats, an, { poser, ajouter = null, fi
   const alerte = alerter || ((x) => /** @type {any} */ (P).alerteVerrou(x));
   const validees = [];
   for (const e of (etats || []).filter((x) => x && !x.erreur && SOCIETES_BOITE.includes(x.societe))) {
-    if (await estSignee(e.societe, an).catch(() => false)) { validees.push(e.societe); await alerte({ decl: e.societe, an, sujet: 'boite', quoi: 'fichiers de la boîte à classer' }).catch(() => {}); }
+    if (await estSignee(e.societe, an).catch(() => false)) { validees.push(e.societe); await alerte({ decl: e.societe, an, sujet: 'boite', genre: 'fichier', pieces: (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => ({ id: f.id, nom: f.nom }))) }).catch(() => {}); } // une alerte par lot de fichiers (nouveau fichier = nouvelle alerte)
   }
   const lus = (etats || []).filter((e) => e && !e.erreur && SOCIETES_BOITE.includes(e.societe) && !validees.includes(e.societe));
   const ids = lus.flatMap((e) => (e.groupes || []).flatMap((g) => (g.aClasser || []).map((f) => f.id))).filter(Boolean);
@@ -149,7 +149,8 @@ export async function repondreBoite(action, choix, deps = {}) {
     try { r = await decider(at, action.societe, action.an, `fic|${id}`, decision, { apprendre: action.regle === true }); }
     catch (e) {
       if (!(e && e.verrou)) throw e;
-      const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: action.societe, an: Number(action.an), sujet: 'boite', quoi: 'fichiers de la boîte à classer' });
+      const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: action.societe, an: Number(action.an), sujet: 'boite', genre: 'fichier', pieces: fichiers.map((id) => ({ id })),
+        reponse: { choix, outil: 'decider_gestion', societe: action.societe, an: Number(action.an), decision, cles: fichiers.map((id) => `fic|${id}`), apprendre: action.regle === true } }); // V6 : la réponse de Franck est dans la tâche : la correction avec motif ne redemande rien
       return { decision, ranges, deja_tranches: deja, annee_validee: true, alerte: al && al.texte };
     }
     if (r && r.erreur) throw new Error(r.erreur);

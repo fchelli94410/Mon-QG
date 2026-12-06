@@ -67,7 +67,14 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.erreur) throw new Error(d.erreur || d.message);
       charger(true);
-    } catch (e) { bouton.disabled = false; bouton.textContent = 'Réessayer'; }
+    } catch (e) { echecDecision(bouton, e); }
+  }
+  // 06/12 (V6) : le texte du serveur est montré à côté du bouton (ex. 423 « Année validée : demande la correction à Claude avec un motif »)
+  function echecDecision(bouton, e) {
+    bouton.disabled = false; bouton.textContent = 'Réessayer';
+    let p = bouton.parentNode && bouton.parentNode.querySelector('.erreur-decision');
+    if (!p) { p = document.createElement('span'); p.className = 'erreur erreur-decision'; bouton.after(p); }
+    p.textContent = ' ' + window.QG_lisible((e && e.message) || 'Enregistrement impossible, réessaie.');
   }
   const decider = (cles, decision, bouton) => envoyer({ cles, decision }, bouton);
   function classer(id, bouton) {

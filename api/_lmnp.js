@@ -3,7 +3,7 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
-import { porteEcriture, avecVersion, anneesTouchees } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
+import { porteEcriture, avecVersion, anneesTouchees, verrouPeriode, enFile } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
@@ -306,11 +306,9 @@ export async function deciderPointage(at, an, cle, decision, { motif } = /** @ty
   if (!an) return { erreur: 'année illisible' };
   if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/.test(String(cle || '')) /* 06/12 : « |r2 » = 2e paiement PayPal identique du jour */ || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
-  const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
-    .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
-  const decisions = await lireJsonStrict(at, decisionsChemin(an));
-  // V6 : version « en attente » puis confirmée seulement si OneDrive a accepté ; l'ancienne décision reste lisible
-  const { version } = await avecVersion({ verrou, cle, avant: decisions[cle], apres: decision }, async () => { decisions[cle] = decision; await ecrire(decisionsChemin(an), decisions); });
+  const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
+  // V6 : même file que les autres écritures du fichier ; version « en attente » puis confirmée seulement si OneDrive a accepté
+  const { version } = await enFile(`decisions|${decisionsChemin(an)}`, async () => { const decisions = await lireJsonStrict(at, decisionsChemin(an)); return avecVersion({ verrou, cle, avant: decisions[cle], apres: decision }, async () => { decisions[cle] = decision; await ecrire(decisionsChemin(an), decisions); }); });
   const p = await contenuJson(at, pointageChemin(an)).catch((e) => { if (e.reconnect) throw e; return null; }); // décision déjà gardée : mise à jour au prochain passage
   if (p && Array.isArray(p.lignes)) {
     for (const l of p.lignes) if (l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)) { l.statut = 'décidé'; l.raison = decision; delete l.parDefaut; delete l.destination; } // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
@@ -333,14 +331,17 @@ export function decisionValide(cle, decision) {
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|doublon|suivre|[a-z]+\|[a-z0-9]+)$/i.test(decision); // 05/12 (COL4) : « doublon », « suivre » (nouveau papier à suivre) = ce fichier seul, rien appris
   return false;
 }
+/** @returns {Promise<any>} */
 export async function deciderDoc(at, an, cle, decision, { motif } = /** @type {{ motif?: string }} */ ({})) {
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
-  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an, ans: anneesTouchees(cle, decision, an) }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée (et années voisines touchées) = motif écrit
+  const ans = anneesTouchees(cle, decision, an);
+  let { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an, ans }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée (et années voisines touchées) = motif écrit
+  return enFile(`decisions|${decisionsChemin(an)}`, async () => { // V6 : une réponse après l'autre sur ce fichier (aucune perdue)
   const decisions = await lireJsonStrict(at, decisionsChemin(an));
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
-  const avantV = decisions[cle];
+  const avantV = decisions[cle], ans2 = anneesTouchees(cle, decision, an, avantV); if (ans2.length > ans.length) verrou = await verrouPeriode({ decl: 'lmnp', an, ans: ans2, motif }); // V6 : retirer un « ignore » touche aussi les années voisines
   decisions[cle] = valeur;
   // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fiche lue) ; fiche absente ou base en panne = rien appris
   if (cle.startsWith('fic|')) {
@@ -354,6 +355,7 @@ export async function deciderDoc(at, an, cle, decision, { motif } = /** @type {{
   });
   cache = null;
   return version ? { ok: true, version } : { ok: true };
+  });
 }
 // Applique les réponses de Franck aux cases d'un document (pur, testable) :
 // « sans objet » → la case compte comme réglée (le document n'existe pas) ;
@@ -805,6 +807,7 @@ export async function ajouterChargeLMNP(at, an, l) {
   const anR = Number(an) || Number(String(l.date).slice(0, 4));
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif: l.motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : année validée = motif écrit
   const chemin = registreChemin(anR);
+  return enFile(`registre|${chemin}|Charges`, async () => { // V6 : deux ajouts en même temps n'écrivent plus sur la même ligne
   const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Charges')`;
   const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
   if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
@@ -818,6 +821,7 @@ export async function ajouterChargeLMNP(at, an, l) {
     const r = await fetch(`${ws}/range(address='A${n}:J${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [v.valeurs] }) }); if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')'); });
   cacheChiffres = null;
   return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs, ...(version ? { version } : {}) };
+  });
 }
 
 // 03/12 : Claude met à jour UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse.

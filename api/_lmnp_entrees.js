@@ -29,7 +29,7 @@ import { fichierBanque } from './_banque_societe.js';
 import { dateRegistre, centimes } from './_lmnp_calculs.js';
 import { POINTAGE } from './_config.js';
 import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune tolérance en euros
-import { porteEcriture, avecVersion } from './_porte.js';
+import { porteEcriture, avecVersion, enFile } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
 
 const E = POINTAGE.entrees;
@@ -220,7 +220,9 @@ export async function deciderEntreeLMNP(at, an, cle, decision, libelle, { motif 
   const L = await import('./_lmnp.js');
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
-  const chemin = L.decisionsChemin(an), decisions = await L.lireJsonStrict(at, chemin);
+  const chemin = L.decisionsChemin(an);
+  return enFile(`decisions|${chemin}`, async () => { // V6 : même file que deciderDoc et deciderPointage sur ce fichier
+  const decisions = await L.lireJsonStrict(at, chemin);
   const avantV = decisions[cle];
   decisions[cle] = d;
   decisions[cleLibelle(cle)] = l;
@@ -230,4 +232,5 @@ export async function deciderEntreeLMNP(at, an, cle, decision, libelle, { motif 
   });
   L.oublierCaches();
   return version ? { ok: true, version } : { ok: true };
+  });
 }

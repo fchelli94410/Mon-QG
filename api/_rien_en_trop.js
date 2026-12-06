@@ -228,7 +228,7 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
   const memo = (await etatLire(CLE_POSEES)) || {}, deja = new Set(Array.isArray(memo.cles) ? memo.cles : []);
   const toutes = questionsRienEnTrop(verdicts, an).filter((q) => !deja.has(q.cle));
   const bloquees = signee ? toutes.filter((q) => q.action.genre === 'ndf') : [];
-  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', quoi: `${bloquees.length} facture(s) payée(s) de ta poche hors note de frais` }).catch(() => {});
+  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: bloquees.map((q) => ({ id: q.action.debit, nom: `${q.action.nom} (${q.action.debit})` })) }).catch(() => {}); // une alerte par lot de débits
   const qs = toutes.filter((q) => !bloquees.includes(q));
   if (!qs.length) return { posees: 0, enAttente: 0, ...(bloquees.length ? { anneeValidee: bloquees.length } : {}) };
   const quota = (await etatLire(CLE_QUOTA)) || {}, place = resteQuota(quota, auj, max);
@@ -280,7 +280,8 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
       try { r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`); }
       catch (e) {
         if (!(e && e.verrou)) throw e;
-        const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: 'lmnp', an: Number(action.an), sujet: 'rien-en-trop-ndf', quoi: 'note de frais' });
+        const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: 'lmnp', an: Number(action.an), sujet: 'rien-en-trop-ndf', genre: 'débit', pieces: [{ id: action.debit, nom: `${action.nom || action.piece} (${action.debit})` }],
+          reponse: { choix, outil: 'decider_lmnp', an: Number(action.an), cle: action.debit, decision: `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`, fichier: action.nom || action.piece } }); // V6 : réponse de Franck gardée dans la tâche
         decision = 'année validée : à corriger avec un motif via Claude'; deja = al && al.texte ? al.texte : decision;
       }
       if (r && r.erreur) throw new Error(r.erreur);

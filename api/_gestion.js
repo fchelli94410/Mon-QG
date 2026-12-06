@@ -3,7 +3,7 @@
 // Un document compte pour une période si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
-import { porteEcriture, avecVersion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
+import { porteEcriture, avecVersion, enFile } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -614,13 +614,9 @@ export async function noterChiffre(a, souvenirs = null) {
     return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };
   });
 }
-// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable)
-const files = new Map();
-export function enFile(nom, fn) {
-  const p = (files.get(nom) || Promise.resolve()).then(fn, fn);
-  files.set(nom, p.catch(() => {}));
-  return p;
-}
+// File d'attente par nom : une écriture après l'autre dans ce serveur (pure, testable) ; 06/12 (V6) : la même pour toutes les
+// écritures compta (api/_porte.js) : LMNP et sociétés partagent la file d'un même fichier
+export { enFile } from './_porte.js';
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
   .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
 // 06/12 (2e relecture, COL12) : une décision sur une entrée (clé …|c, …|c2) garde le libellé de l'entrée (clé libelle|<clé>) :
@@ -631,15 +627,30 @@ export function libelleDecision(cle, libelle) {
   if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
   return { cle: `libelle|${cle}`, valeur: l };
 }
+// 06/12 (V6) : « doc|…|unique » vaut aussi pour les années qui lisent celle-ci (decisionsAvecUniques : an-3 à an+1)
+/** @param {string} cle @param {number} an */
+export const anneesGestion = (cle, an) => (/^doc\|.*\|unique$/.test(String(cle)) ? [an - 1, an, an + 1, an + 2, an + 3] : [an]);
+/** 06/12 (V6) : lot de l'écran (plusieurs clés) vérifié EN ENTIER avant la première écriture : une clé illisible, ou une année
+ * signée (toutes les années touchées par toutes les clés) sans motif = tout est refusé, rien n'est écrit.
+ * @param {string} societe @param {any} an @param {string[]} cles @param {string} decision @param {{ motif?: string, lire?: () => Promise<any>, lireEtat?: (k: string) => Promise<any> }} [o] */
+export async function verifierLotGestion(societe, an, cles, decision, { motif = '', lire, lireEtat } = {}) {
+  const soc = societeDe(societe);
+  if (!(an = anValide(an))) return { erreur: 'année illisible' };
+  const mauvaise = (cles || []).find((c) => !soc || !decisionGestionValide(c, decision, soc) || (libelleDecision(c, '') || {}).erreur);
+  if (!soc || !cles || !cles.length || mauvaise !== undefined) return { erreur: `décision illisible${mauvaise ? ` (${String(mauvaise).slice(0, 60)})` : ''} : rien n'est écrit` };
+  await porteEcriture({ periode: { decl: soc.id, an, ans: cles.flatMap((c) => anneesGestion(c, an)) }, motif, ...(lire ? { lire } : {}), ...(lireEtat ? { lireEtat } : {}) });
+  return { ok: true };
+}
 /** 06/12 (COL4) : apprendre = faux → la règle du fournisseur n'est pas retenue (réponse sur un fichier à fiche douteuse) */
-/** 06/12 (V6) : motif = écrit obligatoire si la période (société, année) est validée par Franck ; l'ancienne décision est gardée. */
+/** 06/12 (V6) : motif = écrit obligatoire si la période (société, année) est validée par Franck ; l'ancienne décision est gardée.
+ * @returns {Promise<any>} */
 export async function deciderGestion(at, societe, an, cle, decision, { libelle = '', apprendre = true, motif = '' } = {}) {
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
   const lib = libelleDecision(cle, libelle);
   if (lib && lib.erreur) return { erreur: lib.erreur };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
-  const { verrou } = await porteEcriture({ periode: { decl: soc.id, an, ans: /^doc\|.*\|unique$/.test(cle) ? [an - 1, an, an + 1, an + 2, an + 3] : [an] }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit ; « …|unique » vaut aussi pour les années qui lisent celle-ci (decisionsAvecUniques)
+  const { verrou } = await porteEcriture({ periode: { decl: soc.id, an, ans: anneesGestion(cle, an) }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const chemin = soc.decisions(an);
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
   // 04/12 (audit) : même file d'attente que noter_chiffre (2 réponses de Franck en même temps : l'une effaçait l'autre)

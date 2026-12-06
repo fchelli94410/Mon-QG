@@ -4,8 +4,8 @@
 // l'ancienne décision reste lisible. Les robots de nuit ne posent plus de question sur une année signée (alerte unique).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { porteEcriture, verrouPeriode, avecVersion, versionsDe, motifValide, MOTIF_MIN, MESSAGE_VERROU, alerteVerrou } from '../api/_porte.js';
-import { deciderGestion } from '../api/_gestion.js';
+import { porteEcriture, verrouPeriode, avecVersion, versionsDe, motifValide, MOTIF_MIN, MESSAGE_VERROU, alerteVerrou, alertesVerrou, reconcilierVersions } from '../api/_porte.js';
+import { deciderGestion, verifierLotGestion } from '../api/_gestion.js';
 import { deciderDoc, deciderPointage, ajouterChargeLMNP, majReportLMNP } from '../api/_lmnp.js';
 import { anneesTouchees } from '../api/_porte.js';
 import { deciderEntreeLMNP } from '../api/_lmnp_entrees.js';
@@ -85,21 +85,23 @@ test('écriture qui échoue (exception ou { erreur }) : aucune version enregistr
 });
 
 // ---------- Bout en bout : les vrais points d'écriture avec une fausse base et un faux OneDrive ----------
-async function avecFaux(etatInit, fichiersInit, fn, { putStatus = 200 } = {}) {
+async function avecFaux(etatInit, fichiersInit, fn, { putStatus = 200, postEchoue = () => false } = {}) {
   const avant = globalThis.fetch, env = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_KEY };
   process.env.SUPABASE_URL = 'https://faux.supabase.local'; process.env.SUPABASE_SERVICE_KEY = 'x';
   const etat = new Map(Object.entries({ sauvegarde: { quand: new Date().toISOString() }, ...etatInit }));
-  const ecrits = [];
+  const ecrits = [], fichiers = new Map();
+  let posts = 0;
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
   globalThis.fetch = async (url, o = {}) => {
     url = decodeURIComponent(String(url));
     if (url.includes('faux.supabase.local')) {
       if (url.includes('qg_etat?select')) { const k = /cle=eq\.(.*)$/.exec(url)[1]; return json(etat.has(k) ? [{ valeur: etat.get(k), maj: 'x' }] : []); }
-      if (url.includes('qg_etat?on_conflict')) { const [l] = JSON.parse(o.body); etat.set(l.cle, l.valeur); return new Response('', { status: 201 }); }
+      if (url.includes('qg_etat?on_conflict')) { const [l] = JSON.parse(o.body); if (postEchoue(++posts, l)) return new Response('panne', { status: 500 }); etat.set(l.cle, l.valeur); return new Response('', { status: 201 }); }
       return json([]);
     }
     if (url.includes('graph.microsoft.com')) {
-      if (o.method === 'PUT' || o.method === 'PATCH') { ecrits.push({ url, body: o.body }); return new Response('', { status: putStatus }); }
+      if (o.method === 'PUT' || o.method === 'PATCH') { ecrits.push({ url, body: o.body }); if (putStatus < 300 && o.method === 'PUT') fichiers.set(url, o.body); await new Promise((r) => setTimeout(r, 5)); return new Response('', { status: putStatus }); }
+      if (fichiers.has(url)) return new Response(fichiers.get(url), { status: 200 });
       const f = Object.entries(fichiersInit).find(([k]) => url.includes(k));
       return f ? json(f[1]) : new Response('', { status: 404 });
     }
@@ -204,15 +206,103 @@ test('ajouterChargeLMNP et majReportLMNP : refus sans motif, version avec motif,
 });
 
 // ---------- Constat 2 : questions de la nuit sur une année signée ----------
-test('alerte unique (une seule fois par année et sujet), texte lisible', async () => {
-  const e = faussesCles(), taches = [];
-  const deps = { lireEtat: e.lire, ecrireEtat: e.ecrire, tache: async (t) => { taches.push(t); } };
-  const a1 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite' }, deps);
-  const a2 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite' }, deps);
-  assert.equal(a1.nouvelle, true); assert.equal(a2.nouvelle, false);
-  assert.match(a1.texte, /FCI 2025 : année validée : à corriger avec un motif via Claude/);
-  assert.equal(taches.length, 1);
-  assert.equal(taches[0].source_id, 'verrou:fci:2025:boite');
+test('constat 4 : alerte par anomalie (empreinte + pièces), faite seulement après la tâche, sinon réessayée ; texte avec nombre et noms', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG }), taches = [];
+  let panne = true;
+  const deps = { lireEtat: e.lire, ecrireEtat: e.ecrire, tache: async (t) => { if (panne) throw new Error('cœur en panne'); taches.push(t); return { action: 'cree' }; } };
+  const pieces = [{ id: 'V1', nom: 'scan 1.pdf' }, { id: 'V2', nom: 'scan 2.pdf' }];
+  const a1 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces }, deps);
+  assert.deepEqual([a1.nouvelle, a1.faite], [true, false], 'tâche pas créée : alerte pas faite');
+  assert.match(a1.texte, /FCI 2025 : année validée : à corriger avec un motif via Claude \(2 fichiers : scan 1\.pdf, scan 2\.pdf\)/);
+  assert.ok(a1.id.includes(SIG.empreinte.slice(0, 12)), 'empreinte dans l’identifiant');
+  panne = false;
+  const a2 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces }, deps);
+  assert.deepEqual([a2.nouvelle, a2.faite], [false, true], 'réessayée puis faite');
+  const a3 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces }, deps);
+  assert.deepEqual([a3.nouvelle, a3.faite], [false, true]);
+  assert.equal(taches.length, 1, 'une seule tâche pour la même anomalie');
+  const a4 = await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces: [...pieces, { id: 'V3', nom: 'scan 3.pdf' }] }, deps);
+  assert.equal(a4.nouvelle, true, 'nouvelle pièce = nouvelle alerte');
+  assert.equal(taches.length, 2);
+  // nouvelle signature : nouvelle alerte pour les mêmes pièces
+  e.m.set('signature:fci:2025', { ...SIG, empreinte: 'autre000000000' });
+  assert.equal((await alerteVerrou({ decl: 'fci', an: 2025, sujet: 'boite', pieces }, deps)).nouvelle, true);
+  assert.equal((await alertesVerrou(e.lire)).length, 3);
+});
+
+test('constat 1 : écriture réussie mais confirmation en échec = pas d’erreur, « à confirmer » visible, réconciliée la nuit', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG });
+  let ecritures = 0;
+  const ecrire = async (k, v) => { if (k.startsWith('versions:') && ++ecritures === 2) throw new Error('mémoire 500'); return e.ecrire(k, v); };
+  const verrou = await verrouPeriode({ decl: 'fci', an: 2025, motif: MOTIF, lireEtat: e.lire });
+  let ecrit = 0;
+  const r = await avecVersion({ verrou, cle: 'k', avant: 'a', apres: 'b', lireEtat: e.lire, ecrireEtat: ecrire }, async () => { ecrit++; });
+  assert.equal(ecrit, 1);
+  assert.equal(r.version.etat, 'à confirmer');
+  assert.deepEqual((await versionsDe('fci', 2025, 'k', e.lire)).map((v) => v.etat), ['à confirmer'], 'versionsDe la montre');
+  const n = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'b', lireEtat: e.lire, ecrireEtat: e.ecrire });
+  assert.equal(n.confirmees, 1);
+  assert.deepEqual((await versionsDe('fci', 2025, 'k', e.lire)).map((v) => [v.etat, v.version]), [['confirmée', 1]]);
+  // « en attente » restée (serveur arrêté) : fichier différent et plus d'une heure = retirée ; « à confirmer » différente = divergente
+  e.m.set('versions:fci:2025', [{ id: 'x1', cle: 'k2', etat: 'en attente', apres: 'z', quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte }, { id: 'x2', cle: 'k3', etat: 'à confirmer', apres: 'z', quand: '2026-12-06T08:00:00Z', signature: SIG.empreinte }]);
+  const n2 = await reconcilierVersions({ decl: 'fci', an: 2025, valeur: async () => 'autre', maintenant: now, lireEtat: e.lire, ecrireEtat: e.ecrire });
+  assert.deepEqual(n2, { confirmees: 0, retirees: 1, divergentes: 1 });
+  assert.deepEqual((await versionsDe('fci', 2025, null, e.lire)).map((v) => [v.cle, v.etat]), [['k3', 'divergente']]);
+});
+
+test('constat 1 : deciderGestion, confirmation en échec : la décision est écrite, réponse ok, version « à confirmer »', async () => {
+  const cle = 'doc|banque|releve|2025-10';
+  await avecFaux({ 'signature:fci:2025': SIG }, { 'décisions.json': { [cle]: 'introuvable' } }, async ({ etat, ecrits }) => {
+    const r = await deciderGestion('t', 'fci', 2025, cle, 'sansobjet', { motif: MOTIF });
+    assert.equal(r.ok, true);
+    assert.equal(r.version.etat, 'à confirmer');
+    assert.equal(JSON.parse(ecrits[0].body)[cle], 'sansobjet');
+    assert.deepEqual(etat.get('versions:fci:2025').map((v) => v.etat), ['en attente'], 'marque impossible aussi : reste en attente, réconciliée la nuit');
+  }, { postEchoue: (n, l) => l.cle === 'versions:fci:2025' && n >= 2 });
+});
+
+test('constat 2 : deux deciderDoc en même temps = deux décisions dans le fichier (même file d’attente)', async () => {
+  await avecFaux({}, {}, async ({ ecrits }) => {
+    const [a, b] = await Promise.all([deciderDoc('t', 2026, 'fic|AAAA1111', 'doublon'), deciderDoc('t', 2026, 'fic|BBBB2222', 'doublon')]);
+    assert.deepEqual([a, b], [{ ok: true }, { ok: true }]);
+    const dernier = JSON.parse(ecrits.filter((x) => /cisions\.json/.test(x.url)).pop().body);
+    assert.equal(dernier['fic|AAAA1111'], 'doublon');
+    assert.equal(dernier['fic|BBBB2222'], 'doublon');
+    // entrée LMNP et pointage sur le même fichier, en même temps
+    await Promise.all([deciderPointage('t', 2026, 'BRED|2026-05-02|12,00', 'perso'), deciderEntreeLMNP('t', 2026, 'banque|BRED|2026-03-02|120.00|c', 'caution du locataire', 'VIR DUPONT')]);
+    const fin = JSON.parse(ecrits.filter((x) => /cisions\.json/.test(x.url)).pop().body);
+    assert.deepEqual(['fic|AAAA1111', 'fic|BBBB2222', 'BRED|2026-05-02|12,00', 'banque|BRED|2026-03-02|120.00|c'].map((k) => k in fin), [true, true, true, true]);
+  });
+});
+
+test('constat 3 : retirer un « ignore » qui touchait une année voisine signée demande le motif', async () => {
+  const sig = { ...SIG, declaration: 'lmnp' };
+  await avecFaux({ 'signature:lmnp:2025': sig }, { 'décisions.json': { 'fic|ABCD1234': 'ignore' } }, async ({ etat, ecrits }) => {
+    await assert.rejects(deciderDoc('t', 2026, 'fic|ABCD1234', 'arles|dpe'), (x) => x.verrou && /lmnp 2025/.test(x.message));
+    assert.equal(ecrits.length, 0, 'refus avant toute écriture');
+    const r = await deciderDoc('t', 2026, 'fic|ABCD1234', 'arles|dpe', { motif: 'c’est le DPE d’Arles, pas à ignorer' });
+    assert.deepEqual([r.version.avant, r.version.apres], ['ignore', 'arles|dpe']);
+    assert.equal(confirmees(etat, 'versions:lmnp:2025').length, 1);
+  });
+});
+
+test('constat 7 : lot de l’écran vérifié en entier avant la 1re écriture ; liste de la 2e année en échec = 1re retirée', async () => {
+  const e = faussesCles({ 'signature:fci:2025': SIG }), sauv = async () => ({ quand: new Date().toISOString() });
+  // 2026 non signée, mais la clé « unique » touche 2025 signée : tout le lot est refusé
+  await assert.rejects(verifierLotGestion('fci', 2026, ['doc|banque|releve|2026-10', 'doc|juridique|statuts|unique'], 'introuvable', { lire: sauv, lireEtat: e.lire }), (x) => x.verrou);
+  assert.match((await verifierLotGestion('fci', 2026, ['doc|banque|releve|2026-10', 'pas une clé'], 'sansobjet', { lire: sauv, lireEtat: e.lire })).erreur, /illisible.*rien n'est écrit/);
+  assert.deepEqual(await verifierLotGestion('fci', 2026, ['doc|banque|releve|2026-10', 'doc|banque|releve|2026-11'], 'sansobjet', { lire: sauv, lireEtat: e.lire }), { ok: true });
+  const { readFileSync } = await import('node:fs');
+  const home = readFileSync(new URL('../api/home.js', import.meta.url), 'utf8'), i = home.indexOf("op === 'gestion-decision') {");
+  assert.ok(home.indexOf('verifierLotGestion(', i) < home.indexOf('deciderGestion(at', i), 'home.js vérifie le lot avant la boucle');
+  // deux années signées : la liste de la 2e refuse → la 1re est retirée, rien n'est écrit
+  e.m.set('signature:fci:2026', { ...SIG, empreinte: 'sig2026000000' });
+  const verrou = await verrouPeriode({ decl: 'fci', an: 2025, ans: [2025, 2026], motif: MOTIF, lireEtat: e.lire });
+  let ecrit = 0;
+  const ecrire = async (k, v) => { if (k === 'versions:fci:2026') throw new Error('mémoire 500'); return e.ecrire(k, v); };
+  await assert.rejects(avecVersion({ verrou, cle: 'k', avant: 'a', apres: 'b', lireEtat: e.lire, ecrireEtat: ecrire }, async () => { ecrit++; }), (x) => x.status === 423);
+  assert.equal(ecrit, 0);
+  assert.deepEqual(e.m.get('versions:fci:2025'), []);
 });
 
 test('boîte : pas de question pour une société dont l’année est signée ; réponse refusée (verrou) = question close, alerte', async () => {
@@ -232,6 +322,17 @@ test('boîte : pas de question pour une société dont l’année est signée ; 
   assert.equal(rep.annee_validee, true);
   assert.equal(rep.ranges, 0);
   assert.equal(alertes.length, 2);
+  assert.deepEqual(alertes[1].reponse.cles, ['fic|V1'], 'la réponse de Franck est gardée pour la correction');
+  // avec la vraie alerte : après la question close, l'anomalie reste visible (verrou-alertes) et la tâche porte la réponse
+  const e = faussesCles({ 'signature:fci:2025': SIG }), taches = [];
+  await repondreBoite({ type: 'boite_quoi', societe: 'fci', an: 2025, groupe: 'banque', doc: 'releve', fichiers: ['V9'] }, 'Oui', {
+    jeton: async () => 't', lireDecisions: async () => ({ decisions: {} }),
+    decider: async () => { throw Object.assign(new Error(MESSAGE_VERROU), { status: 423, verrou: true }); },
+    alerter: (a) => alerteVerrou(a, { lireEtat: e.lire, ecrireEtat: e.ecrire, tache: async (t) => { taches.push(t); return { action: 'cree' }; } }) });
+  const vues = await alertesVerrou(e.lire);
+  assert.equal(vues.length, 1);
+  assert.match(vues[0].texte, /FCI 2025 : année validée/);
+  assert.match(taches[0].detail, /decider_gestion.*banque\|releve.*fic\|V9/);
 });
 
 test('rien en trop : pas de question « note de frais » sur une année LMNP signée ; réponse refusée = close, alerte', async () => {

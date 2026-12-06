@@ -15,7 +15,7 @@ import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLien
 import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
-import { etatGestion, deciderGestion } from './_gestion.js';
+import { etatGestion, deciderGestion, verifierLotGestion } from './_gestion.js';
 import { etatPerso, estimer2026, annee2026 } from './_perso.js';
 import { BASE as BASE_COMMUNE, baseAffichee, lireCommun, modifierCommun, vueCommun } from './_commun.js';
 import { etatChelsy } from './_chelsy.js';
@@ -441,6 +441,8 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
         const b = (req.body && typeof req.body === 'object') ? req.body : {};
         if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
         const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
+        const lot = await verifierLotGestion(b.societe, b.an, cles, b.decision, { motif: b.motif }); // V6 : tout le lot vérifié avant la 1re écriture
+        if (lot.erreur) return send(res, 400, lot);
         for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision, { motif: b.motif }); if (r.erreur) return send(res, 400, r); } // 06/12 (V6) : année validée = motif écrit
         return send(res, 200, { ok: true });
       }
