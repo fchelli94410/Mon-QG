@@ -100,18 +100,21 @@ foreach ($f in $d.chemins) {
     $z.Dispose(); $fs.Dispose() }
   catch { Write-Output ('  illisible : ' + $_.Exception.Message); continue }
   Write-Output ('  lignes : ' + $lignes.Count)
-  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('MDP','Homonyme','Note perso Franck') -contains ([string]$v).Trim()) { $aTitre = $true } } }
+  $norme = { param($t) (([string]$t) -replace '\\s+', ' ').Trim().ToLower() }
+  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('mdp','homonyme','note perso franck') -contains (& $norme $v)) { $aTitre = $true } } }
   Write-Output ('  colonne MDP trouvee : ' + $aTitre)
-  if (-not $aTitre) { Write-Output ('  titres : ' + (($lignes[0] | ForEach-Object { [string]$_ }) -join ' | ')); continue }
-  $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = 3; $ip = 4
+  if (-not $aTitre) { continue }
+  $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = -1; $ip = -1
   foreach ($c in $lignes) {
-    # colonnes repérées par leur titre (l'ordre des colonnes peut changer d'un tableau à l'autre)
-    for ($j = 0; $j -lt $c.Count; $j++) { if ($c[$j] -eq 'Identifiant') { $iu = $j }; if (@('MDP','Homonyme','Note perso Franck') -contains $c[$j]) { $ip = $j } }
-    if ($c.Count -lt 5 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
+    # chaque tableau a sa ligne de titres : les colonnes identifiant et mot de passe sont repérées par leur titre
+    if ((& $norme $c[0]) -eq 'n°') { $iu = -1; $ip = -1
+      for ($j = 0; $j -lt $c.Count; $j++) { $t = & $norme $c[$j]; if ($t -eq 'identifiant') { $iu = $j }; if (@('mdp','homonyme','note perso franck') -contains $t) { $ip = $j } }
+      continue }
+    if ($c.Count -lt 3 -or $ip -lt 0 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
     if (-not $L.Contains("$n")) { $L["$n"] = @{ site = ($c[1] -replace '\\s+', ' '); u = ''; p = '' } }
-    $u = ([string]$c[$iu] -replace '\\s*\\(.*$', '').Trim(); $p = [string]$c[$ip]
+    $u = ''; if ($iu -ge 0) { $u = ([string]$c[$iu] -replace '\\s*\\(.*$', '').Trim() }; if (-not $u -and $d.ids) { $u = [string]$d.ids."$n" }; $p = ([string]$c[$ip]).Trim()
     if (-not $L["$n"].u -and $u) { $L["$n"].u = $u }
     if (-not $L["$n"].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L["$n"].p = $p }
   }
@@ -211,12 +214,24 @@ export function cheminsTableau(env = process.env) {
   // le tableau Excel (sans numéro de version) passe en premier : c'est le tableau en cours de Franck
   return [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
 }
+// Identifiants (pas des secrets) de la liste de l'appli, pour les tableaux de Franck qui n'ont pas de colonne Identifiant.
+export function identifiantsConnus() {
+  try {
+    const f = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config', 'sites-depart.json');
+    const ids = {};
+    for (const l of JSON.parse(fs.readFileSync(f, 'utf8')).sites || []) {
+      const u = String(l.fiche?.identifiant || '').replace(/\s*\(.*$/, '').trim();
+      if (l.n && u) ids[l.n] = u;
+    }
+    return ids;
+  } catch { return {}; }
+}
 function importer(auto = false) {
   const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
-  if (auto && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
+  if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() }) };
   const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
   if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
   for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {

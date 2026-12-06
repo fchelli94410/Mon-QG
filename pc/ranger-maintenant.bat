@@ -14,6 +14,6 @@ if not defined QG (
 )
 set "QG_BUREAU=%~dp0."
 cd /d "%QG%"
-node pc\coffre.mjs --importer-auto
+node pc\coffre.mjs --importer-auto --encore
 echo.
 pause
