@@ -14,7 +14,10 @@ const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
 const cents = (x) => Math.round(Number(x) * 100);
 export const cleBanque = (o) => `banque|${o.compte}|${o.date}|${Number(o.montant).toFixed(2)}`;
 // montants écrits dans un nom de fichier : « 23,00 € », « 1 234,56 EUR », « 23.00€ »
-export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{1,3}(?:[  .]\d{3})*|\d+)[,.](\d{2})\s*(?:€|eur\b)/gi)].map((m) => Number(m[1].replace(/[  .]/g, '')) * 100 + Number(m[2]));
+// montant avec centimes (« 23,00 € ») ou rond (« 1000 € », 06/12 : reçu de don)
+export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{1,3}(?:[  .]\d{3})*|\d+)(?:[,.](\d{2}))?\s*(?:€|eur\b)/gi)].map((m) => Number(m[1].replace(/[  .]/g, '')) * 100 + Number(m[2] || 0));
+// date de paiement écrite dans le nom (« PAYEE 27-10-2026 ») : une facture payée longtemps après sa date
+const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom)); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const dateDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)(?:[-_. ]?(\d\d))?/.exec(String(nom)); return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}-${m[3] && Number(m[3]) >= 1 && Number(m[3]) <= 31 ? m[3] : '15'}` : null; };
 const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur)$/;
 
@@ -24,7 +27,7 @@ const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|in
  */
 export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now() }) {
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const fs = (fichiers || []).map((f) => ({ ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), plat: plat(f.nom) }));
+  const fs = (fichiers || []).map((f) => ({ ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), paye: payeDuNom(f.nom), plat: plat(f.nom) }));
   const pris = new Set(), lignes = [];
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {
@@ -46,8 +49,9 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
       if (f) { lignes.push({ ...base, statut: 'justifié', justif: f.nom, contrat: true }); continue; }
     }
     const m = cents(o.montant);
-    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.includes(m) && (!f.date || Math.abs(jour(f.date) - jour(o.date)) <= 45))
-      .sort((a, b) => (a.date ? Math.abs(jour(a.date) - jour(o.date)) : 46) - (b.date ? Math.abs(jour(b.date) - jour(o.date)) : 46))[0];
+    const ecart = (f) => (f.paye ? Math.abs(jour(f.paye) - jour(o.date)) : f.date ? Math.abs(jour(f.date) - jour(o.date)) : 46);
+    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.includes(m) && (f.paye ? ecart(f) <= 10 : ecart(f) <= 45))
+      .sort((a, b) => ecart(a) - ecart(b))[0];
     if (parMontant) { pris.add(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom }); continue; }
     const mots = (plat(o.libelle).match(/[a-z]{3,}/g) || []).filter((w) => !MOTS_VIDES.test(w));
     const parNom = mots.length && fs.find((f) => !pris.has(f) && !f.montants.length && f.date && Math.abs(jour(f.date) - jour(o.date)) <= 31 && mots.some((w) => f.plat.includes(w)));

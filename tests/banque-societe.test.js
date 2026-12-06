@@ -91,3 +91,18 @@ test('contrat permanent : la convention du bureau signée en 2013 couvre le loye
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: '2013-03-01 - Convention de prêt à usage du bureau de Saint-Maurice - FCI.doc' }], regles }).lignes[0].statut, 'justifié');
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: '2027-01-01 - Contrat bureau et parking - FCI.docx' }], regles }).lignes[0].statut, 'à justifier');
 });
+
+test('facture payée bien après sa date (« PAYEE 27-10-2026 ») et reçu de don en montant rond', () => {
+  const ops = [
+    { date: '2026-10-27', libelle: 'Virement Vir Inst vers Fideliance Serris', montant: 679.2, sens: 'debit' },
+    { date: '2026-01-12', libelle: 'Chèque 3728878', montant: 1000, sens: 'debit' },
+  ];
+  const fichiers = [
+    { nom: '2026-06-10 - Facture Fideliance 00403332 (AG 2025) - 679,20 EUR - PAYEE 27-10-2026 - Chelsy Invest.pdf' },
+    { nom: '2025-12-23 - Reçu fiscal don 1000 € association Saint-Amour - Chelsy Invest.pdf' },
+  ];
+  const l = jugerDebitsSociete({ operations: ops, fichiers, maintenant: Date.parse('2026-12-06') }).lignes;
+  assert.equal(l[0].statut, 'justifié');
+  assert.equal(l[1].statut, 'justifié');
+  assert.deepEqual(montantsDuNom('2026-05 - x - 1000 € - y.pdf'), [100000]);
+});
