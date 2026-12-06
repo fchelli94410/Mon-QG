@@ -51,6 +51,10 @@ const nombre = (v) => {
  *   registre en euros (déficits restant au début de l'année des revenus, par année d'origine) ; declare = cases de la 2042 C PRO
  */
 export function verifierDeficitsPreremplis({ revenus, registre, declare }) {
+  if (!Array.isArray(registre)) {
+    return { revenus, cases: casesDeficitsLMNP(revenus), lignes: [], ecarts: [], ok: null, controles: [],
+      points: ['Registre des déficits (onglet Reports) non lu : cases 5GA à 5GJ non vérifiées.'] };
+  }
   const cases = casesDeficitsLMNP(revenus), d = declare || {};
   const attendu = (an) => Math.round((registre || []).filter((x) => x.an === an).reduce((s, x) => s + (Number(x.montant) || 0), 0));
   const lignes = Object.entries(cases).map(([c, an]) => {

@@ -168,3 +168,12 @@ test('P7 : déficits relus remplacent les 5G de la déclaration déposée, les a
   assert.equal(casesPourDeficits(null, null), null);
   assert.equal(casesPourDeficits({}, { cases: { '1GB': 2 } }), null);
 });
+
+test('P7 : registre des déficits non lu = « non vérifié », jamais vert (même sans case 5G)', () => {
+  for (const registre of [undefined, null]) {
+    const r = verifierDeficitsPreremplis({ revenus: 2025, registre, declare: {} });
+    assert.equal(r.ok, null);
+    assert.match(r.points[0], /non lu/);
+  }
+  assert.equal(verifierDeficitsPreremplis({ revenus: 2025, registre: [], declare: {} }).ok, true, 'registre lu et vide, aucune case : rien à redire');
+});

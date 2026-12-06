@@ -12,7 +12,7 @@ import { guard, send, readBody } from './_lib.js';
 
 export const OPS = ['feux', 'feuille', 'signer', 'suivi', 'saisie', 'deficits', 'archives', 'planb'];
 const AVEC_ANNEE = ['feuille', 'suivi', 'saisie', 'deficits', 'archives', 'planb'];
-const centimesEnEuros = (l) => (l || []).map((x) => ({ an: x.an ?? null, montant: Math.round((x.montant || 0) / 100) }));
+const centimesEnEuros = (l) => (Array.isArray(l) ? l.map((x) => ({ an: x.an ?? null, montant: Math.round((x.montant || 0) / 100) })) : null);
 
 /** P7 : déficits LMNP du registre (début de l'année des revenus) contre les cases 5GA à 5GJ relues ou déclarées. */
 async function deficits(at, an, lire, chiffres) {
