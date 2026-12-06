@@ -148,3 +148,26 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
   const datees = suivis.filter((x) => prochains[x.cle]).length;
   return { aujourdhui: auj, horizon: fin, total: { documents: suivis.length, dates: datees, sansDate: suivis.length - datees, termines: termines.length, cases: cases.length, casesSansDate: cases.filter((c) => !c.passage).length, jours: jours.length }, prochains, jours, alertes, termines };
 }
+
+/**
+ * Robots à lancer le jour `auj` (COL13, suite) : les robots des sites (« robot:xxx » dans « collecte ») ne tournent plus à date
+ * fixe (le 8) mais le jour de passage d'une de leurs cases ; Cleerz tourne chaque jour de sa fenêtre (du 8 au 10). Une case
+ * passée sans robot (GitHub n'a pas tourné ce jour-là) est rattrapée pendant `rattrapage` jours : sans risque, le robot ne
+ * range jamais deux fois le même papier (dejaRanges). Jamais de séance à code ici (elle demande Franck).
+ * @returns {{ robot: string, raisons: { cle: string, periode: string, passage: string }[] }[]}
+ */
+export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattrapage = 2 } = {}) {
+  const an = Number(auj.slice(0, 4)), depuis = plus(auj, -rattrapage), parRobot = new Map();
+  for (const x of documentsCollecte(config)) {
+    const m = /^robot:([a-z]+)$/.exec(String(x.doc.collecte || ''));
+    if (!m) continue;
+    for (const a of [an - 1, an]) for (const c of passagesDoc(x.doc, a)) {
+      if (!c.passage) continue;
+      const finFenetre = c.fin || c.passage;
+      if (!(c.passage <= auj && finFenetre >= depuis)) continue;
+      if (!parRobot.has(m[1])) parRobot.set(m[1], []);
+      parRobot.get(m[1]).push({ cle: x.cle, periode: c.periode, passage: c.passage });
+    }
+  }
+  return [...parRobot.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([robot, raisons]) => ({ robot, raisons }));
+}

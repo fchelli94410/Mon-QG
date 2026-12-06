@@ -1,9 +1,10 @@
 # Robots des sites LMNP (Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA) : documents rangés dans OneDrive via Mon QG.
-# Le 8 de chaque mois, ou à la demande. Un site sans accès enregistré dans l'appli LMNP est sauté.
+# COL13 : chaque jour, mais seulement les robots dont une case a sa date de passage aujourd'hui (agenda de collecte,
+# robots/agenda-du-jour.mjs ; Cleerz du 8 au 10, rattrapage 2 jours) ; ou à la demande (tous, ou un seul site). Un site sans accès enregistré dans l'appli LMNP est sauté.
 name: Robots des sites LMNP
 on:
   schedule:
-    - cron: '41 6 8 * *'
+    - cron: '41 6 * * *'
   workflow_dispatch:
     inputs:
       site:
@@ -14,7 +15,21 @@ permissions:
   contents: read
   id-token: write
 jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      sites: ${{ steps.a.outputs.sites }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: a
+        run: node robots/agenda-du-jour.mjs
   sites:
+    needs: agenda
+    if: github.event_name == 'workflow_dispatch' || needs.agenda.outputs.sites != ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -29,4 +44,5 @@ jobs:
       - name: Récupérer les documents
         env:
           SITE: ${{ inputs.site }}
+          SITES: ${{ github.event_name == 'schedule' && needs.agenda.outputs.sites || '' }}
         run: node sites.mjs

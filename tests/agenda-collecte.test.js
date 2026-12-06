@@ -123,3 +123,48 @@ test('affichage : « Ce qu’on va chercher » donne le prochain passage ; op si
   assert.match(page, /1 case\(s\) sans date de passage/);
   assert.doesNotMatch(page, /<script>x/);
 });
+
+// Suite COL13 : les robots des sites suivent l'agenda (plus de date fixe le 8)
+import { robotsDuJour } from '../api/_agenda_collecte.js';
+
+test('COL13 robots : lancés le jour de passage d’une de leurs cases, Cleerz du 8 au 10, rattrapage borné', () => {
+  const cfg = faux([], [
+    { id: 'box', nom: 'Box', freq: 'mois', mois: [11, 12], jour: 20, collecte: 'robot:orange', ou: 'Orange' },
+    { id: 'rap', nom: 'Rapport', freq: 'mois', mois: [11], moisSuivant: true, collecte: 'robot:cleerz', ou: 'Cleerz' },
+    { id: 'pap', nom: 'Papier', freq: 'mois', mois: [12], jour: 20, collecte: 'toi', ou: 'Orange' }
+  ]);
+  const noms = (auj, rattrapage = 2) => robotsDuJour({ auj, config: cfg, rattrapage }).map((r) => r.robot);
+  assert.deepEqual(noms('2026-12-06'), []);
+  for (const j of ['2026-12-08', '2026-12-09', '2026-12-10']) assert.deepEqual(noms(j, 0), ['cleerz'], j);
+  assert.deepEqual(noms('2026-12-11', 0), []);
+  assert.deepEqual(noms('2026-12-12'), ['cleerz'], 'rattrapage de 2 jours après la fin de la fenêtre');
+  assert.deepEqual(noms('2026-12-13'), []);
+  assert.deepEqual(noms('2026-12-21', 0), ['orange'], 'facture du 20, passage le lendemain');
+  assert.deepEqual(noms('2026-12-23'), ['orange']);
+  assert.deepEqual(noms('2026-12-24'), []);
+  assert.deepEqual(noms('2027-01-02'), [], 'case « toi » jamais confiée à un robot');
+  const r = robotsDuJour({ auj: '2026-12-21', config: cfg, rattrapage: 0 });
+  assert.deepEqual(r[0].raisons, [{ cle: 'lmnp|b|box', periode: '2026-12', passage: '2026-12-21' }]);
+});
+
+test('COL13 robots : vraie config, chaque robot nommé existe et passe au moins une fois par an', () => {
+  const fiches = readFileSync(new URL('../robots/sites.mjs', import.meta.url), 'utf8');
+  const connus = new Set([...fiches.matchAll(/^\s{2}([a-z]+): \{ login:/gm)].map((m) => m[1]).concat('ohm'));
+  const nommes = new Set(documentsCollecte().map((x) => /^robot:([a-z]+)$/.exec(String(x.doc.collecte || ''))?.[1]).filter(Boolean));
+  assert.ok(nommes.size >= 5);
+  for (const n of nommes) assert.ok(connus.has(n), `robot:${n} sans fiche dans robots/sites.mjs`);
+  const vus = new Set();
+  for (let d = new Date('2026-01-01T00:00:00Z'); d.getUTCFullYear() === 2026; d.setUTCDate(d.getUTCDate() + 1)) for (const r of robotsDuJour({ auj: d.toISOString().slice(0, 10), rattrapage: 0 })) vus.add(r.robot);
+  assert.deepEqual([...vus].sort(), [...nommes].sort());
+});
+
+test('COL13 robots : les passages planifiés suivent l’agenda (tâche « agenda » avant le robot, plus de cron fixé au 8)', () => {
+  for (const [f, sortie] of [['robots-sites.yml', 'sites'], ['robot-ohm.yml', 'ohm']]) {
+    const y = readFileSync(new URL(`../.github/workflows/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(y, /cron: '\d+ \d+ 8 \* \*'/, `${f} : encore à date fixe`);
+    assert.match(y, /cron: '\d+ \d+ \* \* \*'/, `${f} : passage quotidien`);
+    assert.match(y, /node robots\/agenda-du-jour\.mjs/, f);
+    assert.match(y, new RegExp(`needs\\.agenda\\.outputs\\.${sortie}`), f);
+  }
+  assert.match(readFileSync(new URL('../robots/sites.mjs', import.meta.url), 'utf8'), /process\.env\.SITES/);
+});

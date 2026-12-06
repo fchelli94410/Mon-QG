@@ -1,15 +1,30 @@
 # Robot OHM Énergie : récupère les factures d'électricité (Courbevoie, Saint-Maurice, Arles) sur l'espace client
-# et les range dans OneDrive via Mon QG. Le 8 de chaque mois (factures émises vers le 5), ou à la demande.
+# et les range dans OneDrive via Mon QG. COL13 : chaque jour, mais seulement si une facture OHM a sa date de passage
+# aujourd'hui (agenda de collecte, robots/agenda-du-jour.mjs, rattrapage 2 jours), ou à la demande.
 name: Robot OHM Énergie
 on:
   schedule:
-    - cron: '23 6 8 * *'
+    - cron: '23 6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
   id-token: write
 jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      ohm: ${{ steps.a.outputs.ohm }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: a
+        run: node robots/agenda-du-jour.mjs
   ohm:
+    needs: agenda
+    if: github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

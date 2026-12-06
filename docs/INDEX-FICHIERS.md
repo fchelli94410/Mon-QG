@@ -150,6 +150,7 @@
 |---|---|
 | `robots/commun.mjs` | Outils communs : jeton GitHub → Mon QG, fichiers déjà rangés, dépôt d'une facture, traces |
 | `robots/ecran.mjs` | Robot d'écran en lecture seule : ouvre l'appli en ligne, rapporte erreurs et débordements |
+| `robots/agenda-du-jour.mjs` | Robots du jour d'après l'agenda de collecte (COL13) : sites et OHM à lancer aujourd'hui, lu par les workflows `robots-sites` et `robot-ohm` |
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |
