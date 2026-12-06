@@ -82,7 +82,13 @@ test('S6 : dossier greffe de FCI (SARL) : pièces, dates, micro-entreprise, conf
     { cas: 'Approbation par décision, puis dépôt', approbationAvant: '2027-06-30', depot: 'dans le mois qui suit l’approbation (2 mois en ligne)', depotAuPlusTard: '2027-07-30', depotAuPlusTardEnLigne: '2027-08-30' }]);
   assert.ok(!('depotAvant' in g));
   assert.deepEqual(g.pieces.map((p) => p.id), ['comptes', 'approbation', 'affectation']);
-  assert.equal(g.confidentialite.possible, 'à trancher', 'FCI détient des titres : confidentialité totale pas sûre');
+  // Kbis du 10/03/2026 : activité inscrite avec gestion de participations → totale exclue, affichée avec sa source ; Franck décide
+  assert.equal(g.confidentialite.possible, 'compte de résultat seulement (à confirmer par Franck)');
+  assert.match(g.confidentialite.detail, /Holding : acquisition et la gestion de participation/);
+  assert.match(g.confidentialite.detail, /Kbis de FCI du 10\/03\/2026/);
+  assert.match(g.confidentialite.detail, /confidentialité totale exclue \(art\. L232-25\)/);
+  const sansKbis = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: null } } }, 2026, { bilan: 1, ca: 1 }, { bilan: 1, ca: 1 });
+  assert.equal(sansKbis.confidentialite.possible, 'à trancher');
   assert.deepEqual(g.points.map((p) => p.titre), ['Confidentialité des comptes au greffe : à décider']);
   // un seul exercice connu (2025) : catégorie dite à confirmer
   const seul = S.suiviSociete(FCI, 2025, { liasse: l }).greffe;

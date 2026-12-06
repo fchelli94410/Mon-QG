@@ -127,6 +127,11 @@ export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
   if (categorie === 'micro') {
     if (c.activiteTitres === false) { possible = 'totale'; detail = 'micro-entreprise : bilan, compte de résultat et annexe peuvent rester confidentiels'; }
     else if (c.activiteTitres === true) { possible = c.groupe === false ? 'compte de résultat' : 'à trancher'; detail = 'société qui gère des titres de participations : pas de confidentialité totale (art. L232-25) ; seulement le compte de résultat, si elle n’appartient pas à un groupe'; }
+    else if (c.activiteInscrite && c.activiteInscrite.gestionParticipations) {
+      // activité inscrite (Kbis) avec gestion de participations : conséquence affichée, décision finale à Franck (activiteTitres)
+      possible = 'compte de résultat seulement (à confirmer par Franck)';
+      detail = `activité inscrite : « ${c.activiteInscrite.texte} » (${c.activiteInscrite.source}). Elle inclut la gestion de participations : confidentialité totale exclue (art. L232-25) ; seul le compte de résultat peut rester confidentiel${c.groupe === false ? '' : ', si la société n’appartient pas à un groupe'}`;
+    }
     else { possible = 'à trancher'; detail = `micro-entreprise : confidentialité totale, sauf si l’activité est la gestion de titres de participations (alors compte de résultat seulement). ${c.note || ''}`.trim(); }
   } else if (categorie === 'petite') { possible = c.groupe === false ? 'compte de résultat' : 'à trancher'; detail = 'petite entreprise : seul le compte de résultat peut rester confidentiel (pas si la société appartient à un groupe)'; }
   else if (categorie === 'autre') { possible = 'non'; detail = 'au-delà des seuils des petites entreprises : comptes publics'; }

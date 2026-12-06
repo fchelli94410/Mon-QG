@@ -1173,7 +1173,12 @@
    "activiteTitres": null,
    "groupe": null,
    "choix": null,
-   "note": "FCI facture des missions mais détient surtout des titres et des comptes courants de sociétés : si son activité est jugée être la gestion de titres de participations, pas de confidentialité totale (art. L232-25). À trancher avec le greffe ou le cabinet."
+   "note": "L'activité inscrite au Kbis inclut la gestion de participations : la confidentialité totale (micro-entreprise) est exclue par l'art. L232-25 ; reste le compte de résultat confidentiel (petite entreprise hors groupe). Décision finale à Franck.",
+   "activiteInscrite": {
+    "texte": "Conseil en systèmes et logiciels informatiques - Holding : acquisition et la gestion de participation dans des sociétés",
+    "gestionParticipations": true,
+    "source": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique), SIREN 534399787"
+   }
   }
  }
 }
