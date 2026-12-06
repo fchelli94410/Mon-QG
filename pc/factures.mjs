@@ -38,13 +38,18 @@ const PASSAGES = path.join(INDEX, 'Passages sites');
 const MAX_PAR_SITE = 12;
 const TEMPS_MAX_SITE = 4 * 60 * 1000; // par site, connexion comprise
 const CONNECTER = process.argv.includes('--connecter');
+const APPRENDRE = process.argv.includes('--apprendre'); // Franck montre les pages, le robot note leurs adresses
 const PASSAGE = process.argv.includes('--passage');
-const VOIR = process.argv.includes('--voir') || CONNECTER;
+const VOIR = process.argv.includes('--voir') || CONNECTER || APPRENDRE;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
 const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
 const PB = validerConfig(CONF);
 if (PB.length) { console.log(`Configuration des sites à corriger (pc/sites-factures.json) : ${PB.join(' ; ')}`); process.exit(1); }
+// Pages apprises sur ce PC (pc/apprendre-sites.bat) : complètent les adresses vides de la configuration.
+const APPRISES_F = path.join(INDEX, 'pages-apprises.json');
+const APPRISES = fs.existsSync(APPRISES_F) ? JSON.parse(fs.readFileSync(APPRISES_F, 'utf8')) : {};
+for (const s of CONF.sites) for (const k of ['documents', 'paiement', 'profil']) if (!s[k] && APPRISES[s.id]?.[k]) s[k] = APPRISES[s.id][k];
 export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
 const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
 
@@ -246,6 +251,74 @@ async function releve(page, s, connexion, mode, connecte) {
   fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
 }
 
+// --apprendre : pour chaque site à qui il manque une page, Chrome visible ; le robot tente la connexion seul, puis Franck
+// va sur la page demandée et appuie sur Entrée : seule l'adresse est notée (sans paramètres), jamais le contenu.
+// Mots qui désignent chaque page, cherchés dans le texte et l'adresse des liens du site connecté.
+const MOTS_PAGES = {
+  documents: /factur|invoice|billing|relev|mes documents|documents|attestation|ech[ée]ancier|re[çc]us|receipts|historique des (commandes|paiements)|orders/i,
+  paiement: /paiement|payment|pr[ée]l[èe]vement|iban|\brib\b|moyens? de|carte bancaire|wallet|mandat|coordonn[ée]es bancaires/i,
+  profil: /profil|profile|mes informations|informations personnelles|mes coordonn[ée]es|donn[ée]es personnelles|identit[ée]|account settings|param[èe]tres du compte/i,
+};
+const MOTS_ESPACE = /mon compte|mon espace|espace client|my account|account|compte/i;
+
+// Liens visibles de la page, dans le domaine du site : [{texte, href}]
+async function liensDuSite(page, s) {
+  const l = await page.$$eval('a[href]', (as) => as.map((a) => ({ texte: (a.innerText || a.getAttribute('aria-label') || a.title || '').trim().slice(0, 80), href: a.href }))).catch(() => []);
+  return l.filter((x) => /^https?:/.test(x.href) && adressePermise(x.href, s.domaines));
+}
+
+// Le robot cherche seul les pages factures / paiement / profil : liens de la page d'accueil du compte,
+// puis ceux des pages « mon compte / espace client ». Franck n'intervient que si la connexion demande un code.
+async function trouverPages(page, s, manque) {
+  const trouve = {};
+  const vus = new Set();
+  const regarder = async () => {
+    for (const x of await liensDuSite(page, s)) {
+      const u = new URL(x.href); u.search = ''; u.hash = '';
+      for (const k of manque) if (!trouve[k] && (MOTS_PAGES[k].test(x.texte) || MOTS_PAGES[k].test(decodeURIComponent(u.pathname).replace(/[-_/]/g, ' ')))) trouve[k] = u.href;
+    }
+  };
+  await regarder();
+  const espaces = (await liensDuSite(page, s)).filter((x) => MOTS_ESPACE.test(x.texte) || MOTS_ESPACE.test(x.href)).slice(0, 4);
+  for (const e of espaces) {
+    if (manque.every((k) => trouve[k]) || vus.has(e.href)) continue;
+    vus.add(e.href);
+    await page.goto(e.href, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(2500);
+    await regarder();
+  }
+  return trouve;
+}
+
+async function apprendreLesSites() {
+  {
+    for (const s of LISTE) {
+      const manque = ['documents', 'paiement', 'profil'].filter((k) => !s[k]);
+      if (!manque.length) continue;
+      const page = await ctx.newPage();
+      await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      const r = await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
+      if (!['seul', 'deja'].includes(r.resultat)) {
+        // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
+        log(`[${s.id}] ${s.nom} : pas de connexion seul (${r.mode || r.resultat}), site passé.`);
+        for (const p of ctx.pages()) await p.close().catch(() => {});
+        continue;
+      }
+      await page.waitForTimeout(3000);
+      const active = ctx.pages().filter((p) => !p.isClosed()).pop() || page;
+      const trouve = await trouverPages(active, s, manque);
+      for (const k of manque) {
+        if (trouve[k]) { (APPRISES[s.id] ||= {})[k] = trouve[k]; log(`[${s.id}] ${k} trouvé : ${trouve[k]}`); }
+        else log(`[${s.id}] ${k} : pas trouvé`);
+      }
+      fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
+      for (const p of ctx.pages()) await p.close().catch(() => {});
+    }
+  }
+  const d = dossierOneDrive(process.env, fs.existsSync);
+  if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
+}
+
 // Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
 async function passerLesSites() {
   const bilan = {};
@@ -301,6 +374,8 @@ try {
   navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   ctx = navigateur.contexts()[0] || await navigateur.newContext();
   await ctx.route(ADRESSES_INTERDITES, (r) => r.abort()); // SEC3 : jamais impots.gouv ni FranceConnect
+  if (APPRENDRE) await apprendreLesSites();
+  else {
   const bilan = await passerLesSites();
   const onedrive = PASSAGE ? copierOneDrive() : null;
   if (onedrive) log(onedrive);
@@ -311,6 +386,7 @@ try {
   log('Séance : ' + seance.texte);
   if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
   log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));
+  }
 } catch (e) {
   const erreur = e.message.split('\n')[0];
   ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
