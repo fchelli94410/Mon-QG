@@ -4,7 +4,7 @@
 // Désormais chaque source non lue (ou corrigée de travers) remonte dans sourcesNonLues : fiable = false, bandeau orange.
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi } from './_jsonsur.js';
-import { fecAnnee } from './_compta.js';
+import { fecAnnee, grandLivreAnnee } from './_compta.js';
 import { SEP_NON_REGLEMENTAIRE } from './_fec.js';
 
 // Message lisible de l'état de la base commune (null si tout a été lu)
@@ -46,7 +46,8 @@ export async function jsonFacultatif(at, chemin, nom, suite = 'contrôle sauté'
 // FEC faux = constat « fec_rejete » ; OneDrive en panne = alerte (sourcesNonLues) : jamais « pas d'écart » ni provisions
 // codées en dur prises en silence pour un FEC qui n'a pas pu être lu.
 // 05/12 (audit 12, m3) : remarques d'un FEC utilisé (séparateur « ; ») → notesFEC, note orange à l'écran ; chiffres justes (fiable inchangé)
-/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[] }>} */
+// 06/12 (L14) : FEC de N lu → grand livre de N cherché aussi (comparaison compte par compte) ; grand livre non lu = alerte
+/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[], grandLivre: any }>} */
 export async function lireFECs(at, an) {
   const lire = (a) => fecAnnee(at, a, { entite: 'LMNP' }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
   const [prec, cour] = [await lire(an - 1), await lire(an)];
@@ -57,5 +58,7 @@ export async function lireFECs(at, an) {
   const fecRejetes = [prec, cour].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const notesFEC = [bon(prec), bon(cour)].filter(Boolean).flatMap((f) => (f.remarques || []).map((r) => (r === SEP_NON_REGLEMENTAIRE
     ? `FEC non conforme : séparateur ; — à redemander au cabinet (${f.nom})` : `${f.nom} : ${r}`)));
-  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC };
+  const grandLivre = bon(cour) ? await grandLivreAnnee(at, an, { entite: 'LMNP' }) : null;
+  if (grandLivre && grandLivre.nonLu) alertes.push(`Grand livre ${an} non lu (${grandLivre.erreur}) : comparaison grand livre ↔ FEC pas faite`);
+  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC, grandLivre };
 }

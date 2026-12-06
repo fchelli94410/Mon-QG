@@ -1,0 +1,212 @@
+// Recoupements de la liasse LMNP (06/12/2026 ; docs/MATRICE-EXIGENCES.md L2, L7, L8, L14 ; tests/recoupements-lmnp.test.js).
+//  - L2 : liasse de l'outil ↔ plaquette du cabinet, case par case, pour n'importe quelle année (config/lmnp.json › plaquettes).
+//  - L7 : composants d'un bien (immobilisations du FEC hors terrain) = prix d'achat hors terrain (config : biens[].prixAchatHorsTerrain).
+//  - L8 : chaque ligne « Mixte x % » recalculée au centime avec la quote-part du bien (config : biens[].quotePart).
+//  - L14 : grand livre ↔ FEC, compte par compte ; un écart non nul doit être expliqué (config : ecartsGrandLivreFEC).
+// Jamais de faux vert : sans donnée, l'état est « a_venir », « a_renseigner » ou « inconnu », et ok = false.
+// Chaque ligne rendue : { exigence, code, etat, ok, bloquant, nom, … }. etat : ok, explique, ecart, a_renseigner, a_venir, inconnu.
+// Règles pures, sans réseau. Montants de l'outil et du FEC en centimes ; montants de la config en euros.
+import { LMNP } from './_config.js';
+import { quotePart } from './_controles.js';
+import { controlesAmortissement } from './_controles_compta.js';
+import { reglesFEC } from './_fec.js';
+
+const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const enCentimes = (e) => (e === null || e === undefined || e === '' || !Number.isFinite(Number(e)) ? null : Math.round(Number(e) * 100));
+const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const nomBien = (b) => b.nomCourt || b.nom;
+/** Écart expliqué : explication { ecart (euros), raison } du même montant que l'écart (centimes), à `marge` centimes près. */
+const explique = (x, ecart, marge = 0) => !!(x && String(x.raison || '').trim() && enCentimes(x.ecart) !== null && Math.abs(ecart - /** @type {number} */ (enCentimes(x.ecart))) <= marge);
+
+// ---------- L2 ----------
+const PARTIES = ['a', 'b', 'c', 'd', 'd2031'];
+/**
+ * Liasse de l'outil ↔ plaquette du cabinet de l'année `an`. Plaquette absente = « à venir » (pas bloquant, jamais vert).
+ * Le cabinet arrondit à l'euro : moins d'1 € d'écart = ok ; au-delà, bloquant sauf écart expliqué (ecartsExpliques).
+ * @param {number} an @param {any} liasse { a: { cases }, b, c, d, d2031 } en centimes @param {Record<string, any>} [plaquettes] config/lmnp.json › plaquettes
+ */
+export function recouperPlaquette(an, liasse, plaquettes) {
+  const p = (plaquettes || {})[String(an)];
+  if (!p || typeof p !== 'object') return [{ exigence: 'L2', code: 'plaquette_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: `Plaquette ${an} du cabinet : à venir, liasse ${an} pas encore recoupée` }];
+  const res = [];
+  for (const partie of PARTIES) {
+    for (const [k, valeur] of Object.entries(p[partie] || {})) {
+      const cle = `${partie}.${k}`, attendu = enCentimes(valeur);
+      const outil = partie === 'a' ? liasse && liasse.a && liasse.a.cases && liasse.a.cases[k] : liasse && liasse[partie] && liasse[partie][k];
+      const base = { exigence: 'L2', case: cle, plaquette: attendu, outil: Number.isInteger(outil) ? outil : null, bloquant: true };
+      if (!Number.isInteger(outil) || attendu === null) { res.push({ ...base, code: 'plaquette_inconnu', etat: 'inconnu', ok: false, nom: `Plaquette ${an}, case ${cle} : ${attendu === null ? 'valeur illisible dans la config' : 'case non calculée par l\'outil'}, pas recoupée` }); continue; }
+      const ecart = outil - attendu;
+      if (Math.abs(ecart) < 100) { res.push({ ...base, code: 'plaquette_ok', etat: 'ok', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} = plaquette ${euros(attendu)}` }); continue; }
+      const x = (p.ecartsExpliques || {})[cle];
+      if (explique(x, ecart, 99)) res.push({ ...base, code: 'plaquette_explique', etat: 'explique', ok: true, ecart, nom: `Plaquette ${an}, case ${cle} : écart ${euros(ecart)} expliqué (${x.raison})` });
+      else res.push({ ...base, code: 'plaquette_ecart', etat: 'ecart', ok: false, ecart, nom: `Plaquette ${an}, case ${cle} : outil ${euros(outil)} ≠ plaquette ${euros(attendu)} (écart ${euros(ecart)}, non expliqué)` });
+    }
+  }
+  return res;
+}
+
+// ---------- L7 ----------
+/**
+ * Composants de chaque bien lus dans un FEC : comptes d'immobilisations (fecComptes.composants.inclure) hors terrain (exclure),
+ * rattachés au bien par leur libellé (mêmes règles que les recettes : api/_fec.js reglesFEC). null sans FEC ou sans règle.
+ * @param {any} fec parseFEC @param {any[]} biens config/lmnp.json › biens @param {any} fecCfg config/lmnp.json › fecComptes
+ * @returns {{ parBien: Record<string, number>, nonRattaches: { num: string, lib: string, solde: number }[] } | null}
+ */
+export function composantsDepuisFEC(fec, biens, fecCfg) {
+  const regle = fecCfg && fecCfg.composants;
+  if (!fec || !fec.comptes || !regle || !Array.isArray(regle.inclure)) return null;
+  const regles = reglesFEC(biens, fecCfg).recettes, exclure = (regle.exclure || []).map(String);
+  /** @type {Record<string, number>} */ const parBien = {};
+  const nonRattaches = [];
+  for (const [num, v] of Object.entries(fec.comptes)) {
+    if (!regle.inclure.some((x) => num.startsWith(String(x))) || exclure.some((x) => num.startsWith(x))) continue;
+    const solde = v.debit - v.credit;
+    if (!solde) continue;
+    const t = `${v.lib} ${sansAcc(v.lib)}`, r = regles.find((x) => x.re.some((re) => re.test(t)));
+    if (!r) { nonRattaches.push({ num, lib: v.lib, solde }); continue; }
+    parBien[r.bien] = (parBien[r.bien] || 0) + solde;
+  }
+  return { parBien, nonRattaches };
+}
+
+/**
+ * Composants = prix d'achat hors terrain, bien par bien (règle de api/_controles_compta.js). Prix non renseigné = « à renseigner »,
+ * composants inconnus (pas de FEC) = « inconnu » : les deux bloquants à la clôture, jamais verts.
+ * @param {ReturnType<typeof composantsDepuisFEC>} comp @param {any[]} biens
+ */
+export function controleComposants(comp, biens) {
+  const res = [];
+  if (comp && comp.nonRattaches.length) res.push({ exigence: 'L7', code: 'composants_non_rattaches', etat: 'inconnu', ok: false, bloquant: true, nom: `Composants : comptes d'immobilisation rattachés à aucun bien (${comp.nonRattaches.map((c) => `${c.num} ${c.lib}`).join(', ')})` });
+  for (const b of biens) {
+    const nom = nomBien(b), base = { exigence: 'L7', bien: nom, bloquant: true };
+    const total = comp ? comp.parBien[nom] : undefined;
+    if (!comp || total === undefined) { res.push({ ...base, code: 'composants_inconnus', etat: 'inconnu', ok: false, nom: `${nom} : composants inconnus (${comp ? 'aucun compte d\'immobilisation du bien dans le FEC' : 'pas de FEC lu'}) : composants = prix d'achat hors terrain non vérifié` }); continue; }
+    const prix = enCentimes(b.prixAchatHorsTerrain);
+    const [c] = controlesAmortissement({ avant: 0, apresAmort: 0, composants: { [nom]: total }, prixHorsTerrain: prix === null ? {} : { [nom]: prix } }).filter((x) => x.code === 'prix_a_renseigner' || x.code === 'composants_prix');
+    if (c.code === 'prix_a_renseigner') { res.push({ ...base, code: c.code, etat: 'a_renseigner', ok: false, composants: total, nom: `${nom} : prix d'achat hors terrain à renseigner (config/lmnp.json, acte d'achat) ; composants du FEC ${euros(total)} non vérifiés` }); continue; }
+    const ecart = total - /** @type {number} */ (prix);
+    if (c.ok) res.push({ ...base, code: 'composants_prix', etat: 'ok', ok: true, composants: total, prix, nom: c.nom });
+    else if (explique(b.composantsEcart, ecart, 100)) res.push({ ...base, code: 'composants_explique', etat: 'explique', ok: true, composants: total, prix, ecart, nom: `${c.nom} : écart ${euros(ecart)} expliqué (${b.composantsEcart.raison})` });
+    else res.push({ ...base, code: 'composants_prix', etat: 'ecart', ok: false, composants: total, prix, ecart, nom: `${c.nom} (écart ${euros(ecart)}, non expliqué)` });
+  }
+  return res;
+}
+
+// ---------- L8 ----------
+const TAUX_ECRIT = /mixte\s*:?\s*(\d{1,3}(?:[,.]\d+)?)\s*%/i;
+/**
+ * Chaque ligne de charge « mixte » (remarque) d'un bien : déductible = TTC × quote-part du bien (config), arrondi au centime le plus
+ * proche (api/_controles.js quotePart). Un centime d'écart bloque ; un taux écrit différent de la config bloque ; bien sans
+ * quote-part dans la config = « à renseigner », bloquant.
+ * @param {any} ch chiffres (biens[].lignesCharges) @param {any[]} biens config/lmnp.json › biens
+ */
+export function controleQuotesParts(ch, biens) {
+  const taux = Object.fromEntries((biens || []).filter((b) => b.quotePart !== null && b.quotePart !== undefined && Number.isFinite(Number(b.quotePart))).map((b) => [nomBien(b), Number(b.quotePart)]));
+  const res = [];
+  for (const b of (ch && ch.biens) || []) {
+    for (const l of b.lignesCharges || []) {
+      if (l.traitement !== 'Charge' || !/mixte/i.test(String(l.remarque || ''))) continue;
+      const base = { exigence: 'L8', bien: b.nom, date: l.date, objet: l.objet, lu: l.deductible, bloquant: true };
+      const qui = `${b.nom}, ${l.date} ${l.fournisseur || ''} « ${l.objet} »`;
+      const t = taux[b.nom];
+      if (t === undefined) { res.push({ ...base, code: 'quote_part_a_renseigner', etat: 'a_renseigner', ok: false, nom: `${qui} : ligne mixte, quote-part du bien à renseigner (config/lmnp.json › quotePart)` }); continue; }
+      const m = TAUX_ECRIT.exec(String(l.remarque || '')), ecrit = m ? Number(m[1].replace(',', '.')) : null;
+      if (ecrit !== null && ecrit !== t) { res.push({ ...base, code: 'quote_part_taux', etat: 'ecart', ok: false, nom: `${qui} : « Mixte ${m && m[1]} % » écrit, la quote-part du bien est ${String(t).replace('.', ',')} %` }); continue; }
+      const attendu = quotePart(l.montant, Math.round(t * 100)).part;
+      if (l.deductible === attendu) res.push({ ...base, code: 'quote_part_ok', etat: 'ok', ok: true, attendu, nom: `${qui} : ${euros(l.montant)} × ${String(t).replace('.', ',')} % = ${euros(attendu)}` });
+      else res.push({ ...base, code: 'quote_part_ecart', etat: 'ecart', ok: false, attendu, nom: `${qui} : déductible ${euros(l.deductible)}, attendu ${euros(l.montant)} × ${String(t).replace('.', ',')} % = ${euros(attendu)} (écart ${euros(l.deductible - attendu)})` });
+    }
+  }
+  return res;
+}
+
+// ---------- L14 ----------
+const EN_TETE = /^\s*compte\s*:?\s*(\d{3,10})\b\s*[-:]?\s*(.*)$/i;
+const EN_TETE_NU = /^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/;
+const TOTAL = /^\s*(totaux|total)\b/i;
+const PAS_UN_COMPTE = /g[ée]n[ée]ral|classe|journal|livre|report|page|sous[- ]?total/i;
+const MONTANT = /(?<![\d,.])-?\d{1,3}(?:[   .]\d{3})*,\d{2}(?!\d)/g;
+const lireMontant = (s) => { const n = s.replace(/[   .]/g, '').replace(',', ''); return Number(n); };
+/**
+ * Soldes du grand livre (texte d'un PDF ou d'un tableur) compte par compte : en-tête « Compte 606100 LIBELLÉ » (ou « 606100 LIBELLÉ »),
+ * puis ligne « Total compte 606100 débit crédit [solde] ». Un seul montant sur la ligne de total = solde sans sens.
+ * @param {any} texte @returns {{ lu: boolean, comptes: Record<string, { lib: string, debit?: number, credit?: number, solde?: number }>, erreurs: string[] }}
+ */
+export function soldesGrandLivre(texte) {
+  const t = String(texte || '');
+  if (!t.trim()) return { lu: false, comptes: {}, erreurs: [] };
+  /** @type {Record<string, any>} */ const comptes = {};
+  const erreurs = [];
+  let num = null, lib = '';
+  for (const l of t.split(/\r?\n/)) {
+    if (TOTAL.test(l)) {
+      if (PAS_UN_COMPTE.test(l)) { num = null; continue; }
+      const m = /^\s*totaux?\s*(?:du\s+|de\s+)?(?:compte\s*)?:?\s*(\d{3,10})?/i.exec(l) || ['', undefined];
+      const n = m[1] || num;
+      if (!n) continue;
+      const a = [...l.slice(m[0].length).matchAll(MONTANT)].map((x) => lireMontant(x[0]));
+      if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
+      else comptes[n] = a.length === 1 ? { lib: n === num ? lib : '', solde: Math.abs(a[0]) } : { lib: n === num ? lib : '', debit: a[0], credit: a[1] };
+      num = null; continue;
+    }
+    const h = EN_TETE.exec(l) || (/^\s*(19|20)\d\d\s/.test(l) ? null : EN_TETE_NU.exec(l));
+    if (h) { num = h[1]; lib = String(h[2] || '').trim(); }
+  }
+  return { lu: true, comptes, erreurs };
+}
+
+/**
+ * Grand livre ↔ FEC compte par compte (écart = grand livre − FEC, centimes). Écart nul = ok ; non nul = bloquant, sauf explication
+ * du même montant au centime ({ compte: { ecart (euros), raison } }). Les deux absents = « à venir » ; un seul = « inconnu », bloquant.
+ * @param {ReturnType<typeof soldesGrandLivre> | null} gl @param {any} fec parseFEC @param {Record<string, any>} [explications]
+ */
+export function comparerGrandLivreFEC(gl, fec, explications = {}) {
+  const glLu = !!(gl && gl.lu);
+  if (!glLu && !fec) return [{ exigence: 'L14', code: 'gl_fec_a_venir', etat: 'a_venir', ok: false, bloquant: false, nom: 'Grand livre et FEC de l\'année : à venir, pas encore comparés' }];
+  if (!glLu || !fec) return [{ exigence: 'L14', code: 'gl_fec_inconnu', etat: 'inconnu', ok: false, bloquant: true, nom: `${glLu ? 'FEC' : 'Grand livre'} de l'année absent ou illisible : grand livre ↔ FEC non comparé` }];
+  const res = [];
+  if (gl && gl.erreurs.length) res.push({ exigence: 'L14', code: 'gl_illisible', etat: 'inconnu', ok: false, bloquant: true, nom: `Grand livre en partie illisible : ${gl.erreurs.slice(0, 3).join(' ; ')}` });
+  const g = /** @type {any} */ (gl).comptes, f = fec.comptes || {};
+  for (const num of [...new Set([...Object.keys(g), ...Object.keys(f)])].sort()) {
+    const lg = g[num], lf = f[num], sf = lf ? lf.debit - lf.credit : 0;
+    if (!lg && !sf) continue;
+    const ecart = !lg ? -sf : 'solde' in lg ? lg.solde - Math.abs(sf) : lg.debit - lg.credit - sf;
+    const lib = (lf && lf.lib) || (lg && lg.lib) || '';
+    const base = { exigence: 'L14', compte: num, lib, ecart, bloquant: true };
+    const x = (explications || {})[num];
+    if (!ecart) res.push({ ...base, code: 'gl_fec_ok', etat: 'ok', ok: true, nom: `Compte ${num} ${lib} : grand livre = FEC` });
+    else if (explique(x, ecart)) res.push({ ...base, code: 'gl_fec_explique', etat: 'explique', ok: true, nom: `Compte ${num} ${lib} : écart ${euros(ecart)} expliqué (${x.raison})` });
+    else res.push({ ...base, code: 'gl_fec_ecart', etat: 'ecart', ok: false, nom: `Compte ${num} ${lib} : grand livre − FEC = ${euros(ecart)}${lg ? '' : ' (compte absent du grand livre)'}, non expliqué` });
+  }
+  return res;
+}
+
+// ---------- Assemblage ----------
+/**
+ * Tous les recoupements de l'année. Composants lus dans le FEC de l'année, sinon celui de l'an passé (bilan de fin d'année).
+ * Année close (la liasse déposée fait foi) : rien de bloquant, tout reste affiché.
+ * @param {{ an: number, ch: any, liasse: any, fecPrec?: any, fecAn?: any, grandLivre?: { texte?: string, nonLu?: boolean } | null, cfg?: any, close?: boolean }} x
+ */
+export function recoupementsLMNP({ an, ch, liasse, fecPrec = null, fecAn = null, grandLivre = null, cfg = LMNP, close = false }) {
+  const c = /** @type {any} */ (cfg || {}), biens = (c.biens || []).filter((b) => b.type === 'bien');
+  const gl = grandLivre && typeof grandLivre.texte === 'string' ? soldesGrandLivre(grandLivre.texte) : null;
+  const res = [
+    ...recouperPlaquette(an, liasse, c.plaquettes),
+    ...controleComposants(composantsDepuisFEC(fecAn || fecPrec, biens, c.fecComptes), biens),
+    ...controleQuotesParts(ch, biens),
+    ...comparerGrandLivreFEC(gl, fecAn, (c.ecartsGrandLivreFEC || {})[String(an)])
+  ];
+  return close ? res.map((r) => ({ ...r, bloquant: false })) : res;
+}
+
+/** Lignes pour les contrôles de la liasse : par exigence, chaque échec bloquant, ou une ligne « tout vérifié » si aucun. @param {any[]} recoupements */
+export function controlesRecoupements(recoupements) {
+  const out = [];
+  for (const ex of ['L2', 'L7', 'L8', 'L14']) {
+    const l = recoupements.filter((r) => r.exigence === ex && r.bloquant);
+    const ko = l.filter((r) => !r.ok);
+    if (ko.length) out.push(...ko.map((r) => ({ libelle: r.nom, ok: false })));
+    else if (l.length) out.push({ libelle: `${ex} : ${l.length} recoupement(s) vérifié(s) sans écart non expliqué`, ok: true });
+  }
+  return out;
+}
