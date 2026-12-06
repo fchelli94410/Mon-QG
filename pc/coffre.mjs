@@ -207,7 +207,7 @@ export function cheminsTableau(env = process.env) {
 }
 function importer(auto = false) {
   const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
-  if (auto && fs.existsSync(marque)) return;
+  if (auto && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
   const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
