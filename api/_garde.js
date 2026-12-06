@@ -234,7 +234,9 @@ export async function papiers({ annee } = {}) {
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
   // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
   const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite };
+  // 06/12 (COL18) : rien en trop : facture rangée de l'année en cours sans paiement (ou payée de ta poche hors note de frais) = question
+  const rien = an === y ? await (await import('./_rien_en_trop.js')).rienEnTropNuit(an, { at }).catch((e) => ({ erreur: e.message })) : null;
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rien_en_trop: rien };
 }
 async function questionsBoiteNuit(etats, an) {
   const { coeurActif } = await import('./_coeur/robots.js');
