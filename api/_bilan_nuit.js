@@ -84,9 +84,9 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, delaiArchivesMs?: number, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, boites?: () => Promise<{ decl: string, message: string, bloquant: boolean }[]>, delaiArchivesMs?: number, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, delaiArchivesMs = 20000, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, boites, delaiArchivesMs = 20000, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -108,6 +108,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   controles.push(...await archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date }));
+  // COL15 (06/12) : boîte de facturation non lue depuis plus de 48 h, ou jamais connectée (cf@, Gmail) = alerte bloquante
+  controles.push(...await (boites ? boites() : import('./_boites.js').then((b) => b.controlesBoitesNuit({ lire: lit, maintenant }))).catch((e) => [{ decl: 'boîtes mail', message: `contrôle impossible : ${e.message}`, bloquant: true }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);

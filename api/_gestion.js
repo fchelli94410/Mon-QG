@@ -306,7 +306,7 @@ export function etatDepuisFichiers(soc, lus, an, auj, decisions = {}, partout = 
         .map((c) => { const t = partout.length ? trouverAilleurs(doc, c, partout, entiteGr, casesGestion, auj) : null; return t ? marquerAilleurs(c, t) : c; })
         // 04/12 (audit 2) : doc.horsMails false (revenu de gérant FCI demandé à Fideliance) : la demande peut citer une société
         .map((c) => marquerConnuEtDemande(doc, c, an, envois, doc.horsMails === false ? null : entiteMails, perso, soc.comptable || null));
-      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), cases: cs };
+      return { id: doc.id, nom: doc.nom, freq: doc.apres ? 'an+1' : doc.freq, collecte: doc.collecte, ou: doc.ou || '', ...(doc.memeQue ? { memeQue: doc.memeQue } : {}), ...(doc.boite ? { boite: doc.boite } : {}), cases: cs };
     }).filter((d) => d.cases.length);
     const compte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
     for (const d of docs) for (const c of d.cases) compte[c.etat]++;
@@ -530,6 +530,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
+  data.boites = await (await import('./_boites.js')).boitesDeLEcran(data, data.groupes); // COL15 : boîte de facturation non lue = cases « non vérifié », source dans boites.trous
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
   if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);

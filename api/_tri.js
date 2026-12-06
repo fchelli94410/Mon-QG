@@ -504,7 +504,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       if (jf.rt) L.etat.rt = jf.rt;
       const immoId = await dossierNom(j.at, IMMO).catch(() => null);
       const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
-      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo], L.etat, { debutTri: debut });
+      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo, ...await import('./_boites.js').then((x) => x.indesirablesConnus(j.at))], L.etat, { debutTri: debut }); // COL15 : Indésirables lus (sources connues seulement), passage noté
       // 26/11 : documents que Franck s'envoie à l'adresse de rangement (fchelli+ranger@altedis.com) : lus, renommés, rangés
       try {
         const b = await import('./_boite.js').then((x) => x.rangerEnvoisAMoi(jf.at));
@@ -623,7 +623,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (rs.retenus) { moves.length = 0; moves.push(...rs.moves); console.log('rangement : ' + rs.retenus + ' mail(s) avec pièce jointe gardé(s), pas encore collecté(s)'); }
   const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
-  await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
+  await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message)); await import('./_boites.js').then((x) => x.noterPassages(x.PRINCIPALE, { inbox: new Date(debut).toISOString() })).catch((e) => console.warn('passage de la boîte', e.message)); // COL15 : boîte lue et rangée = passage réussi
   const etatEcrit = JSON.stringify(L.etat);
   console.log('tri chrono (rangé) :', JSON.stringify({ a: Date.now() - debut, ...chrono }));
 

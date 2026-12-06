@@ -35,6 +35,7 @@
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
 | `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |
+| `api/_boites.js` | Boîtes mail lues par la collecte (COL15, 06/12) : état de chaque boîte (dernier passage réussi par dossier, plus de 48 h = panne), cases « manque » des sources d'une boîte non lue mises « à vérifier » (non vérifié), liste des trous, alerte bloquante de nuit, lecture des Indésirables |
 | `api/_collecte_voyants.js` | Onglet « Collecte » de l'outil LMNP : voyant de chaque automatisme (passages GitHub) et bilan d'un site après un passage (sortis de `_lmnp.js` le 06/12) |
 | `api/_lmnp_recoupements.js` | Recoupements de la liasse LMNP (06/12) : plaquette du cabinet par année (L2), composants = prix d'achat hors terrain (L7), quote-part de chaque ligne mixte au centime (L8), grand livre ↔ FEC compte par compte (L14) ; jamais vert sans donnée |
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
@@ -165,6 +166,7 @@
 | Fichier | Rôle |
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
+| `config/boites.json` | Boîtes mail des adresses de facturation (COL15, 06/12) : boîte principale lue par le tri (avec Indésirables), cf@fci-consulting.fr non connectée, Gmail jamais lu, délai de 48 h, sources connues hors catalogue |
 | `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |

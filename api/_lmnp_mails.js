@@ -342,6 +342,9 @@ export const fraisConnu = (m) => {
   if (!PAYPAL.test(de) || !estFacture(sujet) || /rembours|refund/i.test(vu)) return null;
   return FRAIS.find((f) => f.marchand && new RegExp(`(?:^|\\s)(?:à|a|to)\\s+(?:la soci[ée]t[ée]\\s+)?${f.marchand}\\b`, 'i').test(vu) && (!f.verifie || f.verifie(vu))) || null;
 };
+// COL15 (06/12) : mail des Indésirables pris par la collecte seulement s'il vient d'une source connue (agence, syndic, comptable,
+// abonnement FCI) : une pièce jointe de pub ou de hameçonnage n'est jamais rangée dans OneDrive.
+export const connuDeLaCollecte = (m) => !!fraisConnu(m) || REGLES.some((r) => r.de.test(adresse(m))) || COMPTABLE.test(adresse(m));
 export function dossierFrais(m, f) {
   const j = jourParis(m.receivedDateTime);
   return `${f.dossier}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}`;

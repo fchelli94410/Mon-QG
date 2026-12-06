@@ -45,7 +45,7 @@ test('SUI2 : date limite à moins de 15 jours avec une Ligne d’arrivée sous 1
 test('SUI2 : le robot écrit nuit:<date> et compteur-nuits', async () => {
   const b = memoire();
   b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: T });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: async () => [], maintenant: T });
   assert.equal(r.compteur.n, 1);
   assert.ok(b.m.get('nuit:2026-12-06'));
   assert.equal(b.m.get('compteur-nuits').n, 1);
@@ -118,11 +118,11 @@ test('P9 : la nuit signale la déclaration et l’avis introuvables après leur 
 test('P9 : bilan de nuit, archives absentes ou OneDrive en échec = mineure (le compteur continue)', async () => {
   const b = memoire();
   b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: T });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: async () => [], maintenant: T });
   assert.ok(r.mineures.some((x) => /déclaration des revenus 2025 introuvable/.test(x)), r.mineures.join(' | '));
   assert.ok(r.mineures.some((x) => /avis d’impôt sur les revenus 2025 introuvable/.test(x)));
   assert.equal(r.compteur.n, 1);
-  const p = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: b.ecrire, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => { throw new Error('OneDrive a répondu 503'); }, maintenant: T });
+  const p = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: b.ecrire, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: async () => { throw new Error('OneDrive a répondu 503'); }, maintenant: T });
   assert.ok(p.mineures.some((x) => /non vérifié.*503/.test(x)), p.mineures.join(' | '));
   assert.ok(!p.mineures.some((x) => /introuvable/.test(x)));
 });
@@ -133,11 +133,11 @@ test('P9 : aucun appel OneDrive quand rien n’est attendu ; pièce trouvée gar
   const D = '03 - Finances personnelles/31 - Impôts/Revenus 2025';
   let appels = 0;
   const trouve = async () => { appels++; return [{ nom: 'Declaration revenus 2025.pdf', dossier: D }, { nom: 'Avis impot 2026 sur revenus 2025.pdf', dossier: D }, { nom: 'Avis impot 2025 sur revenus 2024.pdf', dossier: D }]; };
-  await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: trouve, maintenant: T });
+  await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: trouve, maintenant: T });
   assert.equal(appels, 1);
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: trouve, maintenant: T + 3600e3 });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: trouve, maintenant: T + 3600e3 });
   assert.equal(appels, 1, 'tout est trouvé et gardé : plus d’appel OneDrive');
   assert.ok(!r.mineures.some((x) => /archives|introuvable/.test(x)));
-  const lent = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: async () => {}, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: () => new Promise(() => {}), delaiArchivesMs: 30, maintenant: Date.parse('2027-12-06T05:10:00Z') });
+  const lent = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: async () => {}, robotsEnPanne: async () => [], echeancesDuJour: async () => [], boites: async () => [], archivesImpots: () => new Promise(() => {}), delaiArchivesMs: 30, maintenant: Date.parse('2027-12-06T05:10:00Z') });
   assert.ok(lent.mineures.some((x) => /non vérifié.*délai/.test(x)), lent.mineures.join(' | '));
 });

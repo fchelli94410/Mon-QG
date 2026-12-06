@@ -17,7 +17,8 @@ const FICHIERS = {
   'fiscalite.json': () => req('../config/fiscalite.json'), 'pointage.json': () => req('../config/pointage.json'),
   'fermeture.json': () => req('../config/fermeture.json'), 'liasse_is.json': () => req('../config/liasse_is.json'),
   'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json'),
-  'planb.json': () => req('../config/planb.json'), 'demandes.json': () => req('../config/demandes.json')
+  'planb.json': () => req('../config/planb.json'), 'demandes.json': () => req('../config/demandes.json'),
+  'boites.json': () => req('../config/boites.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -60,7 +61,8 @@ export function compiler(brut, nomFichier) {
 
 // Vérifications d'un catalogue de documents (LMNP ou sociétés) : ce que le moteur exige de chaque document.
 const FREQS = new Set(['mois', 'trimestre', 'an', 'an-1', 'an+1', 'unique', 'cumul']);
-export function verifierDocs(docs, ou) {
+/** @param {any[]} docs @param {string} ou @param {Set<string>|null} [boites] ids des boîtes connues (COL15) */
+export function verifierDocs(docs, ou, boites = null) {
   const erreurs = [];
   const ids = new Set();
   for (const d of docs || []) {
@@ -70,12 +72,29 @@ export function verifierDocs(docs, ou) {
     ids.add(d.id);
     if (!FREQS.has(d.freq)) erreurs.push(`${ici} : fréquence « ${d.freq} » inconnue`);
     if (!(d.mots instanceof RegExp)) erreurs.push(`${ici} : mots doit être une expression`);
+    if (d.boite !== undefined && boites && !boites.has(d.boite)) erreurs.push(`${ici} : boîte « ${d.boite} » absente de config/boites.json`); // COL15
     if (d.freq === 'mois' && !(Array.isArray(d.mois) && d.mois.length && d.mois.every((m) => Number.isInteger(m) && m >= 1 && m <= 12))) erreurs.push(`${ici} : liste des mois invalide`);
   }
   return erreurs;
 }
 
-export function verifierLmnp(c) {
+// COL15 (06/12) : boîtes mail lues par la collecte ; chaque boîte a un id unique, une adresse et une lecture connue
+const LECTURES = new Set(['tri', 'non_connectee', 'jamais']);
+export function verifierBoites(c) {
+  const erreurs = [], ids = new Set();
+  for (const b of c.boites || []) {
+    if (!b.id || !b.adresse) erreurs.push('boites.json : boîte sans id ou adresse');
+    if (ids.has(b.id)) erreurs.push(`boites.json : boîte ${b.id} en double`);
+    ids.add(b.id);
+    if (!LECTURES.has(b.lecture)) erreurs.push(`boites.json › ${b.id} : lecture « ${b.lecture} » inconnue`);
+    if (b.lecture === 'tri' && !(Array.isArray(b.dossiers) && b.dossiers.length)) erreurs.push(`boites.json › ${b.id} : dossiers lus obligatoires`);
+  }
+  if (!ids.has(c.principale)) erreurs.push('boites.json : boîte principale inconnue');
+  if (!(Number(c.delaiHeures) > 0)) erreurs.push('boites.json : delaiHeures invalide');
+  return erreurs;
+}
+const idsBoites = () => new Set((BOITES.boites || []).map((b) => b.id));
+export function verifierLmnp(c, boites = idsBoites()) {
   const erreurs = [];
   const ids = new Set();
   if (!Array.isArray(c.biens) || !c.biens.length) erreurs.push('lmnp.json : aucun bien');
@@ -84,17 +103,17 @@ export function verifierLmnp(c) {
     if (ids.has(b.id)) erreurs.push(`lmnp.json : bien ${b.id} en double`);
     ids.add(b.id);
     if (!Array.isArray(b.dossiers)) erreurs.push(`lmnp.json › ${b.id} : dossiers obligatoires (liste, même vide)`);
-    erreurs.push(...verifierDocs(b.docs, `lmnp.json › ${b.id}`));
+    erreurs.push(...verifierDocs(b.docs, `lmnp.json › ${b.id}`, boites));
   }
   for (const b of c.biens || []) if (b.reconnaitre && !(b.reconnaitre instanceof RegExp)) erreurs.push(`lmnp.json › ${b.id} : reconnaitre doit être une expression`);
   return erreurs;
 }
-export function verifierGestion(c) {
+export function verifierGestion(c, boites = idsBoites()) {
   const erreurs = [];
   if (!c.societes || !Object.keys(c.societes).length) erreurs.push('gestion.json : aucune société');
   for (const [id, s] of Object.entries(c.societes || {})) {
     if (s.id !== id) erreurs.push(`gestion.json › ${id} : id différent de la clé`);
-    for (const gr of s.groupes || []) erreurs.push(...verifierDocs(gr.docs, `gestion.json › ${id} › ${gr.id}`));
+    for (const gr of s.groupes || []) erreurs.push(...verifierDocs(gr.docs, `gestion.json › ${id} › ${gr.id}`, boites));
   }
   return erreurs;
 }
@@ -105,6 +124,7 @@ function charger(fichier, verifier) {
   if (e.length) throw new Error('Configuration invalide : ' + e.join(' ; '));
   return c;
 }
+export const BOITES = charger('boites.json', verifierBoites); // COL15 : avant LMNP et GESTION (leurs documents citent une boîte)
 export const LMNP = charger('lmnp.json', verifierLmnp);
 export const GESTION = charger('gestion.json', verifierGestion);
 // Chiffres de référence (bilans, déclarations, base commune) et règles fiscales : données pures, vérifiées par tests/config.test.js

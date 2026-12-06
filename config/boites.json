@@ -1,0 +1,39 @@
+{
+ "version": 1,
+ "note": "COL15 (06/12/2026, DC8) : toute adresse de facturation d'une source est une boîte lue par la collecte. Une source déclare sa boîte dans config/lmnp.json ou config/gestion.json (champ « boite » d'un document, id ci-dessous) ; sans champ, un document « collecte: mail » dépend de la boîte principale. Boîte non lue (jamais connectée, jamais lue, ou plus de delaiHeures sans passage réussi) : ses cases « manque » deviennent « à vérifier » (non vérifié) et la nuit a une alerte bloquante.",
+ "principale": "altedis",
+ "delaiHeures": 48,
+ "boites": [
+  {
+   "id": "altedis",
+   "adresse": "fchelli@altedis.com",
+   "lecture": "tri",
+   "dossiers": [
+    { "id": "inbox", "nom": "Boîte de réception" },
+    { "id": "junkemail", "nom": "Indésirables" }
+   ],
+   "consigne": "boîte lue par le tri des mails (toutes les 30 min de 6 h à 21 h) : vérifier que le tri marche (Outlook connecté dans Réglages)"
+  },
+  {
+   "id": "fci",
+   "adresse": "cf@fci-consulting.fr",
+   "lecture": "non_connectee",
+   "dossiers": [],
+   "consigne": "brancher cf@fci-consulting.fr sur la collecte (transfert vers une adresse lue, ou connexion directe ; réponse du support Hostinger attendue)",
+   "sourcesHorsCases": [
+    { "nom": "Bolt", "depuis": "2026-12-06" },
+    { "nom": "Uber", "depuis": "2026-12-06" }
+   ]
+  },
+  {
+   "id": "gmail",
+   "adresse": "chellifranck@gmail.com",
+   "lecture": "jamais",
+   "dossiers": [],
+   "consigne": "Gmail n'est jamais lu par l'outil : changer l'adresse de facturation de ces sources vers une boîte lue (fchelli@altedis.com, ou cf@fci-consulting.fr une fois branchée)",
+   "sourcesHorsCases": [
+    { "nom": "Notion" }
+   ]
+  }
+ ]
+}
