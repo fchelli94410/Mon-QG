@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const cible = (idSite, totp = false) => `MonQG:${idSite}${totp ? ':totp' : ''}`;
 const CIBLE_OK = /^MonQG:[a-z0-9]+(:totp)?$/;
+// « MonQG:import » : nom fixe de l'action d'import (aucune case de ce nom n'est écrite)
 
 // Appel des fonctions de Windows (C#, compilé par PowerShell au lancement). Type 1 = identifiant générique ;
 // Persist 2 = gardé sur ce PC pour cet utilisateur Windows.
@@ -69,6 +70,39 @@ $t = Read-Host 'Code secret de l appli d authentification (facultatif : Entree p
 if ($t.Length -gt 0) { $b = $M::SecureStringToBSTR($t); try { $q = $M::PtrToStringBSTR($b) } finally { $M::ZeroFreeBSTR($b) }
   [CoffreQG]::Ecrire('${c}:totp', 'totp', $q); $q = $null; Write-Host 'Code secret range aussi.' }
 Write-Host 'Range dans le coffre de Windows.'`;
+  if (action === 'importer') return `${TYPE_CS}Add-Type -AssemblyName System.IO.Compression
+$d = $env:QG_IMPORT | ConvertFrom-Json
+$W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+foreach ($f in $d.chemins) {
+  if (-not (Test-Path -LiteralPath $f)) { continue }
+  try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
+    $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close(); $z.Dispose(); $fs.Dispose() }
+  catch { Write-Output ('illisible : ' + [IO.Path]::GetFileName($f)); continue }
+  $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
+  # seul un tableau de Franck avec sa colonne « MDP » sert (la copie v10 de Claude n'en a pas)
+  if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { $_.InnerText.Trim() -eq 'MDP' }).Count) { continue }
+  $vus = @{}; $ranges = @(); $sans = @()
+  foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
+    $c = @(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() })
+    if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
+    $n = [int]$c[0]; $vus[$c[0]] = 1
+    if ($d.exclus -contains $n) { continue }
+    $u = ($c[3] -replace '\s*\(.*$', '').Trim(); $p = $c[4]
+    if (-not $u -or -not $p -or $p.Length -lt 4 -or $p -match '\s' -or $p -match '^(qrcode|github|-+|—)$') { $sans += $n; continue }
+    $ranges += ,@($n, ($c[1] -replace '\s+', ' '), $u, $p)
+  }
+  if (-not $ranges.Count) { continue }
+  Write-Host ('Tableau lu : ' + [IO.Path]::GetFileName($f)); Write-Host ''
+  foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
+  Write-Host ''; Write-Host ('Sans mot de passe dans le tableau : ' + ($sans -join ', '))
+  $non = Read-Host 'Numeros FAUX a ne pas ranger (ex. 5 12), ou Entree pour tout ranger, ou STOP'
+  if ($non -match '^\s*stop\s*$') { Write-Host 'Rien range.'; exit 1 }
+  $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+  $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
+  $ranges = $null; $p = $null; $x = $null; Clear-Host
+  Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
+}
+Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;
   throw new Error(`action du coffre inconnue : ${action}`);
 }
 
@@ -78,7 +112,7 @@ export function commandeCoffre(action, c, donnees = null) {
   const encode = Buffer.from(script(action, c), 'utf16le').toString('base64');
   return {
     exe: 'powershell.exe',
-    args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode].filter((a) => !(action === 'ranger' && a === '-NonInteractive')),
+    args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode].filter((a) => !(['ranger', 'importer'].includes(action) && a === '-NonInteractive')),
     entree: donnees ? JSON.stringify(donnees) : ''
   };
 }
@@ -128,4 +162,27 @@ async function ranger() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) && process.argv.includes('--ranger')) await ranger();
+// --- Import du tableau de Franck (pc/importer-tableau.bat) : PowerShell lit son Word « sites et sources » sur le PC
+// (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
+// le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
+export const EXCLUS_IMPORT = [4, 14, 27, 28];
+export function cheminsTableau(env = process.env) {
+  const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
+  const v = Array.from({ length: 15 }, (_, i) => 15 - i);
+  return racines.flatMap((r) => v.map((n) => path.join(r, 'Bureau', `Collecte compta 2026 - sites et sources v${n}.docx`)));
+}
+function importer() {
+  const cmd = commandeCoffre('importer', 'MonQG:import');
+  // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
+  const env = { ...process.env, QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
+  const r = spawnSync(cmd.exe, cmd.args, { env, stdio: 'inherit' });
+  for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
+    const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
+    if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
+  }
+  process.exit(r.status ?? 1);
+}
+
+const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+if (lanceIci && process.argv.includes('--ranger')) await ranger();
+if (lanceIci && process.argv.includes('--importer')) importer();

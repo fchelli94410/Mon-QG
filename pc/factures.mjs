@@ -148,7 +148,7 @@ async function bloqueApresEnvoi(page) {
 async function connecterSeul(page, s, fin) {
   if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
   if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
-  let acces = lireCoffre(s.id);
+  let acces = lireCoffre(s.id) || (s.n ? lireCoffre(`n${s.n}`) : null);
   if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
   if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
   fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
