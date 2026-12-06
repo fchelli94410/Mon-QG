@@ -3,7 +3,8 @@
 // 1) copie des deux versions (git archive) ; 2) dans une 3e copie (« apres »), chaque appel aux règles est noté (fichier .jsonl)
 // pendant les tests ; 3) chaque appel noté est rejoué dans « avant » et « apres » : paires ligne → pièce comparées.
 // Aucun réseau, rien d'écrit dans le dépôt. Résultat du 06/12 : 221 appels, 146 rapprochements avant, 143 après, 3 perdus
-// (refus voulus de tests/rapprochement-strict.test.js), 0 gagné.
+// (refus voulus de tests/rapprochement-strict.test.js), 0 gagné. Après relecture (base claude/eager-cerf-qaktk8) : 231 appels, 161 avant,
+// 156 après, 7 perdus et 2 gagnés, tous voulus par les tests (docs/MATRICE-EXIGENCES.md, V5).
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
