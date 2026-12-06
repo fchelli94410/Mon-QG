@@ -9,7 +9,7 @@ import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
 import { GESTION as CONFIG_GESTION, PERSO } from './_config.js';
 import { appliquerFiches, fichesPour, messageFiches } from './_pieces.js'; // 05/12 (COL2) : papiers des sociétés et du perso lus par leur contenu
-import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; // 05/12 (COL4) : réponse retenue par fournisseur
+import { classerParRegle, regleDepuisDecision } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19) // 05/12 (COL4) : réponse retenue par fournisseur
 import { cases, docDeLAnnee, appliquerDecisions, nonReconnus, fichiersDe, g, cheminApi, aujourdhuiParis, dateDuNom, anValide, lireJsonStrict, EXCLU, trouverAilleurs, marquerAilleurs, periodeDuDocument, anneesDemandees } from './_lmnp.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
@@ -523,6 +523,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   const persoNotes = avecNotes(PERSO, notes, notesErreur);
   // 05/12 (COL2) : fiches d'identité des papiers (contenu lu la nuit) ; base non lue → classement par le nom seulement, et c'est dit
   const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => ((x && x.fichiers) || []).map((f) => f.id))).catch((e) => ({ fiches: null, erreur: e.message }));
+  const doublons = retirerDoublons(lus, fiches, decisions); // 06/12 (COL19) : même fournisseur, date et montant = compté une fois (cases et débits), l'autre signalé
   top('fiches des pièces');
   // 05/12 (COL12) : relevés bancaires des documents jugés par la banque (doc.banque), lus et décodés ; illisible = dit, case laissée « à vérifier »
   const { banque, erreurs: erreursBanque } = await relevesPourBanque(at, soc, an, lus);
@@ -530,7 +531,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   // 05/12 (COL5) : chaque débit des relevés de la société jugé (papier, décision ou « sans facture » prouvé par la règle)
   const { juge: jugeBanque, erreurs: erreursDebits } = await debitsSociete(at, soc, an, lus, decisions);
   top('débits jugés (COL5)');
-  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
+  const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
     const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable

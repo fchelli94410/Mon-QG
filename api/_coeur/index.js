@@ -140,8 +140,8 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         await base.etatEcrire('regime-sci:' + action.groupe, { regime, nom: action.nom || null, le: aujourdhui() }); return { regime };
       }
       case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix); // 06/12 (COL4) : « c'est quoi ? » de la boîte d'arrivée
+      case 'rien_en_trop': return (await import('../_rien_en_trop.js')).repondreRienEnTrop(action, choix); // 06/12 (COL18) : facture sans paiement ou hors note de frais
       case 'coach_claude': // comme « info » (default) : aucune action
-        return { rien: true };
       default:
         return { rien: true };
     }

@@ -28,6 +28,9 @@ const o2 = [{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 9.99, sen
 const r2 = pointer(o2, j2, {});
 assert.equal(r2.filter((x) => x.statut === 'justifié').length, 1, 'un justificatif = un seul paiement');
 assert.notEqual(r2.find((x) => x.date === '2026-10-05').statut, 'justifié', 'octobre ne peut pas être justifié par un achat de mars');
+// 06/12 (COL19) : montant de 1 000 € et plus écrit sans espace (« 1840,00 € », anciens noms) ou avec (« 1 840,00 EUR », nom unique)
+for (const j of ['LMNP26/Arles/2026-03-31 - Boulanger Arles - Lave-linge - 1840,00 € - Arles.pdf', 'LMNP26/Arles/2026-03-31 - Boulanger Arles - Lave-linge - 1 840,00 EUR - Arles.pdf'])
+  assert.equal(pointer([{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 1840, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' }], [j], {})[0].statut, 'justifié', j);
 // N26 met ses achats dans la catégorie « Frais professionnels » : ce ne sont pas des frais bancaires (erreur du 16/11, 66 achats Amazon écartés)
 const n26 = pointer([{ compte: 'N26', date: '2026-01-24', montant: 143.64, sens: 'debit', libelle: 'AMAZON PAYMENTS / Mastercard • Frais professionnels' }], [], {});
 assert.notEqual(n26[0].raison, 'frais bancaires (le relevé suffit)');

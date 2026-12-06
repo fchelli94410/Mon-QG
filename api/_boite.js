@@ -4,7 +4,7 @@
 // chaque pièce jointe est lue (texte du PDF, sinon Gemini), renommée « AAAA-MM-JJ - Émetteur - Objet - montant - Entité »
 // et rangée dans le bon dossier OneDrive. Le mail est marqué « Rangé Mon QG » ; le Journal dit où est chaque fichier.
 // Jamais de doute rangé au hasard : sans entité reconnue, le fichier va dans « 00 - Claude/À classer » avec une question.
-import { LMNP as CONFIG_LMNP } from './_config.js';
+import { LMNP as CONFIG_LMNP, COMMUN } from './_config.js'; import { nomRange } from './_nom_range.js'; // 06/12 (COL19)
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const ADRESSE = 'fchelli+ranger@altedis.com';
@@ -67,7 +67,7 @@ export function destination(commentaire, texteDoc, jour) {
   if (/chelsy/i.test(sansAcc(texteDoc).slice(0, 1500))) return destination('chelsy ' + commentaire, texteDoc, jour);
   if (scDoc) return destination(scDoc[0] + ' ' + commentaire, texteDoc, jour);
   void tout;
-  return { entite: null, dossier: '00 - Claude/À classer', nature: nat };
+  return { entite: null, dossier: COMMUN.dossierArrivee, nature: nat }; // dossier d'arrivée unique (config/commun.json, COL19)
 }
 
 // Date du document : celle lue dans le document (JJ/MM/AAAA ou AAAA-MM-JJ), sinon le jour d'envoi
@@ -80,12 +80,8 @@ export function dateDoc(lu, recu) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(recu || Date.now()));
 }
 
-// Nom selon la règle de Franck : « AAAA-MM-JJ - Émetteur - Objet - montant - Entité.ext »
-export function nomDoc({ jour, emetteur, objet, montant, entite, ext }) {
-  const net = (x) => String(x || '').replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim();
-  const mt = montant && /\d/.test(String(montant)) ? String(montant).replace(/\s*(€|eur(os?)?)\s*$/i, '').trim().replace('.', ',') + ' €' : '';
-  return [jour, net(emetteur).slice(0, 40), net(objet).slice(0, 70), mt, net(entite || 'à classer')].filter(Boolean).join(' - ') + (ext || '');
-}
+// Nom selon la règle de Franck : « AAAA-MM-JJ - Émetteur - Objet - 12,34 EUR - Entité.ext » (06/12, COL19 : nom unique nomRange)
+export const nomDoc = ({ jour, emetteur, objet, montant, entite, ext }) => nomRange({ date: jour, emetteur, type: objet, montant, entite: entite || 'à classer', ext });
 
 // Objet = le commentaire de Franck sans les mots qui ne servent qu'à dire l'entité
 export function objetDe(commentaire, lu) {

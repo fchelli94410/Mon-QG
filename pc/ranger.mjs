@@ -2,6 +2,9 @@
 // Lit chaque PDF des dossiers « sources » (Téléchargements, Bureau, pièces jointes reçues, archives, zips compris),
 // reconnaît le document d'après son CONTENU (n° de compte, nom de la société, période), puis le COPIE au bon endroit
 // sous le nom de la règle de Franck « AAAA-MM - Type - Entité ». Ne déplace et ne supprime jamais rien.
+// 06/12 (COL19) : une règle qui donne « type » (et « emetteur », « entite ») nomme ses NOUVELLES copies par le nom unique
+// « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (api/_nom_range.js) ; les autres gardent leur gabarit « nom ».
+// Le dossier d'arrivée unique (config/commun.json › dossierArrivee, téléchargements faits à la main) est toujours lu.
 // Règles et sources : OneDrive « 00 - Claude/Ranger/regles.json » (hors GitHub : contient des n° de compte).
 // Journal : « 00 - Claude/Ranger/journal.json » (un fichier n'est traité qu'une fois) ; rapport : « Rapport - AAAA-MM-JJ.csv ».
 // Usage : node pc/ranger.mjs            (essai à blanc : affiche ce qu'il ferait)
@@ -11,6 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { nomRange, lireNomRange } from '../api/_nom_range.js'; // 06/12 (COL19) : nom unique, lu aussi par lireNom
 
 const GO = process.argv.includes('--go');
 // --seul=id : essai d'UNE règle (même coupée), pour la vérifier avant de la remettre en marche
@@ -20,6 +24,14 @@ const DOSSIER = path.join(ONEDRIVE, '00 - Claude', 'Ranger');
 const REGLES_F = path.join(DOSSIER, 'regles.json');
 // sansAcc est utilisé plus bas par bienDe/regleDe (déclaré ici pour être prêt dès l'import)
 export const REGLES = fs.existsSync(REGLES_F) ? JSON.parse(fs.readFileSync(REGLES_F, 'utf8')) : { sources: [], ignorer: [], regles: [] };
+// 06/12 (COL19) : dossier d'arrivée unique, écrit une seule fois (config/commun.json), ajouté aux sources s'il n'y est pas
+export const ARRIVEE = (() => { try { return JSON.parse(fs.readFileSync(new URL('../config/commun.json', import.meta.url), 'utf8')).dossierArrivee || null; } catch { return null; } })();
+export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE) {
+  const s = (regles.sources || []).map(remplace);
+  const a = arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null;
+  const pareil = (x) => path.resolve(x).normalize('NFC').toLowerCase(); // OneDrive et Windows : accents (NFC/NFD) et casse indifférents
+  return a && !s.some((x) => pareil(x) === pareil(a)) ? [...s, a] : s;
+}
 const JOURNAL_F = path.join(DOSSIER, 'journal.json');
 const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};
 const PDFTOTEXT = REGLES.pdftotext || path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Git', 'ucrt64', 'bin', 'pdftotext.exe');
@@ -101,10 +113,22 @@ export function bienDe(texte, apres, liste) {
   return a ? a.bien : null;
 }
 
-export function cible(regle, date, bien = '') {
+export function cible(regle, date, bien = '', centimes = null) {
   const v = { '{AAAA}': String(date.an), '{AA}': String(date.an).slice(2), '{MM}': p2(date.mois), '{JJ}': p2(date.jour), '{BIEN}': bien, '{N}': date.n || '' };
   const rempl = (s) => Object.entries(v).reduce((a, [k, x]) => a.split(k).join(x), s);
-  return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: rempl(regle.nom) + '.pdf' };
+  // 06/12 (COL19) : règle au nom unique (« type ») ; entité = celle de la règle, sinon le bien lu
+  const nom = regle.type ? nomRange({ date, emetteur: regle.emetteur, type: rempl(regle.type), centimes, entite: regle.entite || bien }) : rempl(regle.nom);
+  return { dossier: path.join(ONEDRIVE, rempl(regle.dossier)), nom: nom + '.pdf' };
+}
+// 06/12 (COL19) : montant lu là où la règle le dit (« montant » : motifs à groupe nommé m, ex. « total ttc : (?<m>[\d ]+,\d\d) ») ; sinon null
+export function montantRegle(regle, texte) {
+  const t = sansAcc(texte).replace(/\s+/g, ' ');
+  for (const motif of regle.montant || []) {
+    const m = new RegExp(motif, 'i').exec(t);
+    const x = m && m.groups && m.groups.m ? Number(m.groups.m.replace(/[\s.]/g, '').replace(',', '.')) : NaN;
+    if (isFinite(x)) return Math.round(x * 100);
+  }
+  return null;
 }
 
 // Tous les PDF d'une source (zips ouverts dans un dossier temporaire)
@@ -136,13 +160,12 @@ function dejaDans(dossier, h) {
 // ---------- Inventaire : TOUS les fichiers (tous formats), PC + OneDrive, sans les ouvrir (pas de téléchargement) ----------
 // Une ligne par fichier : où il est, date, type et entité lus dans le nom (règle « AAAA-MM - Type - Entité »), rangé ou non.
 const ENTITES = ['Le Havre', 'Montévrain', 'Saint-Maurice', 'Arles', 'Courbevoie', 'FCI', 'Chelsy Invest', 'Perso', 'Compta LMNP', 'Othenys', 'Les 3 M', 'Freeriders', 'Trident', 'Boost Invest'];
+// 06/12 (COL19) : lit aussi le nom unique « AAAA-MM-JJ - Émetteur - Type - 12,34 EUR - Entité » (lecteur commun, api/_nom_range.js) :
+// jour, émetteur et montant en plus quand le nom les porte ; le type ne contient jamais le montant.
 export function lireNom(nom) {
-  const base = nom.replace(/\.[^.]+$/, '');
-  const m = /^(20\d\d|19\d\d)(?:-(\d{2}))?(?:-(\d{2}))? - (.+)$/.exec(base);
-  if (!m) return { range: false };
-  const parts = m[4].split(' - ');
-  const ent = ENTITES.find((e) => parts[parts.length - 1].toLowerCase() === e.toLowerCase()) || '';
-  return { range: true, periode: m[1] + (m[2] ? '-' + m[2] : ''), type: (ent ? parts.slice(0, -1) : parts).join(' - '), entite: ent };
+  const r = lireNomRange(nom, ENTITES);
+  if (!r) return { range: false };
+  return { range: true, periode: r.date.slice(0, 7), type: r.type, entite: r.entite, ...(r.jour ? { jour: r.jour } : {}), ...(r.emetteur ? { emetteur: r.emetteur } : {}), ...(r.centimes != null ? { centimes: r.centimes } : {}) };
 }
 function inventaire(extra) {
   const lignes = [['zone', 'dossier', 'fichier', 'format', 'taille_ko', 'modifie', 'range_selon_la_regle', 'periode', 'type', 'entite', 'reconnu_par_le_robot']];
@@ -172,7 +195,7 @@ function main() {
   const lignes = [['action', 'regle', 'source', 'cible']];
   const stats = { copies: 0, deja: 0, inconnus: 0, sansDate: 0 };
   const reconnus = new Map(); // fichier source → règle (pour l'inventaire)
-  for (const src of REGLES.sources.map(remplace)) {
+  for (const src of sourcesDuRobot()) {
     for (const { f, source } of lister(src)) {
       let h; try { h = hash(f); } catch { continue; }
       if (journal[h] && !journal[h].inconnu) continue; // déjà rangé une autre nuit (les inconnus sont relus : une nouvelle règle peut les reconnaître)
@@ -185,7 +208,7 @@ function main() {
       if (r.depuis && date.an < r.depuis) { lignes.push(['trop ancien', r.id, source, '']); continue; } // pas de dossiers créés pour les vieilles années
       const bien = r.bien ? (typeof r.bien === 'string' ? r.bien : bienDe(texte, r.bienApres, r.adresses)) : '';
       if (r.bien && !bien) { stats.inconnus++; lignes.push(['bien inconnu', r.id, source, '']); continue; }
-      const c = cible(r, date, bien);
+      const c = cible(r, date, bien, r.type ? montantRegle(r, texte) : null);
       if (dejaDans(c.dossier, h)) { stats.deja++; lignes.push(['deja range', r.id, source, c.dossier]); if (GO) journal[h] = { source, deja: c.dossier, le: new Date().toISOString().slice(0, 10) }; continue; }
       // même nom déjà rangé (un relevé par compte et par période) = déjà là, autre copie du même document
       const nom = c.nom;
