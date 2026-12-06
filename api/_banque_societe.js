@@ -9,7 +9,7 @@
 //   = le débit) ; chaque fois daté à 45 jours au plus de chaque débit et avec un mot du fournisseur commun ; un fichier ne sert qu'une fois ;
 // - à justifier : rien de tout cela.
 // Règle pure, sans réseau (tests/banque-societe.test.js).
-import { jugerBanque } from './_banque_juge.js';
+import { jugerBanque, STATUTS_BANQUE } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -21,43 +21,58 @@ export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{
 // date de paiement écrite dans le nom (« PAYEE 27-10-2026 ») : une facture payée longtemps après sa date
 const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom)); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 const dateDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)(?:[-_. ]?(\d\d))?/.exec(String(nom)); return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}-${m[3] && Number(m[3]) >= 1 && Number(m[3]) <= 31 ? m[3] : '15'}` : null; };
-const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur)$/;
+// le nom porte-t-il le jour (« 2026-06-08 ») ou seulement le mois (« 2026-06 », jour mis au 15) ?
+const jourDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)/.exec(String(nom)); return !!m && Number(m[3]) >= 1 && Number(m[3]) <= 31; };
+// 06/12 (relecture COL9) : mots trop courants pour désigner un fournisseur (PayPal, « France », « Services »…)
+const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg)$/;
 
-const motsDe = (lib) => (plat(lib).match(/[a-z]{3,}/g) || []).filter((w) => !MOTS_VIDES.test(w));
+// 06/12 (2e relecture COL9) : mots de catégorie (nature de la dépense, mois) : jamais un nom de fournisseur
+const MOTS_CATEGORIE = /^(assurance|assurances|abonnement|abonnements|loyer|loyers|commande|cotisation|cotisations|echeance|echeances|mensualite|facture|factures|ttc|location|charges|reglement|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|jan|janv|fev|fevr|avr|juil|aou|sep|sept|oct|nov|dec)$/;
+const motsDe = (lib) => (plat(lib).match(/[a-z]{3,}/g) || []).filter((w) => !MOTS_VIDES.test(w) && !MOTS_CATEGORIE.test(w));
+// groupes : un vrai mot de fournisseur, entier, commun au fichier et à TOUS les débits du groupe (« ovh » ne se trouve pas dans « couvhxx »)
+const motsCommuns = (f, ls) => [...f.mots].filter((w) => ls.every((l) => motsDe(l.libelle).includes(w)));
+const commun = (f, l) => motsCommuns(f, [l]).length > 0;
 const dateRef = (f) => f.paye || f.date;
-const proche = (f, l) => !!dateRef(f) && Math.abs(jour(dateRef(f)) - jour(l.date)) <= 45;
-const commun = (f, l) => motsDe(l.libelle).some((w) => f.plat.includes(w));
-// 06/12 (COL9) : rapprochements « une facture pour plusieurs débits » et « deux factures pour un débit », sur les débits restés à justifier
-function rapprocherGroupes(lignes, fs, pris) {
+// fichier « PAYEE jj-mm-aaaa » : 10 jours autour du paiement ; sinon 45 jours autour de sa date
+const proche = (f, l) => !!dateRef(f) && Math.abs(jour(dateRef(f)) - jour(l.date)) <= (f.paye ? 10 : 45);
+const grand = (f) => Math.max(...f.montants); // HT et TTC dans le nom : seul le plus grand (TTC) compte
+// même papier en deux exemplaires (.pdf et .msg) : même montant, même date (ou même mois si l'un n'a pas le jour), un mot fournisseur commun
+const memePapier = (a, b) => a === b || (!!a.date && !!b.date && (a.montants.length ? grand(a) : 0) === (b.montants.length ? grand(b) : 0)
+  && (a.date === b.date || ((!a.jourConnu || !b.jourConnu) && a.date.slice(0, 7) === b.date.slice(0, 7))) && [...a.mots].some((w) => b.mots.has(w)));
+const serres = (ls) => { const j = ls.map((l) => jour(l.date)); return Math.max(...j) - Math.min(...j) <= 10; };
+// 06/12 (COL9) : rapprochements « une facture pour plusieurs débits » et « deux factures pour un débit », sur les débits restés à justifier.
+// Garde-fous (relecture du 06/12) : débits d'un groupe à 10 jours au plus les uns des autres ; un papier en double (.pdf et .msg) compte
+// une fois ; les papiers annuels ou de contrat ne servent pas ; justification « approx » (à confirmer), comme le rapprochement par nom.
+function rapprocherGroupes(lignes, fs, pris, prendre) {
   const restants = () => lignes.filter((l) => l.statut === 'à justifier');
-  const justifier = (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, ...b } = l; lignes[i] = { ...b, statut: 'justifié', ...extra }; };
+  const justifier = (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, ...b } = l; lignes[i] = { ...b, statut: 'justifié', approx: true, ...extra }; };
+  const libres = fs.filter((f) => f.montants.length);
   // 1) une facture = somme de 2 ou 3 débits
-  for (const f of fs) {
-    if (pris.has(f) || !f.montants.length) continue;
-    const c = restants().filter((l) => proche(f, l) && commun(f, l)).slice(0, 30);
+  for (const f of libres) {
+    if (pris.has(f)) continue;
+    const c = restants().filter((l) => proche(f, l) && commun(f, l)).slice(0, 30), m = grand(f);
     let trouve = null;
     for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) {
-      const s2 = cents(c[a].montant) + cents(c[b].montant);
-      if (f.montants.includes(s2)) { trouve = [c[a], c[b]]; break; }
+      if (cents(c[a].montant) + cents(c[b].montant) === m && serres([c[a], c[b]]) && motsCommuns(f, [c[a], c[b]]).length) trouve = [c[a], c[b]];
     }
-    for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) for (let d = b + 1; d < c.length; d++) {
-      if (f.montants.includes(cents(c[a].montant) + cents(c[b].montant) + cents(c[d].montant))) { trouve = [c[a], c[b], c[d]]; break; }
+    for (let a = 0; a < c.length && !trouve; a++) for (let b = a + 1; b < c.length && !trouve; b++) for (let d = b + 1; d < c.length && !trouve; d++) {
+      if (cents(c[a].montant) + cents(c[b].montant) + cents(c[d].montant) === m && serres([c[a], c[b], c[d]]) && motsCommuns(f, [c[a], c[b], c[d]]).length) trouve = [c[a], c[b], c[d]];
     }
     if (!trouve) continue;
-    pris.add(f);
+    prendre(f);
     const cles = trouve.map((l) => l.cle);
     for (const l of trouve) justifier(l, { justif: f.nom, plusieursDebits: cles });
   }
-  // 2) un débit = somme de 2 fichiers
+  // 2) un débit = somme de 2 fichiers (jamais un papier et son double)
   for (const l of restants()) {
     const m = cents(l.montant);
-    const c = fs.filter((f) => !pris.has(f) && f.montants.length && proche(f, l) && commun(f, l));
+    const c = libres.filter((f) => !pris.has(f) && proche(f, l) && commun(f, l));
     let paire = null;
-    for (let a = 0; a < c.length && !paire; a++) for (let b = a + 1; b < c.length; b++) {
-      if (c[a].montants.some((x) => c[b].montants.includes(m - x))) { paire = [c[a], c[b]]; break; }
+    for (let a = 0; a < c.length && !paire; a++) for (let b = a + 1; b < c.length && !paire; b++) {
+      if (!memePapier(c[a], c[b]) && grand(c[a]) + grand(c[b]) === m && motsCommuns(c[a], [l]).some((w) => c[b].mots.has(w))) paire = [c[a], c[b]];
     }
     if (!paire) continue;
-    paire.forEach((f) => pris.add(f));
+    paire.forEach(prendre);
     justifier(l, { justif: paire.map((f) => f.nom).join(' + '), justifs: paire.map((f) => f.nom) });
   }
 }
@@ -68,8 +83,13 @@ function rapprocherGroupes(lignes, fs, pris) {
  */
 export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now() }) {
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const fs = (fichiers || []).map((f) => ({ ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), paye: payeDuNom(f.nom), plat: plat(f.nom) }));
-  const pris = new Set(), lignes = [];
+  const fs = (fichiers || []).map((f) => {
+    const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
+    // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
+    return { ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), jourConnu: jourDuNom(f.nom), paye: payeDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
+  });
+  const pris = new Set(), servis = new Set(), lignes = [];
+  const prendre = (f) => { for (const x of fs) if (memePapier(f, x)) pris.add(x); };
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {
     const cle = cleBanque(o), base = { cle, compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'debit' };
@@ -81,25 +101,50 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     if (r && r.annuel) {
       const re = r.annuel instanceof RegExp ? r.annuel : new RegExp(r.annuel, 'i'), an = String(o.date).slice(0, 4);
       const f = fs.find((x) => re.test(x.nom) && (x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
-      if (f) { lignes.push({ ...base, statut: 'justifié', justif: f.nom, annuel: true }); continue; }
+      if (f) { servis.add(f); lignes.push({ ...base, statut: 'justifié', justif: f.nom, annuel: true }); continue; }
     }
     // contrat permanent (convention de bureau signée une fois) : le contrat daté d'avant le débit le couvre, quelle que soit l'année
     if (r && r.contrat) {
       const re = r.contrat instanceof RegExp ? r.contrat : new RegExp(r.contrat, 'i');
       const f = fs.find((x) => re.test(x.nom) && (!x.date || x.date <= o.date));
-      if (f) { lignes.push({ ...base, statut: 'justifié', justif: f.nom, contrat: true }); continue; }
+      if (f) { servis.add(f); lignes.push({ ...base, statut: 'justifié', justif: f.nom, contrat: true }); continue; }
     }
     const m = cents(o.montant);
     const ecart = (f) => (f.paye ? Math.abs(jour(f.paye) - jour(o.date)) : f.date ? Math.abs(jour(f.date) - jour(o.date)) : 46);
-    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.includes(m) && (f.paye ? ecart(f) <= 10 : ecart(f) <= 45))
+    const parMontant = fs.filter((f) => !pris.has(f) && f.montants.length && grand(f) === m && (f.paye ? ecart(f) <= 10 : ecart(f) <= 45))
       .sort((a, b) => ecart(a) - ecart(b))[0];
-    if (parMontant) { pris.add(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom }); continue; }
+    if (parMontant) { prendre(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom }); continue; }
     const mots = motsDe(o.libelle);
-    const parNom = mots.length && fs.find((f) => !pris.has(f) && !f.montants.length && f.date && Math.abs(jour(f.date) - jour(o.date)) <= 31 && mots.some((w) => f.plat.includes(w)));
-    if (parNom) { pris.add(parNom); lignes.push({ ...base, statut: 'justifié', justif: parNom.nom, approx: true }); continue; }
+    const parNom = mots.length && fs.find((f) => !pris.has(f) && !f.montants.length && f.date && Math.abs(jour(f.date) - jour(o.date)) <= 31 && mots.some((w) => f.colle.includes(w)));
+    if (parNom) { prendre(parNom); lignes.push({ ...base, statut: 'justifié', justif: parNom.nom, approx: true }); continue; }
     lignes.push({ ...base, statut: 'à justifier', ...(r ? { compteProbable: r.compte, lib: r.lib } : {}) });
   }
-  rapprocherGroupes(lignes, fs, pris);
+  rapprocherGroupes(lignes, fs.filter((f) => !servis.has(f)), pris, prendre);
   const juge = jugerBanque(lignes, maintenant);
   return { ...juge, aJustifier: lignes.filter((l) => l.statut === 'à justifier'), lignes };
+}
+
+// 06/12 (COL5 perso) : les relevés perso (BRED, compte courant Crédit Agricole) sont déjà lus et pointés débit par débit par le robot
+// du pointage LMNP (robots/pointage.mjs) ; l'outil perso reprend ce résultat (« Pointage bancaire.json ») au lieu de relire les PDF,
+// sans rejuger. rcfg = config/perso.json « releves » :
+// - comptes : comptes du pointage qui sont des comptes perso (BRED, Crédit Agricole, et les mixtes N26, Société Générale, Trade Republic) ;
+// - perso : raisons « sans facture » du pointage qui sont du perso (virements entre comptes, prêt, frais bancaires, dépenses perso).
+// Un débit perso garde son statut ; un débit décidé « perso » aussi ; un débit sans statut connu est compté « sans statut » (bloquant) ;
+// tout autre débit (papier LMNP, à justifier, décidé LMNP ou société) n'entre pas dans les chiffres perso : seulement dénombré dans
+// voirLmnp, il reste jugé et tranché dans l'outil LMNP.
+/** @param {any} pointage contenu de « Pointage bancaire.json » @param {any} rcfg @param {number} [maintenant] */
+export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now()) {
+  const comptes = (rcfg && rcfg.comptes) || [];
+  const raisonPerso = rcfg && rcfg.perso ? (rcfg.perso instanceof RegExp ? rcfg.perso : new RegExp(rcfg.perso, 'i')) : /^$/;
+  const duCompte = (l) => comptes.some((c) => String(l.compte || '') === c || String(l.compte || '').startsWith(c + ' '));
+  const lignes = [], voirLmnp = { total: 0, aJustifier: 0 };
+  for (const l of ((pointage && pointage.lignes) || [])) {
+    if (!l || l.sens === 'credit' || !duCompte(l)) continue;
+    const perso = (l.statut === 'sans facture' && raisonPerso.test(String(l.raison || ''))) || (l.statut === 'décidé' && /^perso/i.test(String(l.raison || '')));
+    if (perso || !STATUTS_BANQUE.has(l.statut)) { lignes.push(l); continue; }
+    voirLmnp.total++;
+    if (l.statut === 'à justifier') voirLmnp.aJustifier++;
+  }
+  const juge = jugerBanque(lignes, maintenant);
+  return { ...juge, aJustifier: [], voirLmnp, maj: (pointage && pointage.maj) || null, source: 'pointage LMNP', lignes };
 }

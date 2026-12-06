@@ -52,7 +52,7 @@ test('décision banque| acceptée pour FCI et Chelsy seulement, avec une raison'
   assert.equal(decisionGestionValide('banque|512001|2026-03-10|61.20', 'sans facture : perso', perso), false);
 });
 
-test('relevés lus par compte : un relevé illisible est dit ; perso n’a pas de débits jugés ici', async () => {
+test('relevés lus par compte : un relevé illisible est dit', async () => {
   const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
   const texte = 'Ancien solde créditeur au 30.06.2026 100,00\n28.07 28.07 Prlv Paypal Openai 23,00 ¨\nTotal des opérations 23,00\nNouveau solde créditeur au 31.07.2026 77,00';
   const lire = async () => ({ 512001: [{ nom: '2026-07 cc.pdf', texte }, { nom: '2026-08 cc.pdf', texte: 'rien' }], 512200: { nonLu: true, erreur: 'OneDrive a répondu 500' } });
@@ -61,8 +61,45 @@ test('relevés lus par compte : un relevé illisible est dit ; perso n’a pas d
   assert.equal(juge.total, 1);
   assert.equal(juge.parStatut['justifié'], 1);
   assert.equal(erreurs.length, 2);
+});
+
+// 06/12 (COL5 perso) : débits des comptes perso repris du pointage LMNP, jamais jugés deux fois
+const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
+  { cle: 'BRED|2026-10-26|1856,00', compte: 'BRED', date: '2026-10-26', libelle: 'Prlv Dgfip Taxe Fonciere', montant: 1856, sens: 'debit', statut: 'décidé', raison: 'LMNP Saint-Maurice' },
+  { cle: 'BRED|2026-11-05|820,00', compte: 'BRED', date: '2026-11-05', libelle: 'Ech Pret 0123', montant: 820, sens: 'debit', statut: 'sans facture', raison: "échéance de prêt (tableau d'amortissement)" },
+  { cle: 'BRED|2026-11-06|8,00', compte: 'BRED', date: '2026-11-06', libelle: 'Cotisation Carte', montant: 8, sens: 'debit', statut: 'sans facture', raison: 'frais bancaires (le relevé suffit)' },
+  { cle: 'BRED|2026-11-07|61,20', compte: 'BRED', date: '2026-11-07', libelle: 'Carte Leroy Merlin', montant: 61.2, sens: 'debit', statut: 'à justifier' },
+  { cle: 'Crédit Agricole|2026-11-08|500,00', compte: 'Crédit Agricole', date: '2026-11-08', libelle: 'Vir Inst vers Franck Chelli', montant: 500, sens: 'debit', statut: 'sans facture', raison: 'virement entre tes comptes' },
+  { cle: 'Crédit Agricole|2026-11-09|42,00', compte: 'Crédit Agricole', date: '2026-11-09', libelle: 'Carte Fnac', montant: 42, sens: 'debit', statut: 'décidé', raison: 'perso' },
+  { cle: 'Crédit Agricole|2026-11-10|90,00', compte: 'Crédit Agricole', date: '2026-11-10', libelle: 'Carte Ikea', montant: 90, sens: 'debit', statut: 'justifié', justif: 'Courbevoie/2026-11 Ikea 90,00 €.pdf' },
+  { cle: 'LCL|2026-11-10|30,00', compte: 'LCL', date: '2026-11-10', libelle: 'Prlv Sfr', montant: 30, sens: 'debit', statut: 'sans facture', raison: 'frais bancaires (le relevé suffit)' },
+  { cle: 'FCI|2026-11-10|30,00', compte: 'FCI', date: '2026-11-10', libelle: 'Prlv Ovh', montant: 30, sens: 'debit', statut: 'sans facture', raison: 'compte d’une société (hors LMNP)' },
+] };
+
+test('perso : débits des comptes BRED et Crédit Agricole repris du pointage ; ce qui est LMNP reste « voir LMNP »', async () => {
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const { PERSO } = await import('../api/_config.js');
+  assert.deepEqual(PERSO.releves.comptes.slice(0, 2), ['BRED', 'Crédit Agricole']);
+  assert.ok(!PERSO.releves.comptes.includes('LCL')); // comptes des biens LMNP : pas repris
+  const r = jugerDebitsPerso(pointage, PERSO.releves, MAINTENANT);
+  assert.deepEqual(r.lignes.map((l) => l.libelle), ['Ech Pret 0123', 'Cotisation Carte', 'Vir Inst vers Franck Chelli', 'Carte Fnac']);
+  assert.equal(r.total, 4);
+  assert.deepEqual(r.parStatut, { 'justifié': 0, 'décidé': 1, 'sans facture': 3, 'à justifier': 0 });
+  assert.equal(r.bloquant, false);
+  // taxe foncière décidée LMNP, Leroy Merlin à justifier, Ikea justifié par un papier LMNP : comptés une fois, côté LMNP
+  assert.deepEqual(r.voirLmnp, { total: 3, aJustifier: 1 });
   const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
-  assert.equal((await debitsSociete('t', perso, 2026, lus, {}, lire)).juge, null);
+  const { juge, erreurs } = await debitsSociete('t', perso, 2026, new Map(), {}, async () => pointage);
+  assert.equal(juge.total, 4);
+  assert.equal(juge.lignes, undefined);
+  assert.match(juge.consigne, /1 débit\(s\) des comptes perso à justifier dans l'outil LMNP/);
+  assert.deepEqual(erreurs, []);
+  // pointage pas encore déposé, ou illisible : dit, jamais « 0 débit »
+  let x = await debitsSociete('t', perso, 2026, new Map(), {}, async () => null);
+  assert.equal(x.juge, null);
+  assert.match(x.erreurs[0], /pas encore déposé/);
+  x = await debitsSociete('t', perso, 2026, new Map(), {}, async () => { throw new Error('OneDrive a répondu 500'); });
+  assert.match(x.erreurs[0], /non lu \(OneDrive a répondu 500\)/);
 });
 
 test('nuit : les débits à justifier d’une société deviennent un point à trancher', () => {
@@ -108,36 +145,115 @@ test('facture payée bien après sa date (« PAYEE 27-10-2026 ») et reçu de do
 });
 
 // 06/12 (COL9) : une facture pour plusieurs paiements, et l'inverse
-test('une facture pour 2 ou 3 débits du même fournisseur (somme), à 45 jours au plus, un fichier ne sert qu’une fois', () => {
-  const o = (date, montant, libelle = 'Prlv Ovh Sas') => ({ compte: '512001', date, libelle, montant, sens: 'debit' });
-  const deux = [o('2026-05-02', 60), o('2026-05-20', 40), o('2026-05-21', 15, 'Carte Boulanger')];
-  let r = jugerDebitsSociete({ operations: deux, fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
+const opx = (date, montant, libelle = 'Prlv Ovh Sas') => ({ compte: '512001', date, libelle, montant, sens: 'debit' });
+const jugeG = (operations, fichiers) => jugerDebitsSociete({ operations, fichiers: fichiers.map((nom) => ({ nom })), maintenant: MAINTENANT });
+
+test('une facture pour 2 ou 3 débits du même fournisseur (somme), « approx », un fichier ne sert qu’une fois', () => {
+  let r = jugeG([opx('2026-05-02', 60), opx('2026-05-10', 40), opx('2026-05-11', 15, 'Carte Boulanger')], ['2026-05-01 - Facture OVH - 100,00 €.pdf']);
   assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'justifié', 'à justifier']);
   assert.equal(r.lignes[0].justif, '2026-05-01 - Facture OVH - 100,00 €.pdf');
-  assert.deepEqual(r.lignes[0].plusieursDebits, ['banque|512001|2026-05-02|60.00', 'banque|512001|2026-05-20|40.00']);
-  const trois = [o('2026-05-02', 10), o('2026-05-10', 20), o('2026-05-12', 30)];
-  r = jugerDebitsSociete({ operations: trois, fichiers: [{ nom: '2026-05-01 - Facture OVH - 60,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.equal(r.lignes[0].approx, true);
+  assert.deepEqual(r.lignes[0].plusieursDebits, ['banque|512001|2026-05-02|60.00', 'banque|512001|2026-05-10|40.00']);
+  r = jugeG([opx('2026-05-02', 10), opx('2026-05-10', 20), opx('2026-05-12', 30)], ['2026-05-01 - Facture OVH - 60,00 €.pdf']);
   assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'justifié', 'justifié']);
-  // sans mot commun (autre fournisseur) ou trop loin : rien
-  r = jugerDebitsSociete({ operations: [o('2026-05-02', 60, 'Carte Boulanger'), o('2026-05-20', 40, 'Carte Boulanger')], fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
-  assert.equal(r.aJustifier.length, 2);
-  r = jugerDebitsSociete({ operations: [o('2026-05-02', 60), o('2026-08-20', 40)], fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
-  assert.equal(r.aJustifier.length, 2);
+  // autre fournisseur : rien
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Carte Boulanger'), opx('2026-05-03', 40, 'Carte Boulanger')], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).aJustifier.length, 2);
   // le même fichier ne justifie pas deux groupes
-  const quatre = [o('2026-05-02', 60), o('2026-05-03', 40), o('2026-05-04', 60), o('2026-05-05', 40)];
-  r = jugerDebitsSociete({ operations: quatre, fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
-  assert.equal(r.aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 60), opx('2026-05-03', 40), opx('2026-05-04', 60), opx('2026-05-05', 40)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).aJustifier.length, 2);
 });
 
-test('deux factures pour un débit (somme), un fichier ne sert qu’une fois', () => {
+test('groupes : 46 jours = trop loin ; débits à plus de 10 jours entre eux = somme par hasard', () => {
+  // 1er débit à 45 jours, 2e à 46 jours de la facture
+  assert.equal(jugeG([opx('2026-06-15', 60), opx('2026-06-16', 40)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-06-14', 60), opx('2026-06-15', 40)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).aJustifier.length, 0);
+  assert.equal(jugeG([opx('2026-05-02', 60), opx('2026-05-13', 40)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).aJustifier.length, 2);
+  // 2 fichiers pour 1 débit : 46 jours = trop loin
+  const d = { compte: '512001', date: '2026-06-16', libelle: 'Carte Amazon', montant: 75.5, sens: 'debit' };
+  assert.equal(jugeG([d], ['2026-05-01 - Amazon - 50,00 €.pdf', '2026-05-01 - Amazon commande 2 - 25,50 €.pdf']).lignes[0].statut, 'à justifier');
+});
+
+test('groupes : fournisseur reconnu par mot entier, PayPal et mots courants ne suffisent pas', () => {
+  const r = jugeG([opx('2026-05-02', 10.99, 'Prlv Paypal Spotify'), opx('2026-05-03', 22.99, 'Prlv Paypal Netflix')], ['2026-05-01 - Canva (reçu PayPal) - 33,98 €.pdf']);
+  assert.equal(r.aJustifier.length, 2);
+  // « ovh » n'est pas un mot de « Couvhaut »
+  assert.equal(jugeG([opx('2026-05-02', 60), opx('2026-05-03', 40)], ['2026-05-01 - Facture Couvhaut - 100,00 €.pdf']).aJustifier.length, 2);
+});
+
+test('groupes : facture PAYEE à 10 jours au plus ; HT et TTC : seul le plus grand ; papier annuel exclu', () => {
+  // payée le 01-06 : débits du 20/05 et 21/05 à plus de 10 jours du paiement
+  assert.equal(jugeG([opx('2026-05-20', 60), opx('2026-05-21', 40)], ['2026-05-01 - Facture OVH PAYEE 01-06-2026 - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-25', 60), opx('2026-05-26', 40)], ['2026-05-01 - Facture OVH PAYEE 01-06-2026 - 100,00 €.pdf']).aJustifier.length, 0);
+  // HT 100 € et TTC 120 € : 60 + 40 = HT, refusé ; 70 + 50 = TTC, accepté
+  assert.equal(jugeG([opx('2026-05-02', 60), opx('2026-05-03', 40)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 70), opx('2026-05-03', 50)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).aJustifier.length, 0);
+  // l'attestation annuelle qui couvre le contrat ne sert pas à un groupe
+  const regles = [{ re: 'Mutuelle Alan', compte: '646000', annuel: 'attestation alan' }];
+  const ops2 = [opx('2026-05-02', 60, 'Prlv Mutuelle Alan'), opx('2026-05-03', 40, 'Carte Alan Boutique'), opx('2026-05-04', 60, 'Carte Alan Boutique')];
+  const r = jugerDebitsSociete({ operations: ops2, fichiers: [{ nom: '2026-05-01 - Attestation Alan 2026 - 100,00 €.pdf' }], regles, maintenant: MAINTENANT });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'à justifier', 'à justifier']);
+});
+
+test('deux factures pour un débit (somme) ; un papier et son double (.pdf et .msg) ne s’additionnent pas', () => {
   const d = { compte: '512001', date: '2026-06-10', libelle: 'Carte Amazon Payments', montant: 75.5, sens: 'debit' };
-  const fs = [{ nom: '2026-06-08 - Amazon - 50,00 €.pdf' }, { nom: '2026-06-09 - Amazon - 25,50 €.pdf' }];
-  let r = jugerDebitsSociete({ operations: [d], fichiers: fs, maintenant: MAINTENANT });
+  const fs = ['2026-06-08 - Amazon - 50,00 €.pdf', '2026-06-09 - Amazon - 25,50 €.pdf'];
+  let r = jugeG([d], fs);
   assert.equal(r.lignes[0].statut, 'justifié');
-  assert.deepEqual(r.lignes[0].justifs, fs.map((f) => f.nom));
-  r = jugerDebitsSociete({ operations: [d, { ...d, date: '2026-06-11' }], fichiers: fs, maintenant: MAINTENANT });
+  assert.equal(r.lignes[0].approx, true);
+  assert.deepEqual(r.lignes[0].justifs, fs);
+  r = jugeG([d, { ...d, date: '2026-06-11' }], fs);
   assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'à justifier']);
   // fichiers d'un autre fournisseur : pas de rapprochement
-  r = jugerDebitsSociete({ operations: [d], fichiers: [{ nom: '2026-06-08 - Darty - 50,00 €.pdf' }, { nom: '2026-06-09 - Darty - 25,50 €.pdf' }], maintenant: MAINTENANT });
-  assert.equal(r.lignes[0].statut, 'à justifier');
+  assert.equal(jugeG([d], ['2026-06-08 - Darty - 50,00 €.pdf', '2026-06-09 - Darty - 25,50 €.pdf']).lignes[0].statut, 'à justifier');
+  // double : 2 × 37,75 € le même jour, même fournisseur = un seul papier
+  assert.equal(jugeG([d], ['2026-06-08 - Amazon - 37,75 €.pdf', '2026-06-08 - Amazon - 37,75 €.msg']).lignes[0].statut, 'à justifier');
+  // et le double ne justifie pas un 2e débit du même montant
+  const e = { ...d, montant: 37.75 };
+  assert.deepEqual(jugeG([e, { ...e, date: '2026-06-11' }], ['2026-06-08 - Amazon - 37,75 €.pdf', '2026-06-08 - Amazon - 37,75 €.msg']).lignes.map((l) => l.statut), ['justifié', 'à justifier']);
+});
+
+// 06/12 (2e relecture COL9) : mots de catégorie, noms collés, doubles par mois, HT/TTC en 1 pour 1
+test('groupes : un mot de catégorie (assurance, abonnement, loyer, mois…) n’est pas un fournisseur', () => {
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Sepa Assurance Axa'), opx('2026-05-03', 40, 'Prlv Sepa Assurance Axa')], ['2026-05-01 - Assurance Generali - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 75, 'Prlv Abonnement Canal')], ['2026-05-01 - Abonnement Netflix - 50,00 €.pdf', '2026-05-01 - Abonnement Spotify - 25,00 €.pdf']).aJustifier.length, 1);
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Edf Mai'), opx('2026-05-03', 40, 'Prlv Sfr Mai')], ['2026-05-01 - Facture mai Orange - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Vir Loyer Bureau'), opx('2026-05-03', 40, 'Vir Loyer Parking')], ['2026-05-01 - Loyer Appartement Nogent - 100,00 €.pdf']).aJustifier.length, 2);
+  // un même vrai fournisseur pour tout le groupe : « Facture EDF SFR » ne réunit pas un débit EDF et un débit SFR
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Edf'), opx('2026-05-03', 40, 'Prlv Sfr')], ['2026-05-01 - Facture EDF SFR - 100,00 €.pdf']).aJustifier.length, 2);
+  // un vrai fournisseur commun reste accepté
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Sepa Assurance Axa'), opx('2026-05-03', 40, 'Prlv Sepa Assurance Axa')], ['2026-05-01 - Assurance AXA - 100,00 €.pdf']).aJustifier.length, 0);
+});
+
+test('1 fichier pour 1 débit : nom collé ou plus long accepté (OVHcloud, GoogleWorkspace, Freemobile)', () => {
+  const cas = [['Prlv Ovh Sas', '2026-05-03 - Facture OVHcloud.pdf'], ['Carte Google Workspace', '2026-05-03 - GoogleWorkspace.pdf'], ['Prlv Free Mobile', '2026-05-03 - Freemobile.pdf']];
+  for (const [lib, nom] of cas) assert.equal(jugeG([opx('2026-05-02', 12.5, lib)], [nom]).lignes[0].statut, 'justifié', lib);
+  // un mot de catégorie seul ne suffit pas
+  assert.equal(jugeG([opx('2026-05-02', 12.5, 'Prlv Assurance Axa')], ['2026-05-03 - Assurance Generali.pdf']).lignes[0].statut, 'à justifier');
+});
+
+test('double : même mois si l’un n’a pas le jour, même montant, un mot fournisseur commun = même papier', () => {
+  const d = { compte: '512001', date: '2026-06-10', libelle: 'Carte Amazon', montant: 75.5, sens: 'debit' };
+  assert.equal(jugeG([d], ['2026-06 - Amazon - 37,75 €.pdf', '2026-06-08 - Amazon commande - 37,75 €.msg']).lignes[0].statut, 'à justifier');
+});
+
+test('1 fichier pour 1 débit : HT et TTC dans le nom, seul le plus grand (TTC) compte', () => {
+  assert.equal(jugeG([opx('2026-05-02', 100)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).lignes[0].statut, 'à justifier');
+  assert.equal(jugeG([opx('2026-05-02', 120)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).lignes[0].statut, 'justifié');
+});
+
+test('perso : comptes mixtes N26, Société Générale, Trade Republic repris (« perso probable ») ; ligne sans statut = sans statut', async () => {
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const { PERSO, POINTAGE } = await import('../api/_config.js');
+  for (const c of ['N26', 'Société Générale', 'Trade Republic']) {
+    assert.ok(PERSO.releves.comptes.includes(c), c);
+    assert.ok(POINTAGE.comptesMixtes.test(c), c); // bien un compte mixte du pointage
+  }
+  const p = { lignes: [
+    { cle: 'N26|2026-11-02|12,00', compte: 'N26', date: '2026-11-02', libelle: 'Uber Eats', montant: 12, sens: 'debit', statut: 'sans facture', raison: 'perso probable (compte mixte)' },
+    { cle: 'BRED|2026-11-03|5,00', compte: 'BRED', date: '2026-11-03', libelle: 'Inconnu', montant: 5, sens: 'debit' },
+  ] };
+  const r = jugerDebitsPerso(p, PERSO.releves, MAINTENANT);
+  assert.equal(r.total, 2);
+  assert.equal(r.parStatut['sans facture'], 1);
+  assert.equal(r.sansStatut.length, 1);
+  assert.equal(r.bloquant, true);
 });
