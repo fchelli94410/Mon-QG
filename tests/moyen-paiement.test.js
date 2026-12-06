@@ -177,11 +177,11 @@ test('robot de nuit : vraie panne = aucune fermeture ; export PayPal ou pointage
 test('robot de nuit : pointage passé à PayPal (pas relu), lectures en parallèle, durée sur les données de test', async () => {
   const lus = [], vus = [];
   const P = { 2025: { lignes: [] }, 2026: { lignes: CLAUDE_TR } };
-  const lirePointage = async (a) => { lus.push(a); await new Promise((ok) => setTimeout(ok, 50)); return P[a]; };
-  const lirePaypal = async (a, p) => { vus.push([a, p === P[a]]); await new Promise((ok) => setTimeout(ok, 50)); return { lignes: [] }; };
+  const lirePointage = async (a) => { lus.push(a); await new Promise((ok) => setTimeout(ok, 150)); return P[a]; };
+  const lirePaypal = async (a, p) => { vus.push([a, p === P[a]]); await new Promise((ok) => setTimeout(ok, 150)); return { lignes: [] }; };
   const t0 = Date.now();
   const r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire: async () => {}, coeur: faux().coeur });
-  assert.ok(Date.now() - t0 < 180, `2 × 2 lectures de 50 ms en parallèle : ${Date.now() - t0} ms`);
+  assert.ok(Date.now() - t0 < 450, `2 × 2 lectures de 150 ms (600 ms en série) en parallèle : ${Date.now() - t0} ms`);
   assert.deepEqual(lus.sort(), [2025, 2026]);
   assert.deepEqual(vus.sort(), [[2025, true], [2026, true]], 'PayPal jugé avec le pointage déjà lu');
   assert.equal(typeof r.ms, 'number');
