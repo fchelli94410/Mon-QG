@@ -9,7 +9,7 @@ import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
 import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
-import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
+import { jugerBanque, statutJuge } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
 import { filtrerConstats, peutPoserQuestion, entreesDepuisFiches, correspond, REGLES_INITIALES } from './_reglees.js';
@@ -451,7 +451,7 @@ export async function questionsLMNP() {
 async function lirePointage(at, an) {
   const p = await contenuJson(at, pointageChemin(an));
   if (!p || !Array.isArray(p.lignes)) return null;
-  const aJustifier = p.lignes.filter((l) => l.statut === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
+  const aJustifier = p.lignes.filter((l) => statutJuge(l) === 'à justifier').map((l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: l.libelle, bien: bienDe(`${l.compte} ${l.libelle}`) }));
   // 03/12 : preuve du pointage, mois par mois (chaque case « ok » des dépenses renvoie à ces comptes, jamais à rien)
   const parMois = {};
   for (const l of p.lignes) {
@@ -459,10 +459,11 @@ async function lirePointage(at, an) {
     if (!/^\d{4}-\d\d$/.test(m)) continue;
     const x = parMois[m] || (parMois[m] = { lignes: 0, justifiees: 0, decidees: 0, sans_facture: 0, a_justifier: 0 });
     x.lignes++;
-    if (l.statut === 'justifié') x.justifiees++; else if (l.statut === 'décidé') x.decidees++; else if (l.statut === 'sans facture') x.sans_facture++; else if (l.statut === 'à justifier') x.a_justifier++;
+    const st = statutJuge(l); // V3 : « justifié » sans papier compté à justifier, comme jugerBanque
+    if (st === 'justifié') x.justifiees++; else if (st === 'décidé') x.decidees++; else if (st === 'sans facture') x.sans_facture++; else if (st === 'à justifier') x.a_justifier++;
   }
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
-  const juge = jugerBanque(p.lignes, Date.now(), { attendue: true }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
+  const juge = jugerBanque(p.lignes, Date.now(), { attendue: true, an }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
   return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 

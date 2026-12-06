@@ -9,7 +9,7 @@
 //   = le débit) ; chaque fois daté à 45 jours au plus de chaque débit et avec un mot du fournisseur commun ; un fichier ne sert qu'une fois ;
 // - à justifier : rien de tout cela.
 // Règle pure, sans réseau (tests/banque-societe.test.js).
-import { jugerBanque, STATUTS_BANQUE } from './_banque_juge.js';
+import { jugerBanque, STATUTS_BANQUE, statutJuge, couvertureDesLignes } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -94,10 +94,10 @@ export function fichierBanque(f) {
 }
 
 /**
- * @param {{ operations: any[], fichiers: { nom: string, lien?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean }} o
+ * @param {{ operations: any[], fichiers: { nom: string, lien?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean, an?: number|string|null, couverture?: { du?: string, au?: string }[]|null }} o
  * operations : [{ compte, date, libelle, montant, sens }] lues sur les relevés ; regles : règles « releves » de la société (première qui répond gagne)
  */
-export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false }) {
+export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null }) {
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fs = (fichiers || []).map(fichierBanque);
   const pris = new Set(), servis = new Set(), lignes = [];
@@ -132,8 +132,9 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     lignes.push({ ...base, statut: 'à justifier', ...(r ? { compteProbable: r.compte, lib: r.lib } : {}) });
   }
   rapprocherGroupes(lignes, fs.filter((f) => !servis.has(f)), pris, prendre);
-  const juge = jugerBanque(lignes, maintenant, { attendue }); // V3 : relevés attendus mais aucun débit lu = contrôle impossible
-  return { ...juge, aJustifier: lignes.filter((l) => l.statut === 'à justifier'), lignes };
+  // V3 : un mois attendu sans relevé lu = contrôle impossible (couverture des relevés, sinon déduite des opérations, crédits compris)
+  const juge = jugerBanque(lignes, maintenant, { attendue, an, couverture: couverture || couvertureDesLignes(operations) });
+  return { ...juge, aJustifier: lignes.filter((l) => statutJuge(l) === 'à justifier'), lignes };
 }
 
 // 06/12 (COL5 perso) : les relevés perso (BRED, compte courant Crédit Agricole) sont déjà lus et pointés débit par débit par le robot
@@ -144,8 +145,8 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
 // Un débit perso garde son statut ; un débit décidé « perso » aussi ; un débit sans statut connu est compté « sans statut » (bloquant) ;
 // tout autre débit (papier LMNP, à justifier, décidé LMNP ou société) n'entre pas dans les chiffres perso : seulement dénombré dans
 // voirLmnp, il reste jugé et tranché dans l'outil LMNP.
-/** @param {any} pointage contenu de « Pointage bancaire.json » @param {any} rcfg @param {number} [maintenant] @param {{ attendue?: boolean }} [o] */
-export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now(), { attendue = false } = {}) {
+/** @param {any} pointage contenu de « Pointage bancaire.json » @param {any} rcfg @param {number} [maintenant] @param {{ attendue?: boolean, an?: number|string|null }} [o] */
+export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now(), { attendue = false, an = null } = {}) {
   const comptes = (rcfg && rcfg.comptes) || [];
   const raisonPerso = rcfg && rcfg.perso ? (rcfg.perso instanceof RegExp ? rcfg.perso : new RegExp(rcfg.perso, 'i')) : /^$/;
   const duCompte = (l) => comptes.some((c) => String(l.compte || '') === c || String(l.compte || '').startsWith(c + ' '));
@@ -158,10 +159,12 @@ export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now(), { atte
     const perso = (l.statut === 'sans facture' && raisonPerso.test(String(l.raison || ''))) || (l.statut === 'décidé' && /^perso/i.test(String(l.raison || '')));
     if (perso || !STATUTS_BANQUE.has(l.statut)) { lignes.push(l); continue; }
     voirLmnp.total++;
-    if (l.statut === 'à justifier') { voirLmnp.aJustifier++; autres.push(l); }
+    if (statutJuge(l) === 'à justifier') { voirLmnp.aJustifier++; autres.push(l); }
   }
   // un « à justifier » de plus de 45 jours sur un compte perso bloque aussi le perso (il peut être perso tant qu'il n'est pas tranché)
   voirLmnp.enRetard = jugerBanque(autres, maintenant).enRetard.length;
-  const juge = jugerBanque(lignes, maintenant, { attendue });
+  // relevés lus = toutes les lignes des comptes perso (débits LMNP et crédits compris) : un mois couvert n'est jamais « impossible »
+  const lus = ((pointage && pointage.lignes) || []).filter((l) => l && duCompte(l));
+  const juge = jugerBanque(lignes, maintenant, { attendue, an, couverture: couvertureDesLignes(lus) });
   return { ...juge, bloquant: juge.bloquant || voirLmnp.enRetard > 0, aJustifier: [], voirLmnp, nonRepris, maj: (pointage && pointage.maj) || null, source: 'pointage LMNP', lignes };
 }

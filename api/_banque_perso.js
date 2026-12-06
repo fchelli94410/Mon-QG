@@ -178,6 +178,7 @@ export function ligneBanquePerso(banque) {
     `${s(j.total, 'débit')} perso jugé${j.total > 1 ? 's' : ''}`,
     `${retard} « à justifier » de plus de 45 jours`,
     ...(j.sansStatut.length ? [`${j.sansStatut.length} sans statut`] : []),
+    ...(j.etat === 'contrôle impossible' ? [`contrôle impossible : ${j.raison}`] : []), // V3 : mois attendu sans relevé lu
     p.etat === 'lu' ? `PayPal : relevé lu, 12 mois (${s(p.operations, 'opération')} en ${p.releve ? p.releve.split('/').at(-1) : '?'}, dont ${s(p.debits, 'débit')})` : `PayPal : ${p.alerte || p.erreur || p.texte || p.etat}`,
     // 06/12 (COL5, PayPal jugé) : chaque dépense PayPal jugée comme un débit perso (api/_paypal.js) ; relevé lu sans export CSV = non jugé
     ...(p.juge ? [textePaypalJuge(p.juge)] : p.etat === 'lu' ? ['dépenses PayPal non jugées une à une (relevé sans export CSV d\'activité : PayPal › Activité › Télécharger)'] : []),

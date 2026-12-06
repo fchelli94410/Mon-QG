@@ -19,6 +19,9 @@ const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
   { cle: 'LCL|2026-11-10|30,00', compte: 'LCL', date: '2026-11-10', libelle: 'Prlv Sfr', montant: 30, sens: 'debit', statut: 'à justifier' },
   { cle: 'bunq Courbevoie|2026-11-12|9,99', compte: 'bunq Courbevoie', date: '2026-11-12', libelle: 'Netflix', montant: 9.99, sens: 'debit', statut: 'justifié' },
 ] };
+// V3 (relecture du 06/12) : relevés BRED lus chaque mois de 2026 (un crédit par mois) : sans eux, un mois attendu sans relevé lu
+// rend la banque « contrôle impossible » (api/_banque_juge.js, moisAttendus)
+const COUVRE = Array.from({ length: 12 }, (_, i) => ({ cle: `BRED|2026-${String(i + 1).padStart(2, '0')}-28|c`, compte: 'BRED', date: `2026-${String(i + 1).padStart(2, '0')}-28`, libelle: 'Vir salaire', montant: 100, sens: 'credit' }));
 const PAYPAL_LU = { etat: 'lu', releve: '03 - Finances personnelles/Banques/PayPal/2026 - PayPal relevé.csv', operations: 12, debits: 0, depenses: [] }; // 06/12 : dépenses de l'export CSV, jugées (tests/paypal.test.js)
 const APRES = '2027-02-01', AVANT = '2026-12-06'; // relevé PayPal 2026 demandé à partir du 15/01/2027
 // relevé PayPal perso de 2026 : titulaire Franck, une opération par mois (12 mois couverts)
@@ -114,7 +117,7 @@ test('etat (etat_gestion perso) : PayPal et comptes non repris dans banque ; Pay
   assert.equal(sans.juge.paypal.etat, 'à fournir');
   assert.deepEqual(sans.juge.nonRepris.map((x) => x.compte), ['LCL', 'bunq']);
   assert.equal(sans.juge.bloquant, true);
-  const une = { lignes: [pointage.lignes[0]] };
+  const une = { lignes: [pointage.lignes[0], ...COUVRE] };
   const tot = await debitsSociete('t', perso, 2026, new Map(), {}, async () => une, { paypal: async () => ({ etat: 'à venir', du: false, texte: 'à demander' }), aujourdhui: AVANT });
   assert.equal(tot.juge.bloquant, false, 'avant le 15/01/N+1 : jamais bloquant (Ligne d’arrivée, bilan de nuit)');
   const ok = await debitsSociete('t', perso, 2026, new Map(), {}, async () => une, { paypal: async () => PAYPAL_LU, aujourdhui: APRES });
@@ -150,7 +153,7 @@ test('feuille de contrôle perso d’une année suivie : ligne banque (débits j
   assert.equal(f.banque.bloquant, true);
   assert.equal(f.signable, false);
   assert.ok(f.raisons.some((x) => /banque perso/.test(x)));
-  const propre = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [pointage.lignes[0]] }), { paypal: async () => PAYPAL_LU, aujourdhui: APRES });
+  const propre = await debitsSociete('t', perso, 2026, new Map(), {}, async () => ({ lignes: [pointage.lignes[0], ...COUVRE] }), { paypal: async () => PAYPAL_LU, aujourdhui: APRES });
   assert.equal(ligneBanquePerso(propre).bloquant, false);
   assert.ok(!(await feuillePerso(2026, propre, CFG2026)).raisons.some((x) => /banque perso/.test(x)));
 });
