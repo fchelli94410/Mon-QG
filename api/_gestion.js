@@ -426,7 +426,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
     try { p = await (lire || (async (a, y) => ((m) => m.contenuJson(a, m.pointageChemin(Number(y))))(await import('./_lmnp.js'))))(at, an); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} non lu (${/** @type {any} */ (e).message})`] }; }
     if (!p || !Array.isArray(p.lignes)) return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} pas encore déposé (robot lmnp-pointage)`] };
     const { jugerDebitsPerso } = await import('./_banque_societe.js');
-    const juge = jugerDebitsPerso(p, PERSO.releves);
+    const juge = jugerDebitsPerso(p, PERSO.releves, Date.now(), { attendue: true });
     // 06/12 (fin COL5 perso) : PayPal perso (relevé lu, à fournir ou non vérifié : api/_banque_perso.js) ; jamais vert sans relevé
     const bp = await import('./_banque_perso.js');
     const auj = deps.aujourdhui || aujourdhuiParis(), lirePaypal = () => bp.etatPaypal(an, { ...(lire ? { lister: async () => { throw new Error('lecture PayPal non fournie'); }, lire: async () => '' } : bp.paypalOneDrive(at, an)), aujourdhui: auj });
@@ -462,7 +462,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
-  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions });
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true });
   // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });

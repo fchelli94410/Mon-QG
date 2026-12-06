@@ -162,7 +162,67 @@ test('V3 cas 10 : écriture sans source → FEC sans pièce détecté, débit sa
 test('V3 : les 10 cas sont dans ce fichier, et un seul raté bloque la mise en ligne (npm test lancé par recette.yml)', () => {
   const ici = lire('tests/fausses-donnees.test.js');
   assert.equal((ici.match(/^test\('V3 cas \d+ :/gm) || []).length, 10);
+  assert.equal((ici.match(/^test\('V3 suite \d+ :/gm) || []).length, 3, 'suites de relecture : note de mémoire, justifié sans papier, banque vide');
   const pkg = JSON.parse(lire('package.json'));
   assert.match(pkg.scripts.test, /node --test [^&]*tests\/\*\.test\.js/, 'npm test lance tous les tests/*.test.js, donc celui-ci');
   assert.match(lire('.github/workflows/recette.yml'), /run: npm test/);
+});
+
+// Suites demandées à la relecture du 06/12 : mot de passe dans une note de mémoire (vrai chemin retenir / noter_journal /
+// maj_dossier), « justifié » posé sans papier, banque vide. Valeurs inventées (« Xx-faux-123 »), jamais un vrai secret.
+test('V3 suite 1 : mot de passe dans une note de mémoire → refusé par retenir, noter_journal et maj_dossier, rien envoyé, valeur jamais recopiée', async () => {
+  const { retenirDiscussion } = await import('../api/_souvenirs.js');
+  const { OUTILS: NOTES } = await import('../api/_outils_notes.js');
+  const { OUTILS: DOSSIERS } = await import('../api/_outils_dossiers.js');
+  const run = (liste, nom) => liste.find((o) => o.name === nom).run;
+  const avant = globalThis.fetch;
+  let appels = 0;
+  globalThis.fetch = async () => { appels++; throw new Error('aucun envoi attendu'); };
+  try {
+    const essais = [
+      () => retenirDiscussion({ titre: 'accès banque', resume: 'mot de passe : Xx-faux-123' }),
+      () => run(NOTES, 'retenir')({ titre: 'accès banque', faits: ['mdp=Xx-faux-123'] }),
+      () => run(NOTES, 'retenir')({ titre: 'carte', claude: 'code 4589' }),
+      () => run(NOTES, 'noter_journal')({ type: 'Activité', titre: 'connexion faite', resume: 'password: Xx-faux-123' }),
+      () => run(DOSSIERS, 'maj_dossier')({ titre: 'Banque fausse', references: 'identifiant : faux.client\nmot de passe : Xx-faux-123' })
+    ];
+    for (const [i, e] of essais.entries()) {
+      const r = await e();
+      assert.equal(r.ok, false, `essai ${i}`);
+      assert.match(r.erreur, /mot de passe ou un code/, `essai ${i}`);
+      assert.doesNotMatch(JSON.stringify(r), /Xx-faux-123|4589/, `essai ${i} : la valeur n’est jamais recopiée`);
+    }
+    assert.equal(appels, 0, 'refusé avant toute écriture (Supabase, Notion)');
+  } finally { globalThis.fetch = avant; }
+});
+
+test('V3 suite 2 : débit marqué « justifié » sans aucun papier → compté « à justifier », jamais justifié', () => {
+  const sans = { cle: 'x', compte: 'Crédit Agricole', date: '2026-09-01', montant: 77.77, sens: 'debit', libelle: 'CARTE BOULANGER ARLES', statut: 'justifié' };
+  for (const l of [sans, { ...sans, justif: '' }, { ...sans, justif: '   ' }, { ...sans, justifs: [] }, { ...sans, justifs: [''] }, { ...sans, raison: 'dit à l’oral' }]) {
+    const r = jugerBanque([l], Date.parse(AUJ));
+    assert.equal(r.parStatut['justifié'], 0, JSON.stringify(l));
+    assert.equal(r.parStatut['à justifier'], 1);
+    assert.deepEqual(r.sansPapier.map((x) => x.cle), ['x']);
+    assert.equal(r.bloquant, true, 'plus de 45 jours : bloquant comme tout débit sans papier');
+  }
+  // témoin : le même débit avec sa pièce reste justifié
+  const avec = jugerBanque([{ ...sans, justif: 'LMNP26/Arles/2026-09-01 - Boulanger Arles - Facture - 77,77 € - Arles.pdf' }], Date.parse(AUJ));
+  assert.deepEqual([avec.parStatut['justifié'], avec.bloquant], [1, false]);
+});
+
+test('V3 suite 3 : aucune banque, aucun relevé → pas de plantage, résultat vide et neutre (ou « contrôle impossible » si une banque est attendue)', async () => {
+  const { jugerDebitsSociete, jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  assert.deepEqual(pointer([], [], {}), []);
+  for (const l of [[], null, undefined]) {
+    const r = jugerBanque(l, Date.parse(AUJ));
+    assert.deepEqual([r.total, r.enRetard, r.sansStatut, r.bloquant], [0, [], [], false]);
+  }
+  const s = jugerDebitsSociete({ operations: [], fichiers: [] });
+  assert.deepEqual([s.total, s.lignes, s.aJustifier, s.bloquant], [0, [], [], false]);
+  const p = jugerDebitsPerso({ lignes: [] }, { comptes: [] });
+  assert.deepEqual([p.total, p.lignes, p.bloquant], [0, [], false]);
+  assert.equal(jugerDebitsPerso(null, null).total, 0);
+  // une banque attendue mais vide n'est jamais verte
+  assert.equal(jugerBanque([], Date.parse(AUJ), { attendue: true }).etat, 'contrôle impossible');
+  assert.equal(jugerDebitsSociete({ operations: [], fichiers: [], attendue: true }).bloquant, true);
 });

@@ -7,6 +7,7 @@ import {
 } from './_outils_aides.js';
 
 import { noterPointRegle } from './_reglees_ecrire.js';
+import { secretDans, MESSAGE_SECRET } from './_secret.js'; // V3 : aucun mot de passe dans une note
 import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 
 // 04/12 : une déclaration de revenus ou un avis d'impôt lu → Claude note ses chiffres (noter_chiffre), le pointage les connaît ensuite
@@ -79,6 +80,7 @@ export const OUTILS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
     async run(a) {
+      if (secretDans([a.titre, a.resume])) return { ok: false, erreur: MESSAGE_SECRET };
       const ds = journalDs();
       // 04/12 (règle F) : les ids peuvent être ceux du guichet (cœur) ou d'anciennes questions du Coach (Notion)
       const ids = Array.isArray(a.regle_coach) ? a.regle_coach : [];
@@ -428,6 +430,7 @@ export const OUTILS = [
       faits: { type: 'array', items: { type: 'string' } }, resume: { type: 'string' }, sujets: { type: 'string' }
     } },
     async run(a) {
+      if (secretDans([a.titre, a.resume, a.sujets, a.faits, a.franck, a.claude])) return { ok: false, erreur: MESSAGE_SECRET };
       if (!memoireActive()) return { ok: false, erreur: 'mémoire pas encore branchée : rien enregistré (le dire à Franck une fois).' };
       const r = await retenirDiscussion(a);
       // 04/12 (règle F) : un fait retenu qui règle une question ouverte la ferme
