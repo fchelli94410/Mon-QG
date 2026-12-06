@@ -218,7 +218,30 @@ export function cheminsTableau(env = process.env) {
   const word = racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
     .sort((a, b) => Number(b.match(/v(\d+)\.docx$/)[1]) - Number(a.match(/v(\d+)\.docx$/)[1]));
   // le tableau Excel (sans numéro de version) passe en premier : c'est le tableau en cours de Franck
-  return [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
+  const connus = [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
+  // + toute autre version du tableau ailleurs sur le PC (OneDrive, Téléchargements, Documents, Bureau local),
+  // du plus récent au plus ancien : un mot de passe absent du dernier Word est pris dans une version plus ancienne
+  const vus = new Set(connus.map((c) => c.toLowerCase()));
+  const autres = rechercheTableaux([...racines, ...['Downloads', 'Documents', 'Desktop'].map((d) => path.join(os.homedir(), d))])
+    .filter((f) => !vus.has(f.chemin.toLowerCase()))
+    .sort((a, b) => b.version - a.version || b.date - a.date).map((f) => f.chemin);
+  return [...connus, ...autres];
+}
+// Fichiers « Collecte compta 2026 … sites et sources … » (.docx, .xlsx) ; jamais notre propre tableau sans mot de passe.
+export function rechercheTableaux(racines, profondeur = 5) {
+  const trouves = []; const NOM = /sites et sources|sites.*mots? de passe/i; const SAUTE = /^(node_modules|\.git|AppData|\$Recycle\.Bin)$/i;
+  const visite = (dos, n) => {
+    let entrees = []; try { entrees = fs.readdirSync(dos, { withFileTypes: true }); } catch { return; }
+    for (const e of entrees) {
+      const f = path.join(dos, e.name);
+      if (e.isDirectory()) { if (n < profondeur && !SAUTE.test(e.name)) visite(f, n + 1); continue; }
+      if (!/\.(docx|xlsx)$/i.test(e.name) || !NOM.test(e.name) || /^~\$/.test(e.name) || /tableau des sites/i.test(e.name)) continue;
+      let date = 0; try { date = fs.statSync(f).mtimeMs; } catch { /* illisible */ }
+      trouves.push({ chemin: f, version: Number((e.name.match(/v(\d+)\.(docx|xlsx)$/i) || [])[1] || 0), date });
+    }
+  };
+  for (const r of [...new Set(racines.filter(Boolean))]) visite(r, 0);
+  return trouves;
 }
 // Identifiants (pas des secrets) de la liste de l'appli, pour les tableaux de Franck qui n'ont pas de colonne Identifiant.
 export function identifiantsConnus() {
