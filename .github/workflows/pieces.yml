@@ -52,3 +52,17 @@ jobs:
             [ "$VIDE" -gt 0 ] && sleep 20 || sleep 2
           done
           echo 'pas fini en 60 lots : la suite au prochain tour'
+  # 06/12 (CON1, conservation 10 ans) : après les fiches, 50 pièces retéléchargées et leur empreinte SHA-256 recalculée.
+  # Contenu différent de l'empreinte gardée = robot rouge (alerte bloquante) ; pièce sans empreinte = empreinte posée.
+  empreintes:
+    needs: fiches
+    if: always() && !inputs.domaine
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Recalculer les empreintes d'un échantillon
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=empreintes" || echo '{}')
+          echo "$R" | jq -c '{ok, pieces, avecEmpreinte, verifiees, posees, differences: (.differences // [] | length), disparues: (.disparues // [] | length), erreurs: (.erreurs // [] | length), message}' 2>/dev/null || echo 'réponse illisible'
+          [ "$(echo "$R" | jq -r '.ok // empty' 2>/dev/null)" = "true" ] || { echo 'empreinte différente (ou contrôle impossible) : alerte'; exit 1; }

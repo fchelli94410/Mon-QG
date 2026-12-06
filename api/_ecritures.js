@@ -131,6 +131,15 @@ export function operationsEstimees(estimation, config, { an, banque }) {
   return { operations, reintegrations, erreurs };
 }
 
+// 06/12 (S4, CP24) : acomptes d'IS dus seulement si l'impôt de référence (IS de l'exercice précédent) DÉPASSE 3 000 €
+// (art. 1668, 1 du CGI) : 3 000 € pile = pas d'acompte ; 3 001 € = acomptes dus. Impôt inconnu = null (rien n'est supposé).
+export const SEUIL_ACOMPTES_IS = 3000;
+/** @param {any} impotReference IS de référence en euros @returns {boolean | null} */
+export function acomptesDus(impotReference) {
+  if (typeof impotReference !== 'number' || !Number.isFinite(impotReference)) return null;
+  return impotReference > SEUIL_ACOMPTES_IS;
+}
+
 /** dernière date de relevé lue, tous comptes confondus @param {any[]} c */
 const derniere0 = (c) => c.map((x) => x.jusquau).sort().slice(-1)[0];
 
@@ -209,6 +218,6 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
   if (sourceReleves && vi && vi.debit !== vi.credit) pointsReleves.push({ titre: 'Virements internes non soldés (580000)', detail: `écart ${((vi.debit - vi.credit) / 100).toFixed(2)} € : un virement entre comptes n’a été lu que d’un côté (relevé de l’autre compte manquant ou pas encore lu).` });
   // Acomptes d'IS : dus seulement si l'impôt de l'an dernier dépasse 3 000 € (art. 1668 du CGI) ; sinon 0.
   const impotAvant = cfg.annee2025 && cfg.annee2025.fiscal && cfg.annee2025.fiscal.impot;
-  const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: typeof impotAvant === 'number' && impotAvant <= 3000 ? 0 : null, distributions: 0 };
+  const fiscal = { reintegrations: ops.reintegrations, deficitsAvant: est.deficitsReportes, acomptes: acomptesDus(impotAvant) === false ? 0 : null, distributions: 0 };
   return { fec: t.fec, texte: t.texte, fiscal, affectation: t.affectation, releves: sourceReleves, points: [...pointsReleves, ...t.points], erreurs: [...ops.erreurs, ...erreursReleves, ...t.erreurs] };
 }
