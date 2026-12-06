@@ -60,7 +60,7 @@ test('zéro écart : un écart n’est accepté qu’avec sa cause écrite (conf
   assert.match(src, /ok: ecart === 0 \|\| !!explique/);
   assert.doesNotMatch(src, /Math\.abs\([^)]*\) <= \d/, 'aucune tolérance chiffrée dans le contrôle commun');
   assert.ok(Array.isArray(JSON.parse(lire('config/commun.json')).ecartsExpliques));
-  for (const e of JSON.parse(lire('config/commun.json')).ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && (e.ecart === undefined || Number.isInteger(e.ecart)), 'écart expliqué incomplet'); // 06/12 (DC4) : montant facultatif pour un écart N/N-1
+  for (const e of JSON.parse(lire('config/commun.json')).ecartsExpliques) assert.ok(e.cause && e.libelle && e.an && Number.isInteger(e.ecart), 'écart expliqué incomplet');
   assert.doesNotMatch(lire('api/_fci.js'), /Math\.abs\([^)]*\) <= \d/, 'FCI : le bilan doit tomber juste');
 });
 

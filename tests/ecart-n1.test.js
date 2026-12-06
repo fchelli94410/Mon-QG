@@ -11,6 +11,8 @@ import { FCI, CHELSY, COMMUN, EFI } from '../api/_config.js';
 
 const N1 = { Loyer: 9588, 'Sous-traitance': 13500, Honoraires: 2224, Fournitures: 300 };
 const EXPL = /** @type {any} */ (COMMUN).ecartsExpliques;
+const fecLMNP = (lignes) => balanceVersComptes(lignes.map(([num, solde]) => ({ num, lib: num, ouverture: 0, solde })));
+const BL = { 218: 1200000, 242: 300000, 244: 80000, 254: 400000, 294: 150000, 232: 1200000 };
 
 test('seuil unique lu dans la configuration (20 % et 500 €)', () => {
   assert.deepEqual({ pourcent: SEUILS.pourcent, euros: SEUILS.euros }, { pourcent: 0.2, euros: 500 });
@@ -43,14 +45,50 @@ test('petit écart ignoré : moins de 500 € (même à +100 %), ou moins de 20 
   assert.equal(comparerAnnees({ ...N1, 'Sous-traitance': 16300 }, N1, []).length, 1); // +2 800 € et +20,7 %
 });
 
-test('écart expliqué ignoré : même poste, même année, raison écrite ; montant non exigé ; apostrophes confondues', () => {
-  const n = { ...N1, 'Charges d’entretien': 5000 }, n1 = { ...N1, 'Charges d’entretien': 1000 };
+test('écart expliqué ignoré : même poste, même année, raison écrite, même signe, écart réel entre 0,5 et 2 fois l’écrit ; apostrophes confondues', () => {
+  const n = { ...N1, 'Charges d’entretien': 5000 }, n1 = { ...N1, 'Charges d’entretien': 1000 }; // écart +4 000 € = 400 000 centimes
+  const ex = (o) => comparerAnnees(n, n1, [{ libelle: 'Charges d’entretien', an: 2026, ecart: 400000, cause: 'toiture refaite', ...o }], { an: 2026 });
   assert.equal(comparerAnnees(n, n1, [], { an: 2026 }).length, 1);
-  assert.deepEqual(comparerAnnees(n, n1, [{ libelle: 'Charges d\'entretien', an: 2026, cause: 'toiture refaite' }], { an: 2026 }), [], 'apostrophe droite, sans montant');
-  assert.deepEqual(comparerAnnees(n, n1, [{ libelle: 'Charges d’entretien', an: 2026, ecart: 1, cause: 'toiture refaite' }], { an: 2026 }), [], 'montant faux toléré');
-  assert.equal(comparerAnnees(n, n1, [{ libelle: 'Charges d’entretien', an: 2027, cause: 'x' }], { an: 2026 }).length, 1, 'autre année');
-  assert.equal(comparerAnnees(n, n1, [{ libelle: 'Charges d’entretien', an: 2026, cause: ' ' }], { an: 2026 }).length, 1, 'sans raison');
+  assert.deepEqual(ex({}), [], 'montant exact');
+  assert.deepEqual(ex({ libelle: 'Charges d\'entretien' }), [], 'apostrophe droite');
+  assert.deepEqual(ex({ ecart: 300000 }), [], 'écart réel 1,33 fois l’écrit : accepté');
+  assert.deepEqual(ex({ ecart: 800000 }), [], 'écart réel la moitié de l’écrit : accepté');
+  assert.equal(ex({ ecart: 150000 }).length, 1, 'écart réel 2,7 fois l’écrit : refusé');
+  assert.equal(ex({ ecart: -400000 }).length, 1, 'signe contraire : refusé');
+  assert.equal(ex({ ecart: undefined }).length, 1, 'sans montant : refusé');
+  assert.equal(ex({ an: 2027 }).length, 1, 'autre année');
+  assert.equal(ex({ cause: ' ' }).length, 1, 'sans raison');
   assert.deepEqual(comparerAnnees(N1, N1, EXPL, { an: 2025 }), [], 'format existant accepté');
+});
+
+test('« travaux 600 € » ne couvre pas un écart de 60 000 € (case 254)', () => {
+  const poste = 'LMNP — 2033-B 254 (dotations aux amortissements)';
+  const expl = [{ libelle: poste, an: 2025, ecart: 60000, cause: 'travaux 600 €' }];
+  const a = comparerAnnees({ [poste]: 70000 }, { [poste]: 10000 }, expl, { an: 2025 });
+  assert.deepEqual(a.map((x) => [x.poste, x.ecart]), [[poste, 60000]]);
+  assert.deepEqual(comparerAnnees({ [poste]: 10700 }, { [poste]: 10000 }, expl, { an: 2025 }), [], '+700 € couvert par « 600 € »… et sous 20 % de toute façon');
+  assert.deepEqual(comparerAnnees({ [poste]: 1700 }, { [poste]: 1000 }, expl, { an: 2025 }), [], '+700 € (+70 %) couvert par « 600 € »');
+});
+
+test('second niveau non bloquant « à vérifier » : plus de 1 000 € OU plus de 20 % (configuration)', () => {
+  assert.deepEqual(SEUILS.verifier, { pourcent: 0.2, euros: 1000 });
+  const v = (n, n1) => comparerAnnees({ X: n }, { X: n1 }, [], { niveau: 'a_verifier' }).length;
+  assert.equal(v(101500, 100000), 1, '+1 500 € à +1,5 % : à vérifier');
+  assert.equal(comparerAnnees({ X: 101500 }, { X: 100000 }, []).length, 0, '… mais pas bloquant');
+  assert.equal(v(130, 100), 1, '+30 % sur un petit poste : à vérifier');
+  assert.equal(v(1100, 1000), 0, '+100 € et +10 % : rien');
+  // sociétés : un écart du compte de résultat sous le seuil bloquant sort en point « à vérifier »
+  const bal25 = FCI.liasse.annees['2025'];
+  const plus = bal25.balance.map((l) => (l.num === '604000' ? { ...l, solde: l.solde + 1500 } : l)); // 13 500 → 15 000 : +11 %
+  const cfg = { ...FCI, liasse: { annees: { 2025: bal25, 2026: { ...bal25, balance: plus } } } };
+  const r = /** @type {any} */ (liasseSociete(cfg, 2026, null));
+  assert.deepEqual(r.ecartsN1, []);
+  assert.ok(r.ecartsN1AVerifier.some((a) => /2033-B 242/.test(a.poste)));
+  // LMNP : idem, en point
+  const fec = fecLMNP([['706000', -12000], ['615000', 3000], ['635000', 800], ['681100', 4000], ['661000', 1500]]);
+  const l = { b: { ...BL, 218: 1350000 }, controles: [], points: [] };
+  assert.deepEqual(ecartN1LMNP(l, fec, 2025, { enCours: false, explications: [] }), []);
+  assert.ok(l.points.some((p) => /À vérifier \(non bloquant\) : Écart N\/N-1 : LMNP — 2033-B 218/.test(p)), JSON.stringify(l.points));
 });
 
 test('alerte → contrôle rouge bloquant qui porte sa case ; la feuille ne marque que cette ligne', () => {
@@ -114,8 +152,6 @@ test('sociétés : sans N-1 un point le dit ; FEC N-1 illisible → « FEC N-1 n
   assert.ok(prov.points.some((p) => /Comparaison avec 2025 à la clôture/.test(p.titre)));
 });
 
-const fecLMNP = (lignes) => balanceVersComptes(lignes.map(([num, solde]) => ({ num, lib: num, ouverture: 0, solde })));
-const BL = { 218: 1200000, 242: 300000, 244: 80000, 254: 400000, 294: 150000, 232: 1200000 };
 
 test('LMNP : seulement les cases du registre (218, 242, 244, 254, 294) ; les autres cases du FEC N-1 en point non bloquant', () => {
   const fec = fecLMNP([['706000', -12000], ['615000', 3000], ['635000', 800], ['681100', 4000], ['661000', 1500], ['758000', -2000]]);
