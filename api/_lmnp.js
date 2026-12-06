@@ -279,7 +279,8 @@ export async function sourcesPointage(at, an) {
     justifsSocietes[nom] = [];
     for (const d of dossiers) { const { fichiers: fs } = await fichiersDe(at, d).catch(() => ({ fichiers: [] })); justifsSocietes[nom].push(...fs.map((f) => `${nom}/${f.dossier.split('/').slice(-2).join('/')}/${f.nom}`)); }
   }
-  return { an, releves, justifs, decisions, justifsSocietes };
+  const paypal = await (await import('./_gestion.js')).paypalJugees(at, an).catch((e) => { if (e.reconnect) throw e; return { lignes: [], erreur: `PayPal non lu (${e.message})` }; }); // 06/12 : note de frais FCI
+  return { an, releves, justifs, decisions, justifsSocietes, paypal };
 }
 export async function deposerPointage(at, an, data) {
   an = Number(an);
