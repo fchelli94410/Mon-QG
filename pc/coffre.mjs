@@ -195,7 +195,7 @@ async function ranger() {
 // --- Import du tableau de Franck (pc/importer-tableau.bat) : PowerShell lit son Word « sites et sources » sur le PC
 // (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
-export const EXCLUS_IMPORT = [4, 14, 27, 28];
+export const EXCLUS_IMPORT = [4, 14, 27, 28, 48, 49, 50, 51];
 export function cheminsTableau(env = process.env) {
   const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
