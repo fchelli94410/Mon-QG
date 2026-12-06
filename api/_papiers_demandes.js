@@ -489,6 +489,9 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
   if (poser) {
     const qs = [...(s2072.regimeInconnu || []).map((x) => questionRegime(x, illisibles[x.groupe] || null)), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
     for (const q of qs) { try { await poser(q); bilan.questions++; } catch (e) { bilan.erreurs.push('question : ' + e.message); } }
+    // 06/12 (COL20) : débit qui revient 2 mois de suite sans case de collecte → « nouveau papier à suivre ? » (clé de la veille)
+    const rec = await import('./_case_generique.js').then((m) => m.poserRecurrents(etats, { poser })).catch((e) => ({ questions: 0, erreurs: [e.message] }));
+    bilan.questions += rec.questions || 0; bilan.erreurs.push(...(rec.erreurs || []).map((x) => 'débits récurrents : ' + x));
     if (!anneePassee) {
       const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
       bilan.questions += v.questions || 0; bilan.veille = v;
