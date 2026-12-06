@@ -42,6 +42,51 @@ export function tvaSociete(cfg, comptes) {
 }
 
 // ---------- S3 : années d'origine des déficits ----------
+/** Plafond d'imputation d'un déficit antérieur (art. 209 I CGI) : 1 M€ + 50 % du bénéfice au-delà. @param {number} b bénéfice (euros) */
+export const plafondImputation = (b) => (b <= 1000000 ? b : 1000000 + Math.floor((b - 1000000) / 2));
+
+/**
+ * Relit la suite des tableaux de déficits (2033-D : 982 début, 983 imputé, 860 créé, 870 fin) année par année :
+ * imputation dans l'ordre d'ancienneté, plafond, et chaque écart entre deux liasses (jamais corrigé en silence).
+ * Un écart de report (début ≠ fin de l'an passé) est porté sur l'origine la plus ancienne encore ouverte.
+ * @param {{ an: number, debut: number, impute?: number, cree?: number, fin?: number, benefice?: number, creeResultatFiscal?: number, source?: string }[]} liasses
+ */
+export function originesDepuisLiasses(liasses) {
+  const stock = /** @type {{ an: number, montant: number }[]} */ ([]);
+  const ecarts = /** @type {{ an: number, montant: number, titre: string, detail: string }[]} */ ([]);
+  const reste = () => stock.reduce((t, o) => t + o.montant, 0);
+  const ajuster = (/** @type {number} */ d) => { // + : sur la plus ancienne ; - : retiré dans l'ordre d'ancienneté
+    if (d > 0) { if (stock.length) stock[0].montant += d; return; }
+    for (const o of stock) { const k = Math.min(o.montant, -d); o.montant -= k; d += k; if (!d) break; }
+  };
+  for (const l of [...liasses].sort((a, b) => a.an - b.an)) {
+    const avant = reste(), impute = l.impute || 0, cree = l.cree || 0;
+    if (l.debut !== avant) {
+      ecarts.push({ an: l.an, montant: l.debut - avant, titre: `Déficits ${l.an} : report du début (${eurRond(l.debut)}) ≠ fin ${l.an - 1} (${eurRond(avant)})`,
+        detail: `Écart de ${eurRond(l.debut - avant)}${Math.abs(l.debut - avant) <= 1 ? ' (arrondi)' : ' sans explication dans les liasses : à faire expliquer par le cabinet'}. ${l.source || ''}`.trim() });
+      ajuster(l.debut - avant);
+    }
+    if (impute > l.debut) ecarts.push({ an: l.an, montant: impute - l.debut, titre: `Déficits ${l.an} : imputé (${eurRond(impute)}) plus que le report (${eurRond(l.debut)})`, detail: l.source || '' });
+    if (l.benefice != null) {
+      const max = Math.min(l.debut, plafondImputation(l.benefice));
+      if (impute > max) ecarts.push({ an: l.an, montant: impute - max, titre: `Déficits ${l.an} : imputation au-delà du plafond (1 M€ + 50 %)`, detail: `imputé ${eurRond(impute)}, maximum ${eurRond(max)}. ${l.source || ''}`.trim() });
+      if (impute < max) ecarts.push({ an: l.an, montant: max - impute, titre: `Déficits ${l.an} : imputation incomplète`, detail: `bénéfice ${eurRond(l.benefice)}, imputé ${eurRond(impute)} au lieu de ${eurRond(max)} (l'imputation n'est pas facultative). ${l.source || ''}`.trim() });
+    }
+    ajuster(-impute); // ordre d'ancienneté
+    if (cree > 0) stock.push({ an: l.an, montant: cree });
+    if (l.creeResultatFiscal != null && l.creeResultatFiscal !== cree) {
+      ecarts.push({ an: l.an, montant: cree - l.creeResultatFiscal, titre: `Déficit ${l.an} : ${eurRond(cree)} au tableau des déficits (2033-D) mais ${eurRond(l.creeResultatFiscal)} au résultat fiscal (2033-B, 2065)`,
+        detail: `Écart de ${eurRond(cree - l.creeResultatFiscal)} sans explication dans la liasse : à faire expliquer par le cabinet (le montant du tableau des déficits est celui reporté). ${l.source || ''}`.trim() });
+    }
+    if (l.fin != null && l.fin !== reste()) {
+      ecarts.push({ an: l.an, montant: l.fin - reste(), titre: `Déficits ${l.an} : report de fin (${eurRond(l.fin)}) ≠ début - imputé + créé (${eurRond(reste())})`,
+        detail: `Écart de ${eurRond(l.fin - reste())}${Math.abs(l.fin - reste()) <= 1 ? ' (arrondi de la liasse)' : ''}. ${l.source || ''}`.trim() });
+      ajuster(l.fin - reste()); // le report de fin de la liasse fait foi pour l'année suivante (écart dit une seule fois)
+    }
+  }
+  return { origines: stock.filter((o) => o.montant > 0), total: reste(), ecarts };
+}
+
 /**
  * @param {any} cfg config de la société (bloc deficits)
  * @param {Record<string, 'present'|'absent'|'nonLu'|'refuse'> | null} [fecPresents] année → état du FEC dans OneDrive (null : OneDrive pas lu)
@@ -49,21 +94,35 @@ export function tvaSociete(cfg, comptes) {
 export function deficitsSuivi(cfg, fecPresents = {}) {
   const d = (cfg && cfg.deficits) || null;
   if (!d) return { ok: true, sansDeficit: true, total: 0, origines: [], points: [] };
-  const origines = (d.origines || []).filter((/** @type {any} */ o) => o.montant > 0).map((/** @type {any} */ o) => ({ an: o.an ?? null, montant: o.montant, source: o.source || null, fec: o.an == null ? 'inconnu' : fecPresents == null ? 'nonLu' : (fecPresents[String(o.an)] || 'absent') }));
+  const origines = (d.origines || []).filter((/** @type {any} */ o) => o.montant > 0).map((/** @type {any} */ o) => ({ an: o.an ?? null, montant: o.montant, source: o.source || null, fecConnu: o.fecConnu || null, fec: o.an == null ? 'inconnu' : fecPresents == null ? 'nonLu' : (fecPresents[String(o.an)] || 'absent') }));
   const total = origines.reduce((s, o) => s + o.montant, 0);
-  const points = [];
+  const points = [], notes = /** @type {{ titre: string, detail: string }[]} */ ([]);
   const sansAnnee = origines.filter((o) => o.an == null);
   if (sansAnnee.length) points.push({ titre: `${eurRond(sansAnnee.reduce((s, o) => s + o.montant, 0))} de déficits sans année d'origine connue`, detail: `Retrouver dans les liasses passées (tableau des déficits, 2033-B ou 2058-B) l'année de chaque perte, puis garder le FEC de chacune de ces années tant que le déficit sert.` });
+  // liasses relues : les origines de la configuration doivent retomber sur la reconstitution, et leur somme sur le total d'avant
+  let reconstitution = null;
+  if (Array.isArray(d.liasses) && d.liasses.length) {
+    reconstitution = originesDepuisLiasses(d.liasses);
+    const dernier = Math.max(...d.liasses.map((/** @type {any} */ l) => l.an));
+    const avant = origines.filter((o) => o.an != null && o.an <= dernier);
+    const somme = avant.reduce((s, o) => s + o.montant, 0);
+    // 1 € au plus : arrondi de la liasse, à noter (pas rouge) ; au-delà : écart à expliquer (rouge)
+    for (const e of reconstitution.ecarts) (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail });
+    const attendu = Object.fromEntries(reconstitution.origines.map((o) => [String(o.an), o.montant]));
+    for (const o of avant) if (attendu[String(o.an)] !== o.montant) points.push({ titre: `Déficit né en ${o.an} : ${eurRond(o.montant)} en configuration, ${eurRond(attendu[String(o.an)] || 0)} d'après les liasses`, detail: o.source || '' });
+    for (const o of reconstitution.origines) if (!avant.some((x) => x.an === o.an)) points.push({ titre: `Déficit né en ${o.an} (${eurRond(o.montant)}) absent de la configuration`, detail: 'à ajouter dans deficits › origines' });
+    if (d.totalAvant != null && somme !== d.totalAvant) points.push({ titre: `Somme des années d'origine (${eurRond(somme)}) ≠ déficits reportables d'avant (${eurRond(d.totalAvant)})`, detail: d.totalAvantSource || '' });
+  }
   for (const o of origines) {
-    if (o.fec === 'absent') points.push({ titre: `FEC ${o.an} manquant (déficit de ${eurRond(o.montant)} né en ${o.an})`, detail: `Le FEC ${o.an} doit être gardé tant que ce déficit sert : le demander au cabinet et le ranger dans « Bilans et impôts ».` });
+    if (o.fec === 'absent') points.push({ titre: `FEC ${o.an} manquant (déficit de ${eurRond(o.montant)} né en ${o.an})`, detail: `Le FEC ${o.an} doit être gardé tant que ce déficit sert${o.fecConnu ? ` : rangé autrefois dans « ${o.fecConnu} », introuvable aujourd'hui` : ' : le demander au cabinet et le ranger dans « Bilans et impôts »'}.` });
     if (o.fec === 'nonLu') points.push({ titre: `FEC ${o.an} non vérifié (OneDrive en panne)`, detail: 'Rien n’est sûr : réessayer.' });
     if (o.fec === 'refuse') points.push({ titre: `FEC ${o.an} trouvé mais refusé`, detail: 'Il existe mais ne passe pas les contrôles : en redemander un conforme au cabinet.' });
   }
-  return { ok: !points.length, total, origines, annees: origines.filter((o) => o.an != null).map((o) => o.an), points };
+  return { ok: !points.length, total, origines, annees: origines.filter((o) => o.an != null).map((o) => o.an), reconstitution, points, notes };
 }
 
-/** État d'un FEC rendu par fecAnnee (api/_compta.js) @param {any} r */
-export const etatFEC = (r) => (!r ? 'absent' : r.nonLu ? 'nonLu' : r.rejete ? 'refuse' : r.comptes ? 'present' : 'absent');
+/** État d'un FEC rendu par fecAnnee ou fecTrouve (api/_compta.js) @param {any} r */
+export const etatFEC = (r) => (!r ? 'absent' : r.nonLu ? 'nonLu' : r.rejete ? 'refuse' : r.comptes || r.trouve ? 'present' : 'absent');
 
 /**
  * FEC des années d'origine, lus dans OneDrive (en même temps). deja : FEC déjà lu pour une année (pas relu).
