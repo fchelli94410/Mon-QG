@@ -1,0 +1,70 @@
+{
+  "note": "Plan B (exigence FC4, 06/12/2026) : mode d'emploi manuel de chaque déclaration, si Mon QG est en panne ou si un comptable reprend le dossier. Lu par api/_plan_b.js (export « plan B » de la feuille de contrôle) ; même texte, plus détaillé, dans docs/PLAN-B-DECLARATIONS.md. « dossier » = clé de config/lmnp.json › collecteMails › dossiersCompta (où sont les pièces dans OneDrive). Numéros de cases vérifiés sur la 2042 C PRO des revenus 2025 (brochure IR 2026) ; intitulés des menus d'impots.gouv à revérifier à chaque campagne.",
+  "declarations": {
+    "perso": {
+      "titre": "Impôt sur le revenu du foyer : 2042, 2042 C PRO, 2042 RICI, 2044, DRI, 3916",
+      "ou": "impots.gouv.fr, espace particulier de Franck, rubrique « Déclarer » (intitulé à revérifier à l'ouverture de la campagne)",
+      "dossier": "Impôts perso",
+      "etapes": [
+        "Avant d'ouvrir impots.gouv : avoir la feuille de contrôle « perso » de l'année (cet export) et la liasse LMNP déjà déposée (résultat de la 2031, ligne 7).",
+        "Vérifier les montants préremplis : salaires et revenus de gérant (1GB), revenus de capitaux (2DC, 2TR, 2BH, 2CK), CSG déductible (6DE). Un montant différent de la feuille : noter les deux et chercher la pièce.",
+        "Déficits LMNP des années passées (2042 C PRO, cases 5GA à 5GJ, une par année d'origine : 5GA = N-10 … 5GJ = N-1) : comparer case par case au registre LMNP (onglet Reports). Corriger si différent.",
+        "Taper les autres cases dans l'ordre de la feuille : 5NA (bénéfice LMNP) ou 5NY (déficit), 4BA et la 2044 (revenus fonciers), 7JW (Pinel), DRI (DSAE, DSEC, DSAA), 3916 et 8UU (comptes à l'étranger).",
+        "Avant de signer : relire chaque case saisie contre la feuille (une coche par ligne) ; recopier dans Mon QG, s'il remarche, les montants relus (contrôle FC3).",
+        "Signer, puis télécharger le PDF de la déclaration et l'accusé de réception ; les ranger dans le dossier des impôts de l'année. Ranger l'avis d'impôt dès qu'il arrive (exigence P9)."
+      ],
+      "aVerifier": [
+        "Préremplissage des cases 5GA à 5GJ par l'administration : à confirmer sur la notice 2027.",
+        "Date limite : selon le département, publiée chaque printemps (config/calendrier.json)."
+      ]
+    },
+    "lmnp": {
+      "titre": "Location meublée (LMNP, régime réel) : liasse 2031 et annexes 2033, puis 2042 C PRO",
+      "ou": "impots.gouv.fr, espace professionnel du LMNP (SIRET), service de dépôt de la déclaration de résultat en ligne (intitulé à revérifier)",
+      "dossier": "LMNP",
+      "etapes": [
+        "Ouvrir le registre LMNP de l'année (classeur des onglets Charges, Recettes, Amortissements, Reports, Immobilisations, Bilan) et la feuille de contrôle « lmnp » (cet export).",
+        "Saisir les annexes 2033 dans l'ordre de la feuille : 2033-A (bilan), 2033-B (résultat), 2033-C (immobilisations et amortissements), 2033-D (déficits et amortissements reportés), puis 2033-E à G si elles sont exigées, puis la 2031.",
+        "Comparer les totaux affichés après la saisie à ceux de la feuille : total du bilan (2033-A, case 180), résultat comptable (2033-B, ligne 310), résultat fiscal. Un écart = une case mal tapée : relire la feuille ligne par ligne.",
+        "Déposer, télécharger l'accusé de réception et le PDF de la liasse ; les ranger dans le dossier comptable du LMNP de l'année.",
+        "Reporter le résultat de la 2031 (ligne 7) sur la 2042 C PRO de Franck : case 5NA si bénéfice, 5NY si déficit (déclaration « perso »)."
+      ],
+      "aVerifier": [
+        "Annexes exigées selon le chiffre d'affaires (2033-E au-delà du seuil de config/fiscalite.json).",
+        "Date limite : 2e jour ouvré après le 1er mai, + délai en ligne quand la DGFiP le publie (config/calendrier.json)."
+      ]
+    },
+    "fci": {
+      "titre": "FCI (société à l'IS) : liasse 2065 et annexes 2033, relevé de solde d'IS 2572",
+      "ou": "impots.gouv.fr, espace professionnel de FCI, dépôt de la déclaration de résultat puis du relevé de solde (intitulés à revérifier)",
+      "dossier": "FCI",
+      "etapes": [
+        "Avoir le FEC de l'exercice, le grand livre et la feuille de contrôle « fci » (cet export).",
+        "Saisir les annexes 2033 (A, B, C, D, puis F et G) dans l'ordre de la feuille, puis la 2065.",
+        "Comparer les totaux affichés à ceux de la feuille : total du bilan (2033-A, case 180), résultat comptable (2033-B, ligne 310), résultat fiscal (370 − 372).",
+        "Déposer le relevé de solde 2572 avec le montant de la feuille et payer le solde d'IS s'il y en a un.",
+        "Télécharger les accusés et les PDF ; les ranger dans le dossier « Bilans et impôts » de FCI de l'année."
+      ],
+      "aVerifier": [
+        "Date limite : 15 du 5e mois après la clôture, reportée au jour ouvré suivant (config/calendrier.json).",
+        "Acomptes d'IS de l'exercice suivant : règle du seuil d'IS de référence (exigence S4, api/_liasse_is.js), à vérifier."
+      ]
+    },
+    "chelsy": {
+      "titre": "Chelsy Invest (société à l'IS) : liasse 2065 et annexes 2033, relevé de solde d'IS 2572",
+      "ou": "impots.gouv.fr, espace professionnel de Chelsy Invest, dépôt de la déclaration de résultat puis du relevé de solde (intitulés à revérifier)",
+      "dossier": "Chelsy Invest",
+      "etapes": [
+        "Avoir le FEC de l'exercice, le grand livre, les plaquettes des SCI (quote-part de résultat) et la feuille de contrôle « chelsy » (cet export).",
+        "Saisir les annexes 2033 (A, B, C, D, puis F et G) dans l'ordre de la feuille, puis la 2065.",
+        "Comparer les totaux affichés à ceux de la feuille : total du bilan (2033-A, case 180), résultat comptable (2033-B, ligne 310), résultat fiscal (370 − 372).",
+        "Déposer le relevé de solde 2572 avec le montant de la feuille et payer le solde d'IS s'il y en a un.",
+        "Télécharger les accusés et les PDF ; les ranger dans le dossier « Bilans et impôts » de Chelsy Invest de l'année."
+      ],
+      "aVerifier": [
+        "Date limite : 15 du 5e mois après la clôture, reportée au jour ouvré suivant (config/calendrier.json).",
+        "2072 des SCI : déposée par les gérants des SCI, hors Mon QG (Mon QG relance seulement, exigence COL11)."
+      ]
+    }
+  }
+}

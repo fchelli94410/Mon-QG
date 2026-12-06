@@ -18,6 +18,7 @@ Assistant personnel de Franck (iPhone + ordinateur) : tâches, rendez-vous, rela
    `docs/SPECIFICATIONS-COMPTA.md` : spécifications fonctionnelles de la compta (étape 3 sur 10 : écrans, feuille de contrôle, règles de calcul, cas particuliers), validées le 05/12/2026.
    `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` : spécifications techniques de la compta (étape 4 sur 10 : données, verrou, robots, sécurité), validées le 05/12/2026.
    `docs/CADRAGE-COMPTA.md` : note de cadrage de la compta (étape 1 sur 10), validée le 05/12/2026 ; `docs/DECISIONS.md` : registre des décisions, contradictions à trancher et état de chaque document.
+   `docs/PLAN-B-DECLARATIONS.md` : plan B, déposer chaque déclaration à la main sans Mon QG (export « plan B », `node scripts/plan-b.mjs`).
 
 ## Démarrage rapide
 - Installer : `npm install`

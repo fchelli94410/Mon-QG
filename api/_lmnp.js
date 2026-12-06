@@ -727,7 +727,6 @@ export function calculerChiffres({ charges, recettes, amortissements, reports, a
 }
 
 // Déclaration (liasse 2031 / 2033, 2031 bis, état 39 C, 2042 C PRO) : api/_lmnp_liasse.js (05/12/2026, fichier trop gros)
-
 // Prélèvements sociaux sur les revenus LMNP perçus en 2026 : 18,6 % (LFSS 2026, CSG 10,6 % + CRDS 0,5 % + solidarité 7,5 %)
 export const PRELEVEMENTS_SOCIAUX = FISCALITE.prelevementsSociauxLMNP.pourcent; // config/fiscalite.json
 export const TRANCHES = [0, 11, 30, 41, 45];
