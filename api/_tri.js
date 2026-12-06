@@ -514,6 +514,20 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     }
   } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); } });
 
+  // 06/12 (COL8) : veille : un expéditeur jamais vu qui envoie une pièce jointe → question « nouveau papier à suivre ? »
+  // (guichet, clé unique). Mémoire des expéditeurs connus dans qg_etat « veille-expediteurs » ; 1er passage = mémoire remplie sans question.
+  if (!nuit && coeurActif()) await etape('veille expéditeurs', 8000, async () => { try {
+    const P = await import('./_papiers_demandes.js');
+    const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+    const m = await etatLire('veille-expediteurs'), connus = Array.isArray(m.adresses) ? m.adresses : null;
+    const qs = connus ? P.nouveauxExpediteurs(inbox, { connus }).slice(0, P.MAX_QUESTIONS) : [];
+    if (qs.length) { const { coeur } = await import('./_coeur/index.js'); const k = coeur({ qui: 'tri' }); for (const q of qs) await k.poserQuestion(P.questionVeille(q)); }
+    // expéditeur avec pièce jointe pas encore demandé (au-delà de MAX_QUESTIONS) : pas noté, il sera demandé au passage suivant
+    const enAttente = new Set(connus ? P.nouveauxExpediteurs(inbox, { connus }).slice(P.MAX_QUESTIONS).map((x) => x.adresse) : []);
+    const toutes = [...new Set([...(connus || []), ...P.adressesDe(inbox).filter((a) => !enAttente.has(a))])];
+    if (!connus || toutes.length !== connus.length) await etatEcrire('veille-expediteurs', { adresses: toutes.slice(-5000) });
+  } catch (e) { console.warn('veille expéditeurs', e.message); } });
+
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
   await etape('attentes', 20000, async () => { try { att = await suivreEnvois(j.at, L.etat, inbox, debut); } catch (e) { console.warn('attentes', e.message); } });

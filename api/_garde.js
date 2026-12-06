@@ -221,7 +221,46 @@ export async function papiers({ annee } = {}) {
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
   if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher };
+  const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
+}
+
+// 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées
+// dans qg_etat « brouillons-papiers ») ; alerte 2072 au 30 avril ; questions « nouveau papier à suivre ? » (guichet, clé unique).
+/** @param {any[]} etats @param {string} quand @param {boolean} anneePassee */
+async function demandesSeules(etats, quand, anneePassee) {
+  const P = await import('./_papiers_demandes.js');
+  const brouillons = P.papiersEnRetard(etats, quand).map((p) => ({ cle: p.cle, ...P.brouillonDemande(p) }));
+  const s2072 = anneePassee ? P.suivi2072(etats, quand) : { brouillons: [], alerte: null };
+  brouillons.push(...s2072.brouillons);
+  const bilan = /** @type {any} */ ({ brouillons: 0, erreurs: [] });
+  if (brouillons.length) {
+    const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+    const { _maj, ...deja } = await etatLire('brouillons-papiers');
+    const { jetonServeur } = await import('./_tri.js');
+    const at = await jetonServeur('Mail.ReadWrite offline_access').catch(() => null);
+    if (!at) bilan.erreurs.push('connexion Outlook indisponible : brouillons non préparés');
+    else {
+      const r = await P.creerBrouillons(at, brouillons, { deja });
+      if (r.crees.length) await etatEcrire('brouillons-papiers', { ...deja, ...Object.fromEntries(r.crees.map((c) => [c.cle, { le: quand, id: c.id }])) });
+      bilan.brouillons = r.crees.length; bilan.erreurs.push(...r.erreurs);
+    }
+  }
+  if (s2072.alerte) await tacheGarde(s2072.alerte, quand);
+  // veille (COL8) : débits « à justifier » dont le fournisseur n'est connu d'aucun document ni d'aucune règle
+  const { coeurActif } = await import('./_coeur/robots.js');
+  if (coeurActif()) {
+    const { GESTION } = await import('./_config.js');
+    const connus = Object.values(GESTION.societes).flatMap((s) => s.groupes.flatMap((g) => g.docs.map((d) => d.mots)));
+    const ops = etats.flatMap((d) => ((d && d.banque && d.banque.aJustifier) || []));
+    const qs = [...P.nouveauxFournisseurs(ops, { connus }).slice(0, P.MAX_QUESTIONS), P.questionJanvier(quand)].filter(Boolean);
+    if (qs.length) {
+      const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' });
+      for (const q of /** @type {any[]} */ (qs)) await k.poserQuestion(P.questionVeille(q)).catch((e) => bilan.erreurs.push('question veille : ' + e.message));
+      bilan.questions = qs.length;
+    }
+  }
+  return bilan;
 }
 
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,

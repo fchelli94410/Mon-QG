@@ -16,7 +16,8 @@ const FICHIERS = {
   'fci.json': () => req('../config/fci.json'), 'chelsy.json': () => req('../config/chelsy.json'), 'perso.json': () => req('../config/perso.json'),
   'fiscalite.json': () => req('../config/fiscalite.json'), 'pointage.json': () => req('../config/pointage.json'),
   'fermeture.json': () => req('../config/fermeture.json'), 'liasse_is.json': () => req('../config/liasse_is.json'),
-  'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json')
+  'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json'),
+  'demandes.json': () => req('../config/demandes.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -128,3 +129,4 @@ export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique de
 export const LIASSE_IS = chiffres('liasse_is.json'); // 05/12 : passage des comptes aux cases 2033 (sociétés à l'IS)
 export const EFI = chiffres('efi.json'); // 05/12 (FC2) : ordre de saisie des cases sur impots.gouv, par déclaration
 export const CALENDRIER = chiffres('calendrier.json'); // 05/12 (faille A12) : dates limites des déclarations
+export const DEMANDES = chiffres('demandes.json'); // 06/12 (COL6, COL8, COL11) : demandes de papiers préparées seules (api/_papiers_demandes.js)
