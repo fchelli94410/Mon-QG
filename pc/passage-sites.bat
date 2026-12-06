@@ -1,0 +1,20 @@
+@echo off
+rem Double-clic : passage de releve sur tous les sites (lecture seule, aucun clic sauf ouverture des pages et connexion).
+rem Pour chaque site : resultat de la connexion, puis texte des pages « moyen de paiement » et « profil » connues,
+rem masque (mots de passe, codes, cartes, IBAN coupes) dans %USERPROFILE%\IndexDocs\Passages sites\<date>\,
+rem copie dans OneDrive « 00 - Claude/Passages sites/<date>/ » pour que Claude remplisse le tableau des sites.
+chcp 65001 >nul
+set QG=
+if exist "%~dp0factures.mjs" set "QG=%~dp0.."
+if not defined QG for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$a=(Get-ScheduledTask -TaskName 'Ranger documents' -ErrorAction SilentlyContinue).Actions[0]; if($a){ Split-Path (Split-Path $a.Execute.Trim([char]34)) }"`) do set "QG=%%p"
+if not defined QG (
+  echo Je ne trouve pas le dossier Mon-QG sur ce PC. Dis-le a Claude.
+  pause
+  exit /b 1
+)
+cd /d "%QG%"
+echo Passage en cours (Chrome travaille hors de l'ecran)...
+node pc\factures.mjs --passage
+echo.
+echo Fini. Le releve est dans IndexDocs\Passages sites. Tu peux fermer cette fenetre.
+pause

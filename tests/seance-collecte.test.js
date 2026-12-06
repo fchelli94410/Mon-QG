@@ -24,12 +24,24 @@ test('SEC4 : un seul essai de connexion par site et par séance', () => {
   assert.equal(essai('orange'), true);
 });
 
-test('SEC4 : aucun mot de passe, code ou identifiant saisi par le robot', () => {
+test('SEC4 : champ sensible rempli seulement avec une valeur du coffre de Windows, jamais une valeur écrite dans le code', () => {
   for (const c of [{ type: 'password' }, { name: 'otp' }, { id: 'code-sms' }, { autocomplete: 'username' }, { placeholder: 'Mot de passe' }, { label: 'Identifiant' }]) assert.equal(saisieInterdite(c), true, JSON.stringify(c));
   assert.equal(saisieInterdite({ type: 'search', name: 'q' }), false);
-  // le robot des factures ne remplit jamais aucun champ
+  // DC20 : le robot des factures remplit un champ seulement avec ce qu'il lit dans le coffre (pc/coffre.mjs) ou un code
+  // TOTP calculé depuis le coffre (pc/totp.mjs) ; aucune autre façon de taper (type, clavier, pressSequentially)
   const src = readFileSync(new URL('../pc/factures.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /\.fill\(|\.type\(|keyboard\.type|pressSequentially/);
+  const remplis = [...src.matchAll(/\.fill\(([^)]*)\)/g)].map((m) => m[1].trim());
+  assert.ok(remplis.length >= 2, 'les saisies sont lues');
+  for (const v of remplis) assert.ok(['acces.identifiant', 'acces.motDePasse', 'codeTotp'].includes(v), `valeur saisie non permise : ${v}`);
+  assert.doesNotMatch(src, /\.type\(|keyboard\.|pressSequentially|\.fill\(\s*['"`]/);
+  assert.match(src, /let acces = lireCoffre\(s\.id\)/);
+  assert.match(src, /const secret = champCode \? lireCoffre\(s\.id, true\) : null/);
+  assert.match(src, /const codeTotp = totp\(secret\.motDePasse\)/);
+  // et jamais un secret écrit en dur dans le code du PC
+  for (const f of ['factures.mjs', 'coffre.mjs', 'seance.mjs', 'sites.mjs', 'totp.mjs', 'sites-factures.json']) {
+    const t = readFileSync(new URL(`../pc/${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(t, /(motDePasse|password|mdp|secret|totp)\s*[:=]\s*['"`][^'"`\s]{4,}['"`]/i, `${f} : secret écrit en dur`);
+  }
   assert.match(src, /unEssai\(\)/);
   assert.match(src, /bilanSeance\(/);
 });

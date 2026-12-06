@@ -1,0 +1,179 @@
+// DC20 / SEC4 / SEC3 : robot des factures qui se connecte seul (pc/sites-factures.json, pc/sites.mjs, pc/coffre.mjs,
+// pc/factures.mjs). Sans navigateur ni Windows : configuration, filtre des liens, arrêt sur code ou captcha, un essai,
+// coffre (secret jamais en argument), aucun secret dans un journal, passage de relevé masqué.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, prochaineDemande, masquer, enTetePassage, heureParis, ETATS } from '../pc/sites.mjs';
+import { commandeCoffre, cible } from '../pc/coffre.mjs';
+import { essaiDuJour, unEssai, bilanSeance } from '../pc/seance.mjs';
+
+const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+const TEXTE = lire('pc/sites-factures.json');
+const CONF = JSON.parse(TEXTE);
+
+test('config des sites : valide, ids uniques, https, RED et Orange gardés', () => {
+  assert.deepEqual(validerConfig(CONF), []);
+  const ids = CONF.sites.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.includes('redsfr') && ids.includes('orange'));
+  assert.ok(CONF.sites.length >= 20, 'tous les sites de la collecte');
+  for (const s of CONF.sites) {
+    assert.match(s.connexion, /^https:\/\//, s.id);
+    for (const k of ['documents', 'paiement', 'profil']) assert.ok(s[k] === null || /^https:\/\//.test(s[k]), `${s.id} ${k}`);
+    assert.ok(s.source, `${s.id} : source (woob, invoice-collector ou relevé)`);
+  }
+});
+
+test('config des sites : aucun champ secret, aucun identifiant, numéro de compte ni impots.gouv / FranceConnect (SEC3)', () => {
+  const sites = JSON.stringify(CONF.sites);
+  for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), /impots|franceconnect/i, s.id);
+  assert.doesNotMatch(TEXTE, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'aucune adresse e-mail');
+  assert.doesNotMatch(TEXTE, /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,}/, 'aucun IBAN');
+  assert.doesNotMatch(sites.replace(/https:\/\/[^"]+/g, ''), /\d{6,}/, 'aucun numéro de compte ou de client');
+  assert.doesNotMatch(sites, /"(motDePasse|password|mdp|code|totp|secret|iban|login|email|identifiant)"\s*:\s*"[^"#.[:]*"/i);
+  // le contrôle refuse un champ secret, un id en double, une adresse http ou impots.gouv
+  const mauvais = { sites: [
+    { id: 'a', nom: 'A', type: 'logiciel', connexion: 'https://a.fr/', source: 'x', motDePasse: 'oups' },
+    { id: 'a', nom: 'A2', type: 'logiciel', connexion: 'http://a.fr/', source: 'x' },
+    { id: 'impots', nom: 'Impôts', type: 'administration', connexion: 'https://www.impots.gouv.fr/', source: 'x' }
+  ] };
+  const pb = validerConfig(mauvais).join('\n');
+  assert.match(pb, /champ « motDePasse » non permis/);
+  assert.match(pb, /id en double/);
+  assert.match(pb, /https/);
+  assert.match(pb, /SEC3/);
+  assert.ok(CONF.exclus.some((e) => /impots/i.test(e.nom)) && CONF.exclus.some((e) => /franceconnect/i.test(e.nom)));
+});
+
+test('valeurs par défaut sûres : champ mot de passe, identifiant visible, motif « déconnecté »', () => {
+  const s = avecDefauts({ id: 'x', nom: 'X', type: 'banque', connexion: 'https://x.fr/' });
+  assert.match(s.selecteurs.motDePasse, /input\[type=password\]:visible/);
+  assert.match(s.selecteurs.identifiant, /input\[type=email\]:visible/);
+  assert.equal(s.banque, true);
+  assert.equal(s.connexionSeule, true);
+  assert.ok(s.deconnecte.test('https://x.fr/login'));
+  assert.equal(avecDefauts(CONF.sites.find((x) => x.id === 'cragr')).connexionSeule, false);
+});
+
+test('filtre des liens : garde les PDF, refuse Payer, Valider, Virement, Signer, Modifier, Supprimer', () => {
+  assert.equal(lienPermis({ texte: 'Facture de novembre', href: '/factures/123' }), true);
+  assert.equal(lienPermis({ texte: '', href: 'https://x.fr/doc/f.pdf?x=1' }), true);
+  assert.equal(lienPermis({ texte: 'Télécharger', href: '#' }), true);
+  assert.equal(lienPermis({ texte: 'Relevé de compte', href: '' }), true);
+  assert.equal(lienPermis({ texte: 'Fichier', href: '/f', download: '' }), true);
+  for (const t of ['Payer ma facture', 'Valider', 'Faire un virement', 'Signer le contrat', 'Modifier mon RIB', 'Supprimer', 'Régler maintenant']) assert.equal(lienPermis({ texte: t, href: '/x.pdf' }), false, t);
+  assert.equal(lienPermis({ texte: 'Mon profil', href: '/profil' }), false);
+  // bouton de connexion : « Valider » refusé sur une banque
+  assert.equal(boutonPermis('Valider', true), false);
+  assert.equal(boutonPermis('Se connecter', true), true);
+  assert.equal(boutonPermis('Valider', false), true);
+  assert.equal(boutonPermis('Payer', false), false);
+});
+
+test('code SMS, double authentification ou captcha : arrêt pour ce site', () => {
+  assert.equal(blocage('Saisissez le code reçu par SMS au 06 •• •• •• 12'), 'code');
+  assert.equal(blocage('Double authentification : entrez le code'), 'code');
+  assert.equal(blocage('Validez la connexion depuis votre appli'), 'code');
+  assert.equal(blocage('Je ne suis pas un robot'), 'captcha');
+  assert.equal(blocage('Vérification que vous êtes humain (Cloudflare)'), 'captcha');
+  assert.equal(blocage('Vos factures : novembre 2026'), null);
+});
+
+test('une seule demande à Franck à la fois, la plus ancienne d’abord', () => {
+  const d = prochaineDemande({ orange: { nom: 'Orange / Sosh', depuis: '2026-12-06T10:00:00Z', raison: 'code' }, airbnb: { nom: 'Airbnb', depuis: '2026-12-05T10:00:00Z', raison: 'captcha' } });
+  assert.match(d.texte, /^Franck : Airbnb demande un code/);
+  assert.equal(d.enAttente, 1);
+  assert.equal(prochaineDemande({}), null);
+});
+
+test('un seul essai de connexion par site et par jour, même d’une séance à l’autre', () => {
+  const registre = {};
+  assert.equal(essaiDuJour(registre, 'orange', '2026-12-06'), true);
+  assert.equal(essaiDuJour(registre, 'orange', '2026-12-06'), false);
+  assert.equal(essaiDuJour(registre, 'orange', '2026-12-07'), true);
+  const e = unEssai();
+  assert.equal(e('free'), true);
+  assert.equal(e('free'), false);
+  // le robot vérifie les deux avant toute saisie
+  assert.match(lire('pc/factures.mjs'), /!essai\(s\.id\) \|\| !essaiDuJour\(essais, s\.id, JOUR\)/);
+});
+
+test('bilan : états « connecté seul », « code à donner par Franck », « mot de passe absent du coffre », « page à régler »', () => {
+  const b = bilanSeance({ a: { nom: 'A', etat: ETATS.seul }, b: { nom: 'B', etat: ETATS.code }, c: { nom: 'C', etat: ETATS.absent }, d: { nom: 'D', etat: ETATS.page }, e: { nom: 'E', ouverte: true } });
+  assert.deepEqual(b.connectesSeuls, ['A']);
+  assert.deepEqual(b.codesADonner, ['B']);
+  assert.deepEqual(b.motsDePasseAbsents, ['C']);
+  assert.deepEqual(b.pagesARegler, ['D']);
+  assert.deepEqual(b.resteesOuvertes, ['E']);
+});
+
+test('coffre de Windows : le secret ne passe jamais en argument de ligne de commande', () => {
+  const secret = 'Tr3s$ecret-Exemple!';
+  const c = commandeCoffre('ecrire', cible('orange'), { u: 'franck', p: secret });
+  assert.equal(c.exe, 'powershell.exe');
+  const tout = c.args.join(' ');
+  assert.ok(!tout.includes(secret), 'secret absent des arguments');
+  const script = Buffer.from(c.args[c.args.indexOf('-EncodedCommand') + 1], 'base64').toString('utf16le');
+  assert.ok(!script.includes(secret), 'secret absent du script');
+  assert.match(script, /CredWriteW/);
+  assert.match(script, /MonQG:orange/);
+  assert.match(script, /\[Console\]::In\.ReadToEnd\(\)/);
+  assert.ok(c.entree.includes(secret), 'le secret part par l’entrée standard');
+  const l = commandeCoffre('lire', cible('orange', true));
+  assert.equal(l.entree, '');
+  assert.match(Buffer.from(l.args.at(-1), 'base64').toString('utf16le'), /CredReadW[\s\S]*MonQG:orange:totp/);
+  assert.match(Buffer.from(commandeCoffre('ranger', cible('free')).args.at(-1), 'base64').toString('utf16le'), /Read-Host 'Mot de passe[^']*' -AsSecureString/);
+  assert.throws(() => commandeCoffre('lire', "MonQG:x'; Remove-Item"), /invalide/);
+});
+
+test('aucun journal, erreur ou bilan ne contient une variable de secret', () => {
+  for (const f of ['pc/factures.mjs', 'pc/coffre.mjs']) {
+    const src = lire(f);
+    for (const l of src.split('\n')) {
+      if (/\blog\(|console\.|new Error\(|ecrireBilan\(|writeFileSync\(/.test(l)) assert.doesNotMatch(l, /\bacces\b|motDePasse|codeTotp|\bsecret\b|\bd\.p\b|r\.stdout|r\.stderr/, `${f} : ${l.trim()}`);
+    }
+  }
+});
+
+test('passage de relevé : masquage (IBAN, carte, cryptogramme, mot de passe, code) et en-tête', () => {
+  const t = masquer('IBAN : FR76 3000 6000 0112 3456 7890 189\nCarte 4970 1234 5678 9012\nCryptogramme : 123\nMot de passe : Abc!234\nCode reçu : 482913\nTitulaire : Franck');
+  assert.match(t, /FR •••• 0189/);
+  assert.doesNotMatch(t, /3000 6000|0112 3456/);
+  assert.match(t, /•••• •••• •••• 9012/);
+  assert.doesNotMatch(t, /4970 1234/);
+  assert.match(t, /Cryptogramme : •••/);
+  assert.doesNotMatch(t, /Abc!234|482913|: 123\b/);
+  assert.match(t, /Titulaire : Franck/);
+  const quand = new Date('2026-12-06T16:30:00Z');
+  const e = enTetePassage({ quand, site: { id: 'orange', nom: 'Orange / Sosh' }, url: 'https://espace-client.orange.fr/facture-paiement', connexion: 'connecté seul', mode: 'identifiant et mot de passe du coffre' });
+  assert.match(e, /^Passage du 06\/12\/2026 17:30 \(heure de Paris\)/);
+  assert.match(e, /Adresse : https:\/\/espace-client\.orange\.fr\/facture-paiement/);
+  assert.match(e, /Connexion : connecté seul/);
+  assert.match(e, /Mode de connexion constaté : identifiant et mot de passe du coffre/);
+  assert.equal(heureParis(quand).jour, '2026-12-06');
+});
+
+test('passage de relevé : lecture seule, texte visible seulement (jamais la valeur d’un champ mot de passe), copie OneDrive', () => {
+  const src = lire('pc/factures.mjs');
+  const releve = src.slice(src.indexOf('async function releve'), src.indexOf('const bilan = {}'));
+  assert.match(releve, /masquer\(/);
+  assert.doesNotMatch(releve, /\.click\(|\.fill\(|screenshot|content\(\)|innerHTML/);
+  assert.match(src, /document\.body\.innerText/);
+  assert.doesNotMatch(src, /inputValue|outerHTML|innerHTML|screenshot/);
+  assert.match(src, /'00 - Claude', 'Passages sites'/);
+  assert.match(src, /--passage/);
+  assert.match(lire('pc/passage-sites.bat'), /factures\.mjs --passage/);
+});
+
+test('Chrome : vrai Chrome lancé par le robot puis piloté, sans --enable-automation, fermé à la fin', () => {
+  const src = lire('pc/factures.mjs');
+  assert.match(src, /--remote-debugging-port=/);
+  assert.match(src, /--user-data-dir=/);
+  assert.match(src, /--no-first-run/);
+  assert.match(src, /connectOverCDP\(`http:\/\/127\.0\.0\.1:\$\{port\}`\)/);
+  assert.doesNotMatch(src, /--enable-automation|launchPersistentContext/);
+  assert.match(src, /Browser\.close/);
+  assert.match(src, /Chrome introuvable/);
+  assert.match(src, /MAX_PAR_SITE = 12/);
+});

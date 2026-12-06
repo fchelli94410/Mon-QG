@@ -162,10 +162,16 @@
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
-| `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
-| `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site, aucun secret saisi, bilan « restée ouverte » / « reconnexion » |
+| `pc/factures.mjs` | Robot des factures des sites sur le PC (DC20) : lance un vrai Chrome à lui et s'y branche, se connecte seul avec le coffre de Windows (un essai par site et par jour), prend les PDF (12 au plus par site) ; `--passage` relève le texte masqué des pages paiement et profil |
+| `pc/sites.mjs` | Règles du robot des factures (DC20) : contrôle de la liste des sites, filtre des liens de PDF (jamais Payer, Valider, Virement), arrêt sur code SMS ou captcha, une demande à Franck à la fois, masquage du relevé |
+| `pc/sites-factures.json` | Liste des sites du robot des factures : pages de connexion, des documents, de paiement et de profil (ou null), motif « déconnecté », sélecteurs, source woob ou invoice-collector, sites exclus et pourquoi ; aucun secret |
+| `pc/coffre.mjs` | Coffre des mots de passe du robot : Gestionnaire d'identification de Windows (« MonQG:<site> »), secret par l'entrée du processus seulement, jamais en argument ni dans un journal |
+| `pc/totp.mjs` | Code d'appli d'authentification (TOTP, RFC 6238) calculé par le robot à la place d'un SMS |
+| `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site et par jour, saisie seulement depuis le coffre, bilan « restée ouverte », « reconnexion », « connecté seul », « code à donner par Franck », « mot de passe absent du coffre », « page à régler » |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
-| `pc/connecter-sites.bat` | Double-clic : ouvre Chrome sur les sites à connecter, Franck tape lui-même ses codes |
+| `pc/connecter-sites.bat` | Double-clic : ouvre le vrai Chrome du robot sur tous les sites, pour un réglage ou une connexion à la main (codes) |
+| `pc/ranger-mot-de-passe.bat` | Double-clic : Franck choisit un site et range son identifiant et son mot de passe (tapé masqué) dans le coffre de Windows, et s'il veut le code secret de l'appli d'authentification |
+| `pc/passage-sites.bat` | Double-clic : passage de relevé sur tous les sites (lecture seule) : résultat de connexion et texte masqué des pages paiement et profil, copié dans OneDrive « 00 - Claude/Passages sites » |
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
 | `pc/ranger.mjs` | Robot de rangement : reconnaît un PDF par son contenu et le copie au bon endroit |

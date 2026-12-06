@@ -1,93 +1,278 @@
-// Robot des factures des sites (26/11/2026, demande de Franck) : RED by SFR (Arles) et Orange/Sosh (Courbevoie).
-// Ces sites refusent les robots « en ligne » (GitHub). Ici, sur le PC de Franck, avec SA connexion : Franck se connecte
-// lui-même une fois dans la fenêtre du robot (node pc/factures.mjs --connecter) ; la connexion est gardée sur le PC
-// (profil dans ~/IndexDocs/navigateur-factures), comme Chrome qui se souvient de lui. Aucun mot de passe n'est tapé par le robot.
-// Passage normal (tâche Windows, invisible) : ouvre chaque page de factures, télécharge les PDF pas encore pris dans
-// ~/IndexDocs/Factures sites ; le robot de rangement (pc/ranger.mjs) les range ensuite d'après leur contenu (règles redsfr, orange).
-// Si un site a déconnecté Franck : le dit dans le journal et dans le bilan (« reconnexion »), sans rien casser.
-// Usage : node pc/factures.mjs --connecter   (fenêtre visible : Franck se connecte, puis ferme la fenêtre)
-//         node pc/factures.mjs               (passage normal, invisible)
+// Robot des factures des sites, sur le PC de Franck (26/11/2026 ; connexion seule le 06/12/2026, DC20, SEC4).
+// Méthode décidée par Franck (docs/AUDIT-CONNEXION-SITES-2026-12-06.md), seulement des outils gratuits :
+// A. un vrai Chrome lancé par le robot (profil à lui : ~/IndexDocs/navigateur-factures), piloté par Playwright branché
+//    dessus (connectOverCDP), sans le drapeau d'automatisation de Playwright ; fermé à la fin. Chrome introuvable : bilan clair, rien d'autre.
+// B. mots de passe dans le coffre de Windows (pc/coffre.mjs, rangés par pc/ranger-mot-de-passe.bat), jamais ailleurs ;
+// C. site déconnecté : le robot remplit identifiant et mot de passe du coffre et clique « se connecter », UN essai par site
+//    et par jour ; code SMS, double authentification, captcha ou refus : arrêt, « Franck : <site> demande un code »
+//    (une demande à la fois, la plus ancienne d'abord), jamais de nouvel essai. Banques : lecture seule.
+// D. code d'appli d'authentification calculé (pc/totp.mjs) si le coffre a « MonQG:<site>:totp ».
+// E. liste des sites : pc/sites-factures.json. F. seulement des PDF, au plus 12 par site, temps limité. G. bilan.json.
+// Les PDF pris vont dans ~/IndexDocs/Factures sites ; le robot de rangement (pc/ranger.mjs) les range ensuite.
+// Usage : node pc/factures.mjs --connecter   (Chrome visible sur tous les sites : réglage ou connexion à la main)
+//         node pc/factures.mjs               (passage normal, fenêtre hors de l'écran)
 //         node pc/factures.mjs --voir        (passage visible, pour régler)
+//         node pc/factures.mjs --passage     (relevé : connexion, texte des pages paiement et profil, masqué)
+//         option --seul=<idSite>
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { unEssai, bilanSeance } from './seance.mjs'; // SEC4 : un essai par site, bilan « restée ouverte » / « reconnexion »
+import { unEssai, essaiDuJour, bilanSeance } from './seance.mjs';
+import { validerConfig, avecDefauts, lienPermis, boutonPermis, blocage, CHAMP_CODE, prochaineDemande, masquer, heureParis, enTetePassage, ETATS } from './sites.mjs';
+import { lireCoffre } from './coffre.mjs';
+import { totp } from './totp.mjs';
 
-const PROFIL = path.join(os.homedir(), 'IndexDocs', 'navigateur-factures');
-const SORTIE = path.join(os.homedir(), 'IndexDocs', 'Factures sites');
-const JOURNAL = path.join(os.homedir(), 'IndexDocs', 'factures-journal.txt');
+const ICI = path.dirname(fileURLToPath(import.meta.url));
+const INDEX = path.join(os.homedir(), 'IndexDocs');
+const PROFIL = path.join(INDEX, 'navigateur-factures');
+const SORTIE = path.join(INDEX, 'Factures sites');
+const JOURNAL = path.join(INDEX, 'factures-journal.txt');
 const PRIS_F = path.join(SORTIE, 'deja-pris.json');
+const ESSAIS_F = path.join(SORTIE, 'essais-connexion.json'); // un essai par site et par jour
+const DEMANDES_F = path.join(SORTIE, 'demandes-franck.json'); // codes à donner par Franck, la plus ancienne d'abord
+const PASSAGES = path.join(INDEX, 'Passages sites');
+const MAX_PAR_SITE = 12;
+const TEMPS_MAX_SITE = 4 * 60 * 1000;
 const CONNECTER = process.argv.includes('--connecter');
+const PASSAGE = process.argv.includes('--passage');
 const VOIR = process.argv.includes('--voir') || CONNECTER;
 const SEUL = (process.argv.find((a) => a.startsWith('--seul=')) || '').slice(7) || null;
 
-export const SITES = {
-  redsfr: { nom: 'RED by SFR', connexion: 'https://www.sfr.fr/cas/login?red=true', factures: 'https://espace-client-red.sfr.fr/facture-fixe/consultation', deconnecte: /\/cas\/login|connexion|identifiez-vous/i },
-  orange: { nom: 'Orange / Sosh', connexion: 'https://login.orange.fr/', factures: 'https://espace-client.orange.fr/facture-paiement', deconnecte: /login\.orange\.fr|identifiez-vous/i }
-};
+const CONF = JSON.parse(fs.readFileSync(path.join(ICI, 'sites-factures.json'), 'utf8'));
+const PB = validerConfig(CONF);
+if (PB.length) { console.log(`Configuration des sites à corriger (pc/sites-factures.json) : ${PB.join(' ; ')}`); process.exit(1); }
+export const SITES = Object.fromEntries(CONF.sites.map((s) => [s.id, avecDefauts(s)]));
+const LISTE = Object.values(SITES).filter((s) => !SEUL || s.id === SEUL);
 
 fs.mkdirSync(SORTIE, { recursive: true });
 const log = (...a) => { const l = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${a.join(' ')}`; console.log(l); fs.appendFileSync(JOURNAL, l + '\n'); };
-const pris = fs.existsSync(PRIS_F) ? JSON.parse(fs.readFileSync(PRIS_F, 'utf8')) : {};
+const lireJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
+const pris = lireJson(PRIS_F);
+const essais = lireJson(ESSAIS_F);
+const demandes = lireJson(DEMANDES_F);
 const propre = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90);
+const JOUR = heureParis().jour;
+const ecrireBilan = (contenu) => fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), ...contenu }, null, 1));
 
-const ctx = await chromium.launchPersistentContext(PROFIL, { channel: 'chrome', headless: !VOIR, acceptDownloads: true, locale: 'fr-FR', viewport: VOIR ? null : { width: 1280, height: 900 } });
+// --- A. Vrai Chrome du robot
+function trouverChrome() {
+  const env = process.env;
+  const candidats = [env.CHROME,
+    env.ProgramFiles && path.join(env.ProgramFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    env['ProgramFiles(x86)'] && path.join(env['ProgramFiles(x86)'], 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', '/usr/bin/google-chrome'];
+  return candidats.find((c) => c && fs.existsSync(c)) || null;
+}
+const portLibre = () => new Promise((ok, ko) => { const s = net.createServer(); s.on('error', ko); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+function lancerChrome(exe, { visible, port = null, urls = [] }) {
+  const args = [`--user-data-dir=${PROFIL}`, '--no-first-run', '--no-default-browser-check'];
+  if (port) args.push(`--remote-debugging-port=${port}`);
+  if (!visible) args.push('--window-position=-32000,-32000', '--window-size=1280,900'); // vrai Chrome, hors de l'écran
+  return spawn(exe, [...args, ...urls], { stdio: 'ignore' });
+}
+async function attendreChrome(port, ms = 30000) {
+  for (const fin = Date.now() + ms; Date.now() < fin; await new Promise((r) => setTimeout(r, 500))) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) return true; } catch { /* pas encore prêt */ }
+  }
+  return false;
+}
+async function fermerChrome(navigateur, proc) {
+  try { const s = await navigateur.newBrowserCDPSession(); await s.send('Browser.close'); } catch { /* déjà fermé */ }
+  const fini = await Promise.race([new Promise((ok) => proc.once('exit', () => ok(true))), new Promise((ok) => setTimeout(() => ok(false), 8000))]);
+  if (!fini && proc.exitCode === null) proc.kill();
+}
+
+const chrome = trouverChrome();
+if (!chrome) {
+  const erreur = 'Chrome introuvable sur ce PC (ni la variable CHROME, ni le chemin standard de Windows) : rien fait.';
+  ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
+  log(erreur);
+  process.exit(1);
+}
 
 if (CONNECTER) {
-  // Une page par site : Franck se connecte lui-même (et coche « rester connecté »), puis ferme la fenêtre
-  const premiere = ctx.pages()[0] || await ctx.newPage();
-  let i = 0;
-  for (const [id, s] of Object.entries(SITES)) {
-    if (SEUL && id !== SEUL) continue;
-    const p = i++ ? await ctx.newPage() : premiere;
-    await p.goto(s.factures, { waitUntil: 'domcontentloaded' }).catch(() => {});
-  }
-  log('Fenêtre de connexion ouverte : Franck se connecte puis ferme la fenêtre.');
-  await new Promise((ok) => ctx.on('close', ok));
-  log('Fenêtre fermée : connexion gardée.');
+  // Chrome visible sur tous les sites : Franck règle ou se connecte lui-même ; le robot ne capture rien. Puis il ferme Chrome.
+  const proc = lancerChrome(chrome, { visible: true, urls: LISTE.map((s) => s.documents || s.connexion) });
+  log(`Chrome ouvert sur ${LISTE.length} site(s) : Franck se connecte puis ferme Chrome.`);
+  await new Promise((ok) => proc.on('exit', ok));
+  log('Chrome fermé : connexions gardées dans le profil du robot.');
   process.exit(0);
+}
+
+const port = await portLibre();
+const proc = lancerChrome(chrome, { visible: VOIR, port });
+if (!(await attendreChrome(port))) {
+  const erreur = 'Chrome du robot ne répond pas (déjà ouvert ? le fermer puis relancer) : rien fait.';
+  ecrireBilan({ erreur, bilan: {}, seance: bilanSeance({}) });
+  log(erreur);
+  proc.kill();
+  process.exit(1);
+}
+const navigateur = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+const ctx = navigateur.contexts()[0] || await navigateur.newContext();
+
+// --- C. Connexion
+const REFUS_COOKIES = '#didomi-notice-disagree-button, #onetrust-reject-all-handler, button[id*="reject" i], button[id*="refus" i], [data-testid*="reject" i]';
+const attendre = async (page, ms = 3000) => { await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(ms); };
+const texteDe = (page) => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => ''); // innerText : jamais la valeur des champs
+const visiblePremier = async (page, sel) => { const l = page.locator(sel).first(); return (await l.count()) ? l : null; };
+async function refuserCookies(page) {
+  for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
+}
+async function estConnecte(page, url, s) {
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await attendre(page);
+  return !s.deconnecte.test(page.url()) && !(await visiblePremier(page, s.selecteurs.motDePasse));
+}
+async function cliquerConnexion(page, s, sel) {
+  const b = await visiblePremier(page, sel);
+  if (!b) return false;
+  const t = await b.evaluate((e) => `${e.innerText || ''} ${e.value || ''} ${e.getAttribute('aria-label') || ''}`).catch(() => '');
+  if (!boutonPermis(t, s.banque)) return false; // banques : jamais « Valider », « Virement »…
+  await b.click({ timeout: 10000 });
+  await attendre(page);
+  return true;
+}
+
+// Renvoie { resultat, mode } ; resultat : seul, code, captcha, refuse, absent, franck, page.
+async function connecterSeul(page, s) {
+  if (!s.connexionSeule) return { resultat: 'franck', mode: s.remarque || 'connexion par Franck' };
+  if (demandes[s.id]) return { resultat: demandes[s.id].raison, mode: 'demande déjà faite à Franck : aucun nouvel essai' };
+  let acces = lireCoffre(s.id);
+  if (!acces) return { resultat: 'absent', mode: 'mot de passe pas encore rangé' };
+  if (!essai(s.id) || !essaiDuJour(essais, s.id, JOUR)) { acces = null; return { resultat: 'franck', mode: 'essai du jour déjà fait' }; }
+  fs.writeFileSync(ESSAIS_F, JSON.stringify(essais, null, 1));
+  let mode = 'identifiant et mot de passe du coffre';
+  try {
+    await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await attendre(page);
+    await refuserCookies(page);
+    const avant = blocage(await texteDe(page));
+    if (avant) return { resultat: avant, mode };
+    let champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+    const champId = await visiblePremier(page, s.selecteurs.identifiant);
+    if (champId && acces.identifiant) await champId.fill(acces.identifiant);
+    if (!champMdp || s.deuxEtapes) {
+      mode = 'identifiant puis mot de passe (deux écrans)';
+      if (!(await cliquerConnexion(page, s, s.selecteurs.suivant))) return { resultat: 'page', mode: 'bouton « suivant » introuvable' };
+      await page.locator(s.selecteurs.motDePasse).first().waitFor({ timeout: 10000 }).catch(() => {});
+      champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+    }
+    if (!champMdp) { const b = blocage(await texteDe(page)); return b ? { resultat: b, mode } : { resultat: 'page', mode: 'champ mot de passe introuvable' }; }
+    await champMdp.fill(acces.motDePasse);
+    acces = null;
+    if (!(await cliquerConnexion(page, s, s.selecteurs.bouton))) return { resultat: 'page', mode: 'bouton de connexion introuvable ou interdit' };
+    let b = blocage(await texteDe(page));
+    if (b === 'code') {
+      const champCode = await visiblePremier(page, CHAMP_CODE);
+      const secret = champCode ? lireCoffre(s.id, true) : null;
+      if (!secret) return { resultat: 'code', mode: `${mode} + code demandé (SMS ou double authentification)` };
+      const codeTotp = totp(secret.motDePasse);
+      await champCode.fill(codeTotp);
+      mode += ' + code d’appli calculé (TOTP)';
+      await cliquerConnexion(page, s, s.selecteurs.bouton);
+      b = blocage(await texteDe(page));
+    }
+    if (b) return { resultat: b, mode };
+    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
+    return { resultat: 'seul', mode };
+  } finally { acces = null; }
+}
+
+const RESULTATS = { seul: 'connecté seul', deja: 'déjà connecté (session gardée)', code: 'code SMS ou double authentification demandé', captcha: 'captcha', refuse: 'mot de passe refusé', absent: 'mot de passe absent du coffre', franck: 'connexion par Franck', page: 'page à régler' };
+const ETAT_DE = { seul: ETATS.seul, code: ETATS.code, captcha: ETATS.code, refuse: ETATS.code, absent: ETATS.absent, franck: 'reconnexion', page: ETATS.page };
+
+// --- F. Téléchargement prudent des PDF de la page des documents
+async function telecharger(page, s, b) {
+  const fin = Date.now() + TEMPS_MAX_SITE;
+  const tous = page.locator('a, button');
+  const els = await tous.evaluateAll((l) => l.map((e) => ({ texte: (e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 120), href: e.getAttribute('href') || '', download: e.getAttribute('download') }))).catch(() => []);
+  log(`[${s.id}] page ${page.url()} — ${els.slice(0, 80).map((e) => `${e.texte.slice(0, 50)}${e.href ? ' → ' + e.href.slice(0, 100) : ''}`).join(' ; ').slice(0, 2500)}`);
+  const candidats = els.map((e, i) => ({ ...e, i })).filter(lienPermis);
+  log(`[${s.id}] ${candidats.length} lien(s) de PDF permis`);
+  for (const c of candidats) {
+    if (b.pris >= MAX_PAR_SITE || Date.now() > fin) break;
+    const el = tous.nth(c.i);
+    const ligne = (await el.evaluate((e) => (e.closest('tr, li, article, [class*="row" i], [class*="card" i], [class*="item" i], [class*="facture" i]') || e.parentElement || e).innerText).catch(() => '')).replace(/\s+/g, ' ').trim();
+    const cle = `${s.id}|${ligne.slice(0, 80)}|${c.href}`;
+    if (pris[cle]) { b.deja++; continue; }
+    const enregistrer = (nomSite) => { const nom = propre(`${s.id} - ${ligne.slice(0, 40)} - ${nomSite}`).replace(/(\.pdf)?$/i, '.pdf'); pris[cle] = JOUR; b.pris++; log(`[${s.id}] pris : ${nom}`); return path.join(SORTIE, nom); };
+    try {
+      const [d] = await Promise.all([page.waitForEvent('download', { timeout: 25000 }), el.click({ timeout: 10000 })]);
+      await d.saveAs(enregistrer(d.suggestedFilename()));
+    } catch (e) {
+      // repli : lien direct vers un PDF, lu avec les cookies du profil
+      const r = /\.pdf(\?|#|$)/i.test(c.href) ? await ctx.request.get(new URL(c.href, page.url()).href).catch(() => null) : null;
+      if (r && r.ok() && /pdf/i.test(r.headers()['content-type'] || '')) fs.writeFileSync(enregistrer(path.basename(new URL(c.href, page.url()).pathname)), await r.body());
+      else log(`[${s.id}] lien ${c.i} (${ligne.slice(0, 40)}) : ${e.message.split('\n')[0]}`);
+    }
+    if (!page.url().startsWith(s.documents)) await page.goto(s.documents, { waitUntil: 'domcontentloaded', timeout: 45000 }).then(() => attendre(page)).catch(() => {});
+  }
+}
+
+// --- Passage de relevé : texte visible des pages paiement et profil, masqué, dans ~/IndexDocs/Passages sites/<jour>/
+// Lecture seule stricte : seulement des ouvertures de pages ; innerText ne contient jamais la valeur d'un champ.
+async function releve(page, s, connexion, mode, connecte) {
+  const dossier = path.join(PASSAGES, JOUR);
+  fs.mkdirSync(dossier, { recursive: true });
+  const morceaux = [enTetePassage({ site: s, url: page.url() === 'about:blank' ? s.connexion : page.url(), connexion, mode })];
+  for (const [nom, url] of [['Moyen de paiement / prélèvement / RIB', s.paiement], ['Profil / identifiant', s.profil]]) {
+    if (!url) { morceaux.push(`## ${nom}\n(adresse inconnue dans pc/sites-factures.json)\n`); continue; }
+    if (!connecte) { morceaux.push(`## ${nom}\n(pas lue : pas connecté)\n`); continue; }
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await attendre(page);
+    morceaux.push(`## ${nom}\nAdresse : ${page.url()}\n${await texteDe(page)}\n`);
+  }
+  fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
 }
 
 const bilan = {};
 const essai = unEssai();
-for (const [id, s] of Object.entries(SITES)) {
-  if (SEUL && id !== SEUL) continue;
-  if (!essai(id)) continue; // jamais un 2e essai de connexion dans la même séance
-  bilan[id] = { pris: 0, deja: 0, erreur: '' };
+for (const s of LISTE) {
+  const b = bilan[s.id] = { pris: 0, deja: 0, erreur: '', etat: '', connexion: '', mode: '' };
   const page = await ctx.newPage();
   try {
-    await page.goto(s.factures, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
-    await page.waitForTimeout(3000);
-    if (s.deconnecte.test(page.url())) throw new Error('reconnexion : Franck doit relancer « node pc/factures.mjs --connecter »');
-    // repérage (sert à régler la fiche) : liens et boutons de la page
-    const el = await page.locator('a, button').evaluateAll((els) => els.map((e) => `${(e.innerText || e.getAttribute('aria-label') || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 50)}${e.getAttribute('href') ? ' → ' + e.getAttribute('href').slice(0, 100) : ''}`).filter((x) => x.length > 1)).catch(() => []);
-    log(`[${id}] page ${page.url()} — ${el.slice(0, 80).join(' ; ').slice(0, 2500)}`);
-    const boutons = page.locator('a[href*=".pdf" i], a[href*="pdf" i], a:has-text("PDF"), button:has-text("PDF"), a:has-text("Télécharger"), button:has-text("Télécharger"), [aria-label*="élécharg" i], [title*="élécharg" i]');
-    const n = Math.min(await boutons.count(), 40);
-    log(`[${id}] ${n} bouton(s) de téléchargement`);
-    for (let i = 0; i < n; i++) {
-      const b = boutons.nth(i);
-      const ligne = (await b.evaluate((e) => (e.closest('tr, li, article, [class*="row" i], [class*="card" i], [class*="item" i], [class*="facture" i]') || e.parentElement).innerText).catch(() => '')).replace(/\s+/g, ' ').trim();
-      const cle = `${id}|${ligne.slice(0, 80)}|${await b.getAttribute('href').catch(() => '')}`;
-      if (pris[cle]) { bilan[id].deja++; continue; }
-      try {
-        const [d] = await Promise.all([page.waitForEvent('download', { timeout: 25000 }), b.click({ force: true })]);
-        const nom = propre(`${id} - ${ligne.slice(0, 40)} - ${d.suggestedFilename()}`).replace(/(\.pdf)?$/i, '.pdf');
-        await d.saveAs(path.join(SORTIE, nom));
-        pris[cle] = new Date().toISOString().slice(0, 10);
-        bilan[id].pris++;
-        log(`[${id}] pris : ${nom}`);
-      } catch (e) { log(`[${id}] bouton ${i + 1} (${ligne.slice(0, 40)}) : ${e.message.split('\n')[0]}`); }
+    const url = PASSAGE ? (s.documents || s.paiement || s.profil) : s.documents;
+    let r = { resultat: 'page', mode: 'page des documents inconnue' };
+    if (url) {
+      if (await estConnecte(page, url, s)) r = { resultat: 'deja', mode: 'session gardée dans le profil du robot' };
+      else {
+        r = await connecterSeul(page, s);
+        if (r.resultat === 'seul' && !(await estConnecte(page, url, s))) r = { resultat: 'page', mode: `${r.mode} ; page des documents pas atteinte` };
+      }
     }
-  } catch (e) { bilan[id].erreur = e.message; log(`[${id}] ${e.message}`); }
-  await page.close();
+    b.connexion = RESULTATS[r.resultat] || r.resultat;
+    b.mode = r.mode;
+    b.etat = r.resultat === 'deja' ? '' : ETAT_DE[r.resultat];
+    if (['seul', 'deja'].includes(r.resultat)) delete demandes[s.id];
+    if (['code', 'captcha', 'refuse'].includes(r.resultat) && !demandes[s.id]) demandes[s.id] = { nom: s.nom, depuis: new Date().toISOString(), raison: r.resultat };
+    if (r.resultat === 'franck') b.erreur = `reconnexion : ${r.mode} (pc/connecter-sites.bat)`;
+    log(`[${s.id}] connexion : ${b.connexion} — ${b.mode}`);
+    if (PASSAGE) await releve(page, s, b.connexion, b.mode, ['seul', 'deja'].includes(r.resultat));
+    else if (['seul', 'deja'].includes(r.resultat)) await telecharger(page, s, b);
+  } catch (e) { b.erreur = e.message.split('\n')[0]; b.etat = b.etat || 'erreur'; log(`[${s.id}] ${b.erreur}`); }
+  await page.close().catch(() => {});
 }
 fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
-// La connexion est gardée exprès dans le profil du robot (Franck ne retape rien) : chaque site connecté est listé « restée ouverte ».
-const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, ouverte: !b.erreur }])));
-fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), bilan, seance }, null, 1));
-await ctx.close();
+fs.writeFileSync(DEMANDES_F, JSON.stringify(demandes, null, 1));
+await fermerChrome(navigateur, proc);
+
+// Copie du relevé dans OneDrive « 00 - Claude/Passages sites/<jour>/ » si le dossier OneDrive du PC existe
+// (QG_ONEDRIVE pour un autre chemin ; sinon les variables OneDriveCommercial ou OneDrive de Windows).
+if (PASSAGE) {
+  const od = process.env.QG_ONEDRIVE || process.env.OneDriveCommercial || process.env.OneDrive;
+  if (od && fs.existsSync(od)) { fs.cpSync(path.join(PASSAGES, JOUR), path.join(od, '00 - Claude', 'Passages sites', JOUR), { recursive: true }); log(`Relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`); } else log('Dossier OneDrive introuvable : relevé gardé sur le PC seulement.');
+}
+
+// G. Bilan : états de séance + une seule demande à Franck (la plus ancienne)
+const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, etat: b.etat || undefined, ouverte: !b.erreur }])));
+const demande = prochaineDemande(demandes);
+ecrireBilan({ bilan, seance, demandeFranck: demande ? demande.texte : null });
 log('Séance : ' + seance.texte);
+if (demande) log(demande.texte + (demande.enAttente ? ` (${demande.enAttente} autre(s) ensuite)` : ''));
 log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));

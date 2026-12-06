@@ -1,6 +1,7 @@
 @echo off
-rem Double-clic : ouvre Chrome sur les sites a connecter (RED by SFR, Orange/Sosh).
-rem Franck tape lui-meme identifiant, mot de passe et code SMS, coche « rester connecte », puis ferme Chrome.
+rem Double-clic : ouvre le vrai Chrome du robot (visible) sur tous les sites de pc\sites-factures.json,
+rem pour un reglage ou une connexion a la main (code SMS, captcha, appli de la banque).
+rem Le robot ne lit ni ne garde rien de ce que Franck tape. Les mots de passe se rangent par ranger-mot-de-passe.bat.
 rem Marche depuis n'importe ou (Bureau compris) : retrouve le dossier Mon-QG grace a la tache Windows « Ranger documents ».
 chcp 65001 >nul
 set QG=
@@ -12,7 +13,7 @@ if not defined QG (
   exit /b 1
 )
 cd /d "%QG%"
-echo Chrome va s'ouvrir. Connecte-toi sur chaque onglet, coche « rester connecte », puis ferme Chrome.
+echo Chrome va s'ouvrir sur tous les sites. Connecte-toi la ou il le faut (code SMS, appli), coche « rester connecte », puis ferme Chrome.
 node pc\factures.mjs --connecter
 echo.
 echo Fini. Tu peux fermer cette fenetre.

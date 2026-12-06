@@ -1,7 +1,9 @@
-// Règles d'une séance de collecte sur les sites (exigence SEC4 du cahier, 06/12/2026) :
-// - aucun mot de passe ni code tapé par le robot ou par Claude : seul Franck se connecte ;
-// - un seul essai de connexion par site et par séance (jamais de nouvel essai qui bloquerait le compte) ;
-// - site déconnecté = noté « reconnexion » (Franck relance la connexion lui-même) ;
+// Règles d'une séance de collecte sur les sites (exigence SEC4 du cahier, 06/12/2026 ; DC20 du même jour) :
+// - Claude ne tape jamais de mot de passe ni de code ; le robot du PC peut remplir un champ seulement avec une valeur lue
+//   dans le coffre de Windows (pc/coffre.mjs) ou un code TOTP calculé depuis le coffre (pc/totp.mjs), jamais une valeur
+//   écrite dans le code ;
+// - un seul essai de connexion par site et par séance, et par jour (jamais de nouvel essai qui bloquerait le compte) ;
+// - site déconnecté sans connexion seule possible = noté « reconnexion » ; code SMS ou captcha = « code à donner par Franck » ;
 // - à la fin, chaque session est fermée ou listée « restée ouverte » dans le bilan.
 // Fonctions pures, testées par tests/seance-collecte.test.js ; utilisées par pc/factures.mjs.
 
@@ -11,25 +13,40 @@ export function unEssai() {
   return (site) => { if (vus.has(site)) return false; vus.add(site); return true; };
 }
 
-// Refuse toute saisie de secret : un champ mot de passe, code ou identifiant ne doit jamais être rempli par le robot.
+// Un essai par site et par jour, d'une séance à l'autre. registre : { idSite: 'AAAA-MM-JJ' } (gardé dans un fichier
+// par le robot) ; renvoie vrai et note le jour si l'essai est permis.
+export function essaiDuJour(registre, site, jour) {
+  if (registre[site] === jour) return false;
+  registre[site] = jour;
+  return true;
+}
+
+// Champ sensible (mot de passe, code, identifiant) : seul le coffre de Windows peut le remplir, jamais une valeur écrite.
 const SECRET = /pass(word)?|mot.?de.?passe|mdp|code|otp|pin|secret|identifiant|login|username|e-?mail/i;
 export function saisieInterdite(champ = {}) {
   const t = [champ.type, champ.name, champ.id, champ.autocomplete, champ.placeholder, champ.label].filter(Boolean).join(' ');
   return champ.type === 'password' || SECRET.test(t);
 }
 
-// Bilan de fin de séance. sites : { id: { nom, erreur, ouverte, fermee } }.
-// ouverte = la session du site est encore connectée à la fin ; fermee = déconnexion faite.
+// Bilan de fin de séance. sites : { id: { nom, erreur, ouverte, fermee, etat } }.
+// ouverte = la session du site est encore connectée à la fin ; fermee = déconnexion faite ;
+// etat = état donné par le robot qui se connecte seul (« connecté seul », « code à donner par Franck »,
+// « mot de passe absent du coffre », « page à régler »), prioritaire.
 export function bilanSeance(sites = {}) {
   const lignes = Object.entries(sites).map(([id, s]) => {
     const reconnexion = /reconnexion|d[ée]connect/i.test(s.erreur || '');
-    const etat = reconnexion ? 'reconnexion' : s.erreur ? 'erreur' : s.ouverte && !s.fermee ? 'restée ouverte' : 'fermée';
+    const etat = s.etat || (reconnexion ? 'reconnexion' : s.erreur ? 'erreur' : s.ouverte && !s.fermee ? 'restée ouverte' : 'fermée');
     return { id, nom: s.nom || id, etat, ...(s.erreur ? { erreur: s.erreur } : {}) };
   });
+  const avec = (e) => lignes.filter((l) => l.etat === e).map((l) => l.nom);
   return {
     lignes,
-    resteesOuvertes: lignes.filter((l) => l.etat === 'restée ouverte').map((l) => l.nom),
-    reconnexions: lignes.filter((l) => l.etat === 'reconnexion').map((l) => l.nom),
+    resteesOuvertes: avec('restée ouverte'),
+    reconnexions: avec('reconnexion'),
+    connectesSeuls: avec('connecté seul'),
+    codesADonner: avec('code à donner par Franck'),
+    motsDePasseAbsents: avec('mot de passe absent du coffre'),
+    pagesARegler: avec('page à régler'),
     texte: lignes.map((l) => `${l.nom} : ${l.etat}`).join(' | ')
   };
 }
