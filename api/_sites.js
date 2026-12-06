@@ -112,12 +112,12 @@ export function ajouterSite(liste, entree, le, o = {}) {
   const meme = liste.find((s) => plat(s.site) === plat(c.valeurs.site));
   if (meme && !meme.clos) return { erreur: `le site « ${c.valeurs.site} » existe déjà` };
   if (meme) {
-    const site = { ...meme, ...champs, ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: historique(meme, le, `rouvert (non vérifié) ; clos le ${dateParis(meme.clos.le)} : ${meme.clos.raison}`) };
+    const site = { ...meme, ...champs, ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, impossible_le: null, impossible_depuis: null, clos: null, historique: historique(meme, le, `rouvert (non vérifié) ; clos le ${dateParis(meme.clos.le)} : ${meme.clos.raison}`) };
     return { liste: liste.map((x) => (x.id === meme.id ? site : x)), site };
   }
   let id = idDe(c.valeurs.site);
   for (let i = 2; liste.some((s) => s.id === id); i++) id = `${idDe(c.valeurs.site)}-${i}`; // id d'un site renommé déjà pris
-  const site = { id, ...champs, cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
+  const site = { id, ...champs, cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, impossible_le: null, impossible_depuis: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
   return { liste: [...liste, site], site };
 }
 
@@ -177,17 +177,22 @@ export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
   // V2 (api/_verite.js) : chaque champ passe par le code de contrôle fixe. Relecture du 06/12 : jamais « vérifié » sur du vide
-  // (identifiant ET mode remplis sur la fiche ET vus au passage). Lecture vide ou en panne (vu absent, rien lu) = « contrôle
-  // impossible » : ni vert ni rouge, alerte au-delà de 7 jours.
+  // (identifiant ET mode remplis sur la fiche ET vus au passage). Un écart réel (vu ≠ fiche) = « à revérifier » (rouge) ;
+  // sinon un champ non lu (vu absent, panne, champ vide ou absent) = « contrôle impossible » (gris, alerte au-delà de 7 jours) ;
+  // un champ vide sur la fiche n'est pas un écart : rien à comparer, le site n'est pas vérifié (fiche à compléter).
   const statuts = ['identifiant', 'mode'].map((k) => [k, statutDeControle(vu == null || typeof vu !== 'object' ? { ok: false } : { valeur: vu[k] }, { attendu: s[k] })]);
-  const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k);
-  const impossible = statuts.every(([, st]) => st === 'contrôle impossible');
-  const site = impossible
-    ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, 'passage : lecture vide ou en panne (contrôle impossible)') }
-    : ecarts.length
-      ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
-      : { ...s, verifie_le: le, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
-  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ...(impossible ? { impossible: true } : {}) };
+  const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k); // champs non vérifiés (quelle qu'en soit la raison)
+  const ecartsReels = statuts.filter(([, st]) => st === 'à revérifier').map(([k]) => k);
+  const impossible = !ecartsReels.length && statuts.some(([, st]) => st === 'contrôle impossible');
+  const ficheVide = statuts.filter(([, st]) => st === 'non vérifié').map(([k]) => k);
+  const site = ecartsReels.length
+    ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecartsReels.join(' et ')} (à revérifier)`) }
+    : impossible
+      ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu (contrôle impossible)`) }
+      : ficheVide.length
+        ? { ...s, impossible_depuis: null, historique: historique(s, le, `passage : ${ficheVide.join(' et ')} vide sur la fiche, rien à comparer (non vérifié)`) }
+        : { ...s, verifie_le: le, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
+  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ecartsReels, ...(impossible ? { impossible: true } : {}) };
 }
 
 /** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */

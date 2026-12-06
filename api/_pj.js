@@ -409,7 +409,8 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
     const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}/$value`);
     if (!r.ok) { lus.push({ nom: x.nom, erreur: 'téléchargement Outlook ' + r.status }); continue; }
     const buf = Buffer.from(await r.arrayBuffer());
-    lus.push({ nom: x.nom, empreinte: empreinte(buf), ...(await lireContenu(x.type, buf, { complet, fin, nom: x.nom })) });
+    const lu = /** @type {any} */ (await lireContenu(x.type, buf, { complet, fin, nom: x.nom }));
+    lus.push({ nom: x.nom, ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }); // V1 : empreinte seulement si la lecture a réussi
   }
   // Audit 04/12 (M3) : au-delà de 5 (ou 1 en complet), les pièces jointes non lues sont TOUJOURS listées (avant : oubliées sans un mot)
   const autres = tout.filter((x) => !choix.includes(x)).map((x) => x.nom);
@@ -435,7 +436,8 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
   const buf = Buffer.from(await d.arrayBuffer());
-  return { nom: info.name, fichier: p, empreinte: empreinte(buf), ...(await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p })) };
+  const lu = /** @type {any} */ (await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p }));
+  return { nom: info.name, fichier: p, ...lu, ...(lu && !lu.erreur ? { empreinte: empreinte(buf) } : {}) }; // V1 : empreinte seulement si la lecture a réussi
 }
 
 // ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------

@@ -4,7 +4,7 @@
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
-import { estPreuve, raisonSource, refuserStatutSaisi } from './_verite.js'; // 06/12 (V1, V2) : règle de vérité commune
+import { estPreuve, raisonSource, refuserStatutSaisi, raisonEmpreinte, CLE_EMPREINTES } from './_verite.js'; // 06/12 (V1, V2) : règle de vérité commune
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -94,7 +94,9 @@ const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]
 //   puis dans les chiffres notés par Claude en lisant une déclaration ou un avis (outil noter_chiffre → annee.notes).
 // 04/12 (audit) : connu en liste (["1GB", "6DE"]) = TOUTES les infos doivent être connues ;
 // avec une clé (avis.avance), seule la clé compte (plus de repli sur le mot : « Avance sur commission » n'est pas l'avance)
-const avecTexte = (v) => ({ prouve: true, ...v, texte: `${v.libelle} : ${v.montant} €` });
+// 06/12 (V1, relecture) : prouve est faux par défaut, sur TOUS les chemins (config/perso.json compris) ; un chiffre de perso.json
+// n'est vert que si le même montant a été noté et prouvé (noter_chiffre relu, avec l'empreinte de la pièce).
+const avecTexte = (v) => ({ ...v, prouve: v.prouve === true, texte: `${v.libelle} : ${v.montant} €` });
 // 06/12 (V1) : un chiffre noté n'est une preuve que s'il est relu ET rattaché à une pièce avec son empreinte (api/_verite.js) ;
 // sinon c'est une note libre : connue (jamais redemandée) mais « non vérifié », jamais verte. Notes d'avant la règle : non vérifié.
 export const noteProuvee = (n) => !!n && n.relu === true && estPreuve({ valeur: n.montant, source: n.preuve, date: n.date, methode: n.methode });
@@ -109,14 +111,16 @@ export function valeurConnue(doc, an, perso = PERSO) {
   const spec = typeof k === 'string' ? { mot: k } : k;
   const a = (perso || {})[`annee${an + (Number(spec.decalage) || 0)}`] || {};
   const src = (a.sources || [])[0] || 'config/perso.json';
+  const re = !spec.cle && spec.mot ? new RegExp(spec.mot, 'i') : null;
+  const notesDe = (Array.isArray(a.notes) ? a.notes : []).filter((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
+  const prouvePar = (montant) => notesDe.some((x) => x.montant === montant && noteProuvee(x));
   if (spec.cle) {
     const v = String(spec.cle).split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), a);
-    if (Number.isFinite(v)) return avecTexte({ libelle: spec.libelle || spec.cle, montant: v, source: src });
+    if (Number.isFinite(v)) return avecTexte({ libelle: spec.libelle || spec.cle, montant: v, source: src, prouve: prouvePar(v) });
   }
-  const re = !spec.cle && spec.mot ? new RegExp(spec.mot, 'i') : null;
   const l = re && (Array.isArray(a.revenus) ? a.revenus : []).find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
-  if (l) return avecTexte({ libelle: l.libelle, montant: l.montant, source: src });
-  const n = (Array.isArray(a.notes) ? a.notes : []).find((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
+  if (l) return avecTexte({ libelle: l.libelle, montant: l.montant, source: src, prouve: prouvePar(l.montant) });
+  const n = notesDe[0];
   return n ? avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude', prouve: noteProuvee(n) }) : null;
 }
 // Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
@@ -129,8 +133,14 @@ export function avecNotes(perso, notes, erreur = null) {
 // Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer
 export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode }, date) {
   const k = `annee${an}`;
-  const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).filter((x) => !(cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()));
-  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
+  const meme = (x) => (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase());
+  const tous = Array.isArray((notes || {})[k]) ? notes[k] : [];
+  // 06/12 (V1, relecture) : même montant déjà prouvé → la preuve, la relecture et leur date sont gardées (une relecture sans
+  // empreinte n'efface rien) ; montant différent → tout repart de zéro.
+  const avant = tous.find((x) => x && meme(x) && x.montant === montant && noteProuvee(x));
+  const l = tous.filter((x) => !meme(x));
+  if (avant && !preuve) l.push({ ...avant, libelle, ...(cle ? { cle } : {}) });
+  else l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
@@ -145,11 +155,17 @@ export function impotsNonLus(fichiers, perso = PERSO) {
     const m = /revenus\D{0,12}(20\d\d)/i.exec(f.nom);
     if (!m) return false;
     const a = (perso || {})[`annee${m[1]}`];
-    const connu = a && ((Array.isArray(a.revenus) && a.revenus.length) || a.avis || (Array.isArray(a.notes) && a.notes.length));
-    if (connu || vus.has(f.nom)) return false;
+    // 06/12 (V1, relecture) : seule une note prouvée (relue, avec l'empreinte de la pièce) dit que l'avis a été lu ; chiffres de
+    // perso.json ou notes d'avant la règle = « non vérifié » : l'avis est reproposé à la lecture
+    const prouve = a && Array.isArray(a.notes) && a.notes.some(noteProuvee);
+    if (prouve || vus.has(f.nom)) return false;
     vus.add(f.nom);
     return true;
-  }).map((f) => ({ nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number((/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]) }));
+  }).map((f) => {
+    const a = (perso || {})[`annee${(/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]}`];
+    const deja = a && ((Array.isArray(a.revenus) && a.revenus.length) || a.avis || (Array.isArray(a.notes) && a.notes.length));
+    return { nom: f.nom, dossier: f.dossier, lien: f.lien, an: Number((/revenus\D{0,12}(20\d\d)/i.exec(f.nom) || [])[1]), raison: deja ? 'chiffres non vérifiés : à relire avec l’empreinte de la pièce' : 'jamais lu' };
+  });
 }
 // Texte écrit par Franck dans un mail envoyé, sans l'historique cité en dessous (« De : », « From: », « Le … a écrit »)
 // 04/12 (audit 3) : en-tête « Le mar. 4 nov. 2026 à 10:12, X <\nx@y.fr> a écrit : » coupé sur deux lignes (Gmail, Apple Mail)
@@ -557,7 +573,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
 // Sans seconde lecture : noté mais marqué « à relire » ; deux lectures différentes : refusé, rien n'est enregistré.
 /** @param {Record<string, any>} notes */
 export const chiffresARelire = (notes) => Object.entries(notes || {}).filter(([k, l]) => /^annee20\d\d$/.test(k) && Array.isArray(l))
-  .flatMap(([k, l]) => l.filter((x) => x && x.relu !== true).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' })));
+  .flatMap(([k, l]) => l.filter((x) => x && !noteProuvee(x)).map((x) => ({ an: Number(k.slice(5)), libelle: x.libelle, montant: x.montant, source: x.source || '' })));
 /** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
 export async function noterChiffre(a, souvenirs = null) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
@@ -569,22 +585,35 @@ export async function noterChiffre(a, souvenirs = null) {
   if (statut) return { erreur: statut };
   const source = String(a.source || '').trim().slice(0, 200);
   if (!source) return { erreur: 'écriture sans source refusée (V1) : donne le nom du document lu (source) et son empreinte (rendue par lire_piece_jointe)' };
-  const preuve = a.empreinte ? { type: 'piece', nom: source, empreinte: String(a.empreinte).trim().toLowerCase() } : null;
-  if (preuve && raisonSource(preuve)) return { erreur: `empreinte refusée : ${raisonSource(preuve)}` };
   if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
   const relu = a.montant_relu == null || a.montant_relu === '' ? null : Number(String(a.montant_relu).replace(/\s/g, '').replace(',', '.'));
   if (relu != null && relu !== montant) return { erreur: `les deux lectures diffèrent (${montant} puis ${a.montant_relu}) : rien n'est noté ; relis le document une troisième fois` };
   const m = souvenirs || await import('./_souvenirs.js');
+  // 06/12 (V1, relecture) : seule une empreinte gardée par le serveur à une lecture RÉUSSIE de cette pièce (lire_piece_jointe)
+  // est acceptée ; 64 caractères inventés ou l'empreinte d'une autre pièce = refusé, rien n'est écrit
+  let preuve = null;
+  if (a.empreinte != null && a.empreinte !== '') {
+    let registre;
+    try { registre = await m.etatLire(CLE_EMPREINTES); } catch (e) { return { erreur: `empreinte non contrôlée (registre illisible : ${/** @type {any} */ (e).message}) : rien n'est noté, réessaie` }; }
+    const r = raisonEmpreinte(registre, a.empreinte, source);
+    if (r) return { erreur: `empreinte refusée : ${r}` };
+    const e = String(a.empreinte).trim().toLowerCase();
+    preuve = { type: 'piece', nom: registre[e].nom, empreinte: e, lu_le: registre[e].le };
+    if (raisonSource(preuve)) return { erreur: `empreinte refusée : ${raisonSource(preuve)}` };
+  }
   const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple' };
   // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
   // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
   return enFile('chiffres', async () => {
     for (let essai = 0; essai < 3; essai++) {
       await m.etatEcrire('chiffres_connus', noterChiffreDans(await m.etatLire('chiffres_connus'), entree, aujourdhuiParis()));
-      if (chiffrePresent(await m.etatLire('chiffres_connus'), entree)) {
+      const relue = await m.etatLire('chiffres_connus');
+      if (chiffrePresent(relue, entree)) {
         for (const k of [...caches.keys()]) caches.delete(k);
-        const prouve = noteProuvee({ ...entree, date: aujourdhuiParis() });
-        return { ok: true, an, libelle, montant, cle, prouve, ...(entree.relu ? { relu: true } : { a_relire: true, consigne: 'Chiffre noté mais PAS relu : relis-le dans le document et rappelle noter_chiffre avec montant_relu.' }), ...(entree.relu && !prouve ? { consigne: 'Chiffre gardé « non vérifié » (V1) : sans l’empreinte de la pièce (rendue par lire_piece_jointe), il ne met aucune case au vert.' } : {}) };
+        const gardee = ((relue || {})[`annee${an}`] || []).find((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === libelle.toLowerCase()));
+        const prouve = noteProuvee(gardee); // ce qui est vraiment gardé (preuve d'avant conservée pour le même montant)
+        const consigne = prouve ? null : !(gardee && gardee.relu) ? 'Chiffre noté mais PAS relu : relis-le dans le document (lire_piece_jointe) et rappelle noter_chiffre avec montant_relu, source = nom exact de la pièce et empreinte rendue par la lecture.' : 'Chiffre gardé « non vérifié » (V1) : rappelle noter_chiffre avec source = nom exact de la pièce et empreinte rendue par lire_piece_jointe, sinon il ne met aucune case au vert.';
+        return { ok: true, an, libelle, montant, cle, prouve, ...(gardee && gardee.relu ? { relu: true } : { a_relire: true }), ...(consigne ? { consigne } : {}) };
       }
     }
     return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };

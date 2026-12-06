@@ -101,3 +101,47 @@ export function alerteControleImpossible(depuis, auj) {
   const j = (Date.parse(String(auj).slice(0, 10) + 'T12:00:00Z') - Date.parse(String(depuis).slice(0, 10) + 'T12:00:00Z')) / 864e5;
   return j > JOURS_ALERTE;
 }
+
+// ---------- Empreintes des pièces lues (V1, relecture du 06/12) ----------
+// lire_piece_jointe rend l'empreinte SHA-256 d'une pièce SEULEMENT quand la lecture a réussi ; le serveur la garde dans qg_etat
+// (clé « empreintes_lues » : { <sha256>: { nom, le } }). noter_chiffre n'accepte qu'une empreinte de ce registre, liée à la
+// pièce nommée en source : une empreinte inventée (64 caractères quelconques) est refusée.
+export const CLE_EMPREINTES = 'empreintes_lues';
+export const MAX_EMPREINTES = 3000;
+const nomPlat = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** Pièces lues avec succès dans une réponse de lire_piece_jointe : [{ nom, empreinte }] (jamais une lecture en échec). @param {any} r */
+export function empreintesDe(r) {
+  if (!r || typeof r !== 'object') return [];
+  const l = [r, ...(Array.isArray(r.lus) ? r.lus : [])];
+  return l.filter((x) => x && !x.erreur && /^[0-9a-f]{64}$/.test(String(x.empreinte || '')) && plein(x.nom)).map((x) => ({ nom: String(x.nom).slice(0, 200), empreinte: x.empreinte }));
+}
+
+/** Registre mis à jour (pur) : les plus récentes gardées, MAX_EMPREINTES au plus. @param {any} registre @param {{ nom: string, empreinte: string }[]} lues @param {string} le */
+export function ajouterEmpreintesLues(registre, lues, le) {
+  const { _maj, ...r } = registre && typeof registre === 'object' && !Array.isArray(registre) ? registre : {};
+  for (const x of lues || []) r[x.empreinte] = { nom: x.nom, le };
+  const cles = Object.keys(r).filter((k) => /^[0-9a-f]{64}$/.test(k)).sort((a, b) => String(r[b].le).localeCompare(String(r[a].le)));
+  return Object.fromEntries(cles.slice(0, MAX_EMPREINTES).map((k) => [k, r[k]]));
+}
+
+/** Raison du refus d'une empreinte pour une source nommée, ou null si elle est connue et liée à cette pièce. */
+export function raisonEmpreinte(registre, empreinte, source) {
+  const e = String(empreinte || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(e)) return 'empreinte illisible (64 caractères hexadécimaux)';
+  const x = registre && typeof registre === 'object' ? registre[e] : null;
+  if (!x) return 'empreinte inconnue : elle doit venir d’une lecture réussie par lire_piece_jointe';
+  if (nomPlat(x.nom) !== nomPlat(source)) return `cette empreinte est celle de « ${x.nom} », pas de « ${String(source).slice(0, 120)} » : source = nom exact de la pièce lue`;
+  return null;
+}
+
+/**
+ * Garde les empreintes d'une réponse de lire_piece_jointe (lectures réussies seulement). Ne lève jamais : un échec d'écriture
+ * rend la raison (le chiffre ne pourra alors pas être prouvé). @param {any} r @param {{ etatLire: Function, etatEcrire: Function }} depot
+ */
+export async function retenirEmpreintesLues(r, depot, le = new Date().toISOString()) {
+  const lues = empreintesDe(r);
+  if (!lues.length) return { gardees: 0 };
+  try { await depot.etatEcrire(CLE_EMPREINTES, ajouterEmpreintesLues(await depot.etatLire(CLE_EMPREINTES), lues, le)); return { gardees: lues.length }; }
+  catch (e) { return { gardees: 0, erreur: (e && e.message) || 'écriture impossible' }; }
+}

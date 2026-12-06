@@ -174,7 +174,10 @@ test('M12 : info connue : 1GB ET 6DE toutes deux ; l’avance seulement par sa c
   const lesDeux = { annee2025: { revenus: [{ libelle: 'Revenus de gérant (case 1GB)', montant: 27655 }, { libelle: 'CSG déductible', montant: -163 }] } };
   const v = valeurConnue(g, 2025, lesDeux);
   assert.match(v.texte, /27655 € ; CSG déductible : -163 €/);
-  assert.match(marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux).fichiers[0].nom, /1GB.*CSG/);
+  // 06/12 (V1) : connus dans perso.json mais sans preuve : « à vérifier » (jamais vert, jamais à demander), les deux chiffres dits
+  const c2 = marquerConnuEtDemande(g, manque(), 2025, [], null, lesDeux);
+  assert.equal(c2.etat, 'a_verifier'); assert.equal(c2.aDemander, undefined);
+  assert.match(c2.motif, /1GB.*CSG/);
   const av = doc('perso', 'declaration', 'avance');
   assert.equal(valeurConnue(av, 2026, { annee2025: { revenus: [{ libelle: 'Avance sur commission Airbnb', montant: 120 }] } }), null);
   assert.equal(valeurConnue(av, 2026, { annee2025: { avis: { avance: 2604 } } }).montant, 2604);

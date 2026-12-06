@@ -14,7 +14,14 @@ import { chercherEchanges, CONSIGNE_ECHANGES } from './_echanges.js';
 export const DOC_CHIFFRES = /avis d.imp[ôo]t|d[ée]claration (de |des )?revenus|2042|revenus de g[ée]rant|imp[ôo]t sur le revenu/i;
 export function avecConsigneChiffres(r) {
   if (!r || r.erreur || !DOC_CHIFFRES.test(JSON.stringify(r).slice(0, 20000))) return r;
-  return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre (avec montant_relu : le chiffre relu une seconde fois) pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus." };
+  return { ...r, consigne_chiffres: "Document d'impôt : appelle noter_chiffre pour chaque chiffre clé (cases 1GB, 6DE, impôt, avance, remboursement, revenu fiscal de référence) AVANT de répondre à Franck, an = année des revenus, avec montant_relu (le chiffre relu une seconde fois), source = nom exact de la pièce lue et empreinte = l'empreinte rendue par cette lecture (sans elle, le chiffre reste « non vérifié »)." };
+}
+// 06/12 (V1, relecture) : les empreintes des lectures réussies sont gardées côté serveur (qg_etat « empreintes_lues ») ;
+// noter_chiffre n'accepte que celles-là. Échec d'écriture : dit, jamais caché.
+export async function garderEmpreintes(r, depot = null) {
+  const { retenirEmpreintesLues } = await import('./_verite.js');
+  const g = await retenirEmpreintesLues(r, depot || await import('./_souvenirs.js'));
+  return g.erreur ? { ...r, empreinte_non_gardee: `empreinte non gardée (${g.erreur}) : un chiffre de cette pièce ne pourra pas être prouvé, relis-la plus tard` } : r;
 }
 // Audit 04/12 (M11) : mail retenu par une recherche (un seul candidat) : toujours montré, jamais pris en silence
 const mailVu = (m) => ({ sujet: m.subject, recu: m.receivedDateTime, de: m.from && m.from.emailAddress && (m.from.emailAddress.name || m.from.emailAddress.address) });
@@ -181,7 +188,7 @@ export const OUTILS = [
       const at = await jetonServeur('Mail.ReadWrite Files.ReadWrite offline_access');
       if (!at) return { erreur: "Outlook pas autorisé : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." };
       if (a.fichier) {
-        try { return avecConsigneChiffres(await lireFichierOneDrive(at, a.fichier, { complet: !!a.complet })); }
+        try { return await garderEmpreintes(avecConsigneChiffres(await lireFichierOneDrive(at, a.fichier, { complet: !!a.complet }))); }
         catch (e) { return { erreur: e.reconnect ? "OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
       }
       let id = a.mailId || '', mailChoisi = null;
@@ -195,7 +202,7 @@ export const OUTILS = [
         id = l[0].id; mailChoisi = mailVu(l[0]); // audit 04/12 (M11) : le mail pris est toujours montré (sujet, date, expéditeur)
       }
       if (!id) return { erreur: 'Donne recherche, mailId ou fichier.' };
-      try { return avecConsigneChiffres({ mailId: id, ...(mailChoisi ? { mail: mailChoisi } : {}), ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) }); }
+      try { return await garderEmpreintes(avecConsigneChiffres({ mailId: id, ...(mailChoisi ? { mail: mailChoisi } : {}), ...(await lirePJ(at, { messageId: id, seulement: a.seulement, complet: !!a.complet })) })); }
       catch (e) { return { erreur: e.reconnect ? "Outlook refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG." : e.message }; }
     }
   },
@@ -318,7 +325,7 @@ export const OUTILS = [
         const [d, fp, fc, mp] = await Promise.all([etatGestion(at, { societe: a.societe, an: a.an, frais: true }), lireTaux(a.societe), lireControles(a.societe, null, a.an), a.societe === 'participations' ? null : import('./_moyen_paiement.js').then((m) => m.moyensPourEtat({ at, societe: a.societe })).catch((e) => ({ erreur: e.message }))]); // 06/12 (COL2) ; 06/12 (COL21) : contrôles des factures ; 06/12 (COL17) : moyens de paiement
         if (d.erreur) return d;
         const lignes = (etat) => lignesEtatGestion(d, etat);
-        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), ...((d.doublons || []).length ? { doublons: d.doublons, consigne_doublons: 'Même fournisseur, date et montant : « doublon » = même fichier (même contenu), compté une fois ; « doublon possible » = comptée deux fois, demande à Franck si ce sont deux pièces. Rien n’est supprimé.' } : {}),dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document et rappelle noter_chiffre avec montant_relu.' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), ...(d.banque ? { banque: d.banque } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole, ...(fp ? { fiches_pieces: fp } : {}), ...(fc.length ? { controles_factures: fc, consigne_factures: 'Dis à Franck chaque facture à refaire au nom de la société, chaque TVA autoliquidée à vérifier, et rapproche chaque facture en devise de son débit en euros.' } : {}), ...(mp ? { moyens_paiement: mp } : {}) };
+        return { societe: d.nom, annee: d.an, total: d.total, manquants: lignes('manque'), a_verifier: lignes('a_verifier'), deja_tranche_ne_pas_redemander: lignes('introuvable'), a_classer: d.groupes.flatMap((g) => g.aClasser.map((f) => ({ groupe: g.nom, fichier: f.nom, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))), papiers_a_suivre: d.groupes.flatMap((g) => (g.aSuivre || []).map((f) => ({ groupe: g.nom, ...f, consigne: "nouveau papier à suivre : ajouter sa case au catalogue (config/gestion)" }))), ...((d.doublons || []).length ? { doublons: d.doublons, consigne_doublons: 'Même fournisseur, date et montant : « doublon » = même fichier (même contenu), compté une fois ; « doublon possible » = comptée deux fois, demande à Franck si ce sont deux pièces. Rien n’est supprimé.' } : {}),dossiers_absents: d.groupes.flatMap((g) => g.dossiersAbsents), verification_partout: d.verifPartout, verification_demandes: d.verifDemandes, ...(d.chiffresARelire && d.chiffresARelire.length ? { chiffres_a_relire: d.chiffresARelire, consigne_relire: 'Relis chacun de ces chiffres dans son document (lire_piece_jointe) et rappelle noter_chiffre avec montant_relu, source = nom exact de la pièce et empreinte rendue par la lecture : sans empreinte, il reste « non vérifié ».' } : {}), ...(d.impotsNonLus && d.impotsNonLus.length ? { documents_impot_a_lire: d.impotsNonLus, consigne_impots: 'Lis chacun de ces documents (lire_piece_jointe) et note ses chiffres (noter_chiffre) AVANT de répondre à Franck.' } : {}), ...(d.banque ? { banque: d.banque } : {}), consigne: 'Ne redemande jamais un manquant marqué deja_demande (relance plutôt la même personne) ; ne demande jamais une info marquée deja_connu ; mal_adresse = demandé au mauvais endroit : dis-le à Franck et demande au bon endroit.', erreurs_lecture: d.erreursLecture, ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole, ...(fp ? { fiches_pieces: fp } : {}), ...(fc.length ? { controles_factures: fc, consigne_factures: 'Dis à Franck chaque facture à refaire au nom de la société, chaque TVA autoliquidée à vérifier, et rapproche chaque facture en devise de son débit en euros.' } : {}), ...(mp ? { moyens_paiement: mp } : {}) };
       } catch (e) { return { erreur: e.reconnect ? 'OneDrive refuse : Franck doit faire Réglages > Reconnecter Outlook dans Mon QG.' : e.message }; }
     }
   },
