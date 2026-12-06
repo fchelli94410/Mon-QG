@@ -6,8 +6,9 @@ exigences, validées le 05/12) ; règles détaillées : `docs/SPECIFICATIONS-COM
 
 État : `fait` (code + test qui passe), `partiel` (une partie codée et testée ; le test d'acceptation dit ce qui
 manque), `manque` (rien de testé : aucun test cité, le test d'acceptation est à écrire **avant** le code). Cet état est
-celui du **code** ; l'état **Réel** (vérifié sur les vraies données) est dans le cahier des charges et se mesure à la
-recette (étape 8). `tests/matrice.test.js` vérifie : mêmes numéros que le cahier des charges, états connus, fichiers de
+celui du **code** ; l'état **Réel** (vérifié sur les vraies données) est mesuré par le tableau d'avancement (SUI1, écran
+`/suivi`) quand un indicateur existe, sinon « non mesuré » jusqu'à la recette (étape 8). Le tableau lit cette colonne « État » :
+la changer ici change l'écran. `tests/matrice.test.js` vérifie : mêmes numéros que le cahier des charges, états connus, fichiers de
 tests et de code qui existent, un test cité pour `fait` et `partiel`, un fichier de code pour `fait`, un test
 d'acceptation pour tout ce qui n'est pas `fait`.
 
@@ -79,7 +80,7 @@ d'acceptation pour tout ce qui n'est pas `fait`.
 | R3 | Dates 2027 : on ne compte pas sur les 15 jours du dépôt en ligne tant que la DGFiP ne les a pas publiés | fait | tests/calendrier.test.js | liasses 2026 au 4/05/2027, solde d’IS au 18/05/2027 (15 mai, jour ouvré suivant), « estimée » tant que non publié ; les 15 jours en ligne comptés seulement pour une année publiée (delaiEnLignePublie) | config/calendrier.json, api/_calendrier.js | M |
 | T9 | Ligne d'arrivée : un pourcentage par déclaration, 100 % seulement si tout est là | fait | tests/audit-7-0412.test.js, tests/bilan-nuit.test.js | 100 % seulement si papiers, banque, contrôles et signature verts | public/comptes.js, api/_bilan_nuit.js | M |
 | T10 | Une seule session pilote ; chaque mise en ligne passe par la recette | fait | tests/plan-tests.test.js | la maintenance de nuit passe aussi par la recette (X8), puis le test n'admet que recette.yml | .github/workflows/recette.yml | M |
-| SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | manque |  | chaque indicateur calculé |  | S |
+| SUI1 | Tableau d'avancement : 10 étapes, exigences (Code / Réel), échéances, lois, préalables (espace pro par SIREN, plateforme, relecteur) | fait | tests/suivi.test.js, tests/etat-liste.test.js | écran /suivi (lien depuis « Mes comptes ») pour une année en paramètre : étapes lues dans la méthode et le registre des décisions, Code lu dans cette matrice (matrice changée = tableau changé), Réel mesuré sur les vraies données (rien lu = « non mesuré », jamais vert) pour T1, T2, T5, T9, FC1, L4, R2, SUI2, SUI3, SUI4 (les autres « non mesuré »), échéances du calendrier, loi de finances et gel, préalables de config/suivi.json (SIREN de FCI et Chelsy lus sur leur Kbis) ; reste : SIREN du LMNP à confirmer, cocher les préalables faits | api/_suivi.js, api/_etat.js, api/_suivi_lire.js, api/_suivi_reel.js, public/suivi.js, config/suivi.json | S |
 | SUI2 | Compteur des nuits sans alerte bloquante (vers 30), dernière alerte et sa cause | fait | tests/bilan-nuit.test.js | alerte bloquante = compteur à 0, mineure non | api/_bilan_nuit.js, .github/workflows/bilan-nuit.yml | M |
 | SUI3 | Mesure du critère 3 : toute demande faite à Franck est classée H1 à H4 ou « défaut » | fait | tests/bilan-nuit.test.js | demande hors H1-H4 enregistrée « défaut » | api/_bilan_nuit.js, api/_coeur/guichet.js | M |
 | SUI4 | Les 3 critères de « terminé » en haut de l'écran Ligne d'arrivée | fait | tests/bilan-nuit.test.js | les 3 feux visibles en haut de « Mes comptes » | api/_bilan_nuit.js, public/comptes.js | M |
