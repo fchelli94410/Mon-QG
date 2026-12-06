@@ -124,10 +124,13 @@ const TEMPS = { resultat: 'page', mode: 'temps maximum du site dépassé' };
 async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
+// Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
+const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte) && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in/i.test(texte);
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);
-  return !s.deconnecte.test(page.url()) && !(await visiblePremier(page, s.selecteurs.motDePasse));
+  if (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse))) return false;
+  return !pageDeconnectee(await texteDe(page));
 }
 // Premier bouton permis parmi ceux qui correspondent : jamais Google, Apple, Facebook, Microsoft, FranceConnect ;
 // banques : jamais « Valider ». Aucun bouton permis = rien cliqué.
