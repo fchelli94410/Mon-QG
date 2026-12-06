@@ -9,6 +9,7 @@
 |---|---|
 | `api/_annee_close.js` | Année close (ex. 2025) : plus rien n'est demandé à Franck, les cases manquantes passent en « introuvable » grisée |
 | `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
+| `api/_controle_controle.js` | Contrôle du contrôle (V8, 06/12) : formats SIRET, IBAN, e-mail, date, montant à 2 décimales (hors format = refusé) ; tirage mensuel de 10 informations « vérifiées » revérifiées par un second moyen, sites aux règles non relues depuis 12 mois, restauration de sauvegarde récente ; trace dans qg_etat « controle-du-controle » (op garde quoi=controle-du-controle, robot de sauvegarde) |
 | `api/_controles.js` | Contrôles comptables en centimes entiers, second regard indépendant du moteur, tolérance zéro ; même objet amorti deux fois (L9), même recette sur deux biens (L10), fonds de travaux en charge (L12) (06/12) |
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |

@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
+import { identifiantHorsFormat } from './_controle_controle.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -108,6 +109,9 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
   if ('site' in valeurs && !valeurs.site) return { erreur: 'le nom du site ne peut pas être vide' };
   if (!partiel && !valeurs.module) return { erreur: 'il manque le module concerné' };
+  // V8 : un identifiant écrit comme une adresse e-mail (un seul mot avec @) doit en être une vraie ; hors format = refusé
+  const fmt = valeurs.identifiant ? identifiantHorsFormat(valeurs.identifiant) : null;
+  if (fmt) return { erreur: `identifiant refusé : ${fmt}` };
   if (valeurs.module && !modules.includes(valeurs.module)) return { erreur: `module « ${valeurs.module} » inconnu (${modules.join(', ')})` };
   if (valeurs.connexion && !/^(https?:\/\/[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i.test(valeurs.connexion)) return { erreur: 'adresse de connexion illisible : l’adresse exacte de la page de connexion (https://…) ou mailto:' };
   const adr = valeurs.connexion ? adresseAvecSecret(valeurs.connexion) : null;
