@@ -315,6 +315,7 @@ async function apprendreLesSites() {
       for (const p of ctx.pages()) await p.close().catch(() => {});
     }
   }
+  fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
 }
@@ -360,6 +361,8 @@ function copierOneDrive() {
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (!d) return 'dossier OneDrive « 00 - Claude » introuvable sur ce PC : relevé gardé dans IndexDocs\\Passages sites seulement';
   fs.cpSync(path.join(PASSAGES, JOUR), path.join(d, 'Passages sites', JOUR), { recursive: true });
+  // fin du journal du robot (aucun mot de passe n'y est écrit) : Claude voit pourquoi un site n'a pas marché
+  if (fs.existsSync(JOURNAL)) fs.writeFileSync(path.join(d, 'Passages sites', JOUR, 'journal-robot.txt'), fs.readFileSync(JOURNAL, 'utf8').split('\n').slice(-400).join('\n'));
   return `relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`;
 }
 
