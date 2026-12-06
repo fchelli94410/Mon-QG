@@ -8,14 +8,14 @@ const memoire = () => { let base = {}; return { m: { etatLire: async () => JSON.
 
 test('deux lectures égales : noté comme sûr', async () => {
   const s = memoire();
-  const r = await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2604, montant_relu: '2 604' }, s.m);
+  const r = await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2604, montant_relu: '2 604', source: 'avis 2026' }, s.m);
   assert.equal(r.relu, true);
   assert.deepEqual(chiffresARelire(s.lire()), []);
 });
 
 test('deux lectures différentes : refusé, rien n’est noté', async () => {
   const s = memoire();
-  const r = await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2604, montant_relu: 2640 }, s.m);
+  const r = await noterChiffre({ an: 2025, libelle: 'Avance de janvier', montant: 2604, montant_relu: 2640, source: 'avis 2026' }, s.m);
   assert.match(r.erreur, /deux lectures diffèrent/);
   assert.deepEqual(s.lire(), {});
 });
@@ -25,7 +25,7 @@ test('une seule lecture : noté mais signalé « à relire » jusqu’à la seco
   const r = await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, source: 'avis 2026' }, s.m);
   assert.equal(r.a_relire, true);
   assert.deepEqual(chiffresARelire(s.lire()), [{ an: 2025, libelle: 'Revenu fiscal de référence', montant: 26749, source: 'avis 2026' }]);
-  await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, montant_relu: 26749 }, s.m);
+  await noterChiffre({ an: 2025, cle: 'avis.rfr', libelle: 'Revenu fiscal de référence', montant: 26749, montant_relu: 26749, source: 'avis 2026' }, s.m);
   assert.deepEqual(chiffresARelire(s.lire()), []);
   // les anciens chiffres notés avant la règle (sans « relu ») sont à relire
   assert.equal(chiffresARelire({ annee2024: [{ libelle: 'X', montant: 1 }] }).length, 1);

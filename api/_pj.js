@@ -4,6 +4,7 @@
 // Jamais de suppression ni d'écrasement : si le nom existe déjà dans le dossier, OneDrive renomme (« nom 1.pdf »).
 
 import { lireZip } from './_zip.js';
+import { empreinte } from './_conservation.js'; // 06/12 (V1) : empreinte de la pièce lue, preuve pour noter_chiffre
 
 const G = 'https://graph.microsoft.com/v1.0';
 const PETIT = 4 * 1024 * 1024; // jusqu'à 4 Mo : envoi en une fois
@@ -407,7 +408,8 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
     if (resteMs(fin) < 10000) { lus.push({ nom: x.nom, erreur: 'Pas le temps : relis cette pièce jointe seule (seulement = mots de son nom).' }); continue; }
     const r = await g(at, `/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(x.id)}/$value`);
     if (!r.ok) { lus.push({ nom: x.nom, erreur: 'téléchargement Outlook ' + r.status }); continue; }
-    lus.push({ nom: x.nom, ...(await lireContenu(x.type, Buffer.from(await r.arrayBuffer()), { complet, fin, nom: x.nom })) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    lus.push({ nom: x.nom, empreinte: empreinte(buf), ...(await lireContenu(x.type, buf, { complet, fin, nom: x.nom })) });
   }
   // Audit 04/12 (M3) : au-delà de 5 (ou 1 en complet), les pièces jointes non lues sont TOUJOURS listées (avant : oubliées sans un mot)
   const autres = tout.filter((x) => !choix.includes(x)).map((x) => x.nom);
@@ -432,7 +434,8 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
   if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
-  return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin, nom: info.name, dossier: p })) };
+  const buf = Buffer.from(await d.arrayBuffer());
+  return { nom: info.name, fichier: p, empreinte: empreinte(buf), ...(await lireContenu(type, buf, { complet, fin, nom: info.name, dossier: p })) };
 }
 
 // ---------- Ouvrir un zip rangé dans OneDrive (20/11) ----------

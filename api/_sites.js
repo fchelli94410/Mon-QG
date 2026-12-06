@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
+import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -29,7 +30,7 @@ export const COLONNES = /** @type {const} */ ([
 ]);
 export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']; // tenus par l'outil
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
-export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'compte clos'];
+export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
 export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
@@ -97,7 +98,8 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   const valeurs = {};
   for (const [k, v] of Object.entries(entree)) {
     if (k === 'description') return { erreur: 'la colonne « Description » est à Franck : elle s’écrit seule, par son action « description »' };
-    if (/statut|verifi|clos/i.test(k)) return { erreur: 'le statut est posé par l’outil seulement (V2), jamais à la main' };
+    const st = refuserStatutSaisi({ [k]: v }); // V2 : règle commune (api/_verite.js)
+    if (st) return { erreur: st };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
     if (v != null && typeof v !== 'string') return { erreur: `champ « ${k} » illisible` };
     const t = String(v ?? '').trim();
@@ -194,17 +196,24 @@ export function ajouterDocSite(liste, id, doc, le, o = {}) {
 export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  // relecture du 06/12 : jamais « vérifié » sur du vide : identifiant ET mode remplis sur la fiche ET vus au passage
-  const ecarts = ['identifiant', 'mode'].filter((k) => { const v = norm(String((vu || {})[k] ?? '').trim()), f = norm(String(s[k] || '').trim()); return !v || !f || v !== f; });
-  const site = ecarts.length
-    ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
-    : { ...s, verifie_le: le, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
-  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts };
+  // V2 (api/_verite.js) : chaque champ passe par le code de contrôle fixe. Relecture du 06/12 : jamais « vérifié » sur du vide
+  // (identifiant ET mode remplis sur la fiche ET vus au passage). Lecture vide ou en panne (vu absent, rien lu) = « contrôle
+  // impossible » : ni vert ni rouge, alerte au-delà de 7 jours.
+  const statuts = ['identifiant', 'mode'].map((k) => [k, statutDeControle(vu == null || typeof vu !== 'object' ? { ok: false } : { valeur: vu[k] }, { attendu: s[k] })]);
+  const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k);
+  const impossible = statuts.every(([, st]) => st === 'contrôle impossible');
+  const site = impossible
+    ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, 'passage : lecture vide ou en panne (contrôle impossible)') }
+    : ecarts.length
+      ? { ...s, ecart_le: le, impossible_depuis: null, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
+      : { ...s, verifie_le: le, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
+  return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ...(impossible ? { impossible: true } : {}) };
 }
 
 /** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
 export function statutSite(s, auj) {
   if (s.clos) return 'compte clos';
+  if (s.impossible_depuis) return 'contrôle impossible'; // dernière lecture vide ou en panne (V2)
   if (s.ecart_le && (!s.verifie_le || s.ecart_le >= s.verifie_le)) return 'à revérifier';
   if (!s.verifie_le) return 'non vérifié';
   if (s.modifie_le && s.modifie_le > s.verifie_le) return 'à revérifier';
@@ -218,7 +227,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 

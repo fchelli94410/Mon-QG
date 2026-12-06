@@ -4,6 +4,7 @@
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
+import { estPreuve, raisonSource, refuserStatutSaisi } from './_verite.js'; // 06/12 (V1, V2) : règle de vérité commune
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -93,14 +94,17 @@ const sansAcc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]
 //   puis dans les chiffres notés par Claude en lisant une déclaration ou un avis (outil noter_chiffre → annee.notes).
 // 04/12 (audit) : connu en liste (["1GB", "6DE"]) = TOUTES les infos doivent être connues ;
 // avec une clé (avis.avance), seule la clé compte (plus de repli sur le mot : « Avance sur commission » n'est pas l'avance)
-const avecTexte = (v) => ({ ...v, texte: `${v.libelle} : ${v.montant} €` });
+const avecTexte = (v) => ({ prouve: true, ...v, texte: `${v.libelle} : ${v.montant} €` });
+// 06/12 (V1) : un chiffre noté n'est une preuve que s'il est relu ET rattaché à une pièce avec son empreinte (api/_verite.js) ;
+// sinon c'est une note libre : connue (jamais redemandée) mais « non vérifié », jamais verte. Notes d'avant la règle : non vérifié.
+export const noteProuvee = (n) => !!n && n.relu === true && estPreuve({ valeur: n.montant, source: n.preuve, date: n.date, methode: n.methode });
 export function valeurConnue(doc, an, perso = PERSO) {
   const k = doc && doc.connu;
   if (!k) return null;
   if (Array.isArray(k)) {
     const vs = k.map((x) => valeurConnue({ connu: x }, an, perso));
     if (!vs.length || vs.some((v) => !v)) return null;
-    return { ...vs[0], texte: vs.map((v) => v.texte).join(' ; '), valeurs: vs };
+    return { ...vs[0], texte: vs.map((v) => v.texte).join(' ; '), valeurs: vs, prouve: vs.every((v) => v.prouve) };
   }
   const spec = typeof k === 'string' ? { mot: k } : k;
   const a = (perso || {})[`annee${an + (Number(spec.decalage) || 0)}`] || {};
@@ -113,7 +117,7 @@ export function valeurConnue(doc, an, perso = PERSO) {
   const l = re && (Array.isArray(a.revenus) ? a.revenus : []).find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
   if (l) return avecTexte({ libelle: l.libelle, montant: l.montant, source: src });
   const n = (Array.isArray(a.notes) ? a.notes : []).find((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
-  return n ? avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude' }) : null;
+  return n ? avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude', prouve: noteProuvee(n) }) : null;
 }
 // Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
 // 05/12 (audit 9) : notes non lues (Supabase en panne) → erreur gardée dans _notesNonLues : rien n'est « à demander » à tort
@@ -123,10 +127,10 @@ export function avecNotes(perso, notes, erreur = null) {
   return sortie;
 }
 // Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer
-export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu }, date) {
+export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode }, date) {
   const k = `annee${an}`;
   const l = (Array.isArray((notes || {})[k]) ? notes[k] : []).filter((x) => !(cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()));
-  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true }); // 05/12 (A09)
+  l.push({ ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
 }
@@ -239,7 +243,9 @@ export function malAdresse(doc, d, comptable) {
 export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO, comptable = null) {
   if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
     const v = valeurConnue(doc, an, perso);
-    if (v) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
+    if (v && v.prouve) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
+    // 06/12 (V1) : note libre (sans pièce à empreinte relue) : jamais verte ; connue, donc jamais « à demander »
+    if (v) return c.etat === 'manque' ? { ...c, etat: 'a_verifier', connu: v, motif: `non vérifié : ${v.texte} noté sans preuve (pièce avec empreinte, relue)` } : c;
     // 05/12 (audit 9) : chiffre peut-être déjà noté, mais notes illisibles → « à vérifier », jamais « manque / à demander »
     if (doc.connu && perso && /** @type {any} */ (perso)._notesNonLues && c.etat === 'manque') return { ...c, etat: 'a_verifier', motif: 'à vérifier (notes non lues)' };
   }
@@ -558,11 +564,18 @@ export async function noterChiffre(a, souvenirs = null) {
   const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
+  // 06/12 (V1, V2) : écriture sans source refusée ; aucun statut posé à la main
+  const statut = refuserStatutSaisi(a);
+  if (statut) return { erreur: statut };
+  const source = String(a.source || '').trim().slice(0, 200);
+  if (!source) return { erreur: 'écriture sans source refusée (V1) : donne le nom du document lu (source) et son empreinte (rendue par lire_piece_jointe)' };
+  const preuve = a.empreinte ? { type: 'piece', nom: source, empreinte: String(a.empreinte).trim().toLowerCase() } : null;
+  if (preuve && raisonSource(preuve)) return { erreur: `empreinte refusée : ${raisonSource(preuve)}` };
   if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
   const relu = a.montant_relu == null || a.montant_relu === '' ? null : Number(String(a.montant_relu).replace(/\s/g, '').replace(',', '.'));
   if (relu != null && relu !== montant) return { erreur: `les deux lectures diffèrent (${montant} puis ${a.montant_relu}) : rien n'est noté ; relis le document une troisième fois` };
   const m = souvenirs || await import('./_souvenirs.js');
-  const entree = { an, cle, libelle, montant, source: String(a.source || '').slice(0, 200), relu: relu != null };
+  const entree = { an, cle, libelle, montant, source, relu: relu != null, preuve, methode: relu != null ? 'double lecture' : 'lecture simple' };
   // 04/12 (audit) : 3 chiffres notés en même temps se perdaient (lire-modifier-écrire) : file d'attente dans ce serveur,
   // puis relecture après écriture (autre serveur) : on recommence, 3 fois au plus, tant que le chiffre n'y est pas
   return enFile('chiffres', async () => {
@@ -570,7 +583,8 @@ export async function noterChiffre(a, souvenirs = null) {
       await m.etatEcrire('chiffres_connus', noterChiffreDans(await m.etatLire('chiffres_connus'), entree, aujourdhuiParis()));
       if (chiffrePresent(await m.etatLire('chiffres_connus'), entree)) {
         for (const k of [...caches.keys()]) caches.delete(k);
-        return { ok: true, an, libelle, montant, cle, ...(entree.relu ? { relu: true } : { a_relire: true, consigne: 'Chiffre noté mais PAS relu : relis-le dans le document et rappelle noter_chiffre avec montant_relu.' }) };
+        const prouve = noteProuvee({ ...entree, date: aujourdhuiParis() });
+        return { ok: true, an, libelle, montant, cle, prouve, ...(entree.relu ? { relu: true } : { a_relire: true, consigne: 'Chiffre noté mais PAS relu : relis-le dans le document et rappelle noter_chiffre avec montant_relu.' }), ...(entree.relu && !prouve ? { consigne: 'Chiffre gardé « non vérifié » (V1) : sans l’empreinte de la pièce (rendue par lire_piece_jointe), il ne met aucune case au vert.' } : {}) };
       }
     }
     return { erreur: 'chiffre pas enregistré (écritures en même temps) : réessaie' };
