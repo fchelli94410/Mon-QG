@@ -13,6 +13,7 @@
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
 | `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
+| `api/_ecart_n1.js` | Contrôle d'écart N/N-1 (DC4, 06/12) : chaque poste comparé à l'an dernier (seuil unique config/commun.json › seuilsEcartN1, partagé avec la feuille), sans raison écrite (ecartsExpliques) = contrôle bloquant du compte de résultat, bilan et impôt « à vérifier » (FCI, Chelsy, LMNP) |
 | `api/_ecritures.js` | Écritures en partie double de FCI et Chelsy passées par l'outil : affectation du résultat, à-nouveaux, opérations, FEC relu, liasse de l'année en cours (provisoire) (05/12, failles A01, A03) |
 | `api/_home_ops.js` | Ops des robots GitHub sorties de `api/home.js` : fiches des pièces (`pieces`), empreintes de nuit (`empreintes`), pointage LMNP (`lmnp-pointage-sources`, `lmnp-pointage-depot`) ; jeton GitHub exigé (06/12) |
 | `api/_conservation.js` | Conservation 10 ans et export (CON1, CON2) : empreinte SHA-256, taille et date de chaque pièce (registre dans `qg_etat`), échantillon de 50 recalculé chaque nuit (op `empreintes`, 40 s au plus, 15 Mo au plus ; altération ou pièce disparue = rouge, modification datée = visible), export CSV complet (écritures, pièces, décisions) relu sans aucun service (06/12) |
