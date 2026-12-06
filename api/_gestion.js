@@ -456,7 +456,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
-      couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet »
+      if (!(x.erreurs || []).length) couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet » ; COL20 : relevé aux lignes illisibles = pas couvert
     }
   }
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
@@ -468,7 +468,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
   const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
   // 06/12 (COL20) : débits par mois pour la case générique « Factures et justificatifs du mois », débits récurrents sans case
-  const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, couverture, comptes: (rcfg.comptes || [{ compte: rcfg.compte }]).map((c) => c.compte), docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom });
+  const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() });
   return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */

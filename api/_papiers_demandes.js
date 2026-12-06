@@ -262,18 +262,23 @@ export async function creerBrouillons(at, brouillons, { deja = {}, f = fetch, no
 
 // ---------- COL8 : veille « nouveau papier à suivre ? » ----------
 
-const BRUIT = /^(prlv|prelevement|prelvt|sepa|europeen|carte|cb|vir|virement|inst|instantane|recu|emis|de|du|des|le|la|les|from|pour|par|ech|web|paiement|paiements|achat|facture|fact|ref|mandat|retrait|dab|fr|france|cedex|x\d+|\d+.*)$/;
+const BRUIT = /^(vers|prlv|prelevement|prelvt|sepa|europeen|carte|cb|vir|virement|inst|instantane|recu|emis|de|du|des|le|la|les|from|pour|par|ech|web|paiement|paiements|achat|facture|fact|ref|mandat|retrait|dab|fr|france|cedex|x\d+|\d+.*)$/;
 // 06/12 (relecture) : villes et lieux des libellés de carte (« CB SNCF CONNECT 06/11 PARIS ») : retirés du nom
 const VILLES = /^(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|toulon|grenoble|dijon|angers|nimes|villeurbanne|clermont|ferrand|aix|provence|brest|tours|amiens|limoges|annecy|perpignan|metz|besancon|orleans|rouen|mulhouse|caen|nancy|avignon|cannes|antibes|versailles|boulogne|billancourt|montreuil|creteil|vincennes|nanterre|courbevoie|neuilly|levallois|issy|moulineaux|saint|st|ste|sainte|maurice|denis|montevrain|chessy|serris|marne|vallee|roissy|orly|cdg|idf|london|londres|bruxelles|amsterdam|dublin|luxembourg|internet|online|www|com|net)$/;
 // Fournisseur lu dans un libellé de relevé (« PRLV SEPA OHM ENERGIE REF 123 » → « ohm energie »). Le libellé est coupé aux dates
 // (jj/mm) : le premier morceau qui garde un mot utile donne le nom (« CB SNCF CONNECT 06/11 PARIS » et « CARTE X1234 SNCF CONNECT »
 // → « sncf connect » ; « CARTE X1234 12/03 ZORGLUB SARL » → « zorglub »).
 /** @param {string} libelle */
+// 06/12 (COL20) : libellés réels du Crédit Agricole (« Prlv AXA France Vie SA / I0000922594553-CONTRAT… ») : chaque morceau est
+// coupé au premier « / » (la suite est une référence), mots contenant un chiffre et formes sociales étrangères retirés
+// (« Vercel Inc » = « vercel ») ; même nom pour la veille de la banque et les débits récurrents (une seule question).
+const ETRANGER = /(\s(inc|ltd|llc|limited|gmbh|bv|corp|co|plc|ag|eu|europe|ireland|usa|us|uk))+$/;
 export function fournisseurDuLibelle(libelle) {
   const t = String(libelle || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   for (const morceau of t.split(/\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?/)) {
-    const mots = morceau.split(/[^a-z0-9]+/).filter((w) => w && !BRUIT.test(w) && !VILLES.test(w));
-    if (mots.length) return normFournisseur(mots.slice(0, 3).join(' '));
+    const mots = morceau.split('/')[0].split(/[^a-z0-9]+/).filter((w) => w && !/\d/.test(w) && !BRUIT.test(w) && !VILLES.test(w));
+    const n = mots.length ? normFournisseur(mots.slice(0, 3).join(' ')) : null;
+    if (n) return n.replace(ETRANGER, '').trim() || n;
   }
   return null;
 }
@@ -489,10 +494,10 @@ export async function demandesSeules(etats, quand, anneePassee, { etatLire, etat
   if (poser) {
     const qs = [...(s2072.regimeInconnu || []).map((x) => questionRegime(x, illisibles[x.groupe] || null)), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
     for (const q of qs) { try { await poser(q); bilan.questions++; } catch (e) { bilan.erreurs.push('question : ' + e.message); } }
-    // 06/12 (COL20) : débit qui revient 2 mois de suite sans case de collecte → « nouveau papier à suivre ? » (clé de la veille)
-    const rec = await import('./_case_generique.js').then((m) => m.poserRecurrents(etats, { poser })).catch((e) => ({ questions: 0, erreurs: [e.message] }));
-    bilan.questions += rec.questions || 0; bilan.erreurs.push(...(rec.erreurs || []).map((x) => 'débits récurrents : ' + x));
     if (!anneePassee) {
+      // 06/12 (COL20) : débit qui revient 2 mois de suite sans case de collecte → « nouveau papier à suivre ? » (clé et quota de la veille)
+      const rec = await import('./_case_generique.js').then((m) => m.poserRecurrents(etats, { poser, etatLire, etatEcrire, quand })).catch((e) => ({ questions: 0, erreurs: [e.message] }));
+      bilan.questions += rec.questions || 0; bilan.erreurs.push(...(rec.erreurs || []).map((x) => 'débits récurrents : ' + x));
       const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });
       bilan.questions += v.questions || 0; bilan.veille = v;
     }

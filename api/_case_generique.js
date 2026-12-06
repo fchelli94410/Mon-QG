@@ -1,55 +1,62 @@
 // 06/12 (COL20, DC13) : la case générique « Factures et justificatifs du mois » (FCI, config/gestion.json › frais › note,
 // mots « . ») n'est jamais verte seule. Avant : n'importe quel fichier du mois la rendait verte. Maintenant elle suit les
 // débits du mois sur les relevés de la société (jugés par jugerDebitsSociete, api/_banque_societe.js) :
-// - un débit du mois « à justifier » → rouge (manque), même avec des tickets rangés ;
-// - mois pas couvert par les relevés de TOUS les comptes de la société, ou débits non jugés → « à vérifier » (jamais deviné) ;
-// - tous les débits du mois jugés (papier, règle sans facture, décision) → verte.
-// Et tout débit qui revient 2 mois de suite (même marchand normalisé) sans case de collecte dédiée pose « nouveau papier
-// à suivre ? » au guichet (même clé que la veille de la banque, api/_papiers_demandes.js : jamais reposée, la réponse de
-// Franck est gardée). Règles pures (tests/case-generique.test.js) ; branchées dans api/_gestion.js (debitsSociete, etatGestion)
-// et api/_papiers_demandes.js (demandesSeules, chaque nuit).
-import { fournisseurDuLibelle, questionVeille } from './_papiers_demandes.js';
+// - un débit du mois « à justifier » depuis plus de 45 jours (délai de COL5) → rouge (manque), même avec des tickets rangés ;
+//   plus récent → « à vérifier » (pas encore rouge) ;
+// - relevé du compte principal (le 1er de config/fci.json › releves › comptes) qui ne couvre pas le mois, ou débits non lus → « à vérifier » ;
+//   les autres comptes (excédent, titres) n'ont un relevé que s'il y a des mouvements : couverts par un relevé (même un relevé
+//   plus tard qui reprend un ancien solde antérieur au mois), sinon « présumé sans mouvement » si aucun de leurs virements
+//   (comptes[].virements) n'apparaît ce mois sur le compte principal, sinon « à vérifier » ;
+// - tous les débits du mois jugés (papier, règle sans facture, décision) → verte, avec la preuve du pointage (autocontrôle).
+// Et tout débit qui revient 2 mois de suite (même marchand, nom de la veille de la banque) sans case de collecte dédiée pose
+// « nouveau papier à suivre ? » au guichet (clé veille:banque:<marchand> : jamais reposée, la réponse de Franck est gardée ;
+// quota du jour de la veille). Règles pures (tests/case-generique.test.js) ; branchées dans api/_gestion.js (debitsSociete,
+// etatGestion) et api/_papiers_demandes.js (demandesSeules, chaque nuit, année en cours seulement).
+import { fournisseurDuLibelle, questionVeille, resteQuota, MAX_QUESTIONS } from './_papiers_demandes.js';
+import { couvert } from './_banque_entrees.js';
+import { DELAI_JUSTIFIER } from './_banque_juge.js';
 
 export const estGenerique = (doc) => !!doc && /^\/\.\/i?$/.test(String(doc.mots));
-const lendemain = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 const finDuMois = (m) => { const [a, n] = m.split('-').map(Number); return `${m}-${String(new Date(Date.UTC(a, n, 0)).getUTCDate()).padStart(2, '0')}`; };
 const fr = (d) => String(d).split('-').reverse().join('/');
 const euros = (m) => Number(m).toFixed(2).replace('.', ',') + ' €';
-// relevés mis bout à bout (du exclu : date de l'« ancien solde », au compris) : couvrent-ils tous les jours du mois ?
-function couvert(releves, debut, fin) {
-  let jour = debut;
-  for (let n = 0; n < 50; n++) {
-    const r = releves.find((x) => x.du < jour && x.au >= jour);
-    if (!r) return false;
-    if (r.au >= fin) return true;
-    jour = lendemain(r.au);
-  }
-  return false;
-}
-// marchand normalisé : nom lu par la veille (fournisseurDuLibelle), sans forme sociale étrangère en fin (« Vercel Inc » = « Vercel »)
-const ETRANGER = /(\s(inc|ltd|llc|limited|gmbh|bv|corp|co|plc|ag|eu|europe|ireland|usa|us|uk))+$/;
-/** @param {string} libelle */
-export const marchand = (libelle) => { const n = fournisseurDuLibelle(libelle); return n ? n.replace(ETRANGER, '').trim() || n : null; };
-// débit qui n'appelle pas de papier de collecte : règle « sans facture », décision de Franck, contrat ou papier annuel
-const horsCollecte = (l) => l.statut === 'sans facture' || l.statut === 'décidé' || l.annuel || l.contrat;
+const re = (x) => (x instanceof RegExp ? x : new RegExp(x, 'i'));
+// marchand d'un débit : le même nom que la veille de la banque (une seule question pour les deux)
+export const marchand = fournisseurDuLibelle;
+// débit qui n'appelle pas de papier de collecte : règle « sans facture », décision de Franck ; PayPal n'est pas un marchand (COL5, COL16)
+const horsCollecte = (l) => l.statut === 'sans facture' || l.statut === 'décidé' || /paypal/i.test(String(l.libelle || ''));
+const enRetard = (l, maintenant) => { const t = Date.parse(String(l.date || '') + 'T12:00:00Z'); return Number.isNaN(t) || (maintenant - t) / 86400000 > DELAI_JUSTIFIER + 0.5; };
 
 /** Résumé par mois des débits d'une société (gardé dans etat.banque.generique, compact) et débits récurrents sans case.
- * @param {{ lignes: any[], couverture: { compte: string, du: string, au: string }[], comptes: string[], docs?: any[], an: number|string, societe?: string }} o */
-export function resumeGenerique({ lignes, couverture, comptes, docs = [], an, societe = '' }) {
+ * rcfg = releves de la config de la société ({ comptes: [{ compte, virements? }] }) ; operations = toutes les opérations lues (débits et crédits).
+ * @param {{ lignes: any[], operations?: any[], couverture: { compte: string, du: string, au: string }[], rcfg: any, docs?: any[], an: number|string, societe?: string, maintenant?: number }} o */
+export function resumeGenerique({ lignes, operations = [], couverture, rcfg, docs = [], an, societe = '', maintenant = Date.now() }) {
+  const comptes = (rcfg && (rcfg.comptes || (rcfg.compte ? [{ compte: rcfg.compte }] : []))) || [];
+  const principal = comptes[0] ? comptes[0].compte : null;
   const mois = /** @type {Record<string, any>} */ ({});
   const debits = (lignes || []).filter((l) => l && l.sens !== 'credit');
   for (let n = 1; n <= 12; n++) {
-    const m = `${an}-${String(n).padStart(2, '0')}`;
-    const nonCouverts = (comptes || []).filter((c) => !couvert((couverture || []).filter((x) => x && x.compte === c && x.du && x.au), `${m}-01`, finDuMois(m)));
+    const m = `${an}-${String(n).padStart(2, '0')}`, fin = finDuMois(m);
+    const etatCompte = (c) => {
+      if (couvert((couverture || []).filter((x) => x && x.compte === c.compte && x.du && x.au), `${m}-01`, fin)) return 'couvert';
+      if (c.compte === principal || !c.virements) return 'non couvert';
+      const v = (operations || []).filter((o) => o && o.compte === principal && String(o.date).slice(0, 7) === m && re(c.virements).test(String(o.libelle || '')));
+      return v.length ? `non couvert (${v.length} virement${v.length > 1 ? 's' : ''} avec ce compte sur le ${principal})` : 'présumé sans mouvement';
+    };
+    const etats = comptes.map((c) => [c.compte, etatCompte(c)]);
+    const pc = etats.find(([c]) => c === principal);
+    const okPrincipal = !!pc && pc[1] === 'couvert';
+    const nonCouverts = !okPrincipal ? [principal || '?'] : etats.filter(([, e]) => /^non couvert/.test(e)).map(([c, e]) => (e === 'non couvert' ? c : `${c} ${e.slice(12)}`));
+    const presumes = okPrincipal ? etats.filter(([, e]) => e === 'présumé sans mouvement').map(([c]) => c) : [];
     const ici = debits.filter((l) => String(l.date).slice(0, 7) === m);
-    const aj = ici.filter((l) => l.statut === 'à justifier');
-    mois[m] = { couvert: !!(comptes || []).length && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), total: ici.length, aJustifier: aj.length,
-      ...(aj.length ? { exemples: aj.slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
+    const aj = ici.filter((l) => l.statut === 'à justifier'), vieux = aj.filter((l) => enRetard(l, maintenant));
+    mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length,
+      ...(aj.length ? { exemples: (vieux.length ? vieux : aj).slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
   }
-  return { mois, recurrents: debitsRecurrents(debits, docs, societe) };
+  return { mois, maj: new Date(maintenant).toISOString(), recurrents: debitsRecurrents(debits, docs, societe) };
 }
 
-/** Débits du même marchand normalisé sur 2 mois consécutifs, sans case de collecte dédiée (mots d'un document autre que la case générique).
+/** Débits du même marchand sur 2 mois consécutifs, sans case de collecte dédiée (mots d'un document autre que la case générique).
  * @param {any[]} debits @param {any[]} docs @param {string} [societe] */
 export function debitsRecurrents(debits, docs = [], societe = '') {
   const dedies = (docs || []).filter((d) => d && d.mots && typeof d.mots.test === 'function' && !estGenerique(d));
@@ -84,14 +91,17 @@ export const idsGeneriques = (soc) => new Set(((soc && soc.groupes) || []).flatM
  * @param {any} etat @param {any} generique @param {Set<string>} ids */
 export function appliquerCaseGenerique(etat, generique, ids) {
   if (!etat || !Array.isArray(etat.groupes) || !ids || !ids.size) return etat;
+  const preuve = (m) => ({ type: 'pointage', lignes: m.total, a_justifier: m.aJustifier + (m.recents || 0), maj: generique.maj || null, ...(m.total ? {} : { releveSansDebit: true }) });
   const juger = (c) => {
     if (!/^\d{4}-\d{2}$/.test(String(c.periode))) return c;
     const m = generique && generique.mois ? generique.mois[c.periode] : null;
-    if (m && m.aJustifier) return { ...c, etat: 'manque', generique: true, motif: `${m.aJustifier} débit${m.aJustifier > 1 ? 's' : ''} du mois à justifier : ${m.exemples.join(' ; ')}${m.aJustifier > 3 ? ' ; …' : ''}` };
+    if (m && m.aJustifier) return { ...c, etat: 'manque', generique: true, preuve: preuve(m), motif: `${m.aJustifier} débit${m.aJustifier > 1 ? 's' : ''} du mois à justifier depuis plus de ${DELAI_JUSTIFIER} jours : ${m.exemples.join(' ; ')}${m.aJustifier > 3 ? ' ; …' : ''}` };
     if (c.etat === 'a_venir') return c;
     if (!m) return { ...c, etat: 'a_verifier', generique: true, motif: 'débits du mois non jugés (relevés de la société non lus) : case jamais verte sur un simple fichier' };
     if (!m.couvert) return { ...c, etat: 'a_verifier', generique: true, motif: `débits du mois pas tous lus : relevé du mois manquant (compte${(m.nonCouverts || []).length > 1 ? 's' : ''} ${(m.nonCouverts || []).join(', ') || '?'})` };
-    return { ...c, etat: 'ok', generique: true, motif: m.total ? `${m.total} débit${m.total > 1 ? 's' : ''} du mois, tous jugés (papier, règle ou décision)` : 'aucun débit ce mois sur les relevés' };
+    if (m.recents) return { ...c, etat: 'a_verifier', generique: true, motif: `${m.recents} débit${m.recents > 1 ? 's' : ''} à justifier depuis moins de ${DELAI_JUSTIFIER} jours (pas encore rouge) : ${m.exemples.join(' ; ')}` };
+    const pres = m.presumes ? ` ; compte${m.presumes.length > 1 ? 's' : ''} ${m.presumes.join(', ')} : présumé sans mouvement (pas de relevé, aucun virement avec ce compte ce mois)` : '';
+    return { ...c, etat: 'ok', generique: true, preuve: preuve(m), motif: (m.total ? `${m.total} débit${m.total > 1 ? 's' : ''} du mois, tous jugés (papier, règle ou décision)` : 'aucun débit ce mois sur les relevés') + pres };
   };
   let change = false;
   const groupes = etat.groupes.map((gr) => {
@@ -110,13 +120,26 @@ export function appliquerCaseGenerique(etat, generique, ids) {
 }
 
 /** Pose au guichet les questions « nouveau papier à suivre ? » des débits récurrents (clé de la veille : jamais reposée).
- * @param {any[]} etats états etatGestion @param {{ poser: (q: any) => Promise<any>, max?: number }} o */
-export async function poserRecurrents(etats, { poser, max = 5 }) {
+ * Quota du jour partagé avec la veille (qg_etat « veille-quota ») ; marchands posés ajoutés à la mémoire de la veille (« veille-banque »).
+ * @param {any[]} etats états etatGestion
+ * @param {{ poser: (q: any) => Promise<any>, etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, quand?: string, max?: number }} o */
+export async function poserRecurrents(etats, { poser, etatLire = async () => null, etatEcrire = async () => {}, quand = '', max = MAX_QUESTIONS }) {
   const vus = new Set(), qs = [];
   for (const e of etats || []) for (const r of ((e && e.banque && e.banque.generique && e.banque.generique.recurrents) || [])) if (!vus.has(r.cle)) { vus.add(r.cle); qs.push(r); }
-  const bilan = { questions: 0, reste: Math.max(0, qs.length - max), erreurs: /** @type {string[]} */ ([]) };
-  for (const r of qs.slice(0, max)) {
-    try { const x = await poser(questionVeille(r)); if (!x || x.nouvelle !== false) bilan.questions++; } catch (e) { bilan.erreurs.push(`question ${r.fournisseur} : ${/** @type {any} */ (e).message}`); }
+  const bilan = { questions: 0, reste: 0, erreurs: /** @type {string[]} */ ([]) };
+  if (!qs.length) return bilan;
+  const q = (await etatLire('veille-quota')) || {};
+  const permis = resteQuota(q, quand, max), vues = [];
+  for (const r of qs.slice(0, permis)) {
+    try {
+      const x = await poser(questionVeille(r));
+      if (x && x.question) vues.push(r.fournisseur); // posée ou déjà là (réponse gardée) ; réponse nulle du guichet : rien
+      if (x && x.nouvelle === true) bilan.questions++;
+    } catch (e) { bilan.erreurs.push(`question ${r.fournisseur} : ${/** @type {any} */ (e).message}`); }
   }
+  bilan.reste = qs.length - Math.min(qs.length, permis);
+  if (bilan.questions) await etatEcrire('veille-quota', { jour: quand, n: (q.jour === quand ? Number(q.n) || 0 : 0) + bilan.questions });
+  const mv = (await etatLire('veille-banque')) || {};
+  if (vues.length && Array.isArray(mv.fournisseurs)) await etatEcrire('veille-banque', { ...mv, fournisseurs: [...new Set([...mv.fournisseurs, ...vues])].slice(-20000) });
   return bilan;
 }

@@ -4,14 +4,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { etatDepuisFichiers, cheminsGroupe, debitsSociete, SOCIETES } from '../api/_gestion.js';
 import { resumeGenerique, debitsRecurrents, appliquerCaseGenerique, idsGeneriques, poserRecurrents, marchand } from '../api/_case_generique.js';
-import { demandesSeules } from '../api/_papiers_demandes.js';
+import { demandesSeules, fournisseurDuLibelle } from '../api/_papiers_demandes.js';
+import { autocontroleGestion } from '../api/_autocontrole.js';
+import { jugerDebitsSociete } from '../api/_banque_societe.js';
+import { lireReleveCA } from '../api/_releves.js';
+import { FCI } from '../api/_config.js';
+import fs from 'node:fs';
 
 const fci = SOCIETES.fci;
 const frais = fci.groupes.find((g) => g.id === 'frais');
 const AUJ = '2026-12-06';
-const comptes = ['512001', '512200', '512300'];
+const rcfg = FCI.releves;
+const MAINT = Date.parse('2026-12-06T12:00:00Z');
 // relevés de tous les comptes, de janvier à novembre 2026 (ancien solde au 31/12/2025)
-const couverture = comptes.map((compte) => ({ compte, du: '2025-12-31', au: '2026-11-30' }));
+const couverture = ['512001', '512200', '512300'].map((compte) => ({ compte, du: '2025-12-31', au: '2026-11-30' }));
+const resume = (lignes, o = {}) => resumeGenerique({ lignes, couverture, rcfg, docs, an: 2026, maintenant: MAINT, ...o });
+const anomaliesNote = (e) => autocontroleGestion(e).anomalies.filter((a) => a.document === 'Factures et justificatifs du mois');
 const docs = fci.groupes.flatMap((g) => g.docs);
 const lus = (fichiers) => new Map(cheminsGroupe(frais, 2026).map((c, i) => [c, { fichiers: i ? [] : fichiers }]));
 const note = (etat, periode) => etat.groupes.find((g) => g.id === 'frais').docs.find((d) => d.id === 'note').cases.find((c) => c.periode === periode);
@@ -21,11 +29,14 @@ const debit = (date, libelle, montant, statut, plus = {}) => ({ compte: '512001'
 test('critère COL20 : un mois avec un ticket et un débit « à justifier » reste rouge (avant : vert sur le seul ticket)', () => {
   const avant = etatDepuisFichiers(fci, lus(ticket), 2026, AUJ);
   assert.equal(note(avant, '2026-10').etat, 'ok', 'DC13 : le ticket seul suffisait');
-  const g = resumeGenerique({ lignes: [debit('2026-10-12', 'Carte X1 12/10 Brasserie', 18.5, 'justifié'), debit('2026-10-20', 'Carte X1 20/10 Leroy Merlin', 61.2, 'à justifier')], couverture, comptes, docs, an: 2026 });
+  const g = resume([debit('2026-10-12', 'Carte X1 12/10 Brasserie', 18.5, 'justifié'), debit('2026-10-20', 'Carte X1 20/10 Leroy Merlin', 61.2, 'à justifier')]);
   const apres = appliquerCaseGenerique(avant, g, idsGeneriques(fci));
   const c = note(apres, '2026-10');
   assert.equal(c.etat, 'manque');
-  assert.match(c.motif, /1 débit du mois à justifier : Carte X1 20\/10 Leroy Merlin 61,20 €/);
+  assert.match(c.motif, /1 débit du mois à justifier depuis plus de 45 jours : Carte X1 20\/10 Leroy Merlin 61,20 €/);
+  assert.deepEqual(anomaliesNote(apres), [], 'autocontrôle : manque + ticket accepté (preuve du pointage), mois verts prouvés');
+  assert.equal(c.preuve.type, 'pointage');
+  assert.equal(c.preuve.a_justifier, 1);
   assert.equal(c.fichiers.length, 1, 'le ticket reste affiché');
   // compteurs recomptés sur les cases jugées
   const gr = apres.groupes.find((x) => x.id === 'frais');
@@ -39,23 +50,28 @@ test('verte seulement quand tous les débits du mois sont jugés ; mois non couv
   const ids = idsGeneriques(fci);
   assert.deepEqual([...ids], ['frais|note']);
   const lignes = [debit('2026-09-03', 'Prlv Sfr', 30, 'justifié'), debit('2026-09-05', 'Ech Pret 1 Capital', 800, 'sans facture'), debit('2026-09-09', 'Carte Fnac', 42, 'décidé')];
-  const g = resumeGenerique({ lignes, couverture, comptes, docs, an: 2026 });
+  const g = resume(lignes);
   const e = appliquerCaseGenerique(etat, g, ids);
   assert.equal(note(e, '2026-09').etat, 'ok'); // sans aucun fichier : les débits sont tous jugés
   assert.match(note(e, '2026-09').motif, /3 débits du mois, tous jugés/);
+  assert.deepEqual(anomaliesNote(e), [], 'autocontrôle : vert sans fichier prouvé par le pointage');
   assert.equal(note(e, '2026-08').etat, 'ok');
   assert.match(note(e, '2026-08').motif, /aucun débit/);
-  // le compte-titres sans relevé d'octobre : octobre pas couvert, jamais vert
-  const trou = resumeGenerique({ lignes, couverture: [...couverture.filter((c) => c.compte !== '512300'), { compte: '512300', du: '2025-12-31', au: '2026-09-30' }], comptes, docs, an: 2026 });
+  // compte courant sans relevé d'octobre : octobre pas couvert, jamais vert
+  const trou = resume(lignes, { couverture: [...couverture.filter((c) => c.compte !== '512001'), { compte: '512001', du: '2025-12-31', au: '2026-09-30' }] });
   const c = note(appliquerCaseGenerique(etat, trou, ids), '2026-10');
   assert.equal(c.etat, 'a_verifier');
-  assert.match(c.motif, /relevé du mois manquant \(compte 512300\)/);
+  assert.match(c.motif, /relevé du mois manquant \(compte 512001\)/);
+  // débit à justifier depuis moins de 45 jours (COL5) : pas encore rouge
+  const recent = note(appliquerCaseGenerique(etat, resume([debit('2026-11-20', 'Carte Zorglub', 9, 'à justifier')]), ids), '2026-11');
+  assert.equal(recent.etat, 'a_verifier');
+  assert.match(recent.motif, /depuis moins de 45 jours/);
   // débits non jugés du tout (relevés non lus) : à vérifier, jamais vert sur un fichier
   assert.equal(note(appliquerCaseGenerique(etat, null, ids), '2026-10').etat, 'a_verifier');
   // mois pas encore dû : reste à venir, sauf débit déjà à justifier
   assert.equal(note(appliquerCaseGenerique(etat, null, ids), '2026-12').etat, 'a_venir');
-  const dec = resumeGenerique({ lignes: [debit('2026-12-02', 'Carte Zorglub', 9, 'à justifier')], couverture, comptes, docs, an: 2026 });
-  assert.equal(note(appliquerCaseGenerique(etat, dec, ids), '2026-12').etat, 'manque');
+  const dec = resume([debit('2026-12-02', 'Carte Zorglub', 9, 'à justifier')]);
+  assert.equal(note(appliquerCaseGenerique(etat, dec, ids), '2026-12').etat, 'a_venir', 'débit récent du mois en cours : pas rouge');
   // les autres cases (Free, Navigo…) ne bougent pas
   const free = (x) => x.groupes.find((gr) => gr.id === 'frais').docs.find((d) => d.id === 'free');
   assert.deepEqual(free(appliquerCaseGenerique(etat, null, ids)), free(etat));
@@ -73,23 +89,40 @@ test('critère COL20 : un 2e débit Vercel (mois suivant) crée la question « n
   // posée par le guichet ; déjà répondue (le guichet renvoie nouvelle: false) : pas reposée, la réponse est gardée
   const posees = [];
   const etats = [{ banque: { generique: { recurrents: r } } }, { banque: { generique: { recurrents: r } } }];
-  const b = await poserRecurrents(etats, { poser: async (q) => { posees.push(q); return { nouvelle: true }; } });
+  const b = await poserRecurrents(etats, { poser: async (q) => { posees.push(q); return { question: { id: 1 }, nouvelle: true }; } });
   assert.equal(b.questions, 1);
   assert.equal(posees.length, 1, 'une seule fois même si 2 états la portent');
   assert.equal(posees[0].contexte.titre, 'Nouveau papier à suivre ?');
   assert.equal(posees[0].cle, 'veille:banque:vercel');
   const b2 = await poserRecurrents(etats, { poser: async () => ({ question: { statut: 'repondue' }, nouvelle: false }) });
   assert.equal(b2.questions, 0);
+  // réponse nulle du guichet (évitée) : pas comptée ; quota du jour de la veille respecté ; mémoire de la veille complétée
+  assert.equal((await poserRecurrents(etats, { poser: async () => ({ question: null, nouvelle: false, evitee: {} }) })).questions, 0);
+  const kv = new Map([['veille-quota', { jour: '2026-12-06', n: 3 }], ['veille-banque', { le: '2026-12-05', fournisseurs: ['ohm energie'] }]]);
+  const io = { etatLire: async (k) => kv.get(k), etatEcrire: async (k, v) => { kv.set(k, v); }, quand: '2026-12-06' };
+  const plein = await poserRecurrents(etats, { poser: async () => { throw new Error('ne doit pas être posée'); }, ...io });
+  assert.equal(plein.questions, 0);
+  assert.equal(plein.reste, 1);
+  kv.set('veille-quota', { jour: '2026-12-05', n: 3 });
+  assert.equal((await poserRecurrents(etats, { poser: async () => ({ question: { id: 2 }, nouvelle: true }), ...io })).questions, 1);
+  assert.deepEqual(kv.get('veille-quota'), { jour: '2026-12-06', n: 1 });
+  assert.deepEqual(kv.get('veille-banque').fournisseurs, ['ohm energie', 'vercel']);
 });
 
 test('débit récurrent : pas de question s’il a sa case, s’il est sans facture ou décidé, ni sur 2 mois non consécutifs', () => {
   assert.equal(marchand('Prlv Sepa Vercel Inc. Ref 88'), 'vercel');
+  // vrais libellés du Crédit Agricole : coupés au « / », sans référence ; même nom que la veille de la banque
+  assert.equal(fournisseurDuLibelle('Prlv AXA France Vie SA / I0000922594553-CONTRAT000001138727300400AX'), 'axa vie');
+  assert.equal(fournisseurDuLibelle('Prlv La Mondiale / La MONDIALE/AN135332072000202601019'), 'mondiale');
+  assert.equal(fournisseurDuLibelle('Prlv SFR / SFR Prlvt Sepa 99-1ELIYG-01003196705765GP2026'), 'sfr');
+  assert.equal(marchand('Prlv URSSAF D\'ile De France / Ur 117000001518437210 JANV26'), fournisseurDuLibelle('Prlv URSSAF D\'ile De France / Ur 117000001518437210 FEV26'));
   const l = [
     debit('2026-10-05', 'Prlv Free Telecom', 30, 'justifié'), debit('2026-11-05', 'Prlv Free Telecom', 30, 'à justifier'), // case « Box internet Free »
     debit('2026-10-07', 'Cotis Offre Compte', 8, 'sans facture'), debit('2026-11-07', 'Cotis Offre Compte', 8, 'sans facture'),
     debit('2026-10-09', 'Carte Fnac', 42, 'décidé'), debit('2026-11-09', 'Carte Fnac', 42, 'décidé'),
     debit('2026-07-10', 'Carte Zorglub', 9, 'à justifier'), debit('2026-09-10', 'Carte Zorglub', 9, 'à justifier'),
-    { ...debit('2026-10-11', 'Prlv Openai', 23, 'à justifier'), sens: 'credit' }, { ...debit('2026-11-11', 'Prlv Openai', 23, 'à justifier'), sens: 'credit' }
+    { ...debit('2026-10-11', 'Prlv Openai', 23, 'à justifier'), sens: 'credit' }, { ...debit('2026-11-11', 'Prlv Openai', 23, 'à justifier'), sens: 'credit' },
+    debit('2026-10-12', 'Prlv Paypal Europe S.a.r.l. / 1043 OPENAI', 23, 'à justifier'), debit('2026-11-12', 'Prlv Paypal Europe S.a.r.l. / 1099 NOTION', 9, 'à justifier') // PayPal : jamais un marchand
   ];
   assert.deepEqual(debitsRecurrents(l, docs, 'FCI'), []);
 });
@@ -101,13 +134,56 @@ test('branchement : debitsSociete donne le résumé par mois et les récurrents 
   const { juge } = await debitsSociete('t', fciR, 2026, new Map(), {}, lire);
   assert.ok(juge.generique, 'résumé gardé dans etat.banque.generique');
   assert.equal(juge.generique.mois['2026-10'].aJustifier, 1);
-  assert.equal(juge.generique.mois['2026-10'].couvert, false, 'comptes 512200 et 512300 sans relevé : jamais vert');
-  assert.deepEqual(juge.generique.mois['2026-10'].nonCouverts, ['512200', '512300']);
+  assert.equal(juge.generique.mois['2026-11'].couvert, true, 'excédent et titres sans relevé ni virement : présumés sans mouvement');
+  assert.deepEqual(juge.generique.mois['2026-11'].presumes, ['512200', '512300']);
+  assert.equal(juge.generique.mois['2026-12'].couvert, false);
   assert.deepEqual(juge.generique.recurrents.map((x) => x.cle), ['veille:banque:vercel']);
   const posees = [];
-  const r = await demandesSeules([{ societe: 'fci', nom: 'FCI', an: 2026, groupes: [], banque: juge }], '2026-12-06', true, {
-    etatLire: async () => null, etatEcrire: async () => {}, jeton: async () => null, poser: async (q) => { posees.push(q.cle); return { nouvelle: true }; }
-  });
+  const deps = { etatLire: async () => null, etatEcrire: async () => {}, jeton: async () => null, poser: async (q) => { posees.push(q.cle); return { question: { id: 1 }, nouvelle: true }; } };
+  const etats = [{ societe: 'fci', nom: 'FCI', an: 2026, groupes: [], banque: juge }];
+  await demandesSeules(etats, '2026-12-06', true, deps);
+  assert.ok(!posees.includes('veille:banque:vercel'), 'année close : pas de question');
+  const r = await demandesSeules(etats, '2026-12-06', false, deps);
   assert.ok(posees.includes('veille:banque:vercel'));
   assert.ok(r.questions >= 1);
+});
+
+test('vrais relevés FCI 2026 : mois sans relevé titres non bloquants, virement vers l’excédent sans relevé = à vérifier, AXA mensuel détecté', () => {
+  const D = new URL('./donnees/releves-fci-2026/', import.meta.url);
+  const compteDe = (f) => (f.startsWith('excedent') ? '512200' : f.startsWith('titres') ? '512300' : '512001');
+  const operations = [], couv = [];
+  for (const f of fs.readdirSync(D)) {
+    const x = lireReleveCA(fs.readFileSync(new URL(f, D), 'utf8'), { an: 2026 });
+    assert.deepEqual(x.erreurs, [], f);
+    operations.push(...x.operations.map((o) => ({ ...o, compte: compteDe(f) })));
+    couv.push({ compte: compteDe(f), du: x.du, au: x.au });
+  }
+  const regles = [...rcfg.comptes.flatMap((c) => (c.regles || []).map((r) => ({ ...r, comptes: [c.compte] }))), ...rcfg.regles];
+  const juge = jugerDebitsSociete({ operations, fichiers: [], regles, maintenant: MAINT });
+  const g = resumeGenerique({ lignes: juge.lignes, operations, couverture: couv, rcfg, docs, an: 2026, societe: 'FCI', maintenant: MAINT });
+  // janvier : titres couvert par le relevé qui reprend l'ancien solde du 31.07.2025 ; février à avril : titres présumé, excédent lu
+  assert.equal(g.mois['2026-01'].couvert, true);
+  assert.equal(g.mois['2026-01'].presumes, undefined);
+  for (const m of ['02', '03', '04']) assert.deepEqual([g.mois[`2026-${m}`].couvert, g.mois[`2026-${m}`].presumes], [true, ['512300']], m);
+  // juin, septembre : ni relevé d'excédent ni virement avec lui → présumés ; mai : un virement avec l'excédent sans son relevé → à vérifier
+  assert.deepEqual(g.mois['2026-06'].presumes, ['512200', '512300']);
+  assert.equal(g.mois['2026-06'].couvert, true);
+  assert.equal(g.mois['2026-05'].couvert, false);
+  assert.match(g.mois['2026-05'].nonCouverts[0], /^512200 \(1 virement/);
+  assert.equal(g.mois['2026-11'].couvert, false, 'relevé du compte courant de novembre absent');
+  // aucun papier rangé ici : chaque mois lu a des débits à justifier → rouge
+  const etat = appliquerCaseGenerique(etatDepuisFichiers(fci, lus([]), 2026, AUJ), g, idsGeneriques(fci));
+  assert.equal(note(etat, '2026-06').etat, 'manque');
+  assert.deepEqual(anomaliesNote(etat), []);
+  const noms = g.recurrents.map((r) => r.fournisseur);
+  assert.ok(noms.includes('axa vie'), noms.join(', ')); // prélèvement AXA de chaque mois, sans case de collecte
+  assert.ok(!noms.some((n) => /paypal|pret|urssaf|commission|cotis/.test(n)), noms.join(', ')); // sans facture par règle, ou PayPal
+});
+
+test('relevé aux lignes illisibles : mois pas couvert (jamais vert)', async () => {
+  const lit = (m) => fs.readFileSync(new URL(`./donnees/releves-fci-2026/2026-${m}.txt`, import.meta.url), 'utf8');
+  const lire = async () => ({ 512001: [{ nom: 'cc-01', texte: lit('01').replace('46,14 ¨', '46,15 ¨') }, { nom: 'cc-02', texte: lit('02') }] });
+  const { juge } = await debitsSociete('t', fci, 2026, new Map(), {}, lire, { aujourdhui: AUJ });
+  assert.equal(juge.generique.mois['2026-01'].couvert, false);
+  assert.deepEqual(juge.generique.mois['2026-01'].nonCouverts, ['512001']);
 });
