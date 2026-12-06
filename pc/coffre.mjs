@@ -80,7 +80,10 @@ foreach ($f in $d.chemins) {
   if (-not (Test-Path -LiteralPath $f)) { continue }
   Write-Output ('Lu : ' + $f)
   $lignes = @()
-  try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
+  try { $fs = $null
+    # Word ouvert ou OneDrive en train d'envoyer le fichier : il est bloqué quelques secondes, on réessaie (2 minutes au plus)
+    for ($i = 0; $i -lt 24 -and -not $fs; $i++) { try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite') } catch { if ($i -eq 23) { throw } ; Start-Sleep -Seconds 5 } }
+    $z = New-Object IO.Compression.ZipArchive($fs)
     if ($f -like '*.xlsx') {
       $S = @(); $e = $z.GetEntry('xl/sharedStrings.xml')
       if ($e) { $r = New-Object IO.StreamReader($e.Open()); [xml]$sx = $r.ReadToEnd(); $r.Close(); $S = @($sx.sst.si | ForEach-Object { $_.InnerText }) }
