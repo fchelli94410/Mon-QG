@@ -1,13 +1,13 @@
 // 06/12/2026, décision de Franck : « tout en FCI par défaut … je parlais de Bolt et de Uber. Ça veut dire que les
 // déplacements a priori sont des déplacements professionnels. Si ce n'est pas le cas, je le dirai directement par une remarque. »
 // Une course Bolt ou Uber (pas Uber Eats) payée sur un compte suivi a la destination « fci: … » par défaut, dite comme un défaut ;
-// une décision de Franck gagne toujours ; le reçu reste réclamé (note de frais FCI, ou « à justifier » sur PayPal) ;
+// une décision de Franck gagne toujours ; le reçu est réclamé une seule fois, par la note de frais FCI (PayPal compris : tests/paypal-ndf.test.js) ;
 // mois de notes de frais faites à la main (jusqu'à octobre 2026) : « personnel » comme avant.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { destinationParDefaut, POINTAGE } from '../api/_config.js';
 import { pointer } from '../robots/pointage.mjs';
-import { ventiler, noteDeFrais, ecarts, NDF_MANUELLES } from '../robots/depenses.mjs';
+import { ventiler, ajouterPaypal, noteDeFrais, ecarts, NDF_MANUELLES } from '../robots/depenses.mjs';
 import { jugerPaypal } from '../api/_paypal.js';
 
 const FCI_VTC = 'fci: Déplacement VTC (Bolt/Uber)';
@@ -64,22 +64,23 @@ test('note de frais FCI : la course va dans la note du mois, reçu MANQUANT et �
   assert.equal(ventiler([d('Société Générale', '2026-11-11', 16.9, 'CARTE UBER EATS')], [], societes()).length, 0, 'Uber Eats jamais pour FCI');
 });
 
-test('PayPal : Uber par défaut reste « à justifier » (reçu réclamé, bloquant après 45 jours) avec la destination proposée ; Uber Eats → personnel ; décision « perso » → perso', () => {
+test('PayPal : Uber par défaut → « fci par défaut » (reçu réclamé par la note de frais seule, pas « à justifier » ici) ; Uber Eats → personnel ; décision « perso » → perso', () => {
   const deps = [pp('Uber BV', '2026-11-02', 17.4), pp('Uber Eats', '2026-11-03', 21), pp('Bolt Operations OÜ', '2026-11-04', 12.5)];
   const j = jugerPaypal(deps, { decisions: { 'PayPal|2026-11-04|12,50': 'perso' }, comptes: [], maintenant: MAINTENANT });
-  assert.deepEqual(j.lignes.map((x) => [x.statut, x.raison]), [['à justifier', undefined], ['sans facture', 'personnel'], ['décidé', 'perso']]);
-  assert.deepEqual(j.aJustifier, [{ cle: 'PayPal|2026-11-02|17,40', date: '2026-11-02', nom: 'Uber BV', montant: 17.4, destination: FCI_VTC, proposition: RAISON }]);
-  const tard = jugerPaypal(deps.slice(0, 1), { comptes: [], maintenant: Date.parse('2027-01-20T12:00:00Z') });
-  assert.equal(tard.bloquant, true, 'sans reçu après 45 jours : bloquant');
+  assert.deepEqual(j.lignes.map((x) => [x.statut, x.raison, x.destination]), [['décidé', RAISON, FCI_VTC], ['sans facture', 'personnel', undefined], ['décidé', 'perso', undefined]]);
+  assert.deepEqual(j.aJustifier, [], 'une seule demande de reçu : celle de la note de frais FCI');
+  const ndf = ajouterPaypal([], j.lignes, {});
+  assert.deepEqual(ndf.map((l) => [l.cle, l.statut, l.raison]), [['PayPal|2026-11-02|17,40', 'à justifier', RAISON]]);
+  assert.equal(noteDeFrais(ndf, 'FCI', '2026-11').items[0].justificatif, 'MANQUANT');
 });
 
-test('PayPal financé par virement : prélèvement décidé « perso » → perso ; resté « à justifier » → destination FCI proposée ; prélèvement ambigu → « à justifier » comme avant', () => {
+test('PayPal financé par virement : prélèvement décidé « perso » → perso ; resté « à justifier » → FCI par défaut ; prélèvement ambigu → « à justifier » comme avant', () => {
   const fin = pp('Uber BV', '2026-11-02', 17.4, { financement: { type: 'virement', montant: 17.4 } });
   const sg = (date, statut, raison) => ({ cle: `SG|${date}|17,40`, compte: 'Société Générale', date, montant: 17.4, libelle: 'PRLV PAYPAL EUROPE', sens: 'debit', statut, ...(raison ? { raison } : {}) });
   const juge = (lignes) => jugerPaypal([fin], { pointage: { lignes }, comptes: [], maintenant: MAINTENANT }).lignes[0];
   assert.deepEqual([juge([sg('2026-11-04', 'décidé', 'perso')]).raison], ['perso']);
   const def = juge([sg('2026-11-04', 'à justifier')]);
-  assert.deepEqual([def.statut, def.destination, def.via], ['à justifier', FCI_VTC, 'SG|2026-11-04|17,40']);
+  assert.deepEqual([def.statut, def.destination, def.via], ['décidé', FCI_VTC, 'SG|2026-11-04|17,40']);
   const amb = juge([sg('2026-11-03', 'décidé', 'perso'), sg('2026-11-05', 'décidé', 'perso')]);
   assert.deepEqual([amb.statut, amb.ambigu, amb.destination], ['à justifier', ['SG|2026-11-03|17,40', 'SG|2026-11-05|17,40'], undefined]);
 });
