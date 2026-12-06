@@ -444,6 +444,22 @@
    "503000 (dépôt à terme)"
   ]
  },
+ "identite": {
+  "nom": "Chelsy Invest",
+  "siren": "535049019",
+  "source": "Kbis du 04/12/2024, OneDrive 22.Chelsy Invest/221 - Juridique (repris de config/suivi.json)"
+ },
+ "fec": {
+  "premierExercice": 2026,
+  "source": "cahier des charges compta, exigence S1 : FEC 2026 de FCI et de Chelsy produits par Mon QG ; 2025 et avant : FEC du cabinet"
+ },
+ "approbation": {
+  "note": "06/12/2026 (S5) : société civile : décisions des associés (api/_comptes_annuels.js). Affectation vide tant que Franck n'a pas décidé (qg_etat affectation:chelsy:<an>).",
+  "organe": "associes",
+  "echeance": "06-30",
+  "pretAvant": "06-15",
+  "source": "Code civil, art. 1856 (compte rendu de gestion aux associés au moins une fois par an) ; échéance du 30/06 et dossier prêt au 15/06 : cahier des charges compta, exigence S5 (délai des statuts à vérifier)"
+ },
  "tva": {
   "note": "06/12/2026 (S7) : Chelsy Invest est traitée non assujettie à la TVA (revenus : parts de SCI et placements, aucune facture avec TVA). Un compte 445 mouvementé est signalé (api/_societes_suivi.js).",
   "assujettie": false,

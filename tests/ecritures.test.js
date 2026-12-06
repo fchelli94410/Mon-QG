@@ -195,3 +195,21 @@ test('A18 : compte espèces titres FCI : achat et vente STMicro, plus-value en 7
   assert.equal(c['503128'].debit - c['503128'].credit, 0);
   assert.ok(t.points.some((p) => /Plus-value sur titres 503128 : 570.96/.test(p.titre)));
 });
+
+// 06/12 (2e relecture de COL12, M8) : opération de décembre N-1 sur le relevé de janvier N : gardée au 01/01/N, solde du 512 juste
+import { dansExercice } from '../api/_ecritures.js';
+import { lireReleveCA, classerOperations } from '../api/_releves.js';
+test('relevé de janvier avec une opération de décembre : passée au 01/01 avec sa date réelle, le 512 tombe sur le relevé', () => {
+  const t = 'Ancien solde créditeur au 31.12.2026 100,00\n30.12 02.01 Coupon Totalenergies 10,00 ¨\n05.01 05.01 Prlv Sfr 30,00 ¨\nTotal des opérations 30,00 10,00\nNouveau solde créditeur au 31.01.2027 80,00';
+  const cl = classerOperations(lireReleveCA(t, { an: 2027 }).operations, [{ re: 'Coupon', compte: '764000' }, { re: 'Sfr', compte: '626000' }], { banque: '512001' });
+  assert.equal(passer(cl.operations, { an: 2027 }).erreurs.length, 1, 'sans correction, l’opération de décembre est refusée');
+  const dx = dansExercice(cl.operations, 2027);
+  assert.equal(dx.decalees.length, 1);
+  assert.equal(dx.operations[0].date, '2027-01-01');
+  assert.equal(dx.operations[0].dateReelle, '2026-12-30');
+  assert.match(dx.operations[0].libelle, /opération du 30\/12\/2026/);
+  const p = passer(dx.operations, { an: 2027 });
+  assert.deepEqual(p.erreurs, []);
+  const banque = p.ecritures.flatMap((e) => e.lignes).filter((l) => l.compte === '512001').reduce((s, l) => s + l.debit - l.credit, 0);
+  assert.equal(10000 + banque, 8000, 'ancien solde + mouvements = nouveau solde du relevé');
+});

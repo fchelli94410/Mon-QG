@@ -86,15 +86,19 @@ assert.equal(ch.reportsProvisoires, null); // liasse 2025 corrigée reçue : plu
 assert.equal(li.b[218], ch.total.recettes);
 assert.equal(li.c.brutFin, 71859355); // 715 194 + 3 399,55 €
 assert.equal(li.a.empruntsN1, 47132400);
-// 06/12 (L8, CP17) : chaque ligne mixte du vrai registre 2026 recalculée au centime avec la quote-part de la config (64,1 %) :
-// 5 lignes de Saint-Maurice sont tronquées au lieu d'être arrondies (1 centime de moins chacune) : bloquant tant qu'elles ne sont pas corrigées
+// 06/12 (L8, CP17) : chaque ligne mixte du vrai registre 2026 recalculée au centime avec la quote-part de la config (64,1 %).
+// Le registre arrondit au plus proche (21 lignes sur 26 le montrent). 5 lignes ont 1 centime de moins : 3 fautes d'1 centime
+// (appels T1 et T2, taxe foncière) et 2 demi-centimes exacts (349,345 et 246,785) : « à noter », non bloquantes
 assert.deepEqual(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).map((x) => [x.objet, x.lu, x.attendu]), [
   ['Appel de fonds T1 2026', 100812, 100813], ['Appel de fonds T2 2026', 81570, 81571], ['Taxe foncière 2026', 118969, 118970],
   ['Travaux plomberie (acompte)', 34934, 34935], ['Travaux plomberie (solde)', 24678, 24679]]);
 assert.equal(controleQuotesParts(ch, BIENS).filter((x) => x.ok).length, 21);
+assert.ok(controleQuotesParts(ch, BIENS).filter((x) => !x.ok).every((x) => x.etat === 'a_noter' && !x.bloquant));
+assert.equal(controleQuotesParts(ch, BIENS).filter((x) => /demi-centime exact/.test(x.nom)).length, 2);
 // 06/12 (L2, L7, L14) : liasse 2026 avec ses recoupements : plaquette 2026 et FEC 2026 « à venir », prix d'achat hors terrain à renseigner
 const li26 = liasseLMNP(ch, { immobilisations: obj(j.Immobilisations), bilan: obj(j['Bilan N-1']), verifs: { an: 2026, fecPrec: null, fecAn: null, grandLivre: null } });
-assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_venir', 'ecart', 'inconnu']);
+assert.deepEqual([...new Set(li26.recoupements.filter((x) => !x.ok).map((x) => x.etat))].sort(), ['a_noter', 'a_venir', 'inconnu']);
+assert.equal(li26.points.filter((p) => /^À noter \(non bloquant\)/.test(p)).length, 5);
 assert.ok(li26.controles.some((x) => !x.ok && /prix d'achat hors terrain|composants/i.test(x.libelle)), 'composants non vérifiés = bloquant');
 assert.ok(!li26.controles.some((x) => /à venir/.test(x.libelle)), 'à venir : pas bloquant');
 assert.equal(recoupementsLMNP({ an: 2026, ch, liasse: li26, cfg: CONFIG_LMNP, close: true }).filter((x) => x.bloquant).length, 0);

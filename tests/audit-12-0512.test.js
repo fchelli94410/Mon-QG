@@ -172,6 +172,6 @@ test('m3 : l\'écran LMNP affiche notesFEC (note orange) ; fiable ne dépend pas
   assert.match(ecran, /notesFEC/);
   assert.match(ecran, /if \(!l\.length\) return noteFEC\(c\)/);
   const moteur = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
-  assert.match(moteur, /data\.notesFEC = notesFEC|\.\.\.\(notesFEC\.length \? \{ notesFEC \} : \{\}\)/); // 06/12 : FEC lus avant la liasse, notesFEC posé dans data
+  assert.match(moteur, /data\.notesFEC = notesFEC/);
   assert.doesNotMatch(moteur, /fiable:[^,]*notesFEC/);
 });

@@ -4,6 +4,7 @@
 // les lignes) ; « Je signe » refusé si un contrôle bloquant est rouge (FCR2) ; un chiffre changé après la signature l'annule (FCR4).
 // Règles pures, sans réseau (tests/feuille.test.js). Le calcul (liasse) est en centimes ; la feuille montre des euros arrondis.
 import { createHash } from 'node:crypto';
+import { ecartNotable } from './_ecart_n1.js'; // 06/12 (DC4) : seuil N/N-1 unique (config/commun.json › seuilsEcartN1)
 
 const valeurDe = (obj, chemin) => {
   if (Array.isArray(chemin)) return chemin.reduce((s, c) => { const neg = c.startsWith('-'); const v = valeurDe(obj, neg ? c.slice(1) : c); return v == null || s == null ? null : s + (neg ? -v : v); }, 0);
@@ -43,11 +44,13 @@ export function casesCalculeesIS(l) {
 export function construireFeuille(efi, calc, { an, sources = {}, n1 = null, maintenant = new Date().toISOString() }) {
   // 05/12 (FC1 sociétés) : la liasse IS est déjà en euros (efi.unite) ; ses cases à zéro ne sont pas à saisir (efi.masquerZeros)
   const euros = efi.unite === 'euros' ? (c) => (c == null ? null : Math.round(c)) : eurosDeCentimes, cent = efi.unite === 'euros' ? 100 : 1;
-  const controles = (calc.controles || []).map((c) => ({ nom: c.libelle || c.nom, ok: !!c.ok }));
-  const touche = (c, x) => c.nom.includes(x.formulaire) || (/^\w+$/.test(x.case) && new RegExp(`(^|[^\\w])${echappe(x.case)}([^\\w]|$)`).test(c.nom));
+  const controles = (calc.controles || []).map((c) => ({ nom: c.libelle || c.nom, ok: !!c.ok, ...(c.case ? { case: c.case, formulaire: c.formulaire } : {}) }));
+  // 06/12 (DC4) : un contrôle qui porte sa case (écart N/N-1) ne marque que la ligne de cette case
+  const touche = (c, x) => (c.case ? c.case === x.case && (!c.formulaire || c.formulaire === x.formulaire)
+    : c.nom.includes(x.formulaire) || (/^\w+$/.test(x.case) && new RegExp(`(^|[^\\w])${echappe(x.case)}([^\\w]|$)`).test(c.nom)));
   const lignes = efi.lignes.filter((x) => !efi.masquerZeros || valeurDe(calc, x.valeur) || (n1 && valeurDe(n1, x.valeur))).map((x, i) => {
     const c = valeurDe(calc, x.valeur), avant = n1 ? valeurDe(n1, x.valeur) : null;
-    const ecart = c != null && avant != null && (Math.abs(c - avant) * cent > 100000 || (avant !== 0 && Math.abs(c - avant) / Math.abs(avant) > 0.2));
+    const ecart = c != null && avant != null && ecartNotable((c * cent) / 100, (avant * cent) / 100);
     return { n: i + 1, formulaire: x.formulaire, case: x.case, clair: x.clair, montant: euros(c), sources: sources[x.source] || [], controles: controles.filter((k) => touche(k, x)), n1: euros(avant), ecartN1: !!ecart };
   });
   const sansSource = lignes.filter((x) => !x.sources.length).map((x) => ({ n: x.n, formulaire: x.formulaire, case: x.case }));

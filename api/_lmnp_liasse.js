@@ -125,6 +125,7 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   // s'ajoutent aux contrôles (feuille non signable), « à venir » reste affiché sans bloquer, jamais vert
   const recoupements = verifs ? recoupementsLMNP({ ...verifs, ch, liasse: { a: A, b: l, c: C, d: D, d2031 } }) : null;
   if (recoupements) controles.push(...controlesRecoupements(recoupements));
+  if (recoupements) points.push(...recoupements.filter((r) => r.etat === 'a_noter').map((r) => `À noter (non bloquant) : ${r.nom}`));
   return { b: l, c: C, a: A, d: D, d2031, d2031bis, e39, d2042, controles, points, erreurs: [...lu.erreurs, ...pN.erreurs], ...(recoupements ? { recoupements } : {}) };
 }
 

@@ -44,13 +44,16 @@ export function lireReleveCA(texte, { an }) {
   }
   if (!totaux) return { erreurs: [`relevé faux : ancien solde ${eur(ancien.c)} + crédits − débits ≠ nouveau solde ${eur(nouveau.c)}`], operations: [] };
 
+  // 06/12 : une opération de décembre lue sur le relevé de janvier est de l'année d'avant (mois après celui du relevé)
+  const anRel = Number(nouveau.date.slice(0, 4)) || an, moisRel = Number(nouveau.date.slice(5, 7));
+  const anOp = (mois) => (Number(mois) > moisRel ? anRel - 1 : anRel);
   /** @type {any[]} */
   const brutes = [];
   /** @type {any} */
   let cur = null;
   for (const l of t.split('\n').map((x) => x.trim())) {
     const d = /^(\d{2})\.(\d{2}) (\d{2})\.(\d{2}) (.*)$/.exec(l);
-    if (d) { cur = { date: `${an}-${d[2]}-${d[1]}`, libelle: d[5], detail: [] }; brutes.push(cur); }
+    if (d) { cur = { date: `${anOp(d[2])}-${d[2]}-${d[1]}`, libelle: d[5], detail: [] }; brutes.push(cur); }
     else if (!cur) continue;
     else if (/^(Date|opé\.|valeur|Total des|Nouveau solde|=== Page|þ$)/.test(l)) { if (!cur.montants) cur = null; continue; }
     else cur.detail.push(l);

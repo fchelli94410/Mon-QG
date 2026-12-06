@@ -91,11 +91,15 @@ test('L8 : quote-parts lues dans la config : Montévrain 27,94 %, Saint-Maurice 
   assert.deepEqual(q, { 'Montévrain': 27.94, 'Saint-Maurice': 64.1 });
 });
 
-test('L8 : chaque ligne mixte recalculée au centime (arrondi au plus proche) ; 1 centime d’écart bloque', () => {
+test('L8 : chaque ligne mixte recalculée au centime (arrondi au plus proche) ; 1 centime d’écart = à noter (non bloquant), plus = bloquant', () => {
   const qp = [{ nomCourt: 'Saint-Maurice', quotePart: 64.1 }, { nomCourt: 'Montévrain', quotePart: 27.94 }];
   assert.deepEqual(ko(controleQuotesParts(chDe('Saint-Maurice', [ligne(157275, 100813), ligne(37114, 23790)]), qp)), []); // 1 572,75 × 64,1 % = 1 008,13
-  const r = controleQuotesParts(chDe('Saint-Maurice', [ligne(157275, 100812)]), qp);
-  assert.deepEqual(ko(r).map((x) => [x.code, x.etat, x.bloquant, x.attendu, x.lu]), [['quote_part_ecart', 'ecart', true, 100813, 100812]]);
+  const r = controleQuotesParts(chDe('Saint-Maurice', [ligne(157275, 100812), ligne(54500, 34934), ligne(157275, 100811), ligne(157275, 100815)]), qp);
+  assert.deepEqual(ko(r).map((x) => [x.code, x.etat, x.bloquant, x.attendu, x.lu]), [
+    ['quote_part_a_noter', 'a_noter', false, 100813, 100812], // faute d'1 centime
+    ['quote_part_a_noter', 'a_noter', false, 34935, 34934], // 545 × 64,1 % = 349,345 : demi-centime exact
+    ['quote_part_ecart', 'ecart', true, 100813, 100811], ['quote_part_ecart', 'ecart', true, 100813, 100815]]);
+  assert.match(r[1].nom, /demi-centime exact/); assert.doesNotMatch(r[0].nom, /demi-centime/);
   assert.deepEqual(ko(controleQuotesParts(chDe('Montévrain', [ligne(105996, 29615, 'mixte 27,94 %')]), qp)), []);
   assert.equal(ko(controleQuotesParts(chDe('Saint-Maurice', [ligne(10000, 6000, 'Mixte 60 %')]), qp))[0].code, 'quote_part_taux', 'taux écrit ≠ taux de la config');
   assert.deepEqual(controleQuotesParts(chDe('Saint-Maurice', [ligne(10000, 10000, ''), ligne(10000, 0, 'Mixte 64,1 %', 'Perso')]), qp), [], 'lignes non mixtes ou non déduites : rien');
@@ -135,6 +139,17 @@ test('L14 : écart par compte nul → ok ; écart non expliqué → bloquant ; e
   assert.ok(ex.filter((x) => x.etat === 'explique').length === 2);
 });
 
+test('L14 : le sens du solde compte : solde inversé = rouge ; solde sans sens écrit = inconnu', () => {
+  const f = fec({ 706100: [0, 480235], 408100: [0, 103200] });
+  const inverse = comparerGrandLivreFEC(soldesGrandLivre('Compte 706100 LOYERS ARLES\nTotal compte 706100 4 802,35 0,00'), fec({ 706100: [0, 480235] }), {});
+  assert.deepEqual(inverse.map((x) => [x.etat, x.ok, x.ecart]), [['ecart', false, 960470]], 'débit au grand livre, crédit au FEC');
+  const un = (t) => comparerGrandLivreFEC(soldesGrandLivre(`Compte 408100 FNP\nTotal compte 408100 ${t}\nCompte 706100 LOYERS\nTotal compte 706100 0,00 4 802,35`), f, {}).find((x) => x.compte === '408100');
+  assert.deepEqual([un('1 032,00 C').etat, un('1 032,00 Créditeur').etat, un('-1 032,00').etat], ['ok', 'ok', 'ok']);
+  assert.deepEqual([un('1 032,00 D').etat, un('1 032,00 D').ok, un('1 032,00 Débiteur').ecart], ['ecart', false, 206400], 'solde inversé : rouge');
+  assert.deepEqual([un('1 032,00').etat, un('1 032,00').ok, un('1 032,00').bloquant], ['inconnu', false, true], 'sens non écrit : jamais vert');
+  assert.equal(un('1 000,00').etat, 'ecart', 'montant différent : rouge même sans sens');
+});
+
 test('L14 : grand livre ou FEC absent → inconnu / à venir, jamais vert', () => {
   const f = fec({ 606100: [100, 0] });
   assert.deepEqual(comparerGrandLivreFEC(null, f, {}).map((x) => [x.etat, x.ok]), [['inconnu', false]]);
@@ -156,7 +171,7 @@ test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → à venir ; année c
   const ch = chDe('Saint-Maurice', [ligne(157275, 100812)]);
   const r = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg });
   const codes = new Set(r.map((x) => x.code));
-  for (const c of ['plaquette_a_venir', 'gl_fec_a_venir', 'prix_a_renseigner', 'quote_part_ecart']) assert.ok(codes.has(c), c);
+  for (const c of ['plaquette_a_venir', 'gl_fec_a_venir', 'prix_a_renseigner', 'quote_part_a_noter']) assert.ok(codes.has(c), c);
   assert.ok(r.every((x) => x.exigence && ['L2', 'L7', 'L8', 'L14'].includes(x.exigence)));
   assert.ok(!r.some((x) => x.ok && !['ok', 'explique'].includes(x.etat)), 'vert seulement si vérifié');
   const close = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg, close: true });

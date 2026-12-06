@@ -181,6 +181,7 @@ export function etatPerso(base = BASE_COMMUNE) {
     loiFinances: suiviLoiFinances(FISCALITE.loiFinances2027, new Date().toISOString().slice(0, 10)), // 05/12 (faille A11)
     calendrier: echeances(CALENDRIER, new Date().toISOString().slice(0, 10), { perso: CONFIG_PERSO }), // 05/12 (faille A12)
     comparaisons: comparaisons(CONFIG_PERSO), // 05/12 (faille A08) : cases N-1 absentes en N signalées
+    aVerifier: Object.entries(CONFIG_PERSO).flatMap(([k, v]) => (/^annee\d{4}$/.test(k) && Array.isArray(/** @type {any} */ (v).aVerifier) ? /** @type {any} */ (v).aVerifier.map((texte) => ({ annee: Number(k.slice(5)), texte })) : [])), // 06/12 (P7)
     a2025: { ...ANNEE_2025, controle, controleOk: controle === ANNEE_2025.avis.impot, avecPinel: corrige, rejoue: rejouerAvis(ANNEE_2025), rejoueAvecPinel: rejouerAvis(ANNEE_2025, { pinel: ANNEE_2025.pinel }) },
     // 04/12 (audit M4) : même sens que le formulaire : revenu de gérant AVANT PER (1 500 € après PER + le PER)
     a2026: { ...d, sansSalaire: estimer2026(d.revenuGerantSansSalaire + d.per, d), cible: revenuPourPinel(d) }

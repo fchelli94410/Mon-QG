@@ -74,7 +74,8 @@ export function decisionGestionValide(cle, decision, soc = null) {
   const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
-  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -393,6 +394,7 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   }
   return { banque, erreurs };
 }
+const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
 export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
@@ -411,7 +413,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
   if (!rcfg) return { juge: null, erreurs: [] };
   const { relevesComptes, lireReleveCA } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
-  const erreurs = [], operations = [], regles = [];
+  const erreurs = [], operations = [], regles = [], couverture = [];
   for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
     const l = parCompte[c.compte];
     regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
@@ -421,13 +423,18 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
+      couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet »
     }
   }
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
   const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions });
-  return { juge: { ...juge, lignes: undefined, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+  // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
+  const { jugerEntrees } = await import('./_banque_entrees.js');
+  const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
+  const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
+  return { juge: { ...juge, lignes: undefined, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {
@@ -540,10 +547,20 @@ export function enFile(nom, fn) {
 }
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
   .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
-export async function deciderGestion(at, societe, an, cle, decision) {
+// 06/12 (2e relecture, COL12) : une décision sur une entrée (clé …|c, …|c2) garde le libellé de l'entrée (clé libelle|<clé>) :
+// sans libellé, refusée ; jugerEntrees la remet en question si le relevé dit autre chose. null = pas une entrée.
+export function libelleDecision(cle, libelle) {
+  if (!/^banque\|.*\|c\d*$/.test(String(cle || ''))) return null;
+  const l = String(libelle || '').trim();
+  if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
+  return { cle: `libelle|${cle}`, valeur: l };
+}
+export async function deciderGestion(at, societe, an, cle, decision, { libelle = '' } = {}) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
+  const lib = libelleDecision(cle, libelle);
+  if (lib && lib.erreur) return { erreur: lib.erreur };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const chemin = soc.decisions(an);
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
@@ -552,6 +569,7 @@ export async function deciderGestion(at, societe, an, cle, decision) {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
     const decisions = await lireJsonStrict(at, chemin);
     decisions[cle] = valeur;
+    if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
     if (/^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
     const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });

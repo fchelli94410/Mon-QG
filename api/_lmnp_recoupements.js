@@ -96,7 +96,7 @@ export function controleComposants(comp, biens) {
 const TAUX_ECRIT = /mixte\s*:?\s*(\d{1,3}(?:[,.]\d+)?)\s*%/i;
 /**
  * Chaque ligne de charge « mixte » (remarque) d'un bien : déductible = TTC × quote-part du bien (config), arrondi au centime le plus
- * proche (api/_controles.js quotePart). Un centime d'écart bloque ; un taux écrit différent de la config bloque ; bien sans
+ * proche (api/_controles.js quotePart). 1 centime d'écart = à noter ; plus = bloquant ; un taux écrit différent de la config bloque ; bien sans
  * quote-part dans la config = « à renseigner », bloquant.
  * @param {any} ch chiffres (biens[].lignesCharges) @param {any[]} biens config/lmnp.json › biens
  */
@@ -112,9 +112,12 @@ export function controleQuotesParts(ch, biens) {
       if (t === undefined) { res.push({ ...base, code: 'quote_part_a_renseigner', etat: 'a_renseigner', ok: false, nom: `${qui} : ligne mixte, quote-part du bien à renseigner (config/lmnp.json › quotePart)` }); continue; }
       const m = TAUX_ECRIT.exec(String(l.remarque || '')), ecrit = m ? Number(m[1].replace(',', '.')) : null;
       if (ecrit !== null && ecrit !== t) { res.push({ ...base, code: 'quote_part_taux', etat: 'ecart', ok: false, nom: `${qui} : « Mixte ${m && m[1]} % » écrit, la quote-part du bien est ${String(t).replace('.', ',')} %` }); continue; }
-      const attendu = quotePart(l.montant, Math.round(t * 100)).part;
-      if (l.deductible === attendu) res.push({ ...base, code: 'quote_part_ok', etat: 'ok', ok: true, attendu, nom: `${qui} : ${euros(l.montant)} × ${String(t).replace('.', ',')} % = ${euros(attendu)}` });
-      else res.push({ ...base, code: 'quote_part_ecart', etat: 'ecart', ok: false, attendu, nom: `${qui} : déductible ${euros(l.deductible)}, attendu ${euros(l.montant)} × ${String(t).replace('.', ',')} % = ${euros(attendu)} (écart ${euros(l.deductible - attendu)})` });
+      const q = quotePart(l.montant, Math.round(t * 100)), attendu = q.part, ecart = l.deductible - attendu, tx = String(t).replace('.', ',');
+      if (!ecart) res.push({ ...base, code: 'quote_part_ok', etat: 'ok', ok: true, attendu, nom: `${qui} : ${euros(l.montant)} × ${tx} % = ${euros(attendu)}` });
+      // relecture du 06/12 : le registre arrondit au plus proche ; 1 centime d'écart (faute de saisie ou demi-centime exact,
+      // ex. 545 × 64,1 % = 349,345) est « à noter », pas bloquant ; au-delà d'1 centime, l'écart bloque
+      else if (Math.abs(ecart) <= 1) res.push({ ...base, code: 'quote_part_a_noter', etat: 'a_noter', ok: false, bloquant: false, attendu, ecart, nom: `${qui} : déductible ${euros(l.deductible)}, ${euros(l.montant)} × ${tx} % = ${euros(attendu)} : 1 centime d'écart${Math.abs(q.arrondi) === 5000 ? ' (demi-centime exact)' : ''}, à noter` });
+      else res.push({ ...base, code: 'quote_part_ecart', etat: 'ecart', ok: false, attendu, ecart, nom: `${qui} : déductible ${euros(l.deductible)}, attendu ${euros(l.montant)} × ${tx} % = ${euros(attendu)} (écart ${euros(ecart)})` });
     }
   }
   return res;
@@ -126,10 +129,12 @@ const EN_TETE_NU = /^\s*([1-8]\d{2,9})\s+([A-Za-zÀ-ÿ][^\d]*)$/;
 const TOTAL = /^\s*(totaux|total)\b/i;
 const PAS_UN_COMPTE = /g[ée]n[ée]ral|classe|journal|livre|report|page|sous[- ]?total/i;
 const MONTANT = /(?<![\d,.])-?\d{1,3}(?:[   .]\d{3})*,\d{2}(?!\d)/g;
+const SENS = /^\s*(?:\(\s*)?([DC])(?:[ée]b(?:it(?:eur)?)?|b|r|r[ée]d(?:it(?:eur)?)?)?(?![A-Za-zÀ-ÿ])/i;
 const lireMontant = (s) => { const n = s.replace(/[   .]/g, '').replace(',', ''); return Number(n); };
 /**
  * Soldes du grand livre (texte d'un PDF ou d'un tableur) compte par compte : en-tête « Compte 606100 LIBELLÉ » (ou « 606100 LIBELLÉ »),
- * puis ligne « Total compte 606100 débit crédit [solde] ». Un seul montant sur la ligne de total = solde sans sens.
+ * puis ligne « Total compte 606100 débit crédit [solde] ». Un seul montant : solde avec son sens s'il est écrit (« D »/« C », « − » =
+ * créditeur), sinon sens inconnu (jamais vérifié vert).
  * @param {any} texte @returns {{ lu: boolean, comptes: Record<string, { lib: string, debit?: number, credit?: number, solde?: number }>, erreurs: string[] }}
  */
 export function soldesGrandLivre(texte) {
@@ -144,9 +149,15 @@ export function soldesGrandLivre(texte) {
       const m = /^\s*totaux?\s*(?:du\s+|de\s+)?(?:compte\s*)?:?\s*(\d{3,10})?/i.exec(l) || ['', undefined];
       const n = m[1] || num;
       if (!n) continue;
-      const a = [...l.slice(m[0].length).matchAll(MONTANT)].map((x) => lireMontant(x[0]));
+      const reste = l.slice(m[0].length), trouves = [...reste.matchAll(MONTANT)], a = trouves.map((x) => lireMontant(x[0]));
+      const nomC = n === num ? lib : '';
       if (!a.length) erreurs.push(`compte ${n} : total sans montant lisible (« ${l.trim()} »)`);
-      else comptes[n] = a.length === 1 ? { lib: n === num ? lib : '', solde: Math.abs(a[0]) } : { lib: n === num ? lib : '', debit: a[0], credit: a[1] };
+      else if (a.length > 1) comptes[n] = { lib: nomC, debit: a[0], credit: a[1] };
+      else { // un seul montant : solde signé si le sens est écrit (« D », « C », débiteur, créditeur, « − » = créditeur), sinon sens inconnu
+        const x = trouves[0], apres = SENS.exec(reste.slice(/** @type {number} */ (x.index) + x[0].length));
+        const sens = a[0] < 0 ? 'C' : apres ? apres[1].toUpperCase() : null;
+        comptes[n] = { lib: nomC, solde: sens === 'C' ? -Math.abs(a[0]) : Math.abs(a[0]), sens };
+      }
       num = null; continue;
     }
     const h = EN_TETE.exec(l) || (/^\s*(19|20)\d\d\s/.test(l) ? null : EN_TETE_NU.exec(l));
@@ -170,11 +181,13 @@ export function comparerGrandLivreFEC(gl, fec, explications = {}) {
   for (const num of [...new Set([...Object.keys(g), ...Object.keys(f)])].sort()) {
     const lg = g[num], lf = f[num], sf = lf ? lf.debit - lf.credit : 0;
     if (!lg && !sf) continue;
-    const ecart = !lg ? -sf : 'solde' in lg ? lg.solde - Math.abs(sf) : lg.debit - lg.credit - sf;
+    // relecture du 06/12 : le sens compte (solde inversé = rouge) ; un solde sans sens écrit ne se compare pas : « inconnu »
+    const ecart = !lg ? -sf : 'solde' in lg ? (lg.sens ? lg.solde - sf : Math.abs(lg.solde) - Math.abs(sf)) : lg.debit - lg.credit - sf;
     const lib = (lf && lf.lib) || (lg && lg.lib) || '';
     const base = { exigence: 'L14', compte: num, lib, ecart, bloquant: true };
     const x = (explications || {})[num];
-    if (!ecart) res.push({ ...base, code: 'gl_fec_ok', etat: 'ok', ok: true, nom: `Compte ${num} ${lib} : grand livre = FEC` });
+    if (lg && 'solde' in lg && !lg.sens && !ecart && sf) res.push({ ...base, code: 'gl_fec_sens_inconnu', etat: 'inconnu', ok: false, nom: `Compte ${num} ${lib} : même montant que le FEC, mais le sens du solde (débiteur ou créditeur) n'est pas écrit dans le grand livre : non vérifié` });
+    else if (!ecart) res.push({ ...base, code: 'gl_fec_ok', etat: 'ok', ok: true, nom: `Compte ${num} ${lib} : grand livre = FEC` });
     else if (explique(x, ecart)) res.push({ ...base, code: 'gl_fec_explique', etat: 'explique', ok: true, nom: `Compte ${num} ${lib} : écart ${euros(ecart)} expliqué (${x.raison})` });
     else res.push({ ...base, code: 'gl_fec_ecart', etat: 'ecart', ok: false, nom: `Compte ${num} ${lib} : grand livre − FEC = ${euros(ecart)}${lg ? '' : ' (compte absent du grand livre)'}, non expliqué` });
   }

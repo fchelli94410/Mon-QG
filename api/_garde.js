@@ -175,6 +175,9 @@ export function aTrancherGestion(etats) {
     // 05/12 (COL5) : débits de la banque sans papier ni décision (FCI, Chelsy)
     const aj = (d && d.banque && d.banque.aJustifier) || [];
     if (aj.length) l.push(`${d.nom} · banque : ${aj.length} débit${aj.length > 1 ? 's' : ''} à justifier (${aj.slice(0, 3).map((x) => `${x.date.split('-').reverse().join('/')} ${x.libelle.slice(0, 30)} ${x.montant} €`).join(', ')}${aj.length > 3 ? ', …' : ''})`);
+    // 06/12 (COL12) : entrées d'argent inconnues = question obligatoire
+    const eq = (d && d.banque && d.banque.entrees && d.banque.entrees.questions) || [];
+    if (eq.length) l.push(`${d.nom} · banque : ${eq.length} entrée${eq.length > 1 ? 's' : ''} d'argent inconnue${eq.length > 1 ? 's' : ''}, question obligatoire (${eq.slice(0, 3).map((x) => `${x.date.split('-').reverse().join('/')} ${x.libelle.slice(0, 30)} ${x.montant} €`).join(', ')}${eq.length > 3 ? ', …' : ''})`);
   }
   for (const d of etats || []) for (const g of (d && d.groupes) || []) {
     const n = (g.aClasser || []).length;
@@ -224,6 +227,10 @@ export async function papiers({ annee } = {}) {
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
   if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
+  // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
+  // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
+  // jamais cochées par l'outil
+  for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) await tacheGarde(t, t.date || quand);
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
   return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
 }
