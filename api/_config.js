@@ -124,6 +124,10 @@ fisc.baremeIR = { ...fisc.baremeIR, tranches: fisc.baremeIR.tranches.map(([haut,
 export const FISCALITE = fisc;
 export const FISCALITE_BRUT = lire('fiscalite.json'); // 05/12 (R2) : texte brut, pour l'empreinte des règles gelées (api/_regles_gel.js)
 export const POINTAGE = chiffres('pointage.json');
+/** 06/12 (décision de Franck) : destination par défaut d'un débit sans décision (« fci: … » pour une course Bolt ou Uber,
+ * config/pointage.json › parDefaut), ou null ; jamais pour un compte de FCI ou de Chelsy (dépense de la société elle-même). */
+export const destinationParDefaut = (libelle, compte = '') => (/^(FCI|Chelsy)/.test(String(compte || '')) ? null
+  : ((POINTAGE.parDefaut || []).find(([re]) => re.test(String(libelle || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' '))) || [])[1] || null);
 export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique des attentes (04/12)
 /** @type {typeof import('../config/liasse_is.json')} */
 export const LIASSE_IS = chiffres('liasse_is.json'); // 05/12 : passage des comptes aux cases 2033 (sociétés à l'IS)

@@ -101,7 +101,8 @@ test('6. etat_gestion : relevé PDF lu sans jugement = bloquant, comme la feuill
 test('7. règles « sans facture » : seulement celles marquées pour PayPal (« Franck Dupont » n’est pas un virement entre comptes)', () => {
   const d = deps(csv(paie('05/03/2026', '10:00:00', 'Franck Dupont', '40,00'), paie('06/03/2026', '10:00:00', 'Bolt Operations OÜ', '12,50')));
   const j = jugerPaypal(d.depenses, { maintenant: MAINTENANT });
-  assert.deepEqual(j.lignes.map((x) => [x.statut, x.raison]), [['à justifier', undefined], ['sans facture', 'personnel']]);
+  assert.deepEqual(j.lignes.map((x) => [x.statut, x.raison]), [['à justifier', undefined], ['décidé', 'fci: Déplacement VTC (Bolt/Uber)']], 'Bolt : FCI par défaut (06/12)');
+  assert.deepEqual(jugerPaypal(deps(csv(paie('07/03/2026', '10:00:00', 'Uber Eats', '18,00'))).depenses, { maintenant: MAINTENANT }).lignes.map((x) => x.raison), ['personnel']);
 });
 
 test('8. plusieurs exports : une opération vue deux fois compte une fois ; remboursement cherché dans tous les fichiers', async () => {

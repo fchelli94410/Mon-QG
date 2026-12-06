@@ -1,7 +1,7 @@
 // Pointage bancaire LMNP (09/11, décision de Franck) : chaque sortie d'argent des comptes des biens doit avoir un justificatif.
 // Le robot lit les relevés (texte extrait par pdftotext -layout), trouve les débits, et cherche un justificatif dans OneDrive.
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
-import { POINTAGE as CONFIG_POINTAGE } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
+import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
@@ -141,7 +141,7 @@ export function pointer(ops, justifs, decisions = {}) {
   const couples = [];
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
-    if (decisions[cleDe(o)] || regleDe(o, lib)) return;
+    if (decisions[cleDe(o)] || destinationParDefaut(o.libelle, o.compte) || regleDe(o, lib)) return;
     const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
     const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
@@ -164,6 +164,9 @@ export function pointer(ops, justifs, decisions = {}) {
     const cle = cleDe(o);
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
+    // 06/12 (décision de Franck) : course Bolt ou Uber = FCI par défaut, comme « fci: … » ; le reçu va dans la note de frais FCI
+    const defaut = destinationParDefaut(o.libelle, o.compte);
+    if (defaut) { resultat.push({ ...o, cle, statut: 'décidé', raison: defaut, parDefaut: true }); continue; }
     const regle = regleDe(o, lib);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const bienRe = bienDe(o);

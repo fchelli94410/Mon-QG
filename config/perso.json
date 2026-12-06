@@ -375,7 +375,7 @@
    "regles": [
     "personnel"
    ],
-   "noteRegles": "06/12 (relecture COL5) : raisons des règles « sans facture » du pointage (config/pointage.json › sansFacture) qui valent aussi pour un nom de marchand PayPal (Bolt, Uber… = personnel). Les autres règles visent des libellés bancaires (« virement entre tes comptes ») et ne s'appliquent jamais à un nom de marchand."
+   "noteRegles": "06/12 (relecture COL5) : raisons des règles « sans facture » du pointage (config/pointage.json › sansFacture) qui valent aussi pour un nom de marchand PayPal (Uber Eats, Uber One, Basic Fit… = personnel). Les autres règles visent des libellés bancaires (« virement entre tes comptes ») et ne s'appliquent jamais à un nom de marchand. 06/12 (décision de Franck) : une course Bolt ou Uber n'est plus « personnel » : elle est « fci: Déplacement VTC (Bolt/Uber) » par défaut (config/pointage.json › parDefaut), sur PayPal comme sur les comptes ; une décision de Franck sur la dépense gagne toujours ; le reçu reste à rattacher (note de frais FCI)."
   },
   "feuilleDepuis": 2026,
   "noteFeuille": "La ligne banque de la feuille de contrôle perso ne vaut que pour les années pas encore déposées, à partir de 2026 ; une année déposée (cases2042.source = PDF de la déclaration déposée) ou close (config/lmnp.json › anneesCloses) en est exemptée."

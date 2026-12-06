@@ -46,9 +46,18 @@
   ],
   [
    {
-    "re": "basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber|bolt|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue"
+    "re": "basic fit|bourse direct|contribution sociale|pr[ée]l[èe]vement solidarit|servant d.acompte|dette sociale|cpam|uber ?\\*? ?eats|uber ?\\*? ?one|bolt food|sncf|tam montpellier|naia lab|sahagun|playtomic|ret dab|ovh sas|wise avenue"
    },
    "personnel"
+  ]
+ ],
+ "noteParDefaut": "06/12/2026, décision de Franck : « tout en FCI par défaut … je parlais de Bolt et de Uber. Ça veut dire que les déplacements a priori sont des déplacements professionnels. Si ce n'est pas le cas, je le dirai directement par une remarque. » Une course Bolt ou Uber (libellé bolt, uber, uber.com, UBR* ; jamais Uber Eats, Uber One ni Bolt Food, qui restent « personnel ») payée sur un compte suivi (perso, LMNP, PayPal ; pas un compte de FCI ou de Chelsy) prend la destination « fci: … » comme une décision de Franck (api/_config.js › destinationParDefaut) ; une décision de Franck sur le débit (« perso » ou autre) gagne toujours. Le reçu reste à rattacher comme pour tout frais FCI : note de frais FCI, FCI/214 - Factures fournisseurs et frais/FRAIS 2026/<MMAA>.",
+ "parDefaut": [
+  [
+   {
+    "re": "^(?!.*(\\beats\\b|\\bbolt food\\b|\\buber ?\\*? ?one\\b)).*(\\bbolt\\b|\\bubr\\b|\\buber\\b)"
+   },
+   "fci: Déplacement VTC (Bolt/Uber)"
   ]
  ],
  "fournisseurs": [
