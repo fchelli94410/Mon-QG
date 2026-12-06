@@ -298,7 +298,7 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
  * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). Lectures en parallèle ; le pointage lu UNE fois sert
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
- *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null }>,
+ *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
  *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string> }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
@@ -320,6 +320,7 @@ export async function rienEnTropNuit(an, deps = {}) {
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
   if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
+  if (pp.erreurRecus) erreurs.push(`PayPal : reçus fiscaux des dons non lus (${pp.erreurRecus}) : dons laissés « à justifier »`);
   const { _maj, ...decisions } = dec || {};
   const r = rienEnTrop({ fiches: lus.fiches, factures: lus.factures || new Map(), pointage, paypal: pp.lignes || [], decisions, decisionsPointage, an, aujourdhui: auj, closes });
   let poser = deps.poser;
@@ -338,7 +339,11 @@ async function paypalJuge(pointage, decisions, { at, an, auj }) {
   const p0 = await bp.paypalPartage(an, () => bp.etatPaypal(an, { ...bp.paypalOneDrive(at, an), aujourdhui: auj }));
   if (!Array.isArray(p0 && p0.depenses)) return { lignes: [], erreur: (p0 && p0.erreur) || `PayPal non jugé (${(p0 && p0.etat) || 'relevé absent'})` };
   const { jugerPaypal } = await import('./_paypal.js');
-  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes };
+  // 06/12 : reçus fiscaux des dons (même jugement que l'outil perso) ; dossier non lu = dons « sans facture », jamais plus
+  // dossier non lu : dons « à justifier » et la panne dite (relecture du 06/12 : plus jamais avalée)
+  let erreurRecus = null;
+  const recus = p0.depenses.some((d) => d.don) ? await bp.recusDonsOneDrive(at, Number(an)).catch((e) => { if (e.reconnect) throw e; erreurRecus = e.message; return null; }) : null;
+  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], recus, erreurRecus, maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes, ...(erreurRecus ? { erreurRecus } : {}) };
 }
 
 // Fiches de qg_pieces des sociétés et des biens LMNP de l'année (date de la fiche : période, date du nom, sinon nom ou dossier),

@@ -406,8 +406,16 @@ async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps, annulees
     if (typeof d !== 'object' || Array.isArray(d)) { erreur = 'décisions du pointage illisibles : dépenses PayPal jugées sans elles'; return {}; }
     return d;
   }, (e) => { if (e.reconnect) throw e; erreur = `décisions du pointage non lues (${e.message}) : dépenses PayPal jugées sans elles`; return {}; });
+  // 06/12 (COL5, règle perso des dons) : reçus fiscaux de l'année (tests : deps.recusDons) ; dossier non lu = reçus « non vérifié »
+  // (un appelant qui passe son propre `lire` doit passer aussi deps.recusDons : sinon dossier « non lu », dons « à justifier »)
+  let recus = null, erreurRecus = null;
+  if (depenses.some((d) => d.don)) {
+    const r0 = deps.recusDons;
+    const lireRecus = r0 !== undefined ? async () => (typeof r0 === 'function' ? r0() : r0) : lire ? async () => { throw new Error('dossier des reçus non lu'); } : () => import('./_banque_perso.js').then((m) => m.recusDonsOneDrive(at, Number(an)));
+    recus = await Promise.resolve().then(lireRecus).then((x) => (Array.isArray(x) ? x : (erreurRecus = 'liste des reçus illisible', null)), (e) => { if (e.reconnect) throw e; erreurRecus = e.message; return null; });
+  }
   const { jugerPaypal } = await import('./_paypal.js');
-  return { ...jugerPaypal(depenses, { pointage, decisions, annulees, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
+  return { ...jugerPaypal(depenses, { pointage, decisions, annulees, recus, erreurRecus, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
 }
 /** 06/12 : dépenses PayPal perso jugées (lignes de jugerPaypal) pour la note de frais FCI du robot (robots/depenses.mjs › ajouterPaypal) ;
  * relevé absent ou illisible : aucune ligne et l'erreur dite. */
@@ -419,7 +427,7 @@ export async function paypalJugees(at, an, lire = null, deps = {}) {
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
-export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any }} */ ({})) {
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any, recusDons?: any }} */ ({})) {
   // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
