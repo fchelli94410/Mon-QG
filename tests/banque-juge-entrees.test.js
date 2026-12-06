@@ -177,3 +177,25 @@ test('M8 : relevé de janvier : une opération de décembre est de l’année d�
   assert.deepEqual(r.erreurs, []);
   assert.deepEqual(r.operations.map((o) => o.date), ['2026-12-30', '2027-01-05']);
 });
+
+// 06/12 (2e relecture) : libellé gardé avec la décision d'une entrée ; « |c01 » refusé
+import { libelleDecision } from '../api/_gestion.js';
+import { cleLibelle } from '../api/_banque_entrees.js';
+test('décision d’entrée : libellé obligatoire et gardé ; libellé changé sur le relevé = question qui revient', () => {
+  const cle = 'banque|512001|2026-10-25|300.00|c';
+  assert.match(libelleDecision(cle, '').erreur, /libellé de l’entrée obligatoire/);
+  assert.deepEqual(libelleDecision(cle, 'Virement Sarl Xyz'), { cle: 'libelle|' + cle, valeur: 'Virement Sarl Xyz' });
+  assert.equal(libelleDecision('banque|512001|2026-10-25|300.00', ''), null, 'un débit n’en a pas besoin');
+  const d = { [cle]: 'entrée : acompte client', [cleLibelle(cle)]: 'Virement Sarl Xyz' };
+  const meme = jugerEntrees({ operations: [entree('2026-10-25', 'virement  SARL xyz', 300)], decisions: d });
+  assert.equal(meme.lignes[0].statut, 'décidée');
+  const autre = jugerEntrees({ operations: [entree('2026-10-25', 'Virement Autre Client', 300)], decisions: d });
+  assert.equal(autre.lignes[0].statut, 'question');
+  assert.equal(autre.bloquant, true);
+  assert.match(autre.questions[0].question, /avait été donnée pour « Virement Sarl Xyz », le libellé ne correspond plus/);
+});
+test('clé d’entrée : « |c01 » refusé, « |c10 » accepté', () => {
+  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
+  assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c01', 'entrée : acompte', fci), false);
+  assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c10', 'entrée : acompte', fci), true);
+});

@@ -14,6 +14,10 @@ import { cleBanque } from './_banque_societe.js';
 
 // clé d'une entrée : sens « c » et rang de l'entrée identique du jour (même compte, date, montant)
 export const cleEntree = (o, rang = 1) => `${cleBanque(o)}|c${rang > 1 ? rang : ''}`;
+// 06/12 (2e relecture) : le libellé de l'entrée est gardé avec sa décision (clé libelle|<clé>) ; si le relevé dit autre chose
+// (relevé corrigé, autre entrée au même rang), la décision ne vaut plus : la question revient, avec la raison.
+export const cleLibelle = (cle) => `libelle|${cle}`;
+const plat = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const re = (x) => (x instanceof RegExp ? x : new RegExp(x, 'i'));
 const fr = (d) => String(d).split('-').reverse().join('/');
 const euros = (m) => Number(m).toFixed(2).replace('.', ',') + ' €';
@@ -60,7 +64,11 @@ export function jugerEntrees({ operations, regles = [], familles = [], decisions
     const k = cleBanque(o), rang = (rangs.get(k) || 0) + 1;
     rangs.set(k, rang);
     const base = { cle: cleEntree(o, rang), compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'credit' };
-    if (decisions[base.cle]) return { ...base, statut: 'décidée', raison: decisions[base.cle] };
+    if (decisions[base.cle]) {
+      const lib = decisions[cleLibelle(base.cle)];
+      if (lib == null || plat(lib) === plat(o.libelle)) return { ...base, statut: 'décidée', raison: decisions[base.cle], ...(lib == null ? { libelleNonGarde: true } : {}) };
+      return { ...base, statut: 'question', libelleChange: lib, question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : la réponse « ${decisions[base.cle]} » avait été donnée pour « ${lib} », le libellé ne correspond plus : c'est quoi ?` };
+    }
     const r = regleDe(o);
     if (r && pourEntree(r)) return { ...base, statut: 'classée', compteProbable: r.compte, lib: r.lib };
     const f = r ? null : familleDe(o);

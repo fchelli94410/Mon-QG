@@ -83,7 +83,9 @@ export function sirenDe(id) {
   const t = String(id || '').replace(/[\s.]/g, '').toUpperCase();
   const tva = /^FR([0-9A-Z]{2})(\d{9})$/.exec(t);
   if (tva) return luhn(tva[2]) && Number(tva[1]) === (12 + 3 * (Number(tva[2]) % 97)) % 97 && /^\d\d$/.test(tva[1]) ? tva[2] : null;
-  if (/^\d{14}$/.test(t)) return luhn(t) && luhn(t.slice(0, 9)) ? t.slice(0, 9) : null;
+  // SIRET de La Poste (SIREN 356000000) : la somme des 14 chiffres est un multiple de 5 (pas la clé de Luhn)
+  const laPoste = (x) => x.startsWith('356000000') && [...x].reduce((a, c) => a + Number(c), 0) % 5 === 0;
+  if (/^\d{14}$/.test(t)) return (luhn(t) || laPoste(t)) && luhn(t.slice(0, 9)) ? t.slice(0, 9) : null;
   return /^\d{9}$/.test(t) && luhn(t) ? t : null;
 }
 
@@ -93,11 +95,11 @@ function lireCII(r) {
   const tx = enfant(r, 'SupplyChainTradeTransaction');
   const vendeur = chemin(tx, 'ApplicableHeaderTradeAgreement', 'SellerTradeParty');
   const reglement = enfant(tx, 'ApplicableHeaderTradeSettlement');
-  const devise = val(enfant(reglement, 'InvoiceCurrencyCode')) || 'EUR';
+  const devise = val(enfant(reglement, 'InvoiceCurrencyCode')).toUpperCase() || 'EUR'; // « eur » = EUR
   const somme = enfant(reglement, 'SpecifiedTradeSettlementHeaderMonetarySummation');
   // la TVA peut être donnée deux fois (devise de la facture et devise de la TVA) : on prend celle de la facture
   const tvas = enfants(somme, 'TaxTotalAmount');
-  const tva = tvas.find((t) => !t.attrs.currencyID || t.attrs.currencyID === devise) || tvas[0];
+  const tva = tvas.find((t) => !t.attrs.currencyID || String(t.attrs.currencyID).toUpperCase() === devise) || tvas[0];
   const ids = [
     chemin(vendeur, 'SpecifiedLegalOrganization', 'ID'),
     ...enfants(vendeur, 'SpecifiedTaxRegistration').map((x) => enfant(x, 'ID'))
@@ -119,19 +121,20 @@ function lireCII(r) {
 }
 
 function lireUBL(r) {
-  const devise = val(enfant(r, 'DocumentCurrencyCode')) || 'EUR';
+  const devise = val(enfant(r, 'DocumentCurrencyCode')).toUpperCase() || 'EUR';
   const partie = chemin(r, 'AccountingSupplierParty', 'Party');
   const legal = enfant(partie, 'PartyLegalEntity');
   const total = enfant(r, 'LegalMonetaryTotal');
   const tvas = enfants(r, 'TaxTotal').map((t) => enfant(t, 'TaxAmount')).filter(Boolean);
-  const tva = tvas.find((t) => !t.attrs.currencyID || t.attrs.currencyID === devise) || tvas[0];
+  const tva = tvas.find((t) => !t.attrs.currencyID || String(t.attrs.currencyID).toUpperCase() === devise) || tvas[0];
   const ids = [
     enfant(legal, 'CompanyID'),
     enfant(partie, 'EndpointID'),
     ...enfants(partie, 'PartyIdentification').map((x) => enfant(x, 'ID')),
     ...enfants(partie, 'PartyTaxScheme').map((x) => enfant(x, 'CompanyID'))
   ];
-  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val(enfant(r, 'IssueDate')));
+  // date UBL avec fuseau permise (« 2026-01-15Z », « 2026-01-15+01:00 ») : le jour écrit est gardé
+  const date = /^(\d{4})-(\d{2})-(\d{2})(?:Z|[+-]\d{2}:\d{2})?$/.exec(val(enfant(r, 'IssueDate')));
   const alertes = [];
   return {
     numero: val(enfant(r, 'ID')),
@@ -184,12 +187,13 @@ export function lireFactureXml(xml) {
 // ---------- XML rangé dans un PDF Factur-X ----------
 // Cherche les fichiers joints du PDF (objets « /Type /EmbeddedFile ») et rend leur contenu (décompressé si FlateDecode).
 // Le Buffer reçu n'est pas modifié.
-export const XML_MAX = 5e6;
+export const XML_MAX = 5e6, TOTAL_MAX = 1e7; // 06/12 (2e relecture) : 10 Mo décompressés au plus pour tout le PDF
 export function xmlsDuPdf(buf) {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
   const s = b.toString('latin1');
   if (!s.startsWith('%PDF')) return [];
   const sortie = [];
+  let reste = TOTAL_MAX;
   const reperes = /\/Type\s*\/EmbeddedFile(?![A-Za-z])/g;
   let m;
   while ((m = reperes.exec(s))) {
@@ -207,7 +211,13 @@ export function xmlsDuPdf(buf) {
     let donnees = b.subarray(i, fin);
     if (/\/FlateDecode/.test(dico)) {
       // 06/12 (relecture G2) : jamais plus de 5 Mo décompressés (bombe de décompression : XML ignoré)
-      try { donnees = zlib.inflateSync(donnees, { maxOutputLength: XML_MAX }); } catch { continue; }
+      if (reste <= 0) break;
+      try { donnees = zlib.inflateSync(donnees, { maxOutputLength: Math.min(XML_MAX, reste) }); } catch (e) {
+        // trop gros : le travail de décompression déjà fait compte dans le plafond du PDF ; flux abîmé : ignoré
+        if (e && /** @type {any} */ (e).code === 'ERR_BUFFER_TOO_LARGE') reste -= Math.min(XML_MAX, reste);
+        continue;
+      }
+      reste -= donnees.length;
     } else if (/\/Filter/.test(dico)) continue; // autre compression : non lue (dit par l'appelant : pas de XML trouvé)
     sortie.push(donnees.toString('utf8'));
   }

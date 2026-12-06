@@ -75,7 +75,7 @@ export function decisionGestionValide(cle, decision, soc = null) {
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
   // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
-  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|\d\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|[1-9]\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -547,10 +547,20 @@ export function enFile(nom, fn) {
 }
 export const chiffrePresent = (notes, { an, cle, libelle, montant }) => ((notes || {})[`annee${an}`] || [])
   .some((x) => x && (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase()) && x.montant === montant);
-export async function deciderGestion(at, societe, an, cle, decision) {
+// 06/12 (2e relecture, COL12) : une décision sur une entrée (clé …|c, …|c2) garde le libellé de l'entrée (clé libelle|<clé>) :
+// sans libellé, refusée ; jugerEntrees la remet en question si le relevé dit autre chose. null = pas une entrée.
+export function libelleDecision(cle, libelle) {
+  if (!/^banque\|.*\|c\d*$/.test(String(cle || ''))) return null;
+  const l = String(libelle || '').trim();
+  if (!l || l.length > 200) return { erreur: 'libellé de l’entrée obligatoire (banque.entrees.questions[].libelle)' };
+  return { cle: `libelle|${cle}`, valeur: l };
+}
+export async function deciderGestion(at, societe, an, cle, decision, { libelle = '' } = {}) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const soc = societeDe(societe);
   if (!soc || !decisionGestionValide(cle, decision, soc)) return { erreur: 'décision illisible' };
+  const lib = libelleDecision(cle, libelle);
+  if (lib && lib.erreur) return { erreur: lib.erreur };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const chemin = soc.decisions(an);
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
@@ -559,6 +569,7 @@ export async function deciderGestion(at, societe, an, cle, decision) {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
     const decisions = await lireJsonStrict(at, chemin);
     decisions[cle] = valeur;
+    if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
     if (/^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
     const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });

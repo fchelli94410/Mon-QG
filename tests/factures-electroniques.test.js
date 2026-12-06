@@ -158,3 +158,26 @@ test('M7 : clé du n° de TVA français contrôlée ; Luhn sur les 14 chiffres d
   assert.equal(sirenDe('12345678200015'), null);
   assert.equal(sirenDe('12345678200002'), '123456782');
 });
+
+// 06/12 (2e relecture) : plafond total par PDF, devise en minuscules, date UBL avec fuseau, SIRET de La Poste
+import { TOTAL_MAX } from '../api/_facturx.js';
+test('plafond de 10 Mo décompressés pour tout le PDF : les XML suivants sont ignorés', () => {
+  assert.equal(TOTAL_MAX, 1e7);
+  const flux = (b) => Buffer.concat([Buffer.from(`<< /Type /EmbeddedFile /Filter /FlateDecode /Length ${b.length} >>\nstream\n`), b, Buffer.from('\nendstream\nendobj\n')]);
+  const gros = zlib.deflateSync(Buffer.alloc(4.5e6, 32)), xml = zlib.deflateSync(Buffer.from(ciiTexte()));
+  const pdf = (...l) => Buffer.concat([Buffer.from('%PDF-1.7\n'), ...l.map((b, i) => Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), flux(b)]))]);
+  assert.equal(xmlsDuPdf(pdf(gros, gros, xml)).length, 3, '9 Mo + le XML : sous le plafond');
+  assert.equal(xmlsDuPdf(pdf(gros, gros, gros, xml)).length, 2, 'le 3e gros flux dépasse : lui et la suite sont ignorés');
+});
+test('devise « eur » en minuscules = EUR ; date UBL avec fuseau acceptée ; SIRET de La Poste accepté', () => {
+  const eur = lireFactureXml(ciiTexte().replace('<ram:InvoiceCurrencyCode>EUR', '<ram:InvoiceCurrencyCode>eur').replace('currencyID="EUR"', 'currencyID="eur"')).facture;
+  assert.equal(eur.devise, 'EUR');
+  assert.equal(eur.alertes, undefined);
+  assert.equal(eur.tva, 2469);
+  const ubl = lire('facture-ubl.xml').toString('utf8');
+  assert.equal(lireFactureXml(ubl.replace('<cbc:IssueDate>2026-11-03', '<cbc:IssueDate>2026-01-15Z')).facture.date, '2026-01-15');
+  assert.equal(lireFactureXml(ubl.replace('<cbc:IssueDate>2026-11-03', '<cbc:IssueDate>2026-01-15+01:00')).facture.date, '2026-01-15');
+  assert.match(lireFactureXml(ubl.replace('<cbc:IssueDate>2026-11-03', '<cbc:IssueDate>2026-01-15T10')).erreur, /date/);
+  assert.equal(sirenDe('35600000000010'), '356000000');
+  assert.equal(sirenDe('35600000000011'), null);
+});
