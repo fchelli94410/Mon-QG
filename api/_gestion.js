@@ -391,18 +391,19 @@ const caches = new Map(); // société|an → { t, data }
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
-const ENVOIS = new Map(); // an → { t, p } : mails envoyés de l'année (lecture lente), communs aux 4 sociétés
+export const ENVOIS = new Map(); // an → { t, p } : mails envoyés de l'année (lecture lente), communs aux 4 sociétés
 // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
 // 05/12 soir (chronomètre) : cette lecture prenait 10 à 17 s et chaque société la refaisait : gardée 10 min, commune aux 4
 // 06/12 : la lecture EN COURS est partagée aussi (2 sociétés calculées en même temps la faisaient chacune) ; échec ou liste coupée
 // au plafond = pas gardée, relue au prochain appel (comme avant)
-/** @param {number} an @returns {Promise<{ l: any[], coupe: boolean }>} */
-function mailsEnvoyes(an) {
+// 06/12 (relecture) : chaque page coupée à 15 s (AbortSignal) : une base qui ne répond pas ne bloque plus le calcul ni les suivants
+/** @param {number} an @param {{ lire?: (path: string, o: { signal: AbortSignal }) => Promise<any>, delai?: number }} [o] @returns {Promise<{ l: any[], coupe: boolean }>} */
+export function mailsEnvoyes(an, { lire, delai = 15000 } = {}) {
   const c = ENVOIS.get(an);
   if (c && Date.now() - c.t < 600000) return c.p;
-  const p = import('./_souvenirs.js').then(async (m) => {
+  const p = (lire ? Promise.resolve({ lireMemoire: lire }) : import('./_souvenirs.js')).then(async (m) => {
     const tous = []; let coupe = false;
-    const page = (n) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc,id&limit=1000&offset=${n * 1000}`).then((r) => r || []);
+    const page = (n) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc,id&limit=1000&offset=${n * 1000}`, { signal: AbortSignal.timeout(delai) }).then((r) => r || []);
     for (const lot of [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]) { // 05/12 soir : 5 pages à la fois (une à une : 10 à 17 s)
       const rs = await Promise.all(lot.map(page)); let fin = false;
       for (const r of rs) { if (fin) break; tous.push(...r); if (r.length < 1000) fin = true; }
@@ -423,13 +424,13 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   if (!docs.length) return { banque, erreurs };
   const tous = [...lus.values()].flatMap((v) => (v && v.fichiers) || []);
   const texteDe = lire || (await import('./_compta.js')).texteDe;
-  const { lireReleveCA, lireParLots } = await import('./_releves.js');
+  const { lireReleveCA, lireParLots, limiteReleves } = await import('./_releves.js');
   const decodes = new Map();
   const parDoc = docs.map((doc) => tous.filter((f, i, l) => /\.pdf$/i.test(f.nom) && String(f.nom).startsWith(String(an)) && doc.banque.releve.test(f.nom) && l.findIndex((x) => x.id === f.id) === i));
   // 06/12 (lenteur de nuit : « relevés (COL12) » jusqu'à 5 s) : chaque relevé lu une fois, 4 à la fois (avant : un par un) ;
   // même résultat, et un accès refusé (reconnect) remonte dans le même ordre qu'avant
   const aLire = parDoc.flat().filter((f, i, l) => l.findIndex((x) => x.id === f.id) === i);
-  const lu = await lireParLots(aLire, 4, (f) => texteDe(at, f).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
+  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, f)).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
   aLire.forEach((f, i) => {
     const x = lu[i];
     if (x.status === 'rejected') throw x.reason;

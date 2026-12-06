@@ -136,23 +136,36 @@ export async function lireParLots(l, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, l.length) }, ouvrier));
   return out;
 }
+// 06/12 (relecture) : file commune des téléchargements de relevés, 4 à la fois au plus dans ce serveur
+let relevesEnCours = 0;
+const relevesAttente = /** @type {(() => void)[]} */ ([]);
+/** @template R @param {() => Promise<R>} fn @returns {Promise<R>} */
+export async function limiteReleves(fn) {
+  if (relevesEnCours >= 4) await new Promise((ok) => relevesAttente.push(/** @type {() => void} */ (ok)));
+  else relevesEnCours++;
+  try { return await fn(); } finally { const suivant = relevesAttente.shift(); if (suivant) suivant(); else relevesEnCours--; }
+}
 export async function relevesAnnee(at, cfg, an) {
   const G = 'https://graph.microsoft.com/v1.0';
   // le chargeur de configuration change un texte à « {an} » en fonction de l'année (api/_config.js)
   const d = /** @type {any} */ (cfg.dossier);
   const dossier = typeof d === 'function' ? d(Number(an)) : String(d).replace('{an}', String(an));
   try {
-    const r = await fetch(G + '/me/drive/root:/' + dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,lastModifiedDateTime&$top=999', { headers: { Authorization: 'Bearer ' + at } });
+    const { fetchEssais } = await import('./_jsonsur.js');
+    const r = await fetchEssais(G + '/me/drive/root:/' + dossier.split('/').map(encodeURIComponent).join('/') + ':/children?$select=name,lastModifiedDateTime&$top=999', { headers: { Authorization: 'Bearer ' + at } });
     if (r.status === 404) return [];
     if (!r.ok) return { nonLu: true, erreur: `dossier ${dossier} : OneDrive a répondu ${r.status}` };
     // sans accents ni majuscules : « excédent » s'écrit de deux façons en Unicode selon l'outil qui a nommé le fichier
     const plat = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const motif = plat(cfg.motif);
-    const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
+    // 06/12 (relecture) : date de modification gardée : un relevé redéposé sous le même nom est relu (cache des textes)
+    const items = ((await r.json()).value || []).filter((/** @type {any} */ x) => plat(String(x.name)).includes(motif) && String(x.name).startsWith(String(an)) && /\.pdf$/i.test(x.name)).sort((/** @type {any} */ a, /** @type {any} */ b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const noms = items.map((/** @type {any} */ x) => String(x.name));
     const { texteDe } = await import('./_compta.js');
     // 06/12 (lenteur de nuit) : 4 relevés lus à la fois (avant : un par un, 12 PDF = 5 à 8 s) ; même ordre, et la 1re erreur
     // dans l'ordre des noms est celle qui remonte (comme avant)
-    const res = await lireParLots(noms, 4, (nom) => texteDe(at, { nom, dossier }));
+    // 06/12 (relecture) : 4 téléchargements de relevés AU TOTAL (tous comptes et sociétés : limiteReleves), plus 4 par compte
+    const res = await Promise.allSettled(items.map((/** @type {any} */ x) => limiteReleves(() => texteDe(at, { nom: x.name, dossier, modifie: x.lastModifiedDateTime }))));
     return res.map((r, i) => { if (r.status === 'rejected') throw r.reason; return { nom: noms[i], texte: r.value }; });
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;

@@ -5,8 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { etatDepuisFichiers, demandeDe, relevesPourBanque, SOCIETES } from '../api/_gestion.js';
-import { lireParLots } from '../api/_releves.js';
+import { etatDepuisFichiers, demandeDe, relevesPourBanque, SOCIETES, mailsEnvoyes, ENVOIS } from '../api/_gestion.js';
+import { lireParLots, relevesComptes } from '../api/_releves.js';
+import { texteDe } from '../api/_compta.js';
 
 const mail = (i, an = 2026) => ({ titre: i % 5 ? `RE: point ${i}` : `Demande ${i}`, texte: `Bonjour,\nMerci de m'envoyer le document divers ${i}.\nLe mar. 4 nov. 2026 à 10:12, X <x@y.fr> a écrit :\n> blabla\nCordialement\nFranck Chelli\n06 20 26 14 15`, personnes: 'franck@chelli.fr, compta@cabinet.fr', quand: `${an}-${String(1 + (i % 11)).padStart(2, '0')}-1${i % 10}T10:00:00Z`, lien: null });
 
@@ -67,4 +68,65 @@ test('vrais relevés FCI 2026 : lus 4 à la fois (avant un par un), même résul
   const l = banque.get('coupons') || [];
   assert.equal(l.length + erreurs.length, fichiers.length, 'chaque relevé lu une fois : décodé ou erreur dite');
   await assert.rejects(relevesPourBanque('t', fci, 2026, lus, async () => { throw Object.assign(new Error('accès refusé'), { reconnect: true }); }), /accès refusé/);
+});
+
+// ---------- 06/12 : relecture de la branche (essais, version du relevé, délai des mails envoyés) ----------
+const PDF = fs.readFileSync(new URL('./donnees/factures/facture-facturx.pdf', import.meta.url));
+const reponse = (status, corps = '') => new Response(status === 200 ? corps : 'x', { status });
+async function avecFetch(faux, fn) { const avant = globalThis.fetch; globalThis.fetch = faux; try { return await fn(); } finally { globalThis.fetch = avant; } }
+
+test('1. OneDrive qui freine (429, 503) : texteDe réessaie ; même fichier demandé 2 fois en même temps = 1 téléchargement', async () => {
+  let n = 0;
+  const t = await avecFetch(async () => (++n === 1 ? reponse(503) : reponse(200, 'bonjour')), () => texteDe('t', { dossier: 'Essai-essais', nom: 'a.txt', modifie: 'v1' }));
+  assert.equal(t, 'bonjour'); assert.equal(n, 2);
+  n = 0;
+  const [a, b] = await avecFetch(async () => { n++; await new Promise((ok) => setTimeout(ok, 20)); return reponse(200, 'titres'); }, () => Promise.all([texteDe('t', { dossier: 'Essai-partage', nom: 'b.txt', modifie: 'v1' }), texteDe('t', { dossier: 'Essai-partage', nom: 'b.txt', modifie: 'v1' })]));
+  assert.deepEqual([a, b, n], ['titres', 'titres', 1]);
+  n = 0;
+  await assert.rejects(avecFetch(async () => { n++; return reponse(429); }, () => texteDe('t', { dossier: 'Essai-429', nom: 'c.txt' })), /429/);
+  assert.equal(n, 3, '3 essais puis l’erreur dite');
+});
+
+test('1. relevés de 3 comptes : liste réessayée sur 429 ; 4 téléchargements en même temps AU TOTAL', async () => {
+  let enCours = 0, max = 0, listes = 0;
+  const faux = async (url) => {
+    if (/children/.test(url)) { if (++listes === 1) return reponse(429); return reponse(200, JSON.stringify({ value: Array.from({ length: 5 }, (_, i) => ({ name: `2026-0${i + 1} - Releve ${url.match(/Cpt(\d)/)[1]}.pdf`, lastModifiedDateTime: 'v1' })) })); }
+    enCours++; max = Math.max(max, enCours); await new Promise((ok) => setTimeout(ok, 15)); enCours--;
+    return new Response(PDF, { status: 200 });
+  };
+  const rcfg = { comptes: [1, 2, 3].map((k) => ({ compte: 'c' + k, dossier: `Essai-limite/Cpt${k}`, motif: 'Releve' })) };
+  const r = await avecFetch(faux, () => relevesComptes('t', rcfg, 2026));
+  assert.deepEqual(Object.values(r).map((l) => (Array.isArray(l) ? l.length : l.erreur)), [5, 5, 5]);
+  assert.ok(max <= 4, `${max} téléchargements en même temps`);
+});
+
+test('2. relevé redéposé sous le même nom : relu (date de modification passée au cache)', async () => {
+  let version = 'v1', telecharges = 0;
+  const faux = async (url) => {
+    if (/children/.test(url)) return reponse(200, JSON.stringify({ value: [{ name: '2026-01 - Releve X.pdf', lastModifiedDateTime: version }] }));
+    telecharges++; return new Response(PDF, { status: 200 });
+  };
+  const rcfg = { comptes: [{ compte: 'c', dossier: 'Essai-redepose', motif: 'Releve' }] };
+  await avecFetch(faux, () => relevesComptes('t', rcfg, 2026));
+  await avecFetch(faux, () => relevesComptes('t', rcfg, 2026));
+  assert.equal(telecharges, 1, 'même version : texte gardé');
+  version = 'v2';
+  await avecFetch(faux, () => relevesComptes('t', rcfg, 2026));
+  assert.equal(telecharges, 2, 'nouvelle version : relue');
+});
+
+test('3. mails envoyés : base muette coupée au délai, lecture oubliée, l’appel suivant réessaie', async () => {
+  ENVOIS.delete(1999);
+  const muette = (path, { signal }) => new Promise((ok, ko) => signal.addEventListener('abort', () => ko(signal.reason)));
+  const t = Date.now();
+  const garde = setTimeout(() => {}, 3000); // AbortSignal.timeout ne retient pas le test en vie
+  await assert.rejects(mailsEnvoyes(1999, { lire: muette, delai: 50 }));
+  clearTimeout(garde);
+  assert.ok(Date.now() - t < 2000);
+  await new Promise((ok) => setImmediate(ok));
+  assert.equal(ENVOIS.has(1999), false, 'échec non gardé');
+  const r = await mailsEnvoyes(1999, { lire: async () => [{ titre: 'a' }] });
+  assert.deepEqual([r.l.length, r.coupe], [1, false]);
+  assert.equal(ENVOIS.has(1999), true, 'réussite gardée 10 min');
+  ENVOIS.delete(1999);
 });

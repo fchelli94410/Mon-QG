@@ -34,12 +34,12 @@ export const coupe = (s, n) => { s = plat(s); return propre(s.length > n ? s.sli
 const rich = (arr) => (arr || []).map((t) => t.plain_text || '').join('').trim();
 
 // ---------- Base ----------
-/** @param {string} path @param {{ method?: string, body?: any, prefer?: string }} [opts] */ async function sb(path, { method = 'GET', body, prefer } = {}) {
+/** @param {string} path @param {{ method?: string, body?: any, prefer?: string, signal?: AbortSignal }} [opts] */ async function sb(path, { method = 'GET', body, prefer, signal } = {}) {
   if (!memoireActive()) throw Object.assign(new Error('mémoire pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY manquants sur Vercel)'), { pasBranchee: true });
   const r = await fetch(base() + '/rest/v1/' + path, {
     method,
     headers: { apikey: cle(), Authorization: 'Bearer ' + cle(), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}), ...(signal ? { signal } : {}) // 06/12 : signal = délai (mails envoyés : 15 s)
   });
   if (!r.ok) throw new Error('mémoire ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const t = await r.text();

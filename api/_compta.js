@@ -3,6 +3,7 @@
 // alors que le grand livre les montrait bien.
 // Les modules qui touchent au réseau sont chargés à l'appel : la logique pure se teste sans eux.
 import { lireZip } from './_zip.js';
+import { fetchEssais } from './_jsonsur.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 export const MAX_LIGNES = 150;
@@ -157,11 +158,21 @@ export function urlContenu(f) {
   if (f.lien) return G + '/shares/u!' + Buffer.from(String(f.lien)).toString('base64url') + '/driveItem/content';
   return G + '/me/drive/root:/' + encodeURIComponent(f.nom) + ':/content';
 }
+// 06/12 (relecture lenteur de nuit) : un même fichier demandé deux fois en même temps (relevé « espèces titres » de FCI, lu par
+// COL12 et par les débits COL5) n'est téléchargé qu'une fois : la lecture en cours est partagée (oubliée dès qu'elle finit)
+const EN_COURS = new Map();
 export async function texteDe(at, f) {
   const chemin = (f.dossier ? f.dossier + '/' : '') + f.nom;
   const cle = chemin + '|' + (f.modifie || '');
   if (CACHE.has(cle)) return CACHE.get(cle);
-  const r = await fetch(urlContenu(f), { headers: { Authorization: 'Bearer ' + at } });
+  if (EN_COURS.has(cle)) return EN_COURS.get(cle);
+  const p = telecharger(at, f, cle).finally(() => EN_COURS.delete(cle));
+  EN_COURS.set(cle, p);
+  return p;
+}
+async function telecharger(at, f, cle) {
+  // 06/12 (relecture) : 3 essais sur 429 et 5xx (OneDrive qui freine pendant les lectures en parallèle)
+  const r = await fetchEssais(urlContenu(f), { headers: { Authorization: 'Bearer ' + at } });
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('accès refusé'), { reconnect: true });
   if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
   const buf = Buffer.from(await r.arrayBuffer());
