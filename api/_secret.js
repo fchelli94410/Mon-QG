@@ -1,78 +1,78 @@
-// Secret écrit dans un texte (SEC3, V3 du 06/12/2026) : règle unique pour la fiche des sites (api/_sites.js) et pour les notes
-// de mémoire de Claude (retenir, maj_dossier, noter_journal). Aucun mot de passe ni code n'est gardé : il se range dans un
-// gestionnaire de mots de passe. Le message de refus est fixe : il ne recopie jamais la valeur.
+// Secret écrit dans un texte (SEC3, V3 du 06/12/2026 ; 2e relecture) : règle unique pour la fiche des sites (api/_sites.js,
+// refus) et pour les notes de Claude (retenir, maj_dossier, noter_journal : passage masqué, refus seulement pour le titre).
+// Aucun mot de passe ni code n'est gardé : il se range dans un gestionnaire de mots de passe. Le message ne recopie jamais la valeur.
 //
-// Règle (relecture du 06/12) :
-//  1. Mot de passe (mot de passe, mot-de-passe, motdepasse, mdp, password, passwd, pwd, pass) suivi d'une valeur :
-//     - après « : », « = », « est » ou « c'est » (au plus 3 mots entre le mot-clé et « : », ex. « mot de passe Free : Soleil ») :
-//       toute valeur est un secret, même sans chiffre, SAUF une phrase de lieu (« dans Bitwarden », « voir trousseau iCloud »,
-//       « à demander », « gestionnaire… », « coffre… », « Keepass »…) ou un mot ordinaire (« non », « oublié », « SMS »…) ;
-//     - collée au mot-clé (« mdp Azerty12 ») : secret si elle mêle lettres et chiffres, ou si c'est le dernier mot après un
-//       identifiant (« identifiant franck94, mot de passe Soleil ») ; « Mot de passe Google », « mot de passe + 2FA » passent.
-//  2. Code : seulement « code d'accès / code PIN / code confidentiel / code SMS… », « digicode », « PIN » ou « OTP » suivi de
-//     4 à 8 chiffres seuls (une année 19xx/20xx n'en est pas un). « code : 403 sur le robot », « code civil art. 1240 »,
-//     « code SIRET … », « pin 2026 », « secret professionnel » passent.
-//  3. « login franck / Soleil2026 » (identifiant / valeur) est un secret.
-// Une adresse e-mail n'est jamais passée au contrôle de mots (pin.franck@…, code@…, mdp@…).
+// Règle (pas de liste d'exceptions au cas par cas) :
+//  1. Mot-clé fort : mot de passe, mdp, password, passwd, pwd, P@ssw0rd, passphrase, secret, PIN, code PIN, code d'accès,
+//     code CB / carte, code wifi, clé wifi, code secret, code confidentiel, code de la porte, digicode, OTP.
+//     La valeur est TOUT ce qui suit jusqu'à la fin de la phrase (« . », « ; », « ! », « ? », retour à la ligne), quel que soit
+//     le séparateur (« : », « = », « — », « -> », « est », « is », « c'est », ou aucun). Elle n'est pas un secret seulement si
+//     c'est, en entier : une indication de lieu (« dans Bitwarden », « voir le trousseau iCloud », « Keepass »), une action à
+//     faire (« à demander », « à changer », « oublié par mail »), ou, sans séparateur, une description (« Google », « + 2FA »,
+//     « professionnel »). Une année n'est jamais exemptée (« PIN 2026 » est un secret).
+//  2. « code » seul (ou « code SMS », « code fiscal »…) suivi de 4 à 8 chiffres est un secret, sauf code postal, NAF/APE et
+//     autres codes publics (INSEE, banque, guichet, client, promo, SIRET…). « code : 403 » (3 chiffres) n'en est pas un.
+//  3. Numéro de carte bancaire : 13 à 19 chiffres (sauf 14 : SIRET) valides par la clé de Luhn, même avec espaces.
+//     Un IBAN n'est pas un secret (il figure sur tout RIB).
+//  4. « pass » seul n'est pas un mot-clé (Pass Navigo, pass culture). Une adresse e-mail n'est jamais lue (pin.franck@…).
 
 export const MESSAGE_SECRET = 'refusé : le texte contient un mot de passe ou un code (SEC3) ; rien n’a été enregistré. Garde-le dans un gestionnaire de mots de passe et écris seulement où il se trouve.';
 export const MASQUE = '••••';
 
 // normalisation qui GARDE la longueur (un caractère UTF-16 → un caractère) : les positions trouvées servent au masquage
-const norm1 = (s) => String(s || '').split('').map((ch) => { const x = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); return x.length === 1 ? x : (x[0] || ' '); }).join('');
-const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/gi;
-const BORD_AVANT = '(?<![a-z0-9_.@-])', BORD_APRES = '(?![a-z0-9_.@])';
-const RE_MDP = new RegExp(`${BORD_AVANT}(?:mot[\\s-]*de[\\s-]*passe|motdepasse|mdp|password|passwd|pwd|pass)${BORD_APRES}`, 'g');
-const RE_CODE = new RegExp(`${BORD_AVANT}(?:code\\s*(?:d\\s*['’]?\\s*acces|pin|confidentiel|secret|sms|otp|2fa|de\\s+connexion|de\\s+verification|de\\s+securite|porte|carte)|digicode|pin|otp)${BORD_APRES}\\s*[:=]?\\s*([a-z0-9]+)`, 'g');
-const RE_LOGIN = new RegExp(`${BORD_AVANT}(?:login|identifiant)\\s*:?\\s*[^\\s/]+\\s*/\\s*([^\\s,;]+)`, 'g');
-const RE_IDENTIFIANT = /(?<![a-z0-9_.@-])(?:identifiant|login|utilisateur|user)(?![a-z0-9_.@-])/;
-// phrase de lieu (où se trouve le mot de passe) ou mot ordinaire : jamais un secret
-const LIEUX = new Set(['dans', 'voir', 'chez', 'a', 'demander', 'gestionnaire', 'coffre', 'trousseau', 'bitwarden', 'keepass', 'keepassxc', '1password', 'icloud', 'lastpass', 'dashlane', 'range', 'note', 'enregistre', 'memorise', 'sur', 'au', 'en', 'le', 'la', 'les', 'mon', 'ma', 'mes', 'son', 'sa', 'ses', 'idem']);
-const ORDINAIRES = new Set(['sms', 'mail', 'email', 'courriel', 'application', 'appli', 'telephone', 'oui', 'non', 'aucun', 'aucune', 'unique', 'temporaire', 'personnel', 'perso', 'oublie', 'perdu', 'inconnu', 'change', 'modifie', 'expire', 'reinitialise', 'envoye', 'recu', 'bloque', 'vide', 'requis', 'obligatoire', 'seul', 'habituel', 'communique', 'transmis']);
-const ressembleSecret = (mot) => /^\d{4,}$/.test(mot) || (mot.length >= 4 && /[a-z]/.test(mot) && /\d/.test(mot));
-const annee = (x) => /^(19|20)\d\d$/.test(x);
-const libre = (mot) => !mot || LIEUX.has(mot) || ORDINAIRES.has(mot) || /^(?:gestionnaire|coffre|trousseau|bitwarden|keepass|1password|icloud)/.test(mot);
+const norm1 = (s) => String(s ?? '').split('').map((ch) => { const x = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); return x.length === 1 ? x : (x[0] || ' '); }).join('');
+const blanc = (x) => ' '.repeat(x.length);
+const RE_MAIL = /[^\s()<>,;:"'[\]]+@[^\s()<>,;:"'[\]]+\.[a-z]{2,}/g;
+const RE_IBAN = /(?<![a-z0-9])[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}(?:\s?[a-z0-9]{1,4})?(?![a-z0-9])/g;
+const AP = '\\s*[\'’]?\\s*';
+const MOTS_FORTS = ['mot[\\s-]*de[\\s-]*passe', 'motdepasse', 'mdp', 'password', 'passwd', 'pwd', 'p@ssw0rd', 'passw0rd', 'passphrase',
+  'code\\s*pin', `code\\s*d${AP}acces`, `code\\s*d${AP}immeuble`, 'code\\s*(?:cb|carte(?:\\s+(?:bleue|bancaire))?|wifi|secret|confidentiel|de\\s+la\\s+porte|porte)',
+  'cle\\s+wifi', 'digicode', 'otp', 'pin', 'secret'];
+const RE_FORT = new RegExp(`(?<![a-z0-9_.@-])(?:${MOTS_FORTS.join('|')})(?![a-z0-9_@-])`, 'g');
+const RE_SEP = new RegExp(`^((?:\\s*[^\\s:=—–>]+){0,6}?)\\s*(?:[:=—–]|->|=>|\\s-\\s|\\s(?:est|is|was|etait|c${AP}est)(?=\\s))`);
+const CODES_PUBLICS = 'postal|naf|ape|insee|commune|banque|guichet|client|promo|article|produit|ean|siret|siren|tva|dossier|contrat|reference|ref|pays';
+const RE_CODE = new RegExp(`(?<![a-z0-9_.@-])code(?:\\s+(?!(?:${CODES_PUBLICS})(?![a-z]))[a-z0-9]+)?\\s*[:=]?\\s*(\\d{4,8})(?![\\d]|[.,]\\d)`, 'g');
+// une valeur qui n'est pas un secret : lieu, action à faire (en entier, sans chiffre)
+const LIEU = /^(?:(?:range|note|garde|enregistre|stocke|memorise|mis|se\s+trouve)\s+)?(?:(?:dans|voir|chez|sur)\s+)?(?:(?:le|la|les|l'|l’|mon|ma|mes|un|une|du|de|des|son|sa)\s*)*(?:gestionnaire|coffre|trousseau|bitwarden|keepass\w*|1password|icloud|lastpass|dashlane|proton\s*pass)(?:[\s'’a-z-]*)$/;
+const A_FAIRE = /^(?:a\s+(?:demander|changer|reinitialiser|refaire|recuperer|creer|definir|mettre\s+a\s+jour|retrouver)|oublie|perdu|change|modifie|expire|reinitialise|bloque|inconnu|perime)(?![a-z])[^0-9]*$/;
+// sans séparateur : description du moyen de connexion (« Mot de passe Google », « mot de passe + 2FA », « secret professionnel »)
+const DESCRIPTION = new Set(['google', 'apple', 'icloud', 'microsoft', 'outlook', 'hotmail', 'facebook', 'franceconnect', 'france', 'connect', 'amazon', 'free', 'orange', 'sfr', 'bouygues', 'ameli', 'impots', 'netflix', 'paypal',
+  'wifi', 'box', 'windows', 'banque', 'bancaire', 'compte', 'session', 'mail', 'du', 'de', 'la', 'le', 'l', 'des', 'en', 'ligne', 'mon', 'ma', 'seul', 'unique', 'fort', 'faible', 'provisoire', 'temporaire',
+  'habituel', 'actuel', 'nouveau', 'ancien', 'perso', 'personnel', 'professionnel', 'defense', 'medical', 'affaires', 'trop', 'court', 'long', 'valide', 'invalide', 'incorrect', 'errone', 'refuse', 'sms', 'application', 'appli']);
+const description = (v) => /^[+&/]|^(?:et|ou|avec|par|via|puis)\s/.test(v) || v.split(/[^a-z0-9]+/).filter(Boolean).every((w) => DESCRIPTION.has(w));
 
-/** Valeur (un mot) qui commence à la position i de n : { debut, fin, mot nettoyé } ou null. @param {string} n @param {number} i */
-function valeurA(n, i) {
-  const m = /^\s*(\S+)/.exec(n.slice(i));
-  if (!m) return null;
-  const brut = m[1].replace(/[.,;)»"]+$/, '');
-  const debut = i + m[0].length - m[1].length;
-  return { debut, fin: debut + Math.max(brut.length, 1), mot: brut.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '') };
+/** Clé de Luhn d'une suite de chiffres. @param {string} d */
+function luhn(d) {
+  let s = 0;
+  for (let i = 0; i < d.length; i++) { let x = Number(d[d.length - 1 - i]); if (i % 2) { x *= 2; if (x > 9) x -= 9; } s += x; }
+  return s % 10 === 0;
 }
 
-/** Passages secrets du texte : [{ debut, fin }] (positions dans le texte d'origine). @param {string} t */
+/** Passages secrets du texte : [{ debut, fin }] (positions dans le texte d'origine), triés. @param {any} t */
 export function passagesSecrets(t) {
-  const n = norm1(t).replace(RE_MAIL, (x) => ' '.repeat(x.length));
+  const n = norm1(t).replace(RE_MAIL, blanc).replace(RE_IBAN, blanc);
   /** @type {{ debut: number, fin: number }[]} */
   const out = [];
-  for (const m of n.matchAll(RE_MDP)) {
-    const apres = Number(m.index) + m[0].length, reste = n.slice(apres);
-    const sep = /^((?:\s*[^\s:=]+){0,3}?)\s*(?:[:=]|\s(?:est|c\s*['’]?\s*est|etait)(?=\s))/.exec(reste);
-    if (sep) {
-      const v = valeurA(n, apres + sep[0].length);
-      if (v && v.mot && !libre(v.mot)) out.push(v);
-      continue;
-    }
-    const v = valeurA(n, apres);
-    if (!v || !v.mot) continue;
-    const dernier = !/\S/.test(n.slice(v.fin).replace(/^[.,;)!?»"]+/, ''));
-    if (ressembleSecret(v.mot) || (dernier && !libre(v.mot) && RE_IDENTIFIANT.test(n.slice(0, Number(m.index))))) out.push(v);
+  for (const m of n.matchAll(RE_FORT)) {
+    const apres = Number(m.index) + m[0].length;
+    const fin = apres + (() => { const e = /[;\n]|[.!?](?=\s|$)/.exec(n.slice(apres)); return e ? e.index : n.length - apres; })();
+    const seg = n.slice(apres, fin), sep = RE_SEP.exec(seg);
+    const debutV = apres + (sep ? sep[0].length : 0);
+    const brut = n.slice(debutV, fin);
+    const v = brut.trim().replace(/^["'«“\s]+|["'»”\s]+$/g, '').trim();
+    if (!v || v === MASQUE || LIEU.test(v) || A_FAIRE.test(v) || (!sep && description(v))) continue;
+    const d = debutV + (brut.length - brut.trimStart().length);
+    out.push({ debut: d, fin: debutV + brut.trimEnd().length });
   }
-  for (const m of n.matchAll(RE_CODE)) {
-    const x = m[1];
-    const ok = /^\d{4,8}$/.test(x) ? !annee(x) : /^digicode/.test(m[0]) && /^[a-z0-9]{4,8}$/.test(x) && /\d/.test(x);
-    if (ok) { const debut = Number(m.index) + m[0].length - x.length; out.push({ debut, fin: debut + x.length }); }
-  }
-  for (const m of n.matchAll(RE_LOGIN)) {
-    const x = m[1].replace(/[.,;)!?]+$/, '');
-    if (x && !libre(x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''))) { const debut = Number(m.index) + m[0].length - m[1].length; out.push({ debut, fin: debut + x.length }); }
+  for (const m of n.matchAll(RE_CODE)) { const fin = Number(m.index) + m[0].length; out.push({ debut: fin - m[1].length, fin }); }
+  for (const m of n.matchAll(/\d(?:[ -]?\d){12,22}/g)) {
+    const d = m[0].replace(/\D/g, '');
+    if (d.length >= 13 && d.length <= 19 && d.length !== 14 && luhn(d)) out.push({ debut: Number(m.index), fin: Number(m.index) + m[0].length });
   }
   return out.sort((a, b) => a.debut - b.debut);
 }
 
-/** Vrai si le texte écrit un secret (règle ci-dessus). @param {string} t */
+/** Vrai si le texte écrit un secret (règle ci-dessus). @param {any} t */
 export function contientSecret(t) {
   return passagesSecrets(t).length > 0;
 }
@@ -81,9 +81,9 @@ export function contientSecret(t) {
 export function masquerSecrets(t) {
   const s = String(t ?? '');
   const p = passagesSecrets(s);
-  let out = '', i = 0;
-  for (const x of p) { if (x.debut < i) continue; out += s.slice(i, x.debut) + MASQUE; i = x.fin; }
-  return { texte: out + s.slice(i), n: p.length };
+  let out = '', i = 0, n = 0;
+  for (const x of p) { if (x.debut < i) { i = Math.max(i, x.fin); continue; } out += s.slice(i, x.debut) + MASQUE; i = x.fin; n++; }
+  return { texte: out + s.slice(i), n };
 }
 
 /** Vrai si une chaîne quelconque d'une entrée (objet, liste, texte ; profondeur bornée) écrit un secret. @param {any} v */
@@ -93,15 +93,38 @@ export function secretDans(v, profondeur = 0) {
   return (Array.isArray(v) ? v : Object.values(v)).some((x) => secretDans(x, profondeur + 1));
 }
 
+/** Copie d'une valeur (texte, liste, objet) avec chaque secret masqué ; compte les passages. @param {any} v @returns {{ v: any, n: number }} */
+export function masquerDans(v, profondeur = 0) {
+  if (typeof v === 'string') { const m = masquerSecrets(v); return { v: m.texte, n: m.n }; }
+  if (!v || typeof v !== 'object' || profondeur > 8) return { v, n: 0 };
+  let n = 0;
+  const un = (x) => { const r = masquerDans(x, profondeur + 1); n += r.n; return r.v; };
+  const c = Array.isArray(v) ? v.map(un) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, un(x)]));
+  return { v: c, n };
+}
+
 /**
- * Entrée de retenir (mémoire des discussions) : titre, résumé, sujets ou faits avec un secret = refus ; dans les échanges
- * (franck, claude), seul le passage suspect est masqué (••••), le reste est gardé et la réponse le dit.
- * @param {any} a @returns {{ erreur: string } | { a: any, masques: number, attention?: string }}
+ * Entrée d'une note de Claude : un secret dans un champ « refuser » (le titre d'une fiche ou d'une discussion) = refus complet ;
+ * ailleurs, la valeur entière est masquée (••••) jusqu'à la fin de la phrase, le reste est gardé et la réponse le dit.
+ * @param {any} a @param {{ refuser?: string[] }} [o] @returns {{ erreur: string } | { a: any, masques: number, attention?: string }}
  */
-export function preparerRetenir(a) {
-  if (secretDans([a.titre, a.resume, a.sujets, a.faits])) return { erreur: MESSAGE_SECRET };
-  const mf = masquerSecrets(a.franck || ''), mc = masquerSecrets(a.claude || ''), masques = mf.n + mc.n;
-  if (!masques) return { a, masques: 0 };
-  return { a: { ...a, ...(a.franck ? { franck: mf.texte } : {}), ...(a.claude ? { claude: mc.texte } : {}) }, masques,
-    attention: `${masques} passage(s) qui ressemblaient à un mot de passe ou un code ont été masqués (${MASQUE}) dans l’échange ; le reste est retenu.` };
+export function preparerNote(a, { refuser = ['titre'] } = {}) {
+  if (secretDans(refuser.map((k) => a && a[k]))) return { erreur: MESSAGE_SECRET };
+  const m = masquerDans(a || {});
+  if (!m.n) return { a, masques: 0 };
+  return { a: m.v, masques: m.n, attention: `${m.n} passage(s) qui ressemblaient à un mot de passe, un code ou un n° de carte ont été masqués (${MASQUE}) ; le reste est enregistré.` };
+}
+
+/** retenir (mémoire des discussions) : titre refusé, tout le reste masqué. @param {any} a */
+export const preparerRetenir = (a) => preparerNote(a, { refuser: ['titre'] });
+
+/** Enveloppe le run d'un outil de notes : entrée masquée (ou refusée pour un titre), réponse qui le dit.
+ * @param {(a: any) => Promise<any>} run @param {{ refuser?: string[] }} [o] */
+export function avecSecretsMasques(run, o = {}) {
+  return async (/** @type {any} */ a) => {
+    const ps = preparerNote(a, o);
+    if ('erreur' in ps) return { ok: false, erreur: ps.erreur };
+    const r = await run(ps.a);
+    return ps.masques && r && typeof r === 'object' ? { ...r, masques: ps.masques, attention: ps.attention } : r;
+  };
 }

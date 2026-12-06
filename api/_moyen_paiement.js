@@ -22,6 +22,7 @@
 import { GESTION, POINTAGE } from './_config.js';
 import { fournisseurDuLibelle } from './_papiers_demandes.js';
 import { valeurEtat } from './_etat.js';
+import { statutJuge } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const fr = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
@@ -108,7 +109,7 @@ function doitPayer(paiements, cat, depParCle) {
   if (dep) return { societe: dep.societe, pourquoi: `dépense ${dep.societe} (robot des dépenses, ${dep.statut || '?'})`, ...(dep.parDefaut ? { parDefaut: true } : {}) };
   if (paiements.every((p) => estCompteFci(p.compte))) return { societe: 'FCI', pourquoi: 'toujours payé par le compte de FCI' };
   if (paiements.every((p) => /^Chelsy\b/.test(String(p.compte)))) return { societe: 'Chelsy', pourquoi: 'toujours payé par le compte de Chelsy Invest' };
-  if (paiements.some((p) => p.statut === 'justifié' && p.compte !== 'PayPal' && !/^(FCI|Chelsy)\b/.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
+  if (paiements.some((p) => statutJuge(p) === 'justifié' && p.compte !== 'PayPal' && !/^(FCI|Chelsy)\b/.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
   if (paiements.some((p) => /personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
   return { societe: 'à trancher', pourquoi: 'aucune décision ni règle : à trancher (decider_lmnp ou decider_gestion)' };
 }

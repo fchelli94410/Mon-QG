@@ -19,19 +19,26 @@ console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Obje
 
 fs.mkdirSync('rel', { recursive: true });
 let ops = [];
+// V3 (relecture du 06/12) : chaque relevé lu ou non est dit au serveur (couverture compte par compte ; un relevé non téléchargé ou
+// illisible n'est plus sauté en silence : « contrôle impossible » à l'écran, avec son nom)
+const relevesLus = [], relevesNonLus = [];
 for (const rel of releves) {
   const pdf = `rel/${rel.nom}`;
   const r = await fetch(rel.url);
-  if (!r.ok) { console.log('ÉCHEC téléchargement', rel.nom, r.status); continue; }
+  if (!r.ok) { console.log('ÉCHEC téléchargement', rel.nom, r.status); relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: `téléchargement refusé (${r.status})` }); continue; }
   fs.writeFileSync(pdf, Buffer.from(await r.arrayBuffer()));
   let texte = '';
-  try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); continue; }
+  try { texte = execFileSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8', maxBuffer: 50e6 }); } catch (e) { console.log('ÉCHEC lecture', rel.nom); relevesNonLus.push({ compte: rel.compte, nom: rel.nom, raison: 'PDF illisible' }); continue; }
   if (process.env.DUMP && rel.compte === process.env.DUMP) { console.log('=== ' + rel.nom); console.log(texte.split('\n').slice(0, 90).join('\n')); }
   const m = /^(20\d\d)-(\d\d)/.exec(rel.nom) || [];
   const lues = rel.bunq ? lireBunq(texte) : rel.compte === 'N26' ? lireN26(texte) : rel.compte === 'Trade Republic' ? lireTradeRepublic(texte) : lireColonnes(texte, { an: Number(m[1]) || an, moisFin: Number(m[2]) || 12 });
   console.log(`${rel.compte} | ${rel.nom} | ${lues.length} opérations`);
   ops.push(...lues.map((o) => ({ ...o, compte: rel.compte })));
+  const dates = lues.map((o) => o.date).filter(Boolean).sort();
+  if (m[1]) relevesLus.push({ compte: rel.compte, nom: rel.nom, mois: `${m[1]}-${m[2]}` });
+  else if (dates.length) relevesLus.push({ compte: rel.compte, nom: rel.nom, du: dates[0], au: dates[dates.length - 1] });
 }
+for (const x of relevesNonLus) console.log(`RELEVÉ NON LU | ${x.compte} | ${x.nom} | ${x.raison}`);
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
 const vus = new Set();
 const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vusTous.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`)); // janvier N+1 compris
@@ -62,7 +69,7 @@ if (!process.env.DEPOSER && process.env.DUMP) process.exit(0);
 const entrees = ops.filter((o) => o.sens === 'credit' && !POINTAGE.entrees.societes.test(o.compte)).map(({ compte: c, date, libelle, montant, sens }) => ({ compte: c, date, libelle, montant, sens }));
 const versements = justifs.filter((j) => POINTAGE.entrees.plateformes.some(([, re]) => re.test(j)));
 console.log(`${entrees.length} entrées d'argent, ${versements.length} papiers de plateformes`);
-const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements }) });
+const rd = await fetch(`${QG}?op=lmnp-pointage-depot&an=${an}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ compte, lignes, depenses, entrees, versements, releves: relevesLus, relevesNonLus }) });
 const d = await rd.json().catch(() => ({}));
 if (!rd.ok || d.erreur) throw new Error('Mon QG (dépôt) ' + rd.status + ' ' + (d.erreur || d.message || ''));
 console.log('Résultat déposé dans OneDrive.');

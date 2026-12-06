@@ -27,7 +27,7 @@
 //   des dons n'existe : il est dit « à vérifier » (non bloquant).
 // Règle pure, sans réseau (tests/paypal.test.js, tests/paypal-relecture.test.js).
 import { POINTAGE, PERSO, destinationParDefaut } from './_config.js';
-import { jugerBanque } from './_banque_juge.js';
+import { jugerBanque, statutJuge } from './_banque_juge.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const cents = (x) => Math.round(Number(x) * 100);
@@ -178,7 +178,7 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
     rattachees: lignes.filter((x) => x.via || x.statut === 'décidé').length,
     ambigus: lignes.filter((x) => x.ambigu).length,
     financements: finances.length, retrouves: finances.filter((d) => cands.get(d).length).length,
-    aJustifier: lignes.filter((x) => x.statut === 'à justifier').map(({ cle, date, nom, montant, via, ambigu }) => ({ cle, date, nom, montant, ...(via ? { via } : {}), ...(ambigu ? { ambigu } : {}) }))
+    aJustifier: lignes.filter((x) => statutJuge(x) === 'à justifier').map(({ cle, date, nom, montant, via, ambigu }) => ({ cle, date, nom, montant, ...(via ? { via } : {}), ...(ambigu ? { ambigu } : {}) }))
   };
 }
 

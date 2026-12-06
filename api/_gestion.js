@@ -446,15 +446,15 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   if (!rcfg) return { juge: null, erreurs: [] };
   const { relevesComptes, lireReleveCA } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
-  const erreurs = [], operations = [], regles = [], couverture = [];
+  const erreurs = [], operations = [], regles = [], couverture = [], nonLus = [];
   for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
     const l = parCompte[c.compte];
     regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
     if (!l) continue;
-    if (!Array.isArray(l)) { erreurs.push(`débits non jugés (compte ${c.compte}) : ${l.erreur}`); continue; }
+    if (!Array.isArray(l)) { erreurs.push(`débits non jugés (compte ${c.compte}) : ${l.erreur}`); nonLus.push({ compte: c.compte, raison: String(l.erreur || 'non lu').slice(0, 120) }); continue; }
     for (const r of l) {
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
-      if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
+      if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); nonLus.push({ compte: c.compte, nom: r.nom, raison: String(x.erreurs[0] || 'illisible').slice(0, 120) }); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
       if (!(x.erreurs || []).length) couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet » ; COL20 : relevé aux lignes illisibles = pas couvert
     }
@@ -462,7 +462,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
-  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : seulement un mois attendu sans relevé lu
+  const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions, attendue: true, an, couverture, comptes: rcfg.comptes || [{ compte: rcfg.compte }], nonLus, ...(deps.aujourdhui ? { maintenant: Date.parse(deps.aujourdhui + 'T12:00:00Z') } : {}) }); // V3 : un mois attendu sans relevé lu, compte par compte, ou un relevé illisible
   // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });

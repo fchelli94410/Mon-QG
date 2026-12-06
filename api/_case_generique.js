@@ -14,7 +14,7 @@
 // etatGestion) et api/_papiers_demandes.js (demandesSeules, chaque nuit, année en cours seulement).
 import { fournisseurDuLibelle, questionVeille, resteQuota, MAX_QUESTIONS } from './_papiers_demandes.js';
 import { couvert } from './_banque_entrees.js';
-import { DELAI_JUSTIFIER } from './_banque_juge.js';
+import { DELAI_JUSTIFIER, statutJuge } from './_banque_juge.js';
 
 export const estGenerique = (doc) => !!doc && /^\/\.\/i?$/.test(String(doc.mots));
 const finDuMois = (m) => { const [a, n] = m.split('-').map(Number); return `${m}-${String(new Date(Date.UTC(a, n, 0)).getUTCDate()).padStart(2, '0')}`; };
@@ -55,7 +55,7 @@ export function resumeGenerique({ lignes, operations = [], couverture, rcfg, doc
     const nonCouverts = !okPrincipal ? [principal || '?'] : etats.filter(([, e]) => /^non couvert/.test(e)).map(([c, e]) => (e === 'non couvert' ? c : `${c} ${e.slice(12)}`));
     const presumes = okPrincipal ? etats.filter(([, e]) => e === 'présumé sans mouvement').map(([c]) => c) : [];
     const ici = debits.filter((l) => String(l.date).slice(0, 7) === m);
-    const aj = ici.filter((l) => l.statut === 'à justifier'), vieux = aj.filter((l) => enRetard(l, maintenant));
+    const aj = ici.filter((l) => statutJuge(l) === 'à justifier'), vieux = aj.filter((l) => enRetard(l, maintenant));
     mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length,
       ...(aj.length ? { exemples: (vieux.length ? vieux : aj).slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
   }

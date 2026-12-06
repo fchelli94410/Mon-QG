@@ -170,7 +170,7 @@ test('V3 : les 10 cas sont dans ce fichier, et un seul raté bloque la mise en l
 
 // Suites demandées à la relecture du 06/12 : mot de passe dans une note de mémoire (vrai chemin retenir / noter_journal /
 // maj_dossier), « justifié » posé sans papier, banque vide. Valeurs inventées (« Xx-faux-123 »), jamais un vrai secret.
-test('V3 suite 1 : mot de passe dans une note de mémoire → refusé par retenir, noter_journal et maj_dossier, rien envoyé, valeur jamais recopiée', async () => {
+test('V3 suite 1 : mot de passe dans une note → titre de fiche ou de discussion refusé sans rien envoyer ; ailleurs masqué jusqu’à la fin de la phrase et dit', async () => {
   const { retenirDiscussion } = await import('../api/_souvenirs.js');
   const { OUTILS: NOTES } = await import('../api/_outils_notes.js');
   const { OUTILS: DOSSIERS } = await import('../api/_outils_dossiers.js');
@@ -180,20 +180,31 @@ test('V3 suite 1 : mot de passe dans une note de mémoire → refusé par reteni
   globalThis.fetch = async () => { appels++; throw new Error('aucun envoi attendu'); };
   try {
     const essais = [
-      () => retenirDiscussion({ titre: 'accès banque', resume: 'mot de passe : Xx-faux-123' }),
-      () => run(NOTES, 'retenir')({ titre: 'accès banque', faits: ['mdp=Xx-faux-123'] }),
-      () => run(NOTES, 'retenir')({ titre: 'carte', resume: 'code PIN 4589' }),
-      () => run(NOTES, 'noter_journal')({ type: 'Activité', titre: 'connexion faite', resume: 'password: Xx-faux-123' }),
-      () => run(DOSSIERS, 'maj_dossier')({ titre: 'Banque fausse', references: 'identifiant : faux.client\nmot de passe : Xx-faux-123' })
+      () => retenirDiscussion({ titre: 'mot de passe : Xx-faux-123', resume: 'accès banque' }),
+      () => run(NOTES, 'retenir')({ titre: 'mdp=Xx-faux-123' }),
+      () => run(DOSSIERS, 'maj_dossier')({ titre: 'Banque mdp Xx-faux-123', nouveau: true, objectif: 'x' })
     ];
     for (const [i, e] of essais.entries()) {
       const r = await e();
       assert.equal(r.ok, false, `essai ${i}`);
       assert.match(r.erreur, /mot de passe ou un code/, `essai ${i}`);
-      assert.doesNotMatch(JSON.stringify(r), /Xx-faux-123|4589/, `essai ${i} : la valeur n’est jamais recopiée`);
+      assert.doesNotMatch(JSON.stringify(r), /Xx-faux-123/, `essai ${i} : la valeur n’est jamais recopiée`);
     }
     assert.equal(appels, 0, 'refusé avant toute écriture (Supabase, Notion)');
   } finally { globalThis.fetch = avant; }
+  // ailleurs (résumé du journal, références d'une fiche) : la valeur entière est masquée, le reste part, la réponse le dit
+  const { avecSecretsMasques } = await import('../api/_secret.js');
+  let recu = null;
+  const enveloppe = avecSecretsMasques(async (a) => { recu = a; return { ok: true }; }, { refuser: ['titre'] });
+  const r = await enveloppe({ titre: 'Banque fausse', references: 'identifiant : faux.client\nmot de passe : Soleil Levant 94\nn° client : 123' });
+  assert.deepEqual([r.ok, r.masques], [true, 1]);
+  assert.match(r.attention, /masqués/);
+  assert.equal(recu.references, 'identifiant : faux.client\nmot de passe : ••••\nn° client : 123');
+  // le journal passe bien par cette enveloppe (titre masqué aussi : ce n'est pas le titre d'une fiche)
+  const corps = [];
+  globalThis.fetch = async (_u, o) => { corps.push(String((o && o.body) || '')); throw new Error('arrêt du test'); };
+  try { await run(NOTES, 'noter_journal')({ type: 'Activité', titre: 'connexion faite', resume: 'password: Xx-faux-123. Rien d’autre.' }).catch(() => null); } finally { globalThis.fetch = avant; }
+  assert.doesNotMatch(corps.join('\n'), /Xx-faux-123/, 'la valeur n’est jamais envoyée');
 });
 
 test('V3 suite 2 : débit marqué « justifié » sans aucun papier → compté « à justifier », jamais justifié', () => {
@@ -210,9 +221,9 @@ test('V3 suite 2 : débit marqué « justifié » sans aucun papier → compté 
   assert.deepEqual([avec.parStatut['justifié'], avec.bloquant], [1, false]);
 });
 
-test('V3 suite 3 : aucune banque, aucun relevé → pas de plantage ; banque attendue : « contrôle impossible » seulement pour un mois attendu sans relevé lu', async () => {
+test('V3 suite 3 : aucune banque, aucun relevé → pas de plantage ; banque attendue : « contrôle impossible » seulement pour un mois attendu sans relevé lu, compte par compte', async () => {
   const { jugerDebitsSociete, jugerDebitsPerso } = await import('../api/_banque_societe.js');
-  const { moisAttendus, moisCouverts } = await import('../api/_banque_juge.js');
+  const { moisAttendus, moisCouverts, comptesManquants, couvertureDesLignes } = await import('../api/_banque_juge.js');
   assert.deepEqual(pointer([], [], {}), []);
   const T = Date.parse('2026-12-06T12:00:00Z');
   // relevé d'un mois attendu à partir du 10 du mois suivant (novembre : le 10/12) ; en janvier, rien de l'année en cours
@@ -222,52 +233,81 @@ test('V3 suite 3 : aucune banque, aucun relevé → pas de plantage ; banque att
   assert.deepEqual([...moisCouverts([{ du: '2026-03-05', au: '2026-05-04' }])], ['2026-03', '2026-04', '2026-05']);
   for (const l of [[], null, undefined]) {
     const r = jugerBanque(l, T, { attendue: true, an: 2026 });
-    assert.deepEqual([r.total, r.etat, r.bloquant, r.moisManquants.length], [0, 'contrôle impossible', true, 10], 'attendue et vide : jamais vert');
+    assert.deepEqual([r.total, r.etat, r.bloquant, r.moisManquants.length], [0, 'contrôle impossible', true, 10], 'attendue et rien lu : jamais vert');
     assert.equal(jugerBanque(l, T).bloquant, false, 'non attendue : rien');
   }
+  const mois = (n, c = 'CA') => Array.from({ length: n }, (_, i) => ({ compte: c, date: `2026-${String(i + 1).padStart(2, '0')}-15`, montant: 10, sens: 'credit', libelle: 'INTERETS' }));
   // relevés lus chaque mois (crédits seulement) : couverts, donc ni impossible ni bloquant
-  const credits = Array.from({ length: 10 }, (_, i) => ({ compte: 'CA', date: `2026-${String(i + 1).padStart(2, '0')}-15`, montant: 10, sens: 'credit', libelle: 'INTERETS' }));
-  const s = jugerDebitsSociete({ operations: credits, fichiers: [], attendue: true, an: 2026, maintenant: T });
+  const s = jugerDebitsSociete({ operations: mois(10), fichiers: [], attendue: true, an: 2026, maintenant: T });
   assert.deepEqual([s.total, s.etat, s.bloquant], [0, 'ok', false]);
-  assert.equal(jugerDebitsSociete({ operations: credits.slice(1), fichiers: [], attendue: true, an: 2026, maintenant: T }).etat, 'contrôle impossible', 'janvier sans relevé');
-  // couverture donnée (relevés lus) : elle fait foi, même sans aucune opération
-  assert.equal(jugerDebitsSociete({ operations: [], fichiers: [], attendue: true, an: 2026, maintenant: T, couverture: [{ du: '2025-12-31', au: '2026-10-31' }] }).bloquant, false);
-  const p = jugerDebitsPerso({ lignes: [] }, { comptes: [] }, T, { attendue: true, an: 2026 });
+  // PAR COMPTE, jamais en union : le compte CA lu ne couvre pas le compte LCL, nommé dans la raison
+  const deux = jugerDebitsSociete({ operations: [...mois(10), ...mois(5, 'LCL')], fichiers: [], attendue: true, an: 2026, maintenant: T });
+  assert.equal(deux.etat, 'contrôle impossible');
+  assert.deepEqual(deux.comptesManquants, [{ compte: 'LCL', mois: ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'] }]);
+  assert.match(deux.raison, /LCL : aucun relevé lu pour 2026-06 à 2026-10/);
+  // compte ouvert en cours d'année : rien avant son premier relevé, sauf date d'ouverture connue (config)
+  const tard = [...mois(10), ...mois(10, 'N26').slice(5)];
+  assert.equal(jugerDebitsSociete({ operations: tard, fichiers: [], attendue: true, an: 2026, maintenant: T }).etat, 'ok');
+  assert.deepEqual(comptesManquants({ couverture: couvertureDesLignes(tard), comptes: ['CA', { compte: 'N26', ouvert: '2026-04-02' }], an: 2026, maintenant: T }), [{ compte: 'N26', mois: ['2026-04', '2026-05'] }]);
+  // compte qui n'émet un relevé que s'il y a des mouvements (config « virements ») : jamais attendu chaque mois ; compte fermé : jusqu'à sa fermeture
+  assert.deepEqual(comptesManquants({ couverture: couvertureDesLignes(mois(10)), comptes: ['CA', { compte: 'TITRES', virements: 'x' }, { compte: 'VIEUX', ouvert: '2020-01-01', ferme: '2026-02-15' }], an: 2026, maintenant: T }), [{ compte: 'VIEUX', mois: ['2026-01', '2026-02'] }]);
+  // année passée sans aucun relevé lu : une phrase par compte, jamais 12 rouges
+  const vide = jugerBanque([], Date.parse('2027-06-01T12:00:00Z'), { attendue: true, an: 2026, comptes: ['CA'] });
+  assert.equal(vide.raison, 'CA : aucun relevé lu pour 2026');
+  // couverture donnée (relevés lus) : elle fait foi, même sans aucune opération ; un relevé illisible est nommé
+  assert.equal(jugerDebitsSociete({ operations: [], fichiers: [], attendue: true, an: 2026, maintenant: T, couverture: [{ compte: 'CA', du: '2025-12-31', au: '2026-10-31' }] }).bloquant, false);
+  const nl = jugerDebitsSociete({ operations: mois(10), fichiers: [], attendue: true, an: 2026, maintenant: T, nonLus: [{ compte: 'CA', nom: '2026-11 cc.pdf', raison: 'PDF illisible' }] });
+  assert.deepEqual([nl.etat, nl.raison], ['contrôle impossible', 'relevé non lu : CA 2026-11 cc.pdf (PDF illisible)']);
+  const p = jugerDebitsPerso({ lignes: [] }, { comptes: ['BRED'] }, T, { attendue: true, an: 2026 });
   assert.deepEqual([p.total, p.etat, p.bloquant], [0, 'contrôle impossible', true]);
   assert.equal(jugerDebitsPerso(null, null).total, 0);
-  assert.equal(jugerDebitsPerso({ lignes: [] }, { comptes: [] }, T, { attendue: true, an: 2027 }).bloquant, false, 'année pas encore commencée : rien d’attendu');
+  assert.equal(jugerDebitsPerso({ lignes: [] }, { comptes: ['BRED'] }, T, { attendue: true, an: 2027 }).bloquant, false, 'année pas encore commencée : rien d’attendu');
+  // les crédits du pointage sont dans « entrees » ; les relevés que le robot a lus (releves) font foi, et les non lus sont dits
+  assert.equal(jugerDebitsPerso({ lignes: [], entrees: mois(10, 'BRED') }, { comptes: ['BRED'] }, T, { attendue: true, an: 2026 }).etat, 'ok');
+  const rel = Array.from({ length: 10 }, (_, i) => ({ compte: 'BRED', nom: `2026-${String(i + 1).padStart(2, '0')} BRED.pdf`, mois: `2026-${String(i + 1).padStart(2, '0')}` }));
+  assert.equal(jugerDebitsPerso({ lignes: [], releves: rel }, { comptes: ['BRED'] }, T, { attendue: true, an: 2026 }).etat, 'ok');
+  const sauf = jugerDebitsPerso({ lignes: [], releves: rel.slice(1), relevesNonLus: [{ compte: 'BRED', nom: '2026-01 BRED.pdf', raison: 'téléchargement refusé (404)' }] }, { comptes: ['BRED'] }, T, { attendue: true, an: 2026 });
+  assert.equal(sauf.etat, 'contrôle impossible');
+  assert.match(sauf.raison, /relevé non lu : BRED 2026-01 BRED\.pdf \(téléchargement refusé \(404\)\)/);
+  const robot = lire('robots/pointage-run.mjs');
+  assert.match(robot, /relevesNonLus\.push\(\{ compte: rel\.compte, nom: rel\.nom, raison: `téléchargement refusé/, 'le robot dit le relevé non téléchargé');
+  assert.match(robot, /releves: relevesLus, relevesNonLus/, 'et le dépose');
 });
 
-test('V3 suite 4 : règle du secret → lieu et mots ordinaires passent, valeur après le mot-clé refusée même sans chiffre', async () => {
-  const { contientSecret } = await import('../api/_secret.js');
-  const passent = ['Mot de passe : dans Bitwarden', 'MDP : Keepass', 'voir trousseau iCloud', 'à demander', 'Mot de passe : voir trousseau iCloud', 'Mot de passe : à demander',
-    'Mot de passe : gestionnaire de mots de passe', 'mot de passe : rangé dans Bitwarden', 'mot de passe : voir 1Password',
-    'code : 403 sur le robot', 'erreur code 1234 de la banque', 'code civil art. 1240', 'code SIRET 12345678900012', 'code EAN 3017620422003', 'code fiscal 2026',
-    'secret professionnel', 'pin 2026', 'Secret : ne pas dire à Vanessa', 'Code postal 94410', 'code client : AB1234', 'Mot de passe Google', 'mot de passe + 2FA', 'code SMS', 'pin.franck@exemple.invalid'];
-  const refuses = ['mot de passe Free : Soleil', 'mot de passe Impots.gouv : Soleil!', 'identifiant franck94, mot de passe Soleil', 'le mot de passe est soleil', 'Mot-de-passe: Soleil',
-    'pass: Soleil2026', 'login franck / Soleil2026', 'mdp:Soleil', 'le mdp c’est soleil', 'code d’accès 4589', 'code PIN 4589', 'code confidentiel 12345678', 'PIN 1234', 'code SMS : 123456'];
+test('V3 suite 4 : règle du secret → valeur après un mot-clé fort bloquée jusqu’à la fin de la phrase ; Pass Navigo, IBAN, code postal passent', async () => {
+  const { contientSecret, masquerSecrets } = await import('../api/_secret.js');
+  const bloquees = ['mot de passe Soleil', 'mdp Free soleil94', 'mdp — Soleil94', 'my password is sunshine', 'P@ssw0rd: Soleil', 'mdp : Le Chat 94', 'mdp: ma fille Léa 2010',
+    'mot de passe : Mon chien Rex', 'code : 482913', 'Code PIN : 2025', 'code d’accès 1990', 'Le PIN est 1234', 'code CB 1234', 'code wifi : Soleil2024', 'secret : Soleil',
+    'mot de passe : Soleil Levant 94', 'carte 4970 1012 3456 7893', 'mot de passe Free : Soleil', 'identifiant franck94, mot de passe Soleil', 'le mot de passe est soleil', 'Mot-de-passe: Soleil', 'pin 2026'];
+  const passent = ['Pass Navigo : 86,40 €', 'Pass Navigo : n° 12345678', 'pass culture : 300 euros', 'pass : 2 adultes', 'Mon pass est valable jusqu’en 2027', 'code postal 94410', 'code NAF 6820A',
+    'IBAN FR76 3000 6000 0112 3456 7890 189', 'le loyer est 650', 'statut : payé', 'RDV : lundi', 'Mot de passe : dans Bitwarden', 'MDP : Keepass', 'Mot de passe : voir le trousseau iCloud',
+    'Mot de passe : à demander', 'Mot de passe Google', 'mot de passe + 2FA', 'secret professionnel', 'code : 403 sur le robot', 'code SIRET 12345678900012', 'carte 4970 1012 3456 7890 (clé de Luhn fausse)'];
+  for (const t of bloquees) assert.equal(contientSecret(t), true, `raté : ${t}`);
   for (const t of passent) assert.equal(contientSecret(t), false, `faux refus : ${t}`);
-  for (const t of refuses) assert.equal(contientSecret(t), true, `raté : ${t}`);
+  assert.equal(masquerSecrets('mot de passe : Soleil Levant 94. Rappeler lundi.').texte, 'mot de passe : ••••. Rappeler lundi.', 'toute la valeur, pas un seul mot');
+  assert.equal(masquerSecrets('carte 4970 1012 3456 7893 expire en 2028').texte, 'carte •••• expire en 2028');
+  // tolérés : masqués, jamais un refus complet (le reste de la note est gardé)
+  for (const t of ['le mdp est trop court', 'mot de passe : il faut le changer']) assert.ok(!/^••••$/.test(masquerSecrets(t).texte), t);
+  // aucune régression sur l'écran des sites : les secrets que refusait l'ancienne règle le restent
+  for (const mode of ['mot de passe Secret123', 'mdp: azerty12', 'code SMS 123456', 'PIN 1234', 'faux mdp: abc123', 'code SMS : 123456', 'carte PIN 1234', 'franck mot de passe Secret123', 'faux mdp abc123']) {
+    assert.match(/** @type {any} */ (S.controlerSaisie({ ...FICHE_SITE, mode })).erreur, /mot de passe ou un code/, mode);
+  }
 });
 
-test('V3 suite 5 : retenir masque le passage suspect des échanges (••••), garde le reste et le dit ; maj_dossier et noter_journal refusent tout', async () => {
-  const { masquerSecrets } = await import('../api/_secret.js');
-  const m = masquerSecrets('Franck : mot de passe Free : Soleil, et le code PIN 4589 ; erreur code 1234 de la banque');
-  assert.equal(m.texte, 'Franck : mot de passe Free : ••••, et le code PIN •••• ; erreur code 1234 de la banque');
-  assert.equal(m.n, 2);
+test('V3 suite 5 : retenir masque (••••) tout sauf le titre, garde le reste et le dit', async () => {
   const { retenirDiscussion } = await import('../api/_souvenirs.js');
   const env = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_KEY }, avant = globalThis.fetch;
   process.env.SUPABASE_URL = 'https://memoire.invalid'; process.env.SUPABASE_SERVICE_KEY = 'cle-fausse';
   const corps = [];
   globalThis.fetch = async (_u, o) => { corps.push(String((o && o.body) || '')); return /** @type {any} */ ({ ok: true, status: 201, text: async () => '' }); };
   try {
-    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil, et rappelle la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi'] });
+    const r = await retenirDiscussion({ titre: 'banque', franck: 'le mdp c’est soleil ; et rappelle la banque lundi', claude: 'noté : rappeler la banque lundi', faits: ['rappeler la banque lundi', 'code wifi : Soleil2024'] });
     assert.equal(r.ok, true);
-    assert.equal(r.masques, 1);
+    assert.equal(r.masques, 2);
     assert.match(r.attention, /masqués/);
     const tout = corps.join('\n');
     assert.doesNotMatch(tout, /soleil/i, 'la valeur n’est jamais envoyée');
-    assert.match(tout, /••••, et rappelle la banque lundi/, 'le reste de l’échange est gardé');
+    assert.match(tout, /•••• ; et rappelle la banque lundi/, 'le reste de l’échange est gardé');
   } finally {
     globalThis.fetch = avant;
     if (env.u === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = env.u;
@@ -277,15 +317,16 @@ test('V3 suite 5 : retenir masque le passage suspect des échanges (••••
 
 test('V3 suite 6 : banques attendues par debitsSociete → perso tout LMNP, relevé à crédits seulement et janvier ne sont jamais « contrôle impossible » à tort', async () => {
   const { debitsSociete, SOCIETES } = await import('../api/_gestion.js');
+  const { PERSO } = await import('../api/_config.js');
   const soc = (id) => Object.values(SOCIETES).find((x) => x.id === id);
   const paypal = async () => ({ etat: 'à venir', du: false, texte: 'à demander' });
-  // perso : relevés BRED lus en janvier 2027, tous les débits sont LMNP (justifiés par un papier LMNP)
-  const lmnp = { maj: '2027-02-01T03:00:00Z', lignes: [
+  // perso : relevés de janvier 2027 lus sur chaque compte perso (crédits dans « entrees »), tous les débits BRED sont LMNP
+  const lmnp = { maj: '2027-02-01T03:00:00Z', entrees: PERSO.releves.comptes.map((c) => ({ compte: c, date: '2027-01-28', montant: 100, sens: 'credit', libelle: 'Vir' })), lignes: [
     { cle: 'a', compte: 'BRED', date: '2027-01-12', montant: 30, sens: 'debit', libelle: 'Carte Leroy Merlin', statut: 'justifié', justif: 'LMNP27/Arles/2027-01-12 - Leroy Merlin - 30,00 EUR.pdf' },
     { cle: 'b', compte: 'BRED', date: '2027-01-20', montant: 40, sens: 'debit', libelle: 'Carte Castorama', statut: 'justifié', justif: 'LMNP27/Arles/2027-01-20 - Castorama - 40,00 EUR.pdf' }] };
   const p = await debitsSociete('t', soc('perso'), 2027, new Map(), {}, async () => lmnp, { paypal, aujourdhui: '2027-02-15' });
   assert.equal(p.juge.total, 0, 'aucun débit perso : tout est LMNP');
-  assert.notEqual(p.juge.etat, 'contrôle impossible');
+  assert.equal(p.juge.etat, 'ok');
   assert.equal(p.juge.bloquantDebits, false);
   const pTrou = await debitsSociete('t', soc('perso'), 2027, new Map(), {}, async () => lmnp, { paypal, aujourdhui: '2027-03-15' });
   assert.equal(pTrou.juge.etat, 'contrôle impossible', 'février attendu, aucun relevé lu');
@@ -294,29 +335,38 @@ test('V3 suite 6 : banques attendues par debitsSociete → perso tout LMNP, rele
   const lire = async () => ({ 512001: [{ nom: '2027-01 cc.pdf', texte: janv }] });
   const s = await debitsSociete('t', soc('fci'), 2027, new Map(), {}, lire, { aujourdhui: '2027-02-15' });
   assert.equal(s.juge.total, 0);
-  assert.notEqual(s.juge.etat, 'contrôle impossible', 'relevé lu : mois couvert même sans débit');
+  assert.equal(s.juge.etat, 'ok', 'relevé lu : mois couvert même sans débit ; comptes à relevé seulement s’il y a des mouvements jamais attendus');
   const sTrou = await debitsSociete('t', soc('fci'), 2027, new Map(), {}, lire, { aujourdhui: '2027-03-15' });
   assert.equal(sTrou.juge.etat, 'contrôle impossible');
+  assert.match(sTrou.juge.raison, /^512001 : aucun relevé lu pour 2027-02$/);
   // janvier de l'année en cours : aucun relevé encore sorti, rien n'est attendu, rien n'est rouge pour ça
   const rien = await debitsSociete('t', soc('fci'), 2027, new Map(), {}, async () => ({}), { aujourdhui: '2027-01-05' });
-  assert.notEqual(rien.juge.etat, 'contrôle impossible');
+  assert.equal(rien.juge.etat, 'ok');
   const pJanv = await debitsSociete('t', soc('perso'), 2027, new Map(), {}, async () => ({ lignes: [] }), { paypal, aujourdhui: '2027-01-05' });
-  assert.notEqual(pJanv.juge.etat, 'contrôle impossible');
+  assert.equal(pJanv.juge.etat, 'ok');
 });
 
-test('V3 suite 7 : un « justifié » sans papier rétrogradé apparaît dans aJustifier (sociétés) et dans les compteurs LMNP', async () => {
-  const { jugerDebitsSociete } = await import('../api/_banque_societe.js');
+test('V3 suite 7 : un « justifié » sans papier rétrogradé est dans aJustifier et dans parMois, compteurs égaux à parStatut', async () => {
+  const { jugerDebitsSociete, jugerDebitsPerso } = await import('../api/_banque_societe.js');
   const { statutJuge } = await import('../api/_banque_juge.js');
-  const l = { cle: 'x', compte: 'CA', date: '2026-09-01', montant: 77.77, sens: 'debit', libelle: 'CARTE', statut: 'justifié' };
+  const { resumePointage } = await import('../api/_lmnp.js');
+  const l = { cle: 'x', compte: 'CA', date: '2026-09-01', montant: 77.77, sens: 'debit', libelle: 'CARTE BOULANGER ARLES', statut: 'justifié' };
   assert.equal(statutJuge(l), 'à justifier');
   assert.equal(statutJuge({ ...l, justif: 'f.pdf' }), 'justifié');
-  const src = lire('api/_lmnp.js');
-  assert.match(src, /aJustifier = p\.lignes\.filter\(\(l\) => statutJuge\(l\) === 'à justifier'\)/, 'liste LMNP « à justifier » passe par statutJuge');
-  assert.match(src, /const st = statutJuge\(l\)/, 'parMois.a_justifier passe par statutJuge');
-  const s = jugerDebitsSociete({ operations: [], fichiers: [] });
-  assert.deepEqual(s.aJustifier, []);
-  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  // LMNP : liste « à justifier » et compteurs du mois, égaux à jugerBanque
+  const lignes = [l, { ...l, cle: 'y', justif: 'f.pdf' }, { ...l, cle: 'z', statut: 'décidé', raison: 'perso' }, { ...l, cle: 'w', date: '2026-10-02', statut: 'à justifier' }];
+  const r = resumePointage(lignes), j = jugerBanque(lignes, Date.parse(AUJ));
+  assert.deepEqual(r.aJustifier.map((x) => x.cle), ['x', 'w']);
+  assert.deepEqual(r.parMois['2026-09'], { lignes: 3, justifiees: 1, decidees: 1, sans_facture: 0, a_justifier: 1 });
+  const somme = (k) => Object.values(r.parMois).reduce((t, m) => t + m[k], 0);
+  assert.deepEqual([somme('justifiees'), somme('decidees'), somme('sans_facture'), somme('a_justifier')], [j.parStatut['justifié'], j.parStatut['décidé'], j.parStatut['sans facture'], j.parStatut['à justifier']]);
+  // société : un vrai débit sans papier est dans aJustifier, autant que parStatut
+  const s = jugerDebitsSociete({ operations: [{ compte: '512001', date: '2026-09-01', montant: 77.77, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' }], fichiers: [] });
+  assert.deepEqual([s.aJustifier.length, s.parStatut['à justifier'], s.aJustifier[0].libelle], [1, 1, 'CARTE BOULANGER ARLES']);
+  // perso : compté à justifier côté LMNP, en retard
   const p = jugerDebitsPerso({ lignes: [{ ...l, compte: 'BRED' }] }, { comptes: ['BRED'] }, Date.parse(AUJ));
-  assert.deepEqual([p.voirLmnp.aJustifier, p.voirLmnp.enRetard, p.bloquant], [1, 1, true], 'perso : compté à justifier côté LMNP, en retard');
-  assert.ok(/statutJuge\(l\) === 'à justifier'/.test(lire('api/_banque_societe.js')), 'aJustifier des sociétés passe par statutJuge');
+  assert.deepEqual([p.voirLmnp.aJustifier, p.voirLmnp.enRetard, p.bloquant], [1, 1, true]);
+  // utilisé partout où l'on compte « à justifier » ou « justifié » (PayPal, case générique, moyen de paiement, décision du pointage)
+  for (const f of ['api/_paypal.js', 'api/_case_generique.js', 'api/_moyen_paiement.js']) assert.match(lire(f), /statutJuge\(/, f);
+  assert.match(lire('api/_lmnp.js'), /l\.cle === cle && \(statutJuge\(l\) === 'à justifier'/, 'deciderPointage tranche aussi un « justifié » rétrogradé');
 });
