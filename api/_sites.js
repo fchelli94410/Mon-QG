@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
+import { agendaCollecte } from './_agenda_collecte.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -297,12 +298,12 @@ const etatLigne = (attendus, t) => {
  * trouvé, manquant ; en haut le total de l'année. Une case sans site est un manque (bloc « Sans site »).
  * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number, manque?: number, nonVerifies?: number, introuvables?: number }>} trouves
  */
-export function ceQuOnVaChercher(liste, cases, trouves, an) {
+export function ceQuOnVaChercher(liste, cases, trouves, an, prochains = {}) {
   const parSite = new Map(liste.filter((s) => !s.clos).map((s) => [s.id, { id: s.id, site: s.site, module: s.module, champsManquants: manquants(s), docs: /** @type {any[]} */ ([]) }]));
   const sansSite = [];
   for (const c of cases) {
     const t = trouves[c.cle];
-    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t) };
+    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t), prochainPassage: prochains[c.cle] || null }; // COL13 : date du prochain passage
     const lien = siteDeCase(c, liste);
     if (lien) /** @type {any} */ (parSite.get(lien.site.id)).docs.push({ ...ligne, rattachement: lien.par });
     else sansSite.push({ ...ligne, etat: 'sans site', manque: 'aucun site ne porte cette case' });
@@ -442,7 +443,7 @@ async function etatsParDefaut(an, jetonServeur) {
 }
 
 /**
- * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | word ; POST { action, … } :
+ * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
@@ -461,11 +462,12 @@ export async function traiterSites(req, res, d) {
         const w = enDocx(extractionWord(liste, descriptions));
         return send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length, omis: w.omis });
       }
+      if (vue === 'agenda') return send(res, 200, agendaCollecte({ auj })); // COL13 : passages de collecte groupés par jour, alertes
       if (vue === 'chercher') {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
         if (an < 2020 || an > 2100) return send(res, 400, { erreur: 'année illisible' });
         const etats = await (d.etats ? d.etats(an) : etatsParDefaut(an, d.jetonServeur || (await import('./_tri.js')).jetonServeur));
-        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an);
+        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, agendaCollecte({ auj }).prochains);
         return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [] });
       }
       return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj), casesSansSite: casesDeCollecte(Number(auj.slice(0, 4))).filter((c) => !siteDeCase(c, liste)).length });

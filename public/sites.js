@@ -6,7 +6,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const COULEUR = { 'introuvable (décidé)': 'decide', 'vérifié': 'vert', complet: 'vert', 'non vérifié': 'gris', 'à revérifier': 'rouge', 'compte clos': 'gris', manque: 'rouge', 'sans site': 'rouge', 'contrôle impossible': 'gris', 'à venir': 'gris', 'aucun document attendu': 'gris' };
   const pastille = (etat, texte) => `<span class="etat ${COULEUR[etat] || 'gris'}">${esc(texte || etat)}</span>`;
-  const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button></nav>`;
+  const onglets = (actif) => `<nav class="onglets"><button data-onglet="sites" class="${actif === 'sites' ? 'actif' : ''}">Sites</button><button data-onglet="chercher" class="${actif === 'chercher' ? 'actif' : ''}">Ce qu’on va chercher</button><button data-onglet="agenda" class="${actif === 'agenda' ? 'actif' : ''}">Agenda</button></nav>`;
 
   function formulaire(t) {
     const champ = (k, titre, type = 'text') => `<label>${esc(titre)}<input name="${k}" type="${type}" autocomplete="off"></label>`;
@@ -34,14 +34,24 @@
   /** @param {any} c réponse de /api/home?op=sites&vue=chercher */
   function htmlChercher(c) {
     const t = c.total;
-    const ligne = (d) => `<tr><td class="txt"><b>${esc(d.type)}</b><br><small>${esc(d.moduleNom)}${d.ou ? ` · ${esc(d.ou)}` : ''}</small></td><td class="txt">${esc(d.frequence)}</td><td>${d.attendus}</td><td>${d.trouves == null ? '—' : d.trouves}</td><td>${d.manquants == null ? '—' : d.manquants}</td><td class="txt">${pastille(d.etat)}</td></tr>`;
-    const tete = '<thead><tr><th class="txt">Document</th><th class="txt">Fréquence</th><th>Attendus</th><th>Trouvés</th><th>Manquants</th><th class="txt">État</th></tr></thead>';
+    const ligne = (d) => `<tr><td class="txt"><b>${esc(d.type)}</b><br><small>${esc(d.moduleNom)}${d.ou ? ` · ${esc(d.ou)}` : ''}</small></td><td class="txt">${esc(d.frequence)}</td><td>${d.attendus}</td><td>${d.trouves == null ? '—' : d.trouves}</td><td>${d.manquants == null ? '—' : d.manquants}</td><td class="txt">${pastille(d.etat)}</td><td class="txt">${d.prochainPassage ? esc(jj(d.prochainPassage.date)) : '—'}</td></tr>`;
+    const tete = '<thead><tr><th class="txt">Document</th><th class="txt">Fréquence</th><th>Attendus</th><th>Trouvés</th><th>Manquants</th><th class="txt">État</th><th class="txt">Prochain passage</th></tr></thead>';
     const blocs = c.parSite.map((s) => `<section class="carte2"><h3>${esc(s.site)} <small>(${esc(s.module)})</small></h3>${s.champsManquants.length ? `<p>Fiche à compléter : ${esc(s.champsManquants.join(', '))}</p>` : ''}
       ${s.docs.length ? `<div class="defile"><table class="chiffres liste">${tete}<tbody>${s.docs.map(ligne).join('')}</tbody></table></div>` : '<p>Aucun document attendu rattaché.</p>'}</section>`).join('');
     const choix = `<option value="">rattacher à…</option>${c.sitesOuverts.map((s) => `<option value="${esc(s.id)}">${esc(s.site)}</option>`).join('')}`;
     const sans = c.sansSite.length ? `<section class="carte2"><h3>Sans site : ${c.sansSite.length} case(s) en manque</h3><p>Chaque case « toi », « mail » ou « robot » doit renvoyer à un site.</p><div class="defile"><table class="chiffres liste">${tete}<tbody>${c.sansSite.map((d) => ligne(d).replace('</tr>', `<td class="txt"><select data-rattacher="${esc(d.cle)}">${choix}</select></td></tr>`)).join('')}</tbody></table></div></section>` : '';
     return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonVerifies ? ` · non vérifiés ${t.nonVerifies}` : ''}${t.introuvables ? ` · introuvables (décidé) ${t.introuvables}` : ''}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
       ${c.erreurs.length ? `<p class="erreur">${esc(c.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>${onglets('chercher')}${sans}${blocs}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
+  }
+
+  const jj = (d) => `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}`;
+  /** @param {any} a réponse de /api/home?op=sites&vue=agenda (COL13) : passages de collecte groupés par jour */
+  function htmlAgenda(a) {
+    const t = a.total;
+    const alertes = a.alertes.length ? `<section class="carte2"><h3 class="erreur">${a.alertes.length} case(s) sans date de passage</h3><ul>${a.alertes.map((x) => `<li>${esc(x.nom)} <small>(${esc(x.cle)}${x.periode ? ` · ${esc(x.periode)}` : ''})</small> : ${esc(x.raison)}</li>`).join('')}</ul></section>` : '';
+    const jours = a.jours.map((j) => `<section class="carte2"><h3>${esc(jj(j.date))}${j.seance ? ' · <span class="etat rouge">séance à code</span>' : ''} <small>${esc(j.sources.join(', '))}</small></h3><ul>${j.passages.map((p) => `<li><b>${esc(p.nom)}</b> ${esc(p.periode)} <small>${esc(p.module)} · ${esc(p.regle)}, sorti le ${esc(jj(p.sortie))}${p.fin ? ` · jusqu’au ${esc(jj(p.fin))}` : ''}</small></li>`).join('')}</ul></section>`).join('');
+    return `<header class="haut"><h1>Agenda de la collecte</h1><p>${t.dates} document(s) sur ${t.documents} ont leur prochain passage${t.sansDate ? ` · <b>${t.sansDate} sans date</b>` : ''}. Passage = sortie du papier + délai de sa source (banque : le lendemain du relevé ; Cleerz : du 8 au 10 ; facture : le lendemain ; échéance). Sources à code : une séance par mois.</p></header>
+      ${onglets('agenda')}${alertes}${jours || '<p>Aucun passage prévu.</p>'}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
   /**
@@ -54,10 +64,10 @@
     return o;
   }
 
-  racine.QGSites = { html, htmlChercher, brouillonsDe };
+  racine.QGSites = { html, htmlChercher, htmlAgenda, brouillonsDe };
   if (typeof document === 'undefined') return;
   const app = /** @type {HTMLElement} */ (document.getElementById('app'));
-  let vue = new URLSearchParams(location.search).get('vue') === 'chercher' ? 'chercher' : 'sites', donnees = null;
+  let vue = ['chercher', 'agenda'].includes(String(new URLSearchParams(location.search).get('vue'))) ? String(new URLSearchParams(location.search).get('vue')) : 'sites', donnees = null;
   let brouillons = {}, fiche = null; // Descriptions tapées non enregistrées, fiche du formulaire gardée après un refus 409
   const api = (corps) => fetch('/api/home?op=sites', { method: corps ? 'POST' : 'GET', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
   const lire = async (r) => { if (r.status === 401) throw new Error('connecte-toi d’abord sur Mes comptes'); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.erreur || j.message || `Erreur ${r.status}`), { status: r.status }); return j; };
@@ -74,8 +84,8 @@
   function afficher() {
     garder();
     app.innerHTML = '<p class="charge">Chargement…</p>';
-    const url = vue === 'chercher' ? '/api/home?op=sites&vue=chercher' : '/api/home?op=sites';
-    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : html(j); if (vue === 'sites') remettre(); })
+    const url = vue === 'sites' ? '/api/home?op=sites' : `/api/home?op=sites&vue=${vue}`;
+    fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { if (j.sites) donnees = j; else donnees = { ...j, sites: donnees && donnees.sites }; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : vue === 'agenda' ? htmlAgenda(j) : html(j); if (vue === 'sites') remettre(); })
       .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
   }
   const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(() => {
