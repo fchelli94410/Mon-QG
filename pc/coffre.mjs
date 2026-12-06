@@ -78,6 +78,7 @@ $W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 $L = [ordered]@{}; $lus = @()
 foreach ($f in $d.chemins) {
   if (-not (Test-Path -LiteralPath $f)) { continue }
+  Write-Output ('Lu : ' + $f)
   $lignes = @()
   try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
     if ($f -like '*.xlsx') {
@@ -97,7 +98,8 @@ foreach ($f in $d.chemins) {
         $lignes += ,@(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() }) }
     }
     $z.Dispose(); $fs.Dispose() }
-  catch { continue }
+  catch { Write-Output ('  illisible : ' + $_.Exception.Message); continue }
+  Write-Output ('  lignes : ' + $lignes.Count)
   if (-not @($lignes | Where-Object { @($_ | Where-Object { @('MDP','Homonyme','Note perso Franck') -contains $_ }).Count }).Count) { continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = 3; $ip = 4
   foreach ($c in $lignes) {
@@ -132,6 +134,7 @@ if ($ranges.Count) {
   $ranges = $null; $L = $null; Clear-Host
   Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
 }
+Write-Output ('Chemins essayes : ' + $d.chemins.Count + ' ; OneDriveCommercial=' + $env:OneDriveCommercial)
 Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;
   throw new Error(`action du coffre inconnue : ${action}`);
 }
@@ -197,7 +200,7 @@ async function ranger() {
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
 export const EXCLUS_IMPORT = [4, 14, 48, 49, 50, 51];
 export function cheminsTableau(env = process.env) {
-  const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
+  const racines = [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
   const dossiers = ['Bureau', path.join('Bureau', 'Anciennes versions sites')];
   const word = racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
