@@ -6,7 +6,7 @@ const euros = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 
 
 /**
  * L7 : terrain jamais amorti (CP19) ; l'amortissement ne crée pas de déficit, art. 39 C (CP20) ; composants d'un bien = prix
- * d'achat hors terrain (RL9, écart de plus d'1 € bloque ; prix non renseigné = à renseigner, sans blocage).
+ * d'achat hors terrain (RL9, écart de plus d'1 € bloque ; prix non renseigné = à renseigner, bloquant à la clôture : 06/12, L7).
  * @param {{ dotationsParCategorie?: Record<string, number>, avant: number, apresAmort: number, ard?: { utilise?: number },
  *   composants?: Record<string, number>, prixHorsTerrain?: Record<string, number> }} x
  *   avant : recettes − charges ; apresAmort : résultat fiscal après amortissements de l'année et reports utilisés (352 − 354)
@@ -20,7 +20,7 @@ export function controlesAmortissement(x) {
   res.push({ code: 'amortissement_cree_deficit', nom: okDeficit ? 'L\'amortissement ne crée pas de déficit (art. 39 C)' : `L'amortissement crée un déficit : résultat avant amortissement ${euros(avant)}, après ${euros(apres)} (art. 39 C)`, ok: okDeficit, bloquant: true });
   const prix = x.prixHorsTerrain || {};
   for (const [bien, total] of Object.entries(x.composants || {})) {
-    if (prix[bien] == null) { res.push({ code: 'prix_a_renseigner', nom: `${bien} : prix d'achat hors terrain non renseigné, composants non vérifiés`, ok: true, bloquant: false }); continue; }
+    if (prix[bien] == null) { res.push({ code: 'prix_a_renseigner', nom: `${bien} : prix d'achat hors terrain à renseigner, composants non vérifiés`, ok: false, bloquant: true }); continue; } // 06/12 (L7) : jamais vert sans prix
     const ecart = total - prix[bien];
     res.push({ code: 'composants_prix', nom: `${bien} : composants ${euros(total)} ${Math.abs(ecart) > 100 ? '≠' : '='} prix hors terrain ${euros(prix[bien])}`, ok: Math.abs(ecart) <= 100, bloquant: true });
   }

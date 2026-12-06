@@ -272,3 +272,24 @@ export async function fecAnnee(at, an, { entite } = {}) {
   } catch (e) { if (e && e.reconnect) throw e; console.warn('fec', e && e.message); return { nonLu: true, erreur: (e && e.message) || 'erreur inconnue' }; }
   return null;
 }
+
+// 06/12/2026 (L14) : grand livre d'une année (PDF, tableur ou texte), pour le comparer au FEC compte par compte.
+// null = absent (toutes les recherches ont répondu) ; { nom, texte } = lu ; { nonLu, erreur } = trouvé mais pas lu, ou recherche en panne.
+/** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
+export async function grandLivreAnnee(at, an, { entite } = {}) {
+  try {
+    const e = entite ? ' ' + entite : '';
+    const trouves = await trouverFichiers(at, [`grand livre ${an}${e}`, `gd livre ${an}${e}`]);
+    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => /livre/.test(sansAccent(d.nom)));
+    for (const d of docs) {
+      try { return { nom: d.nom, texte: await texteDe(at, d) }; } catch (err) {
+        if (err && err.reconnect) throw err;
+        if (err && err.statut === 404) continue; // fichier de l'index disparu
+        return { nonLu: true, erreur: `${d.nom} : ${err && err.message}` };
+      }
+    }
+    const pannes = trouves.pannes || [];
+    if (pannes.length) return { nonLu: true, erreur: `recherche OneDrive en panne (${pannes.join(' ; ')})` };
+  } catch (err) { if (err && err.reconnect) throw err; return { nonLu: true, erreur: (err && err.message) || 'erreur inconnue' }; }
+  return null;
+}

@@ -4,7 +4,7 @@
 // Désormais chaque source non lue (ou corrigée de travers) remonte dans sourcesNonLues : fiable = false, bandeau orange.
 import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi } from './_jsonsur.js';
-import { fecAnnee } from './_compta.js';
+import { fecAnnee, grandLivreAnnee } from './_compta.js';
 import { SEP_NON_REGLEMENTAIRE } from './_fec.js';
 import { ecartN1LMNP } from './_ecart_n1.js';
 
@@ -43,12 +43,17 @@ export async function jsonFacultatif(at, chemin, nom, suite = 'contrôle sauté'
   }
 }
 
+/** Grands livres des années closes déjà lus (an → { nom, texte }) : cache simple de l'instance. */
+export const GL_CLOS = new Map();
+
 // 05/12/2026 (audit 9) : FEC de N-1 (provisions) et de N (comparaison au centime) du LMNP. Absent = rien à dire ;
 // FEC faux = constat « fec_rejete » ; OneDrive en panne = alerte (sourcesNonLues) : jamais « pas d'écart » ni provisions
 // codées en dur prises en silence pour un FEC qui n'a pas pu être lu.
 // 05/12 (audit 12, m3) : remarques d'un FEC utilisé (séparateur « ; ») → notesFEC, note orange à l'écran ; chiffres justes (fiable inchangé)
-/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[], fecPrecErreur: string | null }>} */
-export async function lireFECs(at, an) {
+// 06/12 (L14) : FEC de N lu → grand livre de N cherché aussi (comparaison compte par compte) ; grand livre non lu = alerte.
+// Année close : le grand livre lu une fois est gardé (GL_CLOS) et n'est plus cherché dans OneDrive.
+/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[], fecPrecErreur: string | null, grandLivre: any }>} */
+export async function lireFECs(at, an, { close = false } = {}) {
   const lire = (a) => fecAnnee(at, a, { entite: 'LMNP' }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
   const [prec, cour] = [await lire(an - 1), await lire(an)];
   const bon = (f) => (f && !f.rejete && !f.nonLu ? f : null);
@@ -59,14 +64,23 @@ export async function lireFECs(at, an) {
   const notesFEC = [bon(prec), bon(cour)].filter(Boolean).flatMap((f) => (f.remarques || []).map((r) => (r === SEP_NON_REGLEMENTAIRE
     ? `FEC non conforme : séparateur ; — à redemander au cabinet (${f.nom})` : `${f.nom} : ${r}`)));
   const fecPrecErreur = prec && prec.nonLu ? prec.erreur || 'erreur inconnue' : prec && prec.rejete ? `refusé : ${prec.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` : null;
-  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC, fecPrecErreur };
+  const grandLivre = !bon(cour) ? null : close && GL_CLOS.has(an) ? GL_CLOS.get(an) : await grandLivreAnnee(at, an, { entite: 'LMNP' });
+  if (close && grandLivre && !grandLivre.nonLu) GL_CLOS.set(an, grandLivre);
+  if (grandLivre && grandLivre.nonLu) alertes.push(`Grand livre ${an} non lu (${grandLivre.erreur}) : comparaison grand livre ↔ FEC pas faite`);
+  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC, fecPrecErreur, grandLivre };
 }
 
-// 06/12 (DC4) : FEC lus, puis compte de résultat de la liasse comparé au FEC N-1 (api/_ecart_n1.js) : contrôles rouges ajoutés à la
-// liasse, anomalies rendues dans ecartsN1 (autocontrôle), alertes de lecture ajoutées à sourcesNonLues. Une ligne d'appel dans chiffresLMNP.
-/** @param {any} at @param {number} an @param {any} liasse @param {string[]} sourcesNonLues */
-export async function lireFECsEtEcartN1(at, an, liasse, sourcesNonLues) {
-  const r = await lireFECs(at, an);
+// 06/12 : une seule lecture des FEC par calcul, AVANT la liasse (recoupements L7, L14) ; ses alertes vont une fois dans sourcesNonLues.
+/** @param {any} at @param {number} an @param {string[]} sourcesNonLues @param {{ close?: boolean }} [opts] */
+export async function lireFECsLMNP(at, an, sourcesNonLues, opts = {}) {
+  const r = await lireFECs(at, an, opts);
   sourcesNonLues.push(...r.alertes);
-  return { ...r, ecartsN1: ecartN1LMNP(liasse, r.fecPrec, an, { raisonN1: r.fecPrecErreur }) };
+  return r;
+}
+
+// 06/12 (DC4) : APRÈS la liasse, compte de résultat comparé au FEC N-1 déjà lu (api/_ecart_n1.js) : contrôles rouges ajoutés à la
+// liasse, anomalies rendues (autocontrôle). Aucune lecture, aucune alerte ici.
+/** @param {any} liasse @param {{ fecPrec: any, fecPrecErreur: string | null }} fecs @param {number} an */
+export function ecartN1Apres(liasse, fecs, an) {
+  return ecartN1LMNP(liasse, fecs.fecPrec, an, { raisonN1: fecs.fecPrecErreur });
 }

@@ -3,14 +3,18 @@
 // Aucun réseau (tests/declaration-lmnp.test.js, tests/lmnp.mjs).
 import { centimes, immobilisationsDebut, etat39C, postesBilan } from './_lmnp_calculs.js';
 import { controlesAmortissement, controle2042CPro } from './_controles_compta.js'; // 05/12 (lot 2 : L7, P6)
+import { recoupementsLMNP, controlesRecoupements } from './_lmnp_recoupements.js'; // 06/12 (L2, L7, L8, L14)
 
 // =====================================================================
 // Déclaration : cases de la liasse 2031 / 2033 et de la 2042 C PRO, calculées à partir des chiffres (en centimes).
 // Modèle : la liasse 2025 de Fideliance (mêmes numéros de lignes). immobilisations / bilan = onglets du registre (fin N-1, en euros).
 // =====================================================================
 const CATS_IMMO = ['Terrains', 'Constructions', 'Agencements', 'Mobilier'];
-/** @param {any} ch @param {{ immobilisations?: any[], bilan?: any[], bilanN?: any[], cases2042?: Record<string, any> | null }} [o] cases2042 : 2042 déclarée (P6) */
-export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], cases2042 = null } = {}) {
+/**
+ * @param {any} ch @param {{ immobilisations?: any[], bilan?: any[], bilanN?: any[], cases2042?: Record<string, any> | null, verifs?: any }} [o]
+ * cases2042 : 2042 déclarée (P6) ; verifs : { an, fecPrec, fecAn, grandLivre, close } → recoupements L2, L7, L8, L14 (api/_lmnp_recoupements.js)
+ */
+export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], cases2042 = null, verifs = null } = {}) {
   const f = ch.fiscal, t = ch.total, L = ch.parLigne;
   const etape = (re) => -((f.etapes.find((e) => re.test(e.libelle)) || { montant: 0 }).montant) || 0;
   const amortDeduit = etape(/de l'année/), ardUtilise = etape(/reportés/), defUtilise = etape(/[Dd]éficits/);
@@ -117,7 +121,12 @@ export function liasseLMNP(ch, { immobilisations = [], bilan = [], bilanN = [], 
   if (e39.prorata && (e39.total.B || e39.total.C)) points.push(`État 39 C par bien : ${e39.sourceB === 'onglet Reports (colonne Bien)' ? 'reports par bien lus dans l\'onglet Reports' : 'reports anciens répartis au prorata des dotations'} ; amortissements non déduits de l'année au prorata des dotations. Le total (une seule activité) est sûr ; la répartition par bien est à confirmer avec l'expert qui relit 2026.`);
   if (A.manque.length) points.push(`Bilan 2033-A à compléter dans l'onglet « Bilan N » du registre : ${A.manque.join(' ; ')}.`);
   points.push(...(ch.infos || []));
-  return { b: l, c: C, a: A, d: D, d2031, d2031bis, e39, d2042, controles, points, erreurs: [...lu.erreurs, ...pN.erreurs] };
+  // 06/12 (L2, L7, L8, L14) : recoupements de l'année (plaquette, composants, quotes-parts, grand livre ↔ FEC) ; les échecs bloquants
+  // s'ajoutent aux contrôles (feuille non signable), « à venir » reste affiché sans bloquer, jamais vert
+  const recoupements = verifs ? recoupementsLMNP({ ...verifs, ch, liasse: { a: A, b: l, c: C, d: D, d2031 } }) : null;
+  if (recoupements) controles.push(...controlesRecoupements(recoupements));
+  if (recoupements) points.push(...recoupements.filter((r) => r.etat === 'a_noter').map((r) => `À noter (non bloquant) : ${r.nom}`));
+  return { b: l, c: C, a: A, d: D, d2031, d2031bis, e39, d2042, controles, points, erreurs: [...lu.erreurs, ...pN.erreurs], ...(recoupements ? { recoupements } : {}) };
 }
 
 

@@ -21,6 +21,7 @@
    "id": "lehavre",
    "nom": "Le Havre",
    "nomCourt": "Le Havre",
+   "prixAchatHorsTerrain": null,
    "type": "bien",
    "gestion": "Agence Poulet (longue durée)",
    "reconnaitre": {
@@ -216,6 +217,9 @@
    "id": "montevrain",
    "nom": "Montévrain (studio)",
    "nomCourt": "Montévrain",
+   "prixAchatHorsTerrain": null,
+   "quotePart": 27.94,
+   "quotePartNote": "Part du studio dans les lignes partagées (clé du prêt = prix d'achat, config/commun.json) : chaque ligne « Mixte 27,94 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Immo Baltard (longue durée)",
    "reconnaitre": {
@@ -415,6 +419,9 @@
    "nuitsMaxConfirme": false,
    "nuitsMaxNote": "Résidence principale louée : 120 nuits par an au plus ; la commune peut abaisser la limite à 90 (loi du 19/11/2024) : à vérifier en mairie, puis mettre nuitsMax et nuitsMaxConfirme à jour (L13, 06/12/2026).",
    "nomCourt": "Saint-Maurice",
+   "prixAchatHorsTerrain": null,
+   "quotePart": 64.1,
+   "quotePartNote": "Part louée de la résidence principale (décision D13 du 04/12/2026) : chaque ligne « Mixte 64,1 % » est recalculée au centime (L8, 06/12/2026).",
    "type": "bien",
    "gestion": "Toi (courte durée)",
    "reconnaitre": {
@@ -672,6 +679,7 @@
    "id": "arles",
    "nom": "Arles",
    "nomCourt": "Arles",
+   "prixAchatHorsTerrain": null,
    "type": "bien",
    "gestion": "Conciergerie arlésienne (courte durée)",
    "reconnaitre": {
@@ -947,6 +955,7 @@
    "id": "courbevoie",
    "nom": "Courbevoie",
    "nomCourt": "Courbevoie",
+   "prixAchatHorsTerrain": null,
    "type": "bien",
    "gestion": "Cleerz (courte durée)",
    "reconnaitre": {
@@ -1474,6 +1483,20 @@
  "horsLmnp": {
   "re": "suffren|othenys|nogent"
  },
+ "prixAchatHorsTerrainNote": "L7 (06/12/2026) : prixAchatHorsTerrain de chaque bien = prix d'achat de l'acte (frais compris) moins la part du terrain, en euros. null = à renseigner : contrôle « composants = prix hors terrain » bloquant à la clôture. Un écart voulu (meubles ou travaux achetés après l'acte) s'explique dans composantsEcart du bien : { \"ecart\": composants − prix en euros, \"raison\": \"…\" }.",
+ "plaquettes": {
+  "_note": "L2 (06/12/2026) : cases de la plaquette (liasse) du cabinet par année, en euros, recoupées avec la liasse de l'outil (écart d'1 € ou plus = bloquant, sauf écart expliqué dans ecartsExpliques : { \"b.310\": { \"ecart\": outil − plaquette en euros, \"raison\": \"…\" } }). Année absente = « à venir », jamais vert.",
+  "2025": {
+   "source": "Liasse 2025 déposée par Fideliance (bilan du 29/05/2026), version d'origine reprise par tests/lmnp.mjs ; la liasse corrigée du 25/11/2026 a d'autres chiffres (résultat −9 548 €) : à saisir ici à la place quand elle sera recoupée",
+   "b": { "218": 88955, "232": 88955, "242": 35113, "244": 3214, "254": 29926, "264": 68253, "270": 20702, "294": 6606, "310": 14096, "352": 14096, "360": 14096, "370": 0 },
+   "c": { "brutFin": 715194, "amortFin": 158553 },
+   "d": { "982": 21937, "983": 14096, "870": 7841 },
+   "d2031": { "benefice": 14096 }
+  }
+ },
+ "ecartsGrandLivreFEC": {
+  "_note": "L14 (06/12/2026) : écarts grand livre − FEC expliqués, par année puis par compte : { \"2026\": { \"606100\": { \"ecart\": grand livre − FEC en euros, \"raison\": \"…\" } } }. Un écart non nul sans explication du même montant bloque."
+ },
  "fecComptes": {
   "_note": "Double contrôle avec le FEC de Fideliance (04/12/2026) : compte de produits (706…) rattaché au bien par son libellé (règle ci-dessous, sinon « reconnaitre » du bien, sinon son nom) ; compte de charges (6…) rattaché à une ligne de liasse par le début de son numéro (le plus long gagne) ; 68 (dotations) hors charges.",
   "recettes": {
@@ -1485,7 +1508,8 @@
    { "prefixe": "661", "ligne": 294 },
    { "prefixe": "6", "ligne": 242 }
   ],
-  "horsCharges": ["68"]
+  "horsCharges": ["68"],
+  "composants": { "_note": "L7 (06/12/2026) : composants d'un bien = ses comptes d'immobilisations (inclure) hors terrain (exclure), rattachés au bien par le libellé (comme les recettes).", "inclure": ["21"], "exclure": ["211"] }
  },
  "anneesCloses": {
   "2025": "Franck a fourni tous les documents 2025 (dit le 04/12/2026) : ne plus rien lui demander pour 2025"
