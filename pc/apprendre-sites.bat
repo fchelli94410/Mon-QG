@@ -1,6 +1,6 @@
 @echo off
 rem Double-clic : pour chaque site dont le robot ne connait pas les pages, Chrome s'ouvre, se connecte seul si possible,
-rem tu vas sur la page demandee et tu appuies sur Entree : il note l'adresse. Puis passage sur tous les sites.
+rem il cherche seul les pages factures, paiement et profil. Tu n'interviens que si un site demande un code. Puis passage sur tous les sites.
 rem Rien ne quitte le PC : ni Claude ni l'outil ne voient les mots de passe.
 chcp 65001 >nul
 set QG=

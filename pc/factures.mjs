@@ -253,29 +253,65 @@ async function releve(page, s, connexion, mode, connecte) {
 
 // --apprendre : pour chaque site à qui il manque une page, Chrome visible ; le robot tente la connexion seul, puis Franck
 // va sur la page demandée et appuie sur Entrée : seule l'adresse est notée (sans paramètres), jamais le contenu.
+// Mots qui désignent chaque page, cherchés dans le texte et l'adresse des liens du site connecté.
+const MOTS_PAGES = {
+  documents: /factur|invoice|billing|relev|mes documents|documents|attestation|ech[ée]ancier|re[çc]us|receipts|historique des (commandes|paiements)|orders/i,
+  paiement: /paiement|payment|pr[ée]l[èe]vement|iban|\brib\b|moyens? de|carte bancaire|wallet|mandat|coordonn[ée]es bancaires/i,
+  profil: /profil|profile|mes informations|informations personnelles|mes coordonn[ée]es|donn[ée]es personnelles|identit[ée]|account settings|param[èe]tres du compte/i,
+};
+const MOTS_ESPACE = /mon compte|mon espace|espace client|my account|account|compte/i;
+
+// Liens visibles de la page, dans le domaine du site : [{texte, href}]
+async function liensDuSite(page, s) {
+  const l = await page.$$eval('a[href]', (as) => as.map((a) => ({ texte: (a.innerText || a.getAttribute('aria-label') || a.title || '').trim().slice(0, 80), href: a.href }))).catch(() => []);
+  return l.filter((x) => /^https?:/.test(x.href) && adressePermise(x.href, s.domaines));
+}
+
+// Le robot cherche seul les pages factures / paiement / profil : liens de la page d'accueil du compte,
+// puis ceux des pages « mon compte / espace client ». Franck n'intervient que si la connexion demande un code.
+async function trouverPages(page, s, manque) {
+  const trouve = {};
+  const vus = new Set();
+  const regarder = async () => {
+    for (const x of await liensDuSite(page, s)) {
+      const u = new URL(x.href); u.search = ''; u.hash = '';
+      for (const k of manque) if (!trouve[k] && (MOTS_PAGES[k].test(x.texte) || MOTS_PAGES[k].test(decodeURIComponent(u.pathname).replace(/[-_/]/g, ' ')))) trouve[k] = u.href;
+    }
+  };
+  await regarder();
+  const espaces = (await liensDuSite(page, s)).filter((x) => MOTS_ESPACE.test(x.texte) || MOTS_ESPACE.test(x.href)).slice(0, 4);
+  for (const e of espaces) {
+    if (manque.every((k) => trouve[k]) || vus.has(e.href)) continue;
+    vus.add(e.href);
+    await page.goto(e.href, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(2500);
+    await regarder();
+  }
+  return trouve;
+}
+
 async function apprendreLesSites() {
   const rl = (await import('node:readline/promises')).createInterface({ input: process.stdin, output: process.stdout });
-  const QUOI = { documents: 'des FACTURES / documents', paiement: 'du MOYEN DE PAIEMENT (IBAN, carte)', profil: 'du PROFIL (identité, adresse)' };
   try {
     for (const s of LISTE) {
       const manque = ['documents', 'paiement', 'profil'].filter((k) => !s[k]);
       if (!manque.length) continue;
       const page = await ctx.newPage();
       await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-      await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => {});
-      log(`[${s.id}] ${s.nom} : connecte-toi si besoin (code SMS compris).`);
-      const r0 = (await rl.question(`${s.nom} : Entree pour continuer, ou s pour passer ce site : `)).trim().toLowerCase();
-      if (r0 === 's') { await page.close().catch(() => {}); continue; }
-      for (const k of manque) {
-        const r = (await rl.question(`${s.nom} : va sur la page ${QUOI[k]}, puis Entree (n si elle n'existe pas) : `)).trim().toLowerCase();
-        if (r === 'n') continue;
-        const active = ctx.pages().filter((p) => !p.isClosed()).pop();
-        const u = new URL(active.url()); u.search = '';
-        if (!adressePermise(u.href, s.domaines)) { log(`[${s.id}] ${k} : page hors du domaine du site, pas notée`); continue; }
-        (APPRISES[s.id] ||= {})[k] = u.href;
-        fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
-        log(`[${s.id}] ${k} noté : ${u.origin}${u.pathname}`);
+      const r = await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
+      if (!['seul', 'deja'].includes(r.resultat)) {
+        log(`[${s.id}] ${s.nom} : le robot n'a pas pu se connecter seul (${r.mode || r.resultat}).`);
+        const r0 = (await rl.question(`${s.nom} : connecte-toi dans Chrome (code SMS si demande), puis Entree. s pour passer : `)).trim().toLowerCase();
+        if (r0 === 's') { for (const p of ctx.pages()) await p.close().catch(() => {}); continue; }
       }
+      await page.waitForTimeout(3000);
+      const active = ctx.pages().filter((p) => !p.isClosed()).pop() || page;
+      const trouve = await trouverPages(active, s, manque);
+      for (const k of manque) {
+        if (trouve[k]) { (APPRISES[s.id] ||= {})[k] = trouve[k]; log(`[${s.id}] ${k} trouvé : ${trouve[k]}`); }
+        else log(`[${s.id}] ${k} : pas trouvé`);
+      }
+      fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
       for (const p of ctx.pages()) await p.close().catch(() => {});
     }
   } finally { rl.close(); }
