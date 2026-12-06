@@ -231,8 +231,10 @@ export async function papiers({ annee } = {}) {
 }
 async function questionsBoiteNuit(etats, an) {
   const { coeurActif } = await import('./_coeur/robots.js');
-  const poser = coeurActif() ? ((k) => (q) => k.poserQuestion(q))((await import('./_coeur/index.js')).coeur({ qui: 'garde' })) : null;
-  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser });
+  const k = coeurActif() ? (await import('./_coeur/index.js')).coeur({ qui: 'garde' }) : null;
+  // question encore ouverte du même fournisseur et du même type : ses pièces en attente remplacent la liste (5 au plus, toutes nommées)
+  const ajouter = (anc, q) => /** @type {any} */ (k).base.modifier('qg_questions', anc.id, { texte: q.texte, action: { ...anc.action, fichiers: q.action.fichiers }, contexte: { ...anc.contexte, titre: q.contexte.titre, sous: q.contexte.sous, oui: q.contexte.oui, non: q.contexte.non } }, anc.version);
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser: k ? (q) => k.poserQuestion(q) : null, ajouter });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées

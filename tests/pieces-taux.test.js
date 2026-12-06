@@ -37,11 +37,29 @@ test('COL2 : jamais de faux 100 % (arrondi vers le bas) ; aucun fichier = mesure
   assert.equal(T.alerteTaux(plein), null);
 });
 
-test('COL2 : scan illisible et quarantaine comptés à part : 100 % possible si tout le reste a sa fiche', () => {
-  const r = T.tauxFiches([F('A'), F('Q')], new Map([ok('A'), ['Q', { id: 'Q', erreur: 'quarantaine : trop gros (20 Mo)' }]]));
+test('COL2 : scan illisible compté à part (100 % possible) ; une quarantaine compte comme sans fiche (jamais retirée du compte)', () => {
+  const r = T.tauxFiches([F('A'), F('S')], new Map([ok('A'), ['S', { id: 'S', erreur: 'illisible : texte vide' }]]));
   assert.equal(r.taux, 100);
   assert.equal(r.illisibles, 1);
   assert.equal(T.alerteTaux(r), null);
+  const q = T.tauxFiches([F('A'), F('Q')], new Map([ok('A'), ['Q', { id: 'Q', erreur: 'quarantaine : trop gros (20 Mo)' }]]));
+  assert.equal(q.taux, 50);
+  assert.equal(q.illisibles, 0);
+  assert.deepEqual(q.sans_fiche_liste, [{ nom: 'Q.pdf', dossier: 'FCI/2026', raison: 'quarantaine : trop gros (20 Mo)' }]);
+  assert.ok(T.alerteTaux(q));
+});
+
+test('COL2 : jusqu’au 30/06, l’année précédente est mesurée avec l’année en cours', async () => {
+  assert.deepEqual(T.anneesMesurees(undefined, '2027-06-30'), [2026, 2027]);
+  assert.deepEqual(T.anneesMesurees('', '2027-07-01'), [2027]);
+  assert.deepEqual(T.anneesMesurees(2025, '2027-03-01'), [2025]);
+  const vus = [];
+  const depot = depotMemoire([{ id: 'A', erreur: null }]);
+  const r = await T.mesurerDomaine('jeton', { domaine: 'perso', depot, source: async (at, a) => { vus.push(a); return a === 2026 ? [F('A')] : [F('B')]; }, maintenant: () => '2027-03-01T02:00:00.000Z' });
+  assert.deepEqual(vus, [2026, 2027]);
+  assert.deepEqual(r.annees, [2026, 2027]);
+  assert.equal(r.lisibles, 2);
+  assert.equal(r.taux, 50);
 });
 
 test('COL2 : mesure de nuit d’un outil gardée dans qg_etat (pieces-taux:<outil>), liste des fichiers sans fiche bornée', async () => {

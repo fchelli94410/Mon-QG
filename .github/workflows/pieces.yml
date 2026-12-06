@@ -40,18 +40,23 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           COMPTEURS='{part, suivis, aJour, lues, restants, fin, erreurs: ([.erreurs[]?.erreur | sub(" ?[:0-9(].*$"; "")] | group_by(.) | map({(.[0]): length}) | add), message}'
+          # 06/12 (COL2) : jusqu'au 30/06, l'année précédente aussi (le taux de fiches la mesure avec l'année en cours)
+          ANS="$AN"
+          if [ -z "$AN" ]; then Y=$(TZ=Europe/Paris date +%Y); ANS="$Y"; [ "$(TZ=Europe/Paris date +%m%d)" -le 630 ] && ANS="$((Y-1)) $Y"; fi
+          for A in $ANS; do
           VIDE=0
           for i in $(seq 1 60); do
             JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$AN&part=$PART&parts=6" || echo '{}')
-            echo "$i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
-            [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && exit 0
+            R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces&domaine=$DOMAINE&an=$A&part=$PART&parts=6" || echo '{}')
+            echo "$A $i : $(echo "$R" | jq -c "$COMPTEURS" 2>/dev/null || echo 'réponse illisible')"
+            [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && break
             # règle 5 : passage sans fiche nouvelle (réponse illisible, rien lu, ou tout le lot en échec hors scans) ; 3 de suite = arrêt et alerte
             if [ "$(echo "$R" | jq -r '(.lues // 0) > 0 and (([.erreurs[]? | select(.erreur | test("^(illisible|quarantaine)") | not)] | length) < .lues)' 2>/dev/null)" = "true" ]; then VIDE=0; else VIDE=$((VIDE+1)); fi
             [ "$VIDE" -ge 3 ] && { echo '3 passages de suite sans fiche nouvelle : arrêt (alerte)'; exit 1; }
             [ "$VIDE" -gt 0 ] && sleep 20 || sleep 2
+            [ "$i" = 60 ] && echo "$A : pas fini en 60 lots : la suite au prochain tour"
           done
-          echo 'pas fini en 60 lots : la suite au prochain tour'
+          done
   # 06/12 (CON1, conservation 10 ans) : après les fiches, 50 pièces retéléchargées et leur empreinte SHA-256 recalculée.
   # Rouge : contenu changé sans nouvelle date de modification (altération), pièce disparue, ou aucune pièce vérifiée.
   # Contenu changé avec une nouvelle date = « modifiée » (visible) ; pièce sans empreinte = empreinte posée.

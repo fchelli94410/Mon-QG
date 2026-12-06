@@ -1,8 +1,10 @@
 // Taux de fiches des pièces (06/12/2026, exigence COL2 ; docs/MATRICE-EXIGENCES.md). Chaque nuit, après le robot des fiches
 // (.github/workflows/pieces.yml, op=pieces-taux), pour chacun des 4 outils (LMNP, FCI, Chelsy, perso) : parmi les fichiers
 // lisibles suivis (PDF, images : LISIBLE de api/_pieces.js), combien ont une fiche d'identité dans qg_pieces.
-// - fichier illisible (scan sans texte, quarantaine : trop gros, trop long, papier de locataire) : compté À PART, avec sa raison ;
-// - fichier sans fiche (jamais lu, lecture en cours ou en échec passager) : listé, avec sa raison ;
+// - fichier illisible (scan sans texte ni OCR : « illisible ») : compté À PART, avec sa raison ;
+// - fichier sans fiche (jamais lu, lecture en cours ou en échec passager, QUARANTAINE : trop gros, trop long, papier de
+//   locataire) : listé, avec sa raison ; une quarantaine n'est jamais retirée du compte (elle n'a pas de fiche) ;
+// - jusqu'au 30/06, l'année précédente est mesurée avec l'année en cours (ses papiers arrivent encore) ;
 // - taux = avec fiche / (lisibles - illisibles), arrondi vers le BAS (99,95 % n'est jamais 100 %) ; aucun fichier = null.
 // Mesure gardée dans qg_etat « pieces-taux:<outil> » ; lue par etat_lmnp et etat_gestion (lireTaux, api/_outils_notes.js).
 // Sous 100 %, pas mesuré, mesure trop vieille ou illisible = alerte, jamais un vert inventé. Ne modifie pas api/_pieces.js.
@@ -13,7 +15,7 @@ import { valeurEtat } from './_etat.js';
 export const DOMAINES = ['lmnp', 'fci', 'chelsy', 'perso'];
 export const MAX_LISTE = 50; // fichiers listés au plus (le nombre exact est toujours dit)
 export const VIEILLE_MS = 36 * 3600e3; // mesure de plus de 36 h : le robot de nuit n'est pas passé
-const ILLISIBLE = /^(illisible|quarantaine)/;
+const ILLISIBLE = /^illisible/; // 06/12 (relecture) : une quarantaine compte comme « sans fiche », pas à part
 export const cleTaux = (/** @type {string} */ domaine) => `pieces-taux:${domaine}`;
 
 /**
@@ -48,6 +50,13 @@ export function alerteTaux(r) {
   return null;
 }
 
+/** Années mesurées : celle demandée, sinon l'année en cours, plus l'année précédente jusqu'au 30/06 inclus. @param {any} an @param {string} jour AAAA-MM-JJ */
+export function anneesMesurees(an, jour) {
+  if (Number(an)) return [Number(an)];
+  const y = Number(jour.slice(0, 4));
+  return jour.slice(5) <= '06-30' ? [y - 1, y] : [y];
+}
+
 /**
  * Mesure de nuit d'un outil (op=pieces-taux) : fichiers suivis (liste gardée 30 min par le robot des fiches, sinon relue dans
  * OneDrive), fiches lues dans qg_pieces, résultat gardé dans qg_etat. Base ou OneDrive illisible = erreur levée (robot rouge).
@@ -55,13 +64,17 @@ export function alerteTaux(r) {
  */
 export async function mesurerDomaine(at, { domaine = 'lmnp', an, depot = depotSupabase(), source, maintenant = () => new Date().toISOString() } = {}) {
   if (!DOMAINES.includes(domaine)) throw new Error('outil inconnu : ' + domaine);
-  const annee = Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
-  let fichiers = null;
-  if (!source && depot.listeLire) { const v = await depot.listeLire(`pieces-liste:${domaine}:${annee}`).catch(() => null); if (v && Array.isArray(v.fichiers)) fichiers = v.fichiers; }
-  if (!fichiers) fichiers = await (source || SOURCES[domaine])(at, annee);
-  const fiches = await depot.lire(fichiers.map((f) => f.id).filter(Boolean));
+  const quand = maintenant(), jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(quand));
+  const annees = anneesMesurees(an, jour);
+  const fichiers = [];
+  for (const a of annees) {
+    let l = null;
+    if (!source && depot.listeLire) { const v = await depot.listeLire(`pieces-liste:${domaine}:${a}`).catch(() => null); if (v && Array.isArray(v.fichiers)) l = v.fichiers; }
+    fichiers.push(...(l || await (source || SOURCES[domaine])(at, a)));
+  }
+  const fiches = await depot.lire([...new Set(fichiers.map((f) => f.id).filter(Boolean))]);
   const r = tauxFiches(fichiers, fiches);
-  const mesure = { ...r, sans_fiche_liste: r.sans_fiche_liste.slice(0, MAX_LISTE), illisibles_liste: r.illisibles_liste.slice(0, MAX_LISTE), an: annee, mesure_le: maintenant() };
+  const mesure = { ...r, sans_fiche_liste: r.sans_fiche_liste.slice(0, MAX_LISTE), illisibles_liste: r.illisibles_liste.slice(0, MAX_LISTE), an: annees[annees.length - 1], annees, mesure_le: quand };
   await depot.etatEcrire(cleTaux(domaine), mesure);
   return { domaine, ok: r.taux === 100, alerte: alerteTaux(r), ...mesure };
 }
