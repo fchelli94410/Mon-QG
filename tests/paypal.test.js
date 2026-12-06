@@ -63,9 +63,9 @@ test('décisions existantes reconnues : clé PayPal (decider_lmnp) ou débit de 
   assert.equal(de(/SRG/).raison, 'perso');
   assert.equal(de(/Bolt/).via, 'Crédit Agricole|2026-01-06|23,60');
   assert.equal(j.rattachees, 5);
-  // sans débit bancaire trouvé : course Bolt = FCI par défaut (décision de Franck du 06/12, tests/bolt-uber-fci.test.js)
+  // sans débit bancaire trouvé : règles « sans facture » du pointage (Bolt = personnel)
   const seul = jugerPaypal(depensesPaypal(lireCsvPaypal(CSV), 2026).depenses.filter((x) => /Bolt/.test(x.nom)), { maintenant: MAINTENANT });
-  assert.deepEqual([seul.lignes[0].statut, seul.lignes[0].raison], ['décidé', 'fci: Déplacement VTC (Bolt/Uber)']);
+  assert.deepEqual([seul.lignes[0].statut, seul.lignes[0].raison], ['sans facture', 'personnel']);
 });
 
 test('sans papier ni décision : « à justifier », bloquant après 45 jours ; don signalé (reçu fiscal à vérifier)', () => {

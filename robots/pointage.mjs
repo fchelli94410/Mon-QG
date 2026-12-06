@@ -141,7 +141,7 @@ export function pointer(ops, justifs, decisions = {}) {
   const couples = [];
   debits.forEach((o, k) => {
     const lib = norm(o.libelle);
-    if (decisions[cleDe(o)] || destinationParDefaut(o.libelle, o.compte) || regleDe(o, lib)) return;
+    if (decisions[cleDe(o)] || destinationParDefaut(o.libelle, o.compte, o.date) || regleDe(o, lib)) return;
     const mots = (lib.match(/[a-z]{4,}/g) || []).filter((w) => !/^(carte|prlv|prelevement|europeen|sepa|commerce|electronique|mastercard|payments|virement|instantane|emis|facture|votre|suite|logement|energie|divers|frais|professionnels)$/.test(w));
     const pourNom = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const nomsPour = pourNom ? pourNom[1].split(/[ -]+/).filter((w) => w.length > 3) : [];
@@ -164,9 +164,10 @@ export function pointer(ops, justifs, decisions = {}) {
     const cle = cleDe(o);
     const lib = norm(o.libelle);
     if (decisions[cle]) { resultat.push({ ...o, cle, statut: 'décidé', raison: decisions[cle] }); continue; }
-    // 06/12 (décision de Franck) : course Bolt ou Uber = FCI par défaut, comme « fci: … » ; le reçu va dans la note de frais FCI
-    const defaut = destinationParDefaut(o.libelle, o.compte);
-    if (defaut) { resultat.push({ ...o, cle, statut: 'décidé', raison: defaut, parDefaut: true }); continue; }
+    // 06/12 (décision de Franck) : course Bolt ou Uber = FCI par défaut (raison qui le dit) ; le reçu va dans la note de frais FCI
+    // (robots/depenses.mjs) ; mois de notes de frais faites à la main : « personnel » comme avant
+    const pd = destinationParDefaut(o.libelle, o.compte, o.date);
+    if (pd) { resultat.push(pd.destination ? { ...o, cle, statut: 'décidé', raison: pd.raison, destination: pd.destination, parDefaut: true } : { ...o, cle, statut: 'sans facture', raison: pd.avant }); continue; }
     const regle = regleDe(o, lib);
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const bienRe = bienDe(o);

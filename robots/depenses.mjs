@@ -99,17 +99,16 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
     if (l && l.statut === 'justifié') continue;
     // décision de Franck : « fci », « chelsy », « fci: objet » ; « perso » ou « lmnp … » = hors des sociétés
     // sans décision : destination par défaut (06/12, décision de Franck : course Bolt ou Uber = « fci: … ») ; sa décision gagne toujours
-    const choix = dec || destinationParDefaut(o.libelle, o.compte) || '';
+    const pd = dec ? null : destinationParDefaut(o.libelle, o.compte, o.date);
+    const choix = dec || (pd && pd.destination) || '';
     const decSoc = /^(fci|chelsy)\b/i.exec(choix);
     if (choix && !decSoc) continue;
     if (decSoc) {
       const nom = decSoc[1].toLowerCase() === 'fci' ? 'FCI' : 'Chelsy';
-      // mois déjà faits à la main dans le tableur : ce qui y manque a déjà été trié par Franck (comme les questions plus bas)
-      if (!dec && NDF_MANUELLES[nom] && o.date.slice(0, 7) <= NDF_MANUELLES[nom]) continue;
       const t = chercherJustif(o, societes[nom].justifs, pris, f);
       if (t) pris.add(t.justif);
       const objet = (choix.split(':')[1] || '').trim() || base.objet;
-      lignes.push({ ...base, objet, societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, raison: dec ? 'décidé par toi' : 'FCI par défaut (course Bolt ou Uber, décision du 06/12 : dis-le si ce n’était pas pro)', ...(dec ? {} : { parDefaut: true }) });
+      lignes.push({ ...base, objet, societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, raison: dec ? 'décidé par toi' : pd.raison, ...(dec ? {} : { parDefaut: true }) });
       continue;
     }
     // facture rangée chez une société, même montant, date proche : c'est une dépense de cette société payée de ta poche

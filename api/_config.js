@@ -124,10 +124,16 @@ fisc.baremeIR = { ...fisc.baremeIR, tranches: fisc.baremeIR.tranches.map(([haut,
 export const FISCALITE = fisc;
 export const FISCALITE_BRUT = lire('fiscalite.json'); // 05/12 (R2) : texte brut, pour l'empreinte des règles gelées (api/_regles_gel.js)
 export const POINTAGE = chiffres('pointage.json');
-/** 06/12 (décision de Franck) : destination par défaut d'un débit sans décision (« fci: … » pour une course Bolt ou Uber,
- * config/pointage.json › parDefaut), ou null ; jamais pour un compte de FCI ou de Chelsy (dépense de la société elle-même). */
-export const destinationParDefaut = (libelle, compte = '') => (/^(FCI|Chelsy)/.test(String(compte || '')) ? null
-  : ((POINTAGE.parDefaut || []).find(([re]) => re.test(String(libelle || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' '))) || [])[1] || null);
+/** 06/12 (décision de Franck) : course Bolt ou Uber = FCI par défaut (config/pointage.json › parDefaut). null : pas une course,
+ * ou compte de FCI ou de Chelsy (dépense de la société elle-même) ; { avant } : mois de notes de frais faites à la main
+ * (avant parDefautDepuis), ancien classement gardé ; sinon { destination: « fci: … », raison lisible qui dit que c'est un défaut }. */
+export const destinationParDefaut = (libelle, compte = '', date = '') => {
+  const lib = String(libelle || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const r = /^(FCI|Chelsy)/.test(String(compte || '')) ? null : (POINTAGE.parDefaut || []).find(([re]) => re.test(lib));
+  if (!r) return null;
+  if (date && String(date).slice(0, 7) < (POINTAGE.parDefautDepuis || '')) return { avant: 'personnel' };
+  return { destination: r[1], raison: `${String(r[1]).replace(/^(\w+):\s*/, '$1 par défaut : ')} — dis-le si perso` };
+};
 export const FERMETURE = chiffres('fermeture.json'); // fermeture automatique des attentes (04/12)
 /** @type {typeof import('../config/liasse_is.json')} */
 export const LIASSE_IS = chiffres('liasse_is.json'); // 05/12 : passage des comptes aux cases 2033 (sociétés à l'IS)
