@@ -129,8 +129,9 @@ const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);
-  if (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse))) return false;
-  return !pageDeconnectee(await texteDe(page));
+  const surConnexion = s.deconnecte.test(page.url());
+  const champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+  return !surConnexion && !champMdp && !pageDeconnectee(await texteDe(page));
 }
 // Premier bouton permis parmi ceux qui correspondent : jamais Google, Apple, Facebook, Microsoft, FranceConnect ;
 // banques : jamais « Valider ». Aucun bouton permis = rien cliqué.
