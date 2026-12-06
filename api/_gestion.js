@@ -402,7 +402,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
     let p;
-    try { p = await (lire || (async (a, y) => (await import('./_lmnp.js')).pointageBrut(a, y)))(at, an); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} non lu (${/** @type {any} */ (e).message})`] }; }
+    try { p = await (lire || (async (a, y) => ((m) => m.contenuJson(a, m.pointageChemin(Number(y))))(await import('./_lmnp.js'))))(at, an); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} non lu (${/** @type {any} */ (e).message})`] }; }
     if (!p || !Array.isArray(p.lignes)) return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} pas encore déposé (robot lmnp-pointage)`] };
     const { jugerDebitsPerso } = await import('./_banque_societe.js');
     const juge = jugerDebitsPerso(p, PERSO.releves);
