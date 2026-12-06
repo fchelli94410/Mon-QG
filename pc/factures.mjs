@@ -296,6 +296,9 @@ async function trouverPages(page, s, manque) {
 
 async function apprendreLesSites() {
   {
+    // un onglet vide reste toujours ouvert : fermer le dernier onglet ferme Chrome (« Failed to open a new tab » au site suivant)
+    const garde = ctx.pages()[0] || (await ctx.newPage());
+    const fermerSaufGarde = async () => { for (const p of ctx.pages()) if (p !== garde) await p.close().catch(() => {}); };
     for (const s of LISTE) {
       const manque = ['documents', 'paiement', 'profil'].filter((k) => !s[k]);
       if (!manque.length) continue;
@@ -305,18 +308,18 @@ async function apprendreLesSites() {
       if (!['seul', 'deja'].includes(r.resultat)) {
         // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
         log(`[${s.id}] ${s.nom} : pas de connexion seul (${r.mode || r.resultat}), site passé.`);
-        for (const p of ctx.pages()) await p.close().catch(() => {});
+        await fermerSaufGarde();
         continue;
       }
       await page.waitForTimeout(3000);
-      const active = ctx.pages().filter((p) => !p.isClosed()).pop() || page;
+      const active = ctx.pages().filter((p) => !p.isClosed() && p !== garde).pop() || page;
       const trouve = await trouverPages(active, s, manque);
       for (const k of manque) {
         if (trouve[k]) { (APPRISES[s.id] ||= {})[k] = trouve[k]; log(`[${s.id}] ${k} trouvé : ${trouve[k]}`); }
         else log(`[${s.id}] ${k} : pas trouvé`);
       }
       fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
-      for (const p of ctx.pages()) await p.close().catch(() => {});
+      await fermerSaufGarde();
     }
   }
   fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
