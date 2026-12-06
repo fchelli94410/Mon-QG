@@ -101,7 +101,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     if (/statut|verifi|clos/i.test(k)) return { erreur: 'le statut est posé par l’outil seulement (V2), jamais à la main' };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
     if (v != null && typeof v !== 'string') return { erreur: `champ « ${k} » illisible` };
-    const t = String(v ?? '').trim();
+    const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
     if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
     valeurs[k] = t;
@@ -193,7 +193,10 @@ export function ajouterDocSite(liste, id, doc, le, o = {}) {
 
 /**
  * Passage du robot (code seulement, jamais l'écran) : identifiant et mode vus sur le site comparés à la fiche.
- * Identiques et remplis → « vérifié » à cette date ; différents ou vides → écart noté, jamais vert. @param {{ identifiant?: string, mode?: string }} vu
+ * Identiques et remplis → « vérifié » à cette date ; différents ou vides → écart noté, jamais vert.
+ * V8 (3e relecture) : verifie_le = date de la PREMIÈRE vérification de la valeur actuelle ; un passage qui confirme une valeur
+ * déjà vérifiée ne la change plus et note confirme_le (dernière confirmation). Une seconde lecture un autre jour (relevé
+ * postérieur à verifie_le) sert ainsi de second moyen au contrôle du contrôle. @param {{ identifiant?: string, mode?: string }} vu
  */
 export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
@@ -202,7 +205,8 @@ export function noterPassage(liste, id, vu, le) {
   const ecarts = ['identifiant', 'mode'].filter((k) => { const v = norm(String((vu || {})[k] ?? '').trim()), f = norm(String(s[k] || '').trim()); return !v || !f || v !== f; });
   const site = ecarts.length
     ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
-    : { ...s, verifie_le: le, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
+    : dejaVerifie(s) ? { ...s, confirme_le: le, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
+      : { ...s, verifie_le: le, confirme_le: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts };
 }
 
@@ -218,13 +222,19 @@ export function noterReleve(releves, id, vu, le) {
   return { ...garde, [id]: [...avant, { le, identifiant: String((vu || {}).identifiant ?? '').slice(0, 120), mode: String((vu || {}).mode ?? '').slice(0, 80), source: 'robot' }].slice(-5) };
 }
 
-/** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
+/** Dernière lecture concordante du robot (première vérification ou confirmation suivante). @param {any} s */
+export const derniereConfirmation = (s) => [s.verifie_le, s.confirme_le].filter(Boolean).sort().pop() || null;
+/** La valeur actuelle est-elle déjà vérifiée (ni modifiée à la main, ni en écart depuis) ? @param {any} s */
+const dejaVerifie = (s) => Boolean(s.verifie_le) && !(s.modifie_le && s.modifie_le > s.verifie_le) && !(s.ecart_le && s.ecart_le >= derniereConfirmation(s));
+
+/** Statut calculé (V2, DC18) ; 12 mois comptés depuis la dernière lecture concordante. @param {any} s @param {string} auj AAAA-MM-JJ */
 export function statutSite(s, auj) {
   if (s.clos) return 'compte clos';
-  if (s.ecart_le && (!s.verifie_le || s.ecart_le >= s.verifie_le)) return 'à revérifier';
+  const dernier = derniereConfirmation(s);
+  if (s.ecart_le && (!dernier || s.ecart_le >= dernier)) return 'à revérifier';
   if (!s.verifie_le) return 'non vérifié';
   if (s.modifie_le && s.modifie_le > s.verifie_le) return 'à revérifier';
-  if (auj > ajouterMois(s.verifie_le, 12)) return 'à revérifier';
+  if (auj > ajouterMois(dernier, 12)) return 'à revérifier';
   return 'vérifié';
 }
 
@@ -234,7 +244,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), champsManquants: manquants(s), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -522,12 +532,13 @@ export async function traiterSites(req, res, d) {
               : a === 'passage' ? noterPassage(liste, corps.id, corps.vu, le)
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
-    // V8 : ce que le robot a vu est gardé à part (second moyen du contrôle du contrôle), même s'il y a un écart
-    if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
     const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
     await ecrire(CLE_LISTE, { sites: r.liste, version: vFraiche + 1 });
+    // V8 : ce que le robot a vu est gardé à part (second moyen du contrôle du contrôle), même s'il y a un écart ; seulement
+    // après le contrôle de version (un passage refusé en 409 ne laisse aucun relevé)
+    if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     return send(res, 200, { ok: true, ...('site' in r && r.site ? { site: { id: r.site.id, statut: statutSite(r.site, auj) } } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }

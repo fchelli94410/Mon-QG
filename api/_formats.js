@@ -35,7 +35,7 @@ export const FORMATS = {
   },
   /** @param {any} v */
   email(v) {
-    const t = String(v ?? '').trim();
+    const t = String(v ?? '').normalize('NFC').trim();
     // lettres accentuées admises (prénom@orange.fr, domaines internationaux)
     return t.length <= 254 && /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*@[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?)*\.\p{L}{2,}$/u.test(t) ? null : 'adresse e-mail mal écrite (nom@domaine.fr)';
   },
@@ -92,4 +92,4 @@ export function refuserHorsFormat(fiche, schema, { facultatifs = [] } = {}) {
 
 /** Identifiant de site écrit comme une adresse e-mail (texte avant et après l'arobase, un seul mot) : doit en être une vraie.
  * « @pseudo » n'est pas une adresse. @param {any} t */
-export const identifiantHorsFormat = (t) => (/^[^\s@]+@[^\s]*$/.test(String(t || '').trim()) ? FORMATS.email(String(t).trim()) : null);
+export const identifiantHorsFormat = (t) => { const x = String(t || '').normalize('NFC').trim(); return /^[^\s@]+@[^\s]*$/.test(x) ? FORMATS.email(x) : null; };
