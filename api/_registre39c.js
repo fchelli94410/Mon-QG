@@ -35,29 +35,64 @@ export async function datesMiseEnLocation() {
   return Object.fromEntries((/** @type {any} */ (LMNP).biens || []).filter((b) => b.miseEnLocation).map((b) => [b.nom, b.miseEnLocation]));
 }
 
-/** Cumul au 31/12 de `an - 1` par bien (registre de l'an passé ; vide s'il n'y en a pas). @returns {Promise<Record<string, Prec>>} */
-export async function cumulDuRegistre(an, lire) {
+// 06/12 (L6, ouverture) : cumul déduit au 31/12/2025 repris des liasses (config/lmnp.json › cumulOuverture, euros), « prec » de 2026.
+// Bien au déduit inconnu (différés 39 C non ventilés par bien) = cumul inconnu ; reprise partielle = complet false, depuis = année de reprise.
+/** @typedef {{ an: number, parBien: Record<string, Prec>, total: { comptabilise: number|null, differes: number|null, deduit: number|null, complet: boolean, depuis: number|null } | null }} Ouverture */
+const cts = (x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 100) : null);
+/** Ouverture lue dans la config (euros → centimes) ; null sans config. @param {any} cfg @returns {Ouverture|null} */
+export function ouvertureDe(cfg) {
+  const an = cfg && /^(\d{4})-12-31$/.exec(String(cfg.au || ''));
+  if (!an) return null;
+  const parBien = Object.fromEntries(Object.entries(cfg.parBien || {}).map(([nom, b]) => {
+    const cumul = cts(/** @type {any} */ (b).deduit);
+    return [nom, cumul == null ? { cumul: null, complet: false, depuis: null } : { cumul, complet: /** @type {any} */ (b).complet === true, depuis: /** @type {any} */ (b).depuis ?? null }];
+  }));
+  const t = cfg.total;
+  return { an: Number(an[1]), parBien, total: t ? { comptabilise: cts(t.comptabilise), differes: cts(t.differes39C), deduit: cts(t.deduit), complet: t.complet === true && cts(t.deduit) != null, depuis: t.depuis ?? null } : null };
+}
+/** Ouverture de config/lmnp.json (null si absente). */
+export async function cumulOuverture() {
+  const { LMNP } = await import('./_config.js');
+  return ouvertureDe(/** @type {any} */ (LMNP).cumulOuverture);
+}
+/** Le plus parlant des deux : connu et complet, puis connu ; à égalité, l'ouverture (reprise des liasses). @param {Prec|undefined} o @param {Prec|undefined} r */
+const plusParlant = (o, r) => { const rang = (/** @type {Prec|undefined} */ p) => (!p ? -1 : p.cumul == null ? 0 : p.complet ? 2 : 1); return rang(r) > rang(o) ? r : o; };
+/** Cumul au 31/12 de `an - 1` par bien (registre de l'an passé, ou ouverture de la config pour l'année qui suit l'ouverture ; vide sinon).
+ * @param {number} an @param {any} [lire] @param {Ouverture|null} [ouv] undefined = lue dans la config, null = aucune @returns {Promise<Record<string, Prec>>} */
+export async function cumulDuRegistre(an, lire, ouv) {
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  return precDe(await lit(`registre39c:${an - 1}`).catch(() => null));
+  const reg = precDe(await lit(`registre39c:${an - 1}`).catch(() => null));
+  const o = ouv === undefined ? await cumulOuverture().catch(() => null) : ouv;
+  if (!o || o.an !== an - 1) return reg;
+  const noms = [...new Set([...Object.keys(o.parBien), ...Object.keys(reg)])];
+  return Object.fromEntries(noms.map((n) => [n, /** @type {Prec} */ (plusParlant(o.parBien[n], reg[n]))]));
 }
 /**
  * L6 : cumul des amortissements réellement déduits par bien = somme des années gardées (registres 39 C successifs).
  * Rend { parBien: { nom: { parAn: { an: centimes|null }, cumul: centimes|null, complet, depuis } }, constats }. Une année au déduit
  * inconnu (ancien format) ou une année absente rend le cumul inconnu (« à reprendre »), sans alerte d'écart inventée ; un cumul
  * gardé qui ne fait pas la somme d'années toutes connues = constat « cumul_amortissements_ecart » à vérifier.
- * @param {{ an: number, biens: any[] }[]} registres
+ * Ouverture (cumul au 31/12 de ouv.an) : point de départ d'un bien qui apparaît au registre de ouv.an + 1 ; registre de ouv.an + 1 absent = trou.
+ * @param {{ an: number, biens: any[] }[]} registres @param {Ouverture|null} [ouv]
  */
-export function cumulAmortissements(registres) {
-  /** @type {Record<string, { parAn: Record<string, number|null>, somme: number, connu: boolean, complet: boolean, depuis: number }>} */
+export function cumulAmortissements(registres, ouv = null) {
+  /** @type {Record<string, { parAn: Record<string, number|null>, somme: number, connu: boolean, complet: boolean, depuis: number, ouverture?: number|null }>} */
   const x = {}; const constats = []; let trou = false;
   const tries = [...(registres || [])].filter((r) => r && Array.isArray(r.biens)).sort((a, b) => a.an - b.an);
+  if (ouv && tries.length && tries[0].an > ouv.an + 1) {
+    trou = true;
+    constats.push({ code: 'cumul_amortissements_ecart', periode: String(tries[0].an), detail: `registre 39 C de ${ouv.an + 1}${tries[0].an - 1 > ouv.an + 1 ? ` à ${tries[0].an - 1}` : ''} absent après le cumul d'ouverture au 31/12/${ouv.an} : cumul des amortissements déduits à reprendre` });
+  }
   tries.forEach((r, k) => {
     if (k > 0 && r.an !== tries[k - 1].an + 1) {
       trou = true; Object.values(x).forEach((v) => { v.connu = false; });
       constats.push({ code: 'cumul_amortissements_ecart', periode: String(r.an), detail: `registre 39 C de ${tries[k - 1].an + 1}${r.an - 1 > tries[k - 1].an + 1 ? ` à ${r.an - 1}` : ''} absent : cumul des amortissements déduits à reprendre` });
     }
     for (const b of r.biens) {
-      const v = x[b.nom] || (x[b.nom] = { parAn: {}, somme: 0, connu: true, complet: b.cumulComplet === true, depuis: r.an });
+      const p = ouv && r.an === ouv.an + 1 ? ouv.parBien[b.nom] : undefined;
+      const sansDebut = k === 0 && trou; // registre de l'année qui suit l'ouverture absent
+      const v = x[b.nom] || (x[b.nom] = p ? { parAn: {}, somme: p.cumul ?? 0, connu: p.cumul != null, complet: p.complet, depuis: p.depuis ?? r.an, ouverture: p.cumul }
+        : { parAn: {}, somme: 0, connu: !sansDebut, complet: b.cumulComplet === true, depuis: r.an });
       const d = deduitDe(b); v.parAn[r.an] = d;
       if (d == null) { v.connu = false; continue; }
       if (!v.connu) continue;
@@ -66,7 +101,7 @@ export function cumulAmortissements(registres) {
       if (Number.isInteger(g) && (b.cumulDepuis == null || b.cumulDepuis === v.depuis) && g !== v.somme) constats.push({ code: 'cumul_amortissements_ecart', bien: b.nom, periode: String(r.an), montant: (g - v.somme) / 100, detail: `${b.nom} : cumul gardé ${g / 100} € au 31/12/${r.an}, somme des années ${v.somme / 100} € (écart ${(g - v.somme) / 100} €)` });
     }
   });
-  const parBien = Object.fromEntries(Object.entries(x).map(([nom, v]) => [nom, { parAn: v.parAn, cumul: v.connu ? v.somme : null, complet: v.connu && v.complet && !trou, depuis: v.depuis }]));
+  const parBien = Object.fromEntries(Object.entries(x).map(([nom, v]) => [nom, { parAn: v.parAn, cumul: v.connu ? v.somme : null, complet: v.connu && v.complet && !trou, depuis: v.depuis, ...(v.ouverture !== undefined ? { ouverture: v.ouverture } : {}) }]));
   return { parBien, constats };
 }
 /** Registres 39 C gardés de `depuis` à `an - 1` (ceux qui existent). */
@@ -75,9 +110,11 @@ export async function registresGardes(an, lire, depuis = 2019) {
   const l = await Promise.all(Array.from({ length: Math.max(0, an - depuis) }, (_, i) => lit(`registre39c:${depuis + i}`).catch(() => null)));
   return l.filter((r) => r && Array.isArray(r.biens));
 }
-/** Cumul avec l'année en cours (état 39 C calculé, pas encore signé) ajoutée aux registres gardés. Lecture injectable (tests). */
-export async function cumulAvecAnnee(an, e39, lire) {
+/** Cumul avec l'année en cours (état 39 C calculé, pas encore signé) ajoutée aux registres gardés et au cumul d'ouverture.
+ * Lecture injectable (tests). @param {number} an @param {any} e39 @param {any} [lire] @param {Ouverture|null} [ouv] undefined = lue dans la config, null = aucune */
+export async function cumulAvecAnnee(an, e39, lire, ouv) {
+  const o = ouv === undefined ? await cumulOuverture().catch(() => null) : ouv;
   const gardes = await registresGardes(an, lire).catch(() => []);
-  const courant = e39 ? [registreDe(e39, an, {}, precDe(gardes.find((g) => g.an === an - 1)))] : [];
-  return { ...cumulAmortissements([...gardes, ...courant]), depuis: gardes.length ? Math.min(...gardes.map((g) => g.an)) : an };
+  const courant = e39 ? [registreDe(e39, an, {}, await cumulDuRegistre(an, async (/** @type {string} */ k) => gardes.find((g) => `registre39c:${g.an}` === k) ?? null, o))] : [];
+  return { ...cumulAmortissements([...gardes, ...courant], o), depuis: gardes.length ? Math.min(...gardes.map((g) => g.an)) : an, ouverture: o ? { au: `${o.an}-12-31`, total: o.total } : null };
 }
