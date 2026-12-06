@@ -63,7 +63,13 @@ test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2
   const titres = d.points.map((p) => p.titre);
   assert.ok(titres.some((t) => /Déficits 2021 : report du début \(60\s081 €\) ≠ fin 2020 \(82\s914 €\)/.test(t)), '22 833 € disparus entre 2020 et 2021');
   assert.ok(titres.some((t) => /Déficit 2024 : 97\s708 € .* mais 53\s776 €/.test(t)), '2033-D ≠ 2033-B en 2024');
-  assert.equal(d.points.filter((p) => /arrondi/.test(p.detail)).length, 2, 'les deux arrondis de 1 € (2021, 2022) dits une seule fois chacun');
+  assert.equal(d.notes.filter((p) => /arrondi/.test(p.detail)).length, 2, 'les deux arrondis de 1 € (2021, 2022) : à noter, une seule fois chacun');
+  assert.ok(!d.points.some((p) => /arrondi/.test(p.detail)), 'un arrondi de 1 € n’est pas rouge');
+  assert.equal(d.points.filter((p) => /^Déficits? 20\d\d/.test(p.titre)).length, 2, 'seuls les deux vrais écarts (−22 833 €, +43 932 €) sont rouges');
+  // seulement un arrondi de 1 € : vert, l'arrondi est noté
+  const arrondi = S.deficitsSuivi({ deficits: { totalAvant: 151, liasses: [{ an: 2020, debut: 0, cree: 100, fin: 100 }, { an: 2021, debut: 100, cree: 50, fin: 151 }],
+    origines: [{ an: 2020, montant: 101 }, { an: 2021, montant: 50 }] } }, { 2020: 'present', 2021: 'present' });
+  assert.deepEqual([arrondi.ok, arrondi.points.length, arrondi.notes.length], [true, 0, 1]);
   assert.ok(!titres.some((t) => /FEC/.test(t)), 'tous les FEC là : aucun FEC signalé');
   assert.equal(d.ok, false);
   assert.ok(FCI.deficits.origines.filter((o) => o.an < 2025).every((o) => /534399787FEC\d{4}1231\.txt$/.test(o.fecConnu)));
@@ -181,4 +187,30 @@ test('S3, S6, S7 : la route « Déclaration » des sociétés rend le suivi (vra
   assert.ok(fci.suivi.deficits.points.some((p) => /FEC 2025 non vérifié/.test(p.titre)), 'hors ligne : FEC des déficits « non vérifié », jamais « manquant »');
   const chelsy = await declarationSociete('chelsy', '2025', async () => null);
   assert.deepEqual([chelsy.suivi.tva.assujettie, chelsy.suivi.greffe.obligatoire], [false, false]);
+});
+
+test('S3 : FEC au nom officiel SIREN rangé hors d’un dossier « FCI » : trouvé ; fecTrouve ne télécharge rien', async () => {
+  const CPT = await import('../api/_compta.js');
+  const f0 = globalThis.fetch, w = console.warn; console.warn = () => {};
+  const vus = [];
+  const fec = ['JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise',
+    'VT\tVentes\t1\t20240115\t411000\tClients\t\t\tF1\t20240115\tVente\t1200,00\t0,00\t\t\t20240115\t\t',
+    'VT\tVentes\t1\t20240115\t706000\tPrestations\t\t\tF1\t20240115\tVente\t0,00\t1200,00\t\t\t20240115\t\t'].join('\n');
+  globalThis.fetch = async (url) => {
+    const u = decodeURIComponent(String(url)); vus.push(u);
+    if (!u.startsWith('https://graph.microsoft.com')) throw new Error('réseau coupé (simulé)');
+    if (u.includes('/search(q=')) return new Response(JSON.stringify({ value: [{ name: '534399787FEC20241231.txt', file: {}, parentReference: { path: '/drive/root:/Archives 2024/Comptable' }, webUrl: 'https://x/a', lastModifiedDateTime: new Date(Date.UTC(2026, 5, 1, 1, 2, 3)).toISOString() }] }), { status: 200 });
+    return new Response(fec, { status: 200 });
+  };
+  try {
+    assert.equal(await CPT.fecAnnee('t', 2024, { entite: 'FCI' }), null, 'sans siren : chemin sans « fci » = pas à FCI');
+    const lu = await CPT.fecAnnee('t', 2024, { entite: 'FCI', siren: '534399787' });
+    assert.equal(lu && lu.nom, '534399787FEC20241231.txt', 'avec le siren : le nom officiel suffit');
+    assert.ok(vus.some((u) => u.includes("search(q='534399787FEC20241231')")), 'recherche par nom officiel');
+    assert.equal(await CPT.fecAnnee('t', 2024, { entite: 'FCI', siren: '111111111' }), null, 'le SIREN d’une autre société ne suffit pas');
+    vus.length = 0;
+    assert.deepEqual(await CPT.fecTrouve('t', 2024, { entite: 'FCI', siren: '534399787' }), { trouve: true, nom: '534399787FEC20241231.txt' });
+    assert.ok(vus.every((u) => u.includes('/search(q=')), 'présence vérifiée par recherche seule, aucun téléchargement');
+    assert.equal(S.etatFEC({ trouve: true }), 'present');
+  } finally { globalThis.fetch = f0; console.warn = w; }
 });

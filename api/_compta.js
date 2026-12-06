@@ -95,8 +95,9 @@ const GENRE = /gr(an)?d?s?[ ._-]*livres?|\bgd[ ._-]*livre|\bfec\b|\d{9}fec\d{8}|
 const LISIBLE = /\.(pdf|txt|csv|xlsx)$/i;
 
 // Pure : parmi des fichiers { nom, dossier, lien, modifie }, ceux qui sont des documents comptables de l'année et de l'entité
-/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp }} [opts] */
-export function documentsCompta(liste, { annee, entite, lisible = LISIBLE } = {}) {
+// 06/12 (S3) : siren donné : un FEC au nom officiel de la société (SIRENFEC…) est à elle même si son chemin ne la nomme pas.
+/** @param {any[]} liste @param {{ annee?: any, entite?: string, lisible?: RegExp, siren?: string }} [opts] */
+export function documentsCompta(liste, { annee, entite, lisible = LISIBLE, siren } = {}) {
   const ent = entite ? ENTITES[sansAccent(entite)] : null;
   const vus = new Set();
   const ordre = (n) => (/livre/.test(n) ? 0 : FEC_NOM.test(n) ? 1 : /registre/.test(n) ? 2 : 3);
@@ -109,7 +110,8 @@ export function documentsCompta(liste, { annee, entite, lisible = LISIBLE } = {}
     if (annee && ans.length && !ans.includes(String(annee))) return false;
     const k = tout;
     if (vus.has(k) || !lisible.test(x.nom) || !GENRE.test(n) || !tout.includes(String(annee))) return false;
-    if (ent && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
+    const aSonSiren = !!siren && n.includes(String(siren) + 'fec');
+    if (ent && !aSonSiren && (!ent.test(tout) || (EXCLURE[sansAccent(entite)] && EXCLURE[sansAccent(entite)].test(tout)))) return false;
     vus.add(k); return true;
   }).sort((a, b) => ordre(sansAccent(a.nom)) - ordre(sansAccent(b.nom)));
 }
@@ -229,6 +231,33 @@ export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
 // avec « ✅ », ou « Pas de FEC dans OneDrive… demande-le au cabinet » alors qu'il y est. Désormais
 // { nonLu: true, illisible: true, erreur: 'FEC trouvé mais illisible : <nom> (<raison>)' } (bandeau orange, contrôle « FEC lu » en échec).
 // Un FEC rangé en .zip/.xml/.xlsx : { nonLu, illisible, erreur: 'FEC trouvé dans un format non lu (<nom>)…' }.
+// FEC candidats d'une année : recherche OneDrive + index mémoire (avec le nom officiel « SIRENFECAAAA1231 » si siren donné).
+// 05/12 (audit 10, m2) : un FEC est un fichier texte (.txt/.csv) ; un PDF ou un tableur nommé « FEC 2025 » (courrier, scan)
+// n'est pas un candidat (avant : PDF scanné illisible → « non lu » orange pour toujours)
+/** @param {any} at @param {any} an @param {{ entite?: string, siren?: string }} opts */
+async function candidatsFEC(at, an, { entite, siren }) {
+  const trouves = await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`, ...(siren ? [`${siren}FEC${an}1231`] : [])]);
+  const docs = documentsCompta(trouves, { annee: an, entite, siren }).filter((d) => FEC_NOM.test(sansAccent(d.nom)) && FEC_TEXTE.test(d.nom));
+  return { trouves, docs };
+}
+
+/**
+ * 06/12 (S3) : le FEC d'une année existe-t-il ? Recherche seule, rien n'est téléchargé (FEC des années d'origine des déficits).
+ * { trouve, nom } ; { nonLu, erreur } (recherche en panne ou FEC dans un format non lu) ; null = absent.
+ * @param {any} at @param {any} an @param {{ entite?: string, siren?: string }} [opts]
+ */
+export async function fecTrouve(at, an, { entite, siren } = {}) {
+  try {
+    const { trouves, docs } = await candidatsFEC(at, an, { entite, siren });
+    if (docs.length) return { trouve: true, nom: docs[0].nom };
+    const autre = documentsCompta(trouves, { annee: an, entite, siren, lisible: FEC_AUTRE_FORMAT }).find((d) => FEC_LUI_MEME.test(sansAccent(d.nom)));
+    if (autre) return { nonLu: true, illisible: true, erreur: `FEC trouvé dans un format non lu (${autre.nom})` };
+    const pannes = trouves.pannes || [];
+    if (pannes.length) return { nonLu: true, erreur: `recherche OneDrive en panne (${pannes.join(' ; ')})` };
+    return null;
+  } catch (e) { if (e && e.reconnect) throw e; return { nonLu: true, erreur: (e && e.message) || 'erreur inconnue' }; }
+}
+
 // 06/12 (S3) : siren donné : on cherche aussi le nom officiel « SIRENFECAAAA1231 » (les FEC rangés par le cabinet, ex.
 // 21.FCI/299 - Archives/…/534399787FEC20201231.txt, ne sortent pas sur « FEC 2020 FCI » : ils auraient été dits absents).
 /** @param {any} at @param {any} an @param {{ entite?: string, siren?: string }} [opts] */
@@ -236,10 +265,7 @@ export async function fecAnnee(at, an, { entite, siren } = {}) {
   let nonLu = null, illisible = null;
   try {
     const { parseFEC, controleFEC } = await import('./_fec.js');
-    const trouves = await trouverFichiers(at, [`FEC ${an}${entite ? ' ' + entite : ''}`, ...(siren ? [`${siren}FEC${an}1231`] : [])]);
-    // 05/12 (audit 10, m2) : un FEC est un fichier texte (.txt/.csv) ; un PDF ou un tableur nommé « FEC 2025 » (courrier, scan)
-    // n'est pas un candidat (avant : PDF scanné illisible → « non lu » orange pour toujours)
-    const docs = documentsCompta(trouves, { annee: an, entite }).filter((d) => FEC_NOM.test(sansAccent(d.nom)) && FEC_TEXTE.test(d.nom));
+    const { trouves, docs } = await candidatsFEC(at, an, { entite, siren });
     let rejete = null;
     for (const d of docs) {
       let texte;
@@ -264,7 +290,7 @@ export async function fecAnnee(at, an, { entite, siren } = {}) {
     if (rejete) return rejete;
     if (illisible) return { nonLu: true, illisible: true, erreur: illisible };
     if (!docs.length) {
-      const autre = documentsCompta(trouves, { annee: an, entite, lisible: FEC_AUTRE_FORMAT }).find((d) => FEC_LUI_MEME.test(sansAccent(d.nom)));
+      const autre = documentsCompta(trouves, { annee: an, entite, siren, lisible: FEC_AUTRE_FORMAT }).find((d) => FEC_LUI_MEME.test(sansAccent(d.nom)));
       if (autre) return { nonLu: true, illisible: true, erreur: `FEC trouvé dans un format non lu (${autre.nom}) : il faut le fichier texte (.txt), dézippé ou réexporté` };
     }
     // 05/12 (audit 14, M1) : « absent » (null) seulement si TOUTES les recherches ont répondu. Avant : recherche OneDrive en 503

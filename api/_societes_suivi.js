@@ -96,7 +96,7 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
   if (!d) return { ok: true, sansDeficit: true, total: 0, origines: [], points: [] };
   const origines = (d.origines || []).filter((/** @type {any} */ o) => o.montant > 0).map((/** @type {any} */ o) => ({ an: o.an ?? null, montant: o.montant, source: o.source || null, fecConnu: o.fecConnu || null, fec: o.an == null ? 'inconnu' : fecPresents == null ? 'nonLu' : (fecPresents[String(o.an)] || 'absent') }));
   const total = origines.reduce((s, o) => s + o.montant, 0);
-  const points = [];
+  const points = [], notes = /** @type {{ titre: string, detail: string }[]} */ ([]);
   const sansAnnee = origines.filter((o) => o.an == null);
   if (sansAnnee.length) points.push({ titre: `${eurRond(sansAnnee.reduce((s, o) => s + o.montant, 0))} de déficits sans année d'origine connue`, detail: `Retrouver dans les liasses passées (tableau des déficits, 2033-B ou 2058-B) l'année de chaque perte, puis garder le FEC de chacune de ces années tant que le déficit sert.` });
   // liasses relues : les origines de la configuration doivent retomber sur la reconstitution, et leur somme sur le total d'avant
@@ -106,7 +106,8 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
     const dernier = Math.max(...d.liasses.map((/** @type {any} */ l) => l.an));
     const avant = origines.filter((o) => o.an != null && o.an <= dernier);
     const somme = avant.reduce((s, o) => s + o.montant, 0);
-    for (const e of reconstitution.ecarts) points.push({ titre: e.titre, detail: e.detail });
+    // 1 € au plus : arrondi de la liasse, à noter (pas rouge) ; au-delà : écart à expliquer (rouge)
+    for (const e of reconstitution.ecarts) (Math.abs(e.montant) <= 1 ? notes : points).push({ titre: e.titre, detail: e.detail });
     const attendu = Object.fromEntries(reconstitution.origines.map((o) => [String(o.an), o.montant]));
     for (const o of avant) if (attendu[String(o.an)] !== o.montant) points.push({ titre: `Déficit né en ${o.an} : ${eurRond(o.montant)} en configuration, ${eurRond(attendu[String(o.an)] || 0)} d'après les liasses`, detail: o.source || '' });
     for (const o of reconstitution.origines) if (!avant.some((x) => x.an === o.an)) points.push({ titre: `Déficit né en ${o.an} (${eurRond(o.montant)}) absent de la configuration`, detail: 'à ajouter dans deficits › origines' });
@@ -117,11 +118,11 @@ export function deficitsSuivi(cfg, fecPresents = {}) {
     if (o.fec === 'nonLu') points.push({ titre: `FEC ${o.an} non vérifié (OneDrive en panne)`, detail: 'Rien n’est sûr : réessayer.' });
     if (o.fec === 'refuse') points.push({ titre: `FEC ${o.an} trouvé mais refusé`, detail: 'Il existe mais ne passe pas les contrôles : en redemander un conforme au cabinet.' });
   }
-  return { ok: !points.length, total, origines, annees: origines.filter((o) => o.an != null).map((o) => o.an), reconstitution, points };
+  return { ok: !points.length, total, origines, annees: origines.filter((o) => o.an != null).map((o) => o.an), reconstitution, points, notes };
 }
 
-/** État d'un FEC rendu par fecAnnee (api/_compta.js) @param {any} r */
-export const etatFEC = (r) => (!r ? 'absent' : r.nonLu ? 'nonLu' : r.rejete ? 'refuse' : r.comptes ? 'present' : 'absent');
+/** État d'un FEC rendu par fecAnnee ou fecTrouve (api/_compta.js) @param {any} r */
+export const etatFEC = (r) => (!r ? 'absent' : r.nonLu ? 'nonLu' : r.rejete ? 'refuse' : r.comptes || r.trouve ? 'present' : 'absent');
 
 /**
  * FEC des années d'origine, lus dans OneDrive (en même temps). deja : FEC déjà lu pour une année (pas relu).

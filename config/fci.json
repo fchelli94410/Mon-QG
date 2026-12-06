@@ -1,5 +1,7 @@
 {
  "version": 1,
+ "siren": "534399787",
+ "sirenSource": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique) ; noms officiels des FEC (534399787FECAAAA1231.txt)",
  "annee2025": {
   "source": "02 - Activités Professionnelles/21.FCI/217 - Bilans et impôts/2025 - Bilan - FCI.pdf",
   "charges": [
@@ -1112,7 +1114,6 @@
  },
  "deficits": {
   "note": "06/12/2026 (S3) : années d'origine des 231 038 € de déficits d'avant 2025, relues dans les liasses 2033-B et 2033-D (cases 982 report au début, 983 imputé, 860 déficit de l'exercice, 870 report à la fin) de 2020 à 2024. Imputation dans l'ordre d'ancienneté ; plafond 1 M€ + 50 % du bénéfice au-delà vérifié. Aucun déficit avant 2020 (2033-D 2020 case 982 vide). Le FEC de chaque année d'origine est gardé tant que le déficit sert.",
-  "siren": "534399787",
   "totalAvant": 231038,
   "totalAvantSource": "liasse Fideliance 2025, 2033-B case 360 ; = 2024 - Bilan - FCI.pdf p. 27 (2033-D case 870)",
   "dossierFEC": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso",
