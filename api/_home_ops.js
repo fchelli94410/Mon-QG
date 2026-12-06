@@ -2,12 +2,13 @@
 // Chaque op exige le jeton GitHub vérifié (vientDeGithub) puis un jeton OneDrive du serveur. Dépendances remplaçables (tests).
 // pieces : fiches des pièces, un lot borné par appel (robot pieces.yml, plan collecte sans trou, étape 1).
 // empreintes : empreintes SHA-256 d'un échantillon de pièces recalculées chaque nuit (CON1, robot pieces.yml).
+// pieces-controle : relecture légère (sans IA) des factures de FCI et Chelsy déjà lues : client, devise, TVA (COL21 ; api/_facture_controle.js).
 // pieces-taux : taux de fichiers lisibles avec fiche, un outil par appel (COL2, robot pieces.yml ; api/_pieces_taux.js).
 // export-mensuel : export complet CSV + PDF déposé dans OneDrive « Exports Mon QG/AAAA-MM », une fois par mois (CON2 ; api/_export_mensuel.js).
 // lmnp-pointage-sources, lmnp-pointage-depot : pointage bancaire LMNP (robot GitHub) : sources à pointer, puis dépôt du résultat.
 import { send as sendLib } from './_lib.js';
 
-export const OPS_ROBOTS = ['pieces', 'empreintes', 'pieces-taux', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot'];
+export const OPS_ROBOTS = ['pieces', 'empreintes', 'pieces-taux', 'pieces-controle', 'export-mensuel', 'lmnp-pointage-sources', 'lmnp-pointage-depot'];
 
 /**
  * @param {string} op @param {any} req @param {any} res
@@ -29,6 +30,7 @@ export async function opRobot(op, req, res, d = {}) {
       return send(res, 200, await P.passerPieces(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an'), budgetMs: 45000, part: Number(q.get('part')) || 0, parts: Math.min(Number(q.get('parts')) || 1, 8) }));
     }
     if (op === 'empreintes') return send(res, 200, await (d.pieces || (await import('./_pieces.js'))).verifierEmpreintes(at));
+    if (op === 'pieces-controle') return send(res, 200, await (await import('./_facture_controle.js')).passerControles(at, { domaine: q.get('domaine') || 'fci', an: q.get('an') }));
     if (op === 'pieces-taux') return send(res, 200, await (await import('./_pieces_taux.js')).mesurerDomaine(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an') }));
     if (op === 'export-mensuel') return send(res, 200, await (await import('./_export_mensuel.js')).exportMensuel(at));
     if (pointage) {

@@ -10,7 +10,7 @@
 
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
-import { controlerFacture, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
+import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'];
@@ -173,7 +173,16 @@ export function depotSupabase(opts = {}) {
     async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     // 06/12 (CON1) : registre des empreintes dans qg_etat (sans durée de vie), et toutes les fiches lues (par pages de 1 000)
     async etatLire(c) { const l = (await appel(`qg_etat?select=valeur&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] ? l[0].valeur : null; },
-    async etatPrefixe(p) { return ((await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}`)) || []).map((/** @type {any} */ l) => l.valeur); },
+    // 06/12 (COL21) : par pages de 1 000 (les contrôles des factures dépassent la limite d'une seule lecture)
+    async etatPrefixe(p) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l.map((/** @type {any} */ x) => x.valeur));
+        if (l.length < 1000) break;
+      }
+      return out;
+    },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
     async toutes() {
       const out = [];
@@ -227,7 +236,7 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   let r = null;
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
   // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part
-  const ctl = (fi) => { const c = controlerFacture({ texte, bien: f.bien, facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null }); return c ? { controle: { ...c, nom: f.nom } } : {}; };
+  const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null }); return c ? { controle: c } : {}; };
   if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
   const fi = { ...fiche, ...ficheFacture(fiche, lu.facture) };

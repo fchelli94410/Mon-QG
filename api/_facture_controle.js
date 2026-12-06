@@ -1,12 +1,12 @@
 // Contrôles lus sur chaque facture d'une société (06/12/2026, COL21, DC14 de docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md).
 // Trois questions, sur le texte de la facture (PDF lu ou OCR, ou XML d'une facture électronique) :
-//  1. au nom de qui ? FCI Consulting (ou Chelsy Invest) attendu ; Altedis, un nom perso ou une autre société = « à refaire au nom
-//     de la société » (la TVA n'est déductible que sur une facture au nom de l'assujetti) ; nom illisible = « client non lu »,
-//     jamais une fausse alarme ;
-//  2. en quelle devise ? dollars (ou autre) : le montant se rapproche du débit en euros à 3 % près (rapprocherDevise) ;
-//  3. fournisseur hors UE sans TVA = « TVA autoliquidée à vérifier ».
-// Listes (noms, étiquettes, pays UE et hors UE, taux, tolérance) : config/factures.json. Pur et testable, sans réseau, sauf
-// lireControles (lecture qg_etat). Branché dans le robot des pièces (lireUneFiche de _pieces.js) et dans l'outil etat_gestion.
+//  1. au nom de qui ? FCI Consulting (ou Chelsy Invest) attendu ; Altedis, un nom perso ou une autre société clairement nommée =
+//     « à refaire au nom de la société » (la TVA n'est déductible que sur une facture au nom de l'assujetti) ; les deux cités =
+//     « à vérifier » ; nom illisible, adresse ou en-tête de tableau = « client non lu », jamais une fausse alarme ;
+//  2. en quelle devise ? dollars (ou autre) : information, et rapprochement du débit en euros (rapprocherDevise, ±5 % en config) ;
+//  3. fournisseur hors UE sans TVA = « TVA autoliquidée à vérifier » ; pays non lu = information « pays non lu », pas d'alerte.
+// Listes (noms, étiquettes, formes de société, pays, taux, tolérance) : config/factures.json. Pur et testable sans réseau, sauf
+// lireControles (qg_etat) et controlerAnciennes (relecture légère des pièces déjà lues, sans IA, op pieces-controle).
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 /** @type {any} */
@@ -17,8 +17,9 @@ const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // un nom cherché en mot entier (« FCI » ne prend pas « FCIX »), sans tenir compte des accents ni des majuscules
 const reNom = (n) => new RegExp(`(?<![a-z0-9])${echapper(plat(n)).replace(/\\ /g, '\\s+')}(?![a-z0-9])`);
-// une marque de pays : sigle en majuscules (« UK », « USA ») lu tel quel, nom de pays sans tenir compte des majuscules
-const reMarque = (m) => new RegExp(`(?<![\\p{L}\\d])(?:${m})(?![\\p{L}\\d])`, /^[A-Z\\.]+$/.test(m) ? 'u' : 'iu');
+// une marque de pays : un nom simple (« Canada ») sans tenir compte des majuscules ; un sigle ou un motif (« UK », États US) tel quel
+const reMarque = (m) => new RegExp(`(?<![\\p{L}\\d])(?:${m})(?![\\p{L}\\d])`, /^[\p{L} '-]+$/u.test(m) && /\p{Ll}/u.test(m) ? 'iu' : 'u');
+const lignesDe = (t) => String(t || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
 /** Société attendue d'après le bien de la fiche (« fci:frais » → fci). Perso, LMNP ou inconnu → null (pas contrôlé). */
 export function societeDuBien(bien, cfg = CONFIG) {
@@ -30,41 +31,47 @@ export function societeDuBien(bien, cfg = CONFIG) {
 export const estFacture = (texte, cfg = CONFIG) => new RegExp(`(?<![a-z])(?:${cfg.motsFacture.join('|')})(?![a-z])`, 'i').test(plat(texte));
 
 // ---------- 1. Nom du client ----------
-/** @returns {{ statut: 'ok' | 'a_refaire' | 'non_lu', nom: string | null, attendu: string, etiquette: boolean }} */
-export function lireClient(texte, societe, cfg = CONFIG) {
+const ADRESSE = /@|\+?\d[\d .-]{7,}\d|\b\d{5}\b|\b\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|avenue|av\.?|bd|boulevard|all[ée]e|chemin|impasse|place|quai|route|street|st\.?|road|rd\.?|ave\.?|lane|drive)\b|^(?:rue|avenue|bd|boulevard|cedex|suite|bp)\b|\bcedex\b/i;
+const EN_TETE = /^(?:description|d[ée]signation|qty|quantit[ée]|qt[ée]|amount|montant|prix|price|unit|total|subtotal|date|invoice|facture|item|article|tva|vat|tax|page)\b/i;
+/** @returns {{ statut: 'ok' | 'a_refaire' | 'a_verifier' | 'non_lu', nom: string | null, attendu: string, etiquette: boolean }} */
+export function lireClient(texte, societe, { fournisseur = null, cfg = CONFIG } = {}) {
   const attendu = cfg.societes[societe];
   const res = (statut, nom, etiquette) => ({ statut, nom, attendu: attendu.nom, etiquette });
   const autresSoc = Object.entries(cfg.societes).filter(([id]) => id !== societe).map(([, s]) => s);
-  // ce que dit un morceau de texte : la bonne société, une autre des nôtres, un ancien nom connu, ou rien
-  const juger = (zone) => {
+  // ce que dit un morceau de texte : la bonne société, un nom à refaire (ancien nom, nom perso), une autre des nôtres, ou rien
+  const juger = (zone, etiquette) => {
     const z = plat(zone);
-    if (attendu.noms.some((n) => reNom(n).test(z))) return res('ok', attendu.nom, true);
-    const autre = autresSoc.find((s) => s.noms.some((n) => reNom(n).test(z)));
-    if (autre) return res('a_refaire', autre.nom, true);
+    const bon = attendu.noms.some((n) => reNom(n).test(z));
     const ancien = cfg.autresClients.find((n) => reNom(n).test(z));
-    return ancien ? res('a_refaire', ancien, true) : null;
+    if (bon && ancien) return res('a_verifier', ancien, etiquette); // les deux cités : jamais « ok » d'office
+    if (bon) return res('ok', attendu.nom, etiquette);
+    if (ancien) return res('a_refaire', ancien, etiquette);
+    const autre = autresSoc.find((s) => s.noms.some((n) => reNom(n).test(z)));
+    return autre ? res('a_refaire', autre.nom, etiquette) : null;
   };
-  const lignes = String(texte || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const forme = new RegExp(`(?<![\\p{L}])(?:${cfg.formesSociete.map(echapper).join('|')})\\.?(?![\\p{L}])`, 'u');
+  const fourn = plat(fournisseur).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  const lignes = lignesDe(texte);
   const etiquette = new RegExp(`^(?:${cfg.etiquettesClient.join('|')})\\s*(?::|$)\\s*(.*)$`, 'i');
   for (let i = 0; i < lignes.length; i++) {
     const m = etiquette.exec(lignes[i].replace(/\s+/g, ' '));
     if (!m) continue;
     const reste = m[1].trim();
     if (/^(?:n[°o]|no\b|num|number|id\b|#|code|r[ée]f)/i.test(reste)) continue; // « Client : n° 4567 » = numéro, pas un nom
-    const zone = [reste, ...lignes.slice(i + 1, i + 3)].filter(Boolean);
-    const j = juger(zone.join('\n'));
+    const zone = [reste, ...lignes.slice(i + 1, i + 4)].filter(Boolean);
+    const j = juger(zone.join('\n'), true);
     if (j) return j;
-    // un autre nom lisible sous l'étiquette (lettres, pas une adresse ni un numéro) : facture au nom de quelqu'un d'autre
-    const nom = zone.find((l) => (l.match(/\p{L}/gu) || []).length >= 3 && !/\d{3,}|@|^(?:rue|avenue|bd|boulevard|street|st\.?)\b/i.test(l));
-    if (nom) return res('a_refaire', nom.slice(0, 80), true);
+    // un autre nom sous l'étiquette compte seulement si c'est clairement une société (SAS, Ltd…) qui n'est pas le fournisseur
+    const noms = zone.filter((l) => !ADRESSE.test(l) && !EN_TETE.test(l) && (l.match(/\p{L}/gu) || []).length >= 3);
+    const soc = noms.find((l) => forme.test(l) && !fourn.some((w) => plat(l).includes(w)));
+    if (soc) return res('a_refaire', soc.slice(0, 80), true);
   }
-  // pas d'étiquette lisible : le nom attendu n'importe où suffit ; un nom à refaire seul aussi ; sinon le client n'est pas lu
-  const partout = juger(texte);
-  return partout ? { ...partout, etiquette: false } : res('non_lu', null, false);
+  // pas d'étiquette lisible : le nom attendu n'importe où suffit (sauf nom à refaire cité aussi : « à vérifier »)
+  return juger(texte, false) || res('non_lu', null, false);
 }
 
 // ---------- 2. Devise et montant ----------
-/** Montant écrit (« $1,234.56 », « 1 234,56 € », « 20.00 ») → nombre, ou null */
+/** Montant écrit (« $1,234.56 », « 1 234,56 € », « 1234.56 ») → nombre, ou null */
 export function lireMontant(s) {
   let t = String(s || '').replace(/[\s  ]/g, '');
   if (!/\d/.test(t)) return null;
@@ -72,7 +79,8 @@ export function lireMontant(s) {
   const n = Number(t);
   return isFinite(n) ? n : null;
 }
-const NOMBRE = String.raw`\d{1,3}(?:[   .,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
+// un nombre lu en entier : jamais coupé au milieu (« 1234.56 » n'est pas « 123 »)
+export const NOMBRE = String.raw`(?<![\d.,])(?:\d{1,3}(?:[   .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?!\d|[.,]\d)`;
 const marquesDe = (d, cfg) => cfg.devises.marques[d].join('|');
 // montants d'une ligne écrits avec la marque de la devise, avant ou après le nombre
 function montantsDevise(ligne, d, cfg) {
@@ -86,12 +94,11 @@ function montantsDevise(ligne, d, cfg) {
 export function lireDevise(texte, { facture = null, cfg = CONFIG } = {}) {
   if (facture && facture.devise) return { devise: String(facture.devise).toUpperCase(), montant: facture.ttc != null ? Math.abs(Number(facture.ttc)) / 100 : null, source: 'xml' };
   const t = String(texte || '');
-  // « US$ » et « $ » sont comptés une fois chacun pour USD ; « € » pour l'euro
   /** @type {[string, number][]} */
   const compte = Object.keys(cfg.devises.marques).map((d) => /** @type {[string, number]} */ ([d, montantsDevise(t, d, cfg).length])).sort((a, b) => b[1] - a[1]);
   if (!compte[0][1] || (compte[1] && compte[1][1] === compte[0][1])) return { devise: null, montant: null, source: 'texte' };
   const devise = compte[0][0];
-  const lignes = t.split(/\r?\n/);
+  const lignes = t.split(/\r?\n/).filter((l) => !/excluding|excl\.?\s|hors tax|\bHT\b|before tax|subtotal|sous-total/i.test(l));
   const total = (re) => lignes.filter((l) => re.test(l)).flatMap((l) => montantsDevise(l, devise, cfg).slice(-1));
   const forts = total(/amount (?:paid|due)|grand total|total (?:ttc|due|paid)|net [àa] payer|montant (?:pay[ée]|d[ûu]|ttc)/i);
   const tous = forts.length ? forts : total(/total|montant|amount/i);
@@ -106,10 +113,11 @@ export function tauxEuro(devise, annee, cfg = CONFIG) {
   if (!t) return null;
   return t[String(annee)] ?? t.defaut ?? null;
 }
+const tauxEstime = (annee, cfg) => !annee || (cfg.devises.tauxEstimes || []).includes(String(annee)) || !Object.values(cfg.devises.taux).some((t) => /** @type {any} */ (t)[String(annee)] != null);
 
 /**
  * Montant d'une facture en devise rapproché d'un débit en euros : convertit au taux de l'année (ou au taux donné) et accepte
- * un écart de ±3 % (config › devises.toleranceRapprochement). 20 $ en 2024 (taux 0,924) = 18,48 € : un débit de 18,40 € colle.
+ * l'écart de config › devises.toleranceRapprochement (taux du jour, frais de change). 20 $ en 2024 (0,924) = 18,48 € ↔ 18,40 €.
  * @param {{ montant: number, devise: string, annee?: number|string|null, taux?: number|null }} piece @param {number} debitEuros
  */
 export function rapprocherDevise(piece, debitEuros, cfg = CONFIG) {
@@ -118,7 +126,7 @@ export function rapprocherDevise(piece, debitEuros, cfg = CONFIG) {
   if (!taux || !(piece.montant > 0) || !(debit > 0)) return { ok: false, taux: taux || null, attendu: null, ecart: null, raison: !taux ? `taux ${piece.devise} inconnu` : 'montant manquant' };
   const attendu = Math.round(piece.montant * taux * 100) / 100;
   const ecart = (debit - attendu) / attendu;
-  return { ok: Math.abs(ecart) <= cfg.devises.toleranceRapprochement, taux, attendu, ecart: Math.round(ecart * 10000) / 10000 };
+  return { ok: Math.abs(ecart) <= cfg.devises.toleranceRapprochement, taux, attendu, ecart: Math.round(ecart * 10000) / 10000, estime: !piece.taux && tauxEstime(piece.annee, cfg) };
 }
 
 /** Parmi des débits ({ montant, date, ... } en euros), ceux qui collent à la facture en devise, le plus proche d'abord. */
@@ -128,32 +136,46 @@ export function debitsPourFacture(piece, debits, cfg = CONFIG) {
 }
 
 // ---------- 3. Pays du fournisseur et TVA ----------
-/** Pays du fournisseur : liste connue d'abord (config › fournisseursPays), sinon une marque de pays hors UE dans le texte. */
+/**
+ * Pays du fournisseur : liste connue d'abord (nom du fournisseur reconnu par début de mot : « ovh » → « OVHcloud »), sinon un pays
+ * écrit dans l'EN-TÊTE du fournisseur (lignes avant l'étiquette du client, 15 au plus). Un pays cité ailleurs ne compte pas.
+ */
 export function lirePays(texte, fournisseur, cfg = CONFIG) {
-  const f = plat(fournisseur);
-  const connu = Object.entries(cfg.fournisseursPays).find(([n]) => f && reNom(n).test(f));
+  const lignes = lignesDe(texte);
+  const etiquette = new RegExp(`^(?:${cfg.etiquettesClient.join('|')})\\s*(?::|$)`, 'i');
+  const fin = lignes.findIndex((l) => etiquette.test(l.replace(/\s+/g, ' ')));
+  const tete = lignes.slice(0, Math.min(fin < 0 ? 15 : fin, 15)).join('\n');
+  const noms = plat(`${fournisseur || ''}\n${lignes.slice(0, 5).join('\n')}`);
+  const connu = Object.entries(cfg.fournisseursPays).find(([n]) => new RegExp(`(?<![a-z0-9])${echapper(plat(n))}`).test(noms));
   if (connu) return { pays: connu[1], ue: Object.hasOwn(cfg.paysUE, connu[1]), source: 'liste' };
-  const t = String(texte || '');
-  const trouve = (liste) => Object.entries(liste).filter(([, ms]) => ms.some((m) => reMarque(m).test(t))).map(([p]) => p);
-  // la société cliente est en France : un pays hors UE écrit sur la facture est celui du fournisseur ; deux pays hors UE = douteux
-  const hors = trouve(cfg.paysHorsUE);
-  if (hors.length === 1) return { pays: hors[0], ue: false, source: 'texte' };
-  if (hors.length > 1) return { pays: null, ue: null, source: 'texte' };
-  const ue = trouve(cfg.paysUE).filter((p) => p !== 'FR');
-  return ue.length === 1 ? { pays: ue[0], ue: true, source: 'texte' } : { pays: null, ue: null, source: 'texte' };
+  const trouve = (liste) => Object.entries(liste).filter(([, ms]) => ms.some((m) => reMarque(m).test(tete))).map(([p]) => p);
+  const hors = trouve(cfg.paysHorsUE), ue = trouve(cfg.paysUE);
+  // un seul pays dans l'en-tête : c'est celui du fournisseur ; plusieurs (ou aucun) : pays non lu
+  if (hors.length === 1 && !ue.length) return { pays: hors[0], ue: false, source: 'texte' };
+  if (ue.length && !hors.length) return { pays: ue.find((x) => x !== 'FR') || ue[0], ue: true, source: 'texte' }; // UE (France + autre pays de l'UE : UE)
+  return { pays: null, ue: null, source: 'texte' };
 }
 
-/** TVA lue : 'positive', 'nulle' (0 ou autoliquidation écrite) ou null (aucune ligne de TVA). XML d'abord.
+// ligne de MONTANT de TVA (« Tax 0% », « TVA 20 % 2,00 € », « Total TVA ») ; jamais un numéro de TVA ni un total hors taxe
+const LIGNE_TVA = /^(?:total\s+|montant\s+(?:de\s+(?:la\s+)?)?)?(?:tva|vat|tax(?:e|es)?|sales tax|gst)(?![a-z])/i;
+const PAS_MONTANT_TVA = /excluding|excl\.?\s|hors tax|\bHT\b|before tax|pre-tax|(?:vat|tax|tva)\s*(?:number|id|no\.?|n[°o]|reg|registration|intra)|n[°o]\s*(?:de\s*)?tva|num[ée]ro de tva|\b[A-Z]{2}\s?[0-9A-Z]{2}\s?\d{9}\b|\bEU\d{9}\b/i;
+/** TVA lue : 'positive', 'nulle' (0 ou autoliquidation écrite) ou null (aucune ligne de montant de TVA). XML d'abord.
  * @param {string} texte @param {any} [facture] */
 export function lireTva(texte, facture = null) {
   if (facture && facture.tva != null) return Number(facture.tva) > 0 ? 'positive' : 'nulle';
   const t = String(texte || '');
-  if (/reverse[- ]charge|autoliquid|art(?:icle|\.)?\s*(?:283|196)/i.test(t)) return 'nulle';
-  const lignes = t.split(/\r?\n/).filter((l) => /(?<![a-z])(?:tva|vat|tax|sales tax|gst)(?![a-z])/i.test(l));
-  const montants = lignes.flatMap((l) => [...l.replace(/\d+(?:[.,]\d+)?\s?%/g, '').matchAll(new RegExp(NOMBRE, 'g'))].map((m) => lireMontant(m[0])));
-  const nums = montants.filter((n) => n != null);
-  if (!nums.length) return null;
-  return nums.some((n) => n > 0) ? 'positive' : 'nulle';
+  if (/reverse[- ]charge|autoliquid|\bart(?:icle|\.)?\s*(?:283|196)\b/i.test(t)) return 'nulle';
+  let vu = false, positive = false;
+  for (const l of lignesDe(t).filter((x) => LIGNE_TVA.test(x) && !PAS_MONTANT_TVA.test(x))) {
+    const sansBase = l.replace(/\([^)]*\)/g, ' '); // « (20% on €16.67) » : la base n'est pas la TVA
+    const pourcents = [...sansBase.matchAll(new RegExp(`(${NOMBRE})\\s?%`, 'g'))].map((m) => lireMontant(m[1]));
+    const montants = [...sansBase.replace(new RegExp(`${NOMBRE}\\s?%`, 'g'), ' ').matchAll(new RegExp(NOMBRE, 'g'))].map((m) => lireMontant(m[0]));
+    const nums = montants.length ? montants : pourcents;
+    if (!nums.length) continue;
+    vu = true;
+    if (nums.some((n) => n != null && n > 0)) positive = true;
+  }
+  return vu ? (positive ? 'positive' : 'nulle') : null;
 }
 
 // ---------- Contrôle complet d'une pièce ----------
@@ -164,28 +186,98 @@ export function lireTva(texte, facture = null) {
 export function controlerFacture({ texte, bien, facture = null, fournisseur = null, annee = null }, cfg = CONFIG) {
   const societe = societeDuBien(bien, cfg);
   if (!societe || (!facture && !estFacture(texte, cfg))) return null;
-  const client = lireClient(texte, societe, cfg);
+  const fourn = fournisseur || (facture && facture.fournisseur) || null;
+  const client = lireClient(texte, societe, { fournisseur: fourn, cfg });
   const dv = lireDevise(texte, { facture, cfg });
-  const pays = lirePays(texte, fournisseur || (facture && facture.fournisseur), cfg);
+  const pays = lirePays(texte, fourn, cfg);
   const tva = lireTva(texte, facture);
   const an = annee || (facture && facture.date ? String(facture.date).slice(0, 4) : null);
   const alertes = [], infos = [];
   if (client.statut === 'a_refaire') alertes.push(`à refaire au nom de ${client.attendu} (facture au nom de ${client.nom})`);
+  if (client.statut === 'a_verifier') alertes.push(`client à vérifier : ${client.attendu} et ${client.nom} cités sur la facture`);
   if (client.statut === 'non_lu') infos.push('client non lu');
   if (dv.devise && dv.devise !== 'EUR') {
-    const taux = tauxEuro(dv.devise, an, cfg);
-    alertes.push(`facture en ${dv.devise}${dv.montant != null ? ` (${dv.montant} ${dv.devise}${taux ? `, environ ${(Math.round(dv.montant * taux * 100) / 100).toFixed(2).replace('.', ',')} €` : ''})` : ''} : rapprocher du débit en euros à ${Math.round(cfg.devises.toleranceRapprochement * 100)} % près`);
+    // information tant que le rapprochement n'est pas branché dans le pointage bancaire
+    const taux = tauxEuro(dv.devise, an, cfg), estime = tauxEstime(an, cfg);
+    const conv = dv.montant != null && taux ? `, environ ${(Math.round(dv.montant * taux * 100) / 100).toFixed(2).replace('.', ',')} €${estime ? ' (taux estimé)' : ''}` : '';
+    infos.push(`facture en ${dv.devise}${dv.montant != null ? ` (${dv.montant} ${dv.devise}${conv})` : ''} : à rapprocher du débit en euros à ${Math.round(cfg.devises.toleranceRapprochement * 100)} % près`);
   }
   if (!dv.devise) infos.push('devise non lue');
+  if (pays.ue == null) infos.push('pays du fournisseur non lu');
   if (pays.ue === false && tva !== 'positive') alertes.push(`TVA autoliquidée à vérifier (fournisseur ${pays.pays} hors UE, sans TVA sur la facture)`);
   return { societe, client, devise: dv.devise, montant_devise: dv.montant, pays: pays.pays, pays_ue: pays.ue, tva, annee: an ? Number(an) : null, alertes, infos };
 }
 
-/** Contrôles gardés (qg_etat) d'une société, pour l'outil etat_gestion : seulement les pièces qui ont une alerte. */
-export async function lireControles(societe, depot) {
+/** Contrôle gardé pour une pièce de société : le contrôle, ou une marque « pas une facture » (pas relue). null hors société.
+ * @param {any} f @param {string} texte @param {{ facture?: any, fournisseur?: string|null, annee?: string|number|null }} [o] */
+export function controleDePiece(f, texte, { facture = null, fournisseur = null, annee = null } = {}) {
+  const societe = societeDuBien(f.bien);
+  if (!societe) return null;
+  const base = { id: f.id, nom: f.nom, modifie: f.modifie || null };
+  try {
+    const c = controlerFacture({ texte, bien: f.bien, facture, fournisseur, annee });
+    return { ...(c || { societe, alertes: [], infos: ['pas une facture'], annee: annee ? Number(annee) : null }), ...base };
+  } catch (e) { return { societe, alertes: [], infos: ['contrôle impossible : ' + String((e && e.message) || e).slice(0, 120)], ...base, erreur: true }; }
+}
+
+/** Contrôles gardés (qg_etat) d'une société, pour etat_gestion : pièces avec une alerte, de l'année demandée (sans année : toutes). */
+export async function lireControles(societe, depot, an = null) {
   try {
     const d = depot || (await import('./_pieces.js')).depotSupabase();
     const tous = await d.etatPrefixe(CLE_CONTROLE);
-    return tous.filter((c) => c && c.societe === societe && c.alertes && c.alertes.length).map((c) => ({ fichier: c.nom, alertes: c.alertes }));
+    return tous.filter((c) => c && c.societe === societe && c.alertes && c.alertes.length && (!an || c.annee == null || Number(c.annee) === Number(an)))
+      .map((c) => ({ fichier: c.nom, alertes: c.alertes }));
   } catch (e) { return [{ fichier: null, alertes: ['contrôles des factures non lus : ' + String((e && e.message) || e).slice(0, 120)] }]; }
+}
+
+/**
+ * Relecture légère des pièces de société déjà lues avant COL21 (ou changées depuis leur contrôle) : texte relu, AUCUN appel à
+ * l'IA, lot borné en temps et en nombre (robot pieces.yml, op pieces-controle). fin = true quand toutes ont leur contrôle.
+ * Texte illisible à la relecture : marqué « texte non relu » (pas relu en boucle ; relu si le fichier change).
+ * @param {any[]} fichiers @param {{ depot: any, lire: (f: any) => Promise<any>, budgetMs?: number, max?: number, horloge?: () => number }} o
+ */
+export async function controlerAnciennes(fichiers, { depot, lire, budgetMs = 40000, max = 20, horloge = Date.now }) {
+  const debut = horloge();
+  const { LISIBLE } = await import('./_pieces.js');
+  const soc = fichiers.filter((f) => f.id && societeDuBien(f.bien) && LISIBLE.test(String(f.nom || '')));
+  const fiches = await depot.lire(soc.map((f) => f.id));
+  const faits = new Map((await depot.etatPrefixe(CLE_CONTROLE)).filter((c) => c && c.id).map((c) => [c.id, c]));
+  // seulement les pièces qui ont une fiche lue sans erreur et pas de contrôle à jour
+  const afaire = soc.filter((f) => { const fi = fiches.get(f.id), c = faits.get(f.id); return fi && !fi.erreur && (!c || (c.modifie || null) !== (f.modifie || null)); });
+  const ecrits = [];
+  let erreurs = 0;
+  for (let i = 0; i < afaire.length && ecrits.length < max && horloge() - debut < budgetMs; i += 4) {
+    const lot = afaire.slice(i, Math.min(i + 4, i + max - ecrits.length));
+    const lus = await Promise.all(lot.map(async (f) => {
+      try {
+        const lu = await lire(f);
+        const texte = String((lu && (lu.texte_complet || lu.texte)) || '');
+        const fi = fiches.get(f.id);
+        if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) {
+          erreurs++;
+          return { id: f.id, facture: { societe: societeDuBien(f.bien), id: f.id, nom: f.nom, modifie: f.modifie || null, alertes: [], infos: ['texte non relu'] } };
+        }
+        const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null });
+        return c ? { id: f.id, facture: c } : null;
+      } catch (e) { if (e && e.reconnect) throw e; erreurs++; return null; }
+    }));
+    const ok = /** @type {any[]} */ (lus.filter((x) => x != null));
+    if (ok.length) await depot.facturesEcrire(ok, CLE_CONTROLE);
+    ecrits.push(...ok);
+  }
+  return { suivis: soc.length, restants: afaire.length - ecrits.length, controles: ecrits.length, alertes: ecrits.filter((x) => x.facture.alertes.length).length, erreurs, fin: afaire.length === ecrits.length };
+}
+
+/** Passage du robot (op pieces-controle) : un lot de relecture pour une société et une année (liste des fichiers en cache 30 min).
+ * @param {any} at @param {{ domaine?: string, an?: any }} [o] */
+export async function passerControles(at, { domaine = 'fci', an } = {}) {
+  if (!CONFIG.societes[domaine]) throw new Error('société inconnue : ' + domaine);
+  const P = await import('./_pieces.js');
+  await (await import('./_porte.js')).porteEcriture();
+  const annee = Number(an) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()).slice(0, 4));
+  const depot = P.depotSupabase();
+  let fichiers = null;
+  try { const v = await depot.listeLire(`pieces-liste:${domaine}:${annee}`); if (v) fichiers = v.fichiers; } catch { fichiers = null; }
+  if (!fichiers) fichiers = await P.SOURCES[domaine](at, annee);
+  return { domaine, an: annee, ...(await controlerAnciennes(fichiers, { depot, lire: (f) => P.lireFichierParId(at, f) })) };
 }
