@@ -13,8 +13,8 @@
 //   300 € au plus sans piste LMNP = perso probable (au-delà : question) ;
 // - plateforme (Airbnb, Booking, Abritel, Cleerz : le registre note le brut et les commissions à part, relecture du 06/12) :
 //   rapprochée de ses versements seulement, jamais d'une recette directe : ligne de même montant ; versements du mois = brut du
-//   mois moins commissions du mois (onglet Charges, à ±1 €) ; versements de l'année = brut moins commissions notées, par bien et
-//   par plateforme (à ±1 €) ; relevé de versement rangé dans un bien payé par ce compte (nom : plateforme + montant + date) ;
+//   mois moins commissions du mois (onglet Charges, au centime) ; versements de l'année = brut moins commissions notées, par bien et
+//   par plateforme (au centime) ; relevé de versement rangé dans un bien payé par ce compte (nom : plateforme + montant + date) ;
 //   historique annuel des versements rangé (nom : plateforme + année seule + historique/annuel/transactions, sans montant ni
 //   date de mois ou de jour, jamais un « relevé de versement ») : couvre les versements de cette plateforme de l'année, seulement
 //   sur un compte attitré à ce bien (biensCompte ; compte sans bien attitré : jamais) ; montants non relus dans le fichier. Sinon (06/12, COL12 : plus aucune case
@@ -28,6 +28,7 @@ import { jugerEntrees, cleLibelle } from './_banque_entrees.js';
 import { fichierBanque } from './_banque_societe.js';
 import { dateRegistre, centimes } from './_lmnp_calculs.js';
 import { POINTAGE } from './_config.js';
+import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune tolérance en euros
 import { porteEcriture } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
 
@@ -77,7 +78,8 @@ function commissions(charges) {
   return out;
 }
 const somme = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
-const TOLERANCE = 100; // ±1 € entre brut moins commissions et versements reçus
+// V5 (06/12) : somme exacte au centime entre brut moins commissions et versements reçus (avant : ±1 €) ; règle de api/_rapprochement.js
+const TOLERANCE = TOLERANCE_EUROS_CENTIMES;
 
 /**
  * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], decisions?: Record<string, string>, auj?: string }} o
@@ -106,7 +108,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // Plateformes (Airbnb, Booking, Abritel, Cleerz) : le registre note le brut (nuitées, total encaissé) et les commissions à part
   const coms = commissions(charges), pfDe = (l) => plateformeDe(l.libelle);
   const pfOuvertes = (pf, bien) => ouvertes().filter((l) => pfDe(l) === pf && bienOk(l.compte, bien));
-  // 2) même mois : versements du mois = brut du mois moins commissions du mois (à ±1 €)
+  // 2) même mois : versements du mois = brut du mois moins commissions du mois (au centime)
   const mensuelles = ps.filter((p) => p.plateforme && p.unique && !prises.has(p));
   for (const k of new Set(mensuelles.map((p) => `${p.plateforme}|${p.bien}|${p.mois}`))) {
     const [pf, bien, mois] = k.split('|');
@@ -117,7 +119,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     for (const l of ls) classer(l, { lib: `versements ${pf} de ${mois} (${bien}) : brut ${euros(brut)}${com ? ` moins commissions ${euros(com)}` : ''} au registre = total des versements du mois`, sorte: 'versement' });
   }
   // 3) période : par bien et par plateforme, puis toutes les lignes de la plateforme : tous ses versements de l'année = brut moins
-  //    commissions notées (à ±1 €)
+  //    commissions notées (au centime)
   const toutesPf = ps.filter((p) => p.plateforme);
   const periode = (pf, biens) => {
     const brut = somme(toutesPf.filter((p) => p.plateforme === pf && biens.includes(p.bien)), (p) => p.montant), com = somme(coms.filter((c) => c.pf === pf && biens.includes(c.bien)), (c) => c.montant);
@@ -156,7 +158,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     if (!pf) continue;
     const mois = l.date.slice(0, 7), limite = limitePiece(l.date);
     const piece = `relevé de versement ${pf} de ${mois.slice(5)}/${mois.slice(0, 4)} (nom : « ${l.date} - ${pf} - Relevé de versement - ${euros(cents(l.montant))} ») ou historique ${mois.slice(0, 4)} des versements ${pf}, rangé dans le dossier LMNP du bien payé par ${l.compte}`;
-    const raison = `versement ${pf} pas rapproché : ni ligne ${pf} de ce montant, ni total du mois ou de l'année (brut moins commissions notées, à ±1 €), ni relevé de versement rangé`;
+    const raison = `versement ${pf} pas rapproché : ni ligne ${pf} de ce montant, ni total du mois ou de l'année (brut moins commissions notées, au centime), ni relevé de versement rangé`;
     if (String(auj) <= limite) lignes[lignes.indexOf(l)] = { ...l, statut: 'pièce attendue', question: undefined, raison, piece, limite };
     else lignes[lignes.indexOf(l)] = { ...l, piece, enRetard: `${raison} ; attendu depuis le ${fr(limite)} : ${piece}. Sinon : c'est quoi ?` };
   }
