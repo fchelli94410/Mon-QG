@@ -30,8 +30,8 @@ test('V4 témoin : 1 vérifiée, 1 non vérifiable, 2 écarts graves (un centime
 test('V4 plombier contre virement perso : jamais vérifié par un débit d’un compte perso ni sans le tiers', () => {
   const perso = comparer({ outil: [L('2026-05-10', '30,00', 'Plombier Martin')], banque: [...bornes, { compte: 'Boursorama', date: '2026-05-12', montant: 30, libelle: 'VIR LIVRET', sens: 'debit', statut: 'sans facture', raison: 'virement entre comptes' }], pieces: [] });
   assert.equal(perso.verifiees, 0);
-  assert.match(perso.ecarts[0].raison, /aucun débit de 30\.00 € du même tiers/);
-  const memeCompte = comparer({ outil: [L('2026-05-10', '30,00', 'Plombier Martin')], banque: [...bornes, D('2026-05-12', 30, 'VIR LIVRET', { statut: 'sans facture', raison: 'virement entre comptes' })], pieces: [] });
+  assert.match(perso.ecarts[0].raison, /aucun débit libre de 30\.00 € du même tiers/);
+  const memeCompte = comparer({ outil: [L('2026-05-10', '30,00', 'Plombier Martin')], banque: [...bornes, D('2026-05-12', 30, 'VIR LIVRET')], pieces: [] });
   assert.equal(memeCompte.verifiees, 0);
   assert.match(memeCompte.nonVerifiables[0].raison, /tiers non reconnu/);
   assert.equal(graves(memeCompte).length, 0);
@@ -49,7 +49,7 @@ test('V4 Assur ×6 : « décidé » ne couvre une ligne LMNP que si la décision
   const perso = comparer({ outil, banque: debits('perso : abonnement salle de sport'), pieces: [] });
   assert.equal(perso.verifiees, 0);
   assert.equal(perso.ecarts.length, 6);
-  assert.ok(perso.ecarts.every((e) => e.gravite === 'moyenne' && /aucune pièce ni décision LMNP/.test(e.raison)));
+  assert.ok(perso.ecarts.every((e) => e.gravite === 'moyenne' && /aucun débit libre/.test(e.raison)));
   assert.equal(comparer({ outil, banque: debits('LMNP Courbevoie : assurance'), pieces: [] }).verifiees, 0, 'autre bien');
   assert.equal(comparer({ outil, banque: debits('LMNP Arles : assurance du logement'), pieces: [] }).verifiees, 6);
 });
@@ -90,11 +90,11 @@ test('V4 pièce pas encore lue ou rangée dans une autre année : non vérifiabl
   const banque = [...bornes, D('2026-05-12', 9, 'CARTE GIFI', { statut: 'justifié', justif: 'Arles/2026/2026-05-10 Gifi 9,00 €.pdf' })];
   const pasLue = comparer({ outil: ligne, banque, pieces: [{ nom: 'autre.pdf', dossier: 'LMNP/Arles/2026' }] });
   assert.equal(graves(pasLue).length, 0);
-  assert.match(pasLue.nonVerifiables[0].raison, /pas encore lue ou rangée ailleurs/);
-  const ailleurs = comparer({ outil: ligne, banque, pieces: [], fichiers: [{ nom: '2026-05-10 Gifi 9,00 €.pdf', dossier: 'LMNP/Arles/2025' }] });
+  assert.match(pasLue.nonVerifiables[0].raison, /pas encore lue, rangée ailleurs/);
+  const ailleurs = comparer({ outil: ligne, banque, pieces: [], fichiers: [{ nom: '2026-05-10 Gifi 9,00 €.pdf', dossier: 'LMNP/Arles/2025' }], racine: 'LMNP' });
   assert.equal(graves(ailleurs).length, 0);
   assert.equal(ailleurs.nonVerifiables.length, 1);
-  const absente = comparer({ outil: ligne, banque, pieces: [], fichiers: [{ nom: 'autre.pdf', dossier: 'LMNP/Arles/2026' }] });
+  const absente = comparer({ outil: ligne, banque, pieces: [], fichiers: [{ nom: 'autre.pdf', dossier: 'LMNP/Arles/2026' }], racine: 'LMNP' });
   assert.equal(graves(absente).length, 1, 'dossier lu cette nuit, fichier introuvable : grave');
 });
 
@@ -197,4 +197,65 @@ test('V4 durée : délai réglable, sources trop lentes = contrôle impossible d
   const r = await bilanNuit({ ...b2, ...nuitCalme, sourcesControle: () => new Promise(() => {}), delaiControleMs: 30, maintenant: T });
   assert.ok(Date.now() - debut < 5000);
   assert.ok(r.bloquantes.some((x) => /sources n’ont rien rendu.*délai/.test(x)));
+});
+
+// ---------- Seconde relecture (06/12) : règles V5 (api/_rapprochement.js) partagées avec le pointage ----------
+const present = (nom, bien = 'Arles') => ({ nom, dossier: `LMNP/${bien}/2026` });
+
+test('V4 relecture 1 : le tiers se lit dans le NOM de la pièce, jamais dans son dossier (« Plomberie Arles » ≠ Arles/…/Castorama)', () => {
+  const r = comparer({ outil: [L('2026-05-10', '80,00', 'Plomberie Arles')], banque: [...bornes, D('2026-05-11', 80, 'CARTE CASTORAMA', { statut: 'justifié', justif: 'Arles/2026/2026-05-10 Castorama 80,00 €.pdf' })], pieces: [present('2026-05-10 Castorama 80,00 €.pdf')], racine: 'LMNP' });
+  assert.equal(r.verifiees, 0);
+  assert.equal(r.ecarts.length, 1);
+});
+
+test('V4 relecture 2 : une décision se lit dans sa forme « LMNP <bien> », bien comparé à bien', () => {
+  const avec = (raison) => comparer({ outil: [L('2026-05-10', '40,00', 'Copro Dupont')], banque: [...bornes, D('2026-05-12', 40, 'PRLV DUPONT', { statut: 'décidé', raison })], pieces: [] });
+  assert.equal(avec('perso, pas LMNP Arles').verifiees, 0, 'décision perso qui cite LMNP Arles');
+  assert.equal(avec('lmnp Courbevoie').verifiees, 0, 'autre bien');
+  assert.equal(avec('LMNP Arles').verifiees, 1);
+  const sansBien = avec('LMNP');
+  assert.equal(sansBien.verifiees, 0);
+  assert.equal(sansBien.nonVerifiables.length, 1);
+});
+
+test('V4 relecture 3 : une somme de débits ne prend jamais des débits déjà justifiés par d’autres pièces (2×50 € EDF ≠ 100 €)', () => {
+  const r = comparer({
+    outil: [L('2026-04-01', '100,00', 'EDF')],
+    banque: [...bornes, D('2026-03-20', 50, 'PRLV EDF', { statut: 'justifié', justif: 'Arles/2026/2026-03-18 EDF 50,00 €.pdf' }), D('2026-04-20', 50, 'PRLV EDF', { statut: 'justifié', justif: 'Arles/2026/2026-04-18 EDF 50,00 €.pdf' })],
+    pieces: [present('2026-03-18 EDF 50,00 €.pdf'), present('2026-04-18 EDF 50,00 €.pdf')], racine: 'LMNP'
+  });
+  assert.equal(r.verifiees, 0);
+  assert.match(r.ecarts[0].raison, /aucun débit libre/);
+});
+
+test('V4 relecture 4 : de janvier à mai, un débit ne paie qu’une ligne toutes années confondues, chaque écart est dit une fois', async () => {
+  const commun = [D('2027-01-05', 60, 'PRLV EDF'), D('2027-01-06', 9, 'CARTE GIFI', { statut: 'justifié', justif: 'Arles/2026/2026-12-30 Gifi 9,00 €.pdf' }), D('2026-10-01', 1, 'FRAIS', { statut: 'sans facture' }), D('2027-03-31', 1, 'FRAIS', { statut: 'sans facture' })];
+  const parAn = {
+    2026: { outil: [L('2026-12-20', '60,00', 'EDF')], banque: commun, pieces: [], fichiers: [present('autre.pdf')], racine: 'LMNP' },
+    2027: { outil: [L('2027-01-02', '60,00', 'EDF')], banque: commun, pieces: [], fichiers: [present('autre.pdf')], racine: 'LMNP' }
+  };
+  const { rapport } = await controleQuotidien({ ...memoire(), sources: async ({ an }) => copie(parAn[an]), maintenant: Date.parse('2027-01-15T05:00:00Z') });
+  assert.equal(rapport.ecarts.filter((e) => /payé le 2027-01-05/.test(e.raison)).length, 1, 'le débit du 05/01 ne paie qu’une des deux lignes');
+  assert.equal(rapport.ecarts.filter((e) => /aucun débit libre/.test(e.raison)).length, 1);
+  assert.equal(rapport.ecarts.filter((e) => /absente du dossier/.test(e.raison)).length, 1, 'pièce absente dite une seule fois');
+});
+
+test('V4 relecture 5 : fenêtres de V5 (facture du 02/03 payée le 01/04 : pas d’écart)', () => {
+  const r = comparer({ outil: [L('2026-03-02', '200,00', 'Plomberie Martin')], banque: [...bornes, D('2026-04-01', 200, 'VIR MARTIN', { statut: 'justifié', justif: 'Arles/2026/2026-03-02 Martin 200,00 €.pdf' })], pieces: [present('2026-03-02 Martin 200,00 €.pdf')], racine: 'LMNP' });
+  assert.equal(r.verifiees, 1);
+  assert.deepEqual(r.ecarts, []);
+});
+
+test('V4 relecture 6 : une ligne datée AAAA-MM est rapprochée sur le mois entier, jamais « illisible »', () => {
+  const r = comparer({ outil: [L('2026-05', '45,00', 'Ikea')], banque: [...bornes, D('2026-05-28', 45, 'IKEA ARLES', { statut: 'justifié', justif: 'Arles/2026/2026-05 Ikea 45,00 €.pdf' })], pieces: [present('2026-05 Ikea 45,00 €.pdf')], racine: 'LMNP' });
+  assert.equal(r.verifiees, 1);
+  assert.deepEqual(r.ecarts, []);
+});
+
+test('V4 relecture 7 : « absente » seulement si le bon dossier (chemin complet du bien) a été lu', () => {
+  const banque = [...bornes, D('2026-05-12', 9, 'CARTE GIFI', { statut: 'justifié', justif: 'Arles/2026/2026-05-10 Gifi 9,00 €.pdf' })];
+  const autre = comparer({ outil: [], banque, fichiers: [{ nom: 'x.pdf', dossier: 'Archives/LMNP/Arles/2026' }], racine: 'LMNP' });
+  assert.equal(graves(autre).length, 0, 'dossier dont seule la fin du nom concorde');
+  const bon = comparer({ outil: [], banque, fichiers: [{ nom: 'x.pdf', dossier: 'LMNP/Arles/2026' }], racine: 'LMNP' });
+  assert.equal(graves(bon).length, 1);
 });
