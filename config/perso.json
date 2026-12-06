@@ -334,5 +334,16 @@
     "aDeclarer": false
    }
   ]
+ },
+ "releves": {
+  "note": "06/12 (COL5 perso) : les relevés perso (BRED 626021896, compte courant Crédit Agricole) sont déjà lus et pointés débit par débit par le robot du pointage LMNP (robots/pointage.mjs, pdftotext -layout : la lecture du serveur perd les colonnes débit/crédit de la BRED). L'outil perso reprend son résultat (« Pointage bancaire.json » de l'année) au lieu de relire les PDF : un débit n'est jugé qu'une fois. « comptes » : noms des comptes du pointage (config/lmnp.json comptesPointes) ; « perso » : raisons « sans facture » du pointage qui sont du perso (virements entre comptes, prêts, frais bancaires, dépenses perso) ; tout autre débit (papier LMNP, à justifier, décidé LMNP ou société) est compté « voir LMNP » et se tranche dans l'outil LMNP (decider_lmnp, « perso » accepté).",
+  "source": "pointage LMNP",
+  "comptes": [
+   "BRED",
+   "Crédit Agricole"
+  ],
+  "perso": {
+   "re": "virement entre tes comptes|[ée]ch[ée]ance de pr[êe]t|assurance emprunteur|frais bancaires|^personnel|perso probable"
+  }
  }
 }

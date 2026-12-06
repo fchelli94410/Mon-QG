@@ -279,6 +279,7 @@ export async function sourcesPointage(at, an) {
   }
   return { an, releves, justifs, decisions, justifsSocietes };
 }
+export const pointageBrut = (at, an) => contenuJson(at, pointageChemin(Number(an))); // 06/12 (COL5 perso) : null = pas déposé ; une panne lève
 export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
