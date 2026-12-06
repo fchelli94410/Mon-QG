@@ -6,3 +6,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File pc\pj-outlook.ps1 -Jours 30 
 node pc\ranger.mjs --go >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
 rem 3) une seule fois : mots de passe du tableau de Franck vers le coffre de Windows (rien affiche, rien ecrit d'autre)
 node pc\coffre.mjs --importer-auto >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
+rem 4) passage sur tous les sites : connexion essayee une fois par site, releve dans OneDrive 00 - Claude/Passages sites
+node pc\factures.mjs --passage >> "%USERPROFILE%\IndexDocs\ranger-journal.txt" 2>&1
