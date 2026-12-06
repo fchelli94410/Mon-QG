@@ -103,7 +103,7 @@ const ch = (Objet, Remarque = '', extra = {}) => ({ Date: '2026-01-15', Bien: 'S
 test('fonds de travaux : exclusion lue aussi dans l’objet, « non inclus » compris ; orthographes et références reconnues', () => {
   assert.deepEqual(fondsTravauxEnCharge([ch('Appel T1 hors fonds travaux')]), []);
   assert.deepEqual(fondsTravauxEnCharge([ch('Appel T1', 'fonds de travaux non inclus')]), []);
-  for (const o of ['Cotisation fond de travaux', 'Fonds ALUR T1', 'Cotisation art. 14-2', 'Fonds article 14-2 loi 1965']) assert.equal(fondsTravauxEnCharge([ch(o)]).length, 1, o);
+  for (const o of ['Cotisation fond de travaux', 'Fonds ALUR T1', 'Cotisation art. 14-2 (copropriété)', 'Fonds article 14-2 loi 1965']) assert.equal(fondsTravauxEnCharge([ch(o)]).length, 1, o);
 });
 test('fonds de travaux : « appel de fonds travaux » (travaux votés) a son propre message, à vérifier', () => {
   const r = fondsTravauxEnCharge([ch('Appel de fonds travaux', '', { Bien: 'Le Havre', Fournisseur: 'YS Immobilier' })]);
@@ -129,7 +129,7 @@ test('L9 : « déjà compté » éteint aussi le cas charge + à amortir', () =>
   assert.deepEqual(doubleAmortissement([], 2026, [l, { ...l, Traitement: 'À amortir', Remarque: 'déjà compté par Fideliance' }]), []);
 });
 test('L9 : pièce remplacée d’un composant (petit montant) = pas d’alerte ; montant proche = alerte', () => {
-  const a = { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 52 };
+  const a = { Bien: 'Le Havre', Composant: 'Chauffe-eau', 'Montant 2026': 42.30 }; // composant de l'année au prorata (achat du 10/03, 10 ans)
   const achat = (m) => ({ Date: '2026-03-10', Bien: 'Le Havre', Objet: 'Thermostat du chauffe-eau', 'Montant TTC': m, Traitement: 'À amortir', Remarque: '' });
   assert.deepEqual(doubleAmortissement([a], 2026, [achat(80)]), []);
   assert.equal(doubleAmortissement([a], 2026, [achat(520)]).length, 1);
