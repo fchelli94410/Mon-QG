@@ -1061,6 +1061,10 @@
   "siren": "534399787",
   "source": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique)"
  },
+ "fec": {
+  "premierExercice": 2026,
+  "source": "cahier des charges compta, exigence S1 : FEC 2026 de FCI et de Chelsy produits par Mon QG ; 2025 et avant : FEC du cabinet"
+ },
  "approbation": {
   "note": "06/12/2026 (S5) : projet de décision d'approbation des comptes et d'affectation du résultat (api/_comptes_annuels.js). organe : associeUnique (SARL à associé unique : décisions de l'associé unique) ou ago (assemblée générale ordinaire). Affectation vide tant que Franck n'a pas décidé (qg_etat affectation:fci:<an>).",
   "organe": "associeUnique",

@@ -1,6 +1,6 @@
 // S1 (06/12/2026) : contrôle local de conformité d'un FEC, aussi proche que possible de Test Compta Demat (DGFiP).
 // Règles : art. A47 A-1 du LPF et BOI-CF-IOR-60-40-20 : 18 colonnes dans l'ordre, tabulation ou « | », jeu de caractères
-// ISO 8859-15 (ou ASCII), dates AAAAMMJJ, montants à virgule sans séparateur de milliers, écritures équilibrées,
+// UTF-8 lisible (avec ou sans BOM), dates AAAAMMJJ, montants à virgule sans séparateur de milliers, écritures équilibrées,
 // numérotation continue et chronologique (ici par journal), lettrage cohérent, nom du fichier <SIREN>FEC<AAAAMMJJ>.txt.
 // Tout contrôle en échec rend ok = faux : l'appelant BLOQUE (api/_societes_annuel.js). Le passage réel sur Test Compta Demat
 // reste une tâche de Franck (outil à lancer sur un poste, pas d'API) : rendue avec faite = faux, jamais cochée ici.
@@ -9,28 +9,15 @@ import { COLONNES_FEC } from './_fec.js';
 const OBLIGATOIRES = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'ValidDate'];
 const MAX_DETAILS = 8;
 
-// ISO 8859-15 : comme Latin-1, sauf 8 positions (€ Š š Ž ž Œ œ Ÿ) qui remplacent ¤ ¦ ¨ ´ ¸ ¼ ½ ¾
-const LATIN9 = { '€': 0xa4, 'Š': 0xa6, 'š': 0xa8, 'Ž': 0xb4, 'ž': 0xb8, 'Œ': 0xbc, 'œ': 0xbd, 'Ÿ': 0xbe };
-const REMPLACES = new Set([0xa4, 0xa6, 0xa8, 0xb4, 0xb8, 0xbc, 0xbd, 0xbe]);
-/** octet ISO 8859-15 d'un caractère, ou null @param {string} ch */
-const octet = (ch) => {
-  if (ch in LATIN9) return LATIN9[ch];
-  const c = ch.charCodeAt(0);
-  if (ch.length !== 1 || c > 0xff || (c >= 0x7f && c < 0xa0) || REMPLACES.has(c)) return null;
-  if (c < 0x20 && ch !== '\t' && ch !== '\n' && ch !== '\r') return null;
-  return c;
+// Caractères : le FEC est téléchargé en UTF-8 (avec ou sans BOM, admis par Test Compta Demat). Refusés : le caractère de
+// remplacement U+FFFD (texte mal décodé) et les caractères de contrôle autres que tabulation et fin de ligne.
+/** vrai si le caractère est lisible @param {string} ch */
+const lisible = (ch) => {
+  const c = /** @type {number} */ (ch.codePointAt(0));
+  if (c === 0xfffd) return false;
+  if (c < 0x20) return ch === '\t' || ch === '\n' || ch === '\r';
+  return !(c >= 0x7f && c < 0xa0);
 };
-
-/** Texte du FEC → octets ISO 8859-15 (fichier à déposer). Un caractère hors jeu = erreur, jamais remplacé en silence. @param {string} texte */
-export function encoderFEC(texte) {
-  const out = [];
-  for (const ch of String(texte)) {
-    const o = octet(ch);
-    if (o === null) throw new Error(`caractère « ${ch} » (U+${ch.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}) hors du jeu ISO 8859-15`);
-    out.push(o);
-  }
-  return Buffer.from(out);
-}
 
 /** Nom réglementaire : <SIREN>FEC<date de clôture AAAAMMJJ>.txt ; null si le SIREN manque. @param {string|null|undefined} siren @param {number} an @param {string} [cloture] MM-JJ */
 export function nomFichierFEC(siren, an, cloture = '12-31') {
@@ -56,10 +43,9 @@ export function controleConformiteFEC(texte, { an = null, siren = null, cloture 
   /** @type {Record<string, string[]>} */
   const pb = { encodage: [], separateur: [], colonnes: [], obligatoires: [], dates: [], montants: [], equilibre: [], numerotation: [], lettrage: [], nom: [] };
   const brut = String(texte || '');
-  if (brut.startsWith('﻿')) pb.encodage.push('marque BOM en tête (UTF-8) : fichier attendu en ISO 8859-15');
   const vus = new Set();
-  for (const ch of brut.replace(/^﻿/, '')) if (octet(ch) === null && !vus.has(ch)) { vus.add(ch); pb.encodage.push(`caractère « ${ch} » (U+${ch.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}) hors du jeu ISO 8859-15`); }
-  const lignes = brut.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l !== '');
+  for (const ch of brut.replace(/^\uFEFF/, '')) if (!lisible(ch) && !vus.has(ch)) { vus.add(ch); pb.encodage.push(`caractère illisible U+${ch.codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')} (texte mal décodé ou caractère de contrôle)`); }
+  const lignes = brut.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l !== '');
   const tete = lignes[0] || '';
   const sep = tete.includes('\t') ? '\t' : tete.includes('|') ? '|' : null;
   if (!lignes.length) pb.colonnes.push('FEC vide');
@@ -125,7 +111,7 @@ export function controleConformiteFEC(texte, { an = null, siren = null, cloture 
   }
   const nomFichier = an ? nomFichierFEC(siren, an, cloture) : null;
   if (!nomFichier) pb.nom.push(`SIREN ${siren ? `« ${siren} » illisible` : 'absent de la configuration'} : nom du fichier <SIREN>FEC<AAAAMMJJ>.txt impossible`);
-  const NOMS = { encodage: 'Encodage ISO 8859-15', separateur: 'Séparateur tabulation ou « | »', colonnes: '18 colonnes dans l’ordre (art. A47 A-1 du LPF)', obligatoires: 'Champs obligatoires renseignés', dates: 'Dates AAAAMMJJ dans l’exercice', montants: 'Montants à virgule décimale', equilibre: 'Équilibre par écriture et total', numerotation: 'Numérotation continue et chronologique', lettrage: 'EcritureLet et DateLet cohérents', nom: 'Nom du fichier <SIREN>FEC<date de clôture>' };
+  const NOMS = { encodage: 'Caractères lisibles (UTF-8, BOM admis)', separateur: 'Séparateur tabulation ou « | »', colonnes: '18 colonnes dans l’ordre (art. A47 A-1 du LPF)', obligatoires: 'Champs obligatoires renseignés', dates: 'Dates AAAAMMJJ dans l’exercice', montants: 'Montants à virgule décimale', equilibre: 'Équilibre par écriture et total', numerotation: 'Numérotation continue et chronologique', lettrage: 'EcritureLet et DateLet cohérents', nom: 'Nom du fichier <SIREN>FEC<date de clôture>' };
   const controles = Object.entries(pb).map(([id, l]) => ({ id, nom: NOMS[/** @type {keyof typeof NOMS} */ (id)], ok: !l.length, nombre: l.length, detail: l.slice(0, MAX_DETAILS).join(' ; ') + (l.length > MAX_DETAILS ? ` ; … (${l.length - MAX_DETAILS} de plus)` : '') }));
   const ok = controles.every((c) => c.ok);
   return { ok, controles, nomFichier, lignes: Math.max(0, lignes.length - 1), ecritures: ecritures.size, tache: tacheTestComptaDemat(societe, an, op) };

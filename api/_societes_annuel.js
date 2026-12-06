@@ -31,21 +31,26 @@ export async function suiviAnnuel(op, cfg, an, { r, comptes = null, lire = async
   const approbation = projetDecision(cfg, an, { comptes: comptesA, balance: comptes, decision, fecOk: fec.ok, aujourdhui, nom });
   // S7
   const decl = await declarationsTVA(op, an, lire);
-  const tva = rapprocherTVA(cfg, comptes, decl.liste, { an, op, nom, depuisBalance: !!(r && r.source && r.source.type === 'balance') });
+  const tva = rapprocherTVA(cfg, (r && r.fecTexte) || null, decl.liste, { an, op, nom });
   const taches = [fec.tache, ...tva.taches];
   if (approbation.affectation && !approbation.affectation.decidee) taches.push({ source_id: `affectation:${op}:${an}`, titre: `${an} : décider l’affectation du résultat ${an} de ${nom}`, detail: `Réserve légale, dividendes, report à nouveau ou autres réserves : aucun montant n’est proposé d’office. Dossier à rendre prêt avant le ${approbation.pretAvant.split('-').reverse().join('/')}.`, faite: false, manuelle: true });
   return { an, fec, bloquants, comptesAnnuels: comptesA, approbation, tva, taches };
 }
 
 /**
- * Tâches fixes de l'exercice (créées une seule fois chacune, clé unique source_id) : Test Compta Demat pour FCI et Chelsy,
- * confirmation au SIE du non-assujettissement de Chelsy. Jamais cochées par l'outil.
- * @param {number} an @param {{ FCI?: any, CHELSY?: any }} [cfgs]
+ * Tâches fixes (créées une seule fois chacune, clé unique source_id), jamais cochées par l'outil :
+ *  - Test Compta Demat du FEC de l'exercice an, pour FCI et Chelsy : seulement après la clôture (à partir du 1er janvier
+ *    an + 1, datée ce jour-là au plus tôt) et si an est un exercice dont Mon QG produit le FEC (config › fec › premierExercice) ;
+ *  - confirmation au SIE du non-assujettissement à la TVA (société traitée non assujettie, pas encore confirmée).
+ * @param {number} an exercice
+ * @param {{ aujourdhui?: string, cfgs?: { FCI?: any, CHELSY?: any } }} [o]
  */
-export function tachesAnnuelles(an, cfgs = { FCI, CHELSY }) {
+export function tachesAnnuelles(an, { aujourdhui = new Date().toISOString().slice(0, 10), cfgs = { FCI, CHELSY } } = {}) {
   const out = [];
+  const apresCloture = `${an + 1}-01-01`;
   for (const [op, cfg] of /** @type {[string, any][]} */ ([['fci', cfgs.FCI], ['chelsy', cfgs.CHELSY]])) {
-    out.push(tacheTestComptaDemat(nomDe(cfg, op), an, op));
+    const premier = cfg && cfg.fec && cfg.fec.premierExercice;
+    if (typeof premier === 'number' && an >= premier && aujourdhui >= apresCloture) out.push({ ...tacheTestComptaDemat(nomDe(cfg, op), an, op), date: aujourdhui });
     const t = cfg && cfg.tva;
     if (t && t.assujettie === false && !(t.confirmationSIE && t.confirmationSIE.date)) out.push(tacheSIE(t, op, nomDe(cfg, op)));
   }

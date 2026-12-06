@@ -20,6 +20,10 @@ const CHARGES = [['234', 'Achats de marchandises'], ['236', 'Variation de stock 
   ['242', 'Autres charges externes'], ['244', 'Impôts, taxes et versements assimilés'], ['250', 'Salaires et traitements'], ['252', 'Charges sociales'], ['254', 'Dotations aux amortissements'],
   ['256', 'Dotations aux provisions'], ['262', 'Autres charges'], ['294', 'Charges financières'], ['300', 'Charges exceptionnelles'], ['306', 'Impôt sur les bénéfices']];
 
+/** contrôles de liasseIS (api/_liasse_is.js) exigés pour des comptes annuels justes @type {[RegExp, string][]} */
+export const CONTROLES_REQUIS = [[/^Actif net = passif/, 'Actif net = passif'], [/^Résultat du bilan = résultat du compte de résultat/, 'Résultat du bilan = résultat du compte de résultat'],
+  [/^FEC équilibré/, 'FEC équilibré'], [/^Tous les comptes ont une case/, 'Tous les comptes ont une case']];
+
 /**
  * Bilan et compte de résultat (euros) depuis la liasse calculée sur les écritures (liasseSociete de api/_liasse_is.js).
  * @param {any} r
@@ -33,7 +37,8 @@ export function comptesAnnuels(r) {
   const charges = CHARGES.filter(([c]) => B[c]).map(([c, rubrique]) => ({ rubrique, montant: B[c] }));
   const bilan = { actif, passif, totalActifNet: N['110'] ?? (A['110'] || 0) - (A['112'] || 0), totalPassif: A['180'] || 0, resultat: A['136'] || 0 };
   const compteResultat = { produits, charges, totalProduits: (B['232'] || 0) + (B['280'] || 0) + (B['290'] || 0), totalCharges: (B['264'] || 0) + (B['294'] || 0) + (B['300'] || 0) + (B['306'] || 0), resultat: B['310'] || 0 };
-  const controles = (r.controles || []).filter((/** @type {any} */ c) => /Actif net = passif|Résultat du bilan|FEC équilibré|Tous les comptes/.test(c.nom));
+  // les 4 contrôles de la liasse sont exigés : un contrôle renommé ou disparu = rouge « contrôle introuvable », jamais un vert vide
+  const controles = CONTROLES_REQUIS.map(([re, nom]) => (r.controles || []).find((/** @type {any} */ c) => re.test(String(c.nom))) || { nom, ok: false, detail: 'contrôle introuvable dans la liasse (renommé ou retiré ?) : rien n’est prouvé' });
   const ok = controles.every((/** @type {any} */ c) => c.ok) && !(r.erreurs || []).length;
   return { ok, an: r.an, provisoire: !!r.provisoire, source: r.source || null, bilan, compteResultat, controles, erreurs: r.erreurs || [] };
 }
