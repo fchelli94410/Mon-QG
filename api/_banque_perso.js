@@ -1,47 +1,86 @@
 // Banque perso, fin de COL5 (06/12/2026) : PayPal perso, comptes non repris, ligne de la feuille de contrôle perso.
 // - PayPal n'est pas lu par le robot du pointage : un relevé PayPal de l'année est cherché dans OneDrive
 //   (config/perso.json › releves.paypal.dossier) et lu. Sans relevé : « relevé PayPal à fournir ». OneDrive en panne ou relevé
-//   illisible : « non vérifié ». Jamais « lu » sans un relevé dont on a lu des opérations datées de l'année.
+//   illisible : « non vérifié ». « lu » seulement pour un relevé au nom de Franck (sans nom de société) qui couvre les 12 mois ;
+//   sinon « relevé partiel, mois manquants : … ». Le relevé de l'année N n'est demandé qu'à partir du 15/01/N+1 (avant : « à venir »).
+// - Années déposées ou closes (avant 2026, déclaration déposée, année close) : pas de ligne banque rouge (feuille signée intacte).
 // - La feuille de contrôle perso porte une ligne « banque » : débits perso jugés, « à justifier » de plus de 45 jours,
 //   sans statut, PayPal, comptes non repris (LCL, bunq) avec leur raison. Bloquante si un point n'est pas vert.
-import { PERSO } from './_config.js';
+import { PERSO, LMNP } from './_config.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LISIBLE = /\.(pdf|csv|xlsx|txt)$/i;
 
-/** Opérations datées de l'année `an` dans le texte d'un relevé PayPal (une ligne = une date et un montant) ; débits = montants négatifs. */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const cfgPaypal = () => /** @type {any} */ ((PERSO.releves && PERSO.releves.paypal) || {});
+const re = (v, defaut) => (v instanceof RegExp ? v : v && v.re ? new RegExp(v.re, 'i') : defaut);
+
+/** Opérations datées de l'année `an` (une ligne = une date et un montant), débits (montants négatifs) et mois couverts
+ * (période écrite « 01/01/AAAA - 31/12/AAAA » ou « du … au … », sinon mois des opérations). */
 export function operationsPaypal(texte, an) {
   let operations = 0, debits = 0;
-  const date = new RegExp(`(?:\\b\\d{1,2}[/.]\\d{1,2}[/.]${an}\\b|\\b${an}-\\d{2}-\\d{2}\\b)`);
-  for (const l of String(texte || '').split('\n')) {
-    if (!date.test(l)) continue;
-    const m = /(-|−)?\s?\d{1,3}(?:[  .]\d{3})*,\d{2}\b/.exec(l.replace(date, ''));
+  const mois = new Set();
+  const date = new RegExp(`(?:\\b\\d{1,2}[/.](\\d{1,2})[/.]${an}\\b|\\b${an}-(\\d{2})-\\d{2}\\b)`);
+  const t = String(texte || '');
+  const per = new RegExp(`\\b\\d{1,2}[/.](\\d{1,2})[/.]${an}\\s*(?:-|–|au|à)\\s*\\d{1,2}[/.](\\d{1,2})[/.]${an}\\b`).exec(t);
+  if (per) for (let m = Number(per[1]); m <= Number(per[2]); m++) mois.add(m);
+  for (const l of t.split('\n')) {
+    const d = date.exec(l);
+    if (!d) continue;
+    const m = /(-|−)?\s?\d{1,3}(?:[  .]\d{3})*,\d{2}\b/.exec(l.replace(d[0], ''));
     if (!m) continue;
     operations++;
+    mois.add(Number(d[1] || d[2]));
     if (m[1]) debits++;
   }
-  return { operations, debits };
+  return { operations, debits, mois: [...mois].filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b) };
 }
+
+/** Date (AAAA-MM-JJ) à partir de laquelle le relevé PayPal de l'année `an` est demandé : 15/01/N+1. */
+export const paypalDemandeLe = (an) => `${an + 1}-${cfgPaypal().demandeLe || '01-15'}`;
 
 /**
  * État du relevé PayPal perso de l'année.
  * @param {number} an
- * @param {{ lister: () => Promise<{ nom: string, dossier: string }[]>, lire: (f: { nom: string, dossier: string }) => Promise<string> }} deps
+ * @param {{ lister: () => Promise<{ nom: string, dossier: string }[]>, lire: (f: { nom: string, dossier: string }) => Promise<string>, aujourdhui?: string }} deps
  */
-export async function etatPaypal(an, { lister, lire }) {
+export async function etatPaypal(an, { lister, lire, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+  const du = aujourdhui >= paypalDemandeLe(an), jj = paypalDemandeLe(an).split('-').reverse().join('/');
+  const aVenir = (detail) => ({ etat: 'à venir', du: false, texte: `relevé PayPal ${an} à demander à partir du ${jj}${detail ? ` (${detail})` : ''}` });
   let fichiers;
-  try { fichiers = await lister(); } catch (e) { return { etat: 'non vérifié', erreur: `relevé PayPal non vérifié : ${/** @type {any} */ (e).message}` }; }
+  try { fichiers = await lister(); } catch (e) { return { etat: 'non vérifié', du, erreur: `relevé PayPal non vérifié : ${/** @type {any} */ (e).message}` }; }
   const de = (fichiers || []).filter((f) => LISIBLE.test(f.nom) && /paypal/i.test(`${f.dossier}/${f.nom}`) && String(f.nom).includes(String(an)));
-  if (!de.length) return { etat: 'à fournir', alerte: `relevé PayPal à fournir : aucun relevé ${an} dans « ${(PERSO.releves && PERSO.releves.paypal && PERSO.releves.paypal.dossier) || 'PayPal'} » (PayPal › Activité › Relevés)` };
-  const erreurs = [];
+  if (!de.length) return du ? { etat: 'à fournir', du, alerte: `relevé PayPal à fournir : aucun relevé ${an} dans « ${cfgPaypal().dossier || 'PayPal'} » (PayPal › Activité › Relevés)` } : aVenir('');
+  const titulaire = re(cfgPaypal().titulaire, /$^/), societes = re(cfgPaypal().societes, /$^/);
+  const erreurs = [], mois = new Set();
+  let lu = /** @type {{ releve: string, operations: number, debits: number } | null} */ (null);
   for (const f of de) {
     try {
-      const { operations, debits } = operationsPaypal(await lire(f), an);
-      if (operations) return { etat: 'lu', releve: `${f.dossier}/${f.nom}`, operations, debits };
-      erreurs.push(`${f.nom} : aucune opération ${an} lue`);
+      const texte = await lire(f);
+      if (!titulaire.test(texte)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
+      if (societes.test(texte)) { erreurs.push(`${f.nom} : relevé d'une société, pas le PayPal perso`); continue; }
+      const o = operationsPaypal(texte, an);
+      if (!o.operations) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
+      o.mois.forEach((m) => mois.add(m));
+      lu = lu ? { ...lu, operations: lu.operations + o.operations, debits: lu.debits + o.debits } : { releve: `${f.dossier}/${f.nom}`, operations: o.operations, debits: o.debits };
     } catch (e) { erreurs.push(`${f.nom} : ${/** @type {any} */ (e).message}`); }
   }
-  return { etat: 'non vérifié', erreur: `relevé PayPal illisible (${erreurs.join(' ; ')})` };
+  if (!lu) return { etat: 'non vérifié', du, erreur: `relevé PayPal illisible (${erreurs.join(' ; ')})` };
+  const manquants = MOIS.filter((_, i) => !mois.has(i + 1));
+  if (!manquants.length) return { etat: 'lu', du, ...lu };
+  return du ? { etat: 'partiel', du, ...lu, manquants, alerte: `relevé partiel, mois manquants : ${manquants.join(', ')}` } : { ...aVenir(`relevé partiel lu, mois manquants : ${manquants.join(', ')}`), ...lu };
+}
+
+// Résultat PayPal partagé par les appels proches (feuille, plan B, saisie, etat) : 60 s ; une panne n'est jamais gardée.
+const PARTAGE = new Map();
+/** @param {number} an @param {() => Promise<any>} calcul */
+export function paypalPartage(an, calcul) {
+  const c = PARTAGE.get(an);
+  if (c && c.exp > Date.now()) return c.p;
+  const p = Promise.resolve().then(calcul);
+  PARTAGE.set(an, { p, exp: Date.now() + 60000 });
+  p.then((r) => { if (!r || r.etat === 'non vérifié') PARTAGE.delete(an); }, () => PARTAGE.delete(an));
+  return p;
 }
 
 /** Lecture réelle dans OneDrive : dossier PayPal et ses sous-dossiers de l'année (et de l'année suivante). */
@@ -71,10 +110,11 @@ const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 /**
  * Ligne « banque » de la feuille de contrôle perso, depuis le résultat de debitsSociete (perso).
- * @param {{ juge: any, erreurs?: string[] } | null | undefined} banque
- * @returns {{ texte: string, bloquant: boolean, paypal: any, nonRepris: any[] }}
+ * @param {{ juge?: any, erreurs?: string[], exemptee?: string } | null | undefined} banque
+ * @returns {{ texte: string, bloquant: boolean, exemptee?: boolean, paypal: any, nonRepris: any[] }}
  */
 export function ligneBanquePerso(banque) {
+  if (banque && banque.exemptee) return { texte: `Banque perso non contrôlée sur cette feuille : ${banque.exemptee}`, bloquant: false, exemptee: true, paypal: null, nonRepris: [] };
   const j = banque && banque.juge;
   if (!j) {
     const err = (banque && banque.erreurs && banque.erreurs.length) ? banque.erreurs.join(' ; ') : 'banque perso non lue';
@@ -85,14 +125,27 @@ export function ligneBanquePerso(banque) {
     `${s(j.total, 'débit')} perso jugé${j.total > 1 ? 's' : ''}`,
     `${retard} « à justifier » de plus de 45 jours`,
     ...(j.sansStatut.length ? [`${j.sansStatut.length} sans statut`] : []),
-    p.etat === 'lu' ? `PayPal : relevé lu (${s(p.operations, 'opération')} en ${p.releve ? p.releve.split('/').at(-1) : '?'}, dont ${s(p.debits, 'débit')})` : `PayPal : ${p.alerte || p.erreur || p.etat}`,
+    p.etat === 'lu' ? `PayPal : relevé lu, 12 mois (${s(p.operations, 'opération')} en ${p.releve ? p.releve.split('/').at(-1) : '?'}, dont ${s(p.debits, 'débit')})` : `PayPal : ${p.alerte || p.erreur || p.texte || p.etat}`,
     ...((j.nonRepris || []).length ? [`non repris : ${j.nonRepris.map((n) => `${n.compte} (${n.raison})`).join(', ')}`] : [])
   ];
   return { texte: `Banque perso : ${morceaux.join(' ; ')}`, bloquant: !!j.bloquant || p.etat !== 'lu', paypal: p, nonRepris: j.nonRepris || [] };
 }
 
-/** Banque perso pour la feuille de contrôle : pointage LMNP + PayPal ; OneDrive absent = non vérifiée. */
+/** Raison d'exempter une année de la ligne banque (déposée ou close), ou null si l'année est suivie.
+ * @param {number} an @param {any} [cfg] config perso (tests) */
+export function banqueExemptee(an, cfg = PERSO) {
+  const r = cfg.releves || {}, a = cfg[`annee${an}`], clos = /** @type {any} */ (LMNP.anneesCloses || {})[an];
+  const dep = a && a.cases2042 && /^(\d{4})-(\d{2})-(\d{2}) - d[ée]claration/i.exec(String(a.cases2042.source || ''));
+  if (dep) return `déclaration des revenus ${an} déposée le ${dep[3]}/${dep[2]}/${dep[1]}`;
+  if (clos) return `année ${an} close (${clos})`;
+  if (r.feuilleDepuis && an < r.feuilleDepuis) return `revenus ${an} déposés avant le suivi de la banque perso (à partir de ${r.feuilleDepuis})`;
+  return null;
+}
+
+/** Banque perso pour la feuille de contrôle : pointage LMNP + PayPal ; OneDrive absent = non vérifiée ; année déposée = exemptée (aucune lecture). */
 export async function banquePersoFeuille(an, jeton) {
+  const ex = banqueExemptee(an);
+  if (ex) return { exemptee: ex };
   const at = await Promise.resolve().then(jeton).catch(() => null);
   if (!at) return { juge: null, erreurs: ['OneDrive indisponible : débits perso non jugés'] };
   const { debitsSociete, SOCIETES } = await import('./_gestion.js');

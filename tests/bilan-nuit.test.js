@@ -89,22 +89,30 @@ test('P9 : la nuit signale la déclaration et l’avis introuvables après leur 
   const { signauxArchivesNuit } = await import('../api/_declaration_archives.js');
   const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
   const decl = { nom: '2026-06-03 - Declaration revenus 2025.pdf', dossier: D }, avis = { nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D };
-  assert.deepEqual(signauxArchivesNuit({ fichiers: [], aujourdhui: '2026-06-30' }), [], 'fin juin : pas encore attendue');
-  const juillet = signauxArchivesNuit({ fichiers: [], aujourdhui: '2026-07-01' });
+  const avis24 = { nom: '2025 - Avis impot 2025 sur revenus 2024.pdf', dossier: D }; // avis de l'année d'avant, déjà rangé
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [avis24], aujourdhui: '2026-06-30' }), [], 'fin juin : pas encore attendue');
+  const juillet = signauxArchivesNuit({ fichiers: [avis24], aujourdhui: '2026-07-01' });
   assert.equal(juillet.length, 1);
   assert.match(juillet[0].message, /déclaration des revenus 2025 introuvable/);
   assert.equal(juillet[0].bloquant, false);
-  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl], aujourdhui: '2026-09-30' }), [], 'avis pas encore attendu fin septembre');
-  const oct = signauxArchivesNuit({ fichiers: [decl], aujourdhui: '2026-10-01' });
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis24], aujourdhui: '2026-09-30' }), [], 'avis pas encore attendu fin septembre');
+  const oct = signauxArchivesNuit({ fichiers: [decl, avis24], aujourdhui: '2026-10-01' });
   assert.equal(oct.length, 1);
   assert.match(oct[0].message, /avis d’impôt sur les revenus 2025 introuvable/);
-  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis], aujourdhui: '2026-12-06' }), []);
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis, avis24], aujourdhui: '2026-12-06' }), []);
   assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis], aujourdhui: '2027-03-01' }), [], 'janvier à juin N+2 : revenus N+1 pas encore attendus');
   const panne = signauxArchivesNuit({ erreur: 'OneDrive 500', aujourdhui: '2026-12-06' });
   assert.equal(panne.length, 1);
   assert.match(panne[0].message, /non vérifié/);
   assert.doesNotMatch(panne[0].message, /présent|trouvé/);
-  assert.deepEqual(signauxArchivesNuit({ erreur: 'OneDrive 500', aujourdhui: '2026-05-01' }), [], 'rien d’attendu : pas d’alerte');
+  // avis des revenus 2025 encore absent après le 1er janvier : toujours signalé jusqu'à ce qu'il soit trouvé
+  const mars = signauxArchivesNuit({ fichiers: [decl], aujourdhui: '2027-03-01' });
+  assert.equal(mars.length, 1);
+  assert.match(mars[0].message, /avis d’impôt sur les revenus 2025 introuvable/);
+  const { attendusArchivesNuit } = await import('../api/_declaration_archives.js');
+  assert.deepEqual(attendusArchivesNuit('2026-05-01').map((x) => [x.revenus, x.nature]), [[2024, 'avis']]);
+  assert.deepEqual(attendusArchivesNuit('2026-05-01', [{ revenus: 2024, nature: 'avis' }]), [], 'avis 2024 déjà trouvé : plus rien à chercher');
+  assert.deepEqual(signauxArchivesNuit({ erreur: 'OneDrive 500', aujourdhui: '2026-05-01', trouves: [{ revenus: 2024, nature: 'avis' }] }), [], 'rien d’attendu : pas d’alerte');
 });
 
 test('P9 : bilan de nuit, archives absentes ou OneDrive en échec = mineure (le compteur continue)', async () => {
@@ -117,4 +125,19 @@ test('P9 : bilan de nuit, archives absentes ou OneDrive en échec = mineure (le 
   const p = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: b.ecrire, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => { throw new Error('OneDrive a répondu 503'); }, maintenant: T });
   assert.ok(p.mineures.some((x) => /non vérifié.*503/.test(x)), p.mineures.join(' | '));
   assert.ok(!p.mineures.some((x) => /introuvable/.test(x)));
+});
+
+test('P9 : aucun appel OneDrive quand rien n’est attendu ; pièce trouvée gardée ; garde de temps = non vérifié', async () => {
+  const b = memoire();
+  b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
+  const D = '03 - Finances personnelles/31 - Impôts/Revenus 2025';
+  let appels = 0;
+  const trouve = async () => { appels++; return [{ nom: 'Declaration revenus 2025.pdf', dossier: D }, { nom: 'Avis impot 2026 sur revenus 2025.pdf', dossier: D }, { nom: 'Avis impot 2025 sur revenus 2024.pdf', dossier: D }]; };
+  await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: trouve, maintenant: T });
+  assert.equal(appels, 1);
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: trouve, maintenant: T + 3600e3 });
+  assert.equal(appels, 1, 'tout est trouvé et gardé : plus d’appel OneDrive');
+  assert.ok(!r.mineures.some((x) => /archives|introuvable/.test(x)));
+  const lent = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: async () => {}, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: () => new Promise(() => {}), delaiArchivesMs: 30, maintenant: Date.parse('2027-12-06T05:10:00Z') });
+  assert.ok(lent.mineures.some((x) => /non vérifié.*délai/.test(x)), lent.mineures.join(' | '));
 });

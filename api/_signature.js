@@ -10,16 +10,18 @@ import { valeurEtat } from './_etat.js';
 export const DECLARATIONS = ['lmnp', 'fci', 'chelsy', 'perso'];
 
 /** Feuille perso : cases 2042 préparées (config/perso.json › anneeAAAA.cases2042), contrôles rouges de « Avant dépôt ».
- * 06/12 (COL5 perso) : ligne « banque » (api/_banque_perso.js) ; banque non fournie = « non vérifiée », bloquante. */
-export async function feuillePerso(an, banque = /** @type {any} */ (null)) {
-  const { PERSO, EFI } = await import('./_config.js');
-  const a = /** @type {any} */ (PERSO)[`annee${an}`];
+ * 06/12 (COL5 perso) : ligne « banque » (api/_banque_perso.js) ; banque non fournie = « non vérifiée », bloquante ;
+ * année déposée ou close (2024, 2025) : exemptée, jamais de ✖ sous une feuille signée. cfg : config perso (tests). */
+export async function feuillePerso(an, banque = /** @type {any} */ (null), cfg = /** @type {any} */ (null)) {
+  const { PERSO: P, EFI } = await import('./_config.js');
+  const PERSO = cfg || P, a = /** @type {any} */ (PERSO)[`annee${an}`];
   if (!a || !a.cases2042) return null; // cases pas encore préparées (revenus de l'année pas encore connus)
   const { etatPerso } = await import('./_perso.js'); const { construireFeuille } = await import('./_feuille.js');
   const ad = (etatPerso().avantDepot || []).find((x) => x.annee === an);
   const controles = ad ? ad.blocs.flatMap((b) => b.points.filter((p) => p.niveau === 'rouge').map((p) => ({ nom: `${b.nom} : ${p.texte}`, ok: false }))) : [];
   const cases = Object.fromEntries(Object.entries(a.cases2042.cases || {}).map(([k, v]) => [k, v === true ? 1 : v === false ? 0 : v])); // case cochée = 1
-  const lb = (await import('./_banque_perso.js')).ligneBanquePerso(banque);
+  const bp = await import('./_banque_perso.js'), ex = bp.banqueExemptee(an, PERSO);
+  const lb = bp.ligneBanquePerso(ex ? { exemptee: ex } : banque);
   if (lb.bloquant) controles.push({ nom: lb.texte.replace(/^Banque perso/, 'banque perso'), ok: false });
   return { ...construireFeuille(/** @type {any} */ (EFI).perso, { cases, controles }, { an, sources: { declaration: [{ nom: a.cases2042.source }] } }), banque: lb };
 }
