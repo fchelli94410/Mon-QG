@@ -7,7 +7,9 @@
 //    après son dernier passage réussi (moins margeJours) deviennent « à vérifier » motif « non vérifié » ;
 //  - boîte jamais connectée (cf@) ou jamais lue (Gmail) : toutes les cases « manque » des sources qui la déclarent sont « non
 //    vérifiées » ; alerte MINEURE persistante « en attente de Franck » (hors compteur des 30 nuits) ;
-//  - boîte lue mais aucun passage encore noté (juste après la mise en ligne) : « en attente du premier passage », neutre ;
+//  - boîte lue mais aucun passage encore noté (juste après la mise en ligne) : « en attente du premier passage », neutre, puis en
+//    panne si rien n'est passé 48 h après la date de mise en ligne gardée au premier calcul (« _debut ») ;
+//  - une case en manque sans date limite (papier « une fois ») ne passe jamais « non vérifié » quand la boîte lue est en panne ;
 //  - une case déjà reçue avec sa pièce reste verte ; une année close n'est jamais touchée ;
 //  - chaque source d'une boîte non lue va dans la liste des trous (boites.trous ; etat_lmnp / etat_gestion › boites_non_lues).
 // Gmail n'est JAMAIS lu (api/_chercher.js, api/_regles.js) : la seule sortie est de changer l'adresse de facturation.
@@ -41,7 +43,12 @@ export function etatsBoites({ passages = {}, erreur = null, nonMesure = false, m
     const premier = date(p._premier);
     const dossiers = (b.dossiers || []).map((d) => { const t = date(p[d.id]); return { id: d.id, nom: d.nom, reussi: t === null ? null : new Date(t).toISOString() }; });
     const lus = dossiers.filter((d) => d.reussi).map((d) => /** @type {number} */ (date(d.reussi)));
-    if (premier === null && !lus.length) return { ...base, etat: 'attente', lue: false, neutre: true, dossiers, dernierReussi: null, message: `${b.adresse} : en attente du premier passage du tri` };
+    if (premier === null && !lus.length) {
+      // contre-relecture 4 : en attente du premier passage, mais pas plus de delaiHeures après la mise en ligne (premier calcul)
+      const debut = date(passages && passages._debut);
+      if (debut !== null && maintenant - debut > delai * H) return { ...base, etat: 'panne', lue: false, dossiers, dernierReussi: new Date(debut).toISOString(), message: `${b.adresse} : aucun passage réussi depuis la mise en ligne du ${quandParis(debut)}` };
+      return { ...base, etat: 'attente', lue: false, neutre: true, dossiers, dernierReussi: null, message: `${b.adresse} : en attente du premier passage du tri` };
+    }
     // dossier jamais lu depuis le premier passage de la boîte : compté depuis ce premier passage
     const ref = (d) => date(d.reussi) ?? premier ?? Math.min(...lus);
     const dernierReussi = new Date(Math.min(...dossiers.map(ref))).toISOString();
@@ -114,14 +121,31 @@ export async function lirePassages(lire) {
 }
 
 /**
+ * Date de mise en ligne (premier calcul) gardée une fois dans les passages (« _debut ») : une boîte qui attend encore son premier
+ * passage 48 h après passe en panne. Écrit seulement avec la mémoire réelle ou un écrivain fourni ; échec d'écriture : sans effet.
+ * @param {{ passages: any }} r @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number }} o
+ */
+export async function retenirDebut(r, { lire, ecrire, maintenant = Date.now() }) {
+  if (!r.passages || r.passages._debut || (lire && !ecrire)) return r;
+  r.passages = { ...r.passages, _debut: new Date(maintenant).toISOString() };
+  try {
+    const s = ecrire ? null : await import('./_souvenirs.js');
+    const lit = lire || /** @type {any} */ (s).etatLire, ecrit = ecrire || /** @type {any} */ (s).etatEcrire;
+    const { _maj, ...v } = valeurEtat(await lit(CLE_PASSAGES)) || {};
+    if (!v._debut) await ecrit(CLE_PASSAGES, { ...v, _debut: r.passages._debut });
+  } catch (e) { console.warn('mise en ligne des boîtes', /** @type {any} */ (e).message); }
+  return r;
+}
+
+/**
  * Écran (LMNP ou société) : lit les passages, applique les boîtes aux groupes, recalcule le total, rend { etats, trous }.
  * Ne lève jamais : une erreur est rendue dans « erreur » (l'écran reste debout). Année close (config/lmnp.json › anneesCloses) :
  * aucune case touchée.
- * @param {any} data écran (total) @param {any[]} groupes @param {{ an?: number, lire?: (k: string) => Promise<any>, maintenant?: number }} [o]
+ * @param {any} data écran (total) @param {any[]} groupes @param {{ an?: number, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number }} [o]
  */
-export async function boitesDeLEcran(data, groupes, { an, lire, maintenant = Date.now() } = {}) {
+export async function boitesDeLEcran(data, groupes, { an, lire, ecrire, maintenant = Date.now() } = {}) {
   try {
-    const etats = etatsBoites({ ...(await lirePassages(lire)), maintenant });
+    const etats = etatsBoites({ ...(await retenirDebut(await lirePassages(lire), { lire, ecrire, maintenant })), maintenant });
     const trous = appliquerBoites(groupes, etats, { maintenant, close: !!(an && (LMNP.anneesCloses || {})[an]) });
     if (data && data.total) data.total = totalDe(groupes);
     return { etats: etats.map(({ consigne, sourcesHorsCases, ...e }) => e), trous };
@@ -176,10 +200,10 @@ export function aDesSources(e, conf = BOITES, catalogues = [LMNP, GESTION]) {
  * Contrôle de nuit (SUI2) : boîte lue habituellement et non lue depuis plus de 48 h (ou passages illisibles) = alerte bloquante ;
  * boîte jamais connectée ou jamais lue qui a des sources = alerte mineure persistante « en attente de Franck » (hors compteur) ;
  * boîte en attente de son premier passage : rien.
- * @param {{ lire?: (k: string) => Promise<any>, maintenant?: number, conf?: any }} [o] @returns {Promise<{ decl: string, message: string, bloquant: boolean }[]>}
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, maintenant?: number, conf?: any }} [o] @returns {Promise<{ decl: string, message: string, bloquant: boolean }[]>}
  */
-export async function controlesBoitesNuit({ lire, maintenant = Date.now(), conf = BOITES } = {}) {
-  const etats = etatsBoites({ ...(await lirePassages(lire)), maintenant, conf });
+export async function controlesBoitesNuit({ lire, ecrire, maintenant = Date.now(), conf = BOITES } = {}) {
+  const etats = etatsBoites({ ...(await retenirDebut(await lirePassages(lire), { lire, ecrire, maintenant })), maintenant, conf });
   const sources = (e) => ((e.sourcesHorsCases || []).length ? ` (sources : ${e.sourcesHorsCases.map((s) => s.nom).join(', ')})` : '');
   return etats.filter((e) => !e.lue && !e.neutre && aDesSources(e, conf))
     .map((e) => (e.attenteFranck ? { decl: 'boîtes mail', message: `en attente de Franck : ${e.message}${sources(e)}`, bloquant: false } : { decl: 'boîtes mail', message: `${e.message}${sources(e)}`, bloquant: true }));

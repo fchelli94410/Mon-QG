@@ -4,7 +4,7 @@
 // En cas de doute : « LMNPaa/Justificatifs à classer » (rien n'est perdu, rien n'est jamais supprimé ni écrasé).
 import crypto from 'node:crypto';
 import { listerPJ, envoyerOneDrive, lireContenu } from './_pj.js';
-import { LMNP as CONFIG_LMNP } from './_config.js';
+import { LMNP as CONFIG_LMNP, BOITES } from './_config.js';
 // empreinte courte d'un mail (l'état du tri est gardé dans Notion : il doit rester petit)
 const cleMail = (m) => crypto.createHash('sha1').update(String(m.internetMessageId || m.id)).digest('base64').slice(0, 10);
 
@@ -328,7 +328,10 @@ export const FRAIS = [
   { de: DOMAINE('microsoft\\.com|microsoftonline\\.com'), marchand: 'microsoft', verifie: msPro, societe: 'FCI', libelle: 'Microsoft 365', dossier: FCI_214, pj: true },
   { de: DOMAINE('hostinger\\.(?:com|fr)'), marchand: 'hostinger', societe: 'FCI', libelle: 'Hostinger', dossier: FCI_214, pj: true }
 ];
-const PAYPAL = /@(?:[\w-]+\.)*paypal\.[a-z]{2,3}(?:\.[a-z]{2})?(?![\w.-])/i;
+// COL15 (contre-relecture 1) : seulement les vrais domaines PayPal (liste fermée, config/boites.json › domainesPaypal) et leurs
+// sous-domaines (e.paypal.com) ; plus jamais « paypal.<n'importe quelle fin> ». Lu sur l'adresse seule, jamais le nom affiché.
+const PAYPAL = new RegExp(`@(?:[\\w-]+\\.)*(?:${BOITES.domainesPaypal.map((d) => d.replace(/\./g, '\\.')).join('|')})(?![\\w.-])`, 'i');
+const adresseSeule = (m) => String(((m && m.from) || {}).emailAddress?.address || '').trim();
 export const fraisConnu = (m) => {
   const de = adresse(m);
   const sujet = String(m.subject || '');
@@ -339,25 +342,31 @@ export const fraisConnu = (m) => {
     return estFacture(sujet) && (!direct.verifie || direct.verifie(vu)) ? direct : null;
   }
   // PayPal : un reçu de paiement ENVOYÉ à l'un des 5 fournisseurs (« … à OVH SAS »), jamais un remboursement
-  if (!PAYPAL.test(de) || !estFacture(sujet) || /rembours|refund/i.test(vu)) return null;
+  if (!PAYPAL.test(adresseSeule(m)) || !estFacture(sujet) || /rembours|refund/i.test(vu)) return null;
   return FRAIS.find((f) => f.marchand && new RegExp(`(?:^|\\s)(?:à|a|to)\\s+(?:la soci[ée]t[ée]\\s+)?${f.marchand}\\b`, 'i').test(vu) && (!f.verifie || f.verifie(vu))) || null;
 };
-// COL15 (06/12, relecture G1) : mails des Indésirables. Jamais le nom affiché (« AXA » depuis x@evil.ru) : seulement le DOMAINE de
-// l'adresse, reconnu par un motif d'une source connue qui finit exactement le domaine (le domaine lui-même ou un vrai
-// sous-domaine : orange.fr.secure-login.ru n'est pas orange.fr). Puis SPF et DKIM « pass » dans le premier en-tête
-// Authentication-Results (celui de Microsoft), DKIM signé par le domaine de l'expéditeur. Source connue non authentifiée :
-// « a_verifier » (rien n'est rangé, aucune case ne devient verte) ; inconnue : null (ignorée).
-export const domaineDe = (m) => { const x = /^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.exec(String(((m && m.from) || {}).emailAddress?.address || '').trim().toLowerCase()); return x ? x[1] : null; };
+// COL15 (06/12, relecture G1 et contre-relecture) : mails des Indésirables. Jamais le nom affiché (« AXA » depuis x@evil.ru) :
+// le DOMAINE de l'adresse doit être confirmé par un motif d'une source connue qui finit exactement le domaine (le domaine
+// lui-même ou un vrai sous-domaine : orange.fr.secure-login.ru n'est pas orange.fr), et TOUS les en-têtes Authentication-Results
+// doivent dire SPF « pass », DKIM « pass » signé par le domaine de l'expéditeur, et DMARC ou compauth « pass » (deux en-têtes
+// qui se contredisent, ou un faux en-tête ajouté au-dessus : « a_verifier »). Mail reconnu seulement par l'ancien motif (morceau
+// de nom : cleerz, egiweb, ys-immobilier, fideliance… ou nom affiché) sans domaine confirmé : « a_verifier », jamais ignoré.
+// « a_verifier » = rien n'est rangé, aucune case ne devient verte, dit dans le résumé du tri ; inconnu : null (ignoré).
+export const domaineDe = (m) => { const x = /^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.exec(adresseSeule(m).toLowerCase()); return x ? x[1] : null; };
 const finitLeDomaine = (re, d) => { for (const x of d.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g'))) if (x[0] && (x.index === 0 || d[x.index - 1] === '.') && x.index + x[0].length === d.length) return true; return false; };
 export const domaineConnu = (d) => !!d && (FRAIS.some((f) => f.de.test('@' + d)) || PAYPAL.test('@' + d) || REGLES.some((r) => finitLeDomaine(r.de, d)) || finitLeDomaine(COMPTABLE, d));
+const ancienMotif = (m) => { const a = adresse(m); return FRAIS.some((f) => f.de.test(a)) || PAYPAL.test(a) || REGLES.some((r) => r.de.test(a)) || COMPTABLE.test(a); };
+const passe = (v, d) => {
+  const signe = /\bdkim=pass\b[^;]*?\bheader\.d=([a-z0-9.-]+)/.exec(v);
+  return /\bspf=pass\b/.test(v) && /\b(dmarc|compauth)=pass\b/.test(v) && !!signe && (d === signe[1] || d.endsWith('.' + signe[1]) || signe[1].endsWith('.' + d));
+};
 export function authentifie(m, d) {
-  const h = ((m && m.internetMessageHeaders) || []).find((x) => /^authentication-results$/i.test(String(x.name || '')));
-  const v = String((h && h.value) || '').toLowerCase(), signe = /\bdkim=pass\b[^;]*?\bheader\.d=([a-z0-9.-]+)/.exec(v);
-  return /\bspf=pass\b/.test(v) && !!signe && (d === signe[1] || d.endsWith('.' + signe[1]) || signe[1].endsWith('.' + d));
+  const hs = ((m && m.internetMessageHeaders) || []).filter((x) => /^authentication-results$/i.test(String(x.name || ''))).map((x) => String(x.value || '').toLowerCase());
+  return hs.length > 0 && hs.every((v) => passe(v, d));
 }
 export function classerIndesirable(m) {
   const d = domaineDe(m);
-  if (!domaineConnu(d)) return null;
+  if (!domaineConnu(d)) return ancienMotif(m) ? 'a_verifier' : null;
   return authentifie(m, /** @type {string} */ (d)) ? 'collecte' : 'a_verifier';
 }
 export function dossierFrais(m, f) {

@@ -4,6 +4,8 @@
  "principale": "altedis",
  "delaiHeures": 48,
  "margeJours": 10,
+ "domainesPaypal": ["paypal.com", "paypal.fr", "paypal.de", "paypal.co.uk"],
+ "notePaypal": "Seuls domaines PayPal reconnus pour les reçus (boîte de réception et Indésirables), sous-domaines compris (e.paypal.com) ; paypal.<autre fin> est refusé.",
  "boites": [
   {
    "id": "altedis",

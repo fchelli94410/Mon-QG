@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BOITES, LMNP, GESTION, compiler, verifierLmnp } from '../api/_config.js';
 import { etatsBoites, appliquerBoites, boiteDeDoc, controlesBoitesNuit, noterPassages, lireIndesirables, lirePassages, boitesDeLEcran, CLE_PASSAGES } from '../api/_boites.js';
-import { classerIndesirable, domaineDe } from '../api/_lmnp_mails.js';
+import { classerIndesirable, domaineDe, fraisConnu } from '../api/_lmnp_mails.js';
 import { resumeCollecte } from '../api/_tri_collecte.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
 import { lignesEtatGestion } from '../api/_outils_notes.js';
@@ -33,6 +33,7 @@ const groupe = () => ({ id: 'g', nom: 'Groupe test', compte: { ok: 1, manque: 4,
 const tousLesDocs = () => [...LMNP.biens.flatMap((b) => b.docs), ...Object.values(GESTION.societes).flatMap((s) => s.groupes.flatMap((g) => g.docs))];
 const mail = (adresse, nom, auth) => ({ id: adresse, subject: 'Facture', from: { emailAddress: { address: adresse, name: nom } }, hasAttachments: true, ...(auth ? { internetMessageHeaders: [{ name: 'Authentication-Results', value: auth }] } : {}) });
 const ok = (d) => `spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=${d}; dkim=pass (signature was verified) header.d=${d};dmarc=pass action=none header.from=${d};compauth=pass reason=100`;
+const entetes = (adresse, nom, ...valeurs) => ({ ...mail(adresse, nom), internetMessageHeaders: valeurs.map((value) => ({ name: 'Authentication-Results', value })) });
 
 test('COL15 config : altedis lue avec Indésirables, cf@ non connectée, Gmail jamais lu ; une boîte inconnue est refusée', () => {
   const par = Object.fromEntries(BOITES.boites.map((b) => [b.id, b]));
@@ -62,6 +63,10 @@ test('COL15 : dernier passage par dossier ; > 48 h = panne ; aucun passage = en 
   assert.match(panne.message, /Boîte de réception non lu depuis 50 h \(dernier passage réussi le 04\/12 à 04:10\)/);
   const attente = etatsBoites({ passages: {}, maintenant: T }).find((e) => e.id === 'altedis');
   assert.equal(attente.etat, 'attente'); assert.equal(attente.neutre, true);
+  const debut = etatsBoites({ passages: { _debut: iso(T - 49 * H) }, maintenant: T }).find((e) => e.id === 'altedis');
+  assert.equal(debut.etat, 'panne', 'toujours aucun passage 48 h après la mise en ligne : panne');
+  assert.match(debut.message, /aucun passage réussi depuis la mise en ligne du 04\/12/);
+  assert.equal(etatsBoites({ passages: { _debut: iso(T - 10 * H) }, maintenant: T }).find((e) => e.id === 'altedis').etat, 'attente');
   const junkRecent = etatsBoites({ passages: { altedis: { inbox: iso(T), _premier: iso(T - 10 * H) } }, maintenant: T }).find((e) => e.id === 'altedis');
   assert.equal(junkRecent.etat, 'ok', 'Indésirables pas encore lus, premier passage il y a 10 h : délai de grâce');
   const junkJamais = etatsBoites({ passages: { altedis: { inbox: iso(T), _premier: iso(T - 60 * H) } }, maintenant: T }).find((e) => e.id === 'altedis');
@@ -136,6 +141,11 @@ test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et G
   assert.ok(panne.some((c) => c.bloquant && /altedis.*illisibles \(mémoire 503\)/.test(c.message)));
   const attente = await controlesBoitesNuit({ lire: memoire({}).lire, maintenant: T });
   assert.ok(!attente.some((c) => c.bloquant), 'mise en ligne : pas d’alerte bloquante avant le premier passage');
+  const neuve = memoire({});
+  assert.ok(!(await controlesBoitesNuit({ ...neuve, maintenant: T })).some((c) => c.bloquant));
+  assert.equal(neuve.m.get(CLE_PASSAGES)._debut, iso(T), 'date de mise en ligne gardée au premier calcul');
+  assert.ok((await controlesBoitesNuit({ ...neuve, maintenant: T + 49 * H })).some((c) => c.bloquant && /aucun passage réussi depuis la mise en ligne/.test(c.message)));
+  assert.equal(neuve.m.get(CLE_PASSAGES)._debut, iso(T), 'jamais réécrite');
   const conf = { ...BOITES, boites: BOITES.boites.map((b) => ({ ...b, sourcesHorsCases: [] })) };
   assert.deepEqual(await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T, conf }), []);
   // dans le bilan de nuit : cf@ et Gmail ne remettent pas le compteur à 0 ; la boîte en panne, oui
@@ -150,38 +160,60 @@ test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et G
   assert.equal(r2.compteur.n, 0);
 });
 
-test('COL15 Indésirables (vrai filtre) : hameçonnage refusé, domaine ancré + SPF/DKIM exigés, sinon « à vérifier »', () => {
-  // nom affiché trompeur, domaine inconnu : ignoré
-  assert.equal(classerIndesirable(mail('x@evil.ru', 'AXA Assurances', ok('evil.ru'))), null);
-  assert.equal(classerIndesirable(mail('x@evil.ru', 'Cabinet Poulet pouletimmobilier.fr', ok('evil.ru'))), null);
-  // domaine connu en début, suivi d'un domaine pirate : ignoré
-  assert.equal(classerIndesirable(mail('no-reply@pouletimmobilier.fr.secure-login.ru', '', ok('secure-login.ru'))), null);
+test('COL15 Indésirables (vrai filtre) : hameçonnage jamais collecté, domaine ancré + SPF/DKIM/DMARC exigés, sinon « à vérifier »', () => {
+  // domaine inconnu, rien de connu dans l'adresse ni le nom : ignoré
+  assert.equal(classerIndesirable(mail('x@evil.ru', 'Promo', ok('evil.ru'))), null);
+  assert.equal(classerIndesirable(mail('service@paypa1.com', 'Service client', ok('paypa1.com'))), null);
+  assert.equal(classerIndesirable(mail('pas une adresse', 'Promo')), null);
   assert.equal(classerIndesirable(mail('service@paypal.com.secure-login.ru', 'PayPal', ok('secure-login.ru'))), null);
-  assert.equal(classerIndesirable(mail('service@paypa1.com', 'PayPal', ok('paypa1.com'))), null);
-  assert.equal(classerIndesirable(mail('no-reply@evilpouletimmobilier.fr', '', ok('evilpouletimmobilier.fr'))), null);
   assert.equal(classerIndesirable(mail('billing@anthropic.com.phish.io', 'Anthropic', ok('phish.io'))), null);
-  assert.equal(classerIndesirable(mail('pas une adresse', 'AXA')), null);
+  // contre-relecture 1 : PayPal = liste fermée (config/boites.json › domainesPaypal), paypal.<autre fin> refusé même authentifié
+  assert.deepEqual(BOITES.domainesPaypal, ['paypal.com', 'paypal.fr', 'paypal.de', 'paypal.co.uk']);
+  assert.equal(classerIndesirable(mail('service@paypal.xx', '', ok('paypal.xx'))), null);
+  assert.equal(classerIndesirable(mail('service@paypal.ru', '', ok('paypal.ru'))), null);
+  // nom affiché ou domaine pirate qui contient une source connue : reconnu par l'ancien motif, domaine non confirmé → à vérifier,
+  // jamais collecté (contre-relecture 3 : jamais ignoré non plus)
+  for (const [a, n, d] of [['x@evil.ru', 'AXA Assurances', 'evil.ru'], ['x@evil.ru', 'Cabinet Poulet pouletimmobilier.fr', 'evil.ru'], ['no-reply@pouletimmobilier.fr.secure-login.ru', '', 'secure-login.ru'],
+    ['no-reply@evilpouletimmobilier.fr', '', 'evilpouletimmobilier.fr']]) {
+    assert.equal(classerIndesirable(mail(a, n, ok(d))), 'a_verifier', a);
+  }
+  // sources reconnues par un morceau de nom : domaine non confirmé → à vérifier ; agglo-accm.fr (domaine connu du tri) confirmé
+  for (const a of ['factures@cleerz.io', 'syndic@egiweb.net', 'gestion@ys-immobilier.com', 'compta@fideliance.com']) assert.equal(classerIndesirable(mail(a, '', ok(a.split('@')[1]))), 'a_verifier', a);
+  assert.equal(classerIndesirable(mail('eau@agglo-accm.fr', '', ok('agglo-accm.fr'))), 'collecte');
   assert.equal(domaineDe(mail('Facture@Mail.PouletImmobilier.FR')), 'mail.pouletimmobilier.fr');
-  // domaine connu sans en-tête, SPF ou DKIM en échec, DKIM d'un autre domaine : rien rangé, à vérifier
+  // domaine connu sans en-tête, SPF / DKIM / DMARC en échec, DKIM d'un autre domaine : rien rangé, à vérifier
   assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', 'Cabinet Poulet')), 'a_verifier');
-  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=fail smtp.mailfrom=pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr')), 'a_verifier');
-  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=pouletimmobilier.fr; dkim=none (message not signed) header.d=none')), 'a_verifier');
-  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=evil.ru; dkim=pass header.d=evil.ru')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=fail smtp.mailfrom=pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr; dmarc=pass')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=pouletimmobilier.fr; dkim=none (message not signed) header.d=none; dmarc=pass')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=evil.ru; dkim=pass header.d=evil.ru; dmarc=pass')), 'a_verifier');
+  // contre-relecture 2 : DMARC ou compauth « pass » exigé ; deux en-têtes qui se contredisent (faux en-tête au-dessus) → à vérifier
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr; dmarc=fail action=quarantine; compauth=fail reason=000')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr; compauth=pass reason=100')), 'collecte');
+  assert.equal(classerIndesirable(entetes('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr'), 'spf=fail smtp.mailfrom=pouletimmobilier.fr; dkim=fail header.d=pouletimmobilier.fr; dmarc=fail')), 'a_verifier', 'faux en-tête « pass » ajouté au-dessus du vrai');
+  assert.equal(classerIndesirable(entetes('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr'), ok('pouletimmobilier.fr'))), 'collecte');
   // vraie source authentifiée (domaine ou sous-domaine) : collectée
   assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr'))), 'collecte');
-  assert.equal(classerIndesirable(mail('facture@mail.pouletimmobilier.fr', '', `spf=pass smtp.mailfrom=mail.pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr`)), 'collecte');
+  assert.equal(classerIndesirable(mail('facture@mail.pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=mail.pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr; dmarc=pass')), 'collecte');
   assert.equal(classerIndesirable(mail('invoice+statements@mail.anthropic.com', 'Anthropic', ok('anthropic.com'))), 'collecte');
   assert.equal(classerIndesirable(mail('service@paypal.fr', 'PayPal', ok('paypal.fr'))), 'collecte');
+  assert.equal(classerIndesirable(mail('service@e.paypal.com', 'PayPal', ok('paypal.com'))), 'collecte');
   assert.equal(classerIndesirable(mail('compta@crowe-fideliance.fr', '', ok('crowe-fideliance.fr'))), 'collecte');
+});
+
+test('COL15 boîte de réception : un reçu PayPal n’est reconnu que d’un vrai domaine PayPal, lu sur l’adresse seule', () => {
+  const recu = (adresse, nom) => ({ subject: 'Reçu de votre paiement à OVH SAS', bodyPreview: 'Vous avez envoyé un paiement à OVH SAS', from: { emailAddress: { address: adresse, name: nom } } });
+  assert.ok(fraisConnu(recu('service@paypal.fr', 'PayPal')));
+  assert.equal(fraisConnu(recu('service@paypal.xx', 'PayPal')), null);
+  assert.equal(fraisConnu(recu('x@evil.ru', 'service@paypal.fr')), null, 'adresse PayPal écrite dans le nom affiché : refusée');
 });
 
 test('COL15 : lecture des Indésirables (vrai filtre), passage noté avec le premier passage, résumé du tri', async () => {
   const mails = [mail('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr')), mail('x@evil.ru', 'AXA'), mail('facture@immobaltard.com', 'Baltard')];
   const r = await lireIndesirables('jeton', { get: async (at, url) => { assert.match(url, /mailFolders\/junkemail\/messages\?.*internetMessageHeaders/); return { value: mails }; } });
   assert.deepEqual(r.mails.map((m) => [m.id, m.indesirable]), [['facture@pouletimmobilier.fr', true]]);
-  assert.deepEqual(r.aVerifier.map((x) => x.de), ['facture@immobaltard.com']);
+  assert.deepEqual(r.aVerifier.map((x) => x.de), ['x@evil.ru', 'facture@immobaltard.com'], '« AXA » depuis evil.ru : à vérifier, rien rangé');
   await assert.rejects(lireIndesirables('jeton', { get: async () => { throw new Error('Graph 503'); } }), /Graph 503/);
-  assert.match(resumeCollecte({ indesirablesAVerifier: r.aVerifier }).join(), /Indésirables : 1 mail\(s\) d'une source connue sans SPF\/DKIM valides, rien rangé, à vérifier dans Outlook \(facture@immobaltard\.com\)/);
+  assert.match(resumeCollecte({ indesirablesAVerifier: r.aVerifier }).join(), /Indésirables : 2 mail\(s\) d'une source connue sans SPF\/DKIM valides, rien rangé, à vérifier dans Outlook \(x@evil\.ru, facture@immobaltard\.com\)/);
   const b = memoire({ [CLE_PASSAGES]: { _maj: 'x' } });
   assert.deepEqual(await noterPassages('altedis', { inbox: iso(T), junkemail: iso(T + 1) }, b), { altedis: { inbox: iso(T), junkemail: iso(T + 1), _premier: iso(T) } });
   assert.equal((await noterPassages('altedis', { inbox: iso(T + 5) }, b)).altedis._premier, iso(T), 'premier passage gardé');

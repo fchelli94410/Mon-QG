@@ -1800,7 +1800,7 @@
    },
    {
     "de": {
-     "re": "agglo-accm|\\baccm\\b"
+     "re": "agglo-accm\\.fr|agglo-accm|\\baccm\\b"
     },
     "type": "Eau ACCM",
     "bien": "Arles"
