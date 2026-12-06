@@ -6,7 +6,10 @@
 // - Années déposées ou closes (avant 2026, déclaration déposée, année close) : pas de ligne banque rouge (feuille signée intacte).
 // - La feuille de contrôle perso porte une ligne « banque » : débits perso jugés, « à justifier » de plus de 45 jours,
 //   sans statut, PayPal, comptes non repris (LCL, bunq) avec leur raison. Bloquante si un point n'est pas vert.
+// - 06/12 (suite) : l'export CSV d'activité PayPal est lu au format réel et chaque dépense est jugée (api/_paypal.js) ;
+//   période du relevé prise dans son nom (« (2026-01-03 au 2026-12-01) ») : un mois pas couvert en entier manque (« partiel »).
 import { PERSO, LMNP } from './_config.js';
+import { lireCsvPaypal, depensesPaypal, textePaypalJuge } from './_paypal.js';
 
 const G = 'https://graph.microsoft.com/v1.0';
 const LISIBLE = /\.(pdf|csv|xlsx|txt)$/i;
@@ -36,6 +39,18 @@ export function operationsPaypal(texte, an) {
   return { operations, debits, mois: [...mois].filter((m) => m >= 1 && m <= 12).sort((a, b) => a - b) };
 }
 
+const fr = (d) => String(d).split('-').reverse().join('/');
+const finMois = (an, m) => new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
+// période d'un export CSV : celle écrite dans le nom (« (2026-01-03 au 2026-12-01) »), sinon de la 1re à la dernière opération ;
+// ramenée à l'année. Un mois n'est couvert que si la période contient tous ses jours (03/01 → 01/12 : janvier et décembre manquent).
+function periodeCsv(nom, rows, an) {
+  const m = /(\d{4}-\d{2}-\d{2})\s*(?:au|à|-|_)\s*(\d{4}-\d{2}-\d{2})/.exec(String(nom));
+  const dates = rows.map((r) => r.date).filter((d) => String(d).startsWith(String(an))).sort();
+  const du = m ? m[1] : dates[0], au = m ? m[2] : dates.at(-1);
+  return { du: du < `${an}-01-01` ? `${an}-01-01` : du, au: au > `${an}-12-31` ? `${an}-12-31` : au };
+}
+const moisCouverts = ({ du, au }) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => { const an = Number(du.slice(0, 4)), d = `${an}-${String(m).padStart(2, '0')}-01`; return du <= d && au >= finMois(an, m); });
+
 /** Date (AAAA-MM-JJ) à partir de laquelle le relevé PayPal de l'année `an` est demandé : 15/01/N+1. */
 export const paypalDemandeLe = (an) => `${an + 1}-${cfgPaypal().demandeLe || '01-15'}`;
 
@@ -53,12 +68,28 @@ export async function etatPaypal(an, { lister, lire, aujourdhui = new Date().toI
   if (!de.length) return du ? { etat: 'à fournir', du, alerte: `relevé PayPal à fournir : aucun relevé ${an} dans « ${cfgPaypal().dossier || 'PayPal'} » (PayPal › Activité › Relevés)` } : aVenir('');
   const titulaire = re(cfgPaypal().titulaire, /$^/), societes = re(cfgPaypal().societes, /$^/);
   const erreurs = [], mois = new Set();
-  let lu = /** @type {{ releve: string, operations: number, debits: number } | null} */ (null);
+  let lu = /** @type {any} */ (null);
+  const vus = new Set(), periodes = [];
   for (const f of de) {
     try {
       const texte = await lire(f);
-      if (!titulaire.test(texte)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
+      // 06/12 (format réel) : l'export CSV d'activité ne porte ni le nom ni l'adresse du titulaire : accepté s'il est rangé
+      // dans le dossier PayPal perso (config/perso.json › releves.paypal.dossier) ; un relevé PDF doit porter le nom de Franck
+      const csv = lireCsvPaypal(texte), dossierPerso = !!cfgPaypal().dossier && `${f.dossier}/`.startsWith(`${cfgPaypal().dossier}/`);
+      if (!titulaire.test(texte) && !(csv && dossierPerso)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
       if (societes.test(texte)) { erreurs.push(`${f.nom} : relevé d'une société, pas le PayPal perso`); continue; }
+      if (csv) {
+        const d = depensesPaypal(csv, an);
+        if (!d.operations) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
+        const p = periodeCsv(f.nom, csv, an);
+        periodes.push(p);
+        moisCouverts(p).forEach((m) => mois.add(m));
+        const neuves = d.depenses.filter((x) => !x.id || !vus.has(x.id));
+        neuves.forEach((x) => x.id && vus.add(x.id));
+        lu = { ...(lu || { releve: `${f.dossier}/${f.nom}`, operations: 0, debits: 0, depenses: [], annulees: [] }) };
+        lu.operations += d.operations; lu.debits += neuves.length; lu.depenses = [...(lu.depenses || []), ...neuves]; lu.annulees = [...(lu.annulees || []), ...d.annulees];
+        continue;
+      }
       const o = operationsPaypal(texte, an);
       if (!o.operations) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
       o.mois.forEach((m) => mois.add(m));
@@ -66,9 +97,11 @@ export async function etatPaypal(an, { lister, lire, aujourdhui = new Date().toI
     } catch (e) { erreurs.push(`${f.nom} : ${/** @type {any} */ (e).message}`); }
   }
   if (!lu) return { etat: 'non vérifié', du, erreur: `relevé PayPal illisible (${erreurs.join(' ; ')})` };
+  if (periodes.length) lu.periode = { du: periodes.map((p) => p.du).sort()[0], au: periodes.map((p) => p.au).sort().at(-1) };
   const manquants = MOIS.filter((_, i) => !mois.has(i + 1));
   if (!manquants.length) return { etat: 'lu', du, ...lu };
-  return du ? { etat: 'partiel', du, ...lu, manquants, alerte: `relevé partiel, mois manquants : ${manquants.join(', ')}` } : { ...aVenir(`relevé partiel lu, mois manquants : ${manquants.join(', ')}`), ...lu };
+  const dates = lu.periode ? ` (relevé du ${fr(lu.periode.du)} au ${fr(lu.periode.au)})` : '';
+  return du ? { etat: 'partiel', du, ...lu, manquants, alerte: `relevé partiel, mois manquants : ${manquants.join(', ')}${dates}` } : { ...aVenir(`relevé partiel lu, mois manquants : ${manquants.join(', ')}${dates}`), ...lu };
 }
 
 // Résultat PayPal partagé par les appels proches (feuille, plan B, saisie, etat) : 60 s ; une panne n'est jamais gardée.
@@ -126,9 +159,11 @@ export function ligneBanquePerso(banque) {
     `${retard} « à justifier » de plus de 45 jours`,
     ...(j.sansStatut.length ? [`${j.sansStatut.length} sans statut`] : []),
     p.etat === 'lu' ? `PayPal : relevé lu, 12 mois (${s(p.operations, 'opération')} en ${p.releve ? p.releve.split('/').at(-1) : '?'}, dont ${s(p.debits, 'débit')})` : `PayPal : ${p.alerte || p.erreur || p.texte || p.etat}`,
+    // 06/12 (COL5, PayPal jugé) : chaque dépense PayPal jugée comme un débit perso (api/_paypal.js) ; relevé lu sans export CSV = non jugé
+    ...(p.juge ? [textePaypalJuge(p.juge)] : p.etat === 'lu' ? ['dépenses PayPal non jugées une à une (relevé sans export CSV d\'activité : PayPal › Activité › Télécharger)'] : []),
     ...((j.nonRepris || []).length ? [`non repris : ${j.nonRepris.map((n) => `${n.compte} (${n.raison})`).join(', ')}`] : [])
   ];
-  return { texte: `Banque perso : ${morceaux.join(' ; ')}`, bloquant: !!j.bloquant || p.etat !== 'lu', paypal: p, nonRepris: j.nonRepris || [] };
+  return { texte: `Banque perso : ${morceaux.join(' ; ')}`, bloquant: !!j.bloquant || p.etat !== 'lu' || !p.juge || !!p.juge.bloquant, paypal: p, nonRepris: j.nonRepris || [] };
 }
 
 /** Raison d'exempter une année de la ligne banque (déposée ou close), ou null si l'année est suivie.

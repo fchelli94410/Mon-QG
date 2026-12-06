@@ -19,7 +19,7 @@ const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
   { cle: 'LCL|2026-11-10|30,00', compte: 'LCL', date: '2026-11-10', libelle: 'Prlv Sfr', montant: 30, sens: 'debit', statut: 'à justifier' },
   { cle: 'bunq Courbevoie|2026-11-12|9,99', compte: 'bunq Courbevoie', date: '2026-11-12', libelle: 'Netflix', montant: 9.99, sens: 'debit', statut: 'justifié' },
 ] };
-const PAYPAL_LU = { etat: 'lu', releve: '03 - Finances personnelles/Banques/PayPal/2026 - PayPal relevé.csv', operations: 12, debits: 6 };
+const PAYPAL_LU = { etat: 'lu', releve: '03 - Finances personnelles/Banques/PayPal/2026 - PayPal relevé.csv', operations: 12, debits: 0, depenses: [] }; // 06/12 : dépenses de l'export CSV, jugées (tests/paypal.test.js)
 const APRES = '2027-02-01', AVANT = '2026-12-06'; // relevé PayPal 2026 demandé à partir du 15/01/2027
 // relevé PayPal perso de 2026 : titulaire Franck, une opération par mois (12 mois couverts)
 const ENTETE = 'Relevé d’activité PayPal\nFranck Chelli\n"Date","Heure","Nom","Brut"\n';

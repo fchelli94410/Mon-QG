@@ -394,6 +394,14 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   }
   return { banque, erreurs };
 }
+// décisions du pointage (« Pointage décisions.json », clé « PayPal|date|montant » posée par decider_lmnp) ; tests : deps.decisionsLmnp.
+// Fichier illisible : jugé sans elles (jamais plus vert), et c'est dit.
+async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps) {
+  let decisions = deps.decisionsLmnp || {}, erreur;
+  if (!lire && !deps.decisionsLmnp) decisions = await import('./_lmnp.js').then((m) => m.contenuJson(at, m.decisionsChemin(Number(an)))).then((d) => d || {}, (e) => { if (e.reconnect) throw e; erreur = `décisions du pointage non lues (${e.message})`; return {}; });
+  const { jugerPaypal } = await import('./_paypal.js');
+  return { ...jugerPaypal(depenses, { pointage, decisions, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
+}
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
@@ -412,7 +420,10 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
     const p0 = await (deps.paypal || (() => (lire ? lirePaypal() : bp.paypalPartage(an, lirePaypal))))().catch((e) => { if (e.reconnect) throw e; return { etat: 'non vérifié', erreur: `relevé PayPal non vérifié : ${e.message}` }; });
     // relevé de l'année N demandé à partir du 15/01/N+1 seulement : avant, jamais bloquant (Ligne d'arrivée, bilan de nuit)
     const paypal = { ...p0, du: auj >= bp.paypalDemandeLe(Number(an)) };
-    return { juge: { ...juge, lignes: undefined, paypal, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || (paypal.du && paypal.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
+    // 06/12 (COL5, PayPal jugé) : dépenses de l'export CSV jugées avec le pointage et ses décisions (api/_paypal.js)
+    if (Array.isArray(p0.depenses)) { paypal.juge = await jugerPaypalPerso(at, an, p0.depenses, p, lire, deps); delete paypal.depenses; } // dépenses gardées une fois (juge.lignes)
+    const pj = !!(paypal.juge && paypal.juge.bloquant);
+    return { juge: { ...juge, lignes: undefined, paypal, bloquantDebits: juge.bloquant || pj, bloquant: juge.bloquant || pj || (paypal.du && paypal.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
   }
   const { FCI, CHELSY } = await import('./_config.js');
   const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;
