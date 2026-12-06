@@ -127,6 +127,15 @@ export function enchainer(lus, { soldeDepart } = {}) {
  * @param {{ dossier: string, motif: string }} cfg
  * @param {number} an
  */
+/** 06/12 : fn sur chaque élément, n à la fois au plus ; résultats « settled » dans l'ordre (l'appelant choisit quelle erreur dire)
+ * @template T, R @param {T[]} l @param {number} n @param {(x: T) => Promise<R>} fn @returns {Promise<PromiseSettledResult<R>[]>} */
+export async function lireParLots(l, n, fn) {
+  const out = /** @type {PromiseSettledResult<R>[]} */ (new Array(l.length));
+  let k = 0;
+  const ouvrier = async () => { while (k < l.length) { const i = k++; try { out[i] = { status: 'fulfilled', value: await fn(l[i]) }; } catch (e) { out[i] = { status: 'rejected', reason: e }; } } };
+  await Promise.all(Array.from({ length: Math.min(n, l.length) }, ouvrier));
+  return out;
+}
 export async function relevesAnnee(at, cfg, an) {
   const G = 'https://graph.microsoft.com/v1.0';
   // le chargeur de configuration change un texte à « {an} » en fonction de l'année (api/_config.js)
@@ -141,9 +150,10 @@ export async function relevesAnnee(at, cfg, an) {
     const motif = plat(cfg.motif);
     const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
     const { texteDe } = await import('./_compta.js');
-    const lus = [];
-    for (const nom of noms) lus.push({ nom, texte: await texteDe(at, { nom, dossier }) });
-    return lus;
+    // 06/12 (lenteur de nuit) : 4 relevés lus à la fois (avant : un par un, 12 PDF = 5 à 8 s) ; même ordre, et la 1re erreur
+    // dans l'ordre des noms est celle qui remonte (comme avant)
+    const res = await lireParLots(noms, 4, (nom) => texteDe(at, { nom, dossier }));
+    return res.map((r, i) => { if (r.status === 'rejected') throw r.reason; return { nom: noms[i], texte: r.value }; });
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;
     return { nonLu: true, erreur: `relevés ${an} non lus : ${(e && /** @type {any} */ (e).message) || 'erreur inconnue'}` };
@@ -158,6 +168,9 @@ export async function relevesAnnee(at, cfg, an) {
  */
 export async function relevesComptes(at, rcfg, an) {
   const res = /** @type {Record<string, any>} */ ({});
-  for (const c of rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an);
+  // 06/12 (lenteur de nuit) : les comptes lus en même temps (avant : l'un après l'autre)
+  const comptes = rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }];
+  const r = await Promise.allSettled(comptes.map((c) => relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an)));
+  comptes.forEach((c, i) => { const x = r[i]; if (x.status === 'rejected') throw x.reason; res[c.compte] = x.value; });
   return res;
 }

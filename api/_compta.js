@@ -173,7 +173,8 @@ export async function texteDe(at, f) {
     t = pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n');
   } else if (/\.xlsx$/i.test(f.nom)) t = texteXlsx(buf);
   else { t = buf.toString('utf8'); if (t.includes('�')) t = buf.toString('latin1'); }
-  if (CACHE.size > 20) CACHE.delete(CACHE.keys().next().value);
+  // 06/12 (lenteur de nuit) : 60 textes gardés (avant 20 : les relevés FCI et Chelsy de l'année, ~30 PDF, se chassaient l'un l'autre)
+  if (CACHE.size > 60) CACHE.delete(CACHE.keys().next().value);
   CACHE.set(cle, t);
   return t;
 }
