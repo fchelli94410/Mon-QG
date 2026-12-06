@@ -15,9 +15,10 @@
 //   2. sinon, si PayPal a été financé par « Virement bancaire » : le prélèvement PayPal d'un compte perso pointé (même montant,
 //      0 à 7 jours après), rapproché un pour un ; la dépense prend son statut (décidé « perso », « fci: GitHub »…). Deux
 //      candidats possibles = ambigu : aucun statut hérité (« à justifier »). « Dépôt sur carte » ou solde : rien à hériter ;
-//      06/12 (décision de Franck) : une course Bolt ou Uber (pas Uber Eats) a la destination proposée « fci: … » (config/pointage.json ›
-//      parDefaut) mais reste « à justifier » (les dépenses PayPal n'entrent pas dans la note de frais FCI : le reçu est réclamé ici),
-//      sauf si le prélèvement hérité est décidé ou justifié ; prélèvement ambigu : « à justifier » comme avant ;
+//      06/12 (décision de Franck) : une course Bolt ou Uber (pas Uber Eats) prend la destination « fci: … » par défaut
+//      (config/pointage.json › parDefaut) : statut « décidé », raison « fci par défaut : … — dis-le si perso » ; le reçu est
+//      réclamé une seule fois, par la note de frais FCI du mois (robots/depenses.mjs › ajouterPaypal), pas ici ; sauf si le
+//      prélèvement hérité est décidé ou justifié ; prélèvement ambigu : « à justifier » comme avant ;
 //   3. sinon, les règles « sans facture » du pointage marquées pour PayPal (config/perso.json › releves.paypal.regles :
 //      raisons acceptées, ex. « personnel » pour Uber Eats, Basic Fit) ; un nom de marchand n'est pas un libellé bancaire
 //      (« Franck Dupont » ne devient jamais « virement entre tes comptes ») ;
@@ -164,7 +165,7 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
       continue;
     }
     if (c.length && !seul) { lignes.push({ ...base, statut: 'à justifier', ambigu: c.map((l) => l.cle) }); continue; }
-    if (defaut) { lignes.push({ ...base, statut: 'à justifier', destination: defaut, proposition: pd.raison, parDefaut: true, ...(seul ? { via: viaDe(seul) } : {}) }); continue; }
+    if (defaut) { lignes.push({ ...base, statut: 'décidé', raison: pd.raison, destination: defaut, parDefaut: true, ...(seul ? { via: viaDe(seul) } : {}) }); continue; }
     if (pd && pd.avant) { lignes.push({ ...base, statut: 'sans facture', raison: pd.avant }); continue; } // mois faits à la main : comme avant
     const r = (regles || []).find(([re]) => re.test(plat(d.nom)));
     if (r) { lignes.push({ ...base, statut: 'sans facture', raison: r[1] }); continue; }
@@ -177,7 +178,7 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
     rattachees: lignes.filter((x) => x.via || x.statut === 'décidé').length,
     ambigus: lignes.filter((x) => x.ambigu).length,
     financements: finances.length, retrouves: finances.filter((d) => cands.get(d).length).length,
-    aJustifier: lignes.filter((x) => x.statut === 'à justifier').map(({ cle, date, nom, montant, via, ambigu, destination, proposition }) => ({ cle, date, nom, montant, ...(via ? { via } : {}), ...(ambigu ? { ambigu } : {}), ...(destination ? { destination, proposition } : {}) }))
+    aJustifier: lignes.filter((x) => x.statut === 'à justifier').map(({ cle, date, nom, montant, via, ambigu }) => ({ cle, date, nom, montant, ...(via ? { via } : {}), ...(ambigu ? { ambigu } : {}) }))
   };
 }
 

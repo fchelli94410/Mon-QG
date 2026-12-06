@@ -408,6 +408,13 @@ async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps, annulees
   const { jugerPaypal } = await import('./_paypal.js');
   return { ...jugerPaypal(depenses, { pointage, decisions, annulees, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
 }
+/** 06/12 : dépenses PayPal perso jugées (lignes de jugerPaypal) pour la note de frais FCI du robot (robots/depenses.mjs › ajouterPaypal) ;
+ * relevé absent ou illisible : aucune ligne et l'erreur dite. */
+export async function paypalJugees(at, an, lire = null, deps = {}) {
+  const b = await debitsSociete(at, Object.values(SOCIETES).find((s) => s.id === 'perso'), an, new Map(), {}, lire, deps);
+  const j = /** @type {any} */ (b.juge), pp = (j && j.paypal) || {};
+  return { lignes: (pp.juge && pp.juge.lignes) || [], erreur: b.erreurs[0] || pp.erreur || (pp.juge && pp.juge.erreur) || (pp.juge ? null : `PayPal non jugé (${pp.etat || 'relevé absent'})`) };
+}
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
