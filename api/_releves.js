@@ -127,7 +127,7 @@ export function enchainer(lus, { soldeDepart } = {}) {
  * @param {{ dossier: string, motif: string }} cfg
  * @param {number} an
  */
-export async function relevesAnnee(at, cfg, an) {
+export async function relevesAnnee(at, cfg, an, { dernier = false } = {}) {
   const G = 'https://graph.microsoft.com/v1.0';
   // le chargeur de configuration change un texte à « {an} » en fonction de l'année (api/_config.js)
   const d = /** @type {any} */ (cfg.dossier);
@@ -140,6 +140,7 @@ export async function relevesAnnee(at, cfg, an) {
     const plat = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const motif = plat(cfg.motif);
     const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
+    if (dernier) noms.splice(0, Math.max(0, noms.length - 1)); // 06/12 (COL20) : relevé le plus récent seul (décembre de l'année d'avant)
     const { texteDe } = await import('./_compta.js');
     const lus = [];
     for (const nom of noms) lus.push({ nom, texte: await texteDe(at, { nom, dossier }) });
@@ -155,9 +156,11 @@ export async function relevesAnnee(at, cfg, an) {
  * @param {string} at
  * @param {any} rcfg configuration « releves » de la société
  * @param {number} an
+ * @param {{ dernier?: boolean, seulPrincipal?: boolean }} [opts] dernier relevé seul, du 1er compte seul (COL20 : décembre d'avant)
  */
-export async function relevesComptes(at, rcfg, an) {
+export async function relevesComptes(at, rcfg, an, { dernier = false, seulPrincipal = false } = {}) {
   const res = /** @type {Record<string, any>} */ ({});
-  for (const c of rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an);
+  const cs = rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }];
+  for (const c of seulPrincipal ? cs.slice(0, 1) : cs) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an, { dernier });
   return res;
 }
