@@ -22,10 +22,10 @@ export function autocontroleEtat(d) {
           const pr = c.preuve;
           // preuve par pointage bancaire : au moins une ligne de relevé ce mois-là, et plus aucune ligne « à justifier »
           const aPointage = !!(pr && pr.type === 'pointage' && pr.maj);
-          if (aPointage && !(pr.lignes > 0)) note('pointage_sans_ligne', b.nom, doc.nom, c.periode, 'aucune ligne de relevé ce mois-là : relevé absent du pointage');
+          if (aPointage && !(pr.lignes > 0) && !pr.releveSansDebit) note('pointage_sans_ligne', b.nom, doc.nom, c.periode, 'aucune ligne de relevé ce mois-là : relevé absent du pointage');
           else if (aPointage && pr.a_justifier > 0) note('pointage_incoherent', b.nom, doc.nom, c.periode, `case « reçu » alors que ${pr.a_justifier} ligne(s) restent à justifier`);
           else if (!aPiece && !c.decision && !aPointage) note('recu_sans_preuve', b.nom, doc.nom, c.periode, 'case « reçu » sans fichier ni décision écrite ni pointage');
-        } else if (Array.isArray(c.fichiers) && c.fichiers.length && c.etat === 'manque') {
+        } else if (Array.isArray(c.fichiers) && c.fichiers.length && c.etat === 'manque' && !(c.generique && c.preuve && c.preuve.type === 'pointage' && c.preuve.a_justifier > 0)) { // COL20 : ticket rangé mais débit à justifier
           note('manque_avec_fichier', b.nom, doc.nom, c.periode, 'case « manque » alors qu\'un fichier est rattaché');
         }
         if (!c.periode) note('case_sans_periode', b.nom, doc.nom, c.periode, 'période absente');
