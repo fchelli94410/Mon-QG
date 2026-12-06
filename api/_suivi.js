@@ -7,7 +7,7 @@
 //  - les préalables (config/suivi.json) : espace pro par SIREN, plateforme de factures, relecteur.
 // Chaque nombre est compté ici à partir de ces sources ; aucun pourcentage « à l'œil ».
 import { createRequire } from 'node:module';
-import { echeances as calculerEcheances } from './_calendrier.js';
+import { echeances as calculerEcheances, anneeSuivie } from './_calendrier.js';
 import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 import { gelsRompus } from './_regles_gel.js';
 import { lireDocuments, lireMatrice, etapes } from './_suivi_lire.js';
@@ -16,11 +16,7 @@ import { etatReel, clesEtat, INDICATEURS } from './_suivi_reel.js';
 const req = createRequire(import.meta.url);
 const JOUR = 86400000;
 
-/** Année d'imposition suivie à une date : jusqu'à fin juin, celle qu'on déclare (année d'avant) ; ensuite l'année en cours. */
-export function anneeSuivie(aujourdhui) {
-  const [y, m] = String(aujourdhui).split('-').map(Number);
-  return m <= 6 ? y - 1 : y;
-}
+export { anneeSuivie }; // règle unique de l'année par défaut (api/_calendrier.js), partagée avec la feuille de contrôle
 
 /** Remplace {an} et {an+1} dans une date de config/suivi.json. @param {string} modele @param {number} an */
 export const dateDe = (modele, an) => String(modele || '').replace('{an+1}', String(an + 1)).replace('{an}', String(an));
@@ -44,7 +40,7 @@ export function declarants(cal, an) {
 
 /**
  * Préalables de l'année : un par préalable, ou un par déclarant (« parDeclarant »).
- * @param {{ sirens?: Record<string, string|null>, prealables?: any[], faits?: Record<string, Record<string, any>> }} cfg config/suivi.json
+ * @param {{ sirens?: Record<string, { siren: string|null, source?: string|null }>, prealables?: any[], faits?: Record<string, Record<string, any>> }} cfg config/suivi.json
  */
 export function prealables(cfg, cal, an, aujourdhui) {
   const faits = (cfg.faits || {})[String(an)] || {};
@@ -53,8 +49,8 @@ export function prealables(cfg, cal, an, aujourdhui) {
     const fait = faits[cle] || null, echeance = dateDe(p.echeance, an);
     const jours = Math.round((Date.parse(echeance) - t) / JOUR);
     const etat = fait ? 'fait' : jours < 0 ? 'en retard' : 'à faire';
-    const siren = qui ? (cfg.sirens || {})[qui] || null : undefined;
-    return { id: cle, quoi: p.quoi, qui: qui || null, siren, echeance, jours, etat, le: fait ? fait.le : null, detail: fait ? fait.detail || null : null, source: p.source || null };
+    const s = qui ? (cfg.sirens || {})[qui] || {} : {};
+    return { id: cle, quoi: p.quoi, qui: qui || null, siren: s.siren || null, sourceSiren: s.siren ? s.source || null : null, echeance, jours, etat, le: fait ? fait.le : null, detail: fait ? fait.detail || null : null, source: p.source || null };
   };
   return (cfg.prealables || []).flatMap((p) => (p.parDeclarant ? declarants(cal, an).map((d) => ligne(p, `${p.id}:${d}`, d)) : [ligne(p, p.id, null)]));
 }
@@ -104,7 +100,7 @@ export async function tableauSuivi(o = {}) {
   const lire = o.lire || (await import('./_souvenirs.js')).etatLire;
   const etat = Object.fromEntries(await Promise.all(clesEtat(an).map(async (k) => [k, await lire(k).catch(() => null)])));
   const ech = echeancesDeLAnnee(calendrier, an, aujourdhui);
-  const contexte = { an, aujourdhui, maintenant, etat, fiscalite, echeances: ech.liste, sansDate: ech.sansDate };
+  const contexte = { an, aujourdhui, maintenant, etat, fiscalite, echeances: ech.liste, sansDate: ech.sansDate, fraicheurJours: (suivi.seuils || {}).fraicheurJours };
   const lesEtapes = docs.methode && docs.decisions ? etapes(docs.methode, docs.decisions) : [];
   return {
     an,

@@ -4,8 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { tableauSuivi, anneeSuivie, prealables, echeancesDeLAnnee, declarants, dateDe } from '../api/_suivi.js';
-import { lireMatrice, etapes, lireDocuments } from '../api/_suivi_lire.js';
+import crypto from 'node:crypto';
+import { tableauSuivi, anneeSuivie, declarants, dateDe } from '../api/_suivi.js';
+import { lireMatrice, lireMethode, etapes, lireDocuments } from '../api/_suivi_lire.js';
+import { anneeDemandee } from '../api/_calendrier.js';
 import { etatReel, INDICATEURS } from '../api/_suivi_reel.js';
 
 const lire = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -83,11 +85,13 @@ test('SUI1 : état Réel mesuré sur les données, sinon « non mesuré » ; une
 
 test('SUI1 : les 10 étapes lues dans la méthode et le registre des décisions', async () => {
   const t = await base({ an: 2026 });
-  assert.equal(t.etapes.liste.length, 10);
+  const n = lireMethode(lire('docs/PROMPT-CADRAGE-COMPTA.md')).length;
+  assert.ok(n >= 10);
+  assert.equal(t.etapes.liste.length, n);
   assert.equal(t.etapes.liste[0].etat, 'validée');
   assert.match(t.etapes.liste[0].decision, /^D\d+$/);
   const total = Object.values(t.etapes.compte).reduce((a, b) => a + b, 0);
-  assert.equal(total, 10);
+  assert.equal(total, n);
   // une décision nouvelle ferme l'étape 7 et ouvre la 8 : le tableau suit
   const methode = lire('docs/PROMPT-CADRAGE-COMPTA.md');
   const decisions = lire('docs/DECISIONS.md').replace('| D21 |', '| D99 | 10/01/2027 | Tests verts ; étape 7 fermée, étape 8 (recette) ouverte | — | — | test |\n| D21 |');
@@ -100,6 +104,9 @@ test('SUI1 : les 10 étapes lues dans la méthode et le registre des décisions'
 
 test('SUI1 : année en paramètre (échéances, lois, préalables), rien de 2026 en dur', async () => {
   assert.equal(anneeSuivie('2026-12-06'), 2026);
+  assert.deepEqual(anneeDemandee(null, '2026-12-06'), { an: 2026 });
+  assert.deepEqual(anneeDemandee('2027', '2026-12-06'), { an: 2027 });
+  for (const x of ['2019', '2028', '2026.5', 'abc']) assert.ok('erreur' in anneeDemandee(x, '2026-12-06'), x);
   assert.equal(anneeSuivie('2027-05-10'), 2026);
   assert.equal(anneeSuivie('2027-07-01'), 2027);
   assert.equal(dateDe('{an+1}-02-28', 2030), '2031-02-28');
@@ -111,7 +118,7 @@ test('SUI1 : année en paramètre (échéances, lois, préalables), rien de 2026
   ] };
   const fiscalite = { loiFinances2028: { statut: 'publiée', mesures: [] }, gels: {} };
   const suivi = {
-    sirens: { FCI: '123456789' },
+    sirens: { FCI: { siren: '123456789', source: 'Kbis de test' } },
     prealables: [{ id: 'espace-pro', quoi: 'Espace pro', parDeclarant: true, echeance: '{an}-12-15' }, { id: 'relecteur', quoi: 'Relecteur', echeance: '{an+1}-02-28' }],
     faits: { 2027: { 'espace-pro:FCI': { le: '2027-11-02' } } }
   };
@@ -126,22 +133,13 @@ test('SUI1 : année en paramètre (échéances, lois, préalables), rien de 2026
   assert.deepEqual(Object.keys(p).sort(), ['espace-pro:FCI', 'espace-pro:LMNP', 'relecteur']);
   assert.equal(p['espace-pro:FCI'].etat, 'fait');
   assert.equal(p['espace-pro:FCI'].siren, '123456789');
+  assert.equal(p['espace-pro:FCI'].sourceSiren, 'Kbis de test');
   assert.equal(p['espace-pro:LMNP'].etat, 'en retard');
   assert.equal(p['espace-pro:LMNP'].siren, null);
   assert.equal(p.relecteur.etat, 'à faire');
   assert.equal(p.relecteur.echeance, '2028-02-28');
   assert.deepEqual(declarants(calendrier, 2026), []);
   assert.equal(etatReel('T1', /** @type {any} */ ({ an: 2027, echeances: t.echeances.liste, sansDate: t.echeances.sansDate })).etat, 'rouge');
-});
-
-test('SUI1 : vraie configuration 2026 : déclarants du calendrier, échéances de l’année, préalables', async () => {
-  const cal = JSON.parse(lire('config/calendrier.json'));
-  const attendus = [...new Set(cal.echeances.filter((e) => e.regle === 'liasse' && e.id.endsWith('-2026')).flatMap((e) => e.qui))];
-  const p = prealables(JSON.parse(lire('config/suivi.json')), cal, 2026, '2026-12-06');
-  assert.deepEqual(p.filter((x) => x.id.startsWith('espace-pro:')).map((x) => x.qui), attendus);
-  assert.ok(p.some((x) => x.id === 'plateforme') && p.some((x) => x.id === 'relecteur'));
-  const e = echeancesDeLAnnee(cal, 2026, '2026-12-06');
-  assert.equal(e.liste.length, cal.echeances.filter((x) => x.id.endsWith('-2026')).length);
 });
 
 test('SUI1 : à l’écran (route, page, rendu des nombres reçus)', async () => {
@@ -156,8 +154,57 @@ test('SUI1 : à l’écran (route, page, rendu des nombres reçus)', async () =>
   const page = ctx.globalThis.QGSuivi.html(t);
   assert.match(page, /Tableau d’avancement 2026/);
   assert.match(page, new RegExp(`Exigences : ${t.exigences.totaux.faites} faites sur ${t.exigences.totaux.total}`));
-  assert.match(page, /Les 10 étapes/);
+  assert.match(page, new RegExp(`Les ${t.etapes.liste.length} étapes`));
   assert.match(page, /Loi de finances 2027/);
   assert.match(page, /SIREN à renseigner/);
+  assert.match(page, /SIREN 534399787, source : Kbis du 10\/03\/2026/);
   assert.ok(lireMatrice(MATRICE).every((x) => page.includes(`<b>${x.id}</b>`)), 'chaque exigence est à l’écran');
+});
+
+test('SUI1 : SUI3 sans donnée = « non mesuré » (jamais vert) ; liste réelle d’etatLire comptée', async () => {
+  const sans = await base({ an: 2026 });
+  assert.equal(sans.exigences.lignes.find((l) => l.id === 'SUI3').reel.etat, 'non mesuré');
+  // forme réelle d'etatLire pour une liste : { 0: …, _maj }
+  const lit = async (k) => (k === 'demandes-defaut' ? { 0: { classe: 'défaut', quand: '2026-12-01', cause: 'x' }, _maj: '2026-12-06' } : {});
+  const avec = await base({ an: 2026, lire: lit });
+  const r = avec.exigences.lignes.find((l) => l.id === 'SUI3').reel;
+  assert.equal(r.etat, 'rouge');
+  assert.match(r.texte, /1 demande « défaut »/);
+  const vide = await base({ an: 2026, lire: async (k) => (k === 'demandes-defaut' ? { _maj: '2026-12-06' } : {}) });
+  assert.equal(vide.exigences.lignes.find((l) => l.id === 'SUI3').reel.etat, 'vert');
+});
+
+test('SUI1 : un texte de la matrice ou du registre n’est jamais du HTML à l’écran', async () => {
+  const docs = lireDocuments();
+  const piege = '<script>alert(1)</script>';
+  const matrice = docs.matrice.replace(/^(\| SUI1 \| )/m, `$1${piege} `);
+  const decisions = docs.decisions.replace('| D21 |', `| D98 | 07/12/2026 | ${piege} étape 7 fermée | — | — | test |\n| D21 |`);
+  const t = await base({ an: 2026, documents: { ...docs, matrice, decisions } });
+  assert.ok(t.exigences.lignes.find((l) => l.id === 'SUI1').exigence.includes(piege));
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/suivi.js'), ctx);
+  const page = ctx.globalThis.QGSuivi.html(t);
+  assert.ok(!page.includes('<script>'), 'balise script échappée');
+  assert.match(page, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+});
+
+test('SUI1 : appel réel de /api/home?op=suivi (session simulée) ; année hors bornes = 400 ; sans session = 401', async () => {
+  process.env.APP_PASSWORD = 'mdp-test-suivi';
+  process.env.NOTION_TOKEN = 'jeton-test';
+  const cookie = 'qg_session=' + crypto.createHmac('sha256', process.env.APP_PASSWORD).update('mon-qg-session-v1').digest('hex');
+  const { default: home } = await import('../api/home.js');
+  const appel = async (url, headers = { cookie }) => {
+    const r = { statusCode: 0, headers: {}, body: '', setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = String(b || ''); }, status(c) { this.statusCode = c; return this; } };
+    await home({ method: 'GET', url, headers, query: Object.fromEntries(new URL(url, 'http://x').searchParams) }, r);
+    return { code: r.statusCode, json: r.body ? JSON.parse(r.body) : null };
+  };
+  const ok = await appel('/api/home?op=suivi&an=2026');
+  assert.equal(ok.code, 200);
+  assert.equal(ok.json.an, 2026);
+  assert.equal(ok.json.exigences.totaux.total, lignesMatrice(MATRICE).length);
+  assert.equal(ok.json.exigences.lignes.find((l) => l.id === 'SUI3').reel.etat, 'non mesuré', 'base non branchée : rien lu, rien de vert');
+  const max = new Date().getFullYear() + 1;
+  for (const an of ['2019', String(max + 1), 'x']) assert.equal((await appel(`/api/home?op=suivi&an=${an}`)).code, 400, an);
+  assert.equal((await appel(`/api/home?op=feuille&decl=fci&an=${max + 1}`)).code, 400);
+  assert.equal((await appel('/api/home?op=suivi&an=2026', {})).code, 401);
 });

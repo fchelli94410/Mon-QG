@@ -1,9 +1,21 @@
 {
-  "note": "Tableau d'avancement (SUI1, cadrage § 6). Préalables à faire avant les déclarations d'une année d'imposition « an ». « echeance » : date limite, avec {an} (année d'imposition) et {an+1} (année du dépôt). « parDeclarant » : un préalable par déclarant à SIREN (déclarants = ceux qui ont une liasse dans config/calendrier.json pour cette année). « sirens » : numéro SIREN de chaque déclarant, null tant qu'il n'est pas écrit. « faits » : par année d'imposition, ce qui est fait ; clé = id du préalable, ou id:déclarant ; valeur = { \"le\": \"AAAA-MM-JJ\", \"detail\": \"…\" }.",
+  "note": "Tableau d'avancement (SUI1, cadrage § 6). Préalables à faire avant les déclarations d'une année d'imposition « an ». « echeance » : date limite, avec {an} (année d'imposition) et {an+1} (année du dépôt). « parDeclarant » : un préalable par déclarant à SIREN (déclarants = ceux qui ont une liasse dans config/calendrier.json pour cette année). « sirens » : numéro SIREN de chaque déclarant et sa source (siren null tant qu'il n'est pas confirmé par un papier). « seuils.fraicheurJours » : âge maximum, en jours, d'une donnée de nuit (compteur des nuits, Ligne d'arrivée) pour que l'état Réel soit vert. « faits » : par année d'imposition, ce qui est fait ; clé = id du préalable, ou id:déclarant ; valeur = { \"le\": \"AAAA-MM-JJ\", \"detail\": \"…\" }.",
   "sirens": {
-    "LMNP": null,
-    "FCI": null,
-    "Chelsy": null
+    "LMNP": {
+      "siren": null,
+      "source": "à confirmer (524762275 vu, non confirmé par un papier)"
+    },
+    "FCI": {
+      "siren": "534399787",
+      "source": "Kbis du 10/03/2026, OneDrive 21.FCI/211 - Juridique"
+    },
+    "Chelsy": {
+      "siren": "535049019",
+      "source": "Kbis du 04/12/2024, OneDrive 22.Chelsy Invest/221 - Juridique"
+    }
+  },
+  "seuils": {
+    "fraicheurJours": 2
   },
   "prealables": [
     {

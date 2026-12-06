@@ -4,9 +4,11 @@
 import { reglesAVerifier, suiviLoiFinances } from './_veille.js';
 import { gelsRompus } from './_regles_gel.js';
 import { NUITS_VISEES } from './_bilan_nuit.js';
+import { DECLARATIONS } from './_signature.js';
+import { SAUVEGARDE_MAX_H } from './_porte.js';
+import { existe, listeDe } from './_etat.js';
 
 const H = 3600e3, J = 24 * H;
-export const DECLARATIONS_SIGNEES = ['lmnp', 'perso', 'fci', 'chelsy'];
 
 /** @typedef {{ etat: 'vert'|'rouge', texte: string }} Mesure */
 /** @param {string} texte @returns {Mesure} */
@@ -14,35 +16,37 @@ const vert = (texte) => ({ etat: 'vert', texte });
 /** @param {string} texte @returns {Mesure} */
 const rouge = (texte) => ({ etat: 'rouge', texte });
 const dateFr = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
-/** Valeur lue dans l'état du serveur : {} ou null = absente. */
-const present = (v) => Boolean(v && typeof v === 'object' && Object.keys(v).some((k) => k !== '_maj'));
+/** Valeur d'objet lue dans l'état du serveur ({} ou null = absente). */
+const present = (v) => existe(v) && !Array.isArray(v);
 
 /** Les clés de l'état du serveur dont les indicateurs ont besoin, pour l'année d'imposition `an`. @param {number} an */
-export const clesEtat = (an) => ['sauvegarde', 'compteur-nuits', 'demandes-defaut', 'arrivee', ...DECLARATIONS_SIGNEES.map((d) => `signature:${d}:${an}`)];
+export const clesEtat = (an) => ['sauvegarde', 'compteur-nuits', 'demandes-defaut', 'arrivee', ...DECLARATIONS.map((d) => `signature:${d}:${an}`)];
 
 /**
- * @typedef {{ an: number, aujourdhui: string, maintenant: number, etat: Record<string, any>, fiscalite: Record<string, any>, echeances: { id: string, date: string }[], sansDate: string[] }} Contexte
- * @type {Record<string, (c: Contexte) => { etat: 'vert'|'rouge', texte: string }>}
+ * @typedef {{ an: number, aujourdhui: string, maintenant: number, etat: Record<string, any>, fiscalite: Record<string, any>, echeances: { id: string, date: string }[], sansDate: string[], fraicheurJours?: number }} Contexte
+ * `fraicheurJours` (config/suivi.json › seuils) : au-delà, une donnée de nuit est périmée (robot arrêté ?).
+ * @type {Record<string, (c: Contexte) => { etat: 'vert'|'rouge'|'non mesuré', texte: string }>}
  */
 export const INDICATEURS = {
-  // T5 : la sauvegarde est restaurée chaque nuit (plus de 26 h = en retard)
+  // T5 : la sauvegarde est restaurée chaque nuit (plus de SAUVEGARDE_MAX_H heures = en retard, même seuil que la porte d'écriture)
   T5: ({ etat, maintenant }) => {
     const t = present(etat.sauvegarde) ? Date.parse(etat.sauvegarde.quand) : NaN;
     if (!Number.isFinite(t)) return rouge('aucune restauration connue');
     const h = Math.round((maintenant - t) / H);
-    return h <= 26 ? vert(`restaurée il y a ${h} h`) : rouge(`dernière restauration il y a ${h} h`);
+    return h <= SAUVEGARDE_MAX_H ? vert(`restaurée il y a ${h} h`) : rouge(`dernière restauration il y a ${h} h`);
   },
-  // SUI2 : le compteur des nuits tourne (dernière nuit comptée il y a 2 jours au plus)
-  SUI2: ({ etat, maintenant }) => {
+  // SUI2 : le compteur des nuits tourne (dernière nuit comptée il y a fraicheurJours jours au plus)
+  SUI2: ({ etat, maintenant, fraicheurJours = 2 }) => {
     const c = etat['compteur-nuits'];
     if (!present(c) || !c.date) return rouge('compteur jamais lancé');
     const age = Math.floor((maintenant - Date.parse(c.date)) / J);
     const texte = `${c.n || 0} / ${NUITS_VISEES} nuits, dernière nuit le ${dateFr(c.date)}`;
-    return age <= 2 ? vert(texte) : rouge(`${texte} (robot arrêté ?)`);
+    return age <= fraicheurJours ? vert(texte) : rouge(`${texte} (robot arrêté ?)`);
   },
-  // SUI3 : demandes « défaut » des 30 derniers jours
+  // SUI3 : demandes « défaut » des 30 derniers jours ; liste jamais écrite = « non mesuré » (jamais vert sans donnée)
   SUI3: ({ etat, maintenant }) => {
-    const liste = Array.isArray(etat['demandes-defaut']) ? etat['demandes-defaut'] : [];
+    if (!existe(etat['demandes-defaut'])) return { etat: 'non mesuré', texte: 'aucune demande classée enregistrée' };
+    const liste = listeDe(etat['demandes-defaut']);
     const depuis = new Date(maintenant - 30 * J).toISOString().slice(0, 10);
     const n = liste.filter((d) => String(d.quand || '') >= depuis).length;
     return n ? rouge(`${n} demande${n > 1 ? 's' : ''} « défaut » en 30 j`) : vert('0 demande « défaut » en 30 j');
@@ -52,9 +56,9 @@ export const INDICATEURS = {
   SUI4: (c) => arrivee(c),
   // FC1 : les feuilles de contrôle de l'année sont signées
   FC1: ({ etat, an }) => {
-    const signees = DECLARATIONS_SIGNEES.filter((d) => present(etat[`signature:${d}:${an}`]) && etat[`signature:${d}:${an}`].quand);
-    const texte = `${signees.length} / ${DECLARATIONS_SIGNEES.length} feuilles ${an} signées`;
-    return signees.length === DECLARATIONS_SIGNEES.length ? vert(texte) : rouge(texte);
+    const signees = DECLARATIONS.filter((d) => present(etat[`signature:${d}:${an}`]) && etat[`signature:${d}:${an}`].quand);
+    const texte = `${signees.length} / ${DECLARATIONS.length} feuilles ${an} signées`;
+    return signees.length === DECLARATIONS.length ? vert(texte) : rouge(texte);
   },
   // R2 : règles de l'année gelées, et pas modifiées depuis
   R2: ({ fiscalite, an }) => {
@@ -82,12 +86,12 @@ export const INDICATEURS = {
 };
 
 /** @param {Contexte} c */
-function arrivee({ etat, maintenant }) {
+function arrivee({ etat, maintenant, fraicheurJours = 2 }) {
   const a = etat.arrivee;
   if (!present(a) || !Array.isArray(a.lignes)) return rouge('Ligne d’arrivée jamais calculée sur les vraies données');
   const age = Math.floor((maintenant - Date.parse(a.quand)) / J);
   const texte = a.lignes.map((l) => `${l.nom} ${l.pct == null ? '?' : l.pct} %`).join(', ');
-  return age <= 2 ? vert(texte) : rouge(`${texte} (lue le ${dateFr(a.quand)})`);
+  return age <= fraicheurJours ? vert(texte) : rouge(`${texte} (lue le ${dateFr(a.quand)})`);
 }
 
 /**

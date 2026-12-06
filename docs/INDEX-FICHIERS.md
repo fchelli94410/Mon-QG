@@ -40,6 +40,7 @@
 | `api/_regles_gel.js` | Règles par année et gel (R1, R2, 05/12) : règles d’une année = celles qui la couvrent ; empreinte gelée dans config/fiscalite.json › gels ; règle gelée modifiée = test rouge et alerte bloquante |
 | `api/_signature.js` | « Je signe » (FCR3, 05/12) : feuille recalculée côté serveur, refus si rouge ou sans sauvegarde, signature et version gardées, ligne H4 au journal ; feuille perso |
 | `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer, suivi (tableau d'avancement, 06/12) |
+| `api/_etat.js` | Lecture de l'état du serveur dans sa vraie forme (06/12) : etatLire rend {} pour une clé absente et un objet pour une liste ; listeEtat, listeDe, valeurEtat rendent la liste ou null |
 | `api/_suivi.js` | Tableau d'avancement (SUI1, 06/12) d'une année d'imposition en paramètre : étapes, exigences Code / Réel, échéances, lois, préalables, tous calculés |
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
 | `api/_suivi_reel.js` | Tableau d'avancement : état Réel d'une exigence mesuré sur les vraies données (sauvegarde, compteur des nuits, Ligne d'arrivée, signatures, gel, loi de finances…), sinon « non mesuré » |

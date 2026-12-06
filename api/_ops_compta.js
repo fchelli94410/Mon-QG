@@ -15,10 +15,15 @@ export async function traiter(op, req, res) {
       const arrivee = String(q.get('arrivee') || '').split(',').filter(Boolean).map((x) => { const [nom, p] = x.split(':'); return { nom, pct: !p || p === '-' ? null : Number(p) }; });
       return send(res, 200, await (await import('./_bilan_nuit.js')).feuxEcran({ arrivee, vieuxManques: Number(q.get('vieux')) || 0, an: Number(q.get('an')) || null }));
     }
-    if (op === 'suivi') return send(res, 200, await (await import('./_suivi.js')).tableauSuivi({ an: Number(q.get('an')) || null }));
+    // feuille et suivi : même année par défaut et mêmes bornes (api/_calendrier.js › anneeDemandee)
+    const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+    const demande = (await import('./_calendrier.js')).anneeDemandee(q.get('an'), aujourdhui);
+    if ((op === 'suivi' || op === 'feuille') && 'erreur' in demande) return send(res, 400, { error: 'année', message: demande.erreur });
+    const an = 'an' in demande ? demande.an : 0;
+    if (op === 'suivi') return send(res, 200, await (await import('./_suivi.js')).tableauSuivi({ an, aujourdhui }));
     const s = await import('./_signature.js');
     if (op === 'feuille') {
-      const decl = String(q.get('decl') || ''), an = Number(q.get('an')) || new Date().getFullYear() - 1;
+      const decl = String(q.get('decl') || '');
       if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
       return send(res, 200, { feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an) });
     }

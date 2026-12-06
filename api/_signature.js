@@ -5,6 +5,7 @@
 // Un chiffre qui change ensuite change l'empreinte : la feuille passe « à resigner ».
 import { signer, etatSignature } from './_feuille.js';
 import { porteEcriture } from './_porte.js';
+import { valeurEtat } from './_etat.js';
 
 export const DECLARATIONS = ['lmnp', 'fci', 'chelsy', 'perso'];
 
@@ -36,7 +37,7 @@ export async function feuilleDe(decl, an, jeton) {
 export async function avecSignature(feuille, decl, an, lire) {
   if (!feuille) return feuille;
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  const s = await lit(`signature:${decl}:${an}`).catch(() => null);
+  const s = valeurEtat(await lit(`signature:${decl}:${an}`).catch(() => null)); // {} = pas signée (api/_etat.js)
   return { ...feuille, signature: { etat: etatSignature(feuille, s), quand: s ? s.quand : null, qui: s ? s.qui : null } };
 }
 

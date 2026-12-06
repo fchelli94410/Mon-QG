@@ -14,7 +14,7 @@
   const compte = (c, cles) => cles.map((k) => `${(c || {})[k] || 0} ${k}`).join(' · ');
 
   function blocEtapes(e) {
-    if (!e.lisible) return '<section class="carte2"><h3>Les 10 étapes</h3><p>Registre de la méthode illisible.</p></section>';
+    if (!e.lisible) return '<section class="carte2"><h3>Les étapes de la méthode</h3><p>Registre de la méthode illisible.</p></section>';
     const lignes = e.liste.map((x) => `<li><span><b>${x.n}. ${esc(x.nom)}</b> — ${esc(x.livrable)}${x.le ? ` <small>(${esc(x.decision)}, ${esc(x.le)})</small>` : ''}</span>${pastille(x.etat)}</li>`).join('');
     return `<section class="carte2"><h3>Les ${e.liste.length} étapes</h3><p>${esc(compte(e.compte, ['validée', 'en cours', 'à faire']))}</p><ul class="feuille">${lignes}</ul></section>`;
   }
@@ -47,7 +47,7 @@
 
   function blocPrealables(p) {
     const lignes = p.map((x) => {
-      const qui = x.qui ? ` — ${esc(x.qui)} (${x.siren ? `SIREN ${esc(x.siren)}` : 'SIREN à renseigner'})` : '';
+      const qui = x.qui ? ` — ${esc(x.qui)} (${x.siren ? `SIREN ${esc(x.siren)}${x.sourceSiren ? `, source : ${esc(x.sourceSiren)}` : ''}` : 'SIREN à renseigner'})` : '';
       const etat = x.etat === 'fait' ? pastille('vert', `fait le ${dateFr(x.le)}`) : pastille(x.etat === 'en retard' ? 'rouge' : 'gris', x.etat === 'en retard' ? `en retard (${dateFr(x.echeance)})` : `avant le ${dateFr(x.echeance)}`);
       return `<li><span><b>${esc(x.quoi)}</b>${qui}${x.detail ? ` : ${esc(x.detail)}` : ''}</span>${etat}</li>`;
     }).join('');
