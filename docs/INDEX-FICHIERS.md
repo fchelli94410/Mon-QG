@@ -14,6 +14,9 @@
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
 | `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
 | `api/_ecritures.js` | Écritures en partie double de FCI et Chelsy passées par l'outil : affectation du résultat, à-nouveaux, opérations, FEC relu, liasse de l'année en cours (provisoire) (05/12, failles A01, A03) |
+| `api/_home_ops.js` | Ops des robots GitHub sorties de `api/home.js` : fiches des pièces (`pieces`), empreintes de nuit (`empreintes`), pointage LMNP (`lmnp-pointage-sources`, `lmnp-pointage-depot`) ; jeton GitHub exigé (06/12) |
+| `api/_conservation.js` | Conservation 10 ans et export (CON1, CON2) : empreinte SHA-256, taille et date de chaque pièce (registre dans `qg_etat`), échantillon de 50 recalculé chaque nuit (op `empreintes`, 40 s au plus, 15 Mo au plus ; altération ou pièce disparue = rouge, modification datée = visible), export CSV complet (écritures, pièces, décisions) relu sans aucun service (06/12) |
+| `api/_societes_suivi.js` | Suivi des sociétés à l'IS (S3, S6, S7) : TVA de FCI = balance et Chelsy non assujettie, années d'origine des déficits et leurs FEC, dossier de dépôt au greffe et option de confidentialité (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
@@ -117,6 +120,7 @@
 |---|---|
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
+| `scripts/export-compta.mjs` | Export complet de la compta en CSV depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu avant d'être donné pour bon (CON2, 06/12) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |

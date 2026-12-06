@@ -1055,5 +1055,130 @@
   "autres": [
    "503200 (dépôt à terme : mouvements seulement à l'échéance)"
   ]
+ },
+ "tva": {
+  "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",
+  "assujettie": true,
+  "source": "balance Fideliance 2025 (comptes 445510 à 445870) ; FCI facture ses missions avec TVA (compte 445712 TVA collectée 20 %)",
+  "postes": [
+   {
+    "id": "collectee",
+    "nom": "TVA collectée",
+    "prefixes": [
+     "4457"
+    ]
+   },
+   {
+    "id": "deductible",
+    "nom": "TVA déductible",
+    "prefixes": [
+     "4456"
+    ]
+   },
+   {
+    "id": "credit",
+    "nom": "Crédit de TVA à reporter",
+    "prefixes": [
+     "44567"
+    ]
+   },
+   {
+    "id": "aDecaisser",
+    "nom": "TVA à décaisser",
+    "prefixes": [
+     "4455"
+    ]
+   },
+   {
+    "id": "regularisations",
+    "nom": "TVA sur factures non parvenues, à établir ou à régulariser",
+    "prefixes": [
+     "4458"
+    ]
+   },
+   {
+    "id": "autres",
+    "nom": "Autres comptes de TVA (remboursement, acomptes)",
+    "prefixes": [
+     "4452",
+     "4453",
+     "4454",
+     "44581",
+     "44582",
+     "44583"
+    ]
+   }
+  ]
+ },
+ "deficits": {
+  "note": "06/12/2026 (S3) : années d'origine des déficits reportables ; le FEC de chaque année d'origine est gardé tant que le déficit sert. Les 231 038 € d'avant 2025 viennent de la liasse 2025 (case 360) sans le détail par année : à retrouver dans les liasses 2033-B des années en perte.",
+  "origines": [
+   {
+    "an": null,
+    "montant": 231038,
+    "source": "liasse Fideliance 2025, 2033-B case 360 (déficits antérieurs reportés) : années d'origine à retrouver"
+   },
+   {
+    "an": 2025,
+    "montant": 31825,
+    "source": "liasse Fideliance 2025, 2033-B case 372 (déficit de l'exercice 2025)"
+   }
+  ]
+ },
+ "greffe": {
+  "note": "06/12/2026 (S6) : dossier de dépôt des comptes annuels au greffe (SARL à associé unique). Seuils et confidentialité à revérifier chaque année.",
+  "depotObligatoire": true,
+  "forme": "SARL",
+  "source": "Code de commerce : art. L223-26 (approbation dans les 6 mois), L223-31 (associé unique gérant : comptes signés déposés dans les 6 mois = comptes approuvés), L232-22 (dépôt dans le mois, 2 mois en ligne), L232-25 (confidentialité), L123-16 et D123-200 (seuils, décret 2024-152)",
+  "approbationAvant": "06-30",
+  "depotVautApprobation": true,
+  "depotVautApprobationNote": "Franck, associé unique personne physique, est le seul gérant : s'il dépose au greffe les comptes signés avant le 30/06, ce dépôt vaut approbation (art. L223-31). Sinon, approbation par décision avant le 30/06 puis dépôt dans le mois (2 mois en ligne).",
+  "delaiDepot": {
+   "mois": 1,
+   "moisEnLigne": 2
+  },
+  "seuils": {
+   "micro": {
+    "bilan": 450000,
+    "ca": 900000,
+    "salaries": 10
+   },
+   "petite": {
+    "bilan": 7500000,
+    "ca": 15000000,
+    "salaries": 50
+   }
+  },
+  "salaries": null,
+  "pieces": [
+   {
+    "id": "comptes",
+    "nom": "Comptes annuels signés par le gérant : bilan, compte de résultat (et annexe, sauf micro-entreprise)"
+   },
+   {
+    "id": "approbation",
+    "nom": "Approbation des comptes par l'associé unique (le dépôt des comptes signés avant le 30/06 vaut approbation, art. L223-31)"
+   },
+   {
+    "id": "affectation",
+    "nom": "Décision d'affectation du résultat de l'associé unique"
+   },
+   {
+    "id": "confidentialite",
+    "nom": "Déclaration de confidentialité des comptes annuels (modèle du greffe)",
+    "siConfidentialite": true
+   }
+  ],
+  "confidentialite": {
+   "activiteTitres": null,
+   "groupe": null,
+   "choix": null,
+   "note": "L'activité inscrite au Kbis inclut la gestion de participations : la confidentialité totale (micro-entreprise) est exclue par l'art. L232-25 ; reste le compte de résultat confidentiel (petite entreprise hors groupe). Décision finale à Franck.",
+   "activiteInscrite": {
+    "texte": "Conseil en systèmes et logiciels informatiques - Holding : acquisition et la gestion de participation dans des sociétés",
+    "gestionParticipations": true,
+    "source": "Kbis de FCI du 10/03/2026 (OneDrive 21.FCI/211 - Juridique), SIREN 534399787"
+   }
+  }
  }
 }

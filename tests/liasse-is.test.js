@@ -101,3 +101,19 @@ test('règles : la première qui reconnaît le compte gagne (fournisseurs d’im
   const r = classer(comptes, LIASSE_IS.bilan, () => true);
   assert.deepEqual(r.centimes, { 175: 500, 166: 200, '064': 50 });
 });
+
+// 06/12 (S4, CP24) : acomptes d'IS dus seulement si l'impôt de référence DÉPASSE 3 000 € (art. 1668, 1 du CGI)
+test('S4 : acomptes d’IS : 3 000 € = aucun acompte ; 3 001 € = acomptes dus ; impôt inconnu = rien supposé', async () => {
+  const { acomptesDus, SEUIL_ACOMPTES_IS } = await import('../api/_ecritures.js');
+  const { FISCALITE } = await import('../api/_config.js');
+  assert.equal(SEUIL_ACOMPTES_IS, FISCALITE.acomptesIS.seuil, 'seuil lu dans config/fiscalite.json, pas écrit dans le code');
+  assert.equal(FISCALITE.acomptesIS.seuil, 3000);
+  assert.match(FISCALITE.acomptesIS.source, /1668/);
+  assert.doesNotMatch(readFileSync(new URL('../api/_ecritures.js', import.meta.url), 'utf8'), /\b3000\b/);
+  assert.equal(acomptesDus(3000), false);
+  assert.equal(acomptesDus(3001), true);
+  assert.equal(acomptesDus(0), false);
+  assert.equal(acomptesDus(null), null);
+  assert.equal(acomptesDus(undefined), null);
+  assert.equal(acomptesDus(NaN), null);
+});

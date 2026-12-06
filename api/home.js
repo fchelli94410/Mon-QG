@@ -5,13 +5,14 @@ import { guard, send, notion, notionErrorMessage, DEFAULT_JOURNAL, avantCoupure 
 import { openRelances } from './_relances.js';
 import { trierMails, ligneEtat, ecrireEtat, jetonMail, dejaRepondus, AUTO, MOI_MAIL, estConnexion, inventaireDossiers, regrouperTout, jetonServeur, lignesDesMails, apprendreImportant } from './_tri.js';
 import { clientState, vientDeGithub, mailsPourClaude, enregistrerReponses } from './_direct.js';
+import { OPS_ROBOTS, opRobot } from './_home_ops.js';
 import { waitUntil } from '@vercel/functions';
 import { synchroniser, apresEnvoi, apresReception, memoireActive, filsCartes } from './_souvenirs.js';
 import { sansBalises, dernierMessage } from './journal.js';
 import { regrouper, resumer } from './_resume.js';
 import { reponsesSecours, briefSecours } from './_secours.js';
 import { retirerMail, garderMail, effacerNotif, CAT_VU, cleCourte, texteVersLiens } from './_mailtache.js';
-import { etatLMNP, chiffresLMNP, projeter, sourcesPointage, deposerPointage, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
+import { etatLMNP, chiffresLMNP, projeter, deciderPointage, lireDepenses, deciderDoc, etatCollecte, lancerAutomatisme, enregistrerBilanRobot, modifierReglages, anValide } from './_lmnp.js';
 import { existants, deposer } from './_lmnp_mails.js';
 import { resumeCoffre, enregistrerCoffre, comptesPourRobot } from './_lmnp_coffre.js';
 import { etatGestion, deciderGestion } from './_gestion.js';
@@ -314,18 +315,9 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     res.statusCode = 202;
     return res.end();
   }
-  if (op === 'pieces') { if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' }); try { const at = await jetonServeur('Files.Read.All offline_access'), q = new URL(req.url, 'http://x').searchParams; return at ? send(res, 200, await (await import('./_pieces.js')).passerPieces(at, { domaine: q.get('domaine') || 'lmnp', an: q.get('an'), budgetMs: 45000, part: Number(q.get('part')) || 0, parts: Math.min(Number(q.get('parts')) || 1, 8) })) : send(res, 503, { error: 'onedrive' }); } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); } } // 05/12 (plan collecte sans trou, étape 1) : fiches des pièces, un lot borné par appel (robot pieces.yml)
-  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture ; pointage bancaire (robot GitHub) : sources à pointer, puis dépôt du résultat dans OneDrive
-  if (op === 'lmnp-pointage-sources' || op === 'lmnp-pointage-depot') {
-    if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
-    try {
-      const at = await jetonServeur('Files.ReadWrite offline_access');
-      if (!at) return send(res, 503, { error: 'onedrive' });
-      const an = Number(new URL(req.url, 'http://x').searchParams.get('an')) || new Date().getFullYear();
-      if (op === 'lmnp-pointage-sources') return send(res, 200, await sourcesPointage(at, an));
-      return send(res, 200, await deposerPointage(at, an, (req.body && typeof req.body === 'object') ? req.body : {}));
-    } catch (e) { console.warn(op, e.message); return send(res, 500, { error: 'serveur', message: e.message }); }
-  }
+  // 06/12 : ops des robots GitHub (fiches et empreintes des pièces, pointage LMNP) : api/_home_ops.js
+  if (OPS_ROBOTS.includes(op)) return opRobot(op, req, res, { send, vientDeGithub, jetonServeur });
+  // Robots des sites LMNP (GitHub Actions, jeton GitHub vérifié) : liste des fichiers déjà rangés, puis dépôt d'une facture
   if (op === 'lmnp-existants' || op === 'lmnp-depot' || op === 'lmnp-identifiants') {
     if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
     try {

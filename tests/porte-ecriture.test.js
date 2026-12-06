@@ -24,7 +24,7 @@ test('porte : écriture refusée avec un message clair (423) ; acceptée si la s
 test('la porte est appelée avant chaque écriture compta', async () => {
   const { readFileSync } = await import('node:fs');
   const lmnp = readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8'), gestion = readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8'), pieces = readFileSync(new URL('../api/_pieces.js', import.meta.url), 'utf8');
-  for (const [src, f] of [[lmnp, 'ajouterChargeLMNP'], [lmnp, 'majReportLMNP'], [lmnp, 'deciderDoc'], [lmnp, 'deciderPointage'], [gestion, 'deciderGestion'], [gestion, 'noterChiffre'], [pieces, 'passerPieces']]) {
+  for (const [src, f] of [[lmnp, 'ajouterChargeLMNP'], [lmnp, 'majReportLMNP'], [lmnp, 'deciderDoc'], [lmnp, 'deciderPointage'], [gestion, 'deciderGestion'], [gestion, 'noterChiffre'], [pieces, 'passerPieces'], [pieces, 'verifierEmpreintes']]) {
     const i = src.indexOf(`export async function ${f}(`);
     assert.ok(i >= 0, f);
     assert.ok(/await porteEcriture\(\)/.test(src.slice(i, i + 700)), `${f} passe par la porte`);

@@ -117,11 +117,11 @@ liées : T9, SUI2, SUI3.
 | C3 | Parts des SCI depuis leurs comptes | M | Off. | 146 + 1 872 + 1 943 € = liasse | tests/participations.test.js | fait | daté (plaquettes été 2027) | 0 |
 | S1 | FEC conforme par société, accepté par Test Compta Demat chaque année | M | Off. (art. A47 A-1 LPF ; 5 000 € d'amende) | FEC 2026 de FCI et de Chelsy acceptés sans erreur | tests/ecritures.test.js (format) | partiel (format relu) | à faire (Test Compta Demat) | 1 |
 | S2 | Écritures validées non modifiables ; correction par écriture inverse ; exercice clos | M | Off. (BOI-BIC-DECLA-30-10-20-40) | une modification d'écriture validée est refusée | à écrire (étape 5) | à faire (structure Supabase : décision de Franck, étape 4) | à faire | 2 |
-| S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | S | Off. | FEC de chaque année d'origine retrouvé | à écrire (étape 5) | à faire | à vérifier | 0,5 |
-| S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | S | Off. | règle testée à 3 000 € et 3 001 € | tests/liasse-is.test.js | partiel (saisie) | à vérifier | 0,5 |
+| S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | S | Off. | FEC de chaque année d'origine retrouvé | tests/societes-suivi.test.js | partiel (origine 2025 seule connue) | à vérifier | 0,5 |
+| S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | S | Off. | règle testée à 3 000 € et 3 001 € | tests/liasse-is.test.js | fait | à vérifier | 0,5 |
 | S5 | Comptes annuels et décision d'approbation et d'affectation du résultat, par société | M | Off. (Code de commerce, 30/06) | documents 2026 prêts au 15/06/2027 | tests/ecritures.test.js (affectation) | partiel (affectation calculée) | à faire | 1,5 |
-| S6 | Dossier de dépôt au greffe (option de confidentialité) | S | Off. | dossier 2026 prêt au 30/06/2027 | à écrire (étape 5) | à faire | à faire | 1 |
-| S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | S | Off. | montants de TVA FCI = balance | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| S6 | Dossier de dépôt au greffe (option de confidentialité) | S | Off. | dossier 2026 prêt au 30/06/2027 | tests/societes-suivi.test.js | partiel (liste et confidentialité ; choix à faire) | à faire | 1 |
+| S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | S | Off. | montants de TVA FCI = balance | tests/societes-suivi.test.js | partiel (TVA = balance) | à vérifier | 0,5 |
 
 ### 4.5 Feuille de contrôle et dépôt
 
@@ -169,8 +169,8 @@ liées : T9, SUI2, SUI3.
 | SEC1 | Interdits bloqués techniquement : aucun dépôt ni envoi automatique ; aucune écriture sur les vraies données sans sauvegarde | M | Cad. | la tentative est refusée par un hook ou une permission, pas seulement par un texte | à écrire (étape 5) | à faire | à faire | 1 |
 | SEC2 | Rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA | M | Off. (RGPD) | un tel fichier n'est jamais lu par l'IA | à écrire (étape 5) | à faire | à faire | 0,5 |
 | SEC3 | Aucun mot de passe impots.gouv ou FranceConnect gardé ; aucune connexion à impots.gouv | M | Cad. | aucun tel secret dans le code, la config ou la base | tests/garde-fous.test.js | fait (aucun) | fait | 0 |
-| CON1 | Conservation 10 ans : empreinte et date de chaque pièce | S | Off. (L123-22 C. com.) | empreinte vérifiée chaque nuit sur un échantillon | à écrire (étape 5) | partiel (fiches) | à faire | 1 |
-| CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | S | Cad. | export relu sans aucun de ces services | à écrire (étape 5) | à faire | à faire | 1,5 |
+| CON1 | Conservation 10 ans : empreinte et date de chaque pièce | S | Off. (L123-22 C. com.) | empreinte vérifiée chaque nuit sur un échantillon | tests/conservation.test.js | partiel (empreintes + échantillon de nuit) | à faire | 1 |
+| CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | S | Cad. | export relu sans aucun de ces services | tests/conservation.test.js | partiel (CSV ; PDF à faire) | à faire | 1,5 |
 
 ### 4.9 Pas maintenant (W)
 
