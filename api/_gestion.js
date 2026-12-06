@@ -406,6 +406,7 @@ async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps, annulees
     return d;
   }, (e) => { if (e.reconnect) throw e; erreur = `décisions du pointage non lues (${e.message}) : dépenses PayPal jugées sans elles`; return {}; });
   // 06/12 (COL5, règle perso des dons) : reçus fiscaux de l'année (tests : deps.recusDons) ; dossier non lu = reçus « non vérifié »
+  // (un appelant qui passe son propre `lire` doit passer aussi deps.recusDons : sinon dossier « non lu », dons « à justifier »)
   let recus = null, erreurRecus = null;
   if (depenses.some((d) => d.don)) {
     const r0 = deps.recusDons;
