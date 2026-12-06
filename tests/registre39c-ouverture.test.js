@@ -92,3 +92,36 @@ test('L6 ouverture : config/lmnp.json, chaque bien a sa source ; déduit inconnu
   assert.equal(o.total.deduit, Math.round(co.total.deduit * 100));
   assert.equal(ouvertureDe(null), null);
 });
+
+test('L6 ouverture (relecture) : appliquée avant le premier registre gardé ; registre 2025 compris dans l’ouverture, écart signalé', async () => {
+  const o = ouv({ cumul: 1000000, complet: true, depuis: 2019 });
+  const r25 = registreDe(e, 2025); // signé sans l'ouverture : cumul de 2025 seul
+  const lire = async (k) => (k === 'registre39c:2025' ? r25 : null);
+  const r26 = registreDe(e, 2026, {}, await cumulDuRegistre(2026, lire, o));
+  const d26 = r26.biens.find((b) => b.nom === 'Arles').deduit, d25 = r25.biens.find((b) => b.nom === 'Arles').deduit;
+  assert.equal(r26.biens.find((b) => b.nom === 'Arles').cumulDeduit, 1000000 + d26);
+  const c = cumulAmortissements([r25, r26], o);
+  assert.equal(c.parBien.Arles.cumul, 1000000 + d26); assert.equal(c.parBien.Arles.complet, true); assert.equal(c.parBien.Arles.depuis, 2019);
+  assert.equal(c.parBien.Arles.parAn[2025], d25);
+  const ec = c.constats.filter((x) => x.bien === 'Arles');
+  assert.equal(ec.length, 1); assert.equal(ec[0].code, 'cumul_amortissements_ecart'); assert.equal(ec[0].periode, '2025');
+  // Courbevoie, hors ouverture : chaîne des registres 2025 + 2026, sans écart
+  assert.equal(c.parBien.Courbevoie.cumul, r25.biens.find((b) => b.nom === 'Courbevoie').deduit + r26.biens.find((b) => b.nom === 'Courbevoie').deduit);
+  assert.ok(!c.constats.some((x) => x.bien === 'Courbevoie'));
+  // registre 2025 signé avec le même cumul que l'ouverture : aucun écart
+  const r25bon = { ...r25, biens: r25.biens.map((b) => (b.nom === 'Arles' ? { ...b, cumulDeduit: 1000000, cumulComplet: true, cumulDepuis: 2019 } : b)) };
+  assert.deepEqual(cumulAmortissements([r25bon, r26], o).constats, []);
+  // cumul signé en 2026 faux d'un centime : écart
+  const r26faux = { ...r26, biens: r26.biens.map((b) => (b.nom === 'Arles' ? { ...b, cumulDeduit: b.cumulDeduit + 1 } : b)) };
+  assert.ok(cumulAmortissements([r25bon, r26faux], o).constats.some((x) => x.bien === 'Arles' && x.periode === '2026'));
+});
+
+test('L6 ouverture (chemin réel) : cumulAvecAnnee lit la config ; 5 biens à cumul inconnu, total ouverture 135 192,42 €', async () => {
+  const noms = ['Arles', 'Courbevoie', 'Le Havre', 'Montévrain', 'Saint-Maurice'];
+  const e5 = etat39C(noms.map((nom) => ({ nom, amort: 100000, recettes: 1000000, charges: 500000 })), { B: 0, C: 0, G: 0 });
+  const c = await cumulAvecAnnee(2026, e5, rien);
+  assert.deepEqual(Object.keys(c.parBien).sort(), noms);
+  for (const n of noms) { assert.equal(c.parBien[n].cumul, null, n); assert.equal(c.parBien[n].complet, false, n); assert.equal(c.parBien[n].ouverture, null, n); }
+  assert.equal(c.ouverture.au, '2025-12-31');
+  assert.equal(c.ouverture.total.deduit, 13519242); assert.equal(c.ouverture.total.complet, true);
+});

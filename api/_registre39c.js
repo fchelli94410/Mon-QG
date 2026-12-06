@@ -67,16 +67,19 @@ export async function cumulDuRegistre(an, lire, ouv) {
   const noms = [...new Set([...Object.keys(o.parBien), ...Object.keys(reg)])];
   return Object.fromEntries(noms.map((n) => [n, /** @type {Prec} */ (plusParlant(o.parBien[n], reg[n]))]));
 }
+/** Constat « cumul gardé ≠ cumul affiché ». @param {string} nom @param {number} an @param {number} g @param {number} somme @param {string} quoi */
+const ecart = (nom, an, g, somme, quoi) => ({ code: 'cumul_amortissements_ecart', bien: nom, periode: String(an), montant: (g - somme) / 100, detail: `${nom} : cumul gardé ${g / 100} € au 31/12/${an}, ${quoi} ${somme / 100} € (écart ${(g - somme) / 100} €)` });
 /**
  * L6 : cumul des amortissements réellement déduits par bien = somme des années gardées (registres 39 C successifs).
  * Rend { parBien: { nom: { parAn: { an: centimes|null }, cumul: centimes|null, complet, depuis } }, constats }. Une année au déduit
  * inconnu (ancien format) ou une année absente rend le cumul inconnu (« à reprendre »), sans alerte d'écart inventée ; un cumul
  * gardé qui ne fait pas la somme d'années toutes connues = constat « cumul_amortissements_ecart » à vérifier.
- * Ouverture (cumul au 31/12 de ouv.an) : point de départ d'un bien qui apparaît au registre de ouv.an + 1 ; registre de ouv.an + 1 absent = trou.
+ * Ouverture (cumul au 31/12 de ouv.an) : point de départ du bien avant son premier registre gardé ; registres jusqu'à ouv.an affichés, pas ajoutés ;
+ * registre de ouv.an + 1 absent = trou.
  * @param {{ an: number, biens: any[] }[]} registres @param {Ouverture|null} [ouv]
  */
 export function cumulAmortissements(registres, ouv = null) {
-  /** @type {Record<string, { parAn: Record<string, number|null>, somme: number, connu: boolean, complet: boolean, depuis: number, ouverture?: number|null }>} */
+  /** @type {Record<string, { parAn: Record<string, number|null>, somme: number, connu: boolean, complet: boolean, depuis: number, ouverture?: number|null, ouv?: boolean }>} */
   const x = {}; const constats = []; let trou = false;
   const tries = [...(registres || [])].filter((r) => r && Array.isArray(r.biens)).sort((a, b) => a.an - b.an);
   if (ouv && tries.length && tries[0].an > ouv.an + 1) {
@@ -85,20 +88,27 @@ export function cumulAmortissements(registres, ouv = null) {
   }
   tries.forEach((r, k) => {
     if (k > 0 && r.an !== tries[k - 1].an + 1) {
-      trou = true; Object.values(x).forEach((v) => { v.connu = false; });
-      constats.push({ code: 'cumul_amortissements_ecart', periode: String(r.an), detail: `registre 39 C de ${tries[k - 1].an + 1}${r.an - 1 > tries[k - 1].an + 1 ? ` à ${r.an - 1}` : ''} absent : cumul des amortissements déduits à reprendre` });
+      const couvert = !!ouv && r.an <= ouv.an + 1; // années manquantes toutes comprises dans le cumul d'ouverture
+      if (!couvert) trou = true;
+      Object.values(x).forEach((v) => { if (!(couvert && v.ouv)) { v.connu = false; v.complet = false; } });
+      constats.push({ code: 'cumul_amortissements_ecart', periode: String(r.an), detail: `registre 39 C de ${tries[k - 1].an + 1}${r.an - 1 > tries[k - 1].an + 1 ? ` à ${r.an - 1}` : ''} absent : cumul des amortissements déduits à reprendre${couvert ? ' (sauf biens repris au cumul d\'ouverture)' : ''}` });
     }
     for (const b of r.biens) {
-      const p = ouv && r.an === ouv.an + 1 ? ouv.parBien[b.nom] : undefined;
+      // L6 (relecture 06/12) : l'ouverture s'applique avant le premier registre gardé du bien, même si des registres de l'année d'ouverture ou d'avant existent
+      const p = ouv && r.an <= ouv.an + 1 ? ouv.parBien[b.nom] : undefined;
       const sansDebut = k === 0 && trou; // registre de l'année qui suit l'ouverture absent
-      const v = x[b.nom] || (x[b.nom] = p ? { parAn: {}, somme: p.cumul ?? 0, connu: p.cumul != null, complet: p.complet, depuis: p.depuis ?? r.an, ouverture: p.cumul }
+      const v = x[b.nom] || (x[b.nom] = p ? { parAn: {}, somme: p.cumul ?? 0, connu: p.cumul != null, complet: p.complet, depuis: p.depuis ?? r.an, ouverture: p.cumul, ouv: true }
         : { parAn: {}, somme: 0, connu: !sansDebut, complet: b.cumulComplet === true, depuis: r.an });
       const d = deduitDe(b); v.parAn[r.an] = d;
+      const g = b.cumulDeduit;
+      if (v.ouv && ouv && r.an <= ouv.an) { // année déjà comprise dans l'ouverture : affichée, pas ajoutée ; cumul signé ≠ ouverture = à vérifier
+        if (r.an === ouv.an && v.connu && Number.isInteger(g) && g !== v.somme) constats.push(ecart(b.nom, r.an, g, v.somme, 'cumul d\'ouverture'));
+        continue;
+      }
       if (d == null) { v.connu = false; continue; }
       if (!v.connu) continue;
       v.somme += d;
-      const g = b.cumulDeduit;
-      if (Number.isInteger(g) && (b.cumulDepuis == null || b.cumulDepuis === v.depuis) && g !== v.somme) constats.push({ code: 'cumul_amortissements_ecart', bien: b.nom, periode: String(r.an), montant: (g - v.somme) / 100, detail: `${b.nom} : cumul gardé ${g / 100} € au 31/12/${r.an}, somme des années ${v.somme / 100} € (écart ${(g - v.somme) / 100} €)` });
+      if (Number.isInteger(g) && (v.ouv || b.cumulDepuis == null || b.cumulDepuis === v.depuis) && g !== v.somme) constats.push(ecart(b.nom, r.an, g, v.somme, 'somme des années'));
     }
   });
   const parBien = Object.fromEntries(Object.entries(x).map(([nom, v]) => [nom, { parAn: v.parAn, cumul: v.connu ? v.somme : null, complet: v.connu && v.complet && !trou, depuis: v.depuis, ...(v.ouverture !== undefined ? { ouverture: v.ouverture } : {}) }]));
