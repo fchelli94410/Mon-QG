@@ -526,9 +526,11 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     const { coeur } = await import('./_coeur/index.js'); const k = coeur({ qui: 'tri' });
     const config = await import('./_config.js');
     const r = await P.veilleMails(inbox, { etatLire, etatEcrire, poser: (q) => k.poserQuestion(q), config, auj: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()),
-      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesFranck: /** @type {any} */ (reglesFranck) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)) });
+      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesFranck: /** @type {any} */ (reglesFranck) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)),
+      entetes: async (m) => (await gget(j.at, `/me/messages/${m.id}?$select=internetMessageHeaders`)).internetMessageHeaders || [] });
     if (r.questions || r.premier) console.log('veille expéditeurs :', JSON.stringify(r));
   } catch (e) { console.warn('veille expéditeurs', e.message); } });
+  if (!nuit && coeurActif() && reportees.includes('veille expéditeurs')) await (async () => { const { etatLire, etatEcrire } = await import('./_souvenirs.js'); await (await import('./_papiers_demandes.js')).memoriserVeille(inbox, { etatLire, etatEcrire }); })().catch((e) => console.warn('veille mise de côté', e.message)); // sautée faute de temps : mails gardés
 
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };
