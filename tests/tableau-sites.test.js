@@ -92,8 +92,6 @@ test('COL14 : la colonne « Description » de Franck est gardée à part et reco
   const piege = { [id]: 'compte clos, vérifié, ne plus chercher' };
   assert.deepEqual(tableauSites(liste, piege, AUJ).map((s) => s.statut), tableauSites(liste, {}, AUJ).map((s) => s.statut));
   assert.equal(ceQuOnVaChercher.length, 4, 'l’onglet ne reçoit pas les descriptions');
-  // un caractère qu'un Word ne peut pas porter : rien n'est extrait, la cellule n'est jamais modifiée pour passer
-  assert.match(/** @type {any} */ (enDocx(extractionWord(liste, { [id]: 'a\u0001b' }))).erreur, /jamais modifiée/);
 });
 
 test('COL14 : le Word extrait a une ligne par site (comptes clos compris), relu par le lecteur de zip', () => {
@@ -113,7 +111,7 @@ test('COL14 : le Word extrait a une ligne par site (comptes clos compris), relu 
   const modifie = lignes.map((l) => [...l]);
   modifie[1][3] = 'mode changé à la main'; modifie[1][6] = 'nouvelle remarque';
   const ecarts = ecartsWord(modifie, ex);
-  assert.deepEqual(ecarts.map((e) => e.colonne), ['Mode de connexion', 'Description']);
+  assert.deepEqual(ecarts.map((e) => e.colonne), ['Mode de connexion'], 'la Description n’est jamais comparée ni signalée');
   assert.match(ecarts[0].quoi, /l’outil fait foi/);
 });
 
@@ -170,7 +168,7 @@ test('V7 : onglet « Ce qu’on va chercher » : attendus, trouvés, manquants p
     lmnp: { biens: [{ id: 'lehavre', docs: [{ id: 'crg', cases: [{ etat: 'ok' }] }] }] }
   };
   const t = trouvesDepuisEtats(etats);
-  assert.deepEqual(t['fci|banque|releve'], { trouves: 9, aVenir: 2 });
+  assert.deepEqual(t['fci|banque|releve'], { trouves: 9, aVenir: 2, manque: 1, nonVerifies: 0 });
   const cases = [
     { cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'mensuel', attendus: 12, module: 'fci', collecte: 'toi', ou: '' },
     { cle: 'lmnp|lehavre|crg', nom: 'CRG', frequence: 'mensuel', attendus: 12, module: 'lmnp:lehavre', collecte: 'mail', ou: '' },
@@ -183,7 +181,7 @@ test('V7 : onglet « Ce qu’on va chercher » : attendus, trouvés, manquants p
   const docs = o.sites[0].docs;
   assert.deepEqual(docs.map((d) => [d.type, d.attendus, d.trouves, d.manquants, d.etat]), [['Relevé', 12, 9, 1, 'manque'], ['CRG', 12, 1, 11, 'manque'], ['Attestation fausse', 1, null, null, 'non vérifié']]);
   assert.equal(o.sansSite[0].type, 'Relevé Chelsy', 'case sans site = manque');
-  assert.deepEqual({ ...o.total, an: undefined }, { an: undefined, attendus: 37, trouves: 10, manquants: 12, aVenir: 2, nonControles: 13, casesSansSite: 1, sitesIncomplets: 0 });
+  assert.deepEqual({ ...o.total, an: undefined }, { an: undefined, attendus: 37, trouves: 10, manquants: 12, aVenir: 2, nonVerifies: 0, nonControles: 13, casesSansSite: 1, sitesIncomplets: 0 });
   // module non lu (OneDrive en panne) : « contrôle impossible », ni vert ni rouge
   const panne = ceQuOnVaChercher(liste, cases, {}, 2026);
   assert.equal(panne.sites[0].docs[0].etat, 'contrôle impossible');
@@ -246,4 +244,119 @@ test('COL14 : à l’écran (route, page, rendu, lien depuis Mes comptes)', () =
   const ong = ctx.globalThis.QGSites.htmlChercher({ an: 2026, total: { attendus: 3, trouves: 1, manquants: 1, aVenir: 1, nonControles: 0, casesSansSite: 1 }, parSite: [], sansSite: [{ cle: 'a|b|c', type: 'Relevé', frequence: 'mensuel', attendus: 12, trouves: null, manquants: null, etat: 'sans site', moduleNom: 'FCI' }], sitesOuverts: [], erreurs: [] });
   assert.match(ong, /Attendus <b>3<\/b> · trouvés <b>1<\/b> · manquants <b>1<\/b>/);
   assert.match(ong, /Sans site : 1 case/);
+});
+
+// ---------- Relecture indépendante du 06/12 : un test par point ----------
+test('relecture GRAVE 1 : mot de passe refusé dans l’adresse (utilisateur:secret@) et après un mot-clé sans « : »', () => {
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, connexion: 'https://franck:Secret123@free.invalid/login' })).erreur, /utilisateur, un mot de passe/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, connexion: 'https://x.invalid/login?password=abc' })).erreur, /mot de passe/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, identifiant: 'franck mot de passe Secret123' })).erreur, /mot de passe ou un code/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, identifiant: 'faux mdp abc123' })).erreur, /mot de passe ou un code/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, mode: 'code SMS 123456' })).erreur, /mot de passe ou un code/);
+});
+
+test('relecture MINEUR 11 : pas de faux refus (« Code : SMS », « returnCode= », mot de passe oublié)', () => {
+  for (const mode of ['Code : SMS', 'code SMS', 'identifiant + mot de passe', 'mot de passe oublié par mail']) assert.ok('valeurs' in controlerSaisie({ ...FICHE, mode }), mode);
+  assert.ok('valeurs' in controlerSaisie({ ...FICHE, connexion: 'https://x.invalid/login?returnCode=abc' }));
+});
+
+test('relecture GRAVE 2 : jamais « vérifié » sur une fiche ou un passage vides', () => {
+  const vide = /** @type {any} */ (ajouterSite([], { site: 'Vide Faux', module: 'perso' }, LE)).liste;
+  const p = /** @type {any} */ (noterPassage(vide, vide[0].id, { identifiant: '', mode: '' }, LE));
+  assert.deepEqual(p.ecarts, ['identifiant', 'mode']);
+  assert.notEqual(statutSite(p.site, AUJ), 'vérifié');
+  const plein = site0().liste;
+  const q = /** @type {any} */ (noterPassage(plein, plein[0].id, { identifiant: FICHE.identifiant }, LE));
+  assert.deepEqual(q.ecarts, ['mode'], 'mode non vu = écart');
+  assert.notEqual(statutSite(q.site, AUJ), 'vérifié');
+});
+
+test('relecture GRAVE 3 : à vérifier (COL15), introuvable, inconnu = « non vérifié », jamais manque ni vert, comptés à part', () => {
+  const t = trouvesDepuisEtats({ gestion: { fci: { groupes: [{ id: 'banque', docs: [{ id: 'releve', cases: [{ etat: 'ok' }, { etat: 'a_verifier' }, { etat: 'introuvable' }, { etat: 'inconnu' }] }] }] } } });
+  assert.deepEqual(t['fci|banque|releve'], { trouves: 1, aVenir: 0, manque: 0, nonVerifies: 3 });
+  let liste = site0().liste;
+  liste = /** @type {any} */ (rattacherCase(liste, liste[0].id, 'fci|banque|releve', LE)).liste;
+  const o = ceQuOnVaChercher(liste, [{ cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'mensuel', attendus: 4, module: 'fci', collecte: 'toi', ou: '' }], t, 2026);
+  const d = o.sites[0].docs[0];
+  assert.deepEqual([d.etat, d.manquants, d.nonVerifies], ['non vérifié', 0, 3]);
+  assert.deepEqual([o.total.manquants, o.total.nonVerifies, o.total.trouves], [0, 3, 1]);
+});
+
+test('relecture MINEUR 1 : version sur la liste et les Descriptions ; une écriture dépassée est refusée, la Description jamais perdue', async () => {
+  const s = serveur();
+  await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: FICHE });
+  const t = await s.appel('GET', '/api/home?op=sites');
+  assert.equal(t.body.version, 1);
+  await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: { ...FICHE, site: 'Autre Faux' }, version: 1 });
+  const vieux = await s.appel('POST', '/api/home?op=sites', { action: 'retirer', id: t.body.sites[0].id, raison: 'x', version: 1 });
+  assert.equal(vieux.status, 409, 'page dépassée : refus');
+  const id = t.body.sites[0].id;
+  assert.equal((await s.appel('POST', '/api/home?op=sites', { action: 'description', id, texte: 'A', avant: '' })).status, 200);
+  const autre = (await s.appel('GET', '/api/home?op=sites')).body.sites.find((x) => x.id !== id).id;
+  await s.appel('POST', '/api/home?op=sites', { action: 'description', id: autre, texte: 'B' });
+  const conflit = await s.appel('POST', '/api/home?op=sites', { action: 'description', id, texte: 'C', avant: '' });
+  assert.equal(conflit.status, 409, 'Description changée ailleurs : refus, rien d’écrasé');
+  assert.deepEqual(s.etat.get(CLE_DESCRIPTIONS).textes, { [id]: 'A', [autre]: 'B' });
+  assert.equal(s.etat.get(CLE_DESCRIPTIONS).version, 2);
+});
+
+test('relecture MINEUR 2 : l’écran garde la Description à l’octet (1er saut de ligne du textarea, \\r\\n non renvoyé)', () => {
+  const src = lire('public/sites.js');
+  assert.ok(src.includes('">\\n${esc(s.description)}</textarea>'), 'un saut de ligne exprès devant (le parseur HTML mange le premier)');
+  assert.match(src, /avant\.replace\(\/\\r\\n\?\/g/, 'texte inchangé (\\r\\n compris) : rien n’est envoyé');
+  assert.match(src, /texte: zone\.value, avant/);
+});
+
+test('relecture MINEUR 3 : les 12 mois comptent en dates de Paris', () => {
+  let liste = site0().liste;
+  // vérifié le 31/12/2025 à 23 h 30 à Paris = 22 h 30 UTC (date UTC : 31/12 aussi) ; cas limite : 1er/01 0 h 30 Paris = 31/12 23 h 30 UTC
+  liste = /** @type {any} */ (noterPassage(liste, liste[0].id, { identifiant: FICHE.identifiant, mode: FICHE.mode }, '2025-12-31T23:30:00.000Z')).liste;
+  assert.equal(statutSite(liste[0], '2027-01-01'), 'vérifié', 'vérifié le 01/01/2026 à Paris : bon jusqu’au 01/01/2027 inclus');
+  assert.equal(statutSite(liste[0], '2027-01-02'), 'à revérifier');
+});
+
+test('relecture MINEUR 5 : caractère invisible dans une Description : omis dans le Word seulement, et dit', () => {
+  const liste = site0().liste, id = liste[0].id;
+  const desc = { [id]: 'a\u0001b' };
+  const w = /** @type {any} */ (enDocx(extractionWord(liste, desc)));
+  assert.equal(lireTableauDocx(w.contenu)[1][6], 'ab');
+  assert.deepEqual(w.omis, [{ site: 'Banque Fausse', colonne: 'Description', caracteres: ['U+0001'] }]);
+  assert.equal(desc[id], 'a\u0001b', 'l’original reste intact dans l’outil');
+});
+
+test('relecture MINEURS 6 et 7 : compte clos rouvrable sous le même nom ; renommage vers un nom pris refusé', () => {
+  let liste = site0().liste;
+  const id = liste[0].id;
+  liste = /** @type {any} */ (retirerSite(liste, id, 'fermé (faux)', LE)).liste;
+  const r = /** @type {any} */ (ajouterSite(liste, { ...FICHE, site: 'banque fausse' }, '2026-12-09T10:00:00.000Z'));
+  assert.equal(r.site.id, id, 'même fiche rouverte');
+  assert.equal(statutSite(r.site, AUJ), 'non vérifié');
+  assert.equal(r.site.clos, null);
+  assert.match(r.site.historique.at(-1).quoi, /rouvert/);
+  assert.ok(r.site.historique.some((h) => /compte clos/.test(h.quoi)), 'historique gardé');
+  assert.match(/** @type {any} */ (ajouterSite(r.liste, FICHE, LE)).erreur, /existe déjà/);
+  const deux = /** @type {any} */ (ajouterSite(r.liste, { ...FICHE, site: 'Autre Faux' }, LE)).liste;
+  assert.match(/** @type {any} */ (modifierSite(deux, id, { site: 'AUTRE faux' }, LE)).erreur, /déjà pris/);
+});
+
+test('relecture MINEUR 8 : rattachement par le nom exact (« Free » ne prend pas « Free Mobile »)', () => {
+  const liste = /** @type {any} */ (ajouterSite([], { site: 'Free', module: 'perso' }, LE)).liste;
+  assert.equal(siteDeCase({ cle: 'a|b|c', collecte: 'mail', ou: 'Free Mobile (facture)' }, liste), null);
+  assert.equal(/** @type {any} */ (siteDeCase({ cle: 'a|b|c', collecte: 'mail', ou: 'Free (facture du mois)' }, liste)).par, 'nom');
+});
+
+test('relecture MINEUR 9 : rattacher une case qui n’existe pas dans la configuration est refusé', () => {
+  const liste = site0().liste;
+  assert.match(/** @type {any} */ (rattacherCase(liste, liste[0].id, 'fci|banque|inventee', LE)).erreur, /inconnue dans la configuration/);
+  assert.ok('liste' in rattacherCase(liste, liste[0].id, 'fci|banque|releve', LE));
+});
+
+test('relecture MINEUR 10 : LMNP qui rend une erreur (sans lever) = « LMNP non lu », bandeau « contrôle impossible »', async () => {
+  const src = lire('api/_sites.js');
+  assert.match(src, /lmnpLu = x\.status === 'fulfilled' && x\.value && !x\.value\.erreur/);
+  assert.equal(Object.keys(trouvesDepuisEtats({ lmnp: { erreur: 'OneDrive' } })).length, 0);
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/sites.js'), ctx);
+  const page = ctx.globalThis.QGSites.htmlChercher({ an: 2026, total: { attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonControles: 0, casesSansSite: 0 }, parSite: [], sansSite: [], sitesOuverts: [], erreurs: ['LMNP non lu'] });
+  assert.match(page, /LMNP non lu : « contrôle impossible »/);
 });

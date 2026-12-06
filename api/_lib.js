@@ -72,7 +72,7 @@ export function isLoggedIn(req) {
 // elle ne donne que les lectures (GET) : toute écriture est refusée (403), même avec un cookie valide.
 const COOKIE_LECTURE = 'qg_lecture';
 // clés, coffre des accès, robots et tâches qui écrivent même en GET : jamais pour la session lecture seule
-const OPS_INTERDITES_LECTURE = new Set(['siri-cle', 'lmnp-coffre', 'lmnp-identifiants', 'lmnp-collecte', 'lmnp-robot-bilan', 'garde', 'maint', 'tri', 'entretien', 'regrouper', 'drapeaux', 'secours-mails', 'secours-brief', 'coeur-transfert', 'memoire', 'amails', 'reponses']);
+const OPS_INTERDITES_LECTURE = new Set(['siri-cle', 'lmnp-coffre', 'lmnp-identifiants', 'sites', 'lmnp-collecte', 'lmnp-robot-bilan', 'garde', 'maint', 'tri', 'entretien', 'regrouper', 'drapeaux', 'secours-mails', 'secours-brief', 'coeur-transfert', 'memoire', 'amails', 'reponses']);
 const valeurLecture = (secret) => crypto.createHmac('sha256', secret).update('mon-qg-lecture-v1').digest('hex');
 const egal = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 export function lectureSeule(req) {

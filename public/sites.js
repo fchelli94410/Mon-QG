@@ -21,7 +21,7 @@
     const lignes = t.sites.map((s) => `<tr data-id="${esc(s.id)}"${s.clos ? ' class="barre"' : ''}>
       <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}</td>
       <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}</td>
-      <td class="txt desc"><textarea data-description="${esc(s.id)}">${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
+      <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
     return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
@@ -40,7 +40,7 @@
       ${s.docs.length ? `<div class="defile"><table class="chiffres liste">${tete}<tbody>${s.docs.map(ligne).join('')}</tbody></table></div>` : '<p>Aucun document attendu rattaché.</p>'}</section>`).join('');
     const choix = `<option value="">rattacher à…</option>${c.sitesOuverts.map((s) => `<option value="${esc(s.id)}">${esc(s.site)}</option>`).join('')}`;
     const sans = c.sansSite.length ? `<section class="carte2"><h3>Sans site : ${c.sansSite.length} case(s) en manque</h3><p>Chaque case « toi », « mail » ou « robot » doit renvoyer à un site.</p><div class="defile"><table class="chiffres liste">${tete}<tbody>${c.sansSite.map((d) => ligne(d).replace('</tr>', `<td class="txt"><select data-rattacher="${esc(d.cle)}">${choix}</select></td></tr>`)).join('')}</tbody></table></div></section>` : '';
-    return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
+    return `<header class="haut"><h1>Ce qu’on va chercher en ${c.an}</h1><p>Attendus <b>${t.attendus}</b> · trouvés <b>${t.trouves}</b> · manquants <b>${t.manquants}</b> · à venir ${t.aVenir}${t.nonVerifies ? ` · non vérifiés ${t.nonVerifies}` : ''}${t.nonControles ? ` · non contrôlés ${t.nonControles}` : ''}${t.casesSansSite ? ` · <b>${t.casesSansSite} case(s) sans site</b>` : ''}</p>
       ${c.erreurs.length ? `<p class="erreur">${esc(c.erreurs.join(' ; '))} : « contrôle impossible », ni vert ni rouge.</p>` : ''}</header>${onglets('chercher')}${sans}${blocs}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 
@@ -56,12 +56,18 @@
     fetch(url, { credentials: 'same-origin' }).then(lire).then((j) => { donnees = j; app.innerHTML = vue === 'chercher' ? htmlChercher(j) : html(j); })
       .catch((e) => { app.innerHTML = `<p class="erreur">Indisponible : ${esc(e.message)}</p>`; });
   }
-  const agir = (corps) => api(corps).then(lire).then(afficher).catch((e) => { alert(e.message); });
+  const agir = (corps) => api(corps.action === 'description' ? corps : { ...corps, version: donnees && donnees.version }).then(lire).then(afficher).catch((e) => { alert(e.message); });
   app.addEventListener('click', (ev) => {
     const b = /** @type {HTMLElement} */ (ev.target);
     if (b.dataset.onglet) { vue = b.dataset.onglet; afficher(); return; }
     if (b.dataset.retirer) { const raison = prompt('Raison du retrait (le site passera « compte clos », son historique reste) :'); if (raison) agir({ action: 'retirer', id: b.dataset.retirer, raison }); return; }
-    if (b.dataset.enregistrer) { const zone = /** @type {HTMLTextAreaElement} */ (app.querySelector(`textarea[data-description="${CSS.escape(b.dataset.enregistrer)}"]`)); agir({ action: 'description', id: b.dataset.enregistrer, texte: zone.value }); return; }
+    if (b.dataset.enregistrer) {
+      // Description à l'octet : le texte d'origine (\r\n compris) est gardé ; rien n'est envoyé si Franck n'a rien changé
+      const id = b.dataset.enregistrer, zone = /** @type {HTMLTextAreaElement} */ (app.querySelector(`textarea[data-description="${CSS.escape(id)}"]`));
+      const avant = donnees.sites.find((x) => x.id === id).description;
+      if (zone.value === avant.replace(/\r\n?/g, '\n')) { alert('Rien de changé : ta description reste telle quelle.'); return; }
+      agir({ action: 'description', id, texte: zone.value, avant }); return;
+    }
     if (b.dataset.modifier) {
       const s = donnees.sites.find((x) => x.id === b.dataset.modifier), f = /** @type {HTMLFormElement} */ (document.getElementById('fiche'));
       for (const k of ['id', 'site', 'connexion', 'identifiant', 'mode', 'module', 'paiement']) /** @type {any} */ (f.elements.namedItem(k)).value = s[k] || '';
@@ -70,6 +76,7 @@
     if (b.dataset.word) {
       fetch('/api/home?op=sites&vue=word', { credentials: 'same-origin' }).then(lire).then((j) => {
         const a = document.createElement('a'); a.href = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${j.base64}`; a.download = j.nom; a.click();
+        if (j.omis && j.omis.length) alert(`Word extrait. Caractères invisibles omis dans le Word seulement (gardés dans l’outil) : ${j.omis.map((o) => `${o.site} (${o.colonne} : ${o.caracteres.join(', ')})`).join(' ; ')}`);
       }).catch((e) => { alert(e.message); });
     }
   });

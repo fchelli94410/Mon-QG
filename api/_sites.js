@@ -34,12 +34,37 @@ export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
 export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
-// valeur qui contient un secret écrit : « mot de passe : xx », « mdp=xx », « code : 1234 », « PIN 1234 »…
-const SECRET_VALEUR = /(mot\s*de\s*passe|password|passwd|pass\b|mdp|pwd|code(\s*(secret|pin|confidentiel|sms|d.acc[eè]s))?|\bpin|otp)\s*[:=]|\bpin\s*\d{4}/i;
+// Valeur qui contient un secret écrit (relecture du 06/12) : un mot-clé (mot de passe, mdp, code, PIN, OTP…) suivi d'une valeur,
+// avec ou sans « : » ou « = » (« mot de passe Secret123 », « code SMS : 123456 », « ?password=x »). Le mot-clé seul ou suivi
+// d'un mot ordinaire reste permis (« identifiant + mot de passe », « Code : SMS », « code SMS ») ; « returnCode= » n'est pas
+// le mot « code » (limite de mot).
+const MOTS_SECRETS = 'mot\\s*de\\s*passe|motdepasse|password|passwd|mdp|pwd|code|pin|otp|secret';
+const MOTS_ORDINAIRES = new Set(['sms', 'mail', 'email', 'e', 'courriel', 'par', 'du', 'de', 'des', 'la', 'le', 'et', 'ou', 'sur', 'via', 'a', 'au', 'en', 'unique', 'oublie', 'envoye', 'recu', 'application', 'appli', 'telephone', 'temporaire', 'gestionnaire', 'chaque', 'fois', 'connexion', 'secret', 'pin', 'confidentiel', 'd', 'acces', 'client', 'postal', 'banque', 'carte', 'puis', 'avec', 'sans', 'cle', 'securise', 'securisee', 'authentification']);
+const RE_SECRET = new RegExp(`(?<![a-z0-9])(?:${MOTS_SECRETS})(?![a-z0-9])((?:[\\s:=+/-]*[a-z0-9@._#$!%*?&'-]+)*)`, 'g');
+/** Vrai si le texte écrit un secret : un mot-clé suivi d'un mot qui n'est ni ordinaire ni un autre mot-clé. @param {string} t */
+export function contientSecret(t) {
+  const n = norm(t);
+  for (const m of n.matchAll(RE_SECRET)) {
+    const suite = m[1].split(/[\s:=+/]+/).filter(Boolean);
+    for (const mot of suite) {
+      if (MOTS_ORDINAIRES.has(mot) || /^(mot|de|passe|code|pin|otp|mdp)$/.test(mot)) continue;
+      return true; // première vraie valeur après le mot-clé
+    }
+  }
+  return false;
+}
+/** Vrai si l'adresse porte un utilisateur ou un mot de passe (https://nom:secret@site) ou un paramètre secret. @param {string} u */
+export function adresseAvecSecret(u) {
+  if (!/^https?:/i.test(u)) return false;
+  try { const x = new URL(u); return !!(x.username || x.password) || contientSecret(decodeURIComponent(x.search + x.hash).replace(/[?&#]/g, ' ')); } catch { return true; }
+}
+const SECRET_VALEUR = { test: contientSecret };
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
-const ajouterMois = (iso, n) => { const [a, m, j] = iso.slice(0, 10).split('-').map(Number); const t = new Date(Date.UTC(a, m - 1 + n, 1)); const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(j, fin)).padStart(2, '0')}`; };
+// date de Paris d'un instant ISO (12 mois comptés en jours de Paris, relecture du 06/12)
+export const dateParis = (iso) => (/T/.test(String(iso)) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso)) : String(iso).slice(0, 10));
+const ajouterMois = (iso, n) => { const [a, m, j] = dateParis(iso).split('-').map(Number); const t = new Date(Date.UTC(a, m - 1 + n, 1)); const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(j, fin)).padStart(2, '0')}`; };
 
 /** Modules permis pour un site : fci, chelsy, perso, autre, ou lmnp:<bien> d'un bien de config/lmnp.json. */
 export function modulesPermis(config = CONFIG()) {
@@ -71,19 +96,30 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   if (!partiel && !valeurs.module) return { erreur: 'il manque le module concerné' };
   if (valeurs.module && !modules.includes(valeurs.module)) return { erreur: `module « ${valeurs.module} » inconnu (${modules.join(', ')})` };
   if (valeurs.connexion && !/^(https?:\/\/[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i.test(valeurs.connexion)) return { erreur: 'adresse de connexion illisible : l’adresse exacte de la page de connexion (https://…) ou mailto:' };
+  if (valeurs.connexion && adresseAvecSecret(valeurs.connexion)) return { erreur: 'adresse de connexion refusée : elle contient un nom d’utilisateur, un mot de passe ou un code (SEC3)' };
   return { valeurs };
 }
 
 const historique = (s, le, quoi) => [...(s.historique || []), { le, quoi }].slice(-200);
 const idDe = (nom) => 's-' + (plat(nom).slice(0, 40) || 'site');
 
-/** Ajoute un site : commence « non vérifié ». @param {any[]} liste @param {Record<string, any>} entree @param {string} le */
+/**
+ * Ajoute un site : commence « non vérifié ». Un compte clos du même nom est rouvert (nouveau départ « non vérifié »,
+ * historique et Description gardés). @param {any[]} liste @param {Record<string, any>} entree @param {string} le
+ */
 export function ajouterSite(liste, entree, le, o = {}) {
   const c = controlerSaisie(entree, o);
   if ('erreur' in c) return c;
-  const id = idDe(c.valeurs.site);
-  if (liste.some((s) => s.id === id)) return { erreur: `le site « ${c.valeurs.site} » existe déjà${liste.find((s) => s.id === id).clos ? ' (compte clos)' : ''}` };
-  const site = { id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, c.valeurs[k] || ''])), cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
+  const champs = Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, c.valeurs[k] || '']));
+  const meme = liste.find((s) => plat(s.site) === plat(c.valeurs.site));
+  if (meme && !meme.clos) return { erreur: `le site « ${c.valeurs.site} » existe déjà` };
+  if (meme) {
+    const site = { ...meme, ...champs, ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: historique(meme, le, `rouvert (non vérifié) ; clos le ${dateParis(meme.clos.le)} : ${meme.clos.raison}`) };
+    return { liste: liste.map((x) => (x.id === meme.id ? site : x)), site };
+  }
+  let id = idDe(c.valeurs.site);
+  for (let i = 2; liste.some((s) => s.id === id); i++) id = `${idDe(c.valeurs.site)}-${i}`; // id d'un site renommé déjà pris
+  const site = { id, ...champs, cases: [], docs: [], ajoute_le: le, modifie_le: null, verifie_le: null, ecart_le: null, clos: null, historique: [{ le, quoi: 'ajouté (non vérifié)' }] };
   return { liste: [...liste, site], site };
 }
 
@@ -94,6 +130,7 @@ export function modifierSite(liste, id, entree, le, o = {}) {
   if (s.clos) return { erreur: 'compte clos : rien à modifier' };
   const c = controlerSaisie(entree, { ...o, partiel: true });
   if ('erreur' in c) return c;
+  if (c.valeurs.site && liste.some((x) => x.id !== id && plat(x.site) === plat(c.valeurs.site))) return { erreur: `le nom « ${c.valeurs.site} » est déjà pris par un autre site` };
   const changes = Object.keys(c.valeurs).filter((k) => c.valeurs[k] !== s[k]);
   if (!changes.length) return { liste, site: s };
   const site = { ...s, ...c.valeurs, modifie_le: le, historique: historique(s, le, `modifié à la main : ${changes.map((k) => `${k} « ${s[k]} » → « ${c.valeurs[k]} »`).join(', ')} (à revérifier)`) };
@@ -112,11 +149,12 @@ export function retirerSite(liste, id, raison, le) {
   return { liste: liste.map((x) => (x.id === id ? site : x)), site };
 }
 
-/** Rattache une case de collecte à un site (et la retire des autres sites). */
-export function rattacherCase(liste, id, cle, le) {
+/** Rattache une case de collecte (qui existe dans la config) à un site, et la retire des autres sites. */
+export function rattacherCase(liste, id, cle, le, o = {}) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  if (!/^[a-z0-9_-]+\|[a-z0-9_-]+\|[a-z0-9_-]+$/i.test(String(cle || ''))) return { erreur: 'case illisible' };
+  const cles = o.cles || new Set(casesDeCollecte(Number(String(le).slice(0, 4)) || 2026).map((c) => c.cle));
+  if (!cles.has(String(cle || ''))) return { erreur: `case « ${String(cle || '').slice(0, 80)} » inconnue dans la configuration` };
   return { liste: liste.map((x) => (x.id === id ? { ...x, cases: [...new Set([...(x.cases || []), cle])], historique: historique(x, le, `case ${cle} rattachée`) } : (x.cases || []).includes(cle) ? { ...x, cases: x.cases.filter((c) => c !== cle), historique: historique(x, le, `case ${cle} rattachée à ${s.site}`) } : x)) };
 }
 
@@ -135,12 +173,13 @@ export function ajouterDocSite(liste, id, doc, le, o = {}) {
 
 /**
  * Passage du robot (code seulement, jamais l'écran) : identifiant et mode vus sur le site comparés à la fiche.
- * Identiques → « vérifié » à cette date ; différents → écart noté, « à revérifier ». @param {{ identifiant?: string, mode?: string }} vu
+ * Identiques et remplis → « vérifié » à cette date ; différents ou vides → écart noté, jamais vert. @param {{ identifiant?: string, mode?: string }} vu
  */
 export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
-  const ecarts = ['identifiant', 'mode'].filter((k) => norm(String((vu || {})[k] ?? '').trim()) !== norm(s[k]));
+  // relecture du 06/12 : jamais « vérifié » sur du vide : identifiant ET mode remplis sur la fiche ET vus au passage
+  const ecarts = ['identifiant', 'mode'].filter((k) => { const v = norm(String((vu || {})[k] ?? '').trim()), f = norm(String(s[k] || '').trim()); return !v || !f || v !== f; });
   const site = ecarts.length
     ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
     : { ...s, verifie_le: le, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
@@ -194,64 +233,73 @@ export function casesDeCollecte(an, config = CONFIG()) {
   return l.filter((c) => besoinSite(c.collecte));
 }
 
-/** Site d'une case : rattachement choisi, sinon robot:<site>, sinon nom du site lu dans « ou » (le plus long gagne). Comptes clos exclus. */
+// nom de la source dans « ou » : ce qui précède une parenthèse, une virgule ou un tiret (« Crédit Agricole Pro (code SMS) »)
+const nomDeOu = (ou) => String(ou || '').split(/\s*[([,;·—–]\s*|\s+-\s+/)[0];
+/** Site d'une case : rattachement choisi, sinon robot:<site>, sinon nom du site ÉGAL au nom lu dans « ou » (« Free » ne prend pas « Free Mobile »). Comptes clos exclus. */
 export function siteDeCase(c, liste) {
   const ouverts = liste.filter((s) => !s.clos);
   const choisi = ouverts.find((s) => (s.cases || []).includes(c.cle));
   if (choisi) return { site: choisi, par: 'choisi' };
   const robot = /^robot:(.+)$/.exec(c.collecte);
   if (robot) { const r = ouverts.find((s) => plat(s.site) === plat(robot[1]) || s.id === idDe(robot[1])); if (r) return { site: r, par: 'robot' }; }
-  const ou = ` ${norm(c.ou).replace(/[^a-z0-9]+/g, ' ')} `;
-  const lus = ouverts.filter((s) => plat(s.site).length >= 3 && ou.includes(` ${norm(s.site).replace(/[^a-z0-9]+/g, ' ').trim()} `)).sort((a, b) => b.site.length - a.site.length);
-  return lus.length ? { site: lus[0], par: 'nom' } : null;
+  const ou = plat(nomDeOu(c.ou));
+  const lu = ou.length >= 3 ? ouverts.find((s) => plat(s.site) === ou) : null;
+  return lu ? { site: lu, par: 'nom' } : null;
 }
 
 /**
  * Trouvés par case d'après les états déjà calculés par les outils (etatGestion par société, etatLMNP) :
- * cases « ok » = trouvé et rapproché ; « a_venir » = pas encore dû. Un module non lu n'a aucune entrée (contrôle impossible).
+ * cases « ok » = trouvé et rapproché ; « a_venir » = pas encore dû ; « manque » = manquant ; tout autre état (« a_verifier »
+ * de COL15, « introuvable », « inconnu »…) = non vérifié, compté à part, jamais manque ni vert (relecture du 06/12).
+ * Un module non lu n'a aucune entrée (contrôle impossible).
  * @param {{ gestion?: Record<string, any>, lmnp?: any }} etats
  */
 export function trouvesDepuisEtats(etats = {}) {
-  /** @type {Record<string, { trouves: number, aVenir: number }>} */
+  /** @type {Record<string, { trouves: number, aVenir: number, manque: number, nonVerifies: number }>} */
   const t = {};
-  const compter = (cle, cases) => { t[cle] = { trouves: cases.filter((c) => c.etat === 'ok').length, aVenir: cases.filter((c) => c.etat === 'a_venir').length }; };
+  const compter = (cle, cases) => {
+    const n = (e) => cases.filter((c) => c.etat === e).length;
+    t[cle] = { trouves: n('ok'), aVenir: n('a_venir'), manque: n('manque'), nonVerifies: cases.filter((c) => !['ok', 'a_venir', 'manque'].includes(c.etat)).length };
+  };
   for (const [sid, e] of Object.entries(etats.gestion || {})) for (const gr of (e && !e.erreur && e.groupes) || []) for (const d of gr.docs || []) compter(`${sid}|${gr.id}|${d.id}`, d.cases || []);
   for (const b of (etats.lmnp && !etats.lmnp.erreur && etats.lmnp.biens) || []) for (const d of b.docs || []) compter(`lmnp|${b.id}|${d.id}`, d.cases || []);
   return t;
 }
 
-const etatLigne = (attendus, trouves, aVenir) => {
-  if (trouves == null) return { etat: 'contrôle impossible', manquants: null };
-  if (!attendus) return { etat: 'aucun document attendu', manquants: 0 };
-  const m = Math.max(0, attendus - trouves - (aVenir || 0));
-  return { etat: m ? 'manque' : trouves >= attendus ? 'complet' : 'à venir', manquants: m };
+// Ligne de l'onglet : seul un « manque » lu est rouge ; les cases non vérifiées sont grises, comptées à part.
+const etatLigne = (attendus, t) => {
+  if (!t) return { etat: 'contrôle impossible', manquants: null, nonVerifies: null };
+  const nonVerifies = Math.min(t.nonVerifies || 0, attendus);
+  if (!attendus) return { etat: 'aucun document attendu', manquants: 0, nonVerifies: 0 };
+  const m = Math.max(0, attendus - t.trouves - (t.aVenir || 0) - nonVerifies); // ce qui n'est ni trouvé, ni à venir, ni non vérifié
+  return { etat: m ? 'manque' : nonVerifies ? 'non vérifié' : t.trouves >= attendus ? 'complet' : 'à venir', manquants: m, nonVerifies };
 };
 
 /**
  * Onglet « Ce qu'on va chercher » : par site, chaque document attendu (type, fréquence, nombre sur l'année, module),
  * trouvé, manquant ; en haut le total de l'année. Une case sans site est un manque (bloc « Sans site »).
- * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number }>} trouves
+ * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number, manque?: number, nonVerifies?: number }>} trouves
  */
 export function ceQuOnVaChercher(liste, cases, trouves, an) {
   const parSite = new Map(liste.filter((s) => !s.clos).map((s) => [s.id, { id: s.id, site: s.site, module: s.module, champsManquants: manquants(s), docs: /** @type {any[]} */ ([]) }]));
   const sansSite = [];
   for (const c of cases) {
     const t = trouves[c.cle];
-    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t ? t.trouves : null, t ? t.aVenir : 0) };
+    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t) };
     const lien = siteDeCase(c, liste);
     if (lien) /** @type {any} */ (parSite.get(lien.site.id)).docs.push({ ...ligne, rattachement: lien.par });
     else sansSite.push({ ...ligne, etat: 'sans site', manque: 'aucun site ne porte cette case' });
   }
   for (const s of liste.filter((x) => !x.clos)) for (const d of s.docs || []) {
-    /** @type {any} */ (parSite.get(s.id)).docs.push({ cle: `${s.id}|${d.id}`, type: d.type, frequence: FREQ[d.freq] || d.freq, attendus: d.nombre, module: d.module, moduleNom: d.module, trouves: null, aVenir: null, etat: 'non vérifié', manquants: null, propre: true });
+    /** @type {any} */ (parSite.get(s.id)).docs.push({ cle: `${s.id}|${d.id}`, type: d.type, frequence: FREQ[d.freq] || d.freq, attendus: d.nombre, module: d.module, moduleNom: d.module, trouves: null, aVenir: null, etat: 'non vérifié', manquants: null, nonVerifies: null, propre: true });
   }
   const sites = [...parSite.values()].sort((a, b) => a.site.localeCompare(b.site, 'fr'));
   const toutes = [...sites.flatMap((s) => s.docs), ...sansSite];
-  const total = { an, attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonControles: 0, casesSansSite: sansSite.length, sitesIncomplets: sites.filter((s) => s.champsManquants.length).length };
+  const total = { an, attendus: 0, trouves: 0, manquants: 0, aVenir: 0, nonVerifies: 0, nonControles: 0, casesSansSite: sansSite.length, sitesIncomplets: sites.filter((s) => s.champsManquants.length).length };
   for (const d of toutes) {
     total.attendus += d.attendus;
     if (d.trouves == null) total.nonControles += d.attendus;
-    else { total.trouves += Math.min(d.trouves, d.attendus); total.aVenir += Math.min(d.aVenir || 0, d.attendus); total.manquants += Math.max(0, d.attendus - d.trouves - (d.aVenir || 0)); }
+    else { total.trouves += Math.min(d.trouves, d.attendus); total.aVenir += Math.min(d.aVenir || 0, d.attendus); total.manquants += d.manquants || 0; total.nonVerifies += d.nonVerifies || 0; }
   }
   return { an, total, sites, sansSite };
 }
@@ -266,8 +314,9 @@ export function extractionWord(liste, descriptions) {
   };
 }
 
-// XML 1.0 n'accepte pas ces caractères : une Description qui en contient n'est pas extraite (jamais modifiée pour passer).
-const INTERDIT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+// XML 1.0 n'accepte pas ces caractères invisibles : seul le Word les omet (l'outil garde l'original intact) et le rapport
+// d'extraction dit lesquels, pour quel site (relecture du 06/12 : ils ne bloquent plus tout le Word).
+const INTERDIT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#13;');
 // Texte d'une cellule : chaque retour à la ligne devient <w:br/>, chaque tabulation <w:tab/> ; rien d'autre ne change.
 const runs = (texte, gras) => `<w:r>${gras ? '<w:rPr><w:b/></w:rPr>' : ''}${texte.split('\n').map((l) => l.split('\t').map((m) => `<w:t xml:space="preserve">${xml(m)}</w:t>`).join('<w:tab/>')).join('<w:br/>')}</w:r>`;
@@ -298,17 +347,22 @@ export function zipStocke(fichiers) {
 
 /** Fichier Word (.docx) de l'extraction, écrit à la main (aucune librairie) : titre, tableau 7 colonnes, page en paysage. */
 export function enDocx(ex) {
-  const mauvaise = ex.lignes.find((l) => l.some((c) => INTERDIT_XML.test(c)));
-  if (mauvaise) return { erreur: `« ${mauvaise[0]} » : un caractère invisible ne peut pas aller dans Word ; rien n'est extrait (la cellule n'est jamais modifiée)` };
+  const omis = [];
+  const propres = ex.lignes.map((l) => l.map((c, i) => {
+    const trouves = c.match(INTERDIT_XML);
+    if (!trouves) return c;
+    omis.push({ site: l[0], colonne: ex.colonnes[i], caracteres: [...new Set(trouves.map((x) => `U+${Number(x.codePointAt(0)).toString(16).toUpperCase().padStart(4, '0')}`))] });
+    return c.replace(INTERDIT_XML, '');
+  }));
   const bord = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((b) => `<w:${b} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
-  const lignes = [`<w:tr><w:trPr><w:tblHeader/></w:trPr>${ex.colonnes.map((t) => cellule(t, true)).join('')}</w:tr>`, ...ex.lignes.map((l) => `<w:tr>${l.map((t) => cellule(t, false)).join('')}</w:tr>`)];
+  const lignes = [`<w:tr><w:trPr><w:tblHeader/></w:trPr>${ex.colonnes.map((t) => cellule(t, true)).join('')}</w:tr>`, ...propres.map((l) => `<w:tr>${l.map((t) => cellule(t, false)).join('')}</w:tr>`)];
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:jc w:val="left"/></w:pPr>${runs(ex.titre, true)}</w:p><w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${bord}</w:tblBorders></w:tblPr>${lignes.join('')}</w:tbl><w:p/><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const fichiers = [
     { nom: '[Content_Types].xml', donnees: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>') },
     { nom: '_rels/.rels', donnees: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') },
     { nom: 'word/document.xml', donnees: Buffer.from(doc, 'utf8') }
   ];
-  return { nom: `${ex.titre}.docx`, contenu: zipStocke(fichiers) };
+  return { nom: `${ex.titre}.docx`, contenu: zipStocke(fichiers), omis };
 }
 
 const sansXml = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
@@ -324,8 +378,9 @@ export function lireTableauDocx(buf) {
 }
 
 /**
- * Compare un Word relu à l'outil (point 32) : l'outil fait foi. Une Description changée dans le Word est notée (à recopier par
- * Franck dans l'outil s'il le veut) ; toute autre cellule différente est un écart signalé.
+ * Compare un Word relu à l'outil (point 32) : l'outil fait foi, toute cellule différente est un écart signalé. La colonne
+ * « Description » n'est JAMAIS comparée ni signalée (règle de Franck). Fonction prête, pas encore branchée (pas de lecture
+ * du Word dans OneDrive dans ce lot).
  */
 export function ecartsWord(lignesWord, ex) {
   const [entete = [], ...corps] = lignesWord;
@@ -335,7 +390,7 @@ export function ecartsWord(lignesWord, ex) {
   for (const l of corps) {
     const outil = parSite.get(l[0]);
     if (!outil) { ecarts.push({ site: l[0], quoi: 'ligne absente de l’outil' }); continue; }
-    ex.colonnes.forEach((c, i) => { if ((l[i] ?? '') !== outil[i]) ecarts.push({ site: l[0], colonne: c, quoi: i === 6 ? 'Description changée dans le Word (jamais recopiée par l’outil)' : 'cellule différente de l’outil (l’outil fait foi)' }); });
+    ex.colonnes.forEach((c, i) => { if (c !== 'Description' && (l[i] ?? '') !== outil[i]) ecarts.push({ site: l[0], colonne: c, quoi: 'cellule différente de l’outil (l’outil fait foi)' }); });
   }
   for (const s of parSite.keys()) if (!corps.some((l) => l[0] === s)) ecarts.push({ site: s, quoi: 'ligne absente du Word' });
   return ecarts;
@@ -343,10 +398,14 @@ export function ecartsWord(lignesWord, ex) {
 
 // ---------- Stockage et op `sites` ----------
 async function etatParDefaut() { const S = await import('./_souvenirs.js'); return { lire: S.etatLire, ecrire: S.etatEcrire }; }
+/** Liste et Descriptions avec leur numéro de version (V6 point 27 : une écriture faite sur une version dépassée est refusée). */
 export async function lireSites(lire) {
   const [l, d] = await Promise.all([lire(CLE_LISTE), lire(CLE_DESCRIPTIONS)]);
   const v = valeurEtat(l), t = valeurEtat(d);
-  return { liste: Array.isArray(v && v.sites) ? v.sites : [], descriptions: t && t.textes && typeof t.textes === 'object' ? t.textes : {} };
+  return {
+    liste: Array.isArray(v && v.sites) ? v.sites : [], version: Number(v && v.version) || 0,
+    descriptions: t && t.textes && typeof t.textes === 'object' ? t.textes : {}, versionDescriptions: Number(t && t.version) || 0
+  };
 }
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
@@ -360,7 +419,9 @@ async function etatsParDefaut(an, jetonServeur) {
   const gestion = {};
   ids.forEach((s, i) => { const x = r[i]; if (x.status === 'fulfilled' && !x.value.erreur) gestion[s] = x.value; else erreurs.push(`${s} non lu`); });
   const x = r[ids.length];
-  return { gestion, lmnp: x.status === 'fulfilled' ? x.value : (erreurs.push('LMNP non lu'), null), erreurs };
+  const lmnpLu = x.status === 'fulfilled' && x.value && !x.value.erreur; // relecture du 06/12 : une erreur rendue (pas levée) = non lu aussi
+  if (!lmnpLu) erreurs.push('LMNP non lu');
+  return { gestion, lmnp: lmnpLu ? /** @type {any} */ (x).value : null, erreurs };
 }
 
 /**
@@ -376,12 +437,12 @@ export async function traiterSites(req, res, d) {
   try {
     const { lire, ecrire } = d.lire && d.ecrire ? d : await etatParDefaut();
     const auj = (d.aujourdhui || aujParis)(), le = d.maintenant ? d.maintenant() : new Date().toISOString(); // le : instant (modification et passage du même jour départagés)
-    const { liste, descriptions } = await lireSites(lire);
+    const { liste, descriptions, version, versionDescriptions } = await lireSites(lire);
     if (req.method !== 'POST') {
       const q = new URL(req.url, 'http://x').searchParams, vue = q.get('vue') || 'tableau';
       if (vue === 'word') {
         const w = enDocx(extractionWord(liste, descriptions));
-        return 'erreur' in w ? send(res, 400, w) : send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length });
+        return send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length, omis: w.omis });
       }
       if (vue === 'chercher') {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
@@ -390,14 +451,17 @@ export async function traiterSites(req, res, d) {
         const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an);
         return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [] });
       }
-      return send(res, 200, { aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj), casesSansSite: casesDeCollecte(Number(auj.slice(0, 4))).filter((c) => !siteDeCase(c, liste)).length });
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj), casesSansSite: casesDeCollecte(Number(auj.slice(0, 4))).filter((c) => !siteDeCase(c, liste)).length });
     }
     const a = corps.action;
     if (a === 'description') {
-      // colonne de Franck : écrite telle quelle (aucun trim, aucune coupe), seulement pour un site connu
+      // colonne de Franck : écrite telle quelle (aucun trim, aucune coupe), seulement pour un site connu. Jamais perdue : relue
+      // juste avant l'écriture, seule celle de ce site change ; si elle a changé ailleurs depuis l'écran (avant ≠ actuelle), refus.
       if (!liste.some((s) => s.id === corps.id)) return send(res, 400, { erreur: 'site inconnu' });
       if (typeof corps.texte !== 'string') return send(res, 400, { erreur: 'texte illisible' });
-      await ecrire(CLE_DESCRIPTIONS, { textes: { ...descriptions, [corps.id]: corps.texte } });
+      const frais = await lireSites(lire), actuelle = Object.prototype.hasOwnProperty.call(frais.descriptions, corps.id) ? frais.descriptions[corps.id] : '';
+      if (typeof corps.avant === 'string' && corps.avant !== actuelle) return send(res, 409, { erreur: 'ta description a changé ailleurs depuis l’ouverture de la page : recharge (copie d’abord ton texte, rien n’a été écrit)' });
+      await ecrire(CLE_DESCRIPTIONS, { textes: { ...frais.descriptions, [corps.id]: corps.texte }, version: frais.versionDescriptions + 1 });
       return send(res, 200, { ok: true });
     }
     if (a === 'passage' && !robot) return send(res, 403, { erreur: 'le passage est noté par le robot seulement (statut posé par le code, V2)' });
@@ -409,7 +473,10 @@ export async function traiterSites(req, res, d) {
               : a === 'passage' ? noterPassage(liste, corps.id, corps.vu, le)
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
-    await ecrire(CLE_LISTE, { sites: r.liste });
+    // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
+    const vFraiche = (await lireSites(lire)).version;
+    if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
+    await ecrire(CLE_LISTE, { sites: r.liste, version: vFraiche + 1 });
     return send(res, 200, { ok: true, ...('site' in r && r.site ? { site: { id: r.site.id, statut: statutSite(r.site, auj) } } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }
