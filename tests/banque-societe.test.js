@@ -76,3 +76,18 @@ test('relevé du compte excédent : « Intérêts De L’année » est un crédi
   assert.deepEqual(r.erreurs, []);
   assert.equal(r.operations[0].sens, 'credit');
 });
+
+test('contrat payé chaque mois : un papier de l’année couvre tous ses prélèvements, pas ceux d’une autre année', () => {
+  const regles = [{ re: 'La Mondiale', compte: '646210', annuel: 'mondiale' }];
+  const ops = ['2026-01-08', '2026-02-05', '2027-01-07'].map((date) => ({ compte: '512001', date, libelle: 'Prlv La Mondiale', montant: 284.36, sens: 'debit' }));
+  const r = jugerDebitsSociete({ operations: ops, fichiers: [{ nom: '2026 - Attestation La Mondiale prévoyance - FCI.pdf' }], regles });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'justifié', 'à justifier']);
+  assert.equal(r.lignes[0].annuel, true);
+});
+
+test('contrat permanent : la convention du bureau signée en 2013 couvre le loyer de 2026, pas un contrat daté d’après', () => {
+  const regles = [{ re: 'chelli Sg.*Lyr', compte: '613200', contrat: 'convention .{0,40}bureau|contrat bureau' }];
+  const op = { compte: '512001', date: '2026-01-06', libelle: 'Virement Web chelli Sg / Lyr', montant: 799, sens: 'debit' };
+  assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: '2013-03-01 - Convention de prêt à usage du bureau de Saint-Maurice - FCI.doc' }], regles }).lignes[0].statut, 'justifié');
+  assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: '2027-01-01 - Contrat bureau et parking - FCI.docx' }], regles }).lignes[0].statut, 'à justifier');
+});

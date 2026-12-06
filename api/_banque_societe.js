@@ -3,7 +3,7 @@
 // banque LMNP, api/_banque_juge.js) :
 // - décidé : Franck (ou Claude avec preuve) a tranché, clé banque|<compte>|<date>|<montant> ;
 // - sans facture : la règle du relevé dit que le papier n'est pas une facture (prêt, virement interne, frais de banque…) ;
-// - justifié : un fichier de la société porte ce montant dans son nom, daté à 45 jours au plus (un fichier = un débit) ;
+// - justifié : papier annuel du contrat (r.annuel, 06/12) ; ou un fichier de la société porte ce montant dans son nom, daté à 45 jours au plus (un fichier = un débit) ;
 //   ou, à défaut, porte le nom du fournisseur, daté à 31 jours au plus (approx) ;
 // - à justifier : rien de tout cela.
 // Règle pure, sans réseau (tests/banque-societe.test.js).
@@ -32,6 +32,19 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     if (decisions[cle]) { lignes.push({ ...base, statut: 'décidé', raison: decisions[cle] }); continue; }
     const r = regleDe(o);
     if (r && r.piece === false) { lignes.push({ ...base, statut: 'sans facture', raison: r.raison || r.lib }); continue; }
+    // 06/12 : contrat payé chaque mois (prévoyance, mutuelle, loyer) : un papier de l'année du contrat (attestation annuelle,
+    // bail, échéancier) couvre tous ses prélèvements de l'année ; r.annuel = mots du nom de ce papier
+    if (r && r.annuel) {
+      const re = r.annuel instanceof RegExp ? r.annuel : new RegExp(r.annuel, 'i'), an = String(o.date).slice(0, 4);
+      const f = fs.find((x) => re.test(x.nom) && (x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
+      if (f) { lignes.push({ ...base, statut: 'justifié', justif: f.nom, annuel: true }); continue; }
+    }
+    // contrat permanent (convention de bureau signée une fois) : le contrat daté d'avant le débit le couvre, quelle que soit l'année
+    if (r && r.contrat) {
+      const re = r.contrat instanceof RegExp ? r.contrat : new RegExp(r.contrat, 'i');
+      const f = fs.find((x) => re.test(x.nom) && (!x.date || x.date <= o.date));
+      if (f) { lignes.push({ ...base, statut: 'justifié', justif: f.nom, contrat: true }); continue; }
+    }
     const m = cents(o.montant);
     const parMontant = fs.filter((f) => !pris.has(f) && f.montants.includes(m) && (!f.date || Math.abs(jour(f.date) - jour(o.date)) <= 45))
       .sort((a, b) => (a.date ? Math.abs(jour(a.date) - jour(o.date)) : 46) - (b.date ? Math.abs(jour(b.date) - jour(o.date)) : 46))[0];
