@@ -220,7 +220,9 @@ export function cheminsTableau(env = process.env) {
 // Identifiants (pas des secrets) de la liste de l'appli, pour les tableaux de Franck qui n'ont pas de colonne Identifiant.
 export function identifiantsConnus() {
   try {
-    const f = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config', 'sites-depart.json');
+    // sur le PC, seul le dossier pc est copié : la liste peut être à côté de ce fichier
+    const ici = path.dirname(fileURLToPath(import.meta.url));
+    const f = [path.join(ici, '..', 'config', 'sites-depart.json'), path.join(ici, 'sites-depart.json')].find((x) => fs.existsSync(x));
     const ids = {};
     for (const l of JSON.parse(fs.readFileSync(f, 'utf8')).sites || []) {
       const u = String(l.fiche?.identifiant || '').replace(/\s*\(.*$/, '').trim();
