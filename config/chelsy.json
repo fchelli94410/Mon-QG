@@ -443,5 +443,18 @@
   "autres": [
    "503000 (dépôt à terme)"
   ]
+ },
+ "tva": {
+  "note": "06/12/2026 (S7) : Chelsy Invest est traitée non assujettie à la TVA (revenus : parts de SCI et placements, aucune facture avec TVA). Un compte 445 mouvementé est signalé (api/_societes_suivi.js).",
+  "assujettie": false,
+  "aConfirmer": "à confirmer auprès du SIE (service des impôts des entreprises) : aucune déclaration de TVA suivie pour Chelsy Invest",
+  "source": "balance Fideliance 2025 : aucun compte 445"
+ },
+ "greffe": {
+  "note": "06/12/2026 (S6) : société civile : pas de dépôt des comptes au greffe.",
+  "depotObligatoire": false,
+  "forme": "société civile",
+  "raison": "Les sociétés civiles ne déposent pas leurs comptes annuels au greffe : le dépôt (art. L232-21 à L232-23 du Code de commerce) ne vise que les sociétés commerciales. Les comptes sont approuvés par les associés (au moins une fois par an) et gardés au siège avec le procès-verbal.",
+  "source": "Code de commerce, art. L232-21 à L232-23 ; Code civil, art. 1856"
  }
 }
