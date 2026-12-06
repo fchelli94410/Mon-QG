@@ -79,7 +79,8 @@ const pointage = { maj: '2026-12-05T03:00:00Z', lignes: [
 test('perso : débits des comptes BRED et Crédit Agricole repris du pointage ; ce qui est LMNP reste « voir LMNP »', async () => {
   const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
   const { PERSO } = await import('../api/_config.js');
-  assert.deepEqual(PERSO.releves.comptes, ['BRED', 'Crédit Agricole']);
+  assert.deepEqual(PERSO.releves.comptes.slice(0, 2), ['BRED', 'Crédit Agricole']);
+  assert.ok(!PERSO.releves.comptes.includes('LCL')); // comptes des biens LMNP : pas repris
   const r = jugerDebitsPerso(pointage, PERSO.releves, MAINTENANT);
   assert.deepEqual(r.lignes.map((l) => l.libelle), ['Ech Pret 0123', 'Cotisation Carte', 'Vir Inst vers Franck Chelli', 'Carte Fnac']);
   assert.equal(r.total, 4);
@@ -208,4 +209,51 @@ test('deux factures pour un débit (somme) ; un papier et son double (.pdf et .m
   // et le double ne justifie pas un 2e débit du même montant
   const e = { ...d, montant: 37.75 };
   assert.deepEqual(jugeG([e, { ...e, date: '2026-06-11' }], ['2026-06-08 - Amazon - 37,75 €.pdf', '2026-06-08 - Amazon - 37,75 €.msg']).lignes.map((l) => l.statut), ['justifié', 'à justifier']);
+});
+
+// 06/12 (2e relecture COL9) : mots de catégorie, noms collés, doubles par mois, HT/TTC en 1 pour 1
+test('groupes : un mot de catégorie (assurance, abonnement, loyer, mois…) n’est pas un fournisseur', () => {
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Sepa Assurance Axa'), opx('2026-05-03', 40, 'Prlv Sepa Assurance Axa')], ['2026-05-01 - Assurance Generali - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 75, 'Prlv Abonnement Canal')], ['2026-05-01 - Abonnement Netflix - 50,00 €.pdf', '2026-05-01 - Abonnement Spotify - 25,00 €.pdf']).aJustifier.length, 1);
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Edf Mai'), opx('2026-05-03', 40, 'Prlv Sfr Mai')], ['2026-05-01 - Facture mai Orange - 100,00 €.pdf']).aJustifier.length, 2);
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Vir Loyer Bureau'), opx('2026-05-03', 40, 'Vir Loyer Parking')], ['2026-05-01 - Loyer Appartement Nogent - 100,00 €.pdf']).aJustifier.length, 2);
+  // un même vrai fournisseur pour tout le groupe : « Facture EDF SFR » ne réunit pas un débit EDF et un débit SFR
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Edf'), opx('2026-05-03', 40, 'Prlv Sfr')], ['2026-05-01 - Facture EDF SFR - 100,00 €.pdf']).aJustifier.length, 2);
+  // un vrai fournisseur commun reste accepté
+  assert.equal(jugeG([opx('2026-05-02', 60, 'Prlv Sepa Assurance Axa'), opx('2026-05-03', 40, 'Prlv Sepa Assurance Axa')], ['2026-05-01 - Assurance AXA - 100,00 €.pdf']).aJustifier.length, 0);
+});
+
+test('1 fichier pour 1 débit : nom collé ou plus long accepté (OVHcloud, GoogleWorkspace, Freemobile)', () => {
+  const cas = [['Prlv Ovh Sas', '2026-05-03 - Facture OVHcloud.pdf'], ['Carte Google Workspace', '2026-05-03 - GoogleWorkspace.pdf'], ['Prlv Free Mobile', '2026-05-03 - Freemobile.pdf']];
+  for (const [lib, nom] of cas) assert.equal(jugeG([opx('2026-05-02', 12.5, lib)], [nom]).lignes[0].statut, 'justifié', lib);
+  // un mot de catégorie seul ne suffit pas
+  assert.equal(jugeG([opx('2026-05-02', 12.5, 'Prlv Assurance Axa')], ['2026-05-03 - Assurance Generali.pdf']).lignes[0].statut, 'à justifier');
+});
+
+test('double : même mois si l’un n’a pas le jour, même montant, un mot fournisseur commun = même papier', () => {
+  const d = { compte: '512001', date: '2026-06-10', libelle: 'Carte Amazon', montant: 75.5, sens: 'debit' };
+  assert.equal(jugeG([d], ['2026-06 - Amazon - 37,75 €.pdf', '2026-06-08 - Amazon commande - 37,75 €.msg']).lignes[0].statut, 'à justifier');
+});
+
+test('1 fichier pour 1 débit : HT et TTC dans le nom, seul le plus grand (TTC) compte', () => {
+  assert.equal(jugeG([opx('2026-05-02', 100)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).lignes[0].statut, 'à justifier');
+  assert.equal(jugeG([opx('2026-05-02', 120)], ['2026-05-01 - Facture OVH - 100,00 € HT - 120,00 € TTC.pdf']).lignes[0].statut, 'justifié');
+});
+
+test('perso : comptes mixtes N26, Société Générale, Trade Republic repris (« perso probable ») ; ligne sans statut = sans statut', async () => {
+  const { jugerDebitsPerso } = await import('../api/_banque_societe.js');
+  const { PERSO, POINTAGE } = await import('../api/_config.js');
+  for (const c of ['N26', 'Société Générale', 'Trade Republic']) {
+    assert.ok(PERSO.releves.comptes.includes(c), c);
+    assert.ok(POINTAGE.comptesMixtes.test(c), c); // bien un compte mixte du pointage
+  }
+  const p = { lignes: [
+    { cle: 'N26|2026-11-02|12,00', compte: 'N26', date: '2026-11-02', libelle: 'Uber Eats', montant: 12, sens: 'debit', statut: 'sans facture', raison: 'perso probable (compte mixte)' },
+    { cle: 'BRED|2026-11-03|5,00', compte: 'BRED', date: '2026-11-03', libelle: 'Inconnu', montant: 5, sens: 'debit' },
+  ] };
+  const r = jugerDebitsPerso(p, PERSO.releves, MAINTENANT);
+  assert.equal(r.total, 2);
+  assert.equal(r.parStatut['sans facture'], 1);
+  assert.equal(r.sansStatut.length, 1);
+  assert.equal(r.bloquant, true);
 });
