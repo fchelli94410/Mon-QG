@@ -388,7 +388,7 @@
   function blocCumul(c) {
     const p = c.cumulAmortissements && c.cumulAmortissements.parBien, ans = p ? [...new Set(Object.values(p).flatMap((x) => Object.keys(x.parAn)))].sort() : [];
     return !p || !Object.keys(p).length ? '' : `<section class="bloc"><h2>Amortissements réellement déduits (cumul depuis ${esc(String(c.cumulAmortissements.depuis))})</h2><p class="sous">Somme des années, bien par bien ; sert au calcul de la plus-value en cas de vente.</p><div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${ans.map((a) => `<th>${esc(a)}</th>`).join('')}<th>Cumul</th></tr></thead>
-      <tbody>${Object.entries(p).map(([nom, x]) => `<tr><td class="doc">${esc(nom)}</td>${ans.map((a) => `<td>${x.parAn[a] == null ? '' : eur(x.parAn[a])}</td>`).join('')}<td>${eur(x.cumul)}</td></tr>`).join('')}</tbody></table></div></section>`;
+      <tbody>${Object.entries(p).map(([nom, x]) => `<tr><td class="doc">${esc(nom)}</td>${ans.map((a) => `<td>${!(a in x.parAn) ? '' : x.parAn[a] == null ? 'inconnu' : eur(x.parAn[a])}</td>`).join('')}<td>${x.cumul == null ? 'à reprendre' : eur(x.cumul) + (x.complet ? '' : ` (partiel depuis ${esc(String(x.depuis))})`)}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function vueChiffres() {
     const c = chiffres;

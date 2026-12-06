@@ -47,11 +47,11 @@ test('CP14 : vrai registre 2026 (copie de test) sans fausse alerte', () => {
 });
 
 // ---------- L10 / CP15 : recette Airbnb « T1 Paix » comptée sur deux biens (26/10) ----------
-test('CP15 : « T1 Paix » (23 787 €) compté pour Courbevoie et Saint-Maurice → signalé ; à 1 € près ; 1,01 € → non', () => {
+test('CP15 : « T1 Paix » (23 787 €) compté pour Courbevoie et Saint-Maurice → signalé ; au centime près (relecture : 0,01 €)', () => {
   const l = { Date: '2025', Bien: 'Courbevoie', Source: 'Airbnb', Objet: 'Airbnb « T1 Paix », année', Montant: 23787, 'Compté': 'Oui', Remarque: '' };
-  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '23 787,90' }]);
+  const r = recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: '23 787,00' }]);
   assert.equal(r.length, 1); assert.equal(r[0].code, 'recette_deux_biens'); assert.match(r[0].detail, /Courbevoie et Saint-Maurice/);
-  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23788.01 }]), []);
+  assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', Montant: 23787.02 }]), []);
   assert.deepEqual(recetteDeuxBiens([l, { ...l, Bien: 'Saint-Maurice', 'Compté': 'Non' }]), [], 'la correction (une seule ligne comptée) éteint l’alerte');
   assert.deepEqual(recetteDeuxBiens([l, { ...l }]), [], 'même bien : pas ce contrôle');
   assert.deepEqual(recetteDeuxBiens(vrai.recettes), [], 'vrai registre 2026');
@@ -64,7 +64,7 @@ test('L6 : déduit de l’année = dotations − C + G ; cumul par bien = somme 
   const r1 = registreDe(e1, 2026);
   assert.deepEqual(r1.biens.map((b) => b.deduit), e1.biens.map((b) => b.dotations - b.C + b.G));
   const e2 = etat39C(biens(1), { B: e1.total.H, C: 0, G: 120000, ardParBien: Object.fromEntries(r1.biens.map((b) => [b.nom, b.H])) });
-  const r2 = registreDe(e2, 2027, {}, Object.fromEntries(r1.biens.map((b) => [b.nom, b.cumulDeduit])));
+  const r2 = registreDe(e2, 2027, {}, Object.fromEntries(r1.biens.map((b) => [b.nom, { cumul: b.cumulDeduit, complet: b.cumulComplet, depuis: b.cumulDepuis }])));
   const c = cumulAmortissements([r2, r1]);
   assert.deepEqual(c.constats, []);
   for (const b of r2.biens) {
@@ -76,7 +76,7 @@ test('L6 : déduit de l’année = dotations − C + G ; cumul par bien = somme 
 
 test('L6 : cumul gardé faux (1 centime) ou année manquante → à vérifier', () => {
   const r1 = registreDe(etat39C(biens(1), { B: 0, C: 0, G: 0 }), 2026);
-  const r2 = registreDe(etat39C(biens(1), { B: 0, C: 0, G: 0 }), 2027, {}, Object.fromEntries(r1.biens.map((b) => [b.nom, b.cumulDeduit])));
+  const r2 = registreDe(etat39C(biens(1), { B: 0, C: 0, G: 0 }), 2027, {}, Object.fromEntries(r1.biens.map((b) => [b.nom, { cumul: b.cumulDeduit, complet: b.cumulComplet, depuis: b.cumulDepuis }])));
   r2.biens[0].cumulDeduit += 1;
   const c = cumulAmortissements([r1, r2]);
   assert.equal(c.constats.length, 1); assert.equal(c.constats[0].code, 'cumul_amortissements_ecart'); assert.equal(c.constats[0].bien, 'Arles');
@@ -88,7 +88,7 @@ test('L6 : cumul de l’an passé relu ; outil : année en cours ajoutée aux an
   const r1 = registreDe(etat39C(biens(1), { B: 0, C: 0, G: 0 }), 2026);
   const m = new Map([['registre39c:2026', r1]]);
   const lire = async (k) => m.get(k) ?? null;
-  assert.deepEqual(await cumulDuRegistre(2027, lire), { Arles: 300000, Courbevoie: 100000 });
+  assert.deepEqual(await cumulDuRegistre(2027, lire), { Arles: { cumul: 300000, complet: false, depuis: 2026 }, Courbevoie: { cumul: 100000, complet: false, depuis: 2026 } });
   assert.deepEqual(await cumulDuRegistre(2026, async () => null), {});
   const { cumulAvecAnnee } = await import('../api/_registre39c.js');
   const c = await cumulAvecAnnee(2027, etat39C(biens(1), { B: 0, C: 0, G: 0 }), lire);
@@ -104,9 +104,9 @@ test('CP22 : LMP si recettes > 23 000 € ET > autres revenus d’activité (blo
   assert.equal(s(2300001, 0).code, 'lmp'); assert.equal(s(2300001, 0).ok, false); assert.equal(s(2300001, 0).bloquant, true);
   assert.equal(s(3000000, 3000000).code, 'lmnp', 'recettes = autres revenus : pas « au-dessus »');
   assert.equal(s(3000001, 3000000).code, 'lmp');
-  assert.deepEqual([s(3000000, null).code, s(3000000, null).ok, s(3000000, null).bloquant], ['lmp_a_verifier', false, false]);
+  assert.deepEqual([s(3000000, null).code, s(3000000, null).ok, s(3000000, null).bloquant], ['lmp_a_verifier', false, true], 'relecture G3 : LMP impossible à exclure = bloquant');
   const ind = code(controlesSeuils({ recettesMeublees: 7024459, autresRevenusActivite: null, autresRevenusAnPasse: 2765500 }), 'lm');
-  assert.match(ind.nom, /l'an passé : 27\s655,00\s€, les recettes les dépassent : risque de LMP/); assert.equal(ind.bloquant, false);
+  assert.match(ind.nom, /l'an passé : 27\s655,00\s€, les recettes les dépassent/); assert.equal(ind.bloquant, true);
   assert.equal(s(1000000, null).code, 'lmnp', 'sous 23 000 € : LMNP sans connaître les autres revenus');
 });
 
@@ -127,7 +127,7 @@ test('L13 : nuits lues dans les recettes comptées ; autres revenus lus dans la 
   assert.equal(autresRevenusActivite({ cases2042: { cases: { '1AJ': 30000, '1GB': 1000 } } }), 3100000);
   assert.equal(autresRevenusActivite(null), null);
   const reel = seuilsLMNP(7024459, vrai.recettes, PERSO, 2026);
-  assert.deepEqual(reel.map((c) => [c.code, c.ok, c.bloquant]), [['lmp_a_verifier', false, false], ['nuits_a_renseigner', false, false]], '2026 réel : deux points à renseigner, rien de bloquant');
+  assert.deepEqual(reel.map((c) => [c.code, c.ok, c.bloquant]), [['lmp_a_verifier', false, true], ['nuits_a_renseigner', false, false]], '2026 réel : autres revenus 2026 inconnus = bloquant (G3) ; nuits à renseigner');
   assert.equal(reel[1].bien, 'Saint-Maurice');
 });
 
@@ -141,7 +141,7 @@ test('L12 : fonds de travaux passé en charge → à vérifier ; « retiré » d
   assert.deepEqual(fondsTravauxEnCharge([{ ...l, 'Montant TTC': -31.4, 'Déductible': -31.4 }]), [], 'remboursement');
   assert.equal(fondsTravauxEnCharge([{ ...l, Objet: 'Appel de fonds T4 2026', Remarque: 'part fonds travaux non déductible à isoler' }]).length, 1, 'part comprise, pas encore isolée');
   const vraies = fondsTravauxEnCharge(vrai.charges);
-  assert.deepEqual(vraies.map((x) => x.bien).sort(), ['Le Havre', 'Saint-Maurice'], 'registre réel : 2 lignes à vérifier (appel de fonds travaux du Havre, T4 de Saint-Maurice)');
+  assert.deepEqual(vraies.map((x) => [x.bien, x.code, x.periode]).sort(), [['Le Havre', 'appel_fonds_travaux', '2026-02'], ['Saint-Maurice', 'fonds_travaux_en_charge', '2026-10'], ['Saint-Maurice', 'fonds_travaux_probable', '2026-01'], ['Saint-Maurice', 'fonds_travaux_probable', '2026-04'], ['Saint-Maurice', 'fonds_travaux_probable', '2026-07']], 'registre réel : appel de travaux du Havre ; T4 de Saint-Maurice et ses 3 autres appels');
 });
 
 // ---------- L15 : l'écran dit l'heure de ses chiffres ----------
