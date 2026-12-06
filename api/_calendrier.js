@@ -91,14 +91,20 @@ export function echeances(cal, aujourdhui, { perso, proche = 30, societes } = {}
   }
   const res = liste.filter((e) => e.date && e.applicabilite !== 'sans objet').map((e) => {
     const jours = Math.round((Date.parse(e.date) - t) / JOUR);
-    const etat = e.fait ? 'faite' : jours < 0 ? 'en retard' : jours <= proche ? 'proche' : 'à venir';
-    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee: Boolean(e.confirmee), estimee: !e.confirmee, source: e.source || null,
-      applicabilite: e.applicabilite || "s'applique", ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}) };
+    // 06/12 (relecture T12) : une ligne « à confirmer » n'est jamais une obligation ferme : ni rouge ni orange, jamais « confirmée »,
+    // et son texte le dit (« à confirmer : <raison> ») ; proche ou passée, elle est rappelée comme une question à trancher.
+    const doute = (e.applicabilite || "s'applique") !== "s'applique";
+    const etat = e.fait ? 'faite' : doute ? 'à confirmer' : jours < 0 ? 'en retard' : jours <= proche ? 'proche' : 'à venir';
+    const confirmee = Boolean(e.confirmee) && !doute;
+    return { id: e.id, quoi: e.quoi, qui: e.qui || [], date: e.date, jours, etat, confirmee, estimee: !confirmee, source: e.source || null,
+      applicabilite: e.applicabilite || "s'applique", ...(doute ? { aConfirmer: `à confirmer : ${e.raison || e.condition || 'condition non écrite'}` } : {}),
+      ...(e.condition ? { condition: e.condition } : {}), ...(e.raison ? { raison: e.raison } : {}), ...(e.obligation ? { obligation: e.obligation } : {}) };
   }).sort((a, b) => a.date.localeCompare(b.date));
   const sansDate = liste.filter((e) => !e.date && !motivee(e)).map((e) => e.id);
   return {
     echeances: res,
-    aRappeler: [...alertes.map((a) => ({ ...a, alerte: true })), ...res.filter((e) => e.etat === 'en retard' || e.etat === 'proche')],
+    aRappeler: [...alertes.map((a) => ({ ...a, alerte: true })), ...res.filter((e) => e.etat === 'en retard' || e.etat === 'proche' || (e.etat === 'à confirmer' && e.jours <= proche))
+      .map((e) => (e.etat === 'à confirmer' ? { ...e, quoi: `À confirmer avant le ${e.date.split('-').reverse().join('/')} : ${e.quoi} (${e.aConfirmer})` } : e))],
     alertes,
     sansObjet: liste.filter((e) => e.applicabilite === 'sans objet').map(resume),
     aConfirmer: liste.filter((e) => !e.date && e.applicabilite === 'à confirmer').map(resume),

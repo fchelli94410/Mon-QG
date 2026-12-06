@@ -1,9 +1,11 @@
 // Agenda 2 (exigence T12, 06/12/2026) : à partir de 2027, Franck déclare FCI et Chelsy sans expert-comptable. Les échéances
 // qui dépendent d'un chiffre de la société sont calculées ici, jamais inventées :
 //  - « tva »        : TVA selon config/<société>.json › tva.periodicite (mensuelle, trimestrielle, annuelle) ; inconnue = alerte
-//                     « à recopier depuis l'espace professionnel », bloquante après le 15/01 de l'année ;
-//  - « acomptesIS » : 4 acomptes (15/03, 15/06, 15/09, 15/12) seulement si l'IS de l'exercice de référence dépasse 3 000 € ;
-//                     sinon une ligne « sans objet » avec sa raison ; IS inconnu = alerte.
+//                     « à recopier depuis l'espace professionnel », bloquante dès le 01/01 de l'année (avant la 1re CA3) ;
+//                     société non assujettie (tva.assujettie false) = « sans objet » ;
+//  - « acomptesIS » : acompte du 15/03 jugé sur l'IS de « exerciceBase » (N-2), acomptes du 15/06 au 15/12 sur l'IS de N-1
+//                     (connu après la liasse de mai) ; dus seulement au-delà de 3 000 € ; IS N-1 inconnu = ligne « à confirmer »
+//                     datée du 15/06, visible ; IS N-2 inconnu = alerte.
 // Les règles fixes (liasse, solde d'IS) restent dans api/_calendrier.js ; les dates fixes sont dans config/calendrier.json.
 import { FCI, CHELSY } from './_config.js';
 
@@ -25,7 +27,7 @@ const prefixe = (e) => String(e.id).replace(new RegExp(`-${e.annee}$`), '');
  */
 function lignesTVA(e, periodicite, h) {
   const an = e.annee, p = prefixe(e), base = { qui: e.qui, obligation: e.obligation, confirmee: false, source: e.source, fait: null, applicabilite: "s'applique" };
-  if (periodicite === 'mensuelle') return Array.from({ length: 12 }, (_, i) => ({ ...base, id: `${p}-${String(i + 1).padStart(2, '0')}-${an}`, quoi: `TVA de ${e.societe} : CA3 de ${i ? 'le mois précédent' : 'décembre ' + (an - 1)}`, date: h.jourOuvre(ISO_MOIS(an, i + 1, 15)) }));
+  if (periodicite === 'mensuelle') return Array.from({ length: 12 }, (_, i) => ({ ...base, id: `${p}-${String(i + 1).padStart(2, '0')}-${an}`, quoi: `TVA de ${e.societe} : CA3 ${i ? 'du mois précédent' : 'de décembre ' + (an - 1)}`, date: h.jourOuvre(ISO_MOIS(an, i + 1, 15)) }));
   if (periodicite === 'trimestrielle') return [[1, `4e trimestre ${an - 1}`], [4, '1er trimestre'], [7, '2e trimestre'], [10, '3e trimestre']].map(([m, t]) => ({ ...base, id: `${p}-t${m}-${an}`, quoi: `TVA de ${e.societe} : CA3 du ${t}`, date: h.jourOuvre(ISO_MOIS(an, Number(m), 15)) }));
   if (periodicite === 'annuelle') return [
     { ...base, id: `${p}-ca12-${an}`, quoi: `TVA de ${e.societe} : CA12 de ${an - 1} (régime simplifié)`, date: h.dateLiasse(an) },
@@ -44,25 +46,30 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   const cfg = (societes || {})[e.societe] || {};
   const commun = { id: e.id, quoi: e.quoi, qui: e.qui, obligation: e.obligation, confirmee: false, source: e.source, fait: e.fait || null, condition: e.condition || null };
   if (e.regle === 'tva') {
+    if (cfg.tva && cfg.tva.assujettie === false) return { lignes: [{ ...commun, applicabilite: 'sans objet', raison: `${e.societe} non assujettie à la TVA (config/${String(e.societe).toLowerCase()}.json › tva.assujettie)` }], alertes: [] };
     const periodicite = cfg.tva ? cfg.tva.periodicite : null;
     const lignes = lignesTVA(e, periodicite, { dateLiasse, jourOuvre });
     if (lignes) return { lignes, alertes: [] };
-    const limite = `${e.annee}-01-15`;
+    const limite = `${e.annee}-01-01`; // la 1re CA3 de l'année peut tomber dès le 15/01 : il faut la périodicité avant
     return {
       lignes: [{ ...commun, applicabilite: 'à confirmer', raison: `périodicité de TVA de ${e.societe} inconnue (config/${String(e.societe).toLowerCase()}.json › tva.periodicite) : aucune date inventée` }],
-      alertes: [{ id: `${e.id}-periodicite`, quoi: `Périodicité de TVA de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui > limite, source: e.source || null }]
+      alertes: [{ id: `${e.id}-periodicite`, quoi: `Périodicité de TVA de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null }]
     };
   }
-  // acomptesIS : référence = IS de l'exercice « exerciceBase » (config/<société>.json › anneeAAAA.fiscal.impot)
-  const fiscal = (cfg[`annee${e.exerciceBase}`] || {}).fiscal || {};
-  const impot = typeof fiscal.impot === 'number' ? fiscal.impot : null;
-  if (impot === null) return {
-    lignes: [{ ...commun, applicabilite: 'à confirmer', raison: `IS ${e.exerciceBase} de ${e.societe} inconnu : acomptes impossibles à juger` }],
-    alertes: [{ id: `${e.id}-is-inconnu`, quoi: `IS ${e.exerciceBase} de ${e.societe} à recopier (liasse) : il décide des acomptes d'IS de ${e.annee}`, qui: e.qui, bloquante: false, source: e.source || null }]
-  };
-  if (impot <= SEUIL_ACOMPTES_IS) return { lignes: [{ ...commun, applicabilite: 'sans objet', raison: `IS ${e.exerciceBase} de ${e.societe} = ${impot} € (pas plus de ${SEUIL_ACOMPTES_IS} €) : pas d'acompte en ${e.annee}${e.revoir ? ` ; ${e.revoir}` : ''}` }], alertes: [] };
-  return {
-    lignes: [3, 6, 9, 12].map((m, i) => ({ ...commun, id: `${prefixe(e)}-${i + 1}-${e.annee}`, quoi: `Acompte d'IS n° ${i + 1} de ${e.societe} (2571), un quart de l'IS ${e.exerciceBase}`, date: jourOuvre(ISO_MOIS(e.annee, m, 15)), confirmee: true, applicabilite: "s'applique", raison: `IS ${e.exerciceBase} = ${impot} € (plus de ${SEUIL_ACOMPTES_IS} €)` })),
-    alertes: []
-  };
+  // acomptesIS : 15/03 sur l'IS de « exerciceBase » (N-2) ; 15/06, 15/09, 15/12 sur l'IS de N-1 (config/<société>.json › anneeAAAA.fiscal.impot)
+  const lireIS = (an) => { const f = (cfg[`annee${an}`] || {}).fiscal || {}; return typeof f.impot === 'number' ? f.impot : null; };
+  const p = prefixe(e), an1 = e.annee - 1;
+  const acompte = (n, m, an, impot) => ({ ...commun, id: `${p}-${n}-${e.annee}`, quoi: `Acompte d'IS n° ${n} de ${e.societe} (2571), un quart de l'IS ${an}`, date: jourOuvre(ISO_MOIS(e.annee, m, 15)), confirmee: true, applicabilite: "s'applique", raison: `IS ${an} = ${impot} € (plus de ${SEUIL_ACOMPTES_IS} €)` });
+  const lignes = [], alertes = [];
+  const is0 = lireIS(e.exerciceBase);
+  if (is0 === null) {
+    lignes.push({ ...commun, id: `${p}-1-${e.annee}`, date: jourOuvre(ISO_MOIS(e.annee, 3, 15)), applicabilite: 'à confirmer', raison: `IS ${e.exerciceBase} de ${e.societe} inconnu : acompte du 15/03 impossible à juger` });
+    alertes.push({ id: `${e.id}-is-inconnu`, quoi: `IS ${e.exerciceBase} de ${e.societe} à recopier (liasse) : il décide de l'acompte d'IS du 15/03/${e.annee}`, qui: e.qui, bloquante: false, source: e.source || null });
+  } else if (is0 <= SEUIL_ACOMPTES_IS) lignes.push({ ...commun, id: `${p}-1-${e.annee}`, quoi: `Acompte d'IS du 15/03/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${e.exerciceBase} de ${e.societe} = ${is0} € (pas plus de ${SEUIL_ACOMPTES_IS} €) : pas d'acompte au 15/03` });
+  else lignes.push(acompte(1, 3, e.exerciceBase, is0));
+  const is1 = lireIS(an1);
+  if (is1 === null) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, date: jourOuvre(ISO_MOIS(e.annee, 6, 15)), applicabilite: 'à confirmer', raison: `IS ${an1} de ${e.societe} inconnu tant que la liasse ${an1} n'est pas faite (mai ${e.annee}) : acomptes dus seulement s'il dépasse ${SEUIL_ACOMPTES_IS} €` });
+  else if (is1 <= SEUIL_ACOMPTES_IS) lignes.push({ ...commun, id: `${p}-2a4-${e.annee}`, quoi: `Acomptes d'IS du 15/06 au 15/12/${e.annee} de ${e.societe}`, applicabilite: 'sans objet', raison: `IS ${an1} de ${e.societe} = ${is1} € (pas plus de ${SEUIL_ACOMPTES_IS} €) : pas d'acompte du 15/06 au 15/12` });
+  else lignes.push(...[[2, 6], [3, 9], [4, 12]].map(([n, m]) => acompte(n, m, an1, is1)));
+  return { lignes, alertes };
 }

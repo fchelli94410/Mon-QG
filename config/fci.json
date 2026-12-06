@@ -1079,7 +1079,7 @@
   "note": "06/12/2026 (S7) : TVA de FCI suivie depuis la balance (FEC, écritures tenues ou balance de la configuration). Chaque compte 445 est rangé dans un poste ; le préfixe le plus long l'emporte. Total des postes = total des comptes 445 de la balance (api/_societes_suivi.js).",
   "assujettie": true,
   "periodicite": null,
-  "periodiciteNote": "mensuelle, trimestrielle ou annuelle (régime de TVA de FCI) : à recopier depuis l'espace professionnel impots.gouv ; inconnue = déclarations jamais dites complètes (S7) et, dans l'agenda (T12, config/calendrier.json › tva-fci-2027), alerte « à recopier » bloquante après le 15/01 au lieu de dates inventées. Indice seulement, ne suffit pas à conclure : un seul prélèvement « TVA1-042026-3310CA3 » de 395 € le 22/04/2026 sur les relevés 2026.",
+  "periodiciteNote": "mensuelle, trimestrielle ou annuelle (régime de TVA de FCI) : à recopier depuis l'espace professionnel impots.gouv ; inconnue = déclarations jamais dites complètes (S7) et, dans l'agenda (T12, config/calendrier.json › tva-fci-2027), alerte « à recopier » bloquante dès le 01/01 au lieu de dates inventées. Indice seulement, ne suffit pas à conclure : un seul prélèvement « TVA1-042026-3310CA3 » de 395 € le 22/04/2026 sur les relevés 2026.",
   "source": "balance Fideliance 2025 (comptes 445510 à 445870) ; FCI facture ses missions avec TVA (compte 445712 TVA collectée 20 %)",
   "postes": [
    {

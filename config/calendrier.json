@@ -3,17 +3,31 @@
   "echeances": [
     {
       "id": "cfe-2026",
-      "quoi": "CFE 2026 : payer les avis de l'espace professionnel (LMNP, FCI, Chelsy)",
+      "quoi": "CFE 2026 : payer les avis de l'espace professionnel (LMNP, FCI)",
       "qui": [
         "LMNP",
-        "FCI",
-        "Chelsy"
+        "FCI"
       ],
       "date": "2026-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
       "fait": null,
       "obligation": "cfe"
+    },
+    {
+      "id": "cfe-chelsy-2026",
+      "quoi": "CFE 2026 de Chelsy : payer l'avis s'il y en a un dans l'espace professionnel de Chelsy",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "cfe",
+      "date": "2026-12-15",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy reçoit un avis de CFE",
+      "raison": "aucune CFE dans les comptes 2025 ni dans l'estimation 2026 de Chelsy (config/chelsy.json) : avis à chercher dans son espace professionnel",
+      "confirmee": false,
+      "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
+      "fait": null
     },
     {
       "id": "liasse-lmnp-2026",
@@ -119,8 +133,7 @@
       "societe": "FCI",
       "annee": 2027,
       "exerciceBase": 2025,
-      "condition": "IS de l'exercice de référence > 3 000 €",
-      "revoir": "à revoir après la liasse 2026 (mai 2027) : l'IS 2026 sert de référence aux acomptes du 15/06 au 15/12 (déficits reportables de FCI : 262 863 €)",
+      "condition": "IS de référence > 3 000 € (15/03 : IS 2025 ; 15/06 au 15/12 : IS 2026, connu après la liasse de mai)",
       "confirmee": false,
       "source": "CGI art. 1668 ; bofip.impots.gouv.fr BOI-IS-DECLA-20-10 (acomptes au plus tard les 15/03, 15/06, 15/09, 15/12 ; dispense si l'IS de référence ne dépasse pas 3 000 €) ; impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes",
       "fait": null
@@ -136,8 +149,7 @@
       "societe": "Chelsy",
       "annee": 2027,
       "exerciceBase": 2025,
-      "condition": "IS de l'exercice de référence > 3 000 €",
-      "revoir": "à revoir après la liasse 2026 (mai 2027) : l'IS 2026 sert de référence aux acomptes du 15/06 au 15/12",
+      "condition": "IS de référence > 3 000 € (15/03 : IS 2025 ; 15/06 au 15/12 : IS 2026, connu après la liasse de mai)",
       "confirmee": false,
       "source": "CGI art. 1668 ; bofip.impots.gouv.fr BOI-IS-DECLA-20-10 (acomptes au plus tard les 15/03, 15/06, 15/09, 15/12 ; dispense si l'IS de référence ne dépasse pas 3 000 €) ; impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes",
       "fait": null
@@ -210,7 +222,7 @@
       "applicabilite": "à confirmer",
       "condition": "intérêts de compte courant ou dividendes versés en 2026",
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json",
-      "confirmee": true,
+      "confirmee": false,
       "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
       "fait": null
     },
@@ -225,7 +237,7 @@
       "applicabilite": "à confirmer",
       "condition": "intérêts de compte courant ou dividendes versés en 2026",
       "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json",
-      "confirmee": true,
+      "confirmee": false,
       "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
       "fait": null
     },
@@ -250,25 +262,39 @@
         "Chelsy"
       ],
       "obligation": "acompteCFE",
-      "applicabilite": "sans objet",
+      "applicabilite": "à confirmer",
       "condition": "CFE de l’année précédente ≥ 3 000 €",
-      "raison": "aucune CFE dans les comptes 2025 ni dans l’estimation 2026 de Chelsy (config/chelsy.json) : sous 3 000 €",
+      "raison": "aucune CFE connue pour Chelsy (comptes 2025, estimation 2026) : acompte dû au 15/06 seulement si l'avis 2026 atteint 3 000 €, à vérifier dans son espace professionnel",
       "confirmee": false,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae",
       "fait": null
     },
     {
       "id": "cfe-2027",
-      "quoi": "CFE 2027 : payer les avis de l'espace professionnel (LMNP, FCI, Chelsy)",
+      "quoi": "CFE 2027 : payer les avis de l'espace professionnel (LMNP, FCI)",
       "qui": [
         "LMNP",
-        "FCI",
-        "Chelsy"
+        "FCI"
       ],
       "obligation": "cfe",
       "date": "2027-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
+      "fait": null
+    },
+    {
+      "id": "cfe-chelsy-2027",
+      "quoi": "CFE 2027 de Chelsy : payer l'avis s'il y en a un dans l'espace professionnel de Chelsy",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "cfe",
+      "date": "2027-12-15",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy reçoit un avis de CFE",
+      "raison": "aucune CFE dans les comptes 2025 ni dans l'estimation 2026 de Chelsy (config/chelsy.json) : avis à chercher dans son espace professionnel",
+      "confirmee": false,
+      "source": "CGI art. 1447 et 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
       "fait": null
     },
     {
@@ -379,15 +405,18 @@
     },
     {
       "id": "plateforme-fci-2026",
-      "quoi": "Plateforme agréée choisie pour recevoir les factures électroniques de FCI",
+      "quoi": "Plateforme agréée choisie pour recevoir les factures électroniques de FCI (obligatoire depuis le 01/09/2026)",
       "qui": [
         "FCI"
       ],
       "obligation": "facturationElectronique",
       "date": "2026-09-01",
-      "confirmee": true,
+      "confirmee": false,
       "source": "CGI art. 289 bis ; impots.gouv.fr/depliant-la-facturation-electronique-en-4-questions et guide pratique du 1er septembre 2026 (réception obligatoire pour toutes les entreprises assujetties au 01/09/2026)",
-      "fait": null
+      "fait": null,
+      "applicabilite": "à confirmer",
+      "condition": "plateforme agréée de réception choisie pour FCI",
+      "raison": "question à Franck : « As-tu déjà choisi la plateforme agréée qui reçoit les factures électroniques de FCI (Kolecto, Pennylane ou une autre) ? Si oui, laquelle et depuis quand ? » ; remplir « fait » avec la date du choix"
     },
     {
       "id": "emission-fci-2027",

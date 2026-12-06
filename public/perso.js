@@ -202,9 +202,9 @@
   function vueCalendrier() {
     const c = d.calendrier;
     if (!c) return '';
-    const ic = { 'en retard': '🔴', proche: '🟠', 'à venir': '⚪', faite: '✅' };
+    const ic = { 'en retard': '🔴', proche: '🟠', 'à venir': '⚪', faite: '✅', 'à confirmer': '❔' };
     return `<section class="bloc"><h2>Dates limites</h2><table class="tab"><tbody>
-      ${c.echeances.map((e) => `<tr><td>${ic[e.etat] || ''} ${esc(e.date.split('-').reverse().join('/'))}${e.confirmee ? '' : ' <span class="sous">(à confirmer)</span>'}</td><td>${esc(e.quoi)}<br><span class="sous">${esc((e.qui || []).join(', '))} — ${esc(e.source || '')}</span></td><td>${e.etat === 'faite' ? 'fait' : e.jours < 0 ? `${-e.jours} j de retard` : `dans ${e.jours} j`}</td></tr>`).join('')}
+      ${c.echeances.map((e) => `<tr><td>${ic[e.etat] || ''} ${esc(e.date.split('-').reverse().join('/'))}${e.confirmee ? '' : ' <span class="sous">(à confirmer)</span>'}</td><td>${esc(e.quoi)}${e.aConfirmer ? `<br><b>${esc(e.aConfirmer)}</b>` : ''}<br><span class="sous">${esc((e.qui || []).join(', '))} — ${esc(e.source || '')}</span></td><td>${e.etat === 'faite' ? 'fait' : e.etat === 'à confirmer' ? 'à confirmer' : e.jours < 0 ? `${-e.jours} j de retard` : `dans ${e.jours} j`}</td></tr>`).join('')}
       </tbody></table>${vueConditions(c)}</section>`;
   }
 
