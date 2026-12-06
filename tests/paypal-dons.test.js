@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { lireCsvPaypal, depensesPaypal, jugerPaypal, recuDuDon, dossierRecusDons, textePaypalJuge, caseDuDon, centimesDuNom } from '../api/_paypal.js';
+import { lireCsvPaypal, depensesPaypal, jugerPaypal, recuDuDon, recusPossibles, dossierRecusDons, textePaypalJuge, caseDuDon, centimesDuNom } from '../api/_paypal.js';
 import { rienEnTropNuit } from '../api/_rien_en_trop.js';
 import { debitsSociete, SOCIETES } from '../api/_gestion.js';
 
@@ -131,4 +131,42 @@ test('outil perso : reçus lus (deps.recusDons) ou liste en panne (non vérifié
   assert.equal(ko.juge.paypal.juge.dons[0].recuFiscal, 'non vérifié');
   assert.match(ko.juge.paypal.juge.dons[0].texte, /OneDrive a répondu 500/);
   assert.equal(ko.juge.paypal.juge.lignes[0].statut, 'à justifier');
+});
+
+// contre-relecture du 06/12 (COL5)
+test('contre-relecture : 7UD pour « Les Restaurants du Coeur » et « Restos du Cœur » (œ lu « oe »)', () => {
+  assert.equal(caseDuDon('Les Restaurants du Coeur'), '7UD');
+  assert.equal(caseDuDon('Les Restos du Cœur'), '7UD');
+  assert.equal(caseDuDon('RESTOS DU CŒUR'), '7UD');
+  assert.equal(recuDuDon({ nom: 'ŒUVRE DES PUPILLES ORPHELINS', montant: 10 }, [{ nom: 'Reçu fiscal Oeuvre des pupilles orphelins.pdf' }]) !== null, true, 'œ du nom = oe du fichier');
+});
+
+test('contre-relecture : un reçu annuel rangé avant ne vole pas le don qui a son propre reçu', () => {
+  const ds = [fauxDon('CROIX ROUGE', '2026-02-01', 25, 'PayPal|2026-02-01|25,00'), fauxDon('CROIX ROUGE', '2026-03-01', 30, 'PayPal|2026-03-01|30,00')];
+  const indiv = { nom: 'Reçu fiscal Croix Rouge 25,00 €.pdf' };
+  const faux = jugerPaypal(ds, { recus: [{ nom: 'Reçu fiscal annuel Croix Rouge 50,00 €.pdf' }, indiv], maintenant: MAINTENANT });
+  assert.deepEqual(faux.dons.map((x) => x.recuFiscal), ['trouvé', 'à fournir'], 'le 25 € garde son reçu, l’annuel faux ne couvre pas le 30 €');
+  assert.equal(faux.caseDons.centimes, 2500);
+  // annuel de 55 € = tous les dons de l'année (25 € compris) : il couvre le 30 € restant, rien n'est compté deux fois
+  const bon = jugerPaypal(ds, { recus: [{ nom: 'Reçu fiscal annuel Croix Rouge 55,00 €.pdf' }, indiv], maintenant: MAINTENANT });
+  assert.deepEqual(bon.dons.map((x) => x.recuFiscal), ['trouvé', 'trouvé']);
+  assert.equal(bon.caseDons.centimes, 5500);
+  // annuel de 30 € = le seul don restant
+  assert.equal(jugerPaypal(ds, { recus: [{ nom: 'Reçu fiscal annuel Croix Rouge 30,00 €.pdf' }, indiv], maintenant: MAINTENANT }).caseDons.centimes, 5500);
+});
+
+test('contre-relecture : organisme au sigle seul (« MSF », « WWF France ») rapproché de son reçu, jamais par « les »', () => {
+  assert.equal(recusPossibles({ nom: 'MSF', montant: 20 }, [{ nom: 'Reçu fiscal MSF 2026.pdf' }]).length, 1);
+  assert.equal(recusPossibles({ nom: 'WWF France', montant: 20 }, [{ nom: 'Reçu fiscal WWF.pdf' }]).length, 1);
+  assert.equal(recusPossibles({ nom: 'WWF France', montant: 20 }, [{ nom: 'Reçu fiscal Fondation de France.pdf' }]).length, 0);
+  assert.equal(recusPossibles({ nom: 'Les Amis', montant: 20 }, [{ nom: 'Reçu fiscal Les Restos.pdf' }]).length, 0, 'mot vide : pas de rapprochement');
+});
+
+test('contre-relecture : don payé pour une société (« fci: … ») hors case 7UF, ne prend aucun reçu', () => {
+  const ds = [fauxDon('GUSTAVE ROUSSY', '2026-02-01', 25, 'PayPal|2026-02-01|25,00'), fauxDon('GUSTAVE ROUSSY', '2026-03-01', 40, 'PayPal|2026-03-01|40,00')];
+  const j = jugerPaypal(ds, { recus: [RECU], decisions: { 'PayPal|2026-02-01|25,00': 'fci: mécénat' }, maintenant: MAINTENANT });
+  assert.deepEqual(j.dons.map((x) => x.recuFiscal), ['société', 'trouvé'], 'le reçu va au don perso');
+  assert.equal(j.caseDons.centimes, 4000);
+  assert.equal(j.caseDons.societe, 1);
+  assert.match(j.dons[0].texte, /payé pour la société \(fci\) : hors case 7UF/);
 });

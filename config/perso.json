@@ -427,7 +427,7 @@
    "noteRelecture": "06/12 (relecture COL5) : un reçu n'est rapproché que si TOUS les mots distinctifs du nom de l'organisme (4 lettres ou plus, hors motsCommuns) sont dans le nom du fichier ; un reçu couvre UN don (le plus ancien d'abord) sauf s'il est annuel ou récapitulatif (reRecuAnnuel) ; un montant écrit dans le nom (« 25,00 € ») doit être celui du don, ou pour un reçu annuel la somme des dons couverts, au centime ; dons en trop = « reçu à fournir », jamais comptés.",
    "case7UD": "7UD",
    "organismes7UD": [
-    "restos? du c(o|oe)?eur",
+    "(restos?|restaurants?) du c(o|oe)?eur",
     "secours populaire",
     "secours catholique",
     "abbe pierre",
