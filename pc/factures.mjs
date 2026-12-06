@@ -193,8 +193,8 @@ async function connecterSeul(page, s, fin) {
       b = await bloqueApresEnvoi(page);
     }
     if (b) return { resultat: b, mode };
-    // resté sur la page de connexion : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
-    if (s.deconnecte.test(page.url()) || (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
+    // resté sur la page de connexion (adresse de connexion ET champ mot de passe visible) : mot de passe refusé, plus d'essai jusqu'au nouveau rangement
+    if (s.deconnecte.test(page.url()) && (await visiblePremier(page, s.selecteurs.motDePasse))) return { resultat: 'refuse', mode };
     return { resultat: 'seul', mode };
   } finally { acces = null; }
 }

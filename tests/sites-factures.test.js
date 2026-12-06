@@ -57,11 +57,11 @@ test('valeurs par défaut sûres : champ mot de passe, identifiant visible, moti
 });
 
 test('filtre des liens : garde les PDF, refuse Payer, Valider, Virement, Signer, Modifier, Supprimer', () => {
-  assert.equal(lienPermis({ texte: 'Facture de novembre', href: '/factures/123' }), true);
+  assert.equal(lienPermis({ texte: 'Télécharger la facture de novembre', href: '/factures/123' }), true);
   assert.equal(lienPermis({ texte: '', href: 'https://x.fr/doc/f.pdf?x=1' }), true);
   assert.equal(lienPermis({ texte: 'Télécharger', href: '#' }), true);
-  assert.equal(lienPermis({ texte: 'Relevé de compte', href: '' }), true);
-  assert.equal(lienPermis({ texte: 'Fichier', href: '/f', download: '' }), true);
+  assert.equal(lienPermis({ texte: 'Relevé de compte (PDF)', href: '' }), true);
+  assert.equal(lienPermis({ texte: 'Fichier', href: '/f.pdf;jsessionid=1' }), true);
   for (const t of ['Payer ma facture', 'Valider', 'Faire un virement', 'Signer le contrat', 'Modifier mon RIB', 'Supprimer', 'Régler maintenant']) assert.equal(lienPermis({ texte: t, href: '/x.pdf' }), false, t);
   assert.equal(lienPermis({ texte: 'Mon profil', href: '/profil' }), false);
   // bouton de connexion : « Valider » refusé sur une banque
@@ -249,7 +249,7 @@ test('G3 : tout le travail après le lancement de Chrome est dans try/finally ; 
 
 test('mineur 1 : liens interdits élargis, liens anglais de facture permis', () => {
   for (const t of ['Confirmer', 'Paiement', 'Recevoir par courrier', 'Activer', 'Désactiver', 'Demander un duplicata', 'Contester', 'Échelonner', "S'inscrire", 'Annuler', 'Enregistrer', 'Pay now', 'Confirm', 'Delete', 'Cancel', 'Submit']) assert.equal(lienPermis({ texte: t, href: '/x.pdf' }), false, t);
-  for (const t of ['Download invoice', 'Invoice', 'Receipt', 'télécharger']) assert.equal(lienPermis({ texte: t, href: '/doc/1' }), true, t);
+  for (const t of ['Download invoice', 'Télécharger', 'télécharger le relevé', 'PDF']) assert.equal(lienPermis({ texte: t, href: '/doc/1' }), true, t);
   assert.equal(lienPermis({ texte: '', href: 'https://espace-client.orange.fr/facture-paiement/123/f.pdf' }), true, 'le mot paiement dans le chemin ne bloque pas un PDF');
 });
 
@@ -277,7 +277,7 @@ test('mineur 4 : « mot de passe oublié ? code par SMS » et « protégé par r
 test('mineur 5 : resté sur la page de connexion = « mot de passe refusé ? », plus d’essai jusqu’au nouveau rangement', () => {
   const d = prochaineDemande({ free: { nom: 'Free (box)', depuis: '2026-12-06T10:00:00Z', raison: 'refuse' } });
   assert.match(d.texte, /^Franck : Free \(box\) mot de passe refusé \?/);
-  assert.match(FACTURES, /if \(s\.deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier\(page, s\.selecteurs\.motDePasse\)\)\) return \{ resultat: 'refuse'/);
+  assert.match(FACTURES, /if \(s\.deconnecte\.test\(page\.url\(\)\) && \(await visiblePremier\(page, s\.selecteurs\.motDePasse\)\)\) return \{ resultat: 'refuse'/);
   assert.match(FACTURES, /if \(demandes\[s\.id\]\) return/);
 });
 
@@ -303,4 +303,45 @@ test('mineur 11 : OneDrive seulement si « 00 - Claude » existe (QG_ONEDRIVE, O
   assert.equal(dossierOneDrive({}, existe), null);
   assert.match(FACTURES, /dossier OneDrive « 00 - Claude » introuvable/);
   assert.match(FACTURES, /onedrive \? \{ onedrive \} : \{\}/);
+});
+
+// --- Contre-relecture du 06/12
+test('contre-relecture 1 : compte sous son titre, RIB en tableau, séparateurs quelconques, IBAN sur deux lignes, ;jsessionid, affichage propre', () => {
+  const t = masquer([
+    'Numéro de compte',
+    '12345678901',
+    'Banque\tGuichet\tCompte\tClé',
+    '30006\t00001\t12345678901\t89',
+    'IBAN : FR76  3000.6000  0112',
+    '3456 7890 189',
+    'Clé RIB 89',
+    'Carte 4970..1234',
+    '5678 9012',
+    'Adresse https://a.fr/compte;jsessionid=ABC123?x=1',
+    'Mot de passe ••••••••',
+    'Mot de passe oublié ?',
+    'Tél : 06 12 34 56 78 - 01 23 45 67 89'
+  ].join('\n'));
+  assert.doesNotMatch(t, /12345678901|30006|00001|3000|0112|3456|4970|1234\n5678|ABC123|jsessionid/);
+  assert.match(t, /Numéro de compte\n•••• 8901/);
+  assert.match(t, /Banque\tGuichet\tCompte\tClé\nRIB •••• 8901/);
+  assert.match(t, /IBAN : FR •••• 0189\nClé RIB 89/, 'le mot « Clé » n’est pas avalé');
+  assert.doesNotMatch(t, /\d{2}Clé|•••• 01Clé/);
+  assert.match(t, /Carte •••• •••• •••• 9012/);
+  assert.match(t, /https:\/\/a\.fr\/compte\n/);
+  assert.match(t, /Mot de passe ••••••\n/);
+  assert.doesNotMatch(t, /•••••• ••••••/);
+  assert.match(t, /Mot de passe oublié \?/);
+  assert.match(t, /06 12 34 56 78 - 01 23 45 67 89/, 'deux téléphones qui se suivent restent visibles');
+  assert.equal(sansRequete('https://a.fr/p;jsessionid=1'), 'https://a.fr/p');
+});
+
+test('contre-relecture 2 : liste blanche des liens (télécharger, download, PDF ou fichier .pdf seulement)', () => {
+  for (const [t, h] of [['Facture de novembre', '/factures/123'], ['Relevé de compte', ''], ['Invoice', '/doc/1'], ['Receipt', '/r/2'], ['Voir le détail', '/detail']]) assert.equal(lienPermis({ texte: t, href: h }), false, t);
+  assert.equal(lienPermis({ texte: 'Voir', href: '/doc/f.PDF?v=2' }), true);
+  assert.equal(lienPermis({ texte: 'Télécharger et payer', href: '/x.pdf' }), false, 'mots interdits toujours refusés');
+});
+
+test('contre-relecture 4 : « mot de passe refusé » seulement sur la page de connexion ET avec un champ mot de passe visible', () => {
+  assert.doesNotMatch(FACTURES, /deconnecte\.test\(page\.url\(\)\) \|\| \(await visiblePremier/);
 });

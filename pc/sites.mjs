@@ -81,14 +81,14 @@ export const INTERDIT = /payer|\bpay\b|paiement|r[ée]gler|valider|confirmer|\bc
 // Connexion par un autre compte (Google, Apple, Facebook, Microsoft, FranceConnect) : jamais.
 export const TIERS = /google|apple|facebook|microsoft|franceconnect/i;
 const HREF_INTERDIT = /payer|\/pay\b|virement|sign|supprim|delete|cancel|annul|r[ée]sili|franceconnect|impots\.gouv/i;
-const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b|facture|invoice|receipt|relev[ée]|statement/i;
+const PDF_TEXTE = /t[ée]l[ée]charg|download|\bpdf\b/i;
 
-// Lien ou bouton de PDF permis : { texte, href, download } lus sur la page.
-export function lienPermis({ texte = '', href = '', download = null } = {}) {
+// Lien ou bouton de PDF permis : { texte, href } lus sur la page.
+export function lienPermis({ texte = '', href = '' } = {}) {
   const t = String(texte).replace(/\s+/g, ' ').trim();
   if (INTERDIT.test(t) || TIERS.test(t) || HREF_INTERDIT.test(String(href || '').replace(/\.pdf.*$/i, ''))) return false;
-  if (/^\s*javascript:\s*(void|$)/i.test(href || '') && !PDF_TEXTE.test(t)) return false;
-  return /\.pdf(\?|#|$)/i.test(href || '') || download !== null && download !== undefined || PDF_TEXTE.test(t);
+  // liste blanche : le lien dit « télécharger », « download » ou « PDF », ou pointe vers un fichier .pdf ; rien d'autre
+  return /\.pdf([?#;]|$)/i.test(href || '') || PDF_TEXTE.test(t);
 }
 
 // Bouton de connexion : jamais Google, Apple, Facebook, Microsoft, FranceConnect ; jamais un mot interdit sur une banque
@@ -129,22 +129,38 @@ export function prochaineDemande(demandes = {}) {
 }
 
 // Adresse sans requête ni fragment (les jetons de session n'y restent jamais).
-export const sansRequete = (texte = '') => String(texte).replace(/(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/gi, '$1');
+export const sansRequete = (texte = '') => String(texte).replace(/(https?:\/\/[^\s?#;"'<>]+)[;?#][^\s"'<>]*/gi, '$1');
+
+// Somme de Luhn (numéros de carte) : sert à ne pas prendre deux numéros de téléphone qui se suivent pour une carte.
+const luhn = (n) => { let s = 0; for (let i = 0; i < n.length; i++) { let c = Number(n[n.length - 1 - i]); if (i % 2) { c *= 2; if (c > 9) c -= 9; } s += c; } return s % 10 === 0; };
+const SEP = '[\\s.-]{1,3}'; // séparateurs quelconques : espaces (même multiples), points, tirets, retour à la ligne
 
 // --- Passage de relevé (--passage) : texte des pages de paiement et de profil, masqué avant écriture.
 // E-mail et téléphone restent visibles (utiles au tableau des sites).
 export function masquer(texte = '') {
   let t = sansRequete(String(texte).replace(/[   ]/g, ' '));
-  // IBAN (majuscules ou minuscules) : pays + 4 derniers caractères seulement
-  t = t.replace(/\b([a-z]{2})\d{2}(?:[ -]?[a-z0-9]{2,4}){3,8}\b/gi, (m, pays) => { const c = m.replace(/[ -]/g, ''); return c.length >= 14 && /\d{6}/.test(c) ? `${pays.toUpperCase()} •••• ${c.slice(-4).toUpperCase()}` : m; });
-  // carte (13 à 19 chiffres) : 4 derniers seulement
-  t = t.replace(/\b(?:\d[ -]?){12,18}\d\b/g, (m) => `•••• •••• •••• ${m.replace(/\D/g, '').slice(-4)}`);
-  // numéro de compte, RIB : 4 derniers caractères seulement
-  t = t.replace(/((?:n[°o]\.?\s*(?:de\s+)?)?compte(?: bancaire)?|account(?: number)?|\brib\b)([^\n\w]{0,6})([a-z0-9][a-z0-9 ]{4,30}[a-z0-9])\b/gi, (m, l, sep, v) => (/\d{4}/.test(v) ? `${l}${sep}•••• ${v.replace(/\s/g, '').slice(-4)}` : m));
+  // IBAN (majuscules ou minuscules, coupé ou sur deux lignes) : pays + 4 derniers caractères seulement.
+  // Chaque morceau contient un chiffre : un mot qui suit (« Clé », « Code ») n'est jamais avalé.
+  t = t.replace(new RegExp(`\\b([a-z]{2})\\d{2}(?:${SEP}?(?=[a-z]{0,3}\\d)[a-z0-9]{1,4}){3,9}\\b`, 'gi'), (m, pays) => {
+    const c = m.replace(/[\s.-]/g, '');
+    return c.length >= 14 && c.length <= 34 && /\d{6}/.test(c) ? `${pays.toUpperCase()} •••• ${c.slice(-4).toUpperCase()}` : m;
+  });
+  // RIB en tableau (banque 5, guichet 5, compte 11, clé 2) : 4 derniers caractères du compte seulement
+  t = t.replace(/\b\d{5}[\s.]+\d{5}[\s.]+([a-z0-9]{11})[\s.]+\d{2}\b/gi, (m, compte) => `RIB •••• ${compte.slice(-4).toUpperCase()}`);
+  // carte (13 à 19 chiffres, séparateurs quelconques) : 4 derniers seulement, si c'est un vrai numéro de carte (somme de Luhn)
+  // ou la forme habituelle 4 × 4 chiffres, ou le mot « carte » juste avant ; deux numéros de téléphone qui se suivent restent visibles
+  t = t.replace(new RegExp(`\\b(?:\\d(?:${SEP})?){12,18}\\d\\b`, 'g'), (m, ou, tout) => {
+    const n = m.replace(/\D/g, '');
+    const carte = luhn(n) || /^\d{4}([ .-]?)\d{4}\1\d{4}\1\d{4}$/.test(m) || /carte|card|\bcb\b|visa|mastercard/i.test(tout.slice(Math.max(0, ou - 25), ou));
+    return n.length >= 13 && n.length <= 19 && carte ? `•••• •••• •••• ${n.slice(-4)}` : m;
+  });
+  // numéro de compte, RIB : sur la même ligne ou la ligne sous le titre ; 4 derniers caractères seulement
+  t = t.replace(/((?:num[ée]ro|n[°o]\.?)\s*(?:de\s+)?compte(?: bancaire)?|\bcompte(?: bancaire)?|account(?: number)?|\brib\b)([^\n\w]{0,6}(?:\n[ \t]*)?)([a-z0-9][a-z0-9 \t]{4,30}[a-z0-9])\b/gi, (m, l, sep, v) => (/\d{4}/.test(v) ? `${l}${sep}•••• ${v.replace(/\s/g, '').slice(-4).toUpperCase()}` : m));
   // cryptogramme : la valeur est effacée
   t = t.replace(/(cryptogramme(?: visuel)?|cvv2?|cvc|code de s[ée]curit[ée])([^\d\n]{0,15})\d{3,4}\b/gi, '$1$2•••');
-  // mot de passe : la valeur est effacée, même à la ligne suivante
-  t = t.replace(/(mot de passe|password|mdp|passcode)([ \t]*[:=]?[ \t]*\n?[ \t]*)([^\s•]+)/gi, '$1$2••••••');
+  // mot de passe : la valeur est effacée, même à la ligne suivante (jamais « oublié », « modifier »…) ; un seul ••••••
+  t = t.replace(/(mot de passe|password|mdp|passcode)([ \t]*[:=]?[ \t]*\n?[ \t]*)(?!oubli|forgot|modifier|changer|perdu|actuel|nouveau)([^\s•]+)/gi, '$1$2••••••');
+  t = t.replace(/(mot de passe|password|mdp|passcode)([ \t]*[:=]?[ \t]*\n?[ \t]*)•+(?:[ \t]+•+)*/gi, '$1$2••••••');
   // code, OTP, PIN (jamais le code postal)
   t = t.replace(/\b(code|otp|pin)\b(?![\s:]*(postal|zip))([^\n\d]{0,25}?[:=]?\s*)\d{4,8}\b/gi, '$1$3••••');
   return t;
