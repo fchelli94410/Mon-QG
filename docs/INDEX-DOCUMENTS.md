@@ -35,6 +35,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
 | `docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md` | Analyse du prompt de collecte contre le cahier (06/12) : couverture, 5 questions, demandes de changement DC5 à DC15 | en vigueur |
+| `docs/AUDIT-CONNEXION-SITES-2026-12-06.md` | Connexion automatique aux sites : méthodes existantes (facture par mail, vrai Chrome piloté, coffre Windows, TOTP, woob, invoice-collector) et méthode proposée (DC20) | en vigueur |
 | `docs/PROMPT-COLLECTE-CORRIGE-2026-12-06.md` | Prompt de collecte corrigé, à recoller dans Claude Chat (06/12) | en vigueur |
 | `docs/PROMPT-VERITE-CORRIGE-2026-12-06.md` | Prompt « outil sûr à 100 % » corrigé contre le cahier (V1 à V8, DC17 à DC19), à recoller dans Claude Chat (06/12) | en vigueur |
 | `docs/PROMPT-FERMETURE-AUTO.md` | Consigne de session : fermeture automatique des attentes (04/12) | à usage unique |
