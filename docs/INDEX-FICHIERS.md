@@ -163,6 +163,7 @@
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/export-compta.mjs` | Export complet de la compta en CSV et en PDF (06/12) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu avant d'être donné pour bon (CON2, 06/12) |
+| `scripts/mesure-rapprochement.mjs` | V5 (06/12) : rejoue chaque appel des tests aux règles de rapprochement relevé ↔ pièce dans deux versions et liste les rapprochements perdus ou gagnés (`node scripts/mesure-rapprochement.mjs HEAD~1 HEAD`) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |

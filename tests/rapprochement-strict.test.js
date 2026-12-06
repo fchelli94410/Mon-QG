@@ -120,3 +120,41 @@ test('chèque : le relevé ne dit pas le tiers, justifié seulement « approx »
   assert.equal(l.statut, 'justifié');
   assert.equal(l.approx, true);
 });
+
+// Mesure du 06/12 (V5) : chaque appel des tests à ces règles (rien en trop, sociétés, pointage LMNP, notes de frais, PayPal,
+// versements LMNP : 196 appels) rejoué dans l'ancienne version (avant V5) et la nouvelle : 123 rapprochements avant, 120 après ;
+// les 3 perdus sont les refus voulus de ce fichier (autre tiers, payé 8 jours avant la facture, référence déjà utilisée).
+// Aucun rapprochement des tests existants perdu, aucun gagné. Garde-fous ci-dessous : un bon rapprochement n'est jamais perdu.
+test('aucun bon rapprochement perdu : même montant au centime, quel que soit le montant (pas d’erreur de virgule)', () => {
+  for (let c = 1; c <= 500000; c++) {
+    const e = c / 100;
+    if (!RP.montantRapproche({ euros: e }, e).ok || !RP.montantRapproche({ centimes: c }, -e).ok) assert.fail(`${e} € perdu`);
+    if (!RP.sommeExacte([e, 0.01], (c + 1) / 100)) assert.fail(`somme ${e} + 0,01 perdue`);
+  }
+  // montants « pièges » des nombres à virgule, écrits dans le nom du papier : rapprochés par les sociétés et le pointage LMNP
+  for (const [txt, e] of [['0,29', 0.29], ['1,15', 1.15], ['4,35', 4.35], ['19,99', 19.99], ['70,07', 70.07], ['1 234,56', 1234.56], ['10 000,10', 10000.1]]) {
+    assert.equal(soc([opS('2026-05-02', e)], [`2026-05-01 - Facture OVH - ${txt} €.pdf`]).lignes[0].statut, 'justifié', `sociétés ${txt}`);
+    const j = [`LMNP26/Arles/2026-03-31 - Boulanger Arles - Chargeur - ${txt} € - Arles.pdf`];
+    assert.equal(pointer([{ compte: 'Crédit Agricole', date: '2026-04-01', montant: e, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' }], j, {})[0].statut, 'justifié', `pointage ${txt}`);
+    const f = fiche('E' + txt, { nom: `2026-06-01 Facture OVH ${txt} €.pdf`, fournisseur: 'OVH', montant_centimes: RP.centimes(e) });
+    assert.equal(rienEnTrop({ fiches: [f], pointage: pointage([deb('FCI', '2026-06-02', e, 'PRLV SEPA OVH SAS')]), an: 2026, aujourdhui: AUJ }).verdicts[0].statut, 'débit', `rien en trop ${txt}`);
+  }
+});
+
+test('pièce en devise : jamais lue comme des euros, rapprochée de son montant converti seulement', () => {
+  // 20 $ en 2026 (taux 0,86) = 17,20 € : un débit de 20,00 € n'est pas son paiement ; 17,20 € oui ; +3,02 % non
+  const usd = (montant) => ({ devise: { montant, devise: 'USD', annee: 2026 } });
+  assert.equal(RP.montantRapproche(usd(20), 20).ok, false, '20 $ n’est pas 20 €');
+  assert.equal(RP.montantRapproche(usd(20), 17.2).ok, true);
+  assert.equal(RP.montantRapproche(usd(20), 17.72).ok, false);
+  assert.equal(RP.montantRapproche({ euros: 20, devise: { montant: 20, devise: 'EUR' } }, 20).ok, true, 'devise EUR = euros au centime');
+  const f = (n) => fiche('U' + n, { nom: '2026-05-02 Invoice GitHub.pdf', fournisseur: 'GitHub, Inc.', montant_centimes: null, facture: { devise: 'USD', ttc: 20, date: '2026-05-02' } });
+  const rt = (m) => rienEnTrop({ fiches: [f(m)], pointage: pointage([deb('FCI', '2026-05-03', m, 'CB GITHUB.COM')]), an: 2026, aujourdhui: AUJ }).verdicts[0].statut;
+  assert.equal(rt(17.2), 'débit');
+  assert.notEqual(rt(20), 'débit');
+  // un papier « 20,00 USD » n'a pas de montant en euros : jamais rapproché au montant d'un débit de 20,00 €
+  const l = soc([opS('2026-05-02', 20, 'CB GITHUB')], ['2026-05-01 - Invoice GitHub - 20,00 USD.pdf']).lignes[0];
+  assert.ok(l.statut !== 'justifié' || l.approx, 'au plus « approx » (par le nom, à confirmer), jamais sûr');
+  const p = pointer([{ compte: 'Crédit Agricole', date: '2026-05-02', montant: 20, sens: 'debit', libelle: 'CARTE GITHUB' }], ['LMNP26/Arles/2026-05-01 - GitHub - 20,00 USD - Arles.pdf'], {})[0];
+  assert.ok(p.statut !== 'justifié' || p.approx, 'pointage : au plus « approx »');
+});
