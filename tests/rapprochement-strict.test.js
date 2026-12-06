@@ -122,7 +122,7 @@ test('chèque : le relevé ne dit pas le tiers, justifié seulement « approx »
 });
 
 // Mesure du 06/12 (V5) : chaque appel des tests à ces règles (rien en trop, sociétés, pointage LMNP, notes de frais, PayPal,
-// versements LMNP : 196 appels) rejoué dans l'ancienne version (avant V5) et la nouvelle : 123 rapprochements avant, 120 après ;
+// versements LMNP : 221 appels) rejoué dans l'ancienne version (avant V5) et la nouvelle : 146 rapprochements avant, 143 après ;
 // les 3 perdus sont les refus voulus de ce fichier (autre tiers, payé 8 jours avant la facture, référence déjà utilisée).
 // Aucun rapprochement des tests existants perdu, aucun gagné. Garde-fous ci-dessous : un bon rapprochement n'est jamais perdu.
 test('aucun bon rapprochement perdu : même montant au centime, quel que soit le montant (pas d’erreur de virgule)', () => {
