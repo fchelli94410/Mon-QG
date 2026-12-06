@@ -6,11 +6,12 @@
 //   - sinon même période au mois (« AAAA-MM ») ; une période trimestrielle ou annuelle exige le jour dans les deux noms.
 // Laquelle garder (relecture du 06/12) : celle qui remplit une case (classée par Franck, puis nom rangé « AAAA-MM… - … »,
 // puis fiche sûre), l'âge seulement en dernier ; l'autre est le doublon.
-// Retirée du calcul (cases, « à classer », débits) SEULEMENT avec un signe d'origine commune : même empreinte du contenu,
-// même n° de facture lu dans les deux noms, ou une copie arrivée par mail / la boîte (« Pièces jointes reçues » ou nom de robot)
-// et l'autre déposée à la main. Sinon « doublon possible » : signalé, jamais retiré (deux nuits d'hôtel identiques le même
-// jour restent deux justificatifs). Fiche illisible, sans montant, sans fournisseur ou déjà tranchée par Franck = jamais doublon.
-// Rien n'est supprimé ni déplacé. Règle pure, sans réseau (tests/doublons.test.js).
+// Retirée du calcul (cases, « à classer », pointage) SEULEMENT sur « même contenu » (même empreinte OneDrive quickXorHash,
+// règle de la contre-relecture du 06/12). « Même n° de facture » (n° précédé de facture / n° / invoice…, ni date, ni n° client
+// répété sur d'autres pièces du fournisseur) ou « mail et main » (dossier « Pièces jointes reçues » + dépôt à la main, jour
+// lisible dans les deux noms) : « doublon possible », signalé mais compté deux fois, comme une pièce sans aucun signe (deux nuits
+// d'hôtel identiques le même jour restent deux justificatifs). Fiche illisible, sans montant, sans fournisseur ou déjà tranchée
+// par Franck = jamais doublon. Rien n'est supprimé ni déplacé. Règle pure, sans réseau (tests/doublons.test.js).
 import { normFournisseur } from './_boite_arrivee.js';
 import { SEUIL_CONFIANCE } from './_pieces.js';
 
@@ -43,13 +44,19 @@ export function memePiece(a, b) {
 
 // Signes d'origine commune (fichier vu dans la lecture : nom, dossier, empreinte du contenu)
 export const NOM_RANGE = /^(?:19|20)\d\d(?:-\d\d){0,2} - /;
-const deMail = (f) => /pi[eè]ces jointes re[çc]ues/i.test(String(f.dossier || '')) || /^20\d\d-\d\d-\d\d - /.test(String(f.nom || ''));
-const numeros = (nom) => new Set([...String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(NOM_RANGE, '').matchAll(/(?<![\d,.])\d{5,}(?![\d,.])/g)].map((m) => m[0]));
-export function origineCommune(fa, fb) {
+const deMail = (f) => /pi[eè]ces jointes re[çc]ues/i.test(String(f.dossier || '')); // marqueur réel : dossier des robots de mail
+const dateCompacte = (x) => /^(19|20)\d\d(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(x);
+// n° de facture écrit dans le nom : seulement après « facture », « fact », « n° », « no », « invoice », « inv », « FA », « réf facture »
+export const numeros = (nom) => new Set([...String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '')
+  .matchAll(/(?:^|[^a-z])(?:r[ée]f(?:[ée]rence)?[\s_.-]*facture|facture|fact|invoice|inv|n°|no|fa)[\s_.:#°-]*([a-z]{0,4}\d[a-z0-9/-]*)/gi)]
+  .map((m) => m[1].replace(/[-/]+$/, '').toUpperCase()).filter((x) => (x.match(/\d/g) || []).length >= 4 && !dateCompacte(x)));
+// fa, fb : fiche + fichier ; communs : n° vus sur plus de 2 pièces du même fournisseur (n° client, compte, réservation)
+/** @param {any} fa @param {any} fb @param {string | null} [par] @param {Set<string>} [communs] */
+export function origineCommune(fa, fb, par = null, communs = new Set()) {
   if (fa.empreinte && fa.empreinte === fb.empreinte) return 'meme contenu';
   const nb = numeros(fb.nom);
-  if ([...numeros(fa.nom)].some((x) => nb.has(x))) return 'meme numero';
-  if (deMail(fa) !== deMail(fb)) return 'mail et main';
+  if ([...numeros(fa.nom)].some((x) => nb.has(x) && !communs.has(x))) return 'meme numero';
+  if (par === 'jour' && deMail(fa) !== deMail(fb)) return 'mail et main';
   return null;
 }
 
@@ -62,12 +69,16 @@ export function doublonsParFiche(fiches, decisions = {}, fichiers = new Map()) {
   // celle qui remplit une case passe devant : classée par Franck, nom rangé, fiche sûre ; l'âge en dernier
   const rang = (f) => (decisions[`fic|${f.id}`] ? 4 : 0) + (NOM_RANGE.test(String(f.nom || '')) ? 2 : 0) + (f.type_doc && Number(f.confiance) >= SEUIL_CONFIANCE ? 1 : 0);
   const liste = [...fiches.values()].filter(utilisable).sort((a, b) => rang(b) - rang(a) || t(a) - t(b) || String(a.id).localeCompare(String(b.id)));
+  // n° présent sur plus de 2 pièces du même fournisseur : n° client, de compte ou de réservation, jamais un signe
+  const vus = new Map();
+  for (const f of liste) for (const n of numeros(f.nom)) { const k = normFournisseur(f.fournisseur) + '|' + n; vus.set(k, (vus.get(k) || 0) + 1); }
   const gardes = [];
   for (const f of liste) {
     const o = decisions[`fic|${f.id}`] ? null : gardes.find((x) => memePiece(x, f));
     if (!o) { gardes.push(f); continue; }
-    const signe = origineCommune({ ...o, ...(fichiers.get(o.id) || {}) }, { ...f, ...(fichiers.get(f.id) || {}) });
-    out.set(f.id, { de: o.id, par: memePiece(o, f), retire: !!signe, signe });
+    const par = memePiece(o, f), communs = new Set([...numeros(f.nom)].filter((n) => (vus.get(normFournisseur(f.fournisseur) + '|' + n) || 0) > 2));
+    const signe = origineCommune({ ...o, ...(fichiers.get(o.id) || {}) }, { ...f, ...(fichiers.get(f.id) || {}) }, par, communs);
+    out.set(f.id, { de: o.id, par, retire: signe === 'meme contenu', signe });
   }
   return out;
 }

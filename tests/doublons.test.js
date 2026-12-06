@@ -17,8 +17,9 @@ const fiche = (id, nom, extra = {}) => ({ id, nom, dossier: 'd', modifie: '2026-
 const fic = (id, nom, dossier, modifie) => ({ id, nom, dossier, modifie, lien: 'u-' + id });
 
 test('acceptation : la même facture reçue par mail et téléchargée compte une fois, l’autre est « doublon »', () => {
-  const mail = fic('PJ1', '2026-11-14 - EDF - Facture - 45,12 EUR - Arles.pdf', 'Immo/Arles/3 - Factures', '2026-11-14T08:00:00Z');
-  const tele = fic('DL1', 'facture-edf-novembre (1).pdf', 'Immo/Arles/Téléchargés', '2026-11-20T19:00:00Z');
+  // même PDF (même empreinte OneDrive quickXorHash) : le seul signe qui retire une pièce du calcul
+  const mail = { ...fic('PJ1', '2026-11-14 - EDF - Facture - 45,12 EUR - Arles.pdf', 'Immo/Arles/3 - Factures', '2026-11-14T08:00:00Z'), empreinte: 'qx1' };
+  const tele = { ...fic('DL1', 'facture-edf-novembre (1).pdf', 'Immo/Arles/Téléchargés', '2026-11-20T19:00:00Z'), empreinte: 'qx1' };
   const lus = new Map([[mail.dossier, { fichiers: [mail] }], [tele.dossier, { fichiers: [tele] }]]);
   const fiches = new Map([['PJ1', fiche('PJ1', mail.nom, { fournisseur: 'EDF SA' })], ['DL1', fiche('DL1', tele.nom, { modifie: tele.modifie, fournisseur: 'E.D.F.' })]]);
   // sans la règle : les deux fichiers comptent dans la case de novembre
@@ -26,7 +27,7 @@ test('acceptation : la même facture reçue par mail et téléchargée compte un
   assert.equal(avant.fichiers.length, 2);
   const doublons = D.retirerDoublons(lus, fiches, {});
   assert.equal(doublons.length, 1);
-  assert.deepEqual([doublons[0].fichier, doublons[0].cle, doublons[0].doublon_de.nom, doublons[0].par, doublons[0].montant, doublons[0].statut, doublons[0].signe], ['facture-edf-novembre (1).pdf', 'fic|DL1', mail.nom, 'periode', '45,12 €', 'doublon', 'mail et main']);
+  assert.deepEqual([doublons[0].fichier, doublons[0].cle, doublons[0].doublon_de.nom, doublons[0].par, doublons[0].montant, doublons[0].statut, doublons[0].signe], ['facture-edf-novembre (1).pdf', 'fic|DL1', mail.nom, 'periode', '45,12 €', 'doublon', 'meme contenu']);
   // rien n'est supprimé ni déplacé : le fichier sort seulement du calcul
   const restants = [...lus.values()].flatMap((v) => v.fichiers);
   assert.deepEqual(restants.map((f) => f.id), ['PJ1']);
@@ -60,8 +61,8 @@ test('factures Free d’octobre et de novembre téléchargées le même jour : j
 });
 
 test('on garde la pièce qui remplit une case : « scan.pdf » ancien + fichier bien nommé récent → scan.pdf est le doublon', () => {
-  const scan = fic('S', 'scan.pdf', 'Immo/Arles/3 - Factures', '2026-10-01T08:00:00Z');
-  const bon = fic('R', '2026-11-14 - EDF - Facture - 45,12 EUR - Arles.pdf', 'Immo/Arles/3 - Factures', '2026-11-20T08:00:00Z');
+  const scan = { ...fic('S', 'scan.pdf', 'Immo/Arles/3 - Factures', '2026-10-01T08:00:00Z'), empreinte: 'qs' };
+  const bon = { ...fic('R', '2026-11-14 - EDF - Facture - 45,12 EUR - Arles.pdf', 'Immo/Arles/3 - Factures', '2026-11-20T08:00:00Z'), empreinte: 'qs' };
   const lus = new Map([['d', { fichiers: [scan, bon] }]]);
   const fiches = new Map([['S', fiche('S', scan.nom, { modifie: scan.modifie })], ['R', fiche('R', bon.nom, { modifie: bon.modifie })]]);
   const l = D.retirerDoublons(lus, fiches);
@@ -81,7 +82,7 @@ test('sans signe d’origine commune : « doublon possible », signalé mais jam
   const lus2 = new Map([['FCI/Frais', { fichiers: [{ ...n1, empreinte: 'h1' }, { ...n2, empreinte: 'h1' }] }]]);
   assert.equal(D.retirerDoublons(lus2, new Map([['I1', fi(n1)], ['I2', fi(n2)]]))[0].signe, 'meme contenu');
   assert.equal(lus2.get('FCI/Frais').fichiers.length, 1);
-  assert.equal(D.origineCommune({ nom: 'Facture 10613.pdf' }, { nom: 'EDF-10613-copie.pdf' }), 'meme numero');
+  assert.equal(D.origineCommune({ nom: 'Facture 10613.pdf' }, { nom: 'EDF facture n° 10613 copie.pdf' }), 'meme numero');
   assert.equal(D.origineCommune({ nom: 'Facture 1840,00.pdf' }, { nom: 'Note 1840,00.pdf' }), null);
 });
 
@@ -154,4 +155,44 @@ test('robot du PC : une règle « type » nomme ses nouvelles copies par le nom 
   assert.equal(centimes, 4512);
   assert.equal(R.cible(r, { an: 2026, mois: 11, jour: 14 }, '', centimes).nom, '2026-11-14 - EDF - Facture - 45,12 EUR - Arles.pdf');
   assert.equal(R.cible({ dossier: 'X', nom: '{AAAA}-{MM} - Relevé BRED - FCI' }, { an: 2026, mois: 11, jour: 14 }).nom, '2026-11 - Relevé BRED - FCI.pdf', 'gabarit ancien inchangé');
+});
+
+// Contre-relecture du 06/12 : seuls « même contenu » retire ; même n° ou « mail et main » = « doublon possible », compté deux fois
+const uber = (id, nom, extra = {}) => fiche(id, nom, { fournisseur: 'Uber', montant_centimes: 1240, bien: 'fci:frais', ...extra });
+const essai = (a, b, fa = {}, fb = {}) => {
+  const f1 = { ...fic('U1', a, 'FCI/Frais', '2026-11-14T08:00:00Z'), ...fa }, f2 = { ...fic('U2', b, 'FCI/Frais', '2026-11-15T08:00:00Z'), ...fb };
+  const lus = new Map([['x', { fichiers: [f1, f2] }]]);
+  const l = D.retirerDoublons(lus, new Map([['U1', uber('U1', a, { modifie: f1.modifie, dossier: f1.dossier, ...fa })], ['U2', uber('U2', b, { modifie: f2.modifie, dossier: f2.dossier, ...fb })]]));
+  return { l, restants: lus.get('x').fichiers.length };
+};
+test('jamais retirés sans même contenu : Uber_20251114 et sa copie (1), n° client Uber, n° de réservation, boîte + « Uber receipt »', () => {
+  for (const [a, b, fa, fb] of [
+    ['Uber_20251114.pdf', 'Uber_20251114 (1).pdf'],
+    ['Uber receipt FR123456789 a.pdf', 'Uber receipt FR123456789 b.pdf'],
+    ['Hôtel Ibis réservation 48213377 nuit 1.pdf', 'Hôtel Ibis réservation 48213377 nuit 2.pdf'],
+    ['2026-11-14 - Uber - Reçu - 12,40 EUR - FCI.pdf', 'Uber receipt.pdf', { dossier: '02 - Activités Professionnelles/Pièces jointes reçues/2026-11' }, {}]
+  ]) {
+    const { l, restants } = essai(a, b, fa, fb);
+    assert.equal(restants, 2, `${a} / ${b} : les deux restent comptés`);
+    assert.deepEqual(l.map((x) => x.statut), ['doublon possible'], `${a} / ${b}`);
+  }
+  assert.deepEqual([...D.numeros('Uber_20251114.pdf'), ...D.numeros('Uber receipt FR123456789 a.pdf'), ...D.numeros('Hôtel Ibis réservation 48213377 nuit 1.pdf'), ...D.numeros('facture_20261114.pdf')], []);
+  assert.deepEqual([...D.numeros('Facture n° FA2026-001.pdf')], ['FA2026-001']);
+  // même n° de facture lu : signalé seulement ; n° présent sur plus de 2 pièces du fournisseur (n° client) : pas un signe
+  const n = essai('Uber facture 778899.pdf', 'Uber facture 778899 copie.pdf');
+  assert.deepEqual([n.restants, n.l[0].signe], [2, 'meme numero']);
+  // « mail et main » seulement si le jour est lisible dans les deux noms ; le nom « AAAA-MM-JJ - » seul n'est pas « venu de la boîte »
+  const m = essai('2026-11-14 - Uber - Reçu - 12,40 EUR - FCI.pdf', 'Uber 14-11-2026.pdf', { dossier: 'X/Pièces jointes reçues/2026-11' }, {});
+  assert.deepEqual([m.restants, m.l[0].signe, m.l[0].statut], [2, 'mail et main', 'doublon possible']);
+  assert.equal(essai('2026-11-14 - Uber - Reçu - 12,40 EUR - FCI.pdf', 'Uber 14-11-2026.pdf').l[0].signe, undefined);
+});
+test('même quickXorHash → retiré (compté une fois), l’autre signalé « doublon »', () => {
+  const { l, restants } = essai('Uber_20251114.pdf', 'Uber_20251114 (1).pdf', { empreinte: 'QX==' }, { empreinte: 'QX==' });
+  assert.equal(restants, 1);
+  assert.deepEqual([l[0].statut, l[0].signe], ['doublon', 'meme contenu']);
+});
+test('n° vu sur plus de 2 pièces du même fournisseur (n° client) : jamais un signe', () => {
+  const f = (id, j) => fiche(id, `Free facture 99887766 ${j}-11-2026.pdf`, { fournisseur: 'Free', montant_centimes: 2999 });
+  const m = D.doublonsParFiche(new Map([['A', f('A', '01')], ['B', f('B', '02')], ['C', f('C', '20')]]));
+  assert.deepEqual([...m].map(([id, d]) => [id, d.signe]), [['B', null]]);
 });
