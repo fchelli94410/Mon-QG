@@ -312,9 +312,9 @@ export async function deciderPointage(at, an, cle, decision) {
   await ecrire(decisionsChemin(an), decisions);
   const p = await contenuJson(at, pointageChemin(an)).catch((e) => { if (e.reconnect) throw e; return null; }); // décision déjà gardée : mise à jour au prochain passage
   if (p && Array.isArray(p.lignes)) {
-    for (const l of p.lignes) if (l.cle === cle && l.statut === 'à justifier') { l.statut = 'décidé'; l.raison = decision; }
+    for (const l of p.lignes) if (l.cle === cle && (l.statut === 'à justifier' || l.parDefaut)) { l.statut = 'décidé'; l.raison = decision; delete l.parDefaut; delete l.destination; } // 06/12 : remplace aussi un défaut (course Bolt ou Uber)
     // dépenses des sociétés : la question disparaît tout de suite ; la ligne est refaite au prochain passage du robot
-    if (p.depenses) { p.depenses.ecarts = (p.depenses.ecarts || []).filter((x) => x.cle !== cle); for (const l of p.depenses.lignes || []) if (l.cle === cle) { l.statut = 'décidé'; l.raison = decision; l.societe = /^fci/i.test(decision) ? 'FCI' : /^chelsy/i.test(decision) ? 'Chelsy' : 'hors sociétés'; } }
+    if (p.depenses) { p.depenses.ecarts = (p.depenses.ecarts || []).filter((x) => x.cle !== cle); for (const l of p.depenses.lignes || []) if (l.cle === cle) { l.statut = 'décidé'; l.raison = decision; delete l.parDefaut; l.societe = /^fci/i.test(decision) ? 'FCI' : /^chelsy/i.test(decision) ? 'Chelsy' : 'hors sociétés'; } }
     p.compte = {}; for (const l of p.lignes) p.compte[l.statut] = (p.compte[l.statut] || 0) + 1;
     await ecrire(pointageChemin(an), p);
   }

@@ -7,6 +7,7 @@
 //   3. ce qui reste incertain devient une question (« FCI ? Chelsy ? un bien ? perso ? »), jamais rangé au hasard.
 // La note de frais d'un mois est « définitive » quand chaque ligne a son justificatif et qu'aucune question ne reste.
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
+import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const montantTexte = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -97,14 +98,17 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
     const l = parCle.get(cle);
     if (l && l.statut === 'justifié') continue;
     // décision de Franck : « fci », « chelsy », « fci: objet » ; « perso » ou « lmnp … » = hors des sociétés
-    const decSoc = /^(fci|chelsy)\b/i.exec(dec);
-    if (dec && !decSoc) continue;
+    // sans décision : destination par défaut (06/12, décision de Franck : course Bolt ou Uber = « fci: … ») ; sa décision gagne toujours
+    const pd = dec ? null : destinationParDefaut(o.libelle, o.compte, o.date);
+    const choix = dec || (pd && pd.destination) || '';
+    const decSoc = /^(fci|chelsy)\b/i.exec(choix);
+    if (choix && !decSoc) continue;
     if (decSoc) {
       const nom = decSoc[1].toLowerCase() === 'fci' ? 'FCI' : 'Chelsy';
       const t = chercherJustif(o, societes[nom].justifs, pris, f);
       if (t) pris.add(t.justif);
-      const objet = (dec.split(':')[1] || '').trim() || base.objet;
-      lignes.push({ ...base, objet, societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, raison: 'décidé par toi' });
+      const objet = (choix.split(':')[1] || '').trim() || base.objet;
+      lignes.push({ ...base, objet, societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, raison: dec ? 'décidé par toi' : pd.raison, ...(dec ? {} : { parDefaut: true }) });
       continue;
     }
     // facture rangée chez une société, même montant, date proche : c'est une dépense de cette société payée de ta poche
