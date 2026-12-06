@@ -299,7 +299,7 @@ export async function declarationSociete(op, texteAn, jeton) {
   const S = await import('./_societes_suivi.js');
   const [releves, fecPresents] = await Promise.all([
     at && cfgOp.releves ? (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null,
-    at ? S.fecDesDeficits(cfgOp, (a) => fecAnnee(at, a, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }), { [String(an)]: fec }) : {}
+    at ? S.fecDesDeficits(cfgOp, (a) => fecAnnee(at, a, { entite, siren: cfgOp.deficits && cfgOp.deficits.siren }), { [String(an)]: fec }) : {}
   ]);
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
   const cfg = op === 'fci' ? FCI : CHELSY;

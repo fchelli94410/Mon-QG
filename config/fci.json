@@ -1111,15 +1111,87 @@
   ]
  },
  "deficits": {
-  "note": "06/12/2026 (S3) : années d'origine des déficits reportables ; le FEC de chaque année d'origine est gardé tant que le déficit sert. Les 231 038 € d'avant 2025 viennent de la liasse 2025 (case 360) sans le détail par année : à retrouver dans les liasses 2033-B des années en perte.",
+  "note": "06/12/2026 (S3) : années d'origine des 231 038 € de déficits d'avant 2025, relues dans les liasses 2033-B et 2033-D (cases 982 report au début, 983 imputé, 860 déficit de l'exercice, 870 report à la fin) de 2020 à 2024. Imputation dans l'ordre d'ancienneté ; plafond 1 M€ + 50 % du bénéfice au-delà vérifié. Aucun déficit avant 2020 (2033-D 2020 case 982 vide). Le FEC de chaque année d'origine est gardé tant que le déficit sert.",
+  "siren": "534399787",
+  "totalAvant": 231038,
+  "totalAvantSource": "liasse Fideliance 2025, 2033-B case 360 ; = 2024 - Bilan - FCI.pdf p. 27 (2033-D case 870)",
+  "dossierFEC": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso",
+  "liasses": [
+   {
+    "an": 2020,
+    "debut": 0,
+    "impute": 0,
+    "cree": 82914,
+    "fin": 82914,
+    "source": "2020 - Bilan - FCI.pdf p. 21 (2033-B : -57 885 + 6 923 - 31 952 = déficit 82 914) et p. 26 (2033-D : 982 vide, 860 = 870 = 82 914)"
+   },
+   {
+    "an": 2021,
+    "debut": 60081,
+    "impute": 0,
+    "cree": 22502,
+    "fin": 82582,
+    "source": "2021 - Bilan - FCI.pdf p. 21 (2033-B : déficit 22 502, déficits antérieurs 60 081) et p. 26 (2033-D : 982 = 60 081, 860 = 22 502, 870 = 82 582)"
+   },
+   {
+    "an": 2022,
+    "debut": 82582,
+    "impute": 0,
+    "cree": 93234,
+    "fin": 175817,
+    "source": "2022 - Bilan - FCI.pdf p. 21 (2033-B : déficit 93 234, déficits antérieurs 82 582) et p. 26 (2033-D : 982 = 82 582, 860 = 93 234, 870 = 175 817)"
+   },
+   {
+    "an": 2023,
+    "debut": 175817,
+    "impute": 42487,
+    "benefice": 42487,
+    "cree": 0,
+    "fin": 133330,
+    "source": "2023 - Bilan - FCI.pdf p. 21 (2033-B : bénéfice fiscal 42 487 entièrement imputé) et p. 26 (2033-D : 982 = 175 817, 983 = 42 487, 870 = 133 330)"
+   },
+   {
+    "an": 2024,
+    "debut": 133330,
+    "impute": 0,
+    "cree": 97708,
+    "creeResultatFiscal": 53776,
+    "fin": 231038,
+    "source": "2024 - Bilan - FCI.pdf p. 27 (2033-D : 982 = 133 330, 860 = 97 708, 870 = 231 038) ; p. 22 (2033-B : 33 955 + 753 - 88 484 = déficit 53 776) et p. 31 (2065 : déficit 53 776)"
+   }
+  ],
   "origines": [
    {
-    "an": null,
-    "montant": 231038,
-    "source": "liasse Fideliance 2025, 2033-B case 360 (déficits antérieurs reportés) : années d'origine à retrouver"
+    "an": 2020,
+    "cree": 82914,
+    "montant": 17594,
+    "source": "2020 - Bilan - FCI.pdf p. 26 (2033-D case 860 = 82 914) ; reporté 60 081 en 2021 (2021 - Bilan - FCI.pdf p. 26, case 982), moins 42 487 imputés en 2023 (2023 - Bilan - FCI.pdf p. 26, case 983)",
+    "fecConnu": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso/534399787FEC20201231.txt"
+   },
+   {
+    "an": 2021,
+    "cree": 22502,
+    "montant": 22502,
+    "source": "2021 - Bilan - FCI.pdf p. 26 (2033-D case 860) et p. 21 (2033-B)",
+    "fecConnu": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso/534399787FEC20211231.txt"
+   },
+   {
+    "an": 2022,
+    "cree": 93234,
+    "montant": 93234,
+    "source": "2022 - Bilan - FCI.pdf p. 26 (2033-D case 860) et p. 21 (2033-B)",
+    "fecConnu": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso/534399787FEC20221231.txt"
+   },
+   {
+    "an": 2024,
+    "cree": 97708,
+    "montant": 97708,
+    "source": "2024 - Bilan - FCI.pdf p. 27 (2033-D case 860 = 97 708) ; la 2033-B (p. 22) et la 2065 (p. 31) disent 53 776",
+    "fecConnu": "02 - Activités Professionnelles/21.FCI/299 - Archives/2026-02-10 - ArchiveFCI0226 - Perso/534399787FEC20241231.txt"
    },
    {
     "an": 2025,
+    "cree": 31825,
     "montant": 31825,
     "source": "liasse Fideliance 2025, 2033-B case 372 (déficit de l'exercice 2025)"
    }

@@ -43,22 +43,67 @@ test('S7 : Chelsy non assujettie : aucun compte 445 ; un compte 445 mouvementé 
   assert.match(avec.points[0].titre, /445660 mouvementé/);
 });
 
-test('S3 : déficits de FCI : total = déficits d’avant 2025 + déficit 2025 de la liasse ; années inconnues et FEC manquants signalés', () => {
+test('S3 : déficits de FCI : années d’origine relues dans les liasses 2020-2024 ; somme = 231 038 € ; écarts des liasses signalés', () => {
   const l = liasseSociete(FCI, 2025, null);
-  const d = S.deficitsSuivi(FCI, { 2025: 'present' });
+  const tous = { 2020: 'present', 2021: 'present', 2022: 'present', 2024: 'present', 2025: 'present' };
+  const d = S.deficitsSuivi(FCI, tous);
   assert.equal(d.total, l.b.cases['360'] + l.b.cases['372'], 'origines = case 360 + case 372 de la liasse 2025');
   assert.equal(d.total, FCI.liasse.annees['2025'].fiscal.deficitsAvant - FCI.annee2025.fiscal.resultat);
-  assert.deepEqual(d.annees, [2025]);
+  // somme des origines d'avant 2025 = 231 038 € exactement (2033-D 2024 case 870, 2033-B 2025 case 360)
+  const avant = d.origines.filter((o) => o.an < 2025);
+  assert.equal(avant.reduce((s, o) => s + o.montant, 0), 231038);
+  assert.equal(FCI.deficits.totalAvant, 231038);
+  assert.deepEqual(avant.map((o) => [o.an, o.montant]), [[2020, 17594], [2021, 22502], [2022, 93234], [2024, 97708]]);
+  assert.deepEqual(d.annees, [2020, 2021, 2022, 2024, 2025]);
+  assert.ok(d.origines.every((o) => o.source && /Bilan - FCI\.pdf p\. \d+|liasse Fideliance 2025/.test(o.source)), 'chaque origine cite son PDF et sa page');
+  // reconstitution depuis les tableaux 2033-D (ordre d'ancienneté) = configuration
+  assert.deepEqual(d.reconstitution.origines, avant.map((o) => ({ an: o.an, montant: o.montant })));
+  assert.equal(d.reconstitution.total, 231038);
+  // pas de faux vert : les écarts des liasses sont dits tels quels
+  const titres = d.points.map((p) => p.titre);
+  assert.ok(titres.some((t) => /Déficits 2021 : report du début \(60\s081 €\) ≠ fin 2020 \(82\s914 €\)/.test(t)), '22 833 € disparus entre 2020 et 2021');
+  assert.ok(titres.some((t) => /Déficit 2024 : 97\s708 € .* mais 53\s776 €/.test(t)), '2033-D ≠ 2033-B en 2024');
+  assert.equal(d.points.filter((p) => /arrondi/.test(p.detail)).length, 2, 'les deux arrondis de 1 € (2021, 2022) dits une seule fois chacun');
+  assert.ok(!titres.some((t) => /FEC/.test(t)), 'tous les FEC là : aucun FEC signalé');
   assert.equal(d.ok, false);
-  assert.match(d.points[0].titre, /231\s038 € de déficits sans année d'origine/);
-  const manque = S.deficitsSuivi(FCI, {});
-  assert.ok(manque.points.some((p) => /FEC 2025 manquant/.test(p.titre)));
-  assert.ok(S.deficitsSuivi(FCI, null).points.some((p) => /FEC 2025 non vérifié/.test(p.titre)), 'OneDrive pas lu ≠ absent');
-  // toutes les années connues et leurs FEC là : vert
+  assert.ok(FCI.deficits.origines.filter((o) => o.an < 2025).every((o) => /534399787FEC\d{4}1231\.txt$/.test(o.fecConnu)));
+});
+
+test('S3 : FEC d’une année d’origine absent = signalé (jamais vert) ; OneDrive pas lu ≠ absent', () => {
+  const manque = S.deficitsSuivi(FCI, { 2020: 'present', 2021: 'present', 2022: 'present', 2025: 'present' });
+  const p = manque.points.find((x) => /FEC 2024 manquant/.test(x.titre));
+  assert.ok(p, 'FEC 2024 absent signalé');
+  assert.match(p.titre, /déficit de 97\s708 € né en 2024/);
+  assert.match(p.detail, /534399787FEC20241231\.txt/);
+  assert.ok(S.deficitsSuivi(FCI, {}).points.filter((x) => /FEC \d{4} manquant/.test(x.titre)).length === 5);
+  assert.ok(S.deficitsSuivi(FCI, null).points.some((x) => /FEC 2020 non vérifié/.test(x.titre)), 'OneDrive pas lu ≠ absent');
+  // toutes les années connues et leurs FEC là, sans liasses en écart : vert
   const cfg = { deficits: { origines: [{ an: 2019, montant: 1000 }, { an: 2025, montant: 500 }, { an: 2018, montant: 0 }] } };
   assert.deepEqual(S.deficitsSuivi(cfg, { 2019: 'present', 2025: 'present' }).points, []);
   assert.deepEqual(S.deficitsSuivi(cfg, { 2019: 'present', 2025: 'present' }).annees, [2019, 2025], 'déficit épuisé : FEC plus exigé');
+  const inconnu = S.deficitsSuivi({ deficits: { origines: [{ an: null, montant: 300 }] } }, {});
+  assert.match(inconnu.points[0].titre, /300 € de déficits sans année d'origine/);
   assert.equal(S.deficitsSuivi(CHELSY).sansDeficit, true);
+});
+
+test('S3 : reconstitution des origines : ordre d’ancienneté, plafond 1 M€ + 50 %, somme ≠ total signalée', () => {
+  assert.equal(S.plafondImputation(800000), 800000);
+  assert.equal(S.plafondImputation(3000000), 2000000, '1 M€ + 50 % de 2 M€');
+  const liasses = [
+    { an: 2018, debut: 0, cree: 100, fin: 100 }, { an: 2019, debut: 100, cree: 50, fin: 150 },
+    { an: 2020, debut: 150, impute: 120, benefice: 120, fin: 30 }];
+  const r = S.originesDepuisLiasses(liasses);
+  assert.deepEqual(r.origines, [{ an: 2019, montant: 30 }], '2018 imputé en premier, puis 20 de 2019');
+  assert.deepEqual(r.ecarts, []);
+  const gros = S.originesDepuisLiasses([{ an: 2020, debut: 0, cree: 3000000, fin: 3000000 }, { an: 2021, debut: 3000000, impute: 2500000, benefice: 3000000, fin: 500000 }]);
+  assert.match(gros.ecarts[0].titre, /au-delà du plafond/);
+  const peu = S.originesDepuisLiasses([{ an: 2020, debut: 0, cree: 100, fin: 100 }, { an: 2021, debut: 100, impute: 10, benefice: 60, fin: 90 }]);
+  assert.match(peu.ecarts[0].titre, /imputation incomplète/);
+  // somme des origines ≠ total d'avant : signalé
+  const faux = { deficits: { totalAvant: 200, liasses, origines: [{ an: 2019, montant: 30 }] } };
+  assert.ok(S.deficitsSuivi(faux, { 2019: 'present' }).points.some((p) => /Somme des années d'origine \(30 €\) ≠ déficits reportables d'avant \(200 €\)/.test(p.titre)));
+  const autre = { deficits: { liasses, origines: [{ an: 2019, montant: 31 }] } };
+  assert.ok(S.deficitsSuivi(autre, { 2019: 'present' }).points.some((p) => /né en 2019 : 31 € en configuration, 30 € d'après les liasses/.test(p.titre)));
 });
 
 test('S3 : FEC des années d’origine lus en même temps ; celui déjà lu n’est pas relu ; panne = non lu', async () => {
