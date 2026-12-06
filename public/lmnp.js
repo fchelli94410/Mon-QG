@@ -383,6 +383,13 @@
       <p class="sous">Ce que le registre compte, comparé à la base commune (prêts, copropriété, loyers partagés avec les autres outils). <a href="/perso?o=commun">Voir ou corriger la base</a></p>
       <table class="calcul"><tbody>${l.map((x) => `<tr><td>${x.ok && !nl ? '✅' : x.ok ? '❔' : '⚠'} ${esc(x.bien)} — ${esc(x.libelle)}<br><span class="sous">base ${eur(x.attendu)} · registre ${eur(x.registre)}${x.ok ? (x.cause ? ` · écart ${eur(x.ecart)} expliqué : ${esc(x.cause)}` : '') : ` · écart ${eur(x.ecart)} sans cause écrite`}</span></td><td></td></tr>`).join('')}</tbody></table></section>`;
   }
+  // 06/12 (L15) : l'écran dit l'heure de ses chiffres (calculés à la lecture du registre, gardés 5 minutes au plus) ; (L6) cumul des amortissements déduits par bien
+  const heureChiffres = (c) => { const d = c && c.maj ? new Date(c.maj) : null; return !d || isNaN(d) ? '<p class="sous heure-chiffres">Heure du calcul inconnue : actualise.</p>' : `<p class="sous heure-chiffres">Chiffres calculés le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (recalculés à chaque ouverture, 5 minutes au plus)</p>`; };
+  function blocCumul(c) {
+    const p = c.cumulAmortissements && c.cumulAmortissements.parBien, ans = p ? [...new Set(Object.values(p).flatMap((x) => Object.keys(x.parAn)))].sort() : [];
+    return !p || !Object.keys(p).length ? '' : `<section class="bloc"><h2>Amortissements réellement déduits (cumul depuis ${esc(String(c.cumulAmortissements.depuis))})</h2><p class="sous">Somme des années, bien par bien ; sert au calcul de la plus-value en cas de vente.</p><div class="defile"><table class="chiffres"><thead><tr><th class="doc"></th>${ans.map((a) => `<th>${esc(a)}</th>`).join('')}<th>Cumul</th></tr></thead>
+      <tbody>${Object.entries(p).map(([nom, x]) => `<tr><td class="doc">${esc(nom)}</td>${ans.map((a) => `<td>${!(a in x.parAn) ? '' : x.parAn[a] == null ? 'inconnu' : eur(x.parAn[a])}</td>`).join('')}<td>${x.cumul == null ? 'à reprendre' : eur(x.cumul) + (x.complet ? '' : ` (partiel depuis ${esc(String(x.depuis))})`)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  }
   function vueChiffres() {
     const c = chiffres;
     if (!c || c.charge) return '<p class="charge">Lecture du registre…</p>';
@@ -394,8 +401,9 @@
       <td class="${b.avantAmort < 0 ? 'neg' : ''}">${eur(b.avantAmort)}</td><td>${eur(b.amort)}</td><td class="${b.apresAmort < 0 ? 'neg' : ''}">${eur(b.apresAmort)}</td></tr>`).join('');
     const etapes = f.etapes.map((e) => `<tr><td>${esc(e.libelle)}</td><td>${eur(e.montant)}</td></tr>`).join('');
     // 04/12 (audit LMNP-B3) : les doublons possibles (registre) sont montrés, pas seulement calculés
-    const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`)), ...((c.controles && c.controles.doublons_possibles) || []).map((x) => `Doublon possible — ${x.bien || ''} ${x.document || ''} : ${x.detail || ''}`)];
-    return `${bandeauNePasDeclarer(c)}${alerteSources(c)}<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
+    const points = [...c.erreurs.map((x) => '⚠ ' + x), ...c.biens.flatMap((b) => b.aVerifier.map((x) => `${b.nom} — ${x}`)), ...((c.controles && c.controles.doublons_possibles) || []).map((x) => `Doublon possible — ${x.bien || ''} ${x.document || ''} : ${x.detail || ''}`),
+      ...((c.controles && c.controles.seuils) || []).filter((x) => !x.ok && x.bloquant).map((x) => '⛔ ' + x.nom), ...((c.controles && c.controles.a_verifier) || []).map((x) => `À vérifier — ${x.bien ? x.bien + ' : ' : ''}${x.detail || ''}`)];
+    return `${heureChiffres(c)}${bandeauNePasDeclarer(c)}${alerteSources(c)}<div class="resume six">${tuile(t.recettes, 'Recettes', '--ok')}${tuile(t.charges, 'Charges déductibles', '--manque')}
       ${tuile(t.avantAmort, 'Résultat avant amortissements', '--texte')}${tuile(t.amort, "Amortissements de l'année", '--verif')}
       ${tuile(f.imposable, 'Résultat LMNP imposable', f.imposable || nonFiable(c) ? '--manque' : '--ok')}${tuile(f.marge, 'Bénéfice encore possible sans impôt', '--accent')}</div>
       ${alerteReports(c)}
@@ -408,7 +416,7 @@
       <table class="calcul"><tbody><tr><td>Résultat avant amortissements</td><td>${eur(t.avantAmort)}</td></tr>${etapes}
       <tr class="tot"><td>Résultat imposable</td><td>${eur(f.imposable)}</td></tr></tbody></table>
       <p class="sous" style="margin-top:12px">Reste à reporter sur les années suivantes : ${eur(f.reportsFin.ard)} d'amortissements et ${eur(f.reportsFin.deficits)} de déficits.</p></section>
-      ${points.length ? `<section class="bloc"><h2>Points à vérifier</h2><ul class="points">${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
+      ${blocCumul(c)}${points.length ? `<section class="bloc"><h2>Points à vérifier</h2><ul class="points">${points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
       <p class="sous">Source : ${esc(c.registre)}</p><p><button class="lien-reglages" data-o="tout">Tout voir, ligne par ligne ›</button></p>`;
   }
 
