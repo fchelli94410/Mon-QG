@@ -45,7 +45,7 @@ export function jugerNuit({ sauvegarde = null, robotsEnPanne = [], echeances = [
   for (const r of robotsEnPanne) (r.date && r.date < auj ? bloquantes : mins).push(r.date && r.date < auj ? `${r.titre} (2 nuits de suite)` : r.titre);
   for (const c of controles) (c.bloquant ? bloquantes : mins).push(`${c.decl} : ${c.message}`);
   const sous100 = arrivee.filter((a) => a.pct !== null && a.pct < 100);
-  for (const e of echeances) if (e.etat !== 'faite' && e.jours >= 0 && e.jours < 15 && sous100.length) bloquantes.push(`${e.quoi} dans ${e.jours} j et Ligne d’arrivée sous 100 % (${sous100.map((a) => a.nom).join(', ')})`);
+  for (const e of echeances) if (e.etat !== 'faite' && e.etat !== 'à confirmer' && e.jours >= 0 && e.jours < 15 && sous100.length) bloquantes.push(`${e.quoi} dans ${e.jours} j et Ligne d’arrivée sous 100 % (${sous100.map((a) => a.nom).join(', ')})`);
   return { bloquantes, mineures: mins };
 }
 
@@ -84,9 +84,9 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, delaiArchivesMs?: number, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, alertesAgenda?: () => Promise<{ quoi: string, bloquante: boolean }[]>, delaiArchivesMs?: number, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, delaiArchivesMs = 20000, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, alertesAgenda, delaiArchivesMs = 20000, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -108,6 +108,9 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   controles.push(...await archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date }));
+  // T12 (Agenda 2) : alertes de l'agenda des sociétés (périodicité de TVA à recopier…), bloquantes après leur date limite
+  controles.push(...await Promise.resolve().then(alertesAgenda || (async () => { const { CALENDRIER } = await import('./_config.js'); return (await import('./_calendrier.js')).echeances(CALENDRIER, date).alertes; }))
+    .then((al) => al.map((a) => ({ decl: 'agenda', message: a.quoi, bloquant: Boolean(a.bloquante) })), (e) => [{ decl: 'agenda', message: `calendrier illisible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);
