@@ -177,3 +177,31 @@ test('recoupementsLMNP : 2026 sans plaquette ni FEC 2026 → à venir ; année c
   const close = recoupementsLMNP({ an: 2026, ch, liasse: LIASSE, fecPrec: FEC25, fecAn: null, grandLivre: null, cfg, close: true });
   assert.ok(close.every((x) => !x.bloquant));
 });
+
+// 06/12/2026 : vrai grand livre Fideliance (2025, loyers Saint-Maurice, PDF du 26/10/2026) : débit vide, « Total crédit solde ».
+const GL_FIDELIANCE = `Grands-livres des comptes généraux Du 01/01/2025 au 31/12/2025
+Exprimé en euros
+Date Pièce Jnl Libellé Let. Débit Crédit Solde
+Libellé compte 1CHELLI - Monsieur CHELLI Franck
+Débit Let. Pièce Jnl Compte 706300 LOCATION HABITATION PRINCIPALE
+03/07/2025 2507-VE -000001 VE BOOKING SAINT MAURICE 06/2025 852,00 -852,00
+03/08/2025 2508-VE -000001 VE BOOKING SAINT MAURICE 07/2025 1 819,60 -2 671,60
+31/12/2025 2512-OD -000009 OD AIRBNB 2025 23 786,90 -47 239,87
+Total 47 239,87 -47 239,87
+Total Classe 7 47 239,87 -47 239,87
+Total des Mouvements
+Total du Grand-Livre 47 239,87 47 239,87 -47 239,87 -47 239,87
+FIDELIANCE SERRIS 26/10/2026 - 15:30 Page - 1`;
+
+test('L14 : vrai grand livre Fideliance lu (débit vide : « Total crédit solde ») et comparé au FEC', () => {
+  const gl = soldesGrandLivre(GL_FIDELIANCE);
+  assert.deepEqual(gl.erreurs, []);
+  assert.deepEqual(Object.keys(gl.comptes), ['706300']);
+  assert.deepEqual([gl.comptes['706300'].debit, gl.comptes['706300'].credit], [0, 4723987]);
+  assert.deepEqual(comparerGrandLivreFEC(gl, fec({ 706300: [0, 4723987] }), {}).map((x) => [x.etat, x.ok]), [['ok', true]]);
+  assert.deepEqual(comparerGrandLivreFEC(gl, fec({ 706300: [0, 4700000] }), {}).map((x) => x.etat), ['ecart']);
+  const bizarre = soldesGrandLivre('Compte 706300 LOC\nTotal 47 239,87 -40 000,00');
+  assert.equal(bizarre.erreurs.length, 1, 'crédit et solde différents : illisible, jamais deviné');
+  const egal = comparerGrandLivreFEC(soldesGrandLivre('Compte 606100 ACHATS\nTotal 100,00 100,00'), fec({ 606100: [10000, 0] }), {});
+  assert.deepEqual(egal.map((x) => [x.etat, x.ok]), [['ecart', false]], 'débit et solde égaux lus débit = crédit : rouge, jamais faux vert');
+});
