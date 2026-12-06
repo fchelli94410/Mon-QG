@@ -5,9 +5,10 @@ rem Rien ne quitte le PC : ni Claude ni l'outil ne voient les mots de passe.
 chcp 65001 >nul
 set QG=
 if exist "%~dp0factures.mjs" set "QG=%~dp0.."
-if not defined QG for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$a=(Get-ScheduledTask -TaskName 'Ranger documents' -ErrorAction SilentlyContinue).Actions[0]; if($a){ Split-Path (Split-Path $a.Execute.Trim([char]34)) }"`) do set "QG=%%p"
+if not defined QG if exist "%OneDriveCommercial%\05 - Projets\56.Mon QG appli\code\pc\coffre.mjs" set "QG=%OneDriveCommercial%\05 - Projets\56.Mon QG appli\code"
+if not defined QG if exist "%OneDrive%\05 - Projets\56.Mon QG appli\code\pc\coffre.mjs" set "QG=%OneDrive%\05 - Projets\56.Mon QG appli\code"
 if not defined QG (
-  echo Je ne trouve pas le dossier Mon-QG sur ce PC. Dis-le a Claude.
+  echo Je ne trouve pas le dossier du code Mon QG sur ce PC. Dis-le a Claude.
   pause
   exit /b 1
 )
