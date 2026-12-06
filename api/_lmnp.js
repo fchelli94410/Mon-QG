@@ -285,7 +285,7 @@ export async function deposerPointage(at, an, data) {
   an = Number(an);
   if (!data || !Array.isArray(data.lignes)) return { erreur: 'données illisibles' };
   const dep = data.depenses && typeof data.depenses === 'object' ? { lignes: (data.depenses.lignes || []).slice(0, 3000), ndf: (data.depenses.ndf || []).slice(0, 60), ecarts: (data.depenses.ecarts || []).slice(0, 500) } : undefined;
-  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), versements: (data.versements || []).slice(0, 1000) } : {}) }); // 06/12 (COL12) : entrées d'argent
+  const corps = JSON.stringify({ an, maj: new Date().toISOString(), compte: data.compte || {}, lignes: data.lignes.slice(0, 3000), depenses: dep, ...(Array.isArray(data.entrees) ? { entrees: data.entrees.slice(0, 3000), entreesCoupees: Math.max(0, data.entrees.length - 3000), versements: (data.versements || []).slice(0, 1000) } : {}) }); // 06/12 (COL12) : entrées d'argent ; au-delà de 3000 : alerte, jamais tu
   const r = await fetch(`${G}${cheminApi(pointageChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: corps });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   cache = null;
@@ -461,7 +461,7 @@ async function lirePointage(at, an) {
     if (l.statut === 'justifié') x.justifiees++; else if (l.statut === 'décidé') x.decidees++; else if (l.statut === 'sans facture') x.sans_facture++; else if (l.statut === 'à justifier') x.a_justifier++;
   }
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
-  const juge = jugerBanque(p.lignes), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { recettes: () => lireOnglet(at, registreChemin(an), 'Recettes'), decisions: () => contenuJson(at, decisionsChemin(an)) });
+  const juge = jugerBanque(p.lignes), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
   return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 

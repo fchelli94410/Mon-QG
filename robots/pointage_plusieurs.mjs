@@ -8,7 +8,7 @@
 //    à 45 jours au plus l'une de l'autre) sont justifiées, jamais plus de n (« echeances : k/n »).
 // Garde-fous (repris des sociétés) : un vrai mot du fournisseur commun au papier et à chaque débit (les mots du dossier du
 // bien, « Arles », « LMNP26 », ne comptent pas) ; papier rangé dans un bien payé par ce compte ; un papier déjà servi (1 papier
-// = 1 débit, attestation, référence, fournisseur, ticket groupé) ne sert jamais une 2e fois ; un avoir, un papier « Hors LMNP »
+// = 1 débit, attestation, référence, fournisseur, ticket groupé), ni son double (.pdf et .msg), ne sert jamais une 2e fois ; un avoir, un papier « Hors LMNP »
 // ou « pas un justificatif » ne sert pas. Un papier ne justifie jamais plus que son montant : le reste demeure « à justifier ».
 // Justification « approx » (à confirmer), comme les autres rapprochements par somme. Règle pure (tests/banque-lmnp-plusieurs.test.js).
 import { fichierBanque, unPourPlusieurs, memePapier, motsDe } from '../api/_banque_societe.js';
@@ -24,7 +24,7 @@ const cents = (x) => Math.round(Number(x) * 100);
  */
 export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => true, exclu = () => false } = {}) {
   const servis = new Set(resultat.flatMap((l) => (l.statut === 'justifié' && l.justif ? String(l.justif).split(' + ') : [])));
-  const fs = (justifs || []).filter((j) => !servis.has(j) && !exclu(j)).map((j) => {
+  const fs = (justifs || []).filter((j) => !exclu(j)).map((j) => {
     const parts = String(j).split('/'), base = parts.pop();
     const dossier = new Set(motsDe(parts.join(' ')));
     const f = fichierBanque({ nom: base });
@@ -32,6 +32,8 @@ export function unPapierPlusieursDebits(resultat, justifs, { accepte = () => tru
   }).filter((f) => f.montants.length && f.mots.size);
   const pris = new Set();
   const prendre = (f) => { for (const x of fs) if (memePapier(f, x)) pris.add(x); };
+  // relecture du 06/12 : un papier déjà servi ET son double (.pdf et .msg du même papier : memePapier) ne servent plus
+  for (const f of fs) if (servis.has(f.nom)) prendre(f);
   // 1) somme exacte de 2 ou 3 débits
   unPourPlusieurs(resultat, fs, pris, prendre, { fenetre: FENETRE, serre: SERRE, accepte: (f, l) => accepte(f.nom, l) });
   // 2) échéances égales, paiement fini ou en cours

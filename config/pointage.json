@@ -340,8 +340,9 @@
   ]
  ],
  "entrees": {
-  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable) ; societes : comptes jugés par etat_gestion.",
-  "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }]],
+  "note": "06/12 (COL12) : entrées d'argent des comptes LMNP (api/_lmnp_entrees.js). plateformes : [nom, mots du libellé bancaire] ; pisteMixte : entrée d'un compte mixte qui ressemble à du LMNP (sinon perso probable jusqu'à seuilMixte euros, question au-delà) ; societes : comptes jugés par etat_gestion.",
+  "plateformes": [["Airbnb", { "re": "airbnb" }], ["Booking", { "re": "booking" }], ["Abritel", { "re": "abritel|homeaway|vrbo" }], ["Cleerz", { "re": "cleerz" }]],
+  "seuilMixte": 300,
   "pisteMixte": { "re": "airbnb|booking|abritel|homeaway|vrbo|loyer|caution|d[ée]p[oô]t de garantie|locataire|location|cleerz|conciergerie|smoobu|baltard|poulet" },
   "societes": { "re": "^(FCI|Chelsy)" }
  }

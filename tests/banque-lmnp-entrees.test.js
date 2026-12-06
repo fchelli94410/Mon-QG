@@ -13,15 +13,25 @@ import { jugerEntreesLMNP, entreesDuPointage, deciderEntreeLMNP } from '../api/_
 const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
 const [tete, ...rangs] = j.Recettes;
 const recettes = rangs.map((r) => Object.fromEntries(tete.map((c, i) => [c, r[i]])));
+const [teteC, ...rangsC] = j.Charges;
+const charges = rangsC.map((r) => Object.fromEntries(teteC.map((c, i) => [c, r[i]])));
 const e = (compte, date, montant, libelle) => ({ compte, date, montant, libelle, sens: 'credit' });
 const ligne = (r, date, montant) => r.lignes.find((l) => l.date === date && l.montant === montant);
 
 test('loyer viré en direct reconnu dans le registre (même montant, même mois à ±3 jours) = classé ; une recette ne sert qu’une fois', () => {
-  const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 3700, 'VIR SEPA GERVAIS LOCATION'), e('BRED', '2026-03-12', 3700, 'VIR SEPA GERVAIS LOCATION')], recettes });
-  assert.equal(ligne(r, '2026-03-10', 3700).statut, 'classée');
-  assert.match(ligne(r, '2026-03-10', 3700).lib, /Gervais \(direct\)/);
-  assert.equal(ligne(r, '2026-03-12', 3700).statut, 'question', 'la recette de 3 700 € a déjà servi');
-  assert.equal(r.questions[0].cle, 'banque|BRED|2026-03-12|3700.00|c');
+  const r = jugerEntreesLMNP({ entrees: [e('bunq Montevrain', '2026-02-03', 691.47, 'VIR IMMO BALTARD CRG'), e('bunq Montevrain', '2026-02-10', 691.47, 'VIR IMMO BALTARD CRG')], recettes });
+  assert.equal(ligne(r, '2026-02-03', 691.47).statut, 'classée');
+  assert.match(ligne(r, '2026-02-03', 691.47).lib, /Immo Baltard, Loyer studio, février/);
+  assert.equal(ligne(r, '2026-02-10', 691.47).statut, 'question', 'la recette de février a déjà servi');
+  assert.equal(r.questions[0].cle, 'banque|bunq Montevrain|2026-02-10|691.47|c');
+});
+
+test('recette « Compté : Non » : l’entrée n’est pas classée, elle est à vérifier (marqueur affiché), non bloquante', () => {
+  const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 3700, 'VIR SEPA GERVAIS LOCATION')], recettes });
+  assert.equal(r.lignes[0].statut, 'à vérifier');
+  assert.equal(r.aVerifier[0].nonComptee, true);
+  assert.match(r.aVerifier[0].raison, /Compté : Non.*Gervais/);
+  assert.equal(r.bloquant, false);
 });
 
 test('« 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors période) est une question', () => {
@@ -31,20 +41,49 @@ test('« 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors pér
   assert.equal(ligne(r, '2026-08-05', 799).statut, 'question');
 });
 
-test('plateformes : rapprochées de leurs versements (ligne du registre, total du mois, relevé de versement), jamais d’une recette directe', () => {
+test('plateformes : rapprochées de leurs versements (ligne du registre, total du mois, relevé de versement), jamais d’une recette directe ; sinon à vérifier, jamais bloquant', () => {
   const entrees = [
     e('Crédit Agricole', '2026-02-06', 500, 'VIR AIRBNB PAYMENTS'), e('Crédit Agricole', '2026-02-20', 412.6, 'VIR AIRBNB PAYMENTS'), // février : 912,60 au registre (Arles)
     e('Crédit Agricole', '2026-03-17', 726.69, 'VIR AIRBNB PAYMENTS'), // mars : 726,69
     e('BRED', '2026-03-06', 1100, 'VIR BOOKING.COM BV'), // brut des nuitées au registre (1 302,40) : pas le versement
     e('BRED', '2026-04-06', 950, 'VIR BOOKING.COM BV'), // relevé de versement rangé
+    e('BRED', '2026-05-06', 820, 'VIR BOOKING.COM BV'), // relevé rangé dans le dossier d'Arles : pas un bien payé par la BRED
     e('Crédit Agricole', '2026-05-07', 691.47, 'VIR AIRBNB PAYMENTS') // même montant qu'un loyer Baltard : pas un versement Airbnb
   ];
-  const versements = ['LMNP26/Saint-Maurice/2026-04-05 - Booking - Relevé de versement - 950,00 € - Saint-Maurice.pdf'];
-  const r = jugerEntreesLMNP({ entrees, recettes, versements });
-  assert.deepEqual(entrees.map((x) => ligne(r, x.date, x.montant).statut), ['classée', 'classée', 'classée', 'question', 'classée', 'question']);
-  assert.match(ligne(r, '2026-02-06', 500).lib, /total du mois/);
+  const versements = ['LMNP26/Saint-Maurice/2026-04-05 - Booking - Relevé de versement - 950,00 € - Saint-Maurice.pdf', 'LMNP26/Arles/2026-05-05 - Booking - Relevé de versement - 820,00 € - Arles.pdf'];
+  const r = jugerEntreesLMNP({ entrees, recettes, charges, versements });
+  assert.deepEqual(entrees.map((x) => ligne(r, x.date, x.montant).statut), ['classée', 'classée', 'classée', 'à vérifier', 'classée', 'à vérifier', 'à vérifier']);
+  assert.match(ligne(r, '2026-02-06', 500).lib, /total des versements du mois/);
   assert.match(ligne(r, '2026-04-06', 950).lib, /Relevé de versement/);
-  assert.match(r.questions.find((q) => q.montant === 1100).question, /versement Booking pas retrouvé/);
+  assert.match(r.aVerifier.find((q) => q.montant === 1100).raison, /versement Booking pas rapproché/);
+  assert.equal(r.questions.length, 0);
+  assert.equal(r.bloquant, false);
+});
+
+test('plateformes : brut du mois moins commission du mois (Airbnb, Abritel) ; brut de l’année moins commissions par bien (Booking, Cleerz)', () => {
+  const entrees = [
+    e('BRED', '2026-01-20', 359.98, 'AIRBNB PAYMENTS'), // 439 − 79,02 de frais de service de janvier
+    e('BRED', '2026-04-15', 1049.53, 'VIR ABRITEL HOMEAWAY'), // 1 166 − 116,47
+    e('bunq Arles', '2026-03-02', 1000, 'BOOKING.COM BV'), e('bunq Arles', '2026-06-02', 1500, 'BOOKING.COM BV'), e('bunq Arles', '2026-09-30', 1655.07, 'BOOKING.COM BV'), // 5 092 − 936,93
+    e('bunq Courbevoie', '2026-05-10', 6000, 'VIR CLEERZ'), e('bunq Courbevoie', '2026-10-10', 7241.47, 'VIR CLEERZ') // 21 393,37 − 8 151,90 (commissions, ménage, consommables ; pas l'exclu)
+  ];
+  const r = jugerEntreesLMNP({ entrees, recettes, charges });
+  assert.deepEqual(r.lignes.map((l) => l.statut), entrees.map(() => 'classée'));
+  assert.match(ligne(r, '2026-01-20', 359.98).lib, /moins commissions 79,02/);
+  assert.match(ligne(r, '2026-03-02', 1000).lib, /de l'année \(Arles\)/);
+  const ecart = jugerEntreesLMNP({ entrees: [e('bunq Courbevoie', '2026-05-10', 6000, 'VIR CLEERZ'), e('bunq Courbevoie', '2026-10-10', 7239, 'VIR CLEERZ')], recettes, charges });
+  assert.deepEqual(ecart.lignes.map((l) => l.statut), ['à vérifier', 'à vérifier'], 'plus d’1 € d’écart : à vérifier, pas classé, pas bloquant');
+});
+
+test('mesure sur le registre réel 2026 : aucune question bloquante venue des plateformes, même versements inconnus', () => {
+  const compteDe = { 'Saint-Maurice': 'BRED', Arles: 'bunq Arles', Courbevoie: 'bunq Courbevoie' };
+  const pf = recettes.filter((x) => /airbnb|booking|abritel|cleerz/i.test(`${x.Source} ${x.Objet}`));
+  assert.ok(pf.length >= 28, 'lignes des plateformes du registre réel');
+  const entrees = pf.map((x) => e(compteDe[x.Bien], `${x.Date}-12`, Math.round(x.Montant * 83) / 100, `VIR ${x.Source.toUpperCase()} PAYMENTS`)); // net inconnu
+  const r = jugerEntreesLMNP({ entrees, recettes, charges });
+  assert.equal(r.total, pf.length);
+  assert.equal(r.questions.length, 0);
+  assert.equal(r.bloquant, false);
 });
 
 test('entrée inconnue (caution, remboursement) = question « c’est quoi ? » ; mauvais bien = question', () => {
@@ -54,12 +93,13 @@ test('entrée inconnue (caution, remboursement) = question « c’est quoi ? » 
   assert.match(r.questions[0].question, /^Entrée de 800,00 € le 02\/05\/2026 sur le compte BRED \(« VIR M DUPONT CAUTION »\) : .*c'est quoi \?$/);
 });
 
-test('virement entre tes comptes = classé ; compte mixte : entrée sans piste LMNP = perso probable, avec piste = jugée ; sociétés jugées ailleurs', () => {
-  const r = jugerEntreesLMNP({ entrees: [e('LCL', '2026-04-02', 1500, 'VIR SEPA FRANCK CHELLI'), e('N26', '2026-04-03', 2500, 'SALAIRE ACME'), e('N26', '2026-04-04', 120, 'VIR AIRBNB PAYMENTS'), e('FCI', '2026-04-05', 30, 'Avoir')], recettes });
-  assert.equal(r.total, 3, 'les comptes des sociétés sont jugés par etat_gestion');
-  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'classée', 'question']);
+test('virement entre tes comptes = classé ; compte mixte : petite entrée sans piste LMNP = perso probable, plus de 300 € = question ; sociétés jugées ailleurs', () => {
+  const r = jugerEntreesLMNP({ entrees: [e('LCL', '2026-04-02', 1500, 'VIR SEPA FRANCK CHELLI'), e('N26', '2026-04-03', 45, 'REMBOURSEMENT RESTAURANT'), e('N26', '2026-04-04', 2500, 'VIR M DURAND'), e('Société Générale', '2026-04-04', 300.01, 'VIR X'), e('N26', '2026-04-05', 120, 'VIR AIRBNB PAYMENTS'), e('FCI', '2026-04-05', 30, 'Avoir')], recettes, charges });
+  assert.equal(r.total, 5, 'les comptes des sociétés sont jugés par etat_gestion');
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['classée', 'classée', 'question', 'question', 'à vérifier']);
   assert.match(r.lignes[0].lib, /virement entre tes comptes/);
   assert.match(r.lignes[1].lib, /perso probable/);
+  assert.match(r.lignes[2].question, /compte mixte, plus de 300 €/);
 });
 
 test('réponse de Franck (decider_lmnp) : décidée si le libellé gardé est le même ; libellé changé = la question revient', () => {
@@ -72,14 +112,21 @@ test('réponse de Franck (decider_lmnp) : décidée si le libellé gardé est le
   assert.match(change.questions[0].question, /ne correspond plus/);
 });
 
-test('pointage déposé : entrées absentes (robot pas repassé) dites ; onglet Recettes illisible = non jugées, bloquant', async () => {
-  const absent = await entreesDuPointage({ lignes: [] }, { recettes: async () => recettes, decisions: async () => ({}) });
+test('pointage déposé : entrées absentes (robot pas repassé) dites ; onglet Recettes illisible = non jugées, bloquant ; coupure = alerte', async () => {
+  let lectures = 0;
+  const registre = async () => { lectures++; return { recettes, charges }; };
+  const absent = await entreesDuPointage({ lignes: [] }, { registre, decisions: async () => ({}) });
   assert.equal(absent.absent, true);
   assert.equal(absent.bloquant, false);
-  const panne = await entreesDuPointage({ lignes: [], entrees: [e('BRED', '2026-05-02', 800, 'X')] }, { recettes: async () => { throw new Error('OneDrive 503'); }, decisions: async () => ({}) });
+  const panne = await entreesDuPointage({ lignes: [], entrees: [e('BRED', '2026-05-02', 800, 'X')] }, { registre: async () => { throw new Error('OneDrive 503'); }, decisions: async () => ({}) });
   assert.equal(panne.bloquant, true);
   assert.match(panne.erreur, /OneDrive 503/);
-  const lu = await entreesDuPointage({ lignes: [], entrees: [e('BRED', '2026-05-02', 800, 'VIR M DUPONT CAUTION')] }, { recettes: async () => recettes, decisions: async () => null });
+  const coupe = await entreesDuPointage({ lignes: [], entrees: [], entreesCoupees: 12 }, { registre, decisions: async () => ({}) });
+  assert.match(coupe.alerte, /entrées non jugées : 12/);
+  assert.equal(coupe.bloquant, true);
+  lectures = 0;
+  const lu = await entreesDuPointage({ lignes: [], entrees: [e('BRED', '2026-05-02', 800, 'VIR M DUPONT CAUTION')] }, { registre, decisions: async () => null });
+  assert.equal(lectures, 1, 'registre lu une seule fois par calcul');
   assert.equal(lu.questions.length, 1);
   assert.equal(lu.lignes, undefined, 'résumé : les questions, pas toutes les lignes');
   assert.match(lu.consigne, /decider_lmnp/);
@@ -118,5 +165,5 @@ test('le robot dépose les entrées et les relevés de versement des plateformes
   const run = fs.readFileSync(new URL('../robots/pointage-run.mjs', import.meta.url), 'utf8'), lmnp = fs.readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8');
   assert.match(run, /entrees/);
   assert.match(run, /versements/);
-  assert.match(lmnp.slice(lmnp.indexOf('export async function deposerPointage'), lmnp.indexOf('export async function deposerPointage') + 900), /entrees/);
+  assert.match(lmnp.slice(lmnp.indexOf('export async function deposerPointage'), lmnp.indexOf('export async function deposerPointage') + 900), /entreesCoupees: Math\.max\(0, data\.entrees\.length - 3000\)/);
 });

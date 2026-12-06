@@ -52,6 +52,14 @@ test('sans doublon : un papier déjà pris pour un débit (montant exact) ne ser
   assert.equal(statut(r, '2026-04-20').statut, 'à justifier');
 });
 
+test('sans doublon : un papier déjà servi et son double (.pdf et .msg du même papier) ne servent plus', () => {
+  const justifs = ['LMNP26/Arles/2026-03-02 - Martin Renov - Facture - 900,00 € - Arles.pdf', 'LMNP26/Arles/2026-03-02 - Martin Renov - Facture - 900,00 € - Arles.msg'];
+  const ops = [d('bunq Arles', '2026-03-04', 900, 'MARTIN RENOV / FR76'), d('bunq Arles', '2026-03-20', 300, 'MARTIN RENOV / FR76'), d('bunq Arles', '2026-04-20', 300, 'MARTIN RENOV / FR76'), d('bunq Arles', '2026-05-20', 300, 'MARTIN RENOV / FR76')];
+  const r = pointer(ops, justifs, {});
+  assert.equal(statut(r, '2026-03-04').statut, 'justifié');
+  for (const j of ['2026-03-20', '2026-04-20', '2026-05-20']) assert.equal(statut(r, j).statut, 'à justifier', `${j} : le .msg est le double de la facture déjà servie`);
+});
+
 test('garde-fous : autre fournisseur, autre bien, ou débits trop éloignés = rien rapproché', () => {
   const justifs = ['LMNP26/Arles/2026-03-02 - Martin Renov - Facture - 900,00 € - Arles.pdf'];
   const autreFournisseur = pointer([d('bunq Arles', '2026-03-05', 450, 'DURAND PLOMBERIE'), d('bunq Arles', '2026-03-20', 450, 'DURAND PLOMBERIE')], justifs, {});

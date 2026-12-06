@@ -181,7 +181,7 @@
     if (!a) return a;
     const juge = m && m.pointage && m.pointage.juge, sig = feuxEtat && feuxEtat.signatures ? feuxEtat.signatures[o.id] : undefined;
     // 06/12 (COL12) : banque d'une société ou du LMNP (pointage.juge) : débits à justifier et entrées d'argent à expliquer dits à part
-    const b = m && (m.banque || juge), entrees = b && b.entrees && b.entrees.questions ? b.entrees.questions.length : 0, nonJugees = !!(b && b.entrees && (b.entrees.erreur || b.entrees.absent));
+    const b = m && (m.banque || juge), entrees = b && b.entrees && b.entrees.questions ? b.entrees.questions.length : 0, nonJugees = !!(b && b.entrees && (b.entrees.erreur || b.entrees.absent || b.entrees.alerte));
     const debits = b && (b.bloquantDebits !== undefined ? b.bloquantDebits : b.bloquant && !entrees && !nonJugees);
     const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', nonJugees ? 'banque : entrées non jugées' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
