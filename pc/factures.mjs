@@ -238,25 +238,8 @@ async function telecharger(page, s, b, fin) {
   }
 }
 
-// --- Passage de relevé : texte visible des pages paiement et profil, masqué, dans ~/IndexDocs/Passages sites/<jour>/
-// Lecture seule stricte : seulement des ouvertures de pages ; innerText ne contient jamais la valeur d'un champ.
-// masquer() enlève aussi requête et fragment des adresses (jetons de session).
-async function releve(page, s, connexion, mode, connecte) {
-  const dossier = path.join(PASSAGES, JOUR);
-  fs.mkdirSync(dossier, { recursive: true });
-  const morceaux = [enTetePassage({ site: s, url: page.url() === 'about:blank' ? s.connexion : page.url(), connexion, mode })];
-  for (const [nom, url] of [['Moyen de paiement / prélèvement / RIB', s.paiement], ['Profil / identifiant', s.profil]]) {
-    if (!url) { morceaux.push(`## ${nom}\n(adresse inconnue dans pc/sites-factures.json)\n`); continue; }
-    if (!connecte) { morceaux.push(`## ${nom}\n(pas lue : pas connecté)\n`); continue; }
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-    await attendre(page);
-    morceaux.push(`## ${nom}\nAdresse : ${page.url()}\n${await texteDe(page)}\n`);
-  }
-  fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
-}
-
-// --apprendre : pour chaque site à qui il manque une page, Chrome visible ; le robot tente la connexion seul, puis Franck
-// va sur la page demandée et appuie sur Entrée : seule l'adresse est notée (sans paramètres), jamais le contenu.
+// --apprendre : pour chaque site à qui il manque une page, le robot se connecte seul et cherche les pages dans les liens
+// et menus du site ; seule l'adresse est notée (sans paramètres), jamais le contenu ; il n'attend jamais Franck.
 // Mots qui désignent chaque page, cherchés dans le texte et l'adresse des liens du site connecté.
 const MOTS_PAGES = {
   documents: /factur|invoice|billing|relev|mes documents|documents|attestation|ech[ée]ancier|re[çc]us|receipts|historique des (commandes|paiements)|orders/i,
@@ -273,16 +256,22 @@ async function liensDuSite(page, s) {
 
 // Le robot cherche seul les pages factures / paiement / profil : liens de la page d'accueil du compte,
 // puis ceux des pages « mon compte / espace client ». Franck n'intervient que si la connexion demande un code.
+const SANS_EFFET = /payer|r[ée]gler|supprimer|r[ée]silier|valider|confirmer|envoyer|commander|souscrire|d[ée]connex|logout|sign ?out/i;
+// adresse notée sans requête ; le # est gardé s'il porte une page d'appli (#/factures)
+const adresseNette = (href) => { const u = new URL(href); u.search = ''; if (!u.hash.startsWith('#/')) u.hash = ''; return u.href; };
 async function trouverPages(page, s, manque) {
   const trouve = {};
   const vus = new Set();
   const regarder = async () => {
-    for (const x of await liensDuSite(page, s)) {
-      const u = new URL(x.href); u.search = ''; u.hash = '';
-      for (const k of manque) if (!trouve[k] && (MOTS_PAGES[k].test(x.texte) || MOTS_PAGES[k].test(decodeURIComponent(u.pathname).replace(/[-_/]/g, ' ')))) trouve[k] = u.href;
+    const liens = await liensDuSite(page, s);
+    for (const x of liens) {
+      const u = new URL(x.href);
+      for (const k of manque) if (!trouve[k] && (MOTS_PAGES[k].test(x.texte) || MOTS_PAGES[k].test(decodeURIComponent(u.pathname + u.hash).replace(/[-_/#]/g, ' ')))) trouve[k] = adresseNette(x.href);
     }
+    return liens.length;
   };
-  await regarder();
+  const n0 = await regarder();
+  log(`[${s.id}] ${n0} lien(s) du site sur ${sansRequete(page.url())}`);
   const espaces = (await liensDuSite(page, s)).filter((x) => MOTS_ESPACE.test(x.texte) || MOTS_ESPACE.test(x.href)).slice(0, 4);
   for (const e of espaces) {
     if (manque.every((k) => trouve[k]) || vus.has(e.href)) continue;
@@ -290,6 +279,22 @@ async function trouverPages(page, s, manque) {
     await page.goto(e.href, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(2500);
     await regarder();
+  }
+  // menus d'appli (boutons, onglets) : clic seulement sur un libellé de page, jamais sur une action
+  const depart = page.url();
+  for (const k of manque) {
+    if (trouve[k]) continue;
+    const els = page.locator('button, [role="menuitem"], [role="link"], [role="tab"], nav li, [class*="menu" i] li');
+    const n = Math.min(await els.count().catch(() => 0), 80);
+    for (let i = 0; i < n && !trouve[k]; i++) {
+      const el = els.nth(i);
+      const tx = ((await el.innerText({ timeout: 1000 }).catch(() => '')) || '').trim().slice(0, 60);
+      if (!tx || !MOTS_PAGES[k].test(tx) || SANS_EFFET.test(tx) || !(await el.isVisible().catch(() => false))) continue;
+      await el.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(3000);
+      if (page.url() !== depart && adressePermise(page.url(), s.domaines)) trouve[k] = adresseNette(page.url());
+      if (page.url() !== depart) { await page.goto(depart, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => {}); await page.waitForTimeout(2000); }
+    }
   }
   return trouve;
 }
@@ -325,6 +330,23 @@ async function apprendreLesSites() {
   fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
+}
+
+// --- Passage de relevé : texte visible des pages paiement et profil, masqué, dans ~/IndexDocs/Passages sites/<jour>/
+// Lecture seule stricte : seulement des ouvertures de pages ; innerText ne contient jamais la valeur d'un champ.
+// masquer() enlève aussi requête et fragment des adresses (jetons de session).
+async function releve(page, s, connexion, mode, connecte) {
+  const dossier = path.join(PASSAGES, JOUR);
+  fs.mkdirSync(dossier, { recursive: true });
+  const morceaux = [enTetePassage({ site: s, url: page.url() === 'about:blank' ? s.connexion : page.url(), connexion, mode })];
+  for (const [nom, url] of [['Moyen de paiement / prélèvement / RIB', s.paiement], ['Profil / identifiant', s.profil]]) {
+    if (!url) { morceaux.push(`## ${nom}\n(adresse inconnue dans pc/sites-factures.json)\n`); continue; }
+    if (!connecte) { morceaux.push(`## ${nom}\n(pas lue : pas connecté)\n`); continue; }
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await attendre(page);
+    morceaux.push(`## ${nom}\nAdresse : ${page.url()}\n${await texteDe(page)}\n`);
+  }
+  fs.writeFileSync(path.join(dossier, `${s.id}.txt`), masquer(morceaux.join('\n')));
 }
 
 // Tous les sites, puis bilan. Appelé dans le try/finally qui ferme Chrome.
