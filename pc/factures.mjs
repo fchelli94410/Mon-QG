@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { chromium } from 'playwright';
+import { unEssai, bilanSeance } from './seance.mjs'; // SEC4 : un essai par site, bilan « restée ouverte » / « reconnexion »
 
 const PROFIL = path.join(os.homedir(), 'IndexDocs', 'navigateur-factures');
 const SORTIE = path.join(os.homedir(), 'IndexDocs', 'Factures sites');
@@ -49,8 +50,10 @@ if (CONNECTER) {
 }
 
 const bilan = {};
+const essai = unEssai();
 for (const [id, s] of Object.entries(SITES)) {
   if (SEUL && id !== SEUL) continue;
+  if (!essai(id)) continue; // jamais un 2e essai de connexion dans la même séance
   bilan[id] = { pris: 0, deja: 0, erreur: '' };
   const page = await ctx.newPage();
   try {
@@ -82,6 +85,9 @@ for (const [id, s] of Object.entries(SITES)) {
   await page.close();
 }
 fs.writeFileSync(PRIS_F, JSON.stringify(pris, null, 1));
-fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), bilan }, null, 1));
+// La connexion est gardée exprès dans le profil du robot (Franck ne retape rien) : chaque site connecté est listé « restée ouverte ».
+const seance = bilanSeance(Object.fromEntries(Object.entries(bilan).map(([id, b]) => [id, { nom: SITES[id].nom, erreur: b.erreur, ouverte: !b.erreur }])));
+fs.writeFileSync(path.join(SORTIE, 'bilan.json'), JSON.stringify({ quand: new Date().toISOString(), bilan, seance }, null, 1));
 await ctx.close();
+log('Séance : ' + seance.texte);
 log('Bilan : ' + Object.entries(bilan).map(([s, b]) => `${s} ${b.pris} pris, ${b.deja} déjà pris${b.erreur ? ' — ' + b.erreur : ''}`).join(' | '));

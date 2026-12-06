@@ -158,6 +158,7 @@
 | `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
+| `pc/seance.mjs` | Règles d'une séance de collecte (SEC4) : un essai par site, aucun secret saisi, bilan « restée ouverte » / « reconnexion » |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
 | `pc/pj-outlook.ps1` | Enregistre les pièces jointes utiles des mails d'Outlook du PC (filet de sécurité) |
