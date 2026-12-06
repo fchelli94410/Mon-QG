@@ -372,11 +372,11 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
     try {
       const at = await jetonServeur('Files.ReadWrite offline_access');
       if (!at) return send(res, 503, { error: 'onedrive', message: 'Connexion OneDrive indisponible.' });
-      const r = /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision) : await deciderPointage(at, b.an, b.cle, b.decision);
+      const r = /^(doc|fic)\|/.test(String(b.cle || '')) ? await deciderDoc(at, b.an, b.cle, b.decision, { motif: b.motif }) : await deciderPointage(at, b.an, b.cle, b.decision, { motif: b.motif }); // 06/12 (V6) : année validée = motif écrit
       return send(res, r.erreur ? 400 : 200, r);
     } catch (e) {
       console.warn('decision', e.message);
-      return send(res, e.lecture ? 503 : 500, { error: 'serveur', message: e.lecture ? e.message : 'Enregistrement impossible, réessaie.' });
+      return send(res, e.verrou ? 423 : e.lecture ? 503 : 500, { error: e.verrou ? 'verrou' : 'serveur', message: e.lecture || e.verrou ? e.message : 'Enregistrement impossible, réessaie.' }); // 06/12 (V6) : année validée sans motif
     }
   }
   // Outil « Mes comptes perso » (page /perso) : impôt 2025 vérifié, estimation 2026 (calculs écrits dans _perso.js, sans réseau)
@@ -441,7 +441,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
         const b = (req.body && typeof req.body === 'object') ? req.body : {};
         if (!anValide(b.an)) return send(res, 400, { erreur: 'année illisible' });
         const cles = Array.isArray(b.cles) ? b.cles.slice(0, 24) : [b.cle];
-        for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision); if (r.erreur) return send(res, 400, r); }
+        for (const cle of cles) { const r = await deciderGestion(at, b.societe, b.an, cle, b.decision, { motif: b.motif }); if (r.erreur) return send(res, 400, r); } // 06/12 (V6) : année validée = motif écrit
         return send(res, 200, { ok: true });
       }
       const q = new URL(req.url, 'http://x').searchParams;
@@ -450,7 +450,7 @@ export default avantCoupure(handler); async function handler(req, res) { // 04/1
       return send(res, d.erreur ? 400 : 200, d);
     } catch (e) {
       console.warn(op, e.message);
-      return send(res, e.reconnect || e.lecture ? 503 : 500, { error: 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : e.lecture ? e.message : 'OneDrive ne répond pas, réessaie dans une minute.' }); // gestion
+      return send(res, e.verrou ? 423 : e.reconnect || e.lecture ? 503 : 500, { error: e.verrou ? 'verrou' : 'serveur', message: e.reconnect ? 'Accès OneDrive refusé : reconnecte Outlook dans Mon QG.' : e.lecture || e.verrou ? e.message : 'OneDrive ne répond pas, réessaie dans une minute.' }); // gestion ; 06/12 (V6)
     }
   }
   // /api/lmnp : outil LMNP (page /lmnp, séparée de l'accueil) — documents attendus vs OneDrive. Lecture seule.

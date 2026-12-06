@@ -27,6 +27,6 @@ test('la porte est appelée avant chaque écriture compta', async () => {
   for (const [src, f] of [[lmnp, 'ajouterChargeLMNP'], [lmnp, 'majReportLMNP'], [lmnp, 'deciderDoc'], [lmnp, 'deciderPointage'], [gestion, 'deciderGestion'], [gestion, 'noterChiffre'], [pieces, 'passerPieces'], [pieces, 'verifierEmpreintes']]) {
     const i = src.indexOf(`export async function ${f}(`);
     assert.ok(i >= 0, f);
-    assert.ok(/await porteEcriture\(\)/.test(src.slice(i, i + 700)), `${f} passe par la porte`);
+    assert.ok(/await porteEcriture\(/.test(src.slice(i, i + 1200)), `${f} passe par la porte`); // 06/12 (V6) : avec la période et le motif
   }
 });

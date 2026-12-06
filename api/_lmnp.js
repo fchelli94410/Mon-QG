@@ -3,7 +3,7 @@
 // (lecture seule) si chaque document est là. Aucun calcul par l'IA : uniquement des règles écrites ici.
 // Un document compte pour un mois si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 
-import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
+import { porteEcriture, nouvelleVersion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
@@ -301,14 +301,16 @@ export async function lireDepenses(at, an, societe) {
   const de = (l) => String(l.societe || '').startsWith(societe);
   return { an: Number(an), societe, maj: p.maj, robotAncien: !p.depenses, lignes: d.lignes.filter(de), ndf: d.ndf.filter((n) => n.societe === societe), ecarts: d.ecarts.filter(de) };
 }
-export async function deciderPointage(at, an, cle, decision) {
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
+// 06/12 (V6) : motif écrit obligatoire si l'année LMNP est validée (feuille signée) ; l'ancienne décision est gardée
+export async function deciderPointage(at, an, cle, decision, { motif } = /** @type {{ motif?: string }} */ ({})) {
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/.test(String(cle || '')) /* 06/12 : « |r2 » = 2e paiement PayPal identique du jour */ || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
     .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
   const decisions = await lireJsonStrict(at, decisionsChemin(an));
+  const version = await nouvelleVersion({ verrou, cle, avant: decisions[cle], apres: decision }); // V6 : l'ancienne décision reste lisible
   decisions[cle] = decision;
   await ecrire(decisionsChemin(an), decisions);
   const p = await contenuJson(at, pointageChemin(an)).catch((e) => { if (e.reconnect) throw e; return null; }); // décision déjà gardée : mise à jour au prochain passage
@@ -320,7 +322,7 @@ export async function deciderPointage(at, an, cle, decision) {
     await ecrire(pointageChemin(an), p);
   }
   cache = null;
-  return { ok: true };
+  return version ? { ok: true, version } : { ok: true };
 }
 // Mode « On en est où ? » : réponse de Franck sur un document manquant.
 // cle = doc|<bien>|<doc>|<période>  ;  decision = 'sansobjet' (n'existe pas cette fois), 'introuvable' (il existe mais Franck ne l'a pas)
@@ -333,13 +335,16 @@ export function decisionValide(cle, decision) {
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) return /^(ignore|doublon|suivre|[a-z]+\|[a-z0-9]+)$/i.test(decision); // 05/12 (COL4) : « doublon », « suivre » (nouveau papier à suivre) = ce fichier seul, rien appris
   return false;
 }
-export async function deciderDoc(at, an, cle, decision) {
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
+// 06/12 (V6) : motif écrit obligatoire si l'année LMNP est validée (feuille signée) ; l'ancienne décision est gardée
+export async function deciderDoc(at, an, cle, decision, { motif } = /** @type {{ motif?: string }} */ ({})) {
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
   if (!decisionValide(cle, decision)) return { erreur: 'décision illisible' };
+  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const decisions = await lireJsonStrict(at, decisionsChemin(an));
-  decisions[cle] = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
+  const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
+  const version = await nouvelleVersion({ verrou, cle, avant: decisions[cle], apres: valeur }); // V6 : l'ancienne décision reste lisible
+  decisions[cle] = valeur;
   // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fiche lue) ; fiche absente ou base en panne = rien appris
   if (cle.startsWith('fic|')) {
     const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null }));
@@ -349,7 +354,7 @@ export async function deciderDoc(at, an, cle, decision) {
   const r = await fetch(`${G}${cheminApi(decisionsChemin(an))}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
   if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
   cache = null;
-  return { ok: true };
+  return version ? { ok: true, version } : { ok: true };
 }
 // Applique les réponses de Franck aux cases d'un document (pur, testable) :
 // « sans objet » → la case compte comme réglée (le document n'existe pas) ;
@@ -796,10 +801,11 @@ export function ligneChargeValide(l) {
   return { valeurs: [String(l.date), l.bien, String(l.categorie || 'Divers'), String(l.fournisseur), String(l.objet), ttc, ded, traitement, String(l.justificatif || ''), String(l.remarque || '')] };
 }
 export async function ajouterChargeLMNP(at, an, l) {
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   const v = /** @type {{ erreur?: string, valeurs: any[] }} */ (ligneChargeValide(l)); // valeurs présent dès qu'il n'y a pas d'erreur
   if (v.erreur) return v;
-  const chemin = registreChemin(Number(an) || Number(String(l.date).slice(0, 4)));
+  const anR = Number(an) || Number(String(l.date).slice(0, 4));
+  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif: l.motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : année validée = motif écrit
+  const chemin = registreChemin(anR);
   const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Charges')`;
   const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
   if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
@@ -807,22 +813,24 @@ export async function ajouterChargeLMNP(at, an, l) {
   const used = await u.json();
   const deja = (used.values || []).some((r) => String(r[0]) === v.valeurs[0] && r[1] === v.valeurs[1] && String(r[4]).trim().toLowerCase() === v.valeurs[4].trim().toLowerCase());
   if (deja) return { erreur: 'Cette ligne existe déjà dans le registre.' };
+  const version = await nouvelleVersion({ verrou, cle: `charge|${v.valeurs[0]}|${v.valeurs[1]}|${v.valeurs[4]}`, avant: null, apres: v.valeurs }); // V6
   const derniere = Number((/(\d+)$/.exec(/** @type {string} */ (String(used.address || '').split(':').pop())) || [])[1]) || (used.values || []).length;
   const n = derniere + 1;
   const r = await fetch(`${ws}/range(address='A${n}:J${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [v.valeurs] }) });
   if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')');
   cacheChiffres = null;
-  return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs };
+  return { ok: true, registre: chemin, ligne: n, valeurs: v.valeurs, ...(version ? { version } : {}) };
 }
 
 // 03/12 : Claude met à jour UNE ligne de l'onglet Reports (déficits ou amortissements reportés) quand Fideliance renvoie sa liasse.
 // Seules les colonnes Montant et Remarque de la ligne trouvée par sa Nature sont écrites ; aucune ligne n'est créée ni effacée.
-export async function majReportLMNP(at, an, nature, montant, remarque) {
-  await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
+export async function majReportLMNP(at, an, nature, montant, remarque, { motif = '' } = {}) {
   const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
   if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
   if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };
-  const chemin = registreChemin(Number(an) || Number(aujourdhuiParis().slice(0, 4)));
+  const anR = Number(an) || Number(aujourdhuiParis().slice(0, 4));
+  const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an: anR }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : année validée = motif écrit
+  const chemin = registreChemin(anR);
   const ws = `${G}${cheminApi(chemin)}:/workbook/worksheets('Reports')`;
   const u = await fetch(`${ws}/usedRange(valuesOnly=true)?$select=address,values`, { headers: { Authorization: 'Bearer ' + at } });
   if (u.status === 404) return { erreur: 'Registre introuvable : ' + chemin };
@@ -833,10 +841,11 @@ export async function majReportLMNP(at, an, nature, montant, remarque) {
   if (idx < 0) return { erreur: 'Ligne introuvable dans Reports : ' + nature };
   const n = idx + 1;
   const avant = { montant: used.values[idx][1], remarque: used.values[idx][2] };
+  const version = await nouvelleVersion({ verrou, cle: `report|${cle}`, avant, apres: { montant: m, remarque: String(remarque) } }); // V6 : l'ancien report reste lisible
   const r = await fetch(`${ws}/range(address='B${n}:C${n}')`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[m, String(remarque)]] }) });
   if (!r.ok) throw new Error('Écriture du registre refusée (' + r.status + ')');
   cacheChiffres = null;
-  return { ok: true, registre: chemin, ligne: n, avant, apres: { montant: m, remarque: String(remarque) } };
+  return { ok: true, registre: chemin, ligne: n, avant, apres: { montant: m, remarque: String(remarque) }, ...(version ? { version } : {}) };
 }
 
 let cacheChiffres = null;
