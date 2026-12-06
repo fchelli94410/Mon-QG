@@ -74,7 +74,8 @@ export function decisionGestionValide(cle, decision, soc = null) {
   const m = /^doc\|([a-z0-9]+)\|([a-z0-9]+)\|[\w-]+$/i.exec(cle);
   if (m) return /^(sansobjet|introuvable|depose)$/.test(decision) && existe(m[1], m[2]);
   // 05/12 (COL5) : un débit de la banque tranché (raison écrite : « sans facture : … », « perso », « papier : … »)
-  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
+  // 06/12 (COL12) : + une entrée d'argent tranchée, clé terminée par « |c » (2e, 3e entrée identique du jour : « |c2 », « |c3 »)
+  if (/^banque\|\d{6}\|\d{4}-\d\d-\d\d\|\d+\.\d\d(\|c([2-9]|\d\d)?)?$/.test(cle)) return decision.trim().length >= 3 && decision.length <= 160 && (!soc || ['fci', 'chelsy'].includes(/** @type {any} */ (soc).id));
   if (/^fic\|[\w!.-]{4,200}$/.test(cle)) {
     if (decision === 'ignore' || decision === 'doublon' || decision === 'suivre') return true; // 05/12 (COL4) : doublon = ce fichier seul, rien appris
     const v = /^([a-z0-9]+)\|([a-z0-9]+)$/i.exec(decision);
@@ -423,7 +424,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
   const { jugerEntrees } = await import('./_banque_entrees.js');
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
   const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
-  return { juge: { ...juge, lignes: undefined, entrees, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+  return { juge: { ...juge, lignes: undefined, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {

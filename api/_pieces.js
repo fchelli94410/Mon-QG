@@ -212,12 +212,16 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
 // 06/12 (COL10) : facture électronique (Factur-X, UBL, CII) : fournisseur, TTC et date viennent du XML, jamais de l'IA.
 // L'IA ne choisit que la case (type_doc) ; sans période lue, celle de la date de facture. Le détail (n°, date, HT, TVA,
 // SIREN) part dans « facture », gardé à côté de la fiche (qg_etat, clé facture:<id>). Rien si ce n'est pas une facture électronique.
+// 06/12 (relecture M5) : devise autre que l'euro → pas de montant (à vérifier) ; avoir → montant négatif et aucune case :
+// un avoir ne justifie jamais un débit.
 export function ficheFacture(fiche, facture) {
   if (!facture) return {};
+  const ttc = Math.abs(Number(facture.ttc));
   return {
     fournisseur: String(facture.fournisseur).slice(0, 120),
-    montant_centimes: facture.ttc,
+    montant_centimes: facture.devise !== 'EUR' ? null : facture.avoir ? -ttc : ttc,
     periode: (fiche && fiche.periode) || facture.date.slice(0, 7),
+    ...(facture.avoir ? { type_doc: null, confiance: 0 } : {}),
     facture
   };
 }

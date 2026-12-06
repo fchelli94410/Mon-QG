@@ -180,7 +180,10 @@
     const m = (etat[o.id] || {}).manque, a = avancement(m);
     if (!a) return a;
     const juge = m && m.pointage && m.pointage.juge, sig = feuxEtat && feuxEtat.signatures ? feuxEtat.signatures[o.id] : undefined;
-    const autres = [juge && juge.bloquant ? 'banque : débits à justifier' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
+    // 06/12 (COL12) : banque d'une société : débits à justifier et entrées d'argent à expliquer dits à part
+    const b = m && m.banque, entrees = b && b.entrees && b.entrees.questions ? b.entrees.questions.length : 0;
+    const debits = (juge && juge.bloquant) || (b && (b.bloquantDebits !== undefined ? b.bloquantDebits : b.bloquant && !entrees));
+    const autres = [debits ? 'banque : débits à justifier' : '', entrees ? 'banque : entrées à expliquer' : '', sig === null ? 'feuille à signer' : ''].filter(Boolean);
     return { ...a, pct: autres.length ? Math.min(a.pct, 99) : a.pct, autres };
   }
   function blocArrivee() {

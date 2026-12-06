@@ -1,13 +1,19 @@
 // La banque juge aussi les entrées d'argent (06/12/2026, exigence COL12 ; suite du 05/12 sur le compte-titres FCI).
 // Chaque crédit des relevés d'une société (FCI, Chelsy) reçoit un statut :
-// - décidée : Franck (ou Claude avec preuve) a dit ce que c'est, clé banque|<compte>|<date>|<montant> (decider_gestion) ;
-// - classée : une règle du relevé (config/fci.json, config/chelsy.json › releves) ou une famille connue
-//   (config/gestion.json › entrees : coupons, dividendes, loyers, remboursements, intérêts) la reconnaît ;
-// - question : entrée inconnue → question OBLIGATOIRE « c'est quoi ? » (bloquante tant qu'elle n'est pas tranchée).
+// - décidée : Franck (ou Claude avec preuve) a dit ce que c'est, clé banque|<compte>|<date>|<montant>|c (decider_gestion) ;
+//   « |c » = crédit (jamais confondu avec un débit de même date et montant) ; « |c2 », « |c3 » : 2e, 3e entrée identique du jour ;
+// - classée : une règle « crédit » du relevé (sens: 'credit', ou virement interne 580000 ; config/fci.json, config/chelsy.json)
+//   ou une famille connue (config/gestion.json › entrees : coupons, dividendes, loyers, remboursements, intérêts ; « sauf »
+//   écarte ce qui y ressemble sans en être, ex. remboursement de prêt ou de compte courant) ;
+// - question : entrée inconnue → question OBLIGATOIRE « c'est quoi ? » (bloquante tant qu'elle n'est pas tranchée). Un libellé
+//   connu seulement par une règle de débit (Axa, Urssaf, TVA, La Mondiale…) est aussi une question : une entrée de ce
+//   fournisseur (indemnité, trop-perçu, rente) n'est pas le débit habituel.
 // Mois par mois (par compte) : un mois couvert par les relevés sans aucune entrée est « sans objet » ; jamais deviné quand
 // le mois n'est pas couvert (« non couvert »). Règle pure, sans réseau (tests/banque-juge-entrees.test.js).
 import { cleBanque } from './_banque_societe.js';
 
+// clé d'une entrée : sens « c » et rang de l'entrée identique du jour (même compte, date, montant)
+export const cleEntree = (o, rang = 1) => `${cleBanque(o)}|c${rang > 1 ? rang : ''}`;
 const re = (x) => (x instanceof RegExp ? x : new RegExp(x, 'i'));
 const fr = (d) => String(d).split('-').reverse().join('/');
 const euros = (m) => Number(m).toFixed(2).replace('.', ',') + ' €';
@@ -44,17 +50,23 @@ function moisEntre(du, au) {
  */
 export function jugerEntrees({ operations, regles = [], familles = [], decisions = {}, couverture = [] }) {
   const credits = (operations || []).filter((o) => o && o.sens === 'credit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'credit') && re(r.re).test(o.libelle));
-  const familleDe = (o) => familles.find((f) => f && f.re && re(f.re).test(o.libelle));
+  // première règle du compte qui répond ; elle ne classe l'entrée que si c'est une règle de crédit ou le virement interne
+  const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && r.sens !== 'debit' && re(r.re).test(o.libelle));
+  const pourEntree = (r) => r.sens === 'credit' || String(r.compte) === '580000';
+  const familleDe = (o) => familles.find((f) => f && f.re && re(f.re).test(o.libelle) && !(f.sauf && re(f.sauf).test(o.libelle)));
+  const rangs = new Map();
   /** @type {any[]} */
   const lignes = credits.map((o) => {
-    const base = { cle: cleBanque(o), compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'credit' };
+    const k = cleBanque(o), rang = (rangs.get(k) || 0) + 1;
+    rangs.set(k, rang);
+    const base = { cle: cleEntree(o, rang), compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'credit' };
     if (decisions[base.cle]) return { ...base, statut: 'décidée', raison: decisions[base.cle] };
     const r = regleDe(o);
-    if (r) return { ...base, statut: 'classée', compteProbable: r.compte, lib: r.lib };
-    const f = familleDe(o);
+    if (r && pourEntree(r)) return { ...base, statut: 'classée', compteProbable: r.compte, lib: r.lib };
+    const f = r ? null : familleDe(o);
     if (f) return { ...base, statut: 'classée', sorte: f.sorte, lib: f.lib };
-    return { ...base, statut: 'question', question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : c'est quoi ?` };
+    const connu = r ? ` (libellé connu seulement en débit : ${r.lib || r.compte})` : '';
+    return { ...base, statut: 'question', question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} »)${connu} : c'est quoi ?` };
   });
   // mois par compte : sans objet (couvert, aucune entrée), jugé (entrées toutes classées ou décidées), question
   const parCompte = new Map();

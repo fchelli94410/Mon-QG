@@ -71,12 +71,12 @@ test('entrée reconnue = classée (règle du relevé, puis famille connue) ; ent
   assert.deepEqual(r.lignes.map((l) => l.sorte || l.compteProbable || l.statut), ['coupon', 'coupon', 'loyer', 'remboursement', '411', 'question']);
   assert.equal(r.classees, 5);
   assert.equal(r.bloquant, true);
-  assert.deepEqual(r.questions.map((q) => q.cle), ['banque|512001|2026-10-25|300.00']);
+  assert.deepEqual(r.questions.map((q) => q.cle), ['banque|512001|2026-10-25|300.00|c']);
   assert.match(r.questions[0].question, /Entrée de 300,00 € le 25\/10\/2026 sur le compte 512001 \(« Virement Sarl Xyz Conseil »\) : c'est quoi \?/);
 });
 
 test('question tranchée (decider_gestion) = décidée, plus bloquante ; sans famille connue, coupons, loyer et avoir deviennent des questions', () => {
-  const r = jugerEntrees({ operations: entrees, regles: reglesFci, familles, decisions: { 'banque|512001|2026-10-25|300.00': 'entrée : apport d’un client, facture 2026-14' } });
+  const r = jugerEntrees({ operations: entrees, regles: reglesFci, familles, decisions: { 'banque|512001|2026-10-25|300.00|c': 'entrée : apport d’un client, facture 2026-14' } });
   assert.equal(r.bloquant, false);
   assert.equal(r.decidees, 1);
   const sans = jugerEntrees({ operations: entrees, regles: reglesFci, familles: [] });
@@ -112,4 +112,68 @@ test('écran de la société : les entrées du relevé sont jugées avec les dé
   assert.deepEqual(juge.entrees.mois.map((m) => `${m.mois} ${m.etat}`), ['2026-08 sans objet', '2026-09 question']);
   const l = aTrancherGestion([{ nom: 'FCI', groupes: [], banque: juge }]);
   assert.ok(l.some((x) => x === "FCI · banque : 1 entrée d'argent inconnue, question obligatoire (03/09/2026 Virement Sarl Xyz Conseil 300 €)"), l.join(' | '));
+});
+
+// 06/12 relecture de 80dfd35 (G1, M2, M3, M4, M8)
+import { decisionGestionValide } from '../api/_gestion.js';
+import { lireReleveCA } from '../api/_releves.js';
+import vm from 'node:vm';
+import fs from 'node:fs';
+
+test('G1 : clé d’entrée avec le sens et le rang : jamais confondue avec un débit, deux entrées identiques tranchées une par une', () => {
+  const ops = [entree('2026-10-25', 'Virement Sarl Xyz', 300), entree('2026-10-25', 'Virement Sarl Xyz', 300), { ...entree('2026-10-25', 'Prlv Xyz', 300), sens: 'debit' }];
+  const decisions = { 'banque|512001|2026-10-25|300.00': 'sans facture : débit tranché', 'banque|512001|2026-10-25|300.00|c': 'entrée : acompte client' };
+  const r = jugerEntrees({ operations: ops, decisions });
+  assert.deepEqual(r.lignes.map((l) => [l.cle, l.statut]), [['banque|512001|2026-10-25|300.00|c', 'décidée'], ['banque|512001|2026-10-25|300.00|c2', 'question']]);
+  const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
+  for (const cle of ['banque|512001|2026-10-25|300.00', 'banque|512001|2026-10-25|300.00|c', 'banque|512001|2026-10-25|300.00|c2', 'banque|512001|2026-10-25|300.00|c12']) assert.equal(decisionGestionValide(cle, 'entrée : acompte client', fci), true, cle);
+  for (const cle of ['banque|512001|2026-10-25|300.00|c1', 'banque|512001|2026-10-25|300.00|d', 'banque|512001|2026-10-25|300.00|cx']) assert.equal(decisionGestionValide(cle, 'entrée : acompte client', fci), false, cle);
+});
+
+test('M2 : seules les règles de crédit et le virement interne classent une entrée ; un libellé de débit (Axa, TVA, Urssaf, La Mondiale) = question', () => {
+  const regles = [
+    { re: 'AXA', compte: '646200', lib: 'Mutuelle AXA' }, { re: 'Dgfip.*TVA', compte: '445510', lib: 'TVA payée', piece: false },
+    { re: 'URSSAF', compte: '646100', lib: 'Urssaf' }, { re: 'La Mondiale', compte: '646210', lib: 'Prévoyance' },
+    { re: '^Virement De S\\.a\\.r\\.l\\. Fci', compte: '580000', lib: 'Virement interne', piece: false },
+    { re: 'Up My Factory', compte: '411', sens: 'credit', lib: 'Client' }
+  ];
+  const ops = ['Virement Axa Indemnite Sinistre', 'Virement Dgfip Remboursement TVA', 'Virement Urssaf Trop Percu', 'Virement La Mondiale Rente',
+    'Virement De S.a.r.l. Fci', 'Virement Up My Factory'].map((l, i) => entree(`2026-10-${10 + i}`, l, 100 + i));
+  const r = jugerEntrees({ operations: ops, regles, familles });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['question', 'question', 'question', 'question', 'classée', 'classée']);
+  assert.match(r.questions[1].question, /connu seulement en débit : TVA payée/);
+});
+
+test('M3 : un remboursement de prêt, de capital ou de compte courant d’associé n’est pas un « remboursement » classé : question', () => {
+  const ops = ['Virement Remboursement Pret Othenys', 'Virement Remboursement Capital', 'Virement Remboursement Compte Courant Associe', 'Virement Remboursement Trop Percu Edf']
+    .map((l, i) => entree(`2026-10-0${i + 1}`, l, 10 + i));
+  assert.deepEqual(jugerEntrees({ operations: ops, familles }).lignes.map((l) => l.statut), ['question', 'question', 'question', 'classée']);
+});
+
+test('M4 : ligne d’arrivée : « banque : entrées à expliquer » dit à part des débits à justifier', async () => {
+  const AN = new Date().getFullYear();
+  const app = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+  const fci = (banque) => ({ groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], banque });
+  const page = async (banque) => {
+    const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? fci(banque) : { erreur: 'x' });
+    const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
+    vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+    await new Promise((r) => setTimeout(r, 100));
+    const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>');
+    return app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
+  };
+  const q = await page({ bloquant: true, bloquantDebits: false, entrees: { questions: [{ cle: 'x' }] } });
+  assert.match(q, /banque : entrées à expliquer/);
+  assert.doesNotMatch(q, /débits à justifier/);
+  assert.match(q, /99 %/);
+  const d = await page({ bloquant: true, bloquantDebits: true, entrees: { questions: [] } });
+  assert.match(d, /banque : débits à justifier/);
+  assert.doesNotMatch(d, /entrées à expliquer/);
+});
+
+test('M8 : relevé de janvier : une opération de décembre est de l’année d’avant', () => {
+  const t = 'Ancien solde créditeur au 31.12.2026 100,00\n30.12 02.01 Coupon Totalenergies 10,00 ¨\n05.01 05.01 Prlv Sfr 30,00 ¨\nTotal des opérations 30,00 10,00\nNouveau solde créditeur au 31.01.2027 80,00';
+  const r = lireReleveCA(t, { an: 2027 });
+  assert.deepEqual(r.erreurs, []);
+  assert.deepEqual(r.operations.map((o) => o.date), ['2026-12-30', '2027-01-05']);
 });

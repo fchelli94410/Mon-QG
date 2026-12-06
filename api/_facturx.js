@@ -11,13 +11,19 @@ import zlib from 'node:zlib';
 // Rend l'arbre { nom, attrs, enfants, texte } ; les préfixes d'espace de noms sont retirés (« ram:ID » → « ID »).
 // Aucune entité externe n'est suivie (DOCTYPE retiré) : un XML piégé ne peut rien charger.
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+// 06/12 (relecture M1) : un caractère hors Unicode (« &#x110000; ») rend le XML illisible, jamais un plantage
 const entites = (s) => String(s).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
   if (e[0] !== '#') return ENTITES[e.toLowerCase()];
-  return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
+  const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+  if (!(code > 0 && code <= 0x10FFFF)) throw new Error('entité hors Unicode');
+  return String.fromCodePoint(code);
 });
 const local = (n) => n.replace(/^.*:/, '');
 
 export function arbreXml(xml) {
+  try { return arbre(xml); } catch { return null; }
+}
+function arbre(xml) {
   const s = String(xml || '')
     .replace(/^﻿/, '')
     .replace(/<\?[\s\S]*?\?>/g, '')
@@ -39,9 +45,13 @@ export function arbreXml(xml) {
       continue;
     }
     /** @type {Record<string, string>} */
-    const attrs = {};
-    for (const a of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[local(a[1])] = entites(a[2] ?? a[3]);
-    const n = { nom, attrs, enfants: [], texte: '' };
+    const attrs = {}, bruts = {};
+    for (const a of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[local(a[1])] = bruts[a[1]] = entites(a[2] ?? a[3]);
+    // espace de noms de la balise (préfixe déclaré ici ou plus haut)
+    const prefixe = m[3].includes(':') ? m[3].split(':')[0] : '';
+    const decl = (x) => x.bruts && x.bruts[prefixe ? 'xmlns:' + prefixe : 'xmlns'];
+    const ns = decl({ bruts }) ?? [...pile].reverse().map(decl).find((x) => x != null) ?? '';
+    const n = { nom, ns, attrs, bruts, enfants: [], texte: '' };
     haut.enfants.push(n);
     if (!m[5]) pile.push(n);
   }
@@ -53,24 +63,28 @@ const enfants = (n, nom) => (n ? n.enfants.filter((e) => e.nom === nom) : []);
 const chemin = (n, ...noms) => noms.reduce((x, k) => enfant(x, k), n);
 const val = (n) => (n ? n.texte.trim() : '');
 
-// Montant XML (« 1234.50 ») → centimes entiers, ou null
-const centimes = (n) => {
+// Montant XML (« 1234.50 ») → centimes entiers, ou null. Plus de 2 décimales : arrondi ET signalé (alertes).
+const centimes = (n, alertes = [], quoi = 'montant') => {
   const t = val(n);
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  if (/\.\d{3,}$/.test(t) && !/\.\d\d0+$/.test(t)) alertes.push(`${quoi} à plus de 2 décimales (${t})`);
   return Math.round(Number(t) * 100);
 };
+// Date réelle (« 20261345 » ou « 2026-02-30 » refusées)
+const dateReelle = (a, m, j) => {
+  const d = new Date(Date.UTC(Number(a), Number(m) - 1, Number(j)));
+  return d.getUTCFullYear() === Number(a) && d.getUTCMonth() === Number(m) - 1 && d.getUTCDate() === Number(j) ? `${a}-${m}-${j}` : '';
+};
+const luhn = (ch) => [...ch].reverse().reduce((s, c, i) => { const d = Number(c) * (i % 2 ? 2 : 1); return s + (d > 9 ? d - 9 : d); }, 0) % 10 === 0;
 
-// SIREN (9 chiffres, clé de Luhn) tiré d'un SIREN, d'un SIRET (14 chiffres) ou d'un n° de TVA français (FR + 2 + SIREN)
+// SIREN (9 chiffres, clé de Luhn) tiré d'un SIREN, d'un SIRET (14 chiffres, Luhn sur les 14) ou d'un n° de TVA français
+// (FR + clé + SIREN, clé = (12 + 3 × (SIREN mod 97)) mod 97). Toute clé fausse : null.
 export function sirenDe(id) {
   const t = String(id || '').replace(/[\s.]/g, '').toUpperCase();
-  const m = /^FR[0-9A-Z]{2}(\d{9})$/.exec(t) || /^(\d{9})(?:\d{5})?$/.exec(t);
-  if (!m) return null;
-  let somme = 0;
-  [...m[1]].reverse().forEach((c, i) => {
-    const d = Number(c) * (i % 2 ? 2 : 1);
-    somme += d > 9 ? d - 9 : d;
-  });
-  return somme % 10 === 0 ? m[1] : null;
+  const tva = /^FR([0-9A-Z]{2})(\d{9})$/.exec(t);
+  if (tva) return luhn(tva[2]) && Number(tva[1]) === (12 + 3 * (Number(tva[2]) % 97)) % 97 && /^\d\d$/.test(tva[1]) ? tva[2] : null;
+  if (/^\d{14}$/.test(t)) return luhn(t) && luhn(t.slice(0, 9)) ? t.slice(0, 9) : null;
+  return /^\d{9}$/.test(t) && luhn(t) ? t : null;
 }
 
 // ---------- Lecture d'une facture CII (Factur-X) ou UBL ----------
@@ -89,16 +103,18 @@ function lireCII(r) {
     ...enfants(vendeur, 'SpecifiedTaxRegistration').map((x) => enfant(x, 'ID'))
   ];
   const d = /^(\d{4})(\d{2})(\d{2})$/.exec(val(chemin(doc, 'IssueDateTime', 'DateTimeString')));
+  const alertes = [];
   return {
     numero: val(enfant(doc, 'ID')),
-    date: d ? `${d[1]}-${d[2]}-${d[3]}` : '',
+    date: d ? dateReelle(d[1], d[2], d[3]) : '',
     avoir: val(enfant(doc, 'TypeCode')) === '381',
     fournisseur: val(enfant(vendeur, 'Name')),
     siren: ids.map((x) => sirenDe(val(x))).find(Boolean) || null,
     devise,
-    ht: centimes(enfant(somme, 'TaxBasisTotalAmount')),
-    tva: centimes(tva),
-    ttc: centimes(enfant(somme, 'GrandTotalAmount'))
+    ht: centimes(enfant(somme, 'TaxBasisTotalAmount'), alertes, 'HT'),
+    tva: centimes(tva, alertes, 'TVA'),
+    ttc: centimes(enfant(somme, 'GrandTotalAmount'), alertes, 'TTC'),
+    alertes
   };
 }
 
@@ -115,25 +131,33 @@ function lireUBL(r) {
     ...enfants(partie, 'PartyIdentification').map((x) => enfant(x, 'ID')),
     ...enfants(partie, 'PartyTaxScheme').map((x) => enfant(x, 'CompanyID'))
   ];
-  const date = val(enfant(r, 'IssueDate'));
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val(enfant(r, 'IssueDate')));
+  const alertes = [];
   return {
     numero: val(enfant(r, 'ID')),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+    date: date ? dateReelle(date[1], date[2], date[3]) : '',
     avoir: r.nom === 'CreditNote' || val(enfant(r, 'InvoiceTypeCode')) === '381',
     fournisseur: val(enfant(legal, 'RegistrationName')) || val(chemin(partie, 'PartyName', 'Name')),
     siren: ids.map((x) => sirenDe(val(x))).find(Boolean) || null,
     devise,
-    ht: centimes(enfant(total, 'TaxExclusiveAmount')),
-    tva: centimes(tva),
-    ttc: centimes(enfant(total, 'TaxInclusiveAmount'))
+    ht: centimes(enfant(total, 'TaxExclusiveAmount'), alertes, 'HT'),
+    tva: centimes(tva, alertes, 'TVA'),
+    ttc: centimes(enfant(total, 'TaxInclusiveAmount'), alertes, 'TTC'),
+    alertes
   };
 }
 
 // Format d'un XML : 'CII', 'UBL' ou null (autre XML)
+// 06/12 (relecture M6) : le nom de la racine ne suffit pas, son espace de noms doit être celui de la norme
+export const NS = {
+  CII: 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100',
+  Invoice: 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
+  CreditNote: 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2'
+};
 export function formatXml(racine) {
   if (!racine) return null;
-  if (racine.nom === 'CrossIndustryInvoice') return 'CII';
-  if (racine.nom === 'Invoice' || racine.nom === 'CreditNote') return 'UBL';
+  if (racine.nom === 'CrossIndustryInvoice' && racine.ns === NS.CII) return 'CII';
+  if ((racine.nom === 'Invoice' || racine.nom === 'CreditNote') && racine.ns === NS[racine.nom]) return 'UBL';
   return null;
 }
 
@@ -145,16 +169,22 @@ export function lireFactureXml(xml) {
   const f = format === 'CII' ? lireCII(racine) : lireUBL(racine);
   const manque = ['numero', 'date', 'fournisseur', 'ttc'].filter((k) => f[k] == null || f[k] === '');
   if (manque.length) return { erreur: `facture ${format} incomplète (manque : ${manque.join(', ')})` };
-  const facture = /** @type {any} */ ({ format, ...f });
+  const { alertes, ...reste } = f;
+  const facture = /** @type {any} */ ({ format, ...reste });
   // HT + TVA doit tomber juste au centime sur le TTC : sinon l'écart est dit, jamais corrigé en silence
   const ttc = Number(f.ttc);
   if (f.ht != null && f.tva != null && f.ht + f.tva !== ttc) facture.ecart = ttc - f.ht - f.tva;
+  // 06/12 (relecture M5) : TTC négatif = avoir aussi ; devise autre que l'euro et montant à plus de 2 décimales : signalés
+  if (ttc < 0) facture.avoir = true;
+  if (facture.devise !== 'EUR') alertes.push(`devise ${facture.devise} : montant en euros à vérifier`);
+  if (alertes.length) facture.alertes = alertes;
   return { facture };
 }
 
 // ---------- XML rangé dans un PDF Factur-X ----------
 // Cherche les fichiers joints du PDF (objets « /Type /EmbeddedFile ») et rend leur contenu (décompressé si FlateDecode).
 // Le Buffer reçu n'est pas modifié.
+export const XML_MAX = 5e6;
 export function xmlsDuPdf(buf) {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
   const s = b.toString('latin1');
@@ -176,7 +206,8 @@ export function xmlsDuPdf(buf) {
     if (fin < 0) continue;
     let donnees = b.subarray(i, fin);
     if (/\/FlateDecode/.test(dico)) {
-      try { donnees = zlib.inflateSync(donnees); } catch { continue; }
+      // 06/12 (relecture G2) : jamais plus de 5 Mo décompressés (bombe de décompression : XML ignoré)
+      try { donnees = zlib.inflateSync(donnees, { maxOutputLength: XML_MAX }); } catch { continue; }
     } else if (/\/Filter/.test(dico)) continue; // autre compression : non lue (dit par l'appelant : pas de XML trouvé)
     sortie.push(donnees.toString('utf8'));
   }
@@ -207,7 +238,8 @@ export function texteFacture(f) {
     `Total HT : ${euros(f.ht)}`,
     `TVA : ${euros(f.tva)}`,
     `Total TTC : ${euros(f.ttc)}${f.devise && f.devise !== 'EUR' ? ' (' + f.devise + ')' : ''}`,
-    ...(f.ecart ? [`Attention : HT + TVA ne tombe pas sur le TTC (écart ${euros(f.ecart)})`] : [])
+    ...(f.ecart ? [`Attention : HT + TVA ne tombe pas sur le TTC (écart ${euros(f.ecart)})`] : []),
+    ...(f.alertes || []).map((a) => `Attention : ${a}`)
   ].join('\n');
 }
 

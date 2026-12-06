@@ -40,8 +40,8 @@ test('Factur-X de test conforme : XML déclaré comme fichier joint « factur-x.
 });
 
 test('SIREN tiré d’un SIRET ou d’un n° de TVA, clé fausse refusée', () => {
-  assert.equal(sirenDe('12345678200015'), '123456782');
-  assert.equal(sirenDe('FR32 123 456 782'), '123456782');
+  assert.equal(sirenDe('12345678200002'), '123456782');
+  assert.equal(sirenDe('FR11 123 456 782'), '123456782');
   assert.equal(sirenDe('123456789'), null);
   assert.equal(sirenDe('abc'), null);
 });
@@ -105,4 +105,56 @@ test('robot des pièces : la facture électronique a sa fiche comme les autres, 
   assert.equal(depot.factures.get(CLE_FACTURE + 'od1').siren, '123456782');
   assert.ok(consignes.every((c) => /Facture électronique/.test(c)), 'l’IA reçoit les chiffres du XML');
   for (const [k, b] of bufs) assert.equal(empreinte(b), avant.get(k));
+});
+
+// 06/12 relecture de 80dfd35 (G2, M1, M5, M6, M7)
+import zlib from 'node:zlib';
+import { ficheFacture } from '../api/_pieces.js';
+import { XML_MAX } from '../api/_facturx.js';
+
+const ciiTexte = () => lire('facture-cii.xml').toString('utf8');
+const pdfAvec = (flux) => Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /EmbeddedFile /Filter /FlateDecode /Length ${flux.length} >>\nstream\n`), flux, Buffer.from('\nendstream\nendobj\n')]);
+
+test('G2 : bombe de décompression dans un PDF : XML ignoré au-delà de 5 Mo, jamais tout décompressé', () => {
+  assert.equal(XML_MAX, 5e6);
+  const bombe = zlib.deflateSync(Buffer.alloc(XML_MAX + 1000, 32));
+  assert.deepEqual(xmlsDuPdf(pdfAvec(bombe)), []);
+  assert.equal(xmlsDuPdf(pdfAvec(zlib.deflateSync(Buffer.from(ciiTexte())))).length, 1);
+});
+
+test('M1 : entité hors Unicode (&#x110000;) : XML illisible, pas de plantage', () => {
+  assert.match(lireFactureXml(ciiTexte().replace('Fournisseur Test &amp; Fils', 'Fournisseur &#x110000;')).erreur, /illisible/);
+  assert.match(lireFactureXml(ciiTexte().replace('Fournisseur Test &amp; Fils', 'Fournisseur &#0;')).erreur, /illisible/);
+});
+
+test('M5 : devise étrangère sans montant en euros ; avoir (381 ou TTC négatif) en négatif sans case ; plus de 2 décimales signalé', () => {
+  const usd = lireFactureXml(ciiTexte().replace('<ram:InvoiceCurrencyCode>EUR', '<ram:InvoiceCurrencyCode>USD').replace('currencyID="EUR"', 'currencyID="USD"')).facture;
+  assert.match(usd.alertes.join(), /devise USD/);
+  assert.equal(ficheFacture({ periode: null }, usd).montant_centimes, null);
+  const avoir = lireFactureXml(ciiTexte().replace('<ram:TypeCode>380', '<ram:TypeCode>381')).facture;
+  const f = ficheFacture({ periode: null, type_doc: 'logiciel' }, avoir);
+  assert.deepEqual([f.montant_centimes, f.type_doc, f.confiance], [-14814, null, 0]);
+  const negatif = lireFactureXml(ciiTexte().replace(/>123\.45</g, '>-123.45<').replace('>24.69<', '>-24.69<').replace('>148.14<', '>-148.14<')).facture;
+  assert.equal(negatif.avoir, true);
+  assert.equal(ficheFacture({}, negatif).montant_centimes, -14814);
+  const dec = lireFactureXml(ciiTexte().replace('<ram:GrandTotalAmount>148.14', '<ram:GrandTotalAmount>148.141')).facture;
+  assert.match(dec.alertes.join(), /TTC à plus de 2 décimales \(148\.141\)/);
+  assert.match(texteFacture(dec), /Attention : TTC à plus de 2 décimales/);
+  assert.equal(lireFactureXml(ciiTexte()).facture.alertes, undefined);
+});
+
+test('M6 : date impossible refusée ; racine sans l’espace de noms de la norme refusée', () => {
+  assert.match(lireFactureXml(ciiTexte().replace('20261015', '20261345')).erreur, /incomplète.*date/);
+  const ubl = lire('facture-ubl.xml').toString('utf8');
+  assert.match(lireFactureXml(ubl.replace('2026-11-03', '2026-02-30')).erreur, /incomplète.*date/);
+  assert.match(lireFactureXml(ubl.replace('xsd:Invoice-2"', 'xsd:Autre-2"')).erreur, /pas une facture/);
+  assert.match(lireFactureXml(ciiTexte().replace('CrossIndustryInvoice:100"', 'Autre:100"')).erreur, /pas une facture/);
+  assert.match(lireFactureXml('<Invoice><ID>1</ID></Invoice>').erreur, /pas une facture/);
+});
+
+test('M7 : clé du n° de TVA français contrôlée ; Luhn sur les 14 chiffres du SIRET', () => {
+  assert.equal(sirenDe('FR32123456782'), null);
+  assert.equal(sirenDe('FRAB123456782'), null);
+  assert.equal(sirenDe('12345678200015'), null);
+  assert.equal(sirenDe('12345678200002'), '123456782');
 });
