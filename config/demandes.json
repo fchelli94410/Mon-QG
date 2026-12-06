@@ -1,0 +1,20 @@
+{
+  "note": "Demandes de papiers préparées seules (06/12, COL6, COL8, COL11). Brouillons rangés dans Outlook, JAMAIS envoyés. « mail » vide (null) = le brouillon est prêt sans destinataire : Franck l'ajoute avant d'envoyer. Code : api/_papiers_demandes.js.",
+  "sansPaiement": { "re": "\\bactes?\\b|\\bbail\\b|\\bbaux\\b|\\bifu\\b|imprim[ée] fiscal|attestation|relev[ée] annuel|r[ée]capitulatif annuel|statuts|kbis|\\bPV\\b|d[ée]cisions?|plaquette|bilan|liasse|compte courant|portefeuille|historique|[ée]ch[ée]ancier|d[ée]claration des b[ée]n[ée]ficiaires|convention" },
+  "relanceApresJours": 30,
+  "maxBrouillons": 5,
+  "franck": { "mail": "fchelli@altedis.com" },
+  "contacts": {
+    "comptable": { "nom": "Fideliance", "mail": null, "note": "comptable déclaré de FCI et de Chelsy Invest seulement (config/gestion.json : « comptable »). Les sociétés de « Sociétés (contrôle) » ont leur propre expert-comptable : brouillon adressé à Franck, à transférer.", "societes": ["fci", "chelsy"] }
+  },
+  "sci2072": [
+    { "groupe": "les3m", "nom": "Les 3M", "gerant": null, "mail": null, "regime": "IR", "note": "la plaquette 2025 de Chelsy cite une 2072-AN2" },
+    { "groupe": "freeriders", "nom": "Les Freeriders", "gerant": null, "mail": null, "regime": "IR" },
+    { "groupe": "boostinvest", "nom": "Boost Invest", "gerant": null, "mail": null, "regime": null, "suivi": false, "raison": "journal de Franck du 04/12/2026 : « SCI Boost Invest : ce n’est pas Franck qui gère, on ne suit plus ce dossier ». Aucune relance 2072, aucun brouillon, aucune question." },
+    { "groupe": "letrident", "nom": "Le Trident", "gerant": null, "mail": null, "regime": "IR" }
+  ],
+  "veille": {
+    "moi": { "re": "chelli|altedis" },
+    "maxQuestions": 3
+  }
+}

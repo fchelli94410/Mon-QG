@@ -31,6 +31,7 @@
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
 | `api/_lmnp_dates.js` | Lecture des dates et périodes dans les noms de fichiers LMNP |
 | `api/_lmnp_sources.js` | Sources du contrôle LMNP sans échec silencieux : base commune (non lue, correction ignorée, contrôle en échec) et JSON facultatifs (404 ≠ panne) → sourcesNonLues |
+| `api/_papiers_demandes.js` | Demandes de papiers préparées seules (COL6, COL8, COL11, 06/12) : papier sans paiement en retard → brouillon de demande ou de relance {a, objet, corps} rangé dans Outlook (jamais envoyé, un par papier) ; 2072 des SCI : brouillon au gérant dès le 1er avril, alerte au 30 avril ; veille : fournisseur jamais vu en banque ou nouvel expéditeur avec pièce jointe → question « nouveau papier à suivre ? », question de janvier |
 | `api/_boite_arrivee.js` | Boîte d’arrivée (COL4, 05/12) : la réponse de Franck sur un fichier « à classer » est retenue pour son fournisseur (`four|<bien>|<fournisseur>` dans les décisions) ; les suivants se rangent seuls si leur fiche donne la période ; âge de la boîte (> 7 jours, > 30 jours) |
 | `api/_bilan_nuit.js` | Bilan de nuit (SUI2-SUI4, 05/12) : alertes bloquantes de la nuit, compteur des 30 nuits, classe H1 à H4 ou « défaut » de chaque demande, 3 feux de « terminé » en haut de « Mes comptes » |
 | `api/_banque_juge.js` | La banque juge (COL5, 05/12) : chaque débit pointé a un statut (justifié, décidé, sans facture, à justifier) ; « à justifier » de plus de 45 jours ou statut inconnu = bloquant |
@@ -141,6 +142,7 @@
 | Fichier | Rôle |
 |---|---|
 | `config/suivi.json` | Préalables du tableau d'avancement (espace pro par SIREN, plateforme de factures, relecteur) : échéance par année, SIREN, ce qui est fait et quand |
+| `config/demandes.json` | Demandes de papiers préparées seules : quels papiers sont « sans paiement », délai avant relance, adresse du comptable, gérants des SCI pour la 2072, réglages de la veille |
 | `config/calendrier.json` | Dates limites des déclarations (date fixe ou règle), source, confirmée ou estimée, fait le |
 | `config/chelsy.json` | Chelsy Invest : bilan 2025 (source, charges) et références |
 | `config/commun.json` | Chiffres communs à plusieurs outils et écarts expliqués (cause écrite) |
