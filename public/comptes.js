@@ -225,6 +225,8 @@
       <section class="grille">${OUTILS.map(carte).join('')}</section>
       <section class="bas-sites">${blocSites()}</section>
       <section class="bas">
+        <div class="carte2"><h3>Tableau d’avancement</h3><p>Les 10 étapes, les exigences (Code et Réel), les échéances, les lois et les préalables, tous calculés.</p>
+          <a class="lien" href="/suivi">Voir le tableau d’avancement →</a></div>
         <div class="carte2"><h3>Chiffres communs</h3><p>Loyers, prêts, copropriété, salaire du gérant, PER : écrits une seule fois, partagés par les 4 outils.</p>
           <a class="lien" href="/perso?o=commun">Voir et corriger les chiffres communs →</a></div>
         <div class="carte2"><h3>Bientôt dans FCI</h3><p>La gestion de FCI va grandir, dans la même appli et avec les mêmes chiffres.</p>

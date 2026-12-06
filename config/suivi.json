@@ -1,0 +1,34 @@
+{
+  "note": "Tableau d'avancement (SUI1, cadrage § 6). Préalables à faire avant les déclarations d'une année d'imposition « an ». « echeance » : date limite, avec {an} (année d'imposition) et {an+1} (année du dépôt). « parDeclarant » : un préalable par déclarant à SIREN (déclarants = ceux qui ont une liasse dans config/calendrier.json pour cette année). « sirens » : numéro SIREN de chaque déclarant, null tant qu'il n'est pas écrit. « faits » : par année d'imposition, ce qui est fait ; clé = id du préalable, ou id:déclarant ; valeur = { \"le\": \"AAAA-MM-JJ\", \"detail\": \"…\" }.",
+  "sirens": {
+    "LMNP": null,
+    "FCI": null,
+    "Chelsy": null
+  },
+  "prealables": [
+    {
+      "id": "espace-pro",
+      "quoi": "Espace professionnel impots.gouv actif, avec « Déclarer le résultat »",
+      "parDeclarant": true,
+      "echeance": "{an}-12-15",
+      "source": "docs/CADRAGE-COMPTA.md (urgent de décembre, planning § 9) ; docs/DECISIONS.md X4"
+    },
+    {
+      "id": "plateforme",
+      "quoi": "Plateforme agréée de factures choisie (Kolecto ou Pennylane)",
+      "parDeclarant": false,
+      "echeance": "{an}-12-15",
+      "source": "docs/CADRAGE-COMPTA.md § 3 et § 9 ; exigence COL10"
+    },
+    {
+      "id": "relecteur",
+      "quoi": "Relecteur indépendant choisi (100 € au plus, D15)",
+      "parDeclarant": false,
+      "echeance": "{an+1}-02-28",
+      "source": "docs/DECISIONS.md D15 et X7 (2 devis en février)"
+    }
+  ],
+  "faits": {
+    "2026": {}
+  }
+}

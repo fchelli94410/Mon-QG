@@ -1,10 +1,11 @@
 // Opérations « compta » de l'écran (05/12/2026, étape 6) sorties de api/home.js (taille plafonnée) :
 //  - feux   (SUI4) : les 3 feux de « terminé » en haut de « Mes comptes » ;
 //  - feuille (FC1) : feuille de contrôle d'une déclaration avec l'état de sa signature ;
-//  - signer (FCR3) : « Je signe », POST, feuille recalculée côté serveur.
+//  - signer (FCR3) : « Je signe », POST, feuille recalculée côté serveur ;
+//  - suivi  (SUI1) : tableau d'avancement d'une année d'imposition (an=AAAA, sinon l'année suivie à ce jour).
 import { guard, send, readBody } from './_lib.js';
 
-export const OPS = ['feux', 'feuille', 'signer'];
+export const OPS = ['feux', 'feuille', 'signer', 'suivi'];
 export async function traiter(op, req, res) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
@@ -14,6 +15,7 @@ export async function traiter(op, req, res) {
       const arrivee = String(q.get('arrivee') || '').split(',').filter(Boolean).map((x) => { const [nom, p] = x.split(':'); return { nom, pct: !p || p === '-' ? null : Number(p) }; });
       return send(res, 200, await (await import('./_bilan_nuit.js')).feuxEcran({ arrivee, vieuxManques: Number(q.get('vieux')) || 0, an: Number(q.get('an')) || null }));
     }
+    if (op === 'suivi') return send(res, 200, await (await import('./_suivi.js')).tableauSuivi({ an: Number(q.get('an')) || null }));
     const s = await import('./_signature.js');
     if (op === 'feuille') {
       const decl = String(q.get('decl') || ''), an = Number(q.get('an')) || new Date().getFullYear() - 1;
