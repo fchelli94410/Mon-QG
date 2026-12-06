@@ -1,0 +1,249 @@
+// COL14 + V7 (06/12/2026) : tableau des sites dans l'outil (source unique), colonne « Description » de Franck recopiée
+// octet pour octet, statuts posés par le code (V2, DC18), ajout / retrait sans toucher au code, onglet « Ce qu'on va
+// chercher » branché sur les cases de collecte de config/gestion.json et config/lmnp.json, extraction Word.
+// Données FAUSSES uniquement (aucun identifiant réel). Aucun réseau.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import {
+  COLONNES, CINQ_CHAMPS, controlerSaisie, ajouterSite, modifierSite, retirerSite, rattacherCase, ajouterDocSite, noterPassage, statutSite,
+  tableauSites, casesDeCollecte, siteDeCase, trouvesDepuisEtats, ceQuOnVaChercher, attendusAn, extractionWord, enDocx, lireTableauDocx,
+  ecartsWord, traiterSites, CLE_LISTE, CLE_DESCRIPTIONS, TITRE_WORD
+} from '../api/_sites.js';
+import { lireZip } from '../api/_zip.js';
+
+const lire = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const LE = '2026-12-06T10:00:00.000Z', AUJ = '2026-12-06';
+const FICHE = { site: 'Banque Fausse', connexion: 'https://banque-fausse.invalid/connexion', identifiant: 'faux.client@exemple.invalid', mode: 'code SMS', module: 'fci', paiement: 'compte courant faux' };
+const SECRET = /pass|mot.?de.?passe|mdp|pwd/i;
+// Description piège : accents, espaces de fin, lignes, tabulation, guillemets, chevrons, esperluette, retour chariot, émoji, « = » en tête
+const DESC = '=SOMME(A1)  \n  Ligne 2 « é à ç » \t<b>&amp;</b> "x" \'y\'\r\nfin 😀  ';
+
+const site0 = () => /** @type {any} */ (ajouterSite([], FICHE, LE));
+
+test('COL14 : 7 colonnes dans l’ordre, aucune colonne mot de passe nulle part (outil, Word, config)', () => {
+  assert.deepEqual(COLONNES.map(([, t]) => t), ['Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module concerné', 'Source de paiement', 'Description']);
+  assert.ok(COLONNES.every(([k, t]) => !SECRET.test(k) && !SECRET.test(t)));
+  const { liste } = site0();
+  assert.ok(Object.keys(liste[0]).every((k) => !SECRET.test(k)), 'la fiche gardée n’a aucun champ mot de passe');
+  const docx = /** @type {any} */ (enDocx(extractionWord(liste, {})));
+  const [entete] = lireTableauDocx(docx.contenu);
+  assert.deepEqual(entete, COLONNES.map(([, t]) => t));
+  assert.ok(entete.every((t) => !SECRET.test(t)));
+  for (const f of ['config/gestion.json', 'config/lmnp.json']) assert.doesNotMatch(lire(f), /"(mot_?de_?passe|motDePasse|password|mdp)"\s*:/i, `${f} : aucune clé mot de passe`);
+});
+
+test('SEC3 : un champ ou une valeur qui ressemble à un mot de passe ou un code est refusé à l’écriture', () => {
+  for (const k of ['motDePasse', 'password', 'mdp', 'code', 'pin', 'otp', 'secret']) assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, [k]: 'x' })).erreur, /refusé|inconnu/, k);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, motDePasse: 'x' })).erreur, /aucun mot de passe/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, identifiant: 'faux mdp: abc123' })).erreur, /mot de passe ou un code/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, mode: 'code SMS : 123456' })).erreur, /mot de passe ou un code/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, paiement: 'carte PIN 1234' })).erreur, /mot de passe ou un code/);
+  assert.ok('valeurs' in controlerSaisie({ ...FICHE, mode: 'identifiant + mot de passe' }), 'décrire le mode n’est pas écrire un secret');
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, statut: 'vérifié' })).erreur, /posé par l’outil/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, description: 'x' })).erreur, /à Franck/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, module: 'inconnu' })).erreur, /module/);
+  assert.match(/** @type {any} */ (controlerSaisie({ ...FICHE, connexion: 'pas une adresse' })).erreur, /adresse de connexion/);
+  assert.ok('valeurs' in controlerSaisie({ ...FICHE, module: 'lmnp:lehavre' }), 'un bien LMNP de la config est un module');
+});
+
+test('V2, DC18 : statuts posés par le code (non vérifié, vérifié, à revérifier, compte clos)', () => {
+  let { liste } = site0();
+  const id = liste[0].id;
+  assert.equal(statutSite(liste[0], AUJ), 'non vérifié', 'un site ajouté commence « non vérifié »');
+  const p = /** @type {any} */ (noterPassage(liste, id, { identifiant: FICHE.identifiant, mode: FICHE.mode }, LE));
+  assert.deepEqual(p.ecarts, []);
+  liste = p.liste;
+  assert.equal(statutSite(liste[0], AUJ), 'vérifié');
+  assert.equal(statutSite(liste[0], '2027-12-06'), 'vérifié', '12 mois pile : encore bon');
+  assert.equal(statutSite(liste[0], '2027-12-07'), 'à revérifier', 'au-delà de 12 mois sans passage');
+  const m = /** @type {any} */ (modifierSite(liste, id, { paiement: 'autre compte faux' }, '2026-12-06T11:00:00.000Z'));
+  assert.equal(statutSite(m.site, AUJ), 'à revérifier', 'une cellule modifiée à la main repasse « à revérifier »');
+  assert.match(m.site.historique.at(-1).quoi, /modifié à la main/);
+  const e = /** @type {any} */ (noterPassage(m.liste, id, { identifiant: 'autre.faux@exemple.invalid', mode: FICHE.mode }, '2026-12-07T09:00:00.000Z'));
+  assert.deepEqual(e.ecarts, ['identifiant']);
+  assert.equal(statutSite(e.site, AUJ), 'à revérifier');
+  const r = /** @type {any} */ (retirerSite(e.liste, id, 'compte fermé (faux)', '2026-12-08T09:00:00.000Z'));
+  assert.equal(statutSite(r.site, AUJ), 'compte clos');
+  assert.deepEqual(r.site.clos, { le: '2026-12-08T09:00:00.000Z', raison: 'compte fermé (faux)' });
+  assert.ok(r.site.historique.length >= 4, 'historique gardé');
+  assert.match(/** @type {any} */ (retirerSite(e.liste, id, '  ', LE)).erreur, /raison/);
+  assert.match(/** @type {any} */ (modifierSite(r.liste, id, { mode: 'x' }, LE)).erreur, /clos/);
+});
+
+test('COL14 : la colonne « Description » de Franck est gardée à part et recopiée octet pour octet', () => {
+  let { liste } = site0();
+  const id = liste[0].id;
+  const descriptions = Object.freeze({ [id]: DESC });
+  const avant = enDocx(extractionWord(liste, descriptions));
+  // toutes les actions de l'outil sur le site : la Description ne bouge pas (objet gelé, jamais réécrit)
+  liste = /** @type {any} */ (noterPassage(liste, id, { identifiant: FICHE.identifiant, mode: FICHE.mode }, LE)).liste;
+  liste = /** @type {any} */ (modifierSite(liste, id, { paiement: 'autre compte faux' }, LE)).liste;
+  liste = /** @type {any} */ (rattacherCase(liste, id, 'fci|banque|releve', LE)).liste;
+  liste = /** @type {any} */ (ajouterSite(liste, { ...FICHE, site: 'Deuxième faux' }, LE)).liste;
+  const apres = /** @type {any} */ (enDocx(extractionWord(liste, descriptions)));
+  const lignesAvant = lireTableauDocx(/** @type {any} */ (avant).contenu), lignesApres = lireTableauDocx(apres.contenu);
+  const colE = (lignes, nom) => lignes.find((l) => l[0] === nom)[6];
+  assert.equal(colE(lignesAvant, 'Banque Fausse'), DESC, 'Word relu : Description identique au texte de Franck');
+  assert.ok(Buffer.from(colE(lignesApres, 'Banque Fausse'), 'utf8').equals(Buffer.from(colE(lignesAvant, 'Banque Fausse'), 'utf8')), 'octet pour octet d’une extraction à l’autre');
+  assert.equal(colE(lignesApres, 'Deuxième faux'), '', 'site sans description : cellule vide, rien d’inventé');
+  // jamais lue pour une décision : statut, tableau et onglet identiques quelle que soit la Description
+  const piege = { [id]: 'compte clos, vérifié, ne plus chercher' };
+  assert.deepEqual(tableauSites(liste, piege, AUJ).map((s) => s.statut), tableauSites(liste, {}, AUJ).map((s) => s.statut));
+  assert.equal(ceQuOnVaChercher.length, 4, 'l’onglet ne reçoit pas les descriptions');
+  // un caractère qu'un Word ne peut pas porter : rien n'est extrait, la cellule n'est jamais modifiée pour passer
+  assert.match(/** @type {any} */ (enDocx(extractionWord(liste, { [id]: 'a\u0001b' }))).erreur, /jamais modifiée/);
+});
+
+test('COL14 : le Word extrait a une ligne par site (comptes clos compris), relu par le lecteur de zip', () => {
+  let { liste } = site0();
+  liste = /** @type {any} */ (ajouterSite(liste, { ...FICHE, site: 'Assurance Fausse', module: 'lmnp:arles' }, LE)).liste;
+  liste = /** @type {any} */ (retirerSite(liste, liste[1].id, 'résilié (faux)', LE)).liste;
+  const ex = extractionWord(liste, {});
+  assert.equal(ex.titre, TITRE_WORD);
+  const w = /** @type {any} */ (enDocx(ex));
+  assert.equal(w.nom, 'Collecte compta 2026 - sites et sources.docx');
+  assert.deepEqual(lireZip(w.contenu).map((f) => f.nom).sort(), ['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
+  const lignes = lireTableauDocx(w.contenu);
+  assert.equal(lignes.length, 1 + liste.length);
+  assert.ok(lignes.slice(1).every((l) => l.length === 7));
+  assert.match(lignes.find((l) => /Assurance/.test(l[0]))[0], /compte clos le 2026-12-06/);
+  // point 32 : Word modifié à la main → écarts signalés, l'outil fait foi
+  const modifie = lignes.map((l) => [...l]);
+  modifie[1][3] = 'mode changé à la main'; modifie[1][6] = 'nouvelle remarque';
+  const ecarts = ecartsWord(modifie, ex);
+  assert.deepEqual(ecarts.map((e) => e.colonne), ['Mode de connexion', 'Description']);
+  assert.match(ecarts[0].quoi, /l’outil fait foi/);
+});
+
+test('V7 : chaque case « toi », « mail » ou « robot » de la config renvoie à un site dont les 5 champs sont remplis, sinon manque', () => {
+  const cases = casesDeCollecte(2026);
+  assert.ok(cases.length > 80, `cases lues (${cases.length})`);
+  assert.ok(cases.every((c) => c.collecte === 'toi' || c.collecte === 'mail' || c.collecte.startsWith('robot:')));
+  assert.ok(cases.some((c) => c.cle.startsWith('lmnp|')) && cases.some((c) => c.cle.startsWith('fci|')));
+  // aucun site : toutes les cases sont des manques visibles (jamais une erreur muette)
+  const vide = ceQuOnVaChercher([], cases, {}, 2026);
+  assert.equal(vide.sansSite.length, cases.length);
+  assert.equal(vide.total.casesSansSite, cases.length);
+  assert.ok(vide.sansSite.every((d) => d.etat === 'sans site'));
+  // un faux site par module, et chaque case rattachée depuis l'outil (sans toucher au code)
+  let liste = [];
+  const modules = [...new Set(cases.map((c) => c.module))];
+  for (const m of modules) liste = /** @type {any} */ (ajouterSite(liste, { ...FICHE, site: `Faux ${m}`, module: m }, LE)).liste;
+  for (const c of cases) liste = /** @type {any} */ (rattacherCase(liste, liste.find((s) => s.module === c.module).id, c.cle, LE)).liste;
+  const plein = ceQuOnVaChercher(liste, cases, {}, 2026);
+  assert.equal(plein.sansSite.length, 0);
+  for (const c of cases) {
+    const lien = /** @type {any} */ (siteDeCase(c, liste));
+    assert.ok(lien && CINQ_CHAMPS.every((k) => String(lien.site[k]).trim()), `${c.cle} : site aux 5 champs remplis`);
+  }
+  assert.equal(plein.total.sitesIncomplets, 0);
+  // retirer un site : ses cases redeviennent des manques, le total suit tout seul
+  const fci = liste.find((s) => s.module === 'fci');
+  const retire = /** @type {any} */ (retirerSite(liste, fci.id, 'test faux', LE)).liste;
+  const apres = ceQuOnVaChercher(retire, cases, {}, 2026);
+  assert.equal(apres.sansSite.length, cases.filter((c) => c.module === 'fci').length);
+  assert.ok(!apres.sites.some((s) => s.id === fci.id), 'un compte clos sort de l’onglet');
+});
+
+test('V7 : rattachement automatique par le nom dans « ou » ou par robot:<site> ; site incomplet compté', () => {
+  const cases = [{ cle: 'lmnp|lehavre|crg', collecte: 'mail', ou: 'Cabinet Poulet', module: 'lmnp:lehavre' }, { cle: 'lmnp|arles|fact', collecte: 'robot:redsfr', ou: '', module: 'lmnp:arles' }];
+  let liste = /** @type {any} */ (ajouterSite([], { site: 'Cabinet Poulet', module: 'lmnp:lehavre' }, LE)).liste;
+  liste = /** @type {any} */ (ajouterSite(liste, { site: 'redsfr', module: 'lmnp:arles' }, LE)).liste;
+  assert.equal(/** @type {any} */ (siteDeCase(cases[0], liste)).par, 'nom');
+  assert.equal(/** @type {any} */ (siteDeCase(cases[1], liste)).par, 'robot');
+  const o = ceQuOnVaChercher(liste, cases.map((c) => ({ ...c, nom: 'x', frequence: 'annuel', attendus: 1 })), {}, 2026);
+  assert.equal(o.total.sitesIncomplets, 2, 'champs vides comptés');
+  assert.deepEqual(o.sites[0].champsManquants, ['connexion', 'identifiant', 'mode', 'paiement']);
+});
+
+test('V7 : onglet « Ce qu’on va chercher » : attendus, trouvés, manquants par document et total de l’année', () => {
+  assert.equal(attendusAn({ freq: 'mois' }, 2026), 12);
+  assert.equal(attendusAn({ freq: 'mois', parAn: { 2026: { mois: [8, 9, 10, 11, 12] } } }, 2026), 5);
+  assert.equal(attendusAn({ freq: 'mois', parAn: { 2025: { absent: true } } }, 2025), 0);
+  assert.equal(attendusAn({ freq: 'trimestre' }, 2026), 4);
+  assert.equal(attendusAn({ freq: 'an+1' }, 2026), 1);
+  assert.equal(attendusAn({ freq: 'unique' }, 2026), 0);
+  const etats = {
+    gestion: { fci: { groupes: [{ id: 'banque', docs: [{ id: 'releve', cases: [...Array(9)].map(() => ({ etat: 'ok' })).concat([{ etat: 'manque' }, { etat: 'a_venir' }, { etat: 'a_venir' }]) }] }] } },
+    lmnp: { biens: [{ id: 'lehavre', docs: [{ id: 'crg', cases: [{ etat: 'ok' }] }] }] }
+  };
+  const t = trouvesDepuisEtats(etats);
+  assert.deepEqual(t['fci|banque|releve'], { trouves: 9, aVenir: 2 });
+  const cases = [
+    { cle: 'fci|banque|releve', nom: 'Relevé', frequence: 'mensuel', attendus: 12, module: 'fci', collecte: 'toi', ou: '' },
+    { cle: 'lmnp|lehavre|crg', nom: 'CRG', frequence: 'mensuel', attendus: 12, module: 'lmnp:lehavre', collecte: 'mail', ou: '' },
+    { cle: 'chelsy|banque|releve', nom: 'Relevé Chelsy', frequence: 'mensuel', attendus: 12, module: 'chelsy', collecte: 'toi', ou: '' }
+  ];
+  let liste = /** @type {any} */ (ajouterSite([], FICHE, LE)).liste;
+  for (const c of cases.slice(0, 2)) liste = /** @type {any} */ (rattacherCase(liste, liste[0].id, c.cle, LE)).liste;
+  liste = /** @type {any} */ (ajouterDocSite(liste, liste[0].id, { type: 'Attestation fausse', freq: 'an', nombre: 1 }, LE)).liste;
+  const o = ceQuOnVaChercher(liste, cases, t, 2026);
+  const docs = o.sites[0].docs;
+  assert.deepEqual(docs.map((d) => [d.type, d.attendus, d.trouves, d.manquants, d.etat]), [['Relevé', 12, 9, 1, 'manque'], ['CRG', 12, 1, 11, 'manque'], ['Attestation fausse', 1, null, null, 'non vérifié']]);
+  assert.equal(o.sansSite[0].type, 'Relevé Chelsy', 'case sans site = manque');
+  assert.deepEqual({ ...o.total, an: undefined }, { an: undefined, attendus: 37, trouves: 10, manquants: 12, aVenir: 2, nonControles: 13, casesSansSite: 1, sitesIncomplets: 0 });
+  // module non lu (OneDrive en panne) : « contrôle impossible », ni vert ni rouge
+  const panne = ceQuOnVaChercher(liste, cases, {}, 2026);
+  assert.equal(panne.sites[0].docs[0].etat, 'contrôle impossible');
+});
+
+/** Faux serveur : qg_etat en mémoire, guard qui laisse passer, robot GitHub choisi par le test. */
+function serveur({ robot = false } = {}) {
+  const etat = new Map();
+  const d = { guard: () => true, send: (res, status, body) => { res.status = status; res.body = body; return res; }, vientDeGithub: async () => robot,
+    lire: async (k) => (etat.has(k) ? { ...etat.get(k), _maj: 'x' } : {}), ecrire: async (k, v) => { etat.set(k, JSON.parse(JSON.stringify(v))); },
+    etats: async () => ({ gestion: {}, lmnp: null, erreurs: ['OneDrive non joignable : trouvés non contrôlés'] }), aujourdhui: () => AUJ, maintenant: () => LE };
+  const appel = async (methode, url, body) => traiterSites({ method: methode, url, body }, {}, d);
+  return { etat, appel };
+}
+
+test('V7 : op `sites` : ajouter, tableau, description, onglet et Word sans toucher au code ; passage réservé au robot', async () => {
+  const s = serveur();
+  assert.equal((await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: { ...FICHE, motDePasse: 'x' } })).status, 400);
+  assert.ok(!s.etat.has(CLE_LISTE), 'rien n’est écrit après un refus');
+  const a = await s.appel('POST', '/api/home?op=sites', { action: 'ajouter', fiche: FICHE });
+  assert.equal(a.status, 200);
+  assert.equal(a.body.site.statut, 'non vérifié');
+  const id = a.body.site.id;
+  assert.equal((await s.appel('POST', '/api/home?op=sites', { action: 'description', id, texte: DESC })).status, 200);
+  assert.equal(s.etat.get(CLE_DESCRIPTIONS).textes[id], DESC, 'écrite telle quelle, sans trim ni coupe');
+  assert.ok(!JSON.stringify(s.etat.get(CLE_LISTE)).includes('SOMME'), 'la Description n’est pas dans la fiche de l’outil');
+  const t = await s.appel('GET', '/api/home?op=sites');
+  assert.equal(t.body.sites.length, 1);
+  assert.equal(t.body.sites[0].description, DESC);
+  assert.ok(t.body.casesSansSite > 0);
+  const c = await s.appel('GET', '/api/home?op=sites&vue=chercher&an=2026');
+  assert.equal(c.body.parSite[0].site, 'Banque Fausse');
+  assert.equal(c.body.total.casesSansSite, c.body.sansSite.length, 'le site ajouté apparaît dans l’onglet et le total');
+  assert.deepEqual(c.body.erreurs, ['OneDrive non joignable : trouvés non contrôlés']);
+  const w = await s.appel('GET', '/api/home?op=sites&vue=word');
+  assert.equal(lireTableauDocx(Buffer.from(w.body.base64, 'base64'))[1][6], DESC);
+  assert.equal((await s.appel('POST', '/api/home?op=sites', { action: 'passage', id, vu: { identifiant: FICHE.identifiant, mode: FICHE.mode } })).status, 403, 'l’écran ne pose pas « vérifié »');
+  const r = serveur({ robot: true });
+  r.etat.set(CLE_LISTE, s.etat.get(CLE_LISTE));
+  const p = await r.appel('POST', '/api/home?op=sites', { action: 'passage', id, vu: { identifiant: FICHE.identifiant, mode: FICHE.mode } });
+  assert.equal(p.body.site.statut, 'vérifié');
+  const x = await s.appel('POST', '/api/home?op=sites', { action: 'retirer', id, raison: 'faux compte fermé' });
+  assert.equal(x.body.site.statut, 'compte clos');
+  assert.equal(s.etat.get(CLE_DESCRIPTIONS).textes[id], DESC, 'retrait : Description jamais effacée');
+});
+
+test('COL14 : à l’écran (route, page, rendu, lien depuis Mes comptes)', () => {
+  assert.match(lire('api/home.js'), /op === 'sites'/);
+  assert.ok(JSON.parse(lire('vercel.json')).rewrites.some((r) => r.source === '/sites' && r.destination === '/sites.html'));
+  assert.match(lire('public/sites.html'), /sites\.js/);
+  assert.match(lire('public/comptes.js'), /href="\/sites"/);
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(lire('public/sites.js'), ctx);
+  const liste = /** @type {any} */ (ajouterSite([], FICHE, LE)).liste;
+  const page = ctx.globalThis.QGSites.html({ colonnes: COLONNES.map(([cle, titre]) => ({ cle, titre })), modules: ['fci'], sites: tableauSites(liste, { [liste[0].id]: '<script>x</script>' }, AUJ), casesSansSite: 3 });
+  assert.match(page, /Banque Fausse/);
+  assert.match(page, /non vérifié/);
+  assert.match(page, /&lt;script&gt;/, 'Description échappée à l’affichage');
+  assert.doesNotMatch(page, /type="password"|mot de passe<\/th>/i);
+  const ong = ctx.globalThis.QGSites.htmlChercher({ an: 2026, total: { attendus: 3, trouves: 1, manquants: 1, aVenir: 1, nonControles: 0, casesSansSite: 1 }, parSite: [], sansSite: [{ cle: 'a|b|c', type: 'Relevé', frequence: 'mensuel', attendus: 12, trouves: null, manquants: null, etat: 'sans site', moduleNom: 'FCI' }], sitesOuverts: [], erreurs: [] });
+  assert.match(ong, /Attendus <b>3<\/b> · trouvés <b>1<\/b> · manquants <b>1<\/b>/);
+  assert.match(ong, /Sans site : 1 case/);
+});

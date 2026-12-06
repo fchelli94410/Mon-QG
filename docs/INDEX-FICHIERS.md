@@ -71,6 +71,7 @@
 | `api/_suivi.js` | Tableau d'avancement (SUI1, 06/12) d'une année d'imposition en paramètre : étapes, exigences Code / Réel, échéances, lois, préalables, tous calculés |
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
 | `api/_suivi_reel.js` | Tableau d'avancement : état Réel d'une exigence mesuré sur les vraies données (sauvegarde, compteur des nuits, Ligne d'arrivée, signatures, gel, loi de finances…), sinon « non mesuré » |
+| `api/_sites.js` | Tableau des sites (COL14, V7, 06/12) : une ligne par site, 7 colonnes (Site, adresse de connexion, identifiant, mode, module, source de paiement, Description de Franck), aucun mot de passe ; statuts posés par le code ; onglet « Ce qu'on va chercher » branché sur les cases de collecte ; extraction Word (.docx écrit à la main) ; op `sites` |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
@@ -128,6 +129,8 @@
 | `public/liasse-is.js` | Onglet « Déclaration » de FCI et Chelsy : chaque case de la liasse à recopier sur impots.gouv (05/12) |
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
+| `public/sites.html` | Page « Sites et sources » (`/sites`, COL14, V7, 06/12), ouverte depuis « Mes comptes » |
+| `public/sites.js` | Écran des sites : tableau, ajout / modification / retrait, Description de Franck, onglet « Ce qu'on va chercher », bouton « Extraire le Word » (op sites) |
 | `public/feuille.js` | Feuille de contrôle à l’écran et bouton « Je signe » (FC1, 05/12) : remplit chaque <div class="feuille-ctrl"> des pages LMNP, perso, FCI, Chelsy |
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
