@@ -913,8 +913,7 @@
    {
     "re": "Virement Web chelli Sg.*Lyr",
     "compte": "613200",
-    "lib": "Loyer du bureau de Saint-Maurice",
-    "contrat": "convention .{0,40}bureau|avenant loyer|contrat bureau"
+    "lib": "Loyer du bureau de Saint-Maurice"
    },
    {
     "re": "Vir Inst vers chelli Sg",
