@@ -15,7 +15,7 @@ test('bornes 45 / 46 jours : seul le débit de plus de 45 jours bloque', () => {
   const r = jugerBanque([
     { cle: 'a', date: '2026-10-21', montant: 10, statut: 'à justifier' }, // 45 jours pile : pas encore en retard
     { cle: 'b', date: '2026-10-20', montant: 20, statut: 'à justifier' }, // 46 jours : en retard
-    { cle: 'c', date: '2026-01-02', montant: 30, statut: 'justifié' }
+    { cle: 'c', date: '2026-01-02', montant: 30, statut: 'justifié', justif: 'LMNP26/Arles/2026-01-02 - Facture - 30,00 EUR - Arles.pdf' } // justifié = avec son papier (V3)
   ], now);
   assert.equal(r.total, 3);
   assert.equal(r.parStatut['à justifier'], 2);
@@ -38,6 +38,29 @@ test('crédits ignorés ; tout justifié, décidé ou sans facture → rien de b
   ], now);
   assert.equal(r.total, 2);
   assert.equal(r.bloquant, false);
-  assert.deepEqual(jugerBanque([], now), { total: 0, parStatut: { 'justifié': 0, 'décidé': 0, 'sans facture': 0, 'à justifier': 0 }, enRetard: [], sansStatut: [], bloquant: false });
+  assert.deepEqual(jugerBanque([], now), { total: 0, parStatut: { 'justifié': 0, 'décidé': 0, 'sans facture': 0, 'à justifier': 0 }, enRetard: [], sansStatut: [], sansPapier: [], etat: 'ok', bloquant: false });
   assert.deepEqual(jugerBanque(null, now).total, 0);
+});
+
+// V3 (06/12) : « justifié » sans papier ni décision datée = à justifier ; banque attendue sans aucune ligne = contrôle impossible
+test('« justifié » posé sans papier ni décision datée est compté à justifier ; avec papier ou décision datée il reste justifié', () => {
+  const r = jugerBanque([
+    { cle: 'a', date: '2026-01-02', montant: 30, statut: 'justifié' },
+    { cle: 'b', date: '2026-01-02', montant: 30, statut: 'justifié', justifs: ['f1.pdf', 'f2.pdf'] },
+    { cle: 'c', date: '2026-01-02', montant: 30, statut: 'justifié', raison: 'sans facture (péage)', decide_le: '2026-02-01' },
+    { cle: 'd', date: '2026-01-02', montant: 30, statut: 'justifié', raison: 'dit à l’oral' }
+  ], now);
+  assert.equal(r.parStatut['justifié'], 2);
+  assert.deepEqual(r.sansPapier.map((x) => x.cle), ['a', 'd']);
+  assert.deepEqual(r.enRetard.map((x) => x.cle), ['a', 'd']);
+  assert.equal(r.bloquant, true);
+});
+
+test('banque attendue sans aucun débit lu : « contrôle impossible », jamais vert ; non attendue : rien', () => {
+  for (const l of [[], null, [{ cle: 'r', date: '2026-01-01', montant: 1, sens: 'credit' }]]) {
+    const r = jugerBanque(l, now, { attendue: true });
+    assert.equal(r.etat, 'contrôle impossible');
+    assert.equal(r.bloquant, true);
+  }
+  assert.equal(jugerBanque([], now).bloquant, false);
 });

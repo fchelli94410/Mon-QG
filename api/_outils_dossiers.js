@@ -5,6 +5,7 @@ import {
   relanceCreee, relanceModifiee, tacheModifiee, reglerParClaude, dayParis, allItems, norm, referencesDe, ajouterReferences, trouverDossier,
   MAIL_PARAM, avecMail, findProject, clip
 } from './_outils_aides.js';
+import { secretDans, MESSAGE_SECRET } from './_secret.js'; // V3 : aucun mot de passe dans une fiche
 
 export const OUTILS = [
   {
@@ -86,6 +87,8 @@ export const OUTILS = [
       references: { type: 'string', description: "Références utiles à garder (n° client, contrat, dossier, facture, téléphones, adresses, identifiant de connexion — JAMAIS un mot de passe, seulement où il se trouve), une par ligne « libellé : valeur ». Ajoutées au corps de la fiche." }
     } },
     async run(a) {
+      // V3 : aucun mot de passe ni code dans la fiche (message fixe, la valeur n'est jamais recopiée)
+      if (secretDans([a.titre, a.ou, a.attend, a.etape, a.question, a.contact, a.note, a.objectif, a.references, a.documents_attendus, a.cocher])) return { ok: false, erreur: MESSAGE_SECRET };
       const aujourdhui = jourP();
       const tous = await dossiersOuverts();
       let d;

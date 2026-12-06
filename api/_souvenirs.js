@@ -3,10 +3,9 @@
 //   - tous les mails reçus et envoyés (sujet, personnes, texte, noms des pièces jointes), tous dossiers confondus ;
 //   - Notion : fiches des sujets (ouvertes et closes), tâches, journal (décisions, activité, bilans), relances ;
 //   - OneDrive : nom et dossier de chaque fichier ;
-//   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges).
-// Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
-// et toutes les heures de 6 h à minuit (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »).
-// Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+//   - chaque discussion avec Claude (un « dossier » par discussion : résumé, faits retenus, échanges). Elle se met à jour toute seule : à chaque mail reçu (alerte Outlook), à chaque début de discussion (lire_en_premier),
+// et toutes les heures de 6 h à minuit (GitHub Actions, .github/workflows/memoire.yml). La recherche répond en moins d'une seconde (outil « memoire »). Lecture seule sur Outlook, OneDrive et Notion : rien n'y est modifié ni supprimé.
+import { secretDans, MESSAGE_SECRET } from './_secret.js'; // V3 : aucun mot de passe dans la mémoire (refus en tête de retenirDiscussion)
 import { notion, withRetry, config, DEFAULT_JOURNAL, surPageEcrite } from './_lib.js';
 import { jetonServeur } from './_tri.js';
 import { relancesDs } from './_relances.js';
@@ -181,6 +180,7 @@ export function ligneDiscussion(d) {
   return { id: 'discussion:' + d.id, source: 'discussion', titre: d.titre || 'Discussion', personnes: d.sujets || '', texte: coupe([d.resume, faits, echanges].filter(Boolean).join('\n'), 12000), quand: d.maj || new Date().toISOString(), lien: null, meta: { discussion_id: d.id, debut: d.debut } };
 }
 export async function retenirDiscussion(a) {
+  if (secretDans([a.titre, a.resume, a.sujets, a.faits, a.franck, a.claude])) return { ok: false, erreur: MESSAGE_SECRET };
   const maintenant = new Date().toISOString();
   let d = null;
   if (a.discussion_id) { const r = await sb('qg_discussions?select=*&id=eq.' + encodeURIComponent(a.discussion_id)); d = r && r[0]; }

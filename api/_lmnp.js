@@ -462,7 +462,7 @@ async function lirePointage(at, an) {
     if (l.statut === 'justifié') x.justifiees++; else if (l.statut === 'décidé') x.decidees++; else if (l.statut === 'sans facture') x.sans_facture++; else if (l.statut === 'à justifier') x.a_justifier++;
   }
   // 06/12 (COL12) : entrées d'argent jugées avec l'onglet Recettes et les décisions du moment (api/_lmnp_entrees.js)
-  const juge = jugerBanque(p.lignes), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
+  const juge = jugerBanque(p.lignes, Date.now(), { attendue: true }), entrees = await (await import('./_lmnp_entrees.js')).entreesDuPointage(p, { registre: async () => { const [recettes, charges] = await Promise.all(['Recettes', 'Charges'].map((o) => lireOnglet(at, registreChemin(an), o))); return { recettes, charges }; }, decisions: () => contenuJson(at, decisionsChemin(an)) }); // onglets lus une fois
   return { maj: p.maj, compte: p.compte, aJustifier, parMois, juge: { ...juge, entrees, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || !!entrees.bloquant } };
 }
 

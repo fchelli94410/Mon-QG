@@ -75,6 +75,7 @@
 | `api/_suivi.js` | Tableau d'avancement (SUI1, 06/12) d'une année d'imposition en paramètre : étapes, exigences Code / Réel, échéances, lois, préalables, tous calculés |
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
 | `api/_suivi_reel.js` | Tableau d'avancement : état Réel d'une exigence mesuré sur les vraies données (sauvegarde, compteur des nuits, Ligne d'arrivée, signatures, gel, loi de finances…), sinon « non mesuré » |
+| `api/_secret.js` | Secret écrit dans un texte (SEC3, V3, 06/12) : règle unique `contientSecret` / `secretDans` pour la fiche des sites et les notes de mémoire (retenir, noter_journal, maj_dossier) ; message de refus fixe qui ne recopie jamais la valeur |
 | `api/_sites.js` | Tableau des sites (COL14, V7, 06/12) : une ligne par site, 7 colonnes (Site, adresse de connexion, identifiant, mode, module, source de paiement, Description de Franck), aucun mot de passe ; statuts posés par le code ; onglet « Ce qu'on va chercher » branché sur les cases de collecte ; extraction Word (.docx écrit à la main) ; op `sites` |
 | `api/_verite.js` | Règle de vérité (V1, V2, 06/12) : enregistrement valeur + source + date + méthode (note libre jamais preuve), refus de tout statut saisi à la main, code de contrôle fixe statutDeControle (7 statuts, seul « vérifié » vert, source en panne = « contrôle impossible »), alerte au-delà de 7 jours ; branchée sur api/_sites.js et noter_chiffre (api/_gestion.js) |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
@@ -221,3 +222,8 @@
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
 | `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |
 | `.github/workflows/tri-mails.yml` | Tri des mails toutes les 30 minutes |
+
+## tests/ — jeux permanents
+| Fichier | Rôle |
+|---|---|
+| `tests/fausses-donnees.test.js` | V3 : jeu permanent de 10 fausses données (centime, date d'un jour, mauvaise société, doublon, pièce modifiée, source vide, note périmée, statut à la main, mot de passe dans une note, écriture sans source) passées au vrai code ; un raté = npm test rouge = pas de mise en ligne |

@@ -9,6 +9,8 @@
 //      « aucun document attendu » exige une liste vide LUE et DATÉE.
 // Branchée aux points d'écriture existants : api/_sites.js (saisie et passage du robot des sites), api/_gestion.js
 // (noter_chiffre → qg_etat « chiffres_connus », et le passage au vert d'une case par un chiffre connu).
+// Banque (V3, api/_banque_juge.js) : « justifié » sans papier ni décision = « à justifier », banque attendue vide = « contrôle
+// impossible » : mêmes règles, gardées là-bas (pas doublées ici). Secrets écrits : api/_secret.js.
 
 export const STATUTS = /** @type {const} */ (['vérifié', 'à revérifier', 'non vérifiable', 'contrôle impossible', 'non vérifié', 'compte clos', 'aucun document attendu']);
 export const STATUT_DEFAUT = 'non vérifié';
