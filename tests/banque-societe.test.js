@@ -106,3 +106,38 @@ test('facture payée bien après sa date (« PAYEE 27-10-2026 ») et reçu de do
   assert.equal(l[1].statut, 'justifié');
   assert.deepEqual(montantsDuNom('2026-05 - x - 1000 € - y.pdf'), [100000]);
 });
+
+// 06/12 (COL9) : une facture pour plusieurs paiements, et l'inverse
+test('une facture pour 2 ou 3 débits du même fournisseur (somme), à 45 jours au plus, un fichier ne sert qu’une fois', () => {
+  const o = (date, montant, libelle = 'Prlv Ovh Sas') => ({ compte: '512001', date, libelle, montant, sens: 'debit' });
+  const deux = [o('2026-05-02', 60), o('2026-05-20', 40), o('2026-05-21', 15, 'Carte Boulanger')];
+  let r = jugerDebitsSociete({ operations: deux, fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'justifié', 'à justifier']);
+  assert.equal(r.lignes[0].justif, '2026-05-01 - Facture OVH - 100,00 €.pdf');
+  assert.deepEqual(r.lignes[0].plusieursDebits, ['banque|512001|2026-05-02|60.00', 'banque|512001|2026-05-20|40.00']);
+  const trois = [o('2026-05-02', 10), o('2026-05-10', 20), o('2026-05-12', 30)];
+  r = jugerDebitsSociete({ operations: trois, fichiers: [{ nom: '2026-05-01 - Facture OVH - 60,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'justifié', 'justifié']);
+  // sans mot commun (autre fournisseur) ou trop loin : rien
+  r = jugerDebitsSociete({ operations: [o('2026-05-02', 60, 'Carte Boulanger'), o('2026-05-20', 40, 'Carte Boulanger')], fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.equal(r.aJustifier.length, 2);
+  r = jugerDebitsSociete({ operations: [o('2026-05-02', 60), o('2026-08-20', 40)], fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.equal(r.aJustifier.length, 2);
+  // le même fichier ne justifie pas deux groupes
+  const quatre = [o('2026-05-02', 60), o('2026-05-03', 40), o('2026-05-04', 60), o('2026-05-05', 40)];
+  r = jugerDebitsSociete({ operations: quatre, fichiers: [{ nom: '2026-05-01 - Facture OVH - 100,00 €.pdf' }], maintenant: MAINTENANT });
+  assert.equal(r.aJustifier.length, 2);
+});
+
+test('deux factures pour un débit (somme), un fichier ne sert qu’une fois', () => {
+  const d = { compte: '512001', date: '2026-06-10', libelle: 'Carte Amazon Payments', montant: 75.5, sens: 'debit' };
+  const fs = [{ nom: '2026-06-08 - Amazon - 50,00 €.pdf' }, { nom: '2026-06-09 - Amazon - 25,50 €.pdf' }];
+  let r = jugerDebitsSociete({ operations: [d], fichiers: fs, maintenant: MAINTENANT });
+  assert.equal(r.lignes[0].statut, 'justifié');
+  assert.deepEqual(r.lignes[0].justifs, fs.map((f) => f.nom));
+  r = jugerDebitsSociete({ operations: [d, { ...d, date: '2026-06-11' }], fichiers: fs, maintenant: MAINTENANT });
+  assert.deepEqual(r.lignes.map((l) => l.statut), ['justifié', 'à justifier']);
+  // fichiers d'un autre fournisseur : pas de rapprochement
+  r = jugerDebitsSociete({ operations: [d], fichiers: [{ nom: '2026-06-08 - Darty - 50,00 €.pdf' }, { nom: '2026-06-09 - Darty - 25,50 €.pdf' }], maintenant: MAINTENANT });
+  assert.equal(r.lignes[0].statut, 'à justifier');
+});
