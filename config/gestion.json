@@ -22,6 +22,15 @@
   "AVIS_IR": "^(?!.*(?:fonci|habitation|\\blocales?\\b))(?:(?!ag2r).)*(?:avis.{0,25}imp[ôo]t|avis d.imposition)",
   "PER_AG2R": "^(?:(?!avis.{0,25}imp[ôo]t|avis d.imposition).)*(?:ag2r|\\bper\\b|madelin|la mondiale|[ée]pargne retraite|attestation fiscale.{0,40}retraite)"
  },
+ "entrees": {
+  "note": "06/12 (COL12) : familles d'entrées d'argent reconnues sur les relevés des sociétés (api/_banque_entrees.js), après les règles du relevé (config/fci.json, config/chelsy.json). Une entrée reconnue par aucune règle ni famille devient une question obligatoire « c'est quoi ? ».",
+  "familles": [
+   { "re": { "re": "\\b(coupons?|dividendes?)\\b" }, "sorte": "coupon", "lib": "Coupons et dividendes" },
+   { "re": { "re": "\\bloyers?\\b|\\blyr\\b" }, "sorte": "loyer", "lib": "Loyer reçu" },
+   { "re": { "re": "\\brembours|\\brembt\\b|\\bavoir\\b|r[ée]gularisation" }, "sorte": "remboursement", "lib": "Remboursement ou avoir" },
+   { "re": { "re": "int[ée]r[êe]ts" }, "sorte": "interets", "lib": "Intérêts reçus" }
+  ]
+ },
  "societes": {
   "participations": {
    "id": "participations",

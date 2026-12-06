@@ -393,6 +393,7 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   }
   return { banque, erreurs };
 }
+const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
 export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
@@ -401,7 +402,7 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
   if (!rcfg) return { juge: null, erreurs: [] };
   const { relevesComptes, lireReleveCA } = await import('./_releves.js');
   const parCompte = await (lire || relevesComptes)(at, rcfg, an);
-  const erreurs = [], operations = [], regles = [];
+  const erreurs = [], operations = [], regles = [], couverture = [];
   for (const c of rcfg.comptes || [{ compte: rcfg.compte }]) {
     const l = parCompte[c.compte];
     regles.push(...(c.regles || []).map((r) => ({ ...r, comptes: [c.compte] })));
@@ -411,13 +412,18 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
       const x = /** @type {any} */ (lireReleveCA(r.texte, { an }));
       if (!x.du) { erreurs.push(`${r.nom} : ${x.erreurs[0]} (débits non jugés)`); continue; }
       operations.push(...x.operations.map((o) => ({ ...o, compte: c.compte })));
+      couverture.push({ compte: c.compte, du: x.du, au: x.au }); // 06/12 (COL12) : mois couverts, pour « sans objet »
     }
   }
   const { jugerDebitsSociete } = await import('./_banque_societe.js');
   const fichiers = [...lus.values()].flatMap((v) => (v && v.fichiers) || []).filter((f, i, t) => t.findIndex((y) => y.id === f.id) === i);
   // règles propres au compte d'abord (compte-titres), puis celles de la société
   const juge = jugerDebitsSociete({ operations, fichiers, regles: [...regles, ...(rcfg.regles || [])], decisions });
-  return { juge: { ...juge, lignes: undefined, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
+  // 06/12 (COL12) : les entrées d'argent aussi : reconnue = classée, inconnue = question obligatoire, mois vide = sans objet
+  const { jugerEntrees } = await import('./_banque_entrees.js');
+  const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
+  const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
+  return { juge: { ...juge, lignes: undefined, entrees, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */
 export async function etatGestion(at, { societe, an, frais = false } = {}) {

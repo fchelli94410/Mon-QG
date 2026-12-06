@@ -1,0 +1,108 @@
+// 06/12 (COL10) : factures électroniques reçues (Factur-X, UBL, CII) : chiffres lus dans le XML, fiche de la pièce créée
+// comme les autres (qg_pieces), fichier d'origine jamais modifié. Fichiers de test : tests/donnees/factures/.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { lireFactureElectronique, lireFactureXml, sirenDe, xmlsDuPdf, texteFacture } from '../api/_facturx.js';
+import { lireContenu, lirePJ } from '../api/_pj.js';
+import { remplirFiches, depotMemoire, LISIBLE, CLE_FACTURE } from '../api/_pieces.js';
+
+const DOSSIER = new URL('./donnees/factures/', import.meta.url).pathname;
+const lire = (nom) => fs.readFileSync(DOSSIER + nom);
+const empreinte = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const CII = { numero: 'FX-2026-0042', date: '2026-10-15', fournisseur: 'Fournisseur Test & Fils SAS', siren: '123456782', ht: 12345, tva: 2469, ttc: 14814 };
+
+test('CII, UBL et Factur-X : fournisseur, n°, date, HT, TVA, TTC et SIREN lus dans le XML', () => {
+  const cii = lireFactureElectronique({ buf: lire('facture-cii.xml'), nom: 'facture-cii.xml' }).facture;
+  assert.deepEqual({ ...cii, format: undefined, devise: undefined, avoir: undefined }, { ...CII, format: undefined, devise: undefined, avoir: undefined });
+  assert.equal(cii.format, 'CII');
+  const ubl = lireFactureElectronique({ buf: lire('facture-ubl.xml'), type: 'application/xml' }).facture;
+  assert.equal(ubl.format, 'UBL');
+  assert.deepEqual([ubl.numero, ubl.date, ubl.fournisseur, ubl.siren, ubl.ht, ubl.tva, ubl.ttc], ['UBL-2026-007', '2026-11-03', 'Fournisseur UBL SARL', '123456782', 5000, 1000, 6000]);
+  const fx = lireFactureElectronique({ buf: lire('facture-facturx.pdf'), nom: 'facture.pdf' }).facture;
+  assert.equal(fx.format, 'Factur-X');
+  assert.equal(fx.numero, CII.numero);
+  assert.equal(fx.ttc, CII.ttc);
+  assert.equal(fx.ecart, undefined, 'HT + TVA = TTC');
+});
+
+test('Factur-X de test conforme : XML déclaré comme fichier joint « factur-x.xml » (lu aussi par pdf.js) et métadonnées fx', async () => {
+  const { getDocumentProxy } = await import('unpdf');
+  const doc = await getDocumentProxy(new Uint8Array(lire('facture-facturx.pdf')));
+  const joints = await doc.getAttachments();
+  assert.deepEqual([...(joints instanceof Map ? joints.keys() : Object.keys(joints || {}))], ['factur-x.xml']);
+  const pdf = lire('facture-facturx.pdf').toString('latin1');
+  assert.match(pdf, /\/AFRelationship \/Data/);
+  assert.match(pdf, /\/Subtype \/text#2Fxml/);
+  assert.match(pdf, /<fx:DocumentFileName>factur-x\.xml<\/fx:DocumentFileName>/);
+  assert.equal(xmlsDuPdf(lire('facture-facturx.pdf')).length, 1);
+});
+
+test('SIREN tiré d’un SIRET ou d’un n° de TVA, clé fausse refusée', () => {
+  assert.equal(sirenDe('12345678200015'), '123456782');
+  assert.equal(sirenDe('FR32 123 456 782'), '123456782');
+  assert.equal(sirenDe('123456789'), null);
+  assert.equal(sirenDe('abc'), null);
+});
+
+test('jamais deviné : facture incomplète, XML étranger, PDF sans XML, écart HT + TVA ≠ TTC dit', () => {
+  const xml = lire('facture-cii.xml').toString('utf8');
+  assert.match(lireFactureXml(xml.replace('<ram:ID>FX-2026-0042</ram:ID>', '')).erreur, /incomplète.*numero/);
+  assert.match(lireFactureXml('<a><b>1</b></a>').erreur, /pas une facture/);
+  assert.match(lireFactureXml('<a><b>1</a>').erreur, /illisible/);
+  assert.equal(lireFactureElectronique({ buf: Buffer.from('%PDF-1.4\n1 0 obj\n<< >>\nendobj\n'), nom: 'x.pdf' }), null);
+  assert.equal(lireFactureElectronique({ buf: Buffer.from('bonjour'), nom: 'photo.jpg', type: 'image/jpeg' }), null);
+  const ecart = lireFactureXml(xml.replace('<ram:GrandTotalAmount>148.14', '<ram:GrandTotalAmount>148.15')).facture;
+  assert.equal(ecart.ecart, 1);
+  assert.match(texteFacture(ecart), /écart 0,01 €/);
+});
+
+test('lecture d’une pièce (mail ou OneDrive) : XML et Factur-X lus, le fichier d’origine reste intact', async () => {
+  for (const [nom, type] of [['facture-ubl.xml', 'application/octet-stream'], ['facture-cii.xml', 'text/xml'], ['facture-facturx.pdf', 'application/pdf']]) {
+    const buf = lire(nom), avant = empreinte(buf);
+    const lu = /** @type {any} */ (await lireContenu(type, buf, { nom }));
+    assert.equal(lu.erreur, undefined, nom);
+    assert.equal(lu.type, 'facture');
+    assert.ok(lu.facture && lu.facture.ttc > 0, nom);
+    assert.match(lu.texte, /Total TTC/);
+    assert.equal(empreinte(buf), avant, `${nom} modifié pendant la lecture`);
+  }
+  const pasFacture = /** @type {any} */ (await lireContenu('application/xml', Buffer.from('<a/>'), { nom: 'x.xml' }));
+  assert.match(pasFacture.erreur, /pas une facture/);
+});
+
+test('pièce jointe XML d’un mail lue par lire_piece_jointe (avant : « aucune pièce jointe PDF ou image »)', async () => {
+  const xml = lire('facture-ubl.xml'), vrai = globalThis.fetch;
+  globalThis.fetch = /** @type {any} */ (async (url) => {
+    if (/\/attachments\?/.test(url)) return new Response(JSON.stringify({ value: [{ '@odata.type': '#microsoft.graph.fileAttachment', id: 'p1', name: 'facture.xml', size: xml.length, contentType: 'application/octet-stream', isInline: false }] }));
+    return new Response(xml);
+  });
+  try {
+    const r = /** @type {any} */ (await lirePJ('t', { messageId: 'm1' }));
+    assert.equal(r.lus.length, 1);
+    assert.equal(r.lus[0].facture.numero, 'UBL-2026-007');
+  } finally { globalThis.fetch = vrai; }
+});
+
+test('robot des pièces : la facture électronique a sa fiche comme les autres, détail gardé à côté, fichier d’origine intact', async () => {
+  assert.ok(LISIBLE.test('Facture.XML'));
+  const docs = [{ id: 'logiciel', nom: 'Factures du logiciel', freq: 'mois' }];
+  const fichiers = ['facture-facturx.pdf', 'facture-ubl.xml'].map((nom, i) => ({ id: 'od' + i, nom, modifie: '2026-11-05T10:00:00Z', bien: 'fci:frais', docs, biens: [] }));
+  const bufs = new Map(fichiers.map((f) => [f.id, lire(f.nom)]));
+  const avant = new Map([...bufs].map(([k, b]) => [k, empreinte(b)]));
+  const depot = depotMemoire();
+  const consignes = [];
+  const ia = async (t) => { consignes.push(t); return { out: { type_doc: 'logiciel', periode: null, montant: 1, fournisseur: 'deviné', confiance: 0.9 } }; };
+  const r = await remplirFiches(fichiers, { depot, lire: (f) => lireContenu(/\.pdf$/.test(f.nom) ? 'application/pdf' : 'application/xml', bufs.get(f.id), { nom: f.nom }), ia });
+  assert.equal(r.lues, 2);
+  assert.deepEqual(r.erreurs, []);
+  const fx = depot.lignes.get('od0'), ubl = depot.lignes.get('od1');
+  assert.deepEqual([fx.nom, fx.type_doc, fx.fournisseur, fx.montant_centimes, fx.periode, fx.source], ['facture-facturx.pdf', 'logiciel', CII.fournisseur, CII.ttc, '2026-10', 'contenu']);
+  assert.deepEqual([ubl.fournisseur, ubl.montant_centimes, ubl.periode], ['Fournisseur UBL SARL', 6000, '2026-11']);
+  assert.equal(fx.facture, undefined, 'la table qg_pieces garde ses colonnes');
+  assert.deepEqual(depot.factures.get(CLE_FACTURE + 'od0'), { format: 'Factur-X', avoir: false, devise: 'EUR', ...CII });
+  assert.equal(depot.factures.get(CLE_FACTURE + 'od1').siren, '123456782');
+  assert.ok(consignes.every((c) => /Facture électronique/.test(c)), 'l’IA reçoit les chiffres du XML');
+  for (const [k, b] of bufs) assert.equal(empreinte(b), avant.get(k));
+});
