@@ -8,7 +8,7 @@
   const quand = (d) => new Date(d).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   function rendu(f, decl, an) {
-    if (!f) return `<section class="bloc"><h2>Feuille de contrôle ${esc(an)}</h2><p class="sous">Pas encore de feuille : les chiffres de ${esc(an)} ne sont pas prêts.</p></section>`;
+    if (!f) return `<section class="bloc"><h2>Feuille de contrôle ${esc(an)}</h2><p class="sous">Pas encore de feuille : les chiffres de ${esc(an)} ne sont pas prêts. <a href="/api/home?op=planb&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}">Plan B (mode d’emploi manuel)</a></p></section>`;
     const s = f.signature || { etat: 'non signée' };
     const etat = s.etat === 'signée' ? `✅ Signée le ${esc(quand(s.quand))}` : s.etat === 'à resigner' ? '⚠ À resigner : un chiffre a changé depuis la signature' : 'Pas encore signée';
     const bouton = s.etat === 'signée' ? `<button class="plein" data-imprimer>Imprimer ou garder en PDF</button>` : f.signable ? `<button class="plein" data-signer="${esc(decl)}" data-an="${esc(an)}">Je signe</button>` : `<p class="erreur">Signature impossible : ${esc(f.raisons.join(' ; '))}</p>`;
@@ -16,6 +16,7 @@
     const totaux = f.totaux.length ? `<p class="sous">Totaux de contrôle à comparer avec impots.gouv : ${f.totaux.map((t) => `${esc(t.nom)} = ${eur(t.montant)}`).join(' · ')}</p>` : '';
     return `<section class="bloc feuille"><h2>Feuille de contrôle : ${esc(f.titre)} ${esc(an)}</h2>
       <p><b>${etat}</b></p>${bouton}${totaux}
+      <p class="sous"><a href="/api/home?op=planb&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}">Télécharger le plan B</a> (mode d’emploi manuel et cases, suffit sans Mon QG)</p>
       <details><summary>${f.lignes.length} case${f.lignes.length > 1 ? 's' : ''} à saisir, dans l’ordre de l’écran impots.gouv</summary>
       <table class="calcul"><thead><tr><th>N°</th><th>Formulaire</th><th>Case</th><th></th><th>Montant</th><th>Pièce</th></tr></thead><tbody>${lignes}</tbody></table></details>
       <p class="sous">Version ${esc(f.empreinte.slice(0, 12))}. Un chiffre qui change annule la signature.</p></section>`;

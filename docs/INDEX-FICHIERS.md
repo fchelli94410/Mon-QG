@@ -39,7 +39,10 @@
 | `api/_registre39c.js` | Registre 39 C par bien (L5, 05/12) : H de chaque bien gardé à la signature LMNP, devient B l’an prochain ; date de mise en location ; stock = total de l’état 39 C |
 | `api/_regles_gel.js` | Règles par année et gel (R1, R2, 05/12) : règles d’une année = celles qui la couvrent ; empreinte gelée dans config/fiscalite.json › gels ; règle gelée modifiée = test rouge et alerte bloquante |
 | `api/_signature.js` | « Je signe » (FCR3, 05/12) : feuille recalculée côté serveur, refus si rouge ou sans sauvegarde, signature et version gardées, ligne H4 au journal ; feuille perso |
-| `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer |
+| `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer ; 06/12 : saisie relue (FC3), déficits préremplis (P7), archives (P9), plan B (FC4) |
+| `api/_declaration_controles.js` | Après la saisie sur impots.gouv (06/12) : déficits LMNP 5GA à 5GJ comparés au registre (P7), montants relus ou lus dans le PDF comparés case par case à la feuille (FC3) |
+| `api/_declaration_archives.js` | PDF de la déclaration et de l'avis d'impôt de chaque année cherchés dans OneDrive (31 - Impôts), manque signalé (P9, 06/12) |
+| `api/_plan_b.js` | Plan B d'une déclaration (FC4, 06/12) : mode d'emploi manuel + cases, montants, pièces, totaux en un fichier Markdown qui suffit sans Mon QG |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
@@ -118,6 +121,7 @@
 | `scripts/comparer-fonctions.mjs` | Compare les fonctions de la vraie base à `docs/fonctions-memoire.sql` (chaque nuit) |
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
+| `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
@@ -138,6 +142,7 @@
 | `config/liasse_is.json` | Passage des comptes du plan comptable aux cases 2033 (formulaire et notice 2026) |
 | `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
+| `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
 
 ## .github/workflows/ — robots planifiés
