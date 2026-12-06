@@ -34,6 +34,7 @@ for (const rel of releves) {
 }
 // un même débit peut figurer sur deux relevés (bunq cumulés) : une seule fois
 const vus = new Set();
+const vusTous = new Set(), tousOps = ops.filter((o) => !vusTous.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vusTous.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`)); // janvier N+1 compris
 ops = ops.filter((o) => o.date.startsWith(String(an)) && !vus.has(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`) && vus.add(`${o.compte}|${o.date}|${o.montant}|${o.libelle}`));
 const lignes = pointer(ops, justifs, decisions);
 const compte = {};
@@ -43,7 +44,12 @@ for (const l of lignes.filter((x) => x.statut === 'à justifier')) console.log(`
 
 // 26/11 : dépenses de FCI et de Chelsy (comptes des sociétés + dépenses pro payées en perso) et note de frais du mois
 // 06/12 : dépenses PayPal décidées FCI (ou course Bolt/Uber par défaut) ajoutées à la note de frais, une seule fois
-const depLignes = ajouterPaypal(ventiler(ops, lignes, { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Chelsy: { comptes: /^Chelsy/, justifs: justifsSocietes.Chelsy || [] } }, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes);
+// fin d'année : débits FCI de janvier N+1 (relevé de janvier suivant, défaut Bolt/Uber compris) : une dépense PayPal de fin
+// décembre réglée en janvier n'est pas ajoutée en décembre si son débit y est déjà FCI
+const socs = { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Chelsy: { comptes: /^Chelsy/, justifs: justifsSocietes.Chelsy || [] } };
+const janvier = tousOps.filter((o) => o.date.startsWith(`${an + 1}-01`));
+const suivants = ventiler(janvier, pointer(janvier, justifs, decisions), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
+const depLignes = ajouterPaypal(ventiler(ops, lignes, socs, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes, { suivants });
 if (paypal.erreur) console.log('PayPal :', paypal.erreur);
 const mois = [...new Set([...ops, ...depLignes].map((o) => o.date.slice(0, 7)))].sort();
 const ndf = ['FCI', 'Chelsy'].flatMap((s) => mois.map((m) => noteDeFrais(depLignes, s, m))).filter((n) => n.etat !== 'rien');
