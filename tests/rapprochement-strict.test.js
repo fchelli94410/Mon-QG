@@ -1,0 +1,122 @@
+// V5 (06/12/2026, DC19) : rapprochement relevé ↔ pièce strict, règles écrites une fois dans api/_rapprochement.js et utilisées
+// partout (rien en trop, débits des sociétés, pointage LMNP, notes de frais, versements LMNP).
+// Critère : un écart d'un centime en euros n'est pas rapproché ; une pièce déjà utilisée ne justifie pas une 2e ligne.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as RP from '../api/_rapprochement.js';
+import { rienEnTrop } from '../api/_rien_en_trop.js';
+import { jugerDebitsSociete } from '../api/_banque_societe.js';
+import { pointer } from '../robots/pointage.mjs';
+
+const AUJ = '2026-12-06';
+const fiche = (id, o) => ({ id, nom: `${id}.pdf`, dossier: 'FCI/214 - Factures fournisseurs et frais/FRAIS 2026', bien: 'fci:frais', type_doc: 'note', confiance: 0.9, erreur: null, ...o });
+const deb = (compte, date, montant, libelle) => ({ cle: `${compte}|${date}|${montant.toFixed(2)}`, compte, date, montant, libelle, sens: 'debit', statut: 'à justifier' });
+const pointage = (lignes) => ({ lignes: [...lignes, deb('FCI', '2026-11-30', 1, 'frais')], depenses: { lignes: [] } });
+const soc = (operations, noms) => jugerDebitsSociete({ operations, fichiers: noms.map((nom) => ({ nom })), maintenant: Date.parse('2026-12-06T12:00:00Z') });
+const opS = (date, montant, libelle = 'Prlv Ovh Sas') => ({ compte: '512001', date, libelle, montant, sens: 'debit' });
+
+test('critère : un écart d’un centime en euros n’est pas rapproché (règle, rien en trop, sociétés, pointage LMNP)', () => {
+  assert.equal(RP.montantRapproche({ euros: 123.45 }, 123.45).ok, true);
+  assert.equal(RP.montantRapproche({ euros: 123.45 }, 123.44).ok, false);
+  assert.equal(RP.montantRapproche({ euros: 123.45 }, 123.46).ok, false);
+  assert.equal(RP.montantRapproche({ centimes: 12345 }, 123.46).ok, false);
+  assert.equal(RP.montantRapproche({ euros: 0.1 + 0.2 }, 0.3).ok, true, 'centimes entiers : pas d’erreur de virgule flottante');
+  assert.equal(RP.TOLERANCE_EUROS_CENTIMES, 0);
+  // rien en trop : facture OVH 12,99 €, débit OVH 12,98 € = pas son paiement
+  const f = fiche('C1', { nom: '2026-06-01 Facture OVH 12,99 €.pdf', fournisseur: 'OVH', montant_centimes: 1299 });
+  const r = rienEnTrop({ fiches: [f], pointage: pointage([deb('FCI', '2026-06-02', 12.98, 'PRLV SEPA OVH SAS')]), an: 2026, aujourdhui: AUJ });
+  assert.notEqual(r.verdicts[0].statut, 'débit');
+  assert.equal(rienEnTrop({ fiches: [f], pointage: pointage([deb('FCI', '2026-06-02', 12.99, 'PRLV SEPA OVH SAS')]), an: 2026, aujourdhui: AUJ }).verdicts[0].statut, 'débit');
+  // sociétés : fichier « 23,00 € », débit 23,01 €
+  assert.equal(soc([opS('2026-05-02', 23.01)], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes[0].statut, 'à justifier');
+  assert.equal(soc([opS('2026-05-02', 23)], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes[0].statut, 'justifié');
+  // pointage LMNP
+  const j = ['LMNP26/Arles/2026-03-31 - Boulanger Arles - Chargeur - 9,99 € - Arles.pdf'];
+  assert.equal(pointer([{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 9.98, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' }], j, {})[0].statut, 'à justifier');
+  assert.equal(pointer([{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 9.99, sens: 'debit', libelle: 'CARTE BOULANGER ARLES' }], j, {})[0].statut, 'justifié');
+});
+
+test('critère : une pièce déjà utilisée ne justifie pas une 2e ligne', () => {
+  const reg = RP.registrePieces();
+  const piece = { cle: 'P1', date: '2026-05-01', fournisseur: 'OVH', euros: 23 };
+  assert.equal(RP.verifierRapprochement(piece, { date: '2026-05-02', montant: 23, libelle: 'PRLV OVH' }, reg).ok, true);
+  assert.equal(reg.prendre('P1'), true);
+  const v = RP.verifierRapprochement(piece, { date: '2026-05-03', montant: 23, libelle: 'PRLV OVH' }, reg);
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.raisons, ['pièce déjà utilisée pour une autre ligne']);
+  assert.equal(reg.prendre('P1'), false);
+  // sociétés : deux débits de 23 € pour un seul fichier
+  assert.deepEqual(soc([opS('2026-05-02', 23), opS('2026-05-03', 23)], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes.map((l) => l.statut), ['justifié', 'à justifier']);
+  // rien en trop : un débit ne paie qu'une facture (deux factures Free du même montant, un seul débit)
+  const fs = [fiche('A', { nom: '2026-02-10 Facture Free 29,99 €.pdf', fournisseur: 'Free', montant_centimes: 2999 }), fiche('B', { nom: '2026-02-11 Facture Free bis 29,99 €.pdf', fournisseur: 'Free', montant_centimes: 2999 })];
+  const r = rienEnTrop({ fiches: fs, pointage: pointage([deb('FCI', '2026-02-12', 29.99, 'PRLV FREE MOBILE')]), an: 2026, aujourdhui: AUJ });
+  assert.equal(r.verdicts.filter((x) => x.statut === 'débit').length, 1);
+  // pointage LMNP : référence de facture et mensualité : le même papier ne sert plus une 2e fois
+  const ref = ['LMNP26/Arles/2026-03-01 - Facture R123456789 - Arles.pdf'];
+  const ops = ['2026-03-05', '2026-03-06'].map((date) => ({ compte: 'bunq Arles', date, montant: 40, sens: 'debit', libelle: 'PRLV SEPA X R123456789' }));
+  assert.deepEqual(pointer(ops, ref, {}).map((x) => x.statut), ['justifié', 'à justifier']);
+});
+
+test('pièce en devise : elle garde sa devise et son montant, rapprochée à ±3 % (COL21)', () => {
+  const usd = { devise: { montant: 20, devise: 'USD', annee: 2024 } };
+  assert.equal(RP.montantRapproche(usd, 18.40).ok, true, '20 $ ↔ 18,40 €');
+  assert.equal(RP.montantRapproche(usd, 17.20).ok, false, '-7 % : non');
+  assert.equal(usd.devise.montant, 20, 'montant d’origine inchangé');
+  const f = fiche('D1', { nom: '2024-05-02 Invoice Anthropic.pdf', fournisseur: 'Anthropic', montant_centimes: null, facture: { devise: 'USD', ttc: 20, date: '2024-05-02' } });
+  const r = rienEnTrop({ fiches: [f], pointage: { lignes: [deb('FCI', '2024-05-03', 18.4, 'CB CLAUDE.AI SUBSCRIPTION'), deb('FCI', '2024-11-30', 1, 'frais')], depenses: { lignes: [] } }, an: 2024, aujourdhui: AUJ });
+  assert.equal(r.verdicts[0].statut, 'débit');
+});
+
+test('le tiers doit correspondre', () => {
+  assert.equal(RP.tiersConcorde('OVH SAS', 'PRLV SEPA OVH SAS'), true);
+  assert.equal(RP.tiersConcorde('OVH SAS', 'PRLV SEPA FREE MOBILE'), false);
+  assert.equal(RP.tiersConcorde(RP.tiersDuNom('FCI/2026-05-01 - Facture OVH - 23,00 €.pdf'), 'Prlv Ovh Sas'), true);
+  // même montant, même jour, autre tiers : rien (sociétés et pointage LMNP)
+  assert.equal(soc([opS('2026-05-02', 23, 'Carte Boulanger')], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes[0].statut, 'à justifier');
+  assert.equal(pointer([{ compte: 'Crédit Agricole', date: '2026-04-01', montant: 9.99, sens: 'debit', libelle: 'CARTE DARTY ARLES' }], ['LMNP26/Arles/2026-03-31 - Boulanger Arles - Chargeur - 9,99 € - Arles.pdf'], {})[0].statut, 'à justifier');
+  const v = RP.verifierRapprochement({ cle: 'x', date: '2026-05-01', nom: '2026-05-01 - Facture OVH - 23,00 €.pdf', euros: 23 }, { date: '2026-05-02', montant: 23, libelle: 'CB DARTY' });
+  assert.deepEqual(v.raisons, ['tiers différent']);
+});
+
+test('fenêtre de date écrite par type de pièce (facture, loyer, prélèvement, payée le)', () => {
+  assert.equal(RP.typePiece('2026-05-01 - Facture OVH.pdf', 'CB OVH'), 'facture');
+  assert.equal(RP.typePiece('2026-05-01 - Quittance de loyer mai.pdf'), 'loyer');
+  assert.equal(RP.typePiece('2026-05-01 - Facture EDF.pdf', 'PRLV SEPA EDF'), 'prelevement');
+  assert.equal(RP.typePiece('2026-05-01 - Facture X PAYEE 27-10-2026.pdf'), 'paye');
+  assert.equal(RP.typePiece('2026-01-08 - Lumiere Copro - Appel de fonds travaux - 1 250,00 €.pdf'), 'travaux');
+  for (const t of ['facture', 'loyer', 'prelevement']) assert.ok(RP.FENETRES[t].avant >= 0 && RP.FENETRES[t].apres > 0, t);
+  // facture : 7 jours avant, 45 jours après
+  assert.equal(RP.dansFenetre('facture', '2026-05-10', '2026-05-03'), true);
+  assert.equal(RP.dansFenetre('facture', '2026-05-10', '2026-05-02'), false);
+  assert.equal(RP.dansFenetre('facture', '2026-05-10', '2026-06-24'), true);
+  assert.equal(RP.dansFenetre('facture', '2026-05-10', '2026-06-25'), false);
+  // prélèvement : 3 jours avant au plus
+  assert.equal(RP.dansFenetre('prelevement', '2026-05-10', '2026-05-06'), false);
+  // pièce sur un mois : du 1er au dernier jour
+  assert.equal(RP.dansFenetre('loyer', { du: '2026-05-01', au: '2026-05-31' }, '2026-07-05'), true);
+  assert.equal(RP.dansFenetre('loyer', { du: '2026-05-01', au: '2026-05-31' }, '2026-07-06'), false);
+  assert.equal(RP.dansFenetre('facture', null, '2026-05-01'), false, 'pièce sans date : jamais rapprochée');
+  assert.throws(() => RP.dansFenetre('inconnu', '2026-05-01', '2026-05-01'));
+  // sociétés : facture payée 8 jours avant sa date = hors fenêtre
+  assert.equal(soc([opS('2026-04-23', 23, 'Carte Ovh')], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes[0].statut, 'à justifier');
+  assert.equal(soc([opS('2026-04-24', 23, 'Carte Ovh')], ['2026-05-01 - Facture OVH - 23,00 €.pdf']).lignes[0].statut, 'justifié');
+});
+
+test('plusieurs pièces pour une ligne, ou l’inverse : seulement si la somme est exacte au centime', () => {
+  assert.equal(RP.sommeExacte([50, 25.5], 75.5), true);
+  assert.equal(RP.sommeExacte([50, 25.49], 75.5), false);
+  assert.equal(RP.sommeExacte([], 0), false);
+  assert.equal(RP.sommeExacteCentimes([6000, 4000], 10000), true);
+  assert.equal(RP.sommeExacteCentimes([6000, 3999], 10000), false);
+  const d = { compte: '512001', date: '2026-06-10', libelle: 'Carte Amazon Payments', montant: 75.5, sens: 'debit' };
+  assert.equal(soc([d], ['2026-06-08 - Amazon - 50,00 €.pdf', '2026-06-09 - Amazon - 25,50 €.pdf']).lignes[0].statut, 'justifié');
+  assert.equal(soc([{ ...d, montant: 75.51 }], ['2026-06-08 - Amazon - 50,00 €.pdf', '2026-06-09 - Amazon - 25,50 €.pdf']).lignes[0].statut, 'à justifier');
+  assert.deepEqual(soc([opS('2026-05-02', 60), opS('2026-05-10', 40.01)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).lignes.map((l) => l.statut), ['à justifier', 'à justifier']);
+  assert.deepEqual(soc([opS('2026-05-02', 60), opS('2026-05-10', 40)], ['2026-05-01 - Facture OVH - 100,00 €.pdf']).lignes.map((l) => l.statut), ['justifié', 'justifié']);
+});
+
+test('chèque : le relevé ne dit pas le tiers, justifié seulement « approx » (à confirmer)', () => {
+  const l = soc([{ compte: '512001', date: '2026-01-12', libelle: 'Chèque 3728878', montant: 1000, sens: 'debit' }], ['2025-12-23 - Reçu fiscal don 1000 € association Saint-Amour.pdf']).lignes[0];
+  assert.equal(l.statut, 'justifié');
+  assert.equal(l.approx, true);
+});

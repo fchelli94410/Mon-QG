@@ -11,14 +11,15 @@
 //   300 € au plus sans piste LMNP = perso probable (au-delà : question) ;
 // - plateforme (Airbnb, Booking, Abritel, Cleerz : le registre note le brut et les commissions à part, relecture du 06/12) :
 //   rapprochée de ses versements seulement, jamais d'une recette directe : ligne de même montant ; versements du mois = brut du
-//   mois moins commissions du mois (onglet Charges, à ±1 €) ; versements de l'année = brut moins commissions notées, par bien et
-//   par plateforme (à ±1 €) ; relevé de versement rangé dans un bien payé par ce compte. Sinon « à vérifier », non bloquant ;
+//   mois moins commissions du mois (onglet Charges, au centime : V5) ; versements de l'année = brut moins commissions notées, par bien et
+//   par plateforme (au centime) ; relevé de versement rangé dans un bien payé par ce compte. Sinon « à vérifier », non bloquant ;
 // - question : sinon « c'est quoi ? », obligatoire (bloquante) ; une règle connue seulement en débit (prêt, frais, personnel)
 //   ne classe pas une entrée. Comptes de FCI et Chelsy : jugés par etat_gestion, pas ici. Pur (tests/banque-lmnp-entrees.test.js).
 import { jugerEntrees, cleLibelle } from './_banque_entrees.js';
 import { fichierBanque } from './_banque_societe.js';
 import { dateRegistre, centimes } from './_lmnp_calculs.js';
 import { POINTAGE } from './_config.js';
+import { TOLERANCE_EUROS_CENTIMES } from './_rapprochement.js'; // V5 : aucune tolérance en euros
 import { porteEcriture } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
 
@@ -65,7 +66,8 @@ function commissions(charges) {
   return out;
 }
 const somme = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
-const TOLERANCE = 100; // ±1 € entre brut moins commissions et versements reçus
+// V5 (06/12) : somme exacte au centime entre brut moins commissions et versements reçus (avant : ±1 €) ; règle de api/_rapprochement.js
+const TOLERANCE = TOLERANCE_EUROS_CENTIMES;
 
 /**
  * @param {{ entrees: any[], recettes?: any[], charges?: any[], versements?: string[], decisions?: Record<string, string> }} o
@@ -95,7 +97,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   // Plateformes (Airbnb, Booking, Abritel, Cleerz) : le registre note le brut (nuitées, total encaissé) et les commissions à part
   const coms = commissions(charges), pfDe = (l) => plateformeDe(l.libelle);
   const pfOuvertes = (pf, bien) => ouvertes().filter((l) => pfDe(l) === pf && bienOk(l.compte, bien));
-  // 2) même mois : versements du mois = brut du mois moins commissions du mois (à ±1 €)
+  // 2) même mois : versements du mois = brut du mois moins commissions du mois (au centime)
   const mensuelles = ps.filter((p) => p.plateforme && p.unique && !prises.has(p));
   for (const k of new Set(mensuelles.map((p) => `${p.plateforme}|${p.bien}|${p.mois}`))) {
     const [pf, bien, mois] = k.split('|');
@@ -106,7 +108,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     for (const l of ls) classer(l, { lib: `versements ${pf} de ${mois} (${bien}) : brut ${euros(brut)}${com ? ` moins commissions ${euros(com)}` : ''} au registre = total des versements du mois`, sorte: 'versement' });
   }
   // 3) période : par bien et par plateforme, puis toutes les lignes de la plateforme : tous ses versements de l'année = brut moins
-  //    commissions notées (à ±1 €)
+  //    commissions notées (au centime)
   const toutesPf = ps.filter((p) => p.plateforme);
   const periode = (pf, biens) => {
     const brut = somme(toutesPf.filter((p) => p.plateforme === pf && biens.includes(p.bien)), (p) => p.montant), com = somme(coms.filter((c) => c.pf === pf && biens.includes(c.bien)), (c) => c.montant);
@@ -129,7 +131,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     if (doc) { servis.add(doc); classer(l, { lib: `versement ${pf} : relevé de versement rangé (${doc.v})`, sorte: 'versement' }); }
   }
   // 5) plateforme pas rapprochée : « à vérifier », jamais une question bloquante (le registre ne note pas chaque versement)
-  for (const l of ouvertes()) { const pf = pfDe(l); if (pf) aVerifier(l, `versement ${pf} pas rapproché : ni ligne ${pf} de ce montant, ni total du mois ou de l'année (brut moins commissions notées, à ±1 €), ni relevé de versement rangé`); }
+  for (const l of ouvertes()) { const pf = pfDe(l); if (pf) aVerifier(l, `versement ${pf} pas rapproché : ni ligne ${pf} de ce montant, ni total du mois ou de l'année (brut moins commissions notées, au centime), ni relevé de versement rangé`); }
   // 6) règles du relevé (virement entre tes comptes), puis compte mixte : petite entrée sans piste LMNP = perso probable ;
   //    au-delà du seuil, question. Le reste : question.
   for (const l of ouvertes()) {

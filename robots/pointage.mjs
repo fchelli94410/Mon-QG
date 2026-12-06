@@ -3,6 +3,7 @@
 // Résultat : la liste des paiements sans justificatif, affichée dans l'outil LMNP (« Ce qui manque »). Aucune IA : des règles.
 import { POINTAGE as CONFIG_POINTAGE, destinationParDefaut } from '../api/_config.js'; // règles propres aux comptes et fournisseurs : config/pointage.json
 import { unPapierPlusieursDebits } from './pointage_plusieurs.mjs'; // 06/12 (COL9) : 1 papier pour plusieurs débits
+import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const NB = /(\d{1,3}(?:[ .]\d{3})*,\d{2})/g;
 const montant = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
@@ -111,7 +112,7 @@ const montantNom = (j) => { const m = /(?<![\d,])(\d{1,3}(?:[ .]\d{3})*(?:,\d{2}
 // indices d'au plus k montants dont la somme vaut cible (au centime près)
 function sousSomme(ms, cible, k) {
   const c = Math.round(cible * 100), v = ms.map((x) => Math.round(x * 100)).slice(0, 40);
-  const go = (i, reste, pris) => { if (reste === 0 && pris.length) return pris; if (pris.length === k || i >= v.length || reste < 0) return null; return go(i + 1, reste - v[i], [...pris, i]) || go(i + 1, reste, pris); };
+  const go = (i, reste, pris) => { if (reste === 0 && pris.length) return sommeExacteCentimes(pris.map((x) => v[x]), c) ? pris : null; if (pris.length === k || i >= v.length || reste < 0) return null; return go(i + 1, reste - v[i], [...pris, i]) || go(i + 1, reste, pris); };
   return go(0, c, []);
 }
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
@@ -153,13 +154,18 @@ export function pointer(ops, justifs, decisions = {}) {
       // virement à une personne : seulement sa facture ou son attestation ; achat chez une enseigne : pas la facture d'une autre enseigne
       if (nomsPour.length && !nomsPour.some((w) => nj.includes(w))) continue;
       if (enseigne && ENSEIGNES.some((e) => e !== enseigne && a(e, nj)) && !a(enseigne === 'amzn' ? 'amazon' : enseigne, nj)) continue;
-      const ecart = dateNom(j) ? Math.abs(jour(dateNom(j)) - jour(o.date)) : 50;
-      if (ecart > (/paypal/.test(lib) ? 10 : 100)) continue;
-      couples.push({ k, j, score: ecart - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
+      // V5 : papier daté, débit dans la fenêtre de son type (reçu PayPal : date du paiement, 10 jours), même tiers (chèque :
+      // tiers absent du relevé, justifié « approx » seulement)
+      const dj = dateNom(j);
+      if (!dj || !dansFenetre(/paypal/.test(lib) ? 'paye' : typePiece(j, o.libelle), dj, o.date)) continue;
+      const cheque = /^ch[eè]que\b/.test(lib.trim());
+      if (!cheque && !tiersConcorde(tiersDuNom(j), o.libelle)) continue;
+      const ecart = Math.abs(jour(dj) - jour(o.date));
+      couples.push({ k, j, cheque, score: ecart - (mots.some((w) => norm(j).includes(w)) ? 200 : 0) });
     }
   });
-  const attribue = new Map(), cumulNom = new Map();
-  for (const c of couples.sort((a, b) => a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); }
+  const attribue = new Map(), cumulNom = new Map(), parCheque = new Set();
+  for (const c of couples.sort((a, b) => a.score - b.score)) if (!attribue.has(c.k) && !pris.has(c.j)) { attribue.set(c.k, c.j); pris.add(c.j); if (c.cheque) parCheque.add(c.k); }
   for (const [k, o] of [...debits.entries()].sort((a, b) => a[1].date.localeCompare(b[1].date))) {
     const cle = cleDe(o);
     const lib = norm(o.libelle);
@@ -172,7 +178,7 @@ export function pointer(ops, justifs, decisions = {}) {
     if (regle) { resultat.push({ ...o, cle, statut: 'sans facture', raison: regle[1] }); continue; }
     const bienRe = bienDe(o);
     // facture rangée dans « Hors LMNP » (Othenys, Nogent…) : le paiement est justifié mais ne compte pas pour le LMNP
-    if (attribue.has(k)) { const j = attribue.get(k); resultat.push(/hors lmnp/i.test(j) ? { ...o, cle, statut: 'sans facture', raison: 'hors LMNP (facture rangée dans Hors LMNP)', justif: j } : { ...o, cle, statut: 'justifié', justif: j }); continue; }
+    if (attribue.has(k)) { const j = attribue.get(k); resultat.push(/hors lmnp/i.test(j) ? { ...o, cle, statut: 'sans facture', raison: 'hors LMNP (facture rangée dans Hors LMNP)', justif: j } : { ...o, cle, statut: 'justifié', justif: j, ...(parCheque.has(k) ? { approx: true } : {}) }); continue; }
     // virement à un artisan (« POUR: Bidjad Bendjeddou ») : son attestation ou sa facture couvre tous ses paiements, quel qu'en soit le montant
     const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const noms = pour ? pour[1].split(/[ -]+/).filter((w) => w.length > 3 && !/^(chelli|franck)$/.test(w)) : [];
@@ -181,16 +187,16 @@ export function pointer(ops, justifs, decisions = {}) {
       && (montantNom(j) == null || (cumulNom.get(j) || 0) + o.montant <= montantNom(j) + 0.01));
     if (parNom) { cumulNom.set(parNom, (cumulNom.get(parNom) || 0) + o.montant); resultat.push({ ...o, cle, statut: 'justifié', justif: parNom, approx: true }); continue; }
     const ref = /\bR\d{9}\b/.exec(o.libelle);
-    const parRef = ref && justifs.find((j) => j.includes(ref[0]));
-    if (parRef) { resultat.push({ ...o, cle, statut: 'justifié', justif: parRef }); continue; }
+    const parRef = ref && justifs.find((j) => !pris.has(j) && j.includes(ref[0])); // V5 : une pièce pour une ligne au plus
+    if (parRef) { pris.add(parRef); resultat.push({ ...o, cle, statut: 'justifié', justif: parRef }); continue; }
     const f = FOURNISSEURS.find(([re]) => re.test(lib));
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
     const tri = /\bappel (\d)\b/.exec(lib);
-    const proche = f && justifs.find((j) => (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (f[3] || !/\d,\d{2}\s*(€|EUR)/i.test(j))
+    const proche = f && justifs.find((j) => !pris.has(j) && (!tri || new RegExp(`\\bT${tri[1]}\\b`).test(j)) && f[1].test(j) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (f[3] || !/\d,\d{2}\s*(€|EUR)/i.test(j))
       && !j.includes(`LMNP${Number(o.date.slice(2, 4)) - 1}/`) && !new RegExp(`(janv?|f[ée]v|mars|avr|mai|juin|juil|ao[uû]t|sept?|oct|nov|d[ée]c)[a-z]*${Number(o.date.slice(2, 4)) - 1}\\b`, 'i').test(j)
       && dateNom(j) && Math.abs(jour(dateNom(j)) - jour(o.date)) <= f[2]);
-    if (proche) { resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
+    if (proche) { pris.add(proche); resultat.push({ ...o, cle, statut: 'justifié', justif: proche, approx: true }); continue; }
     // achats en ligne ou en magasin : une commande = plusieurs factures (une par article), ou un ticket groupé = plusieurs paiements
     const groupe = GROUPES.find(([re]) => re.test(lib));
     if (groupe) {
