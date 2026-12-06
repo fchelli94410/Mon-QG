@@ -87,7 +87,7 @@ test('perso : débits des comptes BRED et Crédit Agricole repris du pointage ; 
   assert.deepEqual(r.parStatut, { 'justifié': 0, 'décidé': 1, 'sans facture': 3, 'à justifier': 0 });
   assert.equal(r.bloquant, false);
   // taxe foncière décidée LMNP, Leroy Merlin à justifier, Ikea justifié par un papier LMNP : comptés une fois, côté LMNP
-  assert.deepEqual(r.voirLmnp, { total: 3, aJustifier: 1 });
+  assert.deepEqual(r.voirLmnp, { total: 3, aJustifier: 1, enRetard: 0 }); // Leroy Merlin du 07/11 : moins de 45 jours
   const perso = Object.values(SOCIETES).find((s) => s.id === 'perso');
   const { juge, erreurs } = await debitsSociete('t', perso, 2026, new Map(), {}, async () => pointage);
   assert.equal(juge.total, 4);

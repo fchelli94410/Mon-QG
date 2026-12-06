@@ -13,9 +13,11 @@
     const etat = s.etat === 'signée' ? `✅ Signée le ${esc(quand(s.quand))}` : s.etat === 'à resigner' ? '⚠ À resigner : un chiffre a changé depuis la signature' : 'Pas encore signée';
     const bouton = s.etat === 'signée' ? `<button class="plein" data-imprimer>Imprimer ou garder en PDF</button>` : f.signable ? `<button class="plein" data-signer="${esc(decl)}" data-an="${esc(an)}">Je signe</button>` : `<p class="erreur">Signature impossible : ${esc(f.raisons.join(' ; '))}</p>`;
     const lignes = f.lignes.map((l) => `<tr${l.controles.some((c) => !c.ok) ? ' class="ko"' : ''}><td class="num">${l.n}</td><td>${esc(l.formulaire)}</td><td class="num">${esc(l.case)}</td><td class="txt">${esc(l.clair)}</td><td>${eur(l.montant)}${l.ecartN1 ? ' <small class="a-verifier">très différent de l’an dernier</small>' : ''}</td><td class="txt"><small>${esc(l.sources.map((x) => x.nom).join(', ') || 'sans pièce')}</small></td></tr>`).join('');
+    // 06/12 (COL5 perso) : ligne banque de la feuille perso (débits jugés, à justifier > 45 jours, PayPal, comptes non repris)
+    const b = f.banque, banque = b ? `<p class="${b.bloquant ? 'erreur' : 'sous'}">${b.bloquant ? '✖' : '✅'} ${esc(b.texte)}</p>${(b.nonRepris || []).length ? `<p class="sous">Comptes non repris ici : ${b.nonRepris.map((n) => `${esc(n.compte)} (${esc(n.raison)}${n.debits ? `, ${n.debits} débit${n.debits > 1 ? 's' : ''}` : ''})`).join(' ; ')}</p>` : ''}` : '';
     const totaux = f.totaux.length ? `<p class="sous">Totaux de contrôle à comparer avec impots.gouv : ${f.totaux.map((t) => `${esc(t.nom)} = ${eur(t.montant)}`).join(' · ')}</p>` : '';
     return `<section class="bloc feuille"><h2>Feuille de contrôle : ${esc(f.titre)} ${esc(an)}</h2>
-      <p><b>${etat}</b></p>${bouton}${totaux}
+      <p><b>${etat}</b></p>${bouton}${banque}${totaux}
       <p class="sous"><a href="/api/home?op=planb&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}">Télécharger le plan B</a> (mode d’emploi manuel et cases, suffit sans Mon QG)</p>
       <details><summary>${f.lignes.length} case${f.lignes.length > 1 ? 's' : ''} à saisir, dans l’ordre de l’écran impots.gouv</summary>
       <table class="calcul"><thead><tr><th>N°</th><th>Formulaire</th><th>Case</th><th></th><th>Montant</th><th>Pièce</th></tr></thead><tbody>${lignes}</tbody></table></details>

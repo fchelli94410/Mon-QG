@@ -45,7 +45,7 @@ test('SUI2 : date limite à moins de 15 jours avec une Ligne d’arrivée sous 1
 test('SUI2 : le robot écrit nuit:<date> et compteur-nuits', async () => {
   const b = memoire();
   b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], maintenant: T });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: T });
   assert.equal(r.compteur.n, 1);
   assert.ok(b.m.get('nuit:2026-12-06'));
   assert.equal(b.m.get('compteur-nuits').n, 1);
@@ -81,4 +81,40 @@ test('SUI4 : les 3 feux, verts seulement si chaque critère est tenu', async () 
   const e = await feuxEcran({ arrivee: [{ nom: 'LMNP', pct: 100 }], ...b, maintenant: T });
   assert.equal(e.feux.length, 3);
   assert.equal(b.m.get('arrivee').lignes[0].pct, 100, 'Ligne d’arrivée gardée pour le bilan de nuit');
+});
+
+// P9 (06/12, test écrit avant le code) : déclaration et avis de l'année cherchés dans OneDrive chaque nuit.
+// Déclaration attendue après fin juin N+1, avis après fin septembre N+1 ; recherche en échec = « non vérifié », jamais « présent ».
+test('P9 : la nuit signale la déclaration et l’avis introuvables après leur date normale', async () => {
+  const { signauxArchivesNuit } = await import('../api/_declaration_archives.js');
+  const D = '03 - Finances personnelles/31 - Impôts/Déclarations et avis IR 2021-2026';
+  const decl = { nom: '2026-06-03 - Declaration revenus 2025.pdf', dossier: D }, avis = { nom: '2026 - Avis impot 2026 sur revenus 2025.pdf', dossier: D };
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [], aujourdhui: '2026-06-30' }), [], 'fin juin : pas encore attendue');
+  const juillet = signauxArchivesNuit({ fichiers: [], aujourdhui: '2026-07-01' });
+  assert.equal(juillet.length, 1);
+  assert.match(juillet[0].message, /déclaration des revenus 2025 introuvable/);
+  assert.equal(juillet[0].bloquant, false);
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl], aujourdhui: '2026-09-30' }), [], 'avis pas encore attendu fin septembre');
+  const oct = signauxArchivesNuit({ fichiers: [decl], aujourdhui: '2026-10-01' });
+  assert.equal(oct.length, 1);
+  assert.match(oct[0].message, /avis d’impôt sur les revenus 2025 introuvable/);
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis], aujourdhui: '2026-12-06' }), []);
+  assert.deepEqual(signauxArchivesNuit({ fichiers: [decl, avis], aujourdhui: '2027-03-01' }), [], 'janvier à juin N+2 : revenus N+1 pas encore attendus');
+  const panne = signauxArchivesNuit({ erreur: 'OneDrive 500', aujourdhui: '2026-12-06' });
+  assert.equal(panne.length, 1);
+  assert.match(panne[0].message, /non vérifié/);
+  assert.doesNotMatch(panne[0].message, /présent|trouvé/);
+  assert.deepEqual(signauxArchivesNuit({ erreur: 'OneDrive 500', aujourdhui: '2026-05-01' }), [], 'rien d’attendu : pas d’alerte');
+});
+
+test('P9 : bilan de nuit, archives absentes ou OneDrive en échec = mineure (le compteur continue)', async () => {
+  const b = memoire();
+  b.m.set('sauvegarde', { quand: '2026-12-06T02:00:00Z' });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: T });
+  assert.ok(r.mineures.some((x) => /déclaration des revenus 2025 introuvable/.test(x)), r.mineures.join(' | '));
+  assert.ok(r.mineures.some((x) => /avis d’impôt sur les revenus 2025 introuvable/.test(x)));
+  assert.equal(r.compteur.n, 1);
+  const p = await bilanNuit({ ...memoire(), lire: b.lire, ecrire: b.ecrire, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => { throw new Error('OneDrive a répondu 503'); }, maintenant: T });
+  assert.ok(p.mineures.some((x) => /non vérifié.*503/.test(x)), p.mineures.join(' | '));
+  assert.ok(!p.mineures.some((x) => /introuvable/.test(x)));
 });

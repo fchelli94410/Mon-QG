@@ -72,3 +72,20 @@ export async function archivesIR(at, revenus, { aujourdhui, calendrier } = /** @
   const lim = ((calendrier && calendrier.echeances) || []).find((x) => x.id === `revenus-${revenus}`);
   return archivesAnnee(await fichiersImpots(at), revenus, { aujourdhui, dateLimite: lim ? lim.date || null : null });
 }
+
+/**
+ * P9, bilan de nuit (06/12) : signaux pour les revenus de l'an dernier (N = année en cours − 1). Déclaration attendue après
+ * fin juin N+1, avis après fin septembre N+1 (dates normales de dépôt et d'arrivée de l'avis). Signal mineur (papier en retard,
+ * spécifications § 7). Recherche OneDrive en échec = « non vérifié », jamais « présent ».
+ * @param {{ fichiers?: { nom: string, dossier: string }[] | null, erreur?: string | null, aujourdhui: string }} o
+ * @returns {{ decl: string, message: string, bloquant: boolean }[]}
+ */
+export function signauxArchivesNuit({ fichiers = null, erreur = null, aujourdhui }) {
+  const revenus = Number(aujourdhui.slice(0, 4)) - 1;
+  const attendus = [['declaration', `${revenus + 1}-06-30`, `la déclaration des revenus ${revenus}`, 'fin juin'], ['avis', `${revenus + 1}-09-30`, `l’avis d’impôt sur les revenus ${revenus}`, 'fin septembre']]
+    .filter(([, date]) => aujourdhui > date);
+  if (!attendus.length) return [];
+  if (erreur || !fichiers) return [{ decl: 'perso', message: `archives IR ${revenus} non vérifiées : recherche OneDrive en échec (${erreur || 'pas de réponse'})`, bloquant: false }];
+  return attendus.filter(([nature]) => !fichiers.some((f) => natureFichier(f.nom) === nature && anneeRevenus(f.nom, f.dossier.split('/').at(-1)) === revenus))
+    .map(([, , quoi, quand]) => ({ decl: 'perso', message: `PDF de ${quoi} introuvable dans « ${RACINE_IMPOTS} » (attendu depuis ${quand} ${revenus + 1}) : le télécharger sur impots.gouv et le ranger`, bloquant: false }));
+}

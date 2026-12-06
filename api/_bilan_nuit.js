@@ -84,9 +84,9 @@ export function feux({ arrivee, vieuxManques = 0, compteur = null, demandes = []
 // ---------- Robot (op garde, quoi=bilan-nuit) ----------
 /**
  * Lit l'état, juge la nuit, écrit `nuit:<date>` et `compteur-nuits`. Dépendances injectables (tests).
- * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, maintenant?: number }} [o]
+ * @param {{ lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, robotsEnPanne?: () => Promise<any[]>, echeancesDuJour?: () => Promise<any[]>, archivesImpots?: () => Promise<{ nom: string, dossier: string }[]>, maintenant?: number }} [o]
  */
-export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, maintenant = Date.now() } = {}) {
+export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, archivesImpots, maintenant = Date.now() } = {}) {
   const s = await import('./_souvenirs.js');
   const lit = lire || s.etatLire, ecrit = ecrire || s.etatEcrire;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(maintenant));
@@ -107,6 +107,11 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   const controles = gelsRompus(/** @type {any} */ (FISCALITE_BRUT)).map((g) => ({ decl: `règles ${g.an}`, message: `règle modifiée après le gel du ${g.date}`, bloquant: true }));
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
+  // P9 (06/12) : déclaration et avis de l'an dernier introuvables dans OneDrive après leur date normale (mineure) ; échec = non vérifié
+  const ar = await import('./_declaration_archives.js');
+  const fichiersIR = await (archivesImpots || (async () => { const at = await (await import('./_tri.js')).jetonServeur('Files.Read offline_access'); if (!at) throw new Error('OneDrive indisponible'); return ar.fichiersImpots(at); }))()
+    .then((f) => ({ fichiers: f, erreur: null }), (e) => ({ fichiers: null, erreur: e.message || 'erreur inconnue' }));
+  controles.push(...ar.signauxArchivesNuit({ ...fichiersIR, aujourdhui: date }));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);
