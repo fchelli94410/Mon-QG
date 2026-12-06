@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as RP from '../api/_rapprochement.js';
 import { rienEnTrop } from '../api/_rien_en_trop.js';
-import { jugerDebitsSociete } from '../api/_banque_societe.js';
+import { jugerDebitsSociete, fichierBanque } from '../api/_banque_societe.js';
 import { pointer } from '../robots/pointage.mjs';
 
 const AUJ = '2026-12-06';
@@ -181,13 +181,14 @@ test('date de la pièce : « PAYEE jj-mm-aaaa » fait foi, un papier daté du mo
 
 test('exception écrite : contrat, échéancier ou mensualisation couvre plusieurs prélèvements ; ailleurs 1 papier = 1 ligne', () => {
   const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
-  const pno = ['LMNP26/Arles/2026-03-01 - Pacifica assurance pno - Arles.pdf'];
+  const pno = ['LMNP26/Arles/2026-03-01 - Pacifica contrat assurance pno - Arles.pdf'];
   const r = pointer(['2026-03-05', '2026-04-05', '2026-05-05'].map((d) => op(d, 30, 'PRLV SEPA PACIFICA')), pno, {});
   assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié', 'justifié'], 'contrat PNO : chaque mensualité');
   assert.ok(r.every((x) => x.approx), 'toujours « approx » (à confirmer)');
   assert.match(r[1].raison, /couvre plusieurs prélèvements/);
   const edf = ['LMNP26/Arles/2026-03-19 - EDF facture electricite - 227,41 EUR - Arles.pdf'];
-  assert.deepEqual(pointer([op('2026-03-12', 190, 'Prlv Electricité De France'), op('2026-04-12', 190, 'Prlv Electricité De France')], edf, {}).map((x) => x.statut), ['justifié', 'justifié'], 'mensualisation EDF');
+  const ech = ['LMNP26/Arles/2026-03-19 - EDF echeancier mensualisation - Arles.pdf'];
+  assert.deepEqual(pointer([op('2026-03-12', 190, 'Prlv Electricité De France'), op('2026-04-12', 190, 'Prlv Electricité De France')], ech, {}).map((x) => x.statut), ['justifié', 'justifié'], 'échéancier de mensualisation EDF');
   // fournisseur sans l'exception (Canal+) : le même papier ne sert qu'une fois
   const canal = ['LMNP26/Arles/2026-03-01 - Canal abonnement - Arles.pdf'];
   assert.deepEqual(pointer([op('2026-03-05', 25, 'PRLV CANAL+'), op('2026-04-05', 25, 'PRLV CANAL+')], canal, {}).map((x) => x.statut), ['justifié', 'à justifier']);
@@ -203,4 +204,63 @@ test('facture en devise : le débit le plus proche du montant converti, pas le p
   const r = rienEnTrop({ fiches: [f], pointage: pointage([deb('FCI', '2026-05-02', 88.5, 'CB GITHUB.COM'), deb('FCI', '2026-05-09', 86.1, 'CB GITHUB.COM')]), an: 2026, aujourdhui: AUJ });
   assert.equal(r.verdicts[0].statut, 'débit');
   assert.equal(r.verdicts[0].preuve.montant, 86.1);
+});
+
+// Relecture de la relecture V5 (06/12, docs : revue du 06/12) : un seul lecteur de date (api/_rapprochement.js › dateDuNom),
+// papier sans date gardé dans le pointage LMNP, exception « papier couvrant » limitée aux contrats, échéanciers et
+// mensualisations, papier nommé par sa nature, référence réservée à son débit.
+test('date lue pareil partout : n’importe où dans le nom, avec -, _, . ou rien ; jamais le début d’un montant', () => {
+  for (const nom of ['FCI/214 - Factures/Facture OVH 2026-06-08 12,00 €.pdf', 'FCI/x/2026_06_08 OVH 12,00 €.pdf', 'FCI/x/OVH 2026.06.08 12,00 €.pdf', 'FCI/x/OVH 20260608 12,00 €.pdf']) {
+    assert.equal(RP.periodePiece(nom), '2026-06-08', nom);
+    assert.deepEqual(RP.dateDuNom(nom), { date: '2026-06-08', jourConnu: true, paye: null }, nom);
+  }
+  // mois seul suivi d'un montant : juin entier, pas le 12 (sociétés comprises)
+  assert.deepEqual(RP.periodePiece('x/2026-06 12,50 €.pdf'), { du: '2026-06-01', au: '2026-06-30' });
+  assert.deepEqual(RP.dateDuNom('x/2026-06 12,50 €.pdf'), { date: '2026-06-15', jourConnu: false, paye: null });
+  assert.equal(RP.dateDuNom('x/Facture 2026.12 €.pdf').date, null, 'un montant n’est pas une date');
+  assert.equal(RP.dateDuNom('LMNP26/Arles/2026-03/Facture plombier.pdf').date, '2026-03-15', 'date du dossier si le nom n’en a pas');
+  // même papier, même réponse : pointage LMNP, sociétés et notes de frais
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  assert.equal(pointer([op('2026-06-09', 12, 'CARTE BOULANGER ARLES')], ['LMNP26/Arles/Facture Boulanger 2026_06_08 12,00 € Arles.pdf'], {})[0].statut, 'justifié');
+  assert.equal(soc([opS('2026-06-09', 12)], ['Facture OVH 2026_06_08 12,00 €.pdf']).lignes[0].statut, 'justifié');
+  const f = fichierBanque({ nom: 'x/2026-06 12,50 €.pdf' });
+  assert.equal(f.jourConnu, false, 'sociétés : mois seul, pas le 12');
+});
+
+test('pointage LMNP : un papier sans date lisible n’est pas écarté (écart de 50 jours, « approx »)', () => {
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const r = pointer([op('2026-04-01', 45.3, 'CARTE BOULANGER ARLES')], ['LMNP26/Arles/Boulanger Arles - Chargeur - 45,30 € - Arles.pdf'], {})[0];
+  assert.equal(r.statut, 'justifié');
+  assert.equal(r.approx, true);
+  // reçu PayPal : toujours une date (10 jours autour du paiement)
+  assert.equal(pointer([op('2026-04-01', 45.3, 'PAYPAL BOULANGER')], ['LMNP26/Arles/Boulanger Arles - Chargeur - 45,30 € - Arles.pdf'], {})[0].statut, 'à justifier');
+});
+
+test('exception « papier couvrant » : contrat, échéancier ou mensualisation seulement, jamais une simple facture', () => {
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF echeancier.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 AXA contrat PNO.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF facture de mensualisation.pdf'), true);
+  assert.equal(RP.papierCouvrant('LMNP26/Nice/2026-03-02 EDF facture.pdf'), false);
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const r = pointer([op('2026-03-05', 60, 'PRLV SEPA EDF'), op('2026-04-05', 60, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-02 EDF facture - Arles.pdf'], {});
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'à justifier'], 'facture ordinaire : un seul prélèvement');
+});
+
+test('papier nommé par sa nature : rapproché « approx » ; papier d’un autre fournisseur connu : refusé', () => {
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const r = pointer([op('2026-03-12', 45.3, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-12 Electricité 45,30 € - Arles.pdf'], {})[0];
+  assert.equal(r.statut, 'justifié');
+  assert.equal(r.approx, true, 'à confirmer : le nom ne cite pas le fournisseur');
+  assert.equal(pointer([op('2026-03-12', 45.3, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-12 Orange box 45,30 € - Arles.pdf'], {})[0].statut, 'à justifier');
+  // tiers retrouvé : sûr, pas « approx »
+  assert.equal(pointer([op('2026-03-12', 45.3, 'PRLV SEPA EDF')], ['LMNP26/Arles/2026-03-12 EDF electricite 45,30 € - Arles.pdf'], {})[0].approx, undefined);
+});
+
+test('référence « R123456789 » : le papier reste à son débit, même si un débit plus ancien du même fournisseur passe avant', () => {
+  const op = (date, montant, libelle) => ({ compte: 'Crédit Agricole', date, montant, sens: 'debit', libelle });
+  const papier = 'LMNP26/Arles/2026-03-19 - EDF facture R123456789 - Arles.pdf';
+  const r = pointer([op('2026-03-12', 190, 'Prlv Electricité De France'), op('2026-03-20', 80, 'Prlv Electricité De France R123456789')], [papier], {});
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'justifié']);
+  assert.equal(r[1].justif, papier);
+  assert.equal(r[1].approx, undefined);
 });

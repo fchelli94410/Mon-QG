@@ -13,7 +13,7 @@
 import { jugerBanque, STATUTS_BANQUE } from './_banque_juge.js';
 // V5 (06/12) : règles uniques du rapprochement relevé ↔ pièce : montant au centime, fenêtre écrite par type de pièce, tiers
 // concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
-import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES } from './_rapprochement.js';
+import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom } from './_rapprochement.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
@@ -22,11 +22,8 @@ export const cleBanque = (o) => `banque|${o.compte}|${o.date}|${Number(o.montant
 // montants écrits dans un nom de fichier : « 23,00 € », « 1 234,56 EUR », « 23.00€ »
 // montant avec centimes (« 23,00 € ») ou rond (« 1000 € », 06/12 : reçu de don)
 export const montantsDuNom = (nom) => [...String(nom).matchAll(/(?<![\d,.-])(\d{1,3}(?:[  .]\d{3})*|\d+)(?:[,.](\d{2}))?\s*(?:€|eur\b)/gi)].map((m) => Number(m[1].replace(/[  .]/g, '')) * 100 + Number(m[2] || 0));
-// date de paiement écrite dans le nom (« PAYEE 27-10-2026 ») : une facture payée longtemps après sa date
-const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom)); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
-const dateDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)(?:[-_. ]?(\d\d))?/.exec(String(nom)); return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${m[1]}-${m[2]}-${m[3] && Number(m[3]) >= 1 && Number(m[3]) <= 31 ? m[3] : '15'}` : null; };
-// le nom porte-t-il le jour (« 2026-06-08 ») ou seulement le mois (« 2026-06 », jour mis au 15) ?
-const jourDuNom = (nom) => { const m = /(20\d\d)[-_. ]?(\d\d)[-_. ]?(\d\d)/.exec(String(nom)); return !!m && Number(m[3]) >= 1 && Number(m[3]) <= 31; };
+// date du papier (jour connu ou mois seul) et date de paiement « PAYEE jj-mm-aaaa » : lecteur unique api/_rapprochement.js › dateDuNom
+// (relecture V5 du 06/12 : même date pour le même papier dans le pointage LMNP, les notes de frais et les sociétés)
 // 06/12 (relecture COL9) : mots trop courants pour désigner un fournisseur (PayPal, « France », « Services »…)
 const MOTS_VIDES = /^(carte|prlv|prelevement|europeen|sepa|virement|vers|inst|instantane|web|facture|frais|paiement|cb|achat|from|pour|sarl|fci|sas|ste|des|les|the|com|prl|vir|web|gs|sg|eur|chelli|franck|ech|pret|avec|sur|paypal|france|mobile|services|service|payments|payment|europe|online|store|recu|pdf|msg)$/;
 
@@ -99,7 +96,7 @@ function rapprocherGroupes(lignes, fs, pris, prendre) {
 export function fichierBanque(f) {
   const sansExt = String(f.nom).replace(/\.\w{2,4}$/, '');
   // colle : nom aplati sans espaces ni signes, pour le 1 fichier / 1 débit (« OVHcloud », « GoogleWorkspace », « Freemobile »)
-  return { ...f, montants: montantsDuNom(f.nom), date: dateDuNom(f.nom), jourConnu: jourDuNom(f.nom), paye: payeDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
+  return { ...f, montants: montantsDuNom(f.nom), ...dateDuNom(f.nom), colle: plat(sansExt).replace(/[^a-z0-9]/g, ''), mots: new Set(motsDe(sansExt)) };
 }
 
 /**

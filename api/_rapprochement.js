@@ -64,19 +64,41 @@ export function dansFenetre(type, piece, dateLigne) {
 const finDuMois = (ym) => { const [a, m] = ym.split('-').map(Number); return `${ym}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`; };
 /** Date du paiement écrite dans le nom d'une pièce (« PAYEE 27-10-2026 » → « 2026-10-27 »), sinon null. */
 export const payeDuNom = (nom) => { const m = /pay[ée]e?\s*(\d\d)[-_. ](\d\d)[-_. ](20\d\d)/i.exec(String(nom || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+// Relecture du 06/12 (V5) : UN seul lecteur de la date écrite dans un nom de papier, utilisé par le pointage LMNP
+// (robots/pointage.mjs, robots/pointage_plusieurs.mjs), les notes de frais (robots/depenses.mjs) et les sociétés
+// (api/_banque_societe.js › fichierBanque) : le même papier a la même date partout.
+// Date n'importe où dans le nom : « aaaa-mm-jj », « aaaa_mm_jj », « aaaa.mm.jj », « aaaammjj » « aaaa mm jj » (même signe entre les trois
+// parties), ou le mois seul « aaaa-mm ». Jamais un montant : « 2026-06 12,50 € » = juin entier (pas le 12) ; « 2026.12 € » = rien.
+const RE_DATE = /(?<!\d)(20\d\d)([-_. ]?)(0[1-9]|1[0-2])(?:\2(0[1-9]|[12]\d|3[01])(?!\d|[,.]\d|\s*(?:€|eur\b))|(?!\d|[,.]\d|\s*(?:€|eur\b)))/i;
+const lireDate = (s) => { const m = RE_DATE.exec(s); return m ? { an: m[1], mois: m[3], jour: m[4] || null } : null; };
 /**
- * Date de référence d'une pièce d'après son nom de fichier, pour dansFenetre (mêmes règles que api/_banque_societe.js) :
- * « PAYEE jj-mm-aaaa » → la date du paiement (pas la date de la facture) ; « aaaa-mm-jj » en tête du nom → ce jour ;
- * « aaaa-mm » seul → le mois entier { du, au } ; sans date → null (jamais rapprochée).
+ * Date écrite dans le nom d'un papier : d'abord dans le nom du fichier, sinon dans le dossier le plus proche (« …/2026-03/facture.pdf »).
+ * @param {string} nom @returns {{ date: string | null, jourConnu: boolean, paye: string | null }}
+ * date : « aaaa-mm-jj » (le 15 si seul le mois est écrit) ; jourConnu : le jour est écrit ; paye : date « PAYEE jj-mm-aaaa ».
+ */
+export function dateDuNom(nom) {
+  const parts = String(nom || '').split('/').reverse();
+  let d = null;
+  for (const p of parts) if ((d = lireDate(p))) break;
+  return { date: d ? `${d.an}-${d.mois}-${d.jour || '15'}` : null, jourConnu: !!(d && d.jour), paye: payeDuNom(nom) };
+}
+/**
+ * Date de référence d'une pièce d'après son nom de fichier, pour dansFenetre (dateDuNom, même lecture partout) :
+ * « PAYEE jj-mm-aaaa » → la date du paiement (pas la date de la facture) ; jour écrit → ce jour ; mois seul → le mois entier
+ * { du, au } ; sans date → null (l'appelant décide : le pointage LMNP garde son écart par défaut, voir robots/pointage.mjs).
  * @param {string} nom @returns {string | { du: string, au: string } | null}
  */
 export function periodePiece(nom) {
-  const paye = payeDuNom(nom);
-  if (paye) return paye;
-  const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(String(nom || ''));
-  if (!m) return null;
-  return m[3] ? `${m[1]}-${m[2]}-${m[3]}` : { du: `${m[1]}-${m[2]}-01`, au: finDuMois(`${m[1]}-${m[2]}`) };
+  const d = dateDuNom(nom);
+  if (d.paye) return d.paye;
+  if (!d.date) return null;
+  return d.jourConnu ? d.date : { du: `${d.date.slice(0, 7)}-01`, au: finDuMois(d.date.slice(0, 7)) };
 }
+/**
+ * Papier qui peut couvrir plusieurs prélèvements (exception écrite de config/pointage.json › noteFournisseurs, 5e élément) :
+ * contrat, échéancier ou mensualisation, reconnu par son nom ; jamais une simple facture.
+ */
+export const papierCouvrant = (nom) => /contrat|[ée]ch[ée]ancier|mensualis/i.test(String(nom || ''));
 /** Écart en jours entre une ligne et la période d'une pièce (0 si la ligne tombe dedans). */
 export function ecartJours(piece, dateLigne) {
   const du = typeof piece === 'string' ? piece : piece.du, au = typeof piece === 'string' ? piece : piece.au, t = jour(dateLigne);

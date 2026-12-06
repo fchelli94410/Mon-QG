@@ -8,13 +8,14 @@
 // La note de frais d'un mois est « définitive » quand chaque ligne a son justificatif et qu'aucune question ne reste.
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
 import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
-import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
+import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, dateDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const montantTexte = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
 const euros = (n) => n.toFixed(2).replace('.', ',');
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
-const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
+// date du papier : lecteur unique api/_rapprochement.js › dateDuNom (même date que le pointage LMNP et les sociétés)
+const dateNom = (nom) => dateDuNom(nom).date;
 // montants écrits dans le nom d'une facture (« 31,40 € », « 92,33 EUR ») ; jamais ceux d'un avoir
 const montantsNom = (j) => (/\bavoir\b/i.test(j) ? [] : [...j.matchAll(/(?<![-\d,])(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*(?:€|EUR)/gi)].map((x) => montantTexte(x[1])));
 const cleDe = (o) => `${o.compte}|${o.date}|${euros(o.montant)}`;

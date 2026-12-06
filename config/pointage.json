@@ -61,7 +61,7 @@
    "fci: Déplacement VTC (Bolt/Uber)"
   ]
  ],
- "noteFournisseurs": "Règle fournisseur : [libellé du relevé, nom du papier, jours au plus entre papier et débit, true = papier d'un autre montant accepté (mensualité), true = papier qui couvre plusieurs prélèvements]. 5e élément (V5, exception écrite le 06/12/2026) : contrat d'assurance, échéancier ou facture de mensualisation (EDF, Ohm, eau ACCM, AXA, Pacifica/LCL) ; le même papier justifie alors chaque prélèvement du même fournisseur et du même bien dans sa fenêtre, toujours « approx » (à confirmer). Partout ailleurs une pièce ne justifie qu'une ligne.",
+ "noteFournisseurs": "Règle fournisseur : [libellé du relevé, nom du papier, jours au plus entre papier et débit, true = papier d'un autre montant accepté (mensualité), true = papier qui couvre plusieurs prélèvements]. 5e élément (V5, exception écrite le 06/12/2026) : contrat d'assurance, échéancier ou facture de mensualisation (EDF, Ohm, eau ACCM, AXA, Pacifica/LCL), reconnu par son nom (contrat, échéancier, mensualisation : api/_rapprochement.js › papierCouvrant ; une simple facture ne couvre qu'un prélèvement) ; le même papier justifie alors chaque prélèvement du même fournisseur et du même bien dans sa fenêtre, toujours « approx » (à confirmer). Partout ailleurs une pièce ne justifie qu'une ligne.",
  "fournisseurs": [
   [
    {

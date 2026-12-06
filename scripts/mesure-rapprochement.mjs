@@ -4,7 +4,8 @@
 // pendant les tests ; 3) chaque appel noté est rejoué dans « avant » et « apres » : paires ligne → pièce comparées.
 // Aucun réseau, rien d'écrit dans le dépôt. Résultat du 06/12 : 221 appels, 146 rapprochements avant, 143 après, 3 perdus
 // (refus voulus de tests/rapprochement-strict.test.js), 0 gagné. Après relecture (base claude/eager-cerf-qaktk8) : 231 appels, 161 avant,
-// 156 après, 7 perdus et 2 gagnés, tous voulus par les tests (docs/MATRICE-EXIGENCES.md, V5).
+// 156 après, 7 perdus et 2 gagnés, tous voulus par les tests (docs/MATRICE-EXIGENCES.md, V5). 2e relecture (lecteur de date unique,
+// papier couvrant limité, référence réservée) : 261 appels, 178 avant, 171 après, 9 perdus et 2 gagnés, tous voulus par les tests.
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
