@@ -98,7 +98,7 @@ foreach ($f in $d.chemins) {
     }
     $z.Dispose(); $fs.Dispose() }
   catch { continue }
-  if (-not @($lignes | Where-Object { @($_ | Where-Object { @('MDP','Homonyme') -contains $_ }).Count }).Count) { continue }
+  if (-not @($lignes | Where-Object { @($_ | Where-Object { @('MDP','Homonyme','Note perso Franck') -contains $_ }).Count }).Count) { continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}
   foreach ($c in $lignes) {
     if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
