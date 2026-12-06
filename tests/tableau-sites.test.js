@@ -403,3 +403,13 @@ test('2e relecture MINEURS 3 et 4 : une action ne perd ni une Description tapée
   assert.match(src, /if \(vue === 'sites'\) remettre\(\)/, 'et remis après');
   assert.match(src, /e\.status === 409\) \{ if \(corps\.fiche\) fiche = /, 'fiche gardée après un 409');
 });
+
+test('liste de départ : tableau de Franck chargé tant que la liste de l’outil est vide, aucun mot de passe', async () => {
+  const { listeDeDepart, lireSites } = await import('../api/_sites.js');
+  const r = listeDeDepart();
+  assert.equal(r.liste.length, 46);
+  const vide = await lireSites(async () => null);
+  assert.equal(vide.liste.length, 46);
+  const deja = await lireSites(async (k) => (k === 'sites:liste' ? { sites: [], version: 3 } : null));
+  assert.equal(deja.liste.length, 0);
+});

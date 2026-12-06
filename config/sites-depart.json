@@ -1,0 +1,557 @@
+{
+ "_note": "Liste de départ des sites (tableau de Franck v7 du 06/12/2026, sans aucun mot de passe). Chargée une seule fois, tant que la liste de l'outil est vide ; ensuite seule l'outil fait foi. EDF (n°4) et Matera (n°14) retirés le 06/12 ; Bolt (48-49) et Uber (50-51) regroupés.",
+ "sites": [
+  {
+   "n": 1,
+   "fiche": {
+    "site": "OHM Énergie - Arles",
+    "connexion": "https://espace-client.ohm-energie.com/",
+    "identifiant": "fc@saintam.fr",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:arles",
+    "paiement": "Bunq arles"
+   },
+   "description": "Électricité Arles"
+  },
+  {
+   "n": 2,
+   "fiche": {
+    "site": "OHM Énergie - Courbevoie et Saint-Maurice",
+    "connexion": "https://espace-client.ohm-energie.com/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:courbevoie",
+    "paiement": "Bunq courbevoie (Courbevoie) ; à relever (Saint-Maurice)"
+   },
+   "description": "Électricité Courbevoie ; Électricité Saint-Maurice"
+  },
+  {
+   "n": 5,
+   "fiche": {
+    "site": "Saur (Arles)",
+    "connexion": "https://mon-espace.saurclient.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:arles",
+    "paiement": ""
+   },
+   "description": "Eau"
+  },
+  {
+   "n": 6,
+   "fiche": {
+    "site": "Orange (Courbevoie)",
+    "connexion": "https://login.orange.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:courbevoie",
+    "paiement": "Bunq courbevoie"
+   },
+   "description": "Internet / mobile Courbevoie"
+  },
+  {
+   "n": 7,
+   "fiche": {
+    "site": "RED by SFR (Arles)",
+    "connexion": "https://www.sfr.fr/cas/login?red=true",
+    "identifiant": "chellifranck@sfr.fr",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:arles",
+    "paiement": "Bunq Arles"
+   },
+   "description": "Internet / mobile Arles"
+  },
+  {
+   "n": 8,
+   "fiche": {
+    "site": "Free (Freebox et Free Mobile)",
+    "connexion": "https://subscribe.free.fr/login/",
+    "identifiant": "fbx13493905",
+    "mode": "Mot de passe seul / site",
+    "module": "lmnp:saintmaurice",
+    "paiement": ""
+   },
+   "description": "Box et mobile"
+  },
+  {
+   "n": 9,
+   "fiche": {
+    "site": "Booking",
+    "connexion": "https://admin.booking.com/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Code SMS",
+    "module": "lmnp:saintmaurice",
+    "paiement": ""
+   },
+   "description": "Réservations Saint-Maurice"
+  },
+  {
+   "n": 10,
+   "fiche": {
+    "site": "Airbnb",
+    "connexion": "https://www.airbnb.fr/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Code SMS",
+    "module": "lmnp:courbevoie",
+    "paiement": ""
+   },
+   "description": "Réservations (CS869510)"
+  },
+  {
+   "n": 11,
+   "fiche": {
+    "site": "Abritel",
+    "connexion": "https://www.abritel.fr/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:saintmaurice",
+    "paiement": ""
+   },
+   "description": "Réservations"
+  },
+  {
+   "n": 12,
+   "fiche": {
+    "site": "Cleerz",
+    "connexion": "https://app.cleerz.com/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "lmnp:courbevoie",
+    "paiement": ""
+   },
+   "description": "Gestion Courbevoie"
+  },
+  {
+   "n": 13,
+   "fiche": {
+    "site": "ETC Gestion (Saint-Maurice)",
+    "connexion": "https://www.orchestrav2.egiweb.net/",
+    "identifiant": "ETCPUCSF",
+    "mode": "Mot de passe",
+    "module": "lmnp:saintmaurice",
+    "paiement": ""
+   },
+   "description": "Syndic Saint-Maurice"
+  },
+  {
+   "n": 15,
+   "fiche": {
+    "site": "Crédit Agricole FCI",
+    "connexion": "https://www.credit-agricole.fr/",
+    "identifiant": "60303521096",
+    "mode": "Validation tel",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Compte FCI"
+  },
+  {
+   "n": 16,
+   "fiche": {
+    "site": "Crédit Agricole Perso",
+    "connexion": "",
+    "identifiant": "44552960001",
+    "mode": "Validation tel",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Compte perso"
+  },
+  {
+   "n": 17,
+   "fiche": {
+    "site": "Crédit Agricole Chelsy Invest",
+    "connexion": "",
+    "identifiant": "60305135245",
+    "mode": "Validation tel",
+    "module": "chelsy",
+    "paiement": ""
+   },
+   "description": "Compte Chelsy Invest"
+  },
+  {
+   "n": 18,
+   "fiche": {
+    "site": "LCL",
+    "connexion": "https://monespace.lcl.fr/",
+    "identifiant": "4733602873",
+    "mode": "Validation tel",
+    "module": "lmnp:banques",
+    "paiement": ""
+   },
+   "description": "Montévrain, Le Havre"
+  },
+  {
+   "n": 19,
+   "fiche": {
+    "site": "BRED",
+    "connexion": "https://www.bred.fr/",
+    "identifiant": "90825948 (cf@fci-consulting.fr)",
+    "mode": "Validation tel",
+    "module": "lmnp:banques",
+    "paiement": ""
+   },
+   "description": "Prêt Saint-Maurice"
+  },
+  {
+   "n": 20,
+   "fiche": {
+    "site": "Société Générale",
+    "connexion": "https://particuliers.sg.fr/",
+    "identifiant": "70048362",
+    "mode": "Validation tel",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Compte"
+  },
+  {
+   "n": 21,
+   "fiche": {
+    "site": "bunq",
+    "connexion": "https://web.bunq.com/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Validation tel",
+    "module": "lmnp:banques",
+    "paiement": ""
+   },
+   "description": "Sous-comptes par bien"
+  },
+  {
+   "n": 22,
+   "fiche": {
+    "site": "N26",
+    "connexion": "https://app.n26.com/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Validation tel",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Compte"
+  },
+  {
+   "n": 23,
+   "fiche": {
+    "site": "Trade Republic",
+    "connexion": "https://app.traderepublic.com/login",
+    "identifiant": "0650869510",
+    "mode": "Mot de passe",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Compte"
+  },
+  {
+   "n": 24,
+   "fiche": {
+    "site": "PayPal",
+    "connexion": "https://www.paypal.com/signin",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Reçu par mail",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Paiements en ligne"
+  },
+  {
+   "n": 25,
+   "fiche": {
+    "site": "Binance",
+    "connexion": "https://accounts.binance.com/fr/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Validation tél",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Crypto"
+  },
+  {
+   "n": 26,
+   "fiche": {
+    "site": "Urssaf",
+    "connexion": "https://www.urssaf.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Cotisations gérant FCI"
+  },
+  {
+   "n": 27,
+   "fiche": {
+    "site": "Impôts pro",
+    "connexion": "",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Jamais par le robot (SEC3)",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Impôts FCI / Chelsy"
+  },
+  {
+   "n": 28,
+   "fiche": {
+    "site": "Impôts particulier",
+    "connexion": "",
+    "identifiant": "0866665206008",
+    "mode": "Jamais par le robot (SEC3)",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Impôts perso"
+  },
+  {
+   "n": 29,
+   "fiche": {
+    "site": "France Travail",
+    "connexion": "https://www.francetravail.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Allocation"
+  },
+  {
+   "n": 30,
+   "fiche": {
+    "site": "Infogreffe",
+    "connexion": "https://www.infogreffe.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Greffe"
+  },
+  {
+   "n": 31,
+   "fiche": {
+    "site": "Fideliance",
+    "connexion": "",
+    "identifiant": "",
+    "mode": "Reçu par mail",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Cabinet comptable"
+  },
+  {
+   "n": 32,
+   "fiche": {
+    "site": "AXA",
+    "connexion": "https://connect.axa.fr/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe seul",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "Assurance"
+  },
+  {
+   "n": 33,
+   "fiche": {
+    "site": "AG2R",
+    "connexion": "https://inscription.ag2rlamondiale.fr/connexion/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Code SMS",
+    "module": "perso",
+    "paiement": ""
+   },
+   "description": "PER et prévoyance"
+  },
+  {
+   "n": 34,
+   "fiche": {
+    "site": "OpenAI (ChatGPT)",
+    "connexion": "https://platform.openai.com/login",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Site et code mail",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Abonnement ChatGPT FCI"
+  },
+  {
+   "n": 35,
+   "fiche": {
+    "site": "Anthropic",
+    "connexion": "",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Reçu par mail",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Abonnement Claude"
+  },
+  {
+   "n": 36,
+   "fiche": {
+    "site": "Vercel",
+    "connexion": "",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Mot de passe (code sur mail)",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Hébergement Mon QG"
+  },
+  {
+   "n": 37,
+   "fiche": {
+    "site": "GitHub",
+    "connexion": "",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Mot de passe",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Code Mon QG"
+  },
+  {
+   "n": 38,
+   "fiche": {
+    "site": "Microsoft",
+    "connexion": "https://admin.microsoft.com/",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Code Microsoft",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Microsoft 365"
+  },
+  {
+   "n": 39,
+   "fiche": {
+    "site": "OVH",
+    "connexion": "https://www.ovh.com/auth/",
+    "identifiant": "fc@saintam.fr",
+    "mode": "Code",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Domaines"
+  },
+  {
+   "n": 40,
+   "fiche": {
+    "site": "Hostinger",
+    "connexion": "https://auth.hostinger.com/login",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Reçu par mail",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": "Mail FCI"
+  },
+  {
+   "n": 41,
+   "fiche": {
+    "site": "Supabase",
+    "connexion": "",
+    "identifiant": "github",
+    "mode": "Via GitHub",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": ""
+  },
+  {
+   "n": 42,
+   "fiche": {
+    "site": "Make",
+    "connexion": "",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Mot de passe",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": ""
+  },
+  {
+   "n": 43,
+   "fiche": {
+    "site": "Airtable",
+    "connexion": "",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Compte Google",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": ""
+  },
+  {
+   "n": 44,
+   "fiche": {
+    "site": "Notion",
+    "connexion": "https://www.notion.so/login",
+    "identifiant": "chellifranck@gmail.com",
+    "mode": "Code SMS",
+    "module": "fci",
+    "paiement": "Facturé à FCI"
+   },
+   "description": ""
+  },
+  {
+   "n": 45,
+   "fiche": {
+    "site": "Amazon",
+    "connexion": "",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "—",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": ""
+  },
+  {
+   "n": 46,
+   "fiche": {
+    "site": "Navigo / IDF Mobilités",
+    "connexion": "",
+    "identifiant": "fchelli@altedis.com",
+    "mode": "Reçu par mail",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Titres de transport FCI"
+  },
+  {
+   "n": 47,
+   "fiche": {
+    "site": "Canal +",
+    "connexion": "https://client.canalplus.com/",
+    "identifiant": "",
+    "mode": "Espace client",
+    "module": "lmnp:saintmaurice",
+    "paiement": "Prélèvement BRED"
+   },
+   "description": "Abonnement"
+  },
+  {
+   "n": 48,
+   "fiche": {
+    "site": "Bolt",
+    "connexion": "",
+    "identifiant": "cf@fci-consulting.fr",
+    "mode": "Appli seulement : mail sur cf@fci-consulting.fr",
+    "module": "fci",
+    "paiement": "Prélèvement SG (perso) ; CA FCI (pro)"
+   },
+   "description": "Courses perso et pro"
+  },
+  {
+   "n": 50,
+   "fiche": {
+    "site": "Uber",
+    "connexion": "",
+    "identifiant": "cf@fci-consulting.fr",
+    "mode": "Appli seulement : mail sur cf@fci-consulting.fr",
+    "module": "fci",
+    "paiement": ""
+   },
+   "description": "Courses perso et pro"
+  }
+ ]
+}
