@@ -132,22 +132,67 @@ export function recetteDeuxBiens(recettes = []) {
   const constats = [];
   for (let a = 0; a < lignes.length; a++) for (let b = a + 1; b < lignes.length; b++) {
     const x = lignes[a], y = lignes[b];
-    if (x.bien === y.bien || x.s !== y.s || x.p !== y.p || x.m !== y.m) continue;
+    if (x.bien === y.bien || x.s !== y.s || x.p !== y.p || Math.abs(/** @type {number} */ (x.m) - /** @type {number} */ (y.m)) > 100) continue; // 06/12 (L10, RL21) : montant à 1 € près
     if (/pas un doublon|deux biens distincts|2 s[ée]jours/i.test(`${x.r.Remarque || ''} ${y.r.Remarque || ''}`)) continue;
     constats.push({ code: 'recette_deux_biens', bien: x.r.Bien, document: x.r.Source, periode: x.p, montant: /** @type {number} */ (x.m) / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : même recette (${/** @type {number} */ (x.m) / 100} €, ${x.r.Source}, ${x.p}) comptée pour ${x.r.Bien} et ${y.r.Bien}` });
   }
   return constats;
 }
 
-// Même objet amorti deux fois : même bien + même composant + même montant sur plusieurs lignes.
-// 04/12 (audit 2, F2/G3) : onglet null (illisible) = rien à comparer ; colonne de l'année (an) ou « Montant » sans année seulement
-export function doubleAmortissement(amortissements = [], an = null) {
-  const vus = new Map(); const constats = [];
+// Même objet amorti deux fois (L9, RL21 ; incident chauffe-eau du Havre, 26/11) : trois cas, chacun « à vérifier ».
+// (1) onglet Amortissements : même bien + composant proche + même montant à 1 € près sur deux lignes ;
+// (2) achat « À amortir » de l'année (pas « déjà compté ») dont l'objet nomme un composant précis déjà amorti dans l'onglet
+//     pour le même bien (cas réel : chauffe-eau du Havre dans la plaquette Fideliance ET dans les achats du registre) ;
+// (3) même bien, objet proche, même montant à 1 € près : une ligne « Charge » et une ligne « À amortir » (déduit ET amorti),
+//     ou deux lignes « À amortir ».
+// Une remarque « pas un doublon » / « distincts » écarte le cas. 04/12 (audit 2, F2/G3) : onglet null (illisible) = rien à
+// comparer ; colonne de l'année (an) ou « Montant » sans année seulement.
+const MOTS_GENERIQUES = new Set(['bati', 'batiment', 'appartement', 'maison', 'studio', 'construction', 'constructions', 'agencement', 'agencements', 'mobilier', 'meubles', 'equipement', 'equipements', 'total', 'estimation', 'travaux', 'divers', 'achat', 'achats', 'part', 'louee', 'avec', 'pour', 'dont', 'entretien', 'petits', 'amortir']);
+const motsForts = (t) => norm(t).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter((w) => w.length >= 4 && !MOTS_GENERIQUES.has(w) && !/^\d+$/.test(w));
+const proches = (a, b) => { const x = motsForts(a), y = new Set(motsForts(b)); return x.some((w) => y.has(w)); };
+const ecarte = (...r) => /pas un doublon|distincts/i.test(r.map((x) => String(x || '')).join(' '));
+export function doubleAmortissement(amortissements = [], an = null, charges = []) {
+  const constats = [];
+  const lignesA = [];
   (amortissements || []).forEach((a, i) => {
     const cle = an ? colonneAn(a, an) : Object.keys(a).find((k) => /^montant\b/i.test(String(k).trim()) && !/brut|origine|acquisition|valeur|cumul|total/i.test(k)); const m = cle ? versCentimes(a[cle]) : null; if (!m) return;
-    const k = `${norm(a.Bien)}|${norm(a.Composant)}|${m}`;
-    if (vus.has(k) && !/pas un doublon|distincts/i.test(String(a.Remarque || ''))) constats.push({ code: 'double_amortissement', bien: a.Bien, document: a.Composant, montant: m / 100, detail: `lignes ${vus.get(k) + 2} et ${i + 2} : ${a.Composant} (${a.Bien}) amorti deux fois pour ${m / 100} €` });
-    else vus.set(k, i);
+    lignesA.push({ i, bien: norm(a.Bien), comp: String(a.Composant || ''), m, a });
+  });
+  for (let p = 0; p < lignesA.length; p++) for (let q = p + 1; q < lignesA.length; q++) {
+    const x = lignesA[p], y = lignesA[q];
+    if (x.bien !== y.bien || Math.abs(x.m - y.m) > 100) continue;
+    if (norm(x.comp) !== norm(y.comp) && !proches(x.comp, y.comp)) continue;
+    if (ecarte(x.a.Remarque, y.a.Remarque)) continue;
+    constats.push({ code: 'double_amortissement', bien: y.a.Bien, document: y.a.Composant, montant: y.m / 100, detail: `lignes ${x.i + 2} et ${y.i + 2} : ${y.a.Composant} (${y.a.Bien}) amorti deux fois pour ${y.m / 100} €` });
+  }
+  const lignesC = (charges || []).map((c, i) => ({ i, c, t: traitementDe(c.Traitement), bien: norm(c.Bien), m: versCentimes(c['Montant TTC']), objet: String(c.Objet || '') }))
+    .filter((x) => (x.t === 'À amortir' || x.t === 'Charge') && x.m && x.m > 0 && !ecarte(x.c.Remarque));
+  for (const x of lignesC) {
+    if (x.t !== 'À amortir' || /d[ée]j[àa] compt/i.test(String(x.c.Remarque || ''))) continue;
+    const a = lignesA.find((l) => l.bien === x.bien && motsForts(l.comp).length && proches(l.comp, x.objet) && !ecarte(l.a.Remarque));
+    if (a) constats.push({ code: 'double_amortissement', bien: x.c.Bien, document: a.a.Composant, montant: /** @type {number} */ (x.m) / 100, detail: `Charges ligne ${x.i + 2} (« ${x.objet} », à amortir) et Amortissements ligne ${a.i + 2} (« ${a.comp} ») : le même objet est déjà amorti dans l'onglet ; marquer la ligne « déjà compté » s'il s'agit du même achat` });
+  }
+  for (let p = 0; p < lignesC.length; p++) for (let q = p + 1; q < lignesC.length; q++) {
+    const x = lignesC[p], y = lignesC[q];
+    if (x.t === 'Charge' && y.t === 'Charge') continue; // deux charges : contrôle des doublons de charges
+    if (x.bien !== y.bien || Math.abs(/** @type {number} */ (x.m) - /** @type {number} */ (y.m)) > 100 || !proches(x.objet, y.objet)) continue;
+    constats.push({ code: 'double_amortissement', bien: y.c.Bien, document: y.objet, montant: /** @type {number} */ (y.m) / 100, detail: `Charges lignes ${x.i + 2} et ${y.i + 2} : « ${y.objet} » (${y.c.Bien}) ${x.t === y.t ? 'à amortir deux fois' : 'déduit en charge ET amorti'} pour ${/** @type {number} */ (y.m) / 100} €` });
+  }
+  return constats;
+}
+
+// Fonds de travaux de copropriété (L12, RL22) : jamais en charge (avance gardée par le syndic, déductible seulement quand les
+// travaux sont faits). Signale une ligne « Charge » positive qui le contient, sauf si la remarque dit qu'il est retiré.
+const FONDS_TRAVAUX = /fonds (de |des |pour )?travaux|fonds alur|cotisation (au |du )?fonds|appel de fonds travaux/i;
+const FONDS_RETIRE = /fonds (de |des )?travaux[^;]*(retir|d[ée]duit du montant|exclu|hors)|hors fonds|sans (le )?fonds|fonds[^;]*d[ée]j[àa] retir/i;
+export function fondsTravauxEnCharge(charges = []) {
+  const constats = [];
+  (charges || []).forEach((c, i) => {
+    if (traitementDe(c.Traitement) !== 'Charge') return;
+    const d = deductible(c); if (!d || d <= 0) return;
+    const texte = `${c.Objet || ''} ; ${c.Remarque || ''}`;
+    if (!FONDS_TRAVAUX.test(texte) || FONDS_RETIRE.test(String(c.Remarque || ''))) return;
+    constats.push({ code: 'fonds_travaux_en_charge', bien: c.Bien, document: c.Fournisseur || c.Objet, periode: dateIso(c.Date).slice(0, 7), montant: d / 100, detail: `Charges ligne ${i + 2} (« ${c.Objet || ''} », ${d / 100} € déduits) : le fonds de travaux de copropriété n'est jamais une charge ; retirer sa part (en attente jusqu'aux travaux) ou écrire « fonds travaux retiré » dans la remarque` });
   });
   return constats;
 }
