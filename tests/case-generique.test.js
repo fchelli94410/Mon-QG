@@ -205,3 +205,12 @@ test('relevé aux lignes illisibles : mois pas couvert (jamais vert)', async () 
   assert.equal(juge.generique.mois['2026-01'].couvert, false);
   assert.deepEqual(juge.generique.mois['2026-01'].nonCouverts, ['512001']);
 });
+
+test('COL20 : regroupement des marchands seulement quand un nom est le début de l\'autre', async () => {
+  const { debitsRecurrents } = await import('../api/_case_generique.js');
+  const d = (date, libelle) => ({ date, libelle, montant: -10, sens: 'debit' });
+  const r = debitsRecurrents([d('2026-03-05', 'Prlv Google Cloud / X1'), d('2026-04-05', 'Prlv Google Workspace / X2'), d('2026-03-06', 'Prlv Mondiale / A1'), d('2026-04-06', 'Prlv Mondiale Retraite / A2')]);
+  const noms = r.map((x) => x.fournisseur).sort();
+  assert.ok(!noms.some((n) => /google/.test(n)), noms.join(','));
+  assert.equal(noms.filter((n) => /mondiale/.test(n)).length, 1, noms.join(','));
+});

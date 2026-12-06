@@ -63,7 +63,7 @@ export function resumeGenerique({ lignes, operations = [], couverture, rcfg, doc
 }
 
 /** Débits du même marchand sur 2 mois consécutifs, sans case de collecte dédiée (mots d'un document autre que la case générique).
- * Marchands regroupés par leur premier mot (« mondiale » et « mondiale retraite supplementa ») ; la question porte le nom de la
+ * Marchands regroupés quand un nom est le début de l'autre (« mondiale » et « mondiale retraite supplementa ») ; la question porte le nom de la
  * veille du dernier débit. @param {any[]} debits @param {any[]} docs @param {string} [societe] @param {any[]} [regles] */
 export function debitsRecurrents(debits, docs = [], societe = '', regles = []) {
   const dedies = (docs || []).filter((d) => d && d.mots && typeof d.mots.test === 'function' && !estGenerique(d));
@@ -73,7 +73,7 @@ export function debitsRecurrents(debits, docs = [], societe = '', regles = []) {
     if (dedies.some((d) => d.mots.test(l.libelle)) || regleSansQuestion(regleDe(l, regles))) continue;
     const n = marchand(l.libelle);
     if (!n) continue;
-    const k = n.split(' ')[0];
+    const k = [...parMarchand.keys()].find((x) => n === x || n.startsWith(x + ' ') || x.startsWith(n + ' ')) || n; // « mondiale » et « mondiale retraite … » ensemble, jamais « google cloud » et « google workspace »
     (parMarchand.get(k) || parMarchand.set(k, []).get(k)).push(l);
   }
   const l = [];
