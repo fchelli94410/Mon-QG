@@ -364,6 +364,7 @@ async function attendusMonQG(soc) {
 }
 
 const caches = new Map(); // société|an → { t, data }
+const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relevé de décembre lu (COL20)
 // 20/11 (audit) : Object.hasOwn → « __proto__ », « constructor », « toString » sont des sociétés inconnues (pas une erreur 500)
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
@@ -476,7 +477,36 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
   const e = jugerEntrees({ operations, regles: [...regles, ...(rcfg.regles || [])], familles: (CONFIG_GESTION.entrees && CONFIG_GESTION.entrees.familles) || [], decisions, couverture });
   const entrees = { ...e, lignes: undefined, ...(e.questions.length ? { consigne: CONSIGNE_ENTREES } : {}) };
   // 06/12 (COL20) : débits par mois pour la case générique « Factures et justificatifs du mois », débits récurrents sans case
-  const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() });
+  // récurrence décembre → janvier : s'il y a des débits en janvier, le dernier relevé du compte principal de l'année d'avant est lu
+  // (un seul PDF) ; ses débits de décembre, jugés par les règles seules, ne servent qu'à la paire décembre-janvier
+  const principal = ((rcfg.comptes || [])[0] || { compte: rcfg.compte }).compte;
+  let precedent = /** @type {{ debits: any[], lu: boolean, erreur?: string } | null} */ (null);
+  if (operations.some((o) => o.sens === 'debit' && o.compte === principal && String(o.date).startsWith(`${an}-01`))) {
+    precedent = { debits: [], lu: false };
+    const av = Number(an) - 1;
+    try {
+      // 06/12 (revue COL20) : le relevé de décembre ne change plus ; gardé 6 h en mémoire (lecture OneDrive réelle seulement)
+      const cleDec = `${principal}|${av}|${JSON.stringify(rcfg.dossier || '')}`;
+      const c = lire ? null : CACHE_DECEMBRE.get(cleDec);
+      const l = c && Date.now() - c.t < 6 * 3600000 ? c.l : (await (lire || relevesComptes)(at, rcfg, av, { dernier: true, seulPrincipal: true }))[principal];
+      if (!Array.isArray(l)) precedent.erreur = l ? `relevé de décembre ${av} non lu : ${l.erreur}` : `relevé de décembre ${av} absent : récurrence décembre → janvier non vérifiée`;
+      else if (!l.length) precedent.erreur = `relevé de décembre ${av} absent : récurrence décembre → janvier non vérifiée`;
+      else {
+        // revue COL20 : seul un relevé vraiment lu ET qui va jusqu'en décembre compte (scan illisible ou relevé de novembre = dit)
+        const ops = [], lus = [];
+        for (const r of l) { const x = /** @type {any} */ (lireReleveCA(r.texte, { an: av })); if (x.du) { lus.push({ nom: r.nom, au: String(x.au) }); ops.push(...x.operations.filter((o) => String(o.date).startsWith(`${av}-12`)).map((o) => ({ ...o, compte: principal }))); } }
+        const finAu = lus.map((x) => x.au).sort().pop() || '';
+        if (!lus.length) precedent.erreur = `relevé de décembre ${av} illisible (${l.map((r) => r.nom).join(', ')}) : récurrence décembre → janvier non vérifiée`;
+        else if (finAu < `${av}-12`) precedent.erreur = `relevé de décembre ${av} absent (dernier relevé rangé : ${lus.map((x) => x.nom).join(', ')}, jusqu'au ${finAu}) : récurrence décembre → janvier non vérifiée`;
+        else {
+          precedent.lu = true;
+          precedent.debits = jugerDebitsSociete({ operations: ops, fichiers: [], regles: [...regles, ...(rcfg.regles || [])], decisions }).lignes;
+          if (!lire) CACHE_DECEMBRE.set(cleDec, { t: Date.now(), l });
+        }
+      }
+    } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; precedent.erreur = `relevé de décembre ${av} non lu : ${/** @type {any} */ (e).message}`; }
+  }
+  const generique = (await import('./_case_generique.js')).resumeGenerique({ lignes: juge.lignes, operations, couverture, rcfg, docs: soc.groupes.flatMap((gr) => gr.docs), an, societe: soc.nom, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now(), precedent });
   return { juge: { ...juge, lignes: undefined, entrees, generique, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || e.bloquant, consigne: juge.aJustifier.length ? 'Chaque débit « à justifier » : cherche son papier (chercher_document), sinon demande-le à Franck ; débit sans facture possible : decider_gestion avec cle = aJustifier[].cle et la raison prouvée.' : undefined }, erreurs };
 }
 /** @param {any} at @param {{ societe?: string, an?: any, frais?: boolean }} [opts] @returns {Promise<any>} */

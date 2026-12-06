@@ -124,10 +124,14 @@ const TEMPS = { resultat: 'page', mode: 'temps maximum du site dépassé' };
 async function refuserCookies(page) {
   for (const f of page.frames()) { const b = f.locator(REFUS_COOKIES).first(); if (await b.isVisible().catch(() => false)) await b.click({ timeout: 3000 }).catch(() => {}); }
 }
+// Page publique qui invite à se connecter (ex. Canal+ « IDENTIFIEZ-VOUS / SE CONNECTER ») et aucun lien de déconnexion : pas connecté.
+const pageDeconnectee = (texte) => !/se d[ée]connecter|d[ée]connexion|log ?out|sign ?out/i.test(texte) && /identifiez-vous|connectez-vous|se connecter|sign ?in|log ?in/i.test(texte);
 async function estConnecte(page, url, s) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await attendre(page);
-  return !s.deconnecte.test(page.url()) && !(await visiblePremier(page, s.selecteurs.motDePasse));
+  const surConnexion = s.deconnecte.test(page.url());
+  const champMdp = await visiblePremier(page, s.selecteurs.motDePasse);
+  return !surConnexion && !champMdp && !pageDeconnectee(await texteDe(page));
 }
 // Premier bouton permis parmi ceux qui correspondent : jamais Google, Apple, Facebook, Microsoft, FranceConnect ;
 // banques : jamais « Valider ». Aucun bouton permis = rien cliqué.
@@ -315,6 +319,7 @@ async function apprendreLesSites() {
       for (const p of ctx.pages()) await p.close().catch(() => {});
     }
   }
+  fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
 }
@@ -360,6 +365,8 @@ function copierOneDrive() {
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (!d) return 'dossier OneDrive « 00 - Claude » introuvable sur ce PC : relevé gardé dans IndexDocs\\Passages sites seulement';
   fs.cpSync(path.join(PASSAGES, JOUR), path.join(d, 'Passages sites', JOUR), { recursive: true });
+  // fin du journal du robot (aucun mot de passe n'y est écrit) : Claude voit pourquoi un site n'a pas marché
+  if (fs.existsSync(JOURNAL)) fs.writeFileSync(path.join(d, 'Passages sites', JOUR, 'journal-robot.txt'), fs.readFileSync(JOURNAL, 'utf8').split('\n').slice(-400).join('\n'));
   return `relevé copié dans OneDrive : 00 - Claude/Passages sites/${JOUR}`;
 }
 
