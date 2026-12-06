@@ -41,13 +41,25 @@ export function operationsPaypal(texte, an) {
 
 const fr = (d) => String(d).split('-').reverse().join('/');
 const finMois = (an, m) => new Date(Date.UTC(an, m, 0)).toISOString().slice(0, 10);
-// période d'un export CSV : celle écrite dans le nom (« (2026-01-03 au 2026-12-01) »), sinon de la 1re à la dernière opération ;
-// ramenée à l'année. Un mois n'est couvert que si la période contient tous ses jours (03/01 → 01/12 : janvier et décembre manquent).
+const jours = (a, b) => (Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000;
+// Période d'un export CSV, ramenée à l'année. Celle écrite dans le nom (« (2026-01-03 au 2026-12-01) ») n'est crue que si toutes
+// les opérations de l'année sont dedans ; sinon de la 1re à la dernière opération. Relecture du 06/12 : une 1re opération à plus de
+// 45 jours du début, ou une dernière à plus de 45 jours de la fin, raccourcit la période (mois non couverts = « partiel », raison dite).
+// Un mois n'est couvert que si la période contient tous ses jours (03/01 → 01/12 : janvier et décembre manquent).
 function periodeCsv(nom, rows, an) {
   const m = /(\d{4}-\d{2}-\d{2})\s*(?:au|à|-|_)\s*(\d{4}-\d{2}-\d{2})/.exec(String(nom));
   const dates = rows.map((r) => r.date).filter((d) => String(d).startsWith(String(an))).sort();
-  const du = m ? m[1] : dates[0], au = m ? m[2] : dates.at(-1);
-  return { du: du < `${an}-01-01` ? `${an}-01-01` : du, au: au > `${an}-12-31` ? `${an}-12-31` : au };
+  if (!dates.length) return null;
+  const raisons = [];
+  let du, au;
+  if (m && dates[0] >= m[1] && dates.at(-1) <= m[2]) { du = m[1]; au = m[2]; } else {
+    du = dates[0]; au = dates.at(-1);
+    if (m) raisons.push(`opérations hors de la période écrite dans le nom (${fr(m[1])} au ${fr(m[2])}) : période prise dans le contenu`);
+  }
+  du = du < `${an}-01-01` ? `${an}-01-01` : du; au = au > `${an}-12-31` ? `${an}-12-31` : au;
+  if (jours(du, dates[0]) > 45) { raisons.push(`1re opération le ${fr(dates[0])}, plus de 45 jours après le début annoncé (${fr(du)})`); du = dates[0]; }
+  if (jours(dates.at(-1), au) > 45) { raisons.push(`dernière opération le ${fr(dates.at(-1))}, plus de 45 jours avant la fin annoncée (${fr(au)})`); au = dates.at(-1); }
+  return { du, au, raisons };
 }
 const moisCouverts = ({ du, au }) => Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => { const an = Number(du.slice(0, 4)), d = `${an}-${String(m).padStart(2, '0')}-01`; return du <= d && au >= finMois(an, m); });
 
@@ -67,40 +79,48 @@ export async function etatPaypal(an, { lister, lire, aujourdhui = new Date().toI
   const de = (fichiers || []).filter((f) => LISIBLE.test(f.nom) && /paypal/i.test(`${f.dossier}/${f.nom}`) && String(f.nom).includes(String(an)));
   if (!de.length) return du ? { etat: 'à fournir', du, alerte: `relevé PayPal à fournir : aucun relevé ${an} dans « ${cfgPaypal().dossier || 'PayPal'} » (PayPal › Activité › Relevés)` } : aVenir('');
   const titulaire = re(cfgPaypal().titulaire, /$^/), societes = re(cfgPaypal().societes, /$^/);
-  const erreurs = [], mois = new Set();
-  let lu = /** @type {any} */ (null);
-  const vus = new Set(), periodes = [];
+  const erreurs = [], mois = new Set(), releves = [], periodes = [], lignes = [], ids = new Set();
+  let pdf = /** @type {{ operations: number, debits: number } | null} */ (null), sansNom = false;
   for (const f of de) {
     try {
       const texte = await lire(f);
-      // 06/12 (format réel) : l'export CSV d'activité ne porte ni le nom ni l'adresse du titulaire : accepté s'il est rangé
-      // dans le dossier PayPal perso (config/perso.json › releves.paypal.dossier) ; un relevé PDF doit porter le nom de Franck
-      const csv = lireCsvPaypal(texte), dossierPerso = !!cfgPaypal().dossier && `${f.dossier}/`.startsWith(`${cfgPaypal().dossier}/`);
-      if (!titulaire.test(texte) && !(csv && dossierPerso)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
+      // 06/12 (format réel) : l'export CSV d'activité ne porte ni le nom ni l'adresse du titulaire : retenu s'il est rangé dans le
+      // dossier PayPal perso (config/perso.json › releves.paypal.dossier), à prouver par son contenu (dépenses, financements
+      // retrouvés sur un compte perso : api/_paypal.js › preuvePaypal) ; un relevé PDF doit porter le nom de Franck
+      const csv = lireCsvPaypal(texte), dossierPerso = !!cfgPaypal().dossier && `${f.dossier}/`.startsWith(`${cfgPaypal().dossier}/`), nomEcrit = titulaire.test(texte);
+      if (!nomEcrit && !(csv && dossierPerso)) { erreurs.push(`${f.nom} : titulaire non reconnu (ni le nom ni l'adresse de Franck)`); continue; }
       if (societes.test(texte)) { erreurs.push(`${f.nom} : relevé d'une société, pas le PayPal perso`); continue; }
       if (csv) {
-        const d = depensesPaypal(csv, an);
-        if (!d.operations) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
         const p = periodeCsv(f.nom, csv, an);
-        periodes.push(p);
-        moisCouverts(p).forEach((m) => mois.add(m));
-        const neuves = d.depenses.filter((x) => !x.id || !vus.has(x.id));
-        neuves.forEach((x) => x.id && vus.add(x.id));
-        lu = { ...(lu || { releve: `${f.dossier}/${f.nom}`, operations: 0, debits: 0, depenses: [], annulees: [] }) };
-        lu.operations += d.operations; lu.debits += neuves.length; lu.depenses = [...(lu.depenses || []), ...neuves]; lu.annulees = [...(lu.annulees || []), ...d.annulees];
+        if (!p && !csv.some((r) => r.illisible)) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
+        if (p) { periodes.push(p); moisCouverts(p).forEach((m) => mois.add(m)); }
+        // plusieurs exports : une opération vue deux fois (même numéro de transaction) ne compte qu'une fois
+        for (const r of csv) { if (r.id && ids.has(r.id)) continue; if (r.id) ids.add(r.id); lignes.push(r); }
+        releves.push(`${f.dossier}/${f.nom}`); sansNom = sansNom || !nomEcrit;
         continue;
       }
       const o = operationsPaypal(texte, an);
       if (!o.operations) { erreurs.push(`${f.nom} : aucune opération ${an} lue`); continue; }
       o.mois.forEach((m) => mois.add(m));
-      lu = lu ? { ...lu, operations: lu.operations + o.operations, debits: lu.debits + o.debits } : { releve: `${f.dossier}/${f.nom}`, operations: o.operations, debits: o.debits };
+      releves.push(`${f.dossier}/${f.nom}`);
+      pdf = pdf ? { operations: pdf.operations + o.operations, debits: pdf.debits + o.debits } : o;
     } catch (e) { erreurs.push(`${f.nom} : ${/** @type {any} */ (e).message}`); }
   }
-  if (!lu) return { etat: 'non vérifié', du, erreur: `relevé PayPal illisible (${erreurs.join(' ; ')})` };
+  if (!releves.length) return { etat: 'non vérifié', du, erreur: `relevé PayPal illisible (${erreurs.join(' ; ')})` };
+  const lu = /** @type {any} */ ({ releve: releves[0], ...(releves.length > 1 ? { releves } : {}), operations: pdf ? pdf.operations : 0, debits: pdf ? pdf.debits : 0, ...(erreurs.length ? { erreurs } : {}) });
+  if (lignes.length) {
+    // remboursements cherchés dans tous les exports à la fois
+    const d = depensesPaypal(lignes, an);
+    Object.assign(lu, { operations: lu.operations + d.operations, debits: lu.debits + d.depenses.length, depenses: d.depenses, annulees: d.annulees, ...(d.illisibles.length ? { illisibles: d.illisibles } : {}) });
+    // relecture du 06/12 : export sans nom de titulaire et sans aucune dépense (ex. PayPal d'une société, que des recettes) : jamais « lu »
+    if (sansNom && !d.depenses.length) return { etat: 'à vérifier', du, ...lu, alerte: `export PayPal sans nom de titulaire et sans aucune dépense : rien ne prouve que c'est le PayPal perso (export d'une société ?) : à vérifier` };
+    if (sansNom) lu.preuve = 'à prouver';
+  }
   if (periodes.length) lu.periode = { du: periodes.map((p) => p.du).sort()[0], au: periodes.map((p) => p.au).sort().at(-1) };
+  const raisons = periodes.flatMap((p) => p.raisons);
   const manquants = MOIS.filter((_, i) => !mois.has(i + 1));
   if (!manquants.length) return { etat: 'lu', du, ...lu };
-  const dates = lu.periode ? ` (relevé du ${fr(lu.periode.du)} au ${fr(lu.periode.au)})` : '';
+  const dates = lu.periode ? ` (relevé du ${fr(lu.periode.du)} au ${fr(lu.periode.au)}${raisons.length ? ` ; ${raisons.join(' ; ')}` : ''})` : '';
   return du ? { etat: 'partiel', du, ...lu, manquants, alerte: `relevé partiel, mois manquants : ${manquants.join(', ')}${dates}` } : { ...aVenir(`relevé partiel lu, mois manquants : ${manquants.join(', ')}${dates}`), ...lu };
 }
 
@@ -161,9 +181,12 @@ export function ligneBanquePerso(banque) {
     p.etat === 'lu' ? `PayPal : relevé lu, 12 mois (${s(p.operations, 'opération')} en ${p.releve ? p.releve.split('/').at(-1) : '?'}, dont ${s(p.debits, 'débit')})` : `PayPal : ${p.alerte || p.erreur || p.texte || p.etat}`,
     // 06/12 (COL5, PayPal jugé) : chaque dépense PayPal jugée comme un débit perso (api/_paypal.js) ; relevé lu sans export CSV = non jugé
     ...(p.juge ? [textePaypalJuge(p.juge)] : p.etat === 'lu' ? ['dépenses PayPal non jugées une à une (relevé sans export CSV d\'activité : PayPal › Activité › Télécharger)'] : []),
+    // relecture du 06/12 : lignes illisibles (bloquant) et fichiers PayPal non lus dits même si un autre relevé est lu
+    ...((p.illisibles || []).length ? [`PayPal : ${s(p.illisibles.length, 'ligne')} illisible${p.illisibles.length > 1 ? 's' : ''} (${p.illisibles.join(' ; ')})`] : []),
+    ...((p.erreurs || []).length ? [`PayPal, fichiers non lus : ${p.erreurs.join(' ; ')}`] : []),
     ...((j.nonRepris || []).length ? [`non repris : ${j.nonRepris.map((n) => `${n.compte} (${n.raison})`).join(', ')}`] : [])
   ];
-  return { texte: `Banque perso : ${morceaux.join(' ; ')}`, bloquant: !!j.bloquant || p.etat !== 'lu' || !p.juge || !!p.juge.bloquant, paypal: p, nonRepris: j.nonRepris || [] };
+  return { texte: `Banque perso : ${morceaux.join(' ; ')}`, bloquant: !!j.bloquant || p.etat !== 'lu' || !p.juge || !!p.juge.bloquant || !!(p.illisibles || []).length, paypal: p, nonRepris: j.nonRepris || [] };
 }
 
 /** Raison d'exempter une année de la ligne banque (déposée ou close), ou null si l'année est suivie.

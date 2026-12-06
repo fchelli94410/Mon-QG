@@ -396,16 +396,22 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
 }
 // décisions du pointage (« Pointage décisions.json », clé « PayPal|date|montant » posée par decider_lmnp) ; tests : deps.decisionsLmnp.
 // Fichier illisible : jugé sans elles (jamais plus vert), et c'est dit.
-async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps) {
-  let decisions = deps.decisionsLmnp || {}, erreur;
-  if (!lire && !deps.decisionsLmnp) decisions = await import('./_lmnp.js').then((m) => m.contenuJson(at, m.decisionsChemin(Number(an)))).then((d) => d || {}, (e) => { if (e.reconnect) throw e; erreur = `décisions du pointage non lues (${e.message})`; return {}; });
+async function jugerPaypalPerso(at, an, depenses, pointage, lire, deps, annulees = []) {
+  const d0 = deps.decisionsLmnp;
+  const lireDec = d0 !== undefined ? async () => (typeof d0 === 'function' ? d0() : d0) : lire ? async () => ({}) : () => import('./_lmnp.js').then((m) => m.contenuJson(at, m.decisionsChemin(Number(an))));
+  let erreur;
+  const decisions = await Promise.resolve().then(lireDec).then((d) => {
+    if (d === null || d === undefined) return {};
+    if (typeof d !== 'object' || Array.isArray(d)) { erreur = 'décisions du pointage illisibles : dépenses PayPal jugées sans elles'; return {}; }
+    return d;
+  }, (e) => { if (e.reconnect) throw e; erreur = `décisions du pointage non lues (${e.message}) : dépenses PayPal jugées sans elles`; return {}; });
   const { jugerPaypal } = await import('./_paypal.js');
-  return { ...jugerPaypal(depenses, { pointage, decisions, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
+  return { ...jugerPaypal(depenses, { pointage, decisions, annulees, maintenant: deps.aujourdhui ? Date.parse(deps.aujourdhui + 'T12:00:00Z') : Date.now() }), ...(erreur ? { erreur } : {}) };
 }
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
-export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string }} */ ({})) {
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string, decisionsLmnp?: any }} */ ({})) {
   // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
@@ -421,9 +427,12 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null, de
     // relevé de l'année N demandé à partir du 15/01/N+1 seulement : avant, jamais bloquant (Ligne d'arrivée, bilan de nuit)
     const paypal = { ...p0, du: auj >= bp.paypalDemandeLe(Number(an)) };
     // 06/12 (COL5, PayPal jugé) : dépenses de l'export CSV jugées avec le pointage et ses décisions (api/_paypal.js)
-    if (Array.isArray(p0.depenses)) { paypal.juge = await jugerPaypalPerso(at, an, p0.depenses, p, lire, deps); delete paypal.depenses; } // dépenses gardées une fois (juge.lignes)
-    const pj = !!(paypal.juge && paypal.juge.bloquant);
-    return { juge: { ...juge, lignes: undefined, paypal, bloquantDebits: juge.bloquant || pj, bloquant: juge.bloquant || pj || (paypal.du && paypal.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
+    // relecture du 06/12 : export sans nom de titulaire = preuve par le contenu (financements retrouvés), sinon « à vérifier » ;
+    // relevé lu sans jugement (PDF) ou lignes illisibles : bloquant, comme sur la feuille
+    let pp = /** @type {any} */ (paypal);
+    if (Array.isArray(p0.depenses)) { pp.juge = await jugerPaypalPerso(at, an, p0.depenses, p, lire, deps, p0.annulees); delete pp.depenses; pp = (await import('./_paypal.js')).preuvePaypal(pp); } // dépenses gardées une fois (juge.lignes)
+    const pj = !!(pp.juge && pp.juge.bloquant) || !!(pp.illisibles || []).length || (pp.etat === 'lu' && !pp.juge);
+    return { juge: { ...juge, lignes: undefined, paypal: pp, bloquantDebits: juge.bloquant || pj, bloquant: juge.bloquant || pj || (pp.du && pp.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
   }
   const { FCI, CHELSY } = await import('./_config.js');
   const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;

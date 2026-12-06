@@ -304,7 +304,7 @@ export async function deciderPointage(at, an, cle, decision) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
   an = anValide(an);
   if (!an) return { erreur: 'année illisible' };
-  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d$/.test(String(cle || '')) || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
+  if (!/^[^|]+\|20\d\d-\d\d-\d\d\|\d+,\d\d(\|r\d{1,2})?$/.test(String(cle || '')) /* 06/12 : « |r2 » = 2e paiement PayPal identique du jour */ || !/^(perso|lmnp.{0,40}|(?:fci|chelsy)(?:: ?[^|]{1,80})?)$/i.test(String(decision || ''))) return { erreur: 'décision illisible' };
   const ecrire = (chemin, obj) => fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
     .then((r) => { if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')'); });
   const decisions = await lireJsonStrict(at, decisionsChemin(an));

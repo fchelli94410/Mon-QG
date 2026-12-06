@@ -371,7 +371,11 @@
     "re": "\\bFCI\\b|chelsy"
    },
    "demandeLe": "01-15",
-   "noteDates": "Le relevé PayPal de l'année N ne peut être complet qu'après le 31/12 : il n'est demandé qu'à partir du 15/01/N+1 (avant : « à venir », jamais bloquant pour la Ligne d'arrivée ni la nuit). « lu » exige un relevé au nom de Franck (nom ou adresse mail), sans nom de société, couvrant les 12 mois."
+   "noteDates": "Le relevé PayPal de l'année N ne peut être complet qu'après le 31/12 : il n'est demandé qu'à partir du 15/01/N+1 (avant : « à venir », jamais bloquant pour la Ligne d'arrivée ni la nuit). « lu » exige un relevé au nom de Franck (nom ou adresse mail), sans nom de société, couvrant les 12 mois.",
+   "regles": [
+    "personnel"
+   ],
+   "noteRegles": "06/12 (relecture COL5) : raisons des règles « sans facture » du pointage (config/pointage.json › sansFacture) qui valent aussi pour un nom de marchand PayPal (Bolt, Uber… = personnel). Les autres règles visent des libellés bancaires (« virement entre tes comptes ») et ne s'appliquent jamais à un nom de marchand."
   },
   "feuilleDepuis": 2026,
   "noteFeuille": "La ligne banque de la feuille de contrôle perso ne vaut que pour les années pas encore déposées, à partir de 2026 ; une année déposée (cases2042.source = PDF de la déclaration déposée) ou close (config/lmnp.json › anneesCloses) en est exemptée."
