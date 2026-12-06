@@ -3,6 +3,8 @@
 // et ses cases en manque attendues depuis son dernier passage = « non vérifié » (à vérifier) ; une case reçue avec sa pièce reste
 // verte ; boîte jamais connectée (cf@) ou jamais lue (Gmail) = toutes les cases en manque de ses sources « non vérifiées » et
 // alerte mineure « en attente de Franck » ; Indésirables : domaine ancré + SPF/DKIM. Lancé avec TZ=Europe/Paris (npm test).
+import { TEMOIN } from '../api/_controle_quotidien.js';
+const sourcesTemoin = async () => JSON.parse(JSON.stringify(TEMOIN)); // V4 : contrôle quotidien sur le jeu témoin (aucun réseau)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -150,12 +152,12 @@ test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et G
   assert.deepEqual(await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T, conf }), []);
   // dans le bilan de nuit : cf@ et Gmail ne remettent pas le compteur à 0 ; la boîte en panne, oui
   const b = memoire({ sauvegarde: { quand: '2026-12-06T02:00:00Z' }, [CLE_PASSAGES]: frais });
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], sourcesControle: sourcesTemoin, echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T });
   assert.deepEqual(r.bloquantes, []);
   assert.ok(r.mineures.some((x) => /^boîtes mail : en attente de Franck : cf@/.test(x)));
   assert.equal(r.compteur.n, 1);
   b.m.set(CLE_PASSAGES, vieux);
-  const r2 = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T + 24 * H });
+  const r2 = await bilanNuit({ ...b, robotsEnPanne: async () => [], sourcesControle: sourcesTemoin, echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T + 24 * H });
   assert.ok(r2.bloquantes.some((x) => /^boîtes mail : fchelli@altedis\.com/.test(x)), r2.bloquantes.join(' | '));
   assert.equal(r2.compteur.n, 0);
 });
