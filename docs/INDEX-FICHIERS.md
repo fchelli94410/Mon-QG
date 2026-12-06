@@ -53,6 +53,7 @@
 | `api/_banque_entrees.js` | La banque juge aussi les entrées d'argent de FCI et Chelsy (COL12, 06/12) : crédit reconnu (règle du relevé ou famille connue : coupons, dividendes, loyers, remboursements, intérêts) = classé ; inconnu = question obligatoire (decider_gestion) ; mois couvert sans entrée = sans objet |
 | `api/_lmnp_entrees.js` | La banque LMNP juge aussi les entrées d'argent (COL12, 06/12) : recette de l'onglet Recettes (même montant à ±3 jours) ou versement d'une plateforme rapproché = classée ; virement entre tes comptes classé ; inconnue = question « c'est quoi ? » (decider_lmnp, libellé gardé) |
 | `api/_facturx.js` | Factures électroniques reçues (COL10, 06/12) : lit le XML d'un PDF Factur-X, d'un UBL ou d'un CII (fournisseur, n°, date, HT, TVA, TTC, SIREN), sans plateforme ni abonnement ; le fichier d'origine n'est jamais modifié |
+| `api/_facture_controle.js` | Contrôles d'une facture de société (COL21, 06/12) : nom du client (Altedis ou autre = « à refaire au nom de FCI » ; illisible = « client non lu »), devise et rapprochement du débit en euros à 3 % près, fournisseur hors UE sans TVA = « TVA autoliquidée à vérifier » ; listes dans config/factures.json ; lancé par le robot des pièces à chaque lecture, pièces déjà lues relues sans IA (op `pieces-controle`, job « controle » de pieces.yml), montré par etat_gestion |
 | `api/_cloture.js` | Verrou des écritures, option B (S2, 05/12) : à la signature d’un exercice passé, instantané déposé dans OneDrive sans écraser et empreinte gardée ; recalculé chaque nuit, un centime de différence = alerte bloquante |
 | `api/_controles_compta.js` | Contrôles bloquants des déclarations (lot 2, 05/12) : terrain amorti, amortissement qui crée un déficit, composants ≠ prix hors terrain, 2042 C PRO ≠ 2031, compte du 3916 disparu ; seuils LMP 23 000 € / autres revenus et 100-120 nuits (L13, 06/12) |
 | `api/_locataires.js` | Quarantaine locataires (SEC2, 05/12) : pièce d’identité, dossier de location, garant, avis d’impôt dans 11.LMNP… jamais lus ni envoyés à l’IA (règles dans config/lmnp.json « locataires ») |
@@ -180,6 +181,7 @@
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
 | `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
+| `config/factures.json` | Contrôles des factures de société (COL21) : noms attendus de FCI et Chelsy, anciens noms à refaire (Altedis), étiquettes du client, taux des devises par année (années estimées), tolérance de 5 %, formes de société, pays de l'UE et hors UE, pays des fournisseurs connus |
 
 ## .github/workflows/ — robots planifiés
 | Fichier | Rôle |

@@ -92,6 +92,27 @@ jobs:
             [ "$(echo "$R" | jq -r '.ok // empty' 2>/dev/null)" = "true" ] || { echo "::warning::$D : taux de fiches sous 100 % ou non mesuré"; ROUGE=1; }
           done
           [ "$ROUGE" = 0 ] || { echo 'au moins un outil sous 100 % de fiches : alerte'; exit 1; }
+  # 06/12 (COL21) : factures de FCI et Chelsy déjà lues avant le contrôle (ou changées depuis) : client, devise et TVA autoliquidée
+  # relus sur le texte, sans IA, par lots bornés. Les nouvelles pièces sont contrôlées dès leur lecture (job fiches).
+  # Jamais rouge pour une alerte (elle est montrée par etat_gestion) ; orange si le lot ne répond pas.
+  controle:
+    needs: fiches
+    if: always() && !inputs.domaine
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Contrôler les factures déjà lues de FCI et Chelsy
+        run: |
+          for D in fci chelsy; do
+            for i in $(seq 1 15); do
+              JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+              R=$(curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=pieces-controle&domaine=$D" || echo '{}')
+              echo "$D $i : $(echo "$R" | jq -c '{suivis, controles, alertes, restants, erreurs, fin, message}' 2>/dev/null || echo 'réponse illisible')"
+              [ "$(echo "$R" | jq -r '.fin // empty' 2>/dev/null)" = "true" ] && break
+              [ "$(echo "$R" | jq -r '.controles // 0' 2>/dev/null)" = "0" ] && { echo "::warning::$D : lot sans contrôle, la suite au prochain tour"; break; }
+              sleep 2
+            done
+          done
   # 06/12 (CON2) : export complet (CSV + PDF) déposé dans OneDrive « Exports Mon QG/AAAA-MM », une fois par mois : la première
   # nuit du mois où il réussit (sinon refait la nuit suivante). Rouge : dépôt refusé ou export qui ne se relit pas.
   export:

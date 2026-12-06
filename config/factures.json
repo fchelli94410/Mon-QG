@@ -1,0 +1,316 @@
+{
+ "//": "06/12/2026 (COL21, DC14) : contrôles lus sur chaque facture d'une société (api/_facture_controle.js). Listes ici, jamais dans le code.",
+ "societes": {
+  "fci": {
+   "nom": "FCI Consulting",
+   "noms": [
+    "FCI Consulting",
+    "F.C.I. Consulting",
+    "FCI"
+   ]
+  },
+  "chelsy": {
+   "nom": "Chelsy Invest",
+   "noms": [
+    "Chelsy Invest",
+    "Chelsy"
+   ]
+  }
+ },
+ "//autres": "Noms qui ne doivent plus figurer comme client d'une facture de société (ancienne société, nom personnel) : facture à refaire au nom de la société.",
+ "autresClients": [
+  "Altedis",
+  "Franck Chelli",
+  "Chelli Franck"
+ ],
+ "etiquettesClient": [
+  "factur[ée]e? [àa]",
+  "adress[ée]e? [àa]",
+  "client",
+  "destinataire",
+  "adresse de facturation",
+  "bill(?:ed)? to",
+  "invoice to",
+  "sold to",
+  "customer",
+  "billing address",
+  "issued to"
+ ],
+ "motsFacture": [
+  "facture",
+  "invoice",
+  "receipt",
+  "re[çc]u",
+  "avoir",
+  "credit note"
+ ],
+ "devises": {
+  "toleranceRapprochement": 0.03,
+  "//taux": "Taux moyen de l'année : 1 unité de la devise = taux € (moyenne BCE ; 2026 estimé, à remplacer par la moyenne réelle). Un taux lu sur la facture ou donné passe avant.",
+  "taux": {
+   "USD": {
+    "2024": 0.924,
+    "2025": 0.885,
+    "2026": 0.86,
+    "defaut": 0.9
+   },
+   "GBP": {
+    "2024": 1.181,
+    "2025": 1.17,
+    "2026": 1.15,
+    "defaut": 1.17
+   },
+   "CHF": {
+    "2024": 1.05,
+    "2025": 1.07,
+    "2026": 1.07,
+    "defaut": 1.06
+   },
+   "CAD": {
+    "2024": 0.676,
+    "2025": 0.64,
+    "2026": 0.62,
+    "defaut": 0.65
+   },
+   "AUD": {
+    "2024": 0.61,
+    "2025": 0.575,
+    "2026": 0.56,
+    "defaut": 0.59
+   }
+  },
+  "marques": {
+   "USD": [
+    "US\\$",
+    "USD",
+    "(?<![A-Za-z])\\$"
+   ],
+   "CAD": [
+    "CAD",
+    "CA\\$",
+    "(?<![A-Z])C\\$"
+   ],
+   "AUD": [
+    "AUD",
+    "AU\\$",
+    "(?<![A-Z])A\\$"
+   ],
+   "GBP": [
+    "GBP",
+    "£"
+   ],
+   "CHF": [
+    "CHF"
+   ],
+   "EUR": [
+    "EUR",
+    "€"
+   ]
+  },
+  "//tolerance": "±3 % comme l'exigence COL21 du cahier ; un passage à 5 % (frais de change de la carte) demande l'accord de Franck.",
+  "tauxEstimes": [
+   "2026"
+  ]
+ },
+ "paysUE": {
+  "AT": [
+   "Austria",
+   "Autriche",
+   "Österreich"
+  ],
+  "BE": [
+   "Belgium",
+   "Belgique",
+   "België"
+  ],
+  "BG": [
+   "Bulgaria",
+   "Bulgarie"
+  ],
+  "HR": [
+   "Croatia",
+   "Croatie"
+  ],
+  "CY": [
+   "Cyprus",
+   "Chypre"
+  ],
+  "CZ": [
+   "Czech Republic",
+   "Czechia",
+   "République tchèque",
+   "Tchéquie"
+  ],
+  "DK": [
+   "Denmark",
+   "Danemark"
+  ],
+  "EE": [
+   "Estonia",
+   "Estonie"
+  ],
+  "FI": [
+   "Finland",
+   "Finlande"
+  ],
+  "FR": [
+   "France"
+  ],
+  "DE": [
+   "Germany",
+   "Allemagne",
+   "Deutschland"
+  ],
+  "GR": [
+   "Greece",
+   "Grèce"
+  ],
+  "HU": [
+   "Hungary",
+   "Hongrie"
+  ],
+  "IE": [
+   "Ireland",
+   "Irlande"
+  ],
+  "IT": [
+   "Italy",
+   "Italie",
+   "Italia"
+  ],
+  "LV": [
+   "Latvia",
+   "Lettonie"
+  ],
+  "LT": [
+   "Lithuania",
+   "Lituanie"
+  ],
+  "LU": [
+   "Luxembourg"
+  ],
+  "MT": [
+   "Malta",
+   "Malte"
+  ],
+  "NL": [
+   "Netherlands",
+   "Pays-Bas",
+   "Nederland"
+  ],
+  "PL": [
+   "Poland",
+   "Pologne",
+   "Polska"
+  ],
+  "PT": [
+   "Portugal"
+  ],
+  "RO": [
+   "Romania",
+   "Roumanie"
+  ],
+  "SK": [
+   "Slovakia",
+   "Slovaquie"
+  ],
+  "SI": [
+   "Slovenia",
+   "Slovénie"
+  ],
+  "ES": [
+   "Spain",
+   "Espagne",
+   "España"
+  ],
+  "SE": [
+   "Sweden",
+   "Suède",
+   "Sverige"
+  ]
+ },
+ "paysHorsUE": {
+  "US": [
+   "United States",
+   "United States of America",
+   "USA",
+   "U\\.S\\.A\\.",
+   "États-Unis",
+   "Etats-Unis",
+   "(?:California|Delaware|New York|Washington),? \\d{5}",
+   "[A-Z][a-z]+, (?:CA|NY|WA|TX|MA|DE|IL|CO|OR|FL|GA|NJ|PA|VA|NC|UT|AZ) \\d{5}"
+  ],
+  "GB": [
+   "United Kingdom",
+   "Royaume-Uni",
+   "England",
+   "UK"
+  ],
+  "CH": [
+   "Switzerland",
+   "Suisse",
+   "Schweiz"
+  ],
+  "CA": [
+   "Canada"
+  ],
+  "SG": [
+   "Singapore",
+   "Singapour"
+  ],
+  "AU": [
+   "Australia",
+   "Australie"
+  ],
+  "IL": [
+   "Israel",
+   "Israël"
+  ],
+  "HK": [
+   "Hong Kong"
+  ],
+  "CN": [
+   "China",
+   "Chine"
+  ],
+  "NO": [
+   "Norway",
+   "Norvège"
+  ]
+ },
+ "//fournisseurs": "Pays connu d'un fournisseur (prioritaire sur le texte). Un fournisseur qui facture depuis l'UE (entité irlandaise, par exemple) se corrige ici.",
+ "fournisseursPays": {
+  "anthropic": "US",
+  "openai": "US",
+  "vercel": "US",
+  "github": "US",
+  "airtable": "US",
+  "notion": "US",
+  "make": "CZ",
+  "ovh": "FR",
+  "hostinger": "LT"
+ },
+ "formesSociete": [
+  "SAS",
+  "SASU",
+  "SARL",
+  "EURL",
+  "SA",
+  "SCI",
+  "SNC",
+  "Ltd",
+  "Limited",
+  "Inc",
+  "LLC",
+  "LLP",
+  "GmbH",
+  "BV",
+  "PBC",
+  "Corp",
+  "Corporation",
+  "PLC",
+  "AG",
+  "SL",
+  "SRL"
+ ]
+}

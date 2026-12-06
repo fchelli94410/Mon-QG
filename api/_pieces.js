@@ -10,6 +10,7 @@
 
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
 import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
+import { controleDePiece, CLE_CONTROLE } from './_facture_controle.js'; // 06/12 (COL21) : client, devise, TVA autoliquidée
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'];
@@ -167,12 +168,21 @@ export function depotSupabase(opts = {}) {
       await appel(`${TABLE}?on_conflict=id`, { method: 'POST', body: JSON.stringify(lignes), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
     },
     // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
-    async facturesEcrire(l) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: CLE_FACTURE + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
+    async facturesEcrire(l, prefixe = CLE_FACTURE) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: prefixe + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     async listeLire(c) { const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] && Date.now() - Date.parse(l[0].maj) < LISTE_MS ? l[0].valeur : null; },
     async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     // 06/12 (CON1) : registre des empreintes dans qg_etat (sans durée de vie), et toutes les fiches lues (par pages de 1 000)
     async etatLire(c) { const l = (await appel(`qg_etat?select=valeur&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] ? l[0].valeur : null; },
-    async etatPrefixe(p) { return ((await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}`)) || []).map((/** @type {any} */ l) => l.valeur); },
+    // 06/12 (COL21) : par pages de 1 000 (les contrôles des factures dépassent la limite d'une seule lecture)
+    async etatPrefixe(p) {
+      const out = [];
+      for (let n = 0; n < 50; n++) {
+        const l = (await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}&order=cle&limit=1000&offset=${n * 1000}`)) || [];
+        out.push(...l.map((/** @type {any} */ x) => x.valeur));
+        if (l.length < 1000) break;
+      }
+      return out;
+    },
     async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
     async toutes() {
       const out = [];
@@ -194,7 +204,7 @@ export function depotMemoire(depart = [], { panne = null } = {}) {
     async lire(ids) { if (panne) throw new Error(panne); return new Map(ids.filter((i) => t.has(i)).map((i) => [i, { ...t.get(i) }])); },
     async ecrire(lignes) { if (panne) throw new Error(panne); for (const l of lignes) t.set(l.id, { ...(t.get(l.id) || {}), ...l }); },
     factures: new Map(),
-    async facturesEcrire(l) { if (panne) throw new Error(panne); for (const x of l) this.factures.set(CLE_FACTURE + x.id, x.facture); },
+    async facturesEcrire(l, prefixe = CLE_FACTURE) { if (panne) throw new Error(panne); for (const x of l) { this.factures.set(prefixe + x.id, x.facture); if (prefixe !== CLE_FACTURE) etat.set(prefixe + x.id, x.facture); } },
     etat,
     async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
     async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
@@ -225,9 +235,12 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) return { ...base, ...vide, erreur: 'illisible : ' + String((lu && lu.erreur) || 'texte vide').slice(0, 150), ...emp };
   let r = null;
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
-  if (!r || !r.out) return { ...base, ...vide, ...ficheFacture(vide, lu.facture), erreur: 'ia indisponible', ...emp };
+  // 06/12 (COL21) : facture d'une société : client, devise et TVA autoliquidée lus (api/_facture_controle.js), gardés à part
+  const ctl = (fi) => { const c = controleDePiece(f, texte, { facture: lu.facture, fournisseur: fi.fournisseur, annee: String(fi.periode || '').slice(0, 4) || null }); return c ? { controle: c } : {}; };
+  if (!r || !r.out) { const fi = { ...vide, ...ficheFacture(vide, lu.facture) }; return { ...base, ...fi, erreur: 'ia indisponible', ...emp, ...ctl(fi) }; }
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
-  return { ...base, ...fiche, ...ficheFacture(fiche, lu.facture), erreur: null, ...emp };
+  const fi = { ...fiche, ...ficheFacture(fiche, lu.facture) };
+  return { ...base, ...fi, erreur: null, ...emp, ...ctl(fi) };
 }
 
 // 06/12 (COL10) : facture électronique (Factur-X, UBL, CII) : fournisseur, TTC et date viennent du XML, jamais de l'IA.
@@ -279,11 +292,13 @@ export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, i
     const lus = await Promise.all(lot.map((f) => lireBornee(f, { lire, ia, limiteMs, essai: numeroEssai(connues.get(f.id)) + 1 })));
     // 06/12 (CON1) : l'empreinte n'est pas une colonne de qg_pieces : mise à part, la fiche seule est écrite
     for (const x of lus) if (x.empreinte) empreintes.push({ id: x.id, nom: x.nom, modifie: x.modifie, ...x.empreinte });
-    const fiches = lus.map(({ empreinte: _e, facture: _f, ...x }) => x);
+    const fiches = lus.map(({ empreinte: _e, facture: _f, controle: _c, ...x }) => x);
     await depot.ecrire(fiches); // écrites tout de suite : un lot coupé par le temps ne perd rien
     // 06/12 (COL10) : détail des factures électroniques gardé à côté de la fiche (la table qg_pieces n'a pas ces colonnes)
     const factures = lus.filter((x) => x.facture).map((x) => ({ id: x.id, facture: x.facture }));
     if (factures.length) await depot.facturesEcrire(factures);
+    const controles = lus.filter((x) => x.controle).map((x) => ({ id: x.id, facture: x.controle })); // 06/12 (COL21)
+    if (controles.length) await depot.facturesEcrire(controles, CLE_CONTROLE);
     lues.push(...fiches);
   }
   const erreurs = lues.filter((x) => x.erreur).map((x) => ({ nom: x.nom, erreur: x.erreur }));
