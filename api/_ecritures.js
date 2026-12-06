@@ -112,13 +112,28 @@ export function dansExercice(operations, an) {
 }
 
 /**
+ * Numérotation continue et chronologique par journal (S1) : écritures triées par date (ordre gardé à date égale), puis
+ * <journal>1, <journal>2… Rend de nouvelles écritures, sans toucher aux lignes.
+ * @param {any[]} ecritures
+ */
+export function numeroter(ecritures) {
+  const n = new Map();
+  return [...ecritures].map((e, i) => ({ e, i })).sort((a, b) => (a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : a.i - b.i))
+    .map(({ e }) => { const k = (n.get(e.journal) || 0) + 1; n.set(e.journal, k); return { ...e, num: `${e.journal}${k}` }; });
+}
+
+/**
  * Comptabilité d'une année tenue par l'outil : à-nouveaux + opérations → FEC → relu.
  * @param {{ an: number, balancePrecedente: any[], decision?: any, operations?: any[] }} p
  */
 export function tenirAnnee({ an, balancePrecedente, decision = {}, operations = [] }) {
   const ouv = aNouveaux(balancePrecedente, { an, decision });
   const ops = passer(operations, { an });
-  const fec = genererFEC([ouv.ecriture, ...ops.ecritures], { an });
+  // 06/12 (S1) : libellé de compte repris de la balance de l'an dernier quand l'opération n'en porte pas ; numéros continus
+  // par journal, dans l'ordre des dates (Test Compta Demat refuse les trous) ; un compte sans libellé reste vide (signalé)
+  const libs = new Map((balancePrecedente || []).map((x) => [String(x.num), x.lib || '']));
+  for (const e of ops.ecritures) for (const l of e.lignes) if (!l.compteLib && libs.get(l.compte)) l.compteLib = libs.get(l.compte);
+  const fec = genererFEC(numeroter([ouv.ecriture, ...ops.ecritures]), { an });
   const lu = parseFEC(fec.texte);
   const erreurs = [...ouv.erreurs, ...ops.erreurs, ...fec.erreurs, ...(lu.erreurs || [])];
   return { an, texte: fec.texte, fec: { ...lu, nom: `FEC ${an} tenu par Mon QG`, annee: an }, affectation: ouv.affectation, points: ouv.points, erreurs };

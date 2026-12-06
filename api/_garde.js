@@ -227,6 +227,10 @@ export async function papiers({ annee } = {}) {
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
   if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
+  // 06/12 (S1, S7) : tâches manuelles (Test Compta Demat du FEC de l'exercice clos l'an dernier, créée seulement après la
+  // clôture et à partir du premier FEC produit par Mon QG ; SIE pour Chelsy) : une seule fois chacune (source_id unique),
+  // jamais cochées par l'outil
+  for (const t of (await import('./_societes_annuel.js')).tachesAnnuelles(y - 1, { aujourdhui: quand })) await tacheGarde(t, t.date || quand);
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
   return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
 }

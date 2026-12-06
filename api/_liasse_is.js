@@ -316,5 +316,10 @@ export async function declarationSociete(op, texteAn, jeton) {
   // exercice précédent (catégorie micro / petite sur deux exercices) : depuis la balance de la configuration seulement (pas de lecture en plus)
   const avant = cfgOp.liasse && cfgOp.liasse.annees && cfgOp.liasse.annees[String(an - 1)] ? liasseSociete(cfgOp, an - 1, null) : null;
   const suivi = S.suiviSociete(cfgOp, an, { comptes, liasse: r, liasseAvant: avant, fecPresents: at ? fecPresents : null });
-  return { ...r, feuille, suivi, horsLigne: !at };
+  // 06/12 (S1, S5, S7) : FEC conforme (tout échec bloque : erreur et pas de feuille), comptes annuels et projet de décision,
+  // déclarations de TVA = balance ; état du serveur lu seulement en ligne (hors ligne : rien de lu, donc rien de vert)
+  const lire = at ? (await import('./_souvenirs.js')).etatLire : async () => ({});
+  const annuel = await (await import('./_societes_annuel.js')).suiviAnnuel(op, cfgOp, an, { r, comptes, lire });
+  if (annuel.bloquants.length) return { ...r, erreurs: [...(r.erreurs || []), ...annuel.bloquants], feuille: null, suivi, annuel, horsLigne: !at };
+  return { ...r, feuille, suivi, annuel, horsLigne: !at };
 }
