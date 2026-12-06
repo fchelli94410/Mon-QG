@@ -115,6 +115,12 @@ foreach ($f in $d.chemins) {
 }
 $ranges = @(); $sans = @()
 foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
+if ($ranges.Count -and $env:QG_AUTO -eq '1') {
+  # mode de nuit (demande de Franck 06/12) : tout est rangé sans rien afficher, seuls les numéros sont écrits
+  $ok = @(); foreach ($l in $ranges) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] }
+  $ranges = $null; $L = $null
+  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Sans mot de passe : ' + ($sans -join ', ')); exit 0
+}
 if ($ranges.Count) {
   Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
   foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
@@ -199,18 +205,22 @@ export function cheminsTableau(env = process.env) {
   // le tableau Excel (sans numéro de version) passe en premier : c'est le tableau en cours de Franck
   return [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
 }
-function importer() {
+function importer(auto = false) {
+  const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
+  if (auto && fs.existsSync(marque)) return;
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
-  const r = spawnSync(cmd.exe, cmd.args, { env, stdio: 'inherit' });
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
+  const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
+  if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
   for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
     const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
     if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
   }
-  process.exit(r.status ?? 1);
+  if (!auto) process.exit(r.status ?? 1);
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (lanceIci && process.argv.includes('--ranger')) await ranger();
 if (lanceIci && process.argv.includes('--importer')) importer();
+if (lanceIci && process.argv.includes('--importer-auto')) importer(true);
