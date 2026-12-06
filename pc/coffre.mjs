@@ -78,14 +78,29 @@ $W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 $L = [ordered]@{}; $lus = @()
 foreach ($f in $d.chemins) {
   if (-not (Test-Path -LiteralPath $f)) { continue }
+  $lignes = @()
   try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
-    $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close(); $z.Dispose(); $fs.Dispose() }
+    if ($f -like '*.xlsx') {
+      $S = @(); $e = $z.GetEntry('xl/sharedStrings.xml')
+      if ($e) { $r = New-Object IO.StreamReader($e.Open()); [xml]$sx = $r.ReadToEnd(); $r.Close(); $S = @($sx.sst.si | ForEach-Object { $_.InnerText }) }
+      $r = New-Object IO.StreamReader($z.GetEntry('xl/worksheets/sheet1.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close()
+      foreach ($row in $x.worksheet.sheetData.row) {
+        $c = @('') * 12
+        foreach ($k in @($row.c)) { $col = [int][char]($k.r -replace '\d', '')[0] - 65; $v = [string]$k.v
+          if ($k.t -eq 's') { $v = $S[[int]$v] } elseif ($k.t -eq 'inlineStr') { $v = $k.is.InnerText }
+          if ($col -ge 0 -and $col -lt 12) { $c[$col] = ([string]$v).Trim() } }
+        $lignes += ,$c }
+    } else {
+      $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close()
+      $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
+      foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
+        $lignes += ,@(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() }) }
+    }
+    $z.Dispose(); $fs.Dispose() }
   catch { continue }
-  $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
-  if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { @('MDP','Homonyme') -contains $_.InnerText.Trim() }).Count) { continue }
+  if (-not @($lignes | Where-Object { @($_ | Where-Object { @('MDP','Homonyme') -contains $_ }).Count }).Count) { continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}
-  foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
-    $c = @(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() })
+  foreach ($c in $lignes) {
     if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
@@ -177,8 +192,10 @@ export function cheminsTableau(env = process.env) {
   const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
   const dossiers = ['Bureau', path.join('Bureau', 'Anciennes versions sites')];
-  return racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
+  const word = racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
     .sort((a, b) => Number(b.match(/v(\d+)\.docx$/)[1]) - Number(a.match(/v(\d+)\.docx$/)[1]));
+  // le tableau Excel (sans numéro de version) passe en premier : c'est le tableau en cours de Franck
+  return [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
 }
 function importer() {
   const cmd = commandeCoffre('importer', 'MonQG:import');
