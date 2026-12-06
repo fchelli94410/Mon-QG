@@ -130,6 +130,37 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
   return lignes;
 }
 
+// 06/12 : dépenses PayPal perso (lignes de api/_paypal.js › jugerPaypal) décidées « fci: … » ou « chelsy: … » par Franck, ou course
+// Bolt/Uber proposée FCI par défaut : dépense de la société payée de ta poche → note de frais du mois, une seule fois. Jamais deux
+// fois : prélèvement PayPal de la banque rapproché (via) ou débit « PayPal » du même montant (0 à 7 jours après) déjà dans la note ;
+// la question « c'est pour FCI ? » de ce prélèvement disparaît. « perso », « lmnp … » : rien. Mois faits à la main : rien.
+export function ajouterPaypal(lignes, paypal, justifsSocietes = {}) {
+  const deja = new Map(lignes.map((l) => [l.cle, l]));
+  const pris = new Set(lignes.filter((l) => l.justif).flatMap((l) => String(l.justif).split(' + ')));
+  const servis = new Set(), questions = new Set(), ajout = [];
+  for (const x of paypal || []) {
+    if (!x || typeof x.montant !== 'number' || !/^20\d\d-\d\d-\d\d$/.test(String(x.date || '')) || deja.has(x.cle)) continue;
+    const dec = x.statut === 'décidé' ? String(x.raison || '') : '';
+    const choix = dec || (x.parDefaut && x.statut === 'à justifier' ? String(x.destination || '') : '');
+    const soc = /^(fci|chelsy)\b/i.exec(choix);
+    if (!soc) continue;
+    const nom = soc[1].toLowerCase() === 'fci' ? 'FCI' : 'Chelsy';
+    if (NDF_MANUELLES[nom] && x.date.slice(0, 7) <= NDF_MANUELLES[nom]) continue;
+    const v = x.via && deja.get(x.via);
+    if (v && v.societe === nom) continue;
+    const banque = lignes.find((l) => l.societe === nom && !servis.has(l) && /paypal/i.test(String(l.libelle || '')) && Math.abs(l.montant - x.montant) < 0.005 && jour(l.date) - jour(x.date) >= 0 && jour(l.date) - jour(x.date) <= 7);
+    if (banque) { servis.add(banque); continue; }
+    if (v && v.statut === 'à classer') questions.add(v.cle);
+    const f = FOURNISSEURS_FCI.find(([re]) => re.test(norm(x.nom)));
+    const t = chercherJustif({ date: x.date, montant: x.montant }, justifsSocietes[nom] || [], pris, f);
+    if (t) pris.add(t.justif);
+    ajout.push({ cle: x.cle, compte: 'PayPal', date: x.date, montant: x.montant, libelle: x.nom, fournisseur: f ? f[2] : null, objet: (choix.split(':')[1] || '').trim() || (f ? f[3] : ''),
+      societe: nom, paye: 'perso', statut: t ? 'justifié' : 'à justifier', justif: t ? t.justif : undefined, approx: t ? !t.sur : undefined,
+      raison: dec ? 'décidé par toi' : x.proposition || choix, ...(dec ? {} : { parDefaut: true }), ...(x.via ? { via: x.via } : {}) });
+  }
+  return [...lignes.filter((l) => !questions.has(l.cle)), ...ajout].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 // Note de frais d'un mois pour une société : les dépenses payées de ta poche, avec l'état de chaque justificatif
 export function noteDeFrais(lignes, societe, mois) {
   const du = lignes.filter((l) => l.date.startsWith(mois));
