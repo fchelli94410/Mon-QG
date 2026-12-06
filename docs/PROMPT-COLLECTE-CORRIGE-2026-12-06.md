@@ -1,7 +1,7 @@
 # PROMPT - Collecte compta 2026 puis échéancier des passages (corrigé le 06/12/2026)
 
 Version corrigée du prompt de collecte, à recoller dans Claude Chat. Ce qui change par rapport à la version d'origine
-et pourquoi : `docs/ANALYSE-PROMPT-COLLECTE-2026-12-06.md`. Le cahier des charges (`docs/CAHIER-DES-CHARGES-COMPTA.md`
+et pourquoi : `docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md`. Le cahier des charges (`docs/CAHIER-DES-CHARGES-COMPTA.md`
 v2.0, figé le 05/12) l'emporte sur ce texte : tout changement passe par une demande de changement (DC5 à DC15 proposées).
 
 ---
