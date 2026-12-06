@@ -416,12 +416,27 @@ export function ecartsWord(lignesWord, ex) {
 // ---------- Stockage et op `sites` ----------
 async function etatParDefaut() { const S = await import('./_souvenirs.js'); return { lire: S.etatLire, ecrire: S.etatEcrire }; }
 /** Liste et Descriptions avec leur numéro de version (V6 point 27 : une écriture faite sur une version dépassée est refusée). */
-export async function lireSites(lire) {
+/** Liste de départ (config/sites-depart.json : tableau de Franck du 06/12/2026, sans mot de passe), mise dans l'outil
+ * par la même fonction que l'ajout à la main ; une fiche refusée par les contrôles est laissée de côté. */
+export function listeDeDepart(depart = req('../config/sites-depart.json')) {
+  let liste = []; const descriptions = {};
+  for (const x of depart.sites || []) {
+    const r = ajouterSite(liste, x.fiche, '2026-12-06T19:00:00.000Z');
+    if ('erreur' in r) continue;
+    liste = r.liste; if (x.description) descriptions[r.site.id] = x.description;
+  }
+  return { liste, descriptions };
+}
+
+export async function lireSites(lire, { depart = true } = {}) {
   const [l, d] = await Promise.all([lire(CLE_LISTE), lire(CLE_DESCRIPTIONS)]);
   const v = valeurEtat(l), t = valeurEtat(d);
+  const version = Number(v && v.version) || 0, versionDescriptions = Number(t && t.version) || 0;
+  const vide = !(Array.isArray(v && v.sites) && v.sites.length) && version === 0;
+  const dep = vide && depart ? listeDeDepart() : null; // tableau de Franck, chargé tant que rien n'a été écrit
   return {
-    liste: Array.isArray(v && v.sites) ? v.sites : [], version: Number(v && v.version) || 0,
-    descriptions: t && t.textes && typeof t.textes === 'object' ? t.textes : {}, versionDescriptions: Number(t && t.version) || 0
+    liste: dep ? dep.liste : Array.isArray(v && v.sites) ? v.sites : [], version,
+    descriptions: t && t.textes && typeof t.textes === 'object' ? t.textes : versionDescriptions === 0 && dep ? dep.descriptions : {}, versionDescriptions
   };
 }
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -453,8 +468,9 @@ export async function traiterSites(req, res, d) {
   if (!robot && !d.guard(req, res)) return;
   try {
     const { lire, ecrire } = d.lire && d.ecrire ? d : await etatParDefaut();
+    const lireS = (/** @type {any} */ l) => lireSites(l, { depart: !d.lire }); // liste de départ : vraie base seulement
     const auj = (d.aujourdhui || aujParis)(), le = d.maintenant ? d.maintenant() : new Date().toISOString(); // le : instant (modification et passage du même jour départagés)
-    const { liste, descriptions, version, versionDescriptions } = await lireSites(lire);
+    const { liste, descriptions, version, versionDescriptions } = await lireS(lire);
     if (req.method !== 'POST') {
       const q = new URL(req.url, 'http://x').searchParams, vue = q.get('vue') || 'tableau';
       if (vue === 'word') {
@@ -476,7 +492,7 @@ export async function traiterSites(req, res, d) {
       // juste avant l'écriture, seule celle de ce site change ; si elle a changé ailleurs depuis l'écran (avant ≠ actuelle), refus.
       if (!liste.some((s) => s.id === corps.id)) return send(res, 400, { erreur: 'site inconnu' });
       if (typeof corps.texte !== 'string') return send(res, 400, { erreur: 'texte illisible' });
-      const frais = await lireSites(lire), actuelle = Object.prototype.hasOwnProperty.call(frais.descriptions, corps.id) ? frais.descriptions[corps.id] : '';
+      const frais = await lireS(lire), actuelle = Object.prototype.hasOwnProperty.call(frais.descriptions, corps.id) ? frais.descriptions[corps.id] : '';
       if (typeof corps.avant === 'string' && corps.avant !== actuelle) return send(res, 409, { erreur: 'ta description a changé ailleurs depuis l’ouverture de la page : recharge (copie d’abord ton texte, rien n’a été écrit)' });
       await ecrire(CLE_DESCRIPTIONS, { textes: { ...frais.descriptions, [corps.id]: corps.texte }, version: frais.versionDescriptions + 1 });
       return send(res, 200, { ok: true });
@@ -491,7 +507,7 @@ export async function traiterSites(req, res, d) {
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
     // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
-    const vFraiche = (await lireSites(lire)).version;
+    const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
     await ecrire(CLE_LISTE, { sites: r.liste, version: vFraiche + 1 });
     return send(res, 200, { ok: true, ...('site' in r && r.site ? { site: { id: r.site.id, statut: statutSite(r.site, auj) } } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
