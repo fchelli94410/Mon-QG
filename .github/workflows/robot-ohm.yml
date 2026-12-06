@@ -40,7 +40,7 @@ jobs:
   ohm:
     needs: agenda
     # always() : un lancement à la main passe toujours, même si la tâche « agenda » a échoué (relecture du 06/12)
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true')
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true' || (github.event_name == 'schedule' && needs.agenda.result != 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -48,11 +48,19 @@ jobs:
         working-directory: robots
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Tâche « agenda » tombée (pas seulement l'agenda en panne, déjà repris par robots/agenda-du-jour.mjs) : le 8 du mois (heure de
+      # Paris), tous les robots tournent quand même, comme avant ; les autres jours, rien (la tâche « alerte » prévient).
+      - id: repli
+        if: github.event_name == 'schedule' && needs.agenda.result != 'success'
+        run: if [ "$(TZ=Europe/Paris date +%d)" = "08" ]; then echo "go=oui" >> "$GITHUB_OUTPUT"; else echo "go=non" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.repli.outputs.go != 'non'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - if: steps.repli.outputs.go != 'non'
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Récupérer les factures
+        if: steps.repli.outputs.go != 'non'
         env:
           OHM_COMPTES: ${{ secrets.OHM_COMPTES }}
         run: node ohm.mjs

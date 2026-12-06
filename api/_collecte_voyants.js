@@ -16,36 +16,67 @@ export function voyant(runs) {
 // passage (leur tâche robot est « skipped », le run finit « success ») : ces runs ne comptent pas. Seuls comptent les runs où
 // la tâche du robot (ou la tâche « alerte ») a vraiment tourné ; on remonte jusqu'à trouver le dernier passage réel et le
 // dernier passage réel réussi (vraie date gardée), par lots de 10 runs (une lecture des tâches par run).
+// 2e relecture : run en cours compté seulement si la tâche du robot tourne vraiment (un run du jour qui ne fera rien n'affiche
+// pas « En cours… ») ; tâches illisibles = « État non lisible », jamais « En panne » ; tâches des runs terminés gardées 5 min.
 export const TACHES_ROBOT = { 'robots-sites.yml': ['sites', 'alerte'], 'robot-ohm.yml': ['ohm', 'alerte'] };
+export const CACHE_MS = 5 * 60 * 1000;
+const cacheTaches = new Map(); // id du run terminé → { t, quand }
+export const viderCacheVoyants = () => cacheTaches.clear();
+async function tachesEnCache(r, tachesDe, maintenant) {
+  const c = r.status === 'completed' ? cacheTaches.get(r.id) : null;
+  if (c && maintenant - c.quand < CACHE_MS) return c.t;
+  const t = await tachesDe(r.id).catch(() => null);
+  const ok = t && Array.isArray(t.jobs) ? t : null;
+  if (ok && r.status === 'completed') cacheTaches.set(r.id, { t: ok, quand: maintenant });
+  return ok;
+}
 /**
  * @param {string} workflow @param {any[]} runs runs GitHub, du plus récent au plus ancien
  * @param {(id: number) => Promise<any>} tachesDe lecture de /actions/runs/{id}/jobs
+ * @returns {Promise<{ runs: any[], illisible: boolean }>}
  */
-export async function runsReels(workflow, runs, tachesDe) {
+export async function runsReels(workflow, runs, tachesDe, maintenant = Date.now()) {
   const noms = TACHES_ROBOT[workflow];
-  if (!noms) return runs || [];
+  if (!noms) return { runs: runs || [], illisible: false };
   const garde = [];
-  let reel = false, reussi = false;
+  let reel = false, reussi = false, illisible = false;
   const liste = runs || [];
-  for (let i = 0; i < liste.length && !(reel && reussi); i += 10) {
+  for (let i = 0; i < liste.length && !(reel && reussi) && !illisible; i += 10) {
     const lot = liste.slice(i, i + 10);
-    const taches = await Promise.all(lot.map((r) => (r.status !== 'completed' ? null : tachesDe(r.id).catch(() => null))));
-    lot.forEach((r, k) => {
-      if (r.status !== 'completed') { garde.push(r); return; } // en cours : montré « En cours… »
-      const t = taches[k];
-      // tâches illisibles : le run est gardé mais ne peut pas dire « A marché » (compté comme panne de lecture)
-      if (!t || !Array.isArray(t.jobs)) { garde.push({ ...r, conclusion: 'illisible' }); reel = true; return; }
-      if (!t.jobs.some((j) => noms.includes(j.name) && j.conclusion && j.conclusion !== 'skipped')) return; // jour sans passage
+    const taches = await Promise.all(lot.map((r) => tachesEnCache(r, tachesDe, maintenant)));
+    for (let k = 0; k < lot.length && !illisible; k++) {
+      const r = lot[k], t = taches[k];
+      if (!t) { illisible = true; break; } // on ne sait pas si ce run a tourné : on s'arrête là
+      const robot = t.jobs.filter((j) => noms.includes(j.name));
+      if (r.status !== 'completed') { if (robot.some((j) => j.status === 'in_progress' || (j.status === 'completed' && j.conclusion !== 'skipped'))) garde.push(r); continue; }
+      if (!robot.some((j) => j.conclusion && j.conclusion !== 'skipped')) continue; // jour sans passage
       garde.push(r); reel = true; if (r.conclusion === 'success') reussi = true;
-    });
+    }
   }
-  return garde;
+  return { runs: garde, illisible };
 }
-/** Voyant d'un robot lancé chaque jour : seuls les runs où il a vraiment tourné. */
-export async function voyantRobot(workflow, runs, tachesDe) {
-  const l = await runsReels(workflow, runs, tachesDe);
+/** Voyant d'un robot lancé chaque jour : seuls les runs où il a vraiment tourné ; tâches illisibles = « État non lisible ». */
+export async function voyantRobot(workflow, runs, tachesDe, maintenant = Date.now()) {
+  const { runs: l, illisible } = await runsReels(workflow, runs, tachesDe, maintenant);
+  const v = voyant(l);
+  if (illisible && !(v.etat === 'ok' || v.etat === 'panne' || v.etat === 'encours')) return { etat: 'inconnu', texte: 'État non lisible (tâches GitHub illisibles)', quand: null, reussi: v.reussi || null };
   if (!l.length && (runs || []).length) return { etat: 'jamais', texte: `Aucun passage réel dans les ${runs.length} derniers lancements`, quand: null, reussi: null };
-  return voyant(l);
+  return v;
+}
+/**
+ * Bilans des robots de l'année et de la précédente (passage du 1er janvier), le dernier succès gardé par robot (COL13 :
+ * l'agenda ne rattrape un robot que s'il n'a pas réussi depuis son passage prévu). Lecture en panne : levée (l'agenda rattrape).
+ * @param {(an: number) => Promise<any>} lire @param {number} an
+ */
+export async function bilansFusionnes(lire, an) {
+  const [avant, cette] = await Promise.all([lire(an - 1), lire(an)]);
+  /** @type {Record<string, { reussi: string | null }>} */
+  const r = {};
+  for (const b of [avant || {}, cette || {}]) for (const [site, x] of Object.entries(b)) {
+    const reussi = x && typeof x === 'object' ? x.reussi || null : null;
+    if (!r[site] || (reussi && (!r[site].reussi || reussi > /** @type {string} */ (r[site].reussi)))) r[site] = { reussi };
+  }
+  return r;
 }
 // Bilan d'un site après un passage (pur, testable ; COL7) : la date du dernier passage réussi est gardée quand celui-ci échoue.
 export function bilanSuivant(ancien, b, quand) {

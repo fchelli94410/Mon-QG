@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { agendaCollecte, prochainsPassagesParSite } from './_agenda_collecte.js';
+import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -483,13 +483,15 @@ export async function traiterSites(req, res, d) {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
         if (an < 2020 || an > 2100) return send(res, 400, { erreur: 'année illisible' });
         const etats = await (d.etats ? d.etats(an) : etatsParDefaut(an, d.jetonServeur || (await import('./_tri.js')).jetonServeur));
-        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, agendaCollecte({ auj }).prochains);
-        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [] });
+        // colonne « Prochain passage » : année en cours = à partir d'aujourd'hui ; autre année = premier passage de ses papiers
+        const enCours = an === Number(auj.slice(0, 4)), passages = enCours ? agendaCollecte({ auj }).prochains : premiersPassagesDeLAnnee(an);
+        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, passages);
+        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [], passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
       }
       // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
       const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));
       const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.alertes.length });
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {

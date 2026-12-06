@@ -366,6 +366,9 @@ function periodeLue(nom, d, doc, source) {
   if (rv && (Y === null || Y === +rv[1])) return { annee: +rv[1] + 1 };
   if (Y !== null) return { annee: Y };
   if (!d) return null;
+  // COL13 (06/12) : relevé annuel dû l'année suivante (limiteAnSuivant, ex. export Airbnb de l'année N pris en janvier N + 1) :
+  // daté au plus tard le mois de sa limite en N + 1, sans année citée → année N
+  if (s === 'an' && doc.limiteAnSuivant && d.mois && source !== 'cite' && d.mois <= (Number(doc.limite) || 1)) return { annee: d.an - 1 };
   if (s === 'revenus') {
     const avant = cites.filter((a) => a <= d.an);
     if (avant.length) return { annee: Math.max(...avant) };

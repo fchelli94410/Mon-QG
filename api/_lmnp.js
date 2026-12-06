@@ -114,6 +114,7 @@ export function cases(doc, fichiers, an, auj) {
     if (auj <= limite) return { etat: 'a_venir', limite };
     return { etat: doc.activite ? 'a_verifier' : 'manque', limite };
   };
+  const marge = Number.isFinite(doc.marge) ? doc.marge : MARGE_JOURS; // COL13 (06/12) : marge propre au document (« marge » en jours, config)
   if (doc.freq === 'mois') {
     return doc.mois.map((m) => {
       // couvrePrecedent et moisSuivant : voir moisCouvert (même règle que la recherche partout)
@@ -121,20 +122,20 @@ export function cases(doc, fichiers, an, auj) {
       // moisSuivant : document du mois m qui arrive le mois d'après (relevé de gérance de novembre reçu début décembre)
       const [ah, mh] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
       const habituel = `${ah}-${p2(mh)}-${p2(Math.min(doc.jour || 5, 28))}`;
-      return { periode: `${an}-${p2(m)}`, libelle: MOIS_NOMS[m - 1], ...etat(t, ajoute(habituel, MARGE_JOURS)) };
+      return { periode: `${an}-${p2(m)}`, libelle: MOIS_NOMS[m - 1], ...etat(t, ajoute(habituel, marge)) };
     });
   }
   if (doc.freq === 'trimestre') {
     return [1, 2, 3, 4].map((q) => {
       const ms = [q * 3 - 2, q * 3 - 1, q * 3];
       const t = bons.filter((f) => f.p && f.p.annee === an && f.p.trimestre === q);
-      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), MARGE_JOURS)) };
+      return { periode: `${an}-T${q}`, libelle: `T${q}`, mois: ms, ...etat(t, ajoute(finMois(an, q * 3 - 1), marge)) };
     });
   }
   if (doc.freq === 'an') {
     // papier de clôture (exerciceVu : appelé avec an = exercice + 1) : exercice an - 1
     const t = bons.filter((f) => f.p && f.p.annee === (doc.exerciceVu ? an - 1 : an));
-    return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an, doc.limite || 12)) }];
+    return [{ periode: String(an), libelle: String(an), ...etat(t, finMois(an + (doc.limiteAnSuivant && !doc.exerciceVu ? 1 : 0), doc.limite || 12)) }]; // limiteAnSuivant (COL13) : relevé annuel pris en janvier N + 1
   }
   if (doc.freq === 'unique') { // document à avoir une fois (acte, bail, tableau du prêt) : peu importe sa date
     // 04/12 (audit LMNP-M8) : les mots sont cherchés dans le nom du fichier ; le nom du dossier ne compte que si le document

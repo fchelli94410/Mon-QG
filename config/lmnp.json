@@ -476,10 +476,10 @@
      }
     },
     {
-     "id": "airbnb",
+     "id": "airbnb", "limiteAnSuivant": true,
      "nom": "Export annuel Airbnb (revenus et frais)",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": {
       "re": "airbnb"
      },
@@ -488,10 +488,10 @@
      "activite": true
     },
     {
-     "id": "abritel",
+     "id": "abritel", "limiteAnSuivant": true,
      "nom": "Export annuel Abritel (paiements)",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": {
       "re": "abritel"
      },
@@ -500,10 +500,10 @@
      "activite": true
     },
     {
-     "id": "elec",
+     "id": "elec", "limiteAnSuivant": true,
      "nom": "Électricité (échéancier OHM + régularisation annuelle)",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": {
       "re": "ohm|edf|[ée]lectricit[ée]|[ée]ch[ée]ancier"
      },
@@ -545,10 +545,10 @@
      "ou": "ETC Gestion (Orchestra)"
     },
     {
-     "id": "decompte",
+     "id": "decompte", "limiteAnSuivant": true,
      "nom": "Décompte annuel de copropriété",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": "@DECOMPTE",
      "collecte": "robot:etcgestion",
      "ou": "ETC Gestion (exercice au 30/09)"
@@ -727,10 +727,10 @@
      }
     },
     {
-     "id": "airbnb",
+     "id": "airbnb", "limiteAnSuivant": true,
      "nom": "Export annuel Airbnb (revenus et frais)",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": {
       "re": "airbnb"
      },
@@ -744,10 +744,10 @@
      }
     },
     {
-     "id": "abritel",
+     "id": "abritel", "limiteAnSuivant": true,
      "nom": "Export annuel Abritel (paiements)",
      "freq": "an",
-     "limite": 12,
+     "limite": 1,
      "mots": {
       "re": "abritel"
      },
@@ -1390,7 +1390,7 @@
      "ou": "Crédit Agricole (code SMS)"
     },
     {
-     "id": "sg",
+     "id": "sg", "marge": 17,
      "nom": "Société Générale (recettes)",
      "freq": "mois",
      "mois": [

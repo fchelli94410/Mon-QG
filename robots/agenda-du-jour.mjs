@@ -12,13 +12,27 @@ import { pathToFileURL } from 'node:url';
 const aujParis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 export const JOUR_REPLI = 8; // ancien passage fixe des robots
 
-/** Sortie du jour ; `charger` rend le module de l'agenda (remplaçable pour les tests). */
-export async function sortieDuJour(auj, charger = () => import('../api/_agenda_collecte.js')) {
+const QG = 'https://mon-qg.vercel.app/api/home';
+/** Bilans des robots (dernier passage réussi) lus dans Mon QG avec le jeton GitHub ; illisibles = null (le robot est rattrapé). */
+export async function lireBilans() {
+  try {
+    if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL) return null;
+    const t = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mon-qg`, { headers: { Authorization: 'bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+    const jwt = (await t.json()).value;
+    const r = await fetch(`${QG}?op=lmnp-robot-bilan`, { headers: { Authorization: 'Bearer ' + jwt } });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+/** Sortie du jour ; `charger` rend le module de l'agenda, `bilans` les bilans des robots (remplaçables pour les tests). */
+export async function sortieDuJour(auj, charger = () => import('../api/_agenda_collecte.js'), bilans = lireBilans) {
   try {
     const { robotsDuJour } = await charger();
-    const robots = robotsDuJour({ auj });
+    const lus = await bilans();
+    const robots = robotsDuJour({ auj, bilans: lus });
     const lignes = robots.map((r) => `${auj} ${r.robot} : ${r.raisons.map((x) => `${x.cle} ${x.periode} (passage ${x.passage})`).join(' ; ')}`);
     if (!robots.length) lignes.push(`${auj} : aucun passage de robot`);
+    if (!lus) lignes.push('bilans des robots illisibles : rattrapage sans contrôle des passages réussis');
     const sites = robots.map((r) => r.robot).filter((r) => r !== 'ohm');
     return { lignes, sites: sites.join(','), ohm: robots.some((r) => r.robot === 'ohm'), panne: '' };
   } catch (e) {

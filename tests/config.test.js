@@ -49,6 +49,9 @@ function instantane() {
   delete out.etatPerso.aVerifier; delete out.etatPerso.a2025.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
   delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
+  // 06/12 (COL13, 2e relecture) : marge propre et limite en janvier N + 1 (avant : 12 de l'année N), testées dans tests/agenda-collecte.test.js
+  for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.marge;
+  for (const b of out.BIENS) for (const d of b.docs || []) { delete d.marge; if (d.limiteAnSuivant) { delete d.limiteAnSuivant; d.limite = 12; } }
   for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)

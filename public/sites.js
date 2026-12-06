@@ -35,7 +35,7 @@
   function htmlChercher(c) {
     const t = c.total;
     const ligne = (d) => `<tr><td class="txt"><b>${esc(d.type)}</b><br><small>${esc(d.moduleNom)}${d.ou ? ` · ${esc(d.ou)}` : ''}</small></td><td class="txt">${esc(d.frequence)}</td><td>${d.attendus}</td><td>${d.trouves == null ? '—' : d.trouves}</td><td>${d.manquants == null ? '—' : d.manquants}</td><td class="txt">${pastille(d.etat)}</td><td class="txt">${d.prochainPassage ? esc(jj(d.prochainPassage.date)) : '—'}</td></tr>`;
-    const tete = '<thead><tr><th class="txt">Document</th><th class="txt">Fréquence</th><th>Attendus</th><th>Trouvés</th><th>Manquants</th><th class="txt">État</th><th class="txt">Prochain passage</th></tr></thead>';
+    const tete = `<thead><tr><th class="txt">Document</th><th class="txt">Fréquence</th><th>Attendus</th><th>Trouvés</th><th>Manquants</th><th class="txt">État</th><th class="txt">${esc((c.passages && c.passages.titre) || 'Prochain passage')}</th></tr></thead>`;
     const blocs = c.parSite.map((s) => `<section class="carte2"><h3>${esc(s.site)} <small>(${esc(s.module)})</small></h3>${s.champsManquants.length ? `<p>Fiche à compléter : ${esc(s.champsManquants.join(', '))}</p>` : ''}
       ${s.docs.length ? `<div class="defile"><table class="chiffres liste">${tete}<tbody>${s.docs.map(ligne).join('')}</tbody></table></div>` : '<p>Aucun document attendu rattaché.</p>'}</section>`).join('');
     const choix = `<option value="">rattacher à…</option>${c.sitesOuverts.map((s) => `<option value="${esc(s.id)}">${esc(s.site)}</option>`).join('')}`;
