@@ -5,8 +5,8 @@
 // payée »), sinon UNE question (guichet du cœur, clé unique, réponse gardée, quota du jour partagé avec la veille COL8).
 // Réutilise : le résultat du robot de pointage (« Pointage bancaire.json » : lignes = tous les débits lus avec leur justificatif
 // (robots/pointage.mjs), depenses.lignes = dépenses des sociétés et notes de frais (robots/depenses.mjs)), les fiches des
-// pièces (qg_pieces, api/_pieces.js : montant, date, fournisseur), les factures en devise (debitsPourFacture,
-// api/_facture_controle.js), les dépenses PayPal jugées (api/_paypal.js via paypalJugees de api/_gestion.js).
+// pièces (qg_pieces, api/_pieces.js : montant, date, fournisseur), les factures en devise (montantRapproche de
+// api/_rapprochement.js), les dépenses PayPal jugées (api/_paypal.js via paypalJugees de api/_gestion.js).
 // Règles :
 // - facture payée depuis un compte perso pour une société : elle doit être dans la note de frais de la société ; sinon
 //   question « je l'ajoute ? » (Oui = décision « fci: … » du pointage, deciderPointage : le robot la met dans la note).
@@ -20,12 +20,11 @@
 //   montant lisible (comptée, jamais devinée), les papiers perso.
 // Pur sauf rienEnTropNuit et repondreRienEnTrop (réseau passé en paramètre dans les tests : tests/rien-en-trop.test.js).
 
-import { debitsPourFacture } from './_facture_controle.js';
+import { tiersConcorde, dansFenetre, montantRapproche, FENETRES } from './_rapprochement.js'; // V5 : règles uniques du rapprochement
 import { MAX_QUESTIONS, resteQuota } from './_papiers_demandes.js';
-import { normFournisseur } from './_boite_arrivee.js';
 import { POINTAGE } from './_config.js';
 
-export const JOURS_RECENT = 45, JOURS_AVANT = 7, JOURS_APRES = 45;
+export const JOURS_RECENT = 45, JOURS_AVANT = FENETRES.facture.avant, JOURS_APRES = FENETRES.facture.apres; // V5 : fenêtre « facture »
 export const CLE_POSEES = 'rien-en-trop', CLE_DECISIONS = 'rien-en-trop:decisions', CLE_QUOTA = 'veille-quota';
 const COMPTE_SOC = /^(FCI|Chelsy)\b/i;
 const NON_FACTURE = /relev[eé]|contrat|attestation|\bbail\b|\bacte\b|statuts?\b|kbis|\bavis\b|tableau|convention|quittance|bilan|liasse|\bfec\b|\bpv\b|proc[eè]s|d[eé]claration|devis|\bavoir\b|rapport|export|mandat|offre de pr[eê]t|diagnostic|r[eè]glement de copro|[eé]ch[eé]ancier|\bifu\b|compte rendu/i;
@@ -33,11 +32,7 @@ const MOT_FACTURE = /factur|invoice|ticket|re[çc]u\b|receipt|honoraires|appel d
 const DOSSIER_FACTURES = /21[34] - Factures|224 - Factures/i; // FCI « 214 - Factures fournisseurs et frais », Chelsy « 224 - Factures et frais »
 // cases LMNP qui sont des factures payées par débit (la commission Booking est retenue sur le versement : jamais débitée)
 const TYPES_LMNP = new Set(['eau', 'elec', 'box', 'facture', 'copro']);
-// mots qui ne disent rien du tiers (forme juridique, moyen de paiement, banque)
-// et mots génériques qui ne désignent personne seuls (« Orange Mobile » ≠ « FREE MOBILE », « Veolia Eau » ≠ « EAU DE PARIS »)
-const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|sca|ltd|llc|inc|gmbh|bv|pty|plc|the|les|des|and|de|du|la|le|et|france|europe|european|international|services?|company|limited|paypal|prlv|sepa|carte|cb|vir|virement|facture|payment|payments|www|com|net|fr|mobile|mobiles|eau|eaux|societe|generale|general|assurances?|group|groupe|invest|investissement|telecom|energie|energy|banque|bank|credit|paris|holding|solutions?|hotel|hotels|restaurant|resto|pharmacie|mairie|cabinet|syndic|agence|taxi|parking|garage|boulangerie|cafe|bar|brasserie|centre|clinique|laboratoire|eats|digital|online|store|shop|market|gestion|conseil|immobilier|distribution|systems?|technologies|software|cloud|pro)$/;
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
-const cents = (x) => Math.round(Number(x) * 100);
 const jour = (iso) => Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') / 864e5;
 const ajoute = (iso, n) => new Date(Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const fr = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
@@ -75,7 +70,7 @@ export function datesFacture(f) {
   return m ? { du: `${m[1]}-${m[2]}-01`, au: finMois(Number(m[1]), Number(m[2])) } : null;
 }
 
-/** Montant à retrouver : euros (fiche), ou facture en devise ({ montant, devise, annee } pour debitsPourFacture). */
+/** Montant à retrouver : euros (fiche), ou facture en devise ({ montant, devise, annee } pour montantRapproche). */
 function montantDe(f) {
   const fa = f.facture;
   if (fa && fa.devise && fa.devise !== 'EUR' && Number(fa.ttc) > 0) return { devise: { montant: Math.abs(Number(fa.ttc)), devise: fa.devise, annee: String(fa.date || '').slice(0, 4) || null } };
@@ -92,25 +87,8 @@ export function sertDeJustif(justif, f) {
   return parts(justif).some((p) => (dossier ? p.endsWith(`${dossier}/${f.nom}`) : p.endsWith('/' + f.nom)) || (p === f.nom && !/\//.test(p)));
 }
 
-// alias d'UNE même entreprise : libellé bancaire ↔ fournisseur de la facture (repris des entreprises seules de FOURNISSEURS_FCI,
-// robots/depenses.mjs, qui ne peut pas être importé ici : il entrerait dans la vérification des types de api/)
-/** @type {[RegExp, RegExp][]} */
-const ALIAS = [[/anthropic|claude\.ai/, /anthropic|claude/i], [/openai|chatgpt/, /openai|chatgpt/i], [/microsoft|msft/, /microsoft/i], [/amzn|amazon/, /amazon/i]];
-const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w));
-/** Le tiers du débit (libellé bancaire ou nom PayPal) est-il le fournisseur de la facture (V5 : tiers concordant) ?
- *  Un mot significatif du fournisseur (ni forme juridique ni mot générique) retrouvé ENTIER dans le libellé, ou un alias connu
- *  (ALIAS : libellé « CLAUDE.AI » ↔ fournisseur « Anthropic »). */
-export function tiersConcorde(fournisseur, libelle) {
-  if (!normFournisseur(fournisseur)) return false;
-  const lib = plat(libelle).toLowerCase();
-  if (ALIAS.some(([re, justif]) => re.test(lib) && justif.test(plat(fournisseur)))) return true;
-  const a = motsTiers(fournisseur);
-  if (!a.length) return false;
-  const mots = new Set(lib.split(/[^a-z0-9]+/)); // « BOLT.EU/O » → bolt, eu, o
-  // service distinct d'une même marque (« UBER EATS » = repas, pas la course Uber) : il doit être dans le nom du fournisseur
-  if (['eats'].some((m) => mots.has(m) && !motsTiers(fournisseur).includes(m) && !plat(fournisseur).toLowerCase().includes(m))) return false;
-  return a.some((w) => mots.has(w));
-}
+// tiers concordant (V5) : règle commune à tout rapprochement relevé ↔ pièce (api/_rapprochement.js), gardée ici en export
+export { tiersConcorde };
 
 /**
  * Verdict de chaque facture rangée. Pur.
@@ -193,15 +171,23 @@ const preuve = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.
 // candidats seulement si leur décision va vers la destination de la facture.
 // → { p: le paiement ou null, tiers: un débit du même tiers à un autre montant (ou null) }
 function chercher(v, debits, pp, pris, destDecision) {
-  const du = jour(v.du) - JOURS_AVANT, au = jour(v.au) + JOURS_APRES;
-  const dansFenetre = (l) => !pris.has(l.cle) && jour(l.date) >= du && jour(l.date) <= au && [null, v.dest].includes(destDecision(l));
+  const libre = (l) => !pris.has(l.cle) && dansFenetre('facture', { du: v.du, au: v.au }, l.date) && [null, v.dest].includes(destDecision(l));
   const compteOk = (l) => (v.dest === 'LMNP' ? !COMPTE_SOC.test(String(l.compte || '')) : !COMPTE_SOC.test(String(l.compte || '')) || String(l.compte).toLowerCase().startsWith(v.dest.toLowerCase()));
-  const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(dansFenetre);
+  const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(libre);
   const concord = cands.filter((l) => tiersConcorde(v.fournisseur, l.libelle));
-  const bons = v.devise ? debitsPourFacture(v.devise, concord) : concord.filter((l) => cents(l.montant) === cents(v.montant));
+  // V5 : euros au centime ; devise à ±3 % au taux de l'année (COL21) : à compte égal, le débit le plus proche du montant
+  // converti d'abord (92,10 € avant 94,50 € pour une facture de 100 $), puis la date la plus proche
+  const ecartDevise = new Map();
+  const bons = concord.filter((l) => {
+    const m = montantRapproche(v.devise ? { devise: v.devise } : { euros: v.montant }, l.montant);
+    if (m.ok) ecartDevise.set(l, Math.abs(Number(m.ecart) || 0));
+    return m.ok;
+  });
   const rang = (l) => (COMPTE_SOC.test(String(l.compte || '')) ? 0 : l.compte === 'PayPal' ? 2 : 1);
-  const proche = (a, b) => rang(a) - rang(b) || Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du));
-  return { p: bons.sort(proche)[0] || null, tiers: concord.sort(proche)[0] || null };
+  const date = (a, b) => Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du));
+  const proche = (a, b) => rang(a) - rang(b) || date(a, b);
+  const meilleur = (a, b) => rang(a) - rang(b) || (ecartDevise.get(a) || 0) - (ecartDevise.get(b) || 0) || date(a, b);
+  return { p: bons.sort(meilleur)[0] || null, tiers: concord.sort(proche)[0] || null };
 }
 
 export const cleQuestion = (genre, id) => `rien-en-trop:${genre}:${id}`;
@@ -310,7 +296,7 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
  * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). Lectures en parallèle ; le pointage lu UNE fois sert
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
- *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null }>,
+ *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null, erreurRecus?: string | null }>,
  *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any> }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
@@ -332,6 +318,7 @@ export async function rienEnTropNuit(an, deps = {}) {
   const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
   const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
   if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
+  if (pp.erreurRecus) erreurs.push(`PayPal : reçus fiscaux des dons non lus (${pp.erreurRecus}) : dons laissés « à justifier »`);
   const { _maj, ...decisions } = dec || {};
   const r = rienEnTrop({ fiches: lus.fiches, factures: lus.factures || new Map(), pointage, paypal: pp.lignes || [], decisions, decisionsPointage, an, aujourdhui: auj, closes });
   let poser = deps.poser;
@@ -353,7 +340,11 @@ async function paypalJuge(pointage, decisions, { at, an, auj }) {
   const p0 = await bp.paypalPartage(an, () => bp.etatPaypal(an, { ...bp.paypalOneDrive(at, an), aujourdhui: auj }));
   if (!Array.isArray(p0 && p0.depenses)) return { lignes: [], erreur: (p0 && p0.erreur) || `PayPal non jugé (${(p0 && p0.etat) || 'relevé absent'})` };
   const { jugerPaypal } = await import('./_paypal.js');
-  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes };
+  // 06/12 : reçus fiscaux des dons (même jugement que l'outil perso) ; dossier non lu = dons « sans facture », jamais plus
+  // dossier non lu : dons « à justifier » et la panne dite (relecture du 06/12 : plus jamais avalée)
+  let erreurRecus = null;
+  const recus = p0.depenses.some((d) => d.don) ? await bp.recusDonsOneDrive(at, Number(an)).catch((e) => { if (e.reconnect) throw e; erreurRecus = e.message; return null; }) : null;
+  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], recus, erreurRecus, maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes, ...(erreurRecus ? { erreurRecus } : {}) };
 }
 
 // Fiches de qg_pieces des sociétés et des biens LMNP de l'année (date de la fiche : période, date du nom, sinon nom ou dossier),
