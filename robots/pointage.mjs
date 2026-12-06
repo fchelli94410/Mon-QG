@@ -107,7 +107,7 @@ const ENSEIGNES = CONFIG_POINTAGE.enseignes;
 // ville dans le libellé de la carte (« BRICORAMA COURBE ») : le justificatif doit être rangé dans ce bien
 // ville dans le libellé → le justificatif doit être rangé dans ce bien (config/pointage.json « villes »)
 const villeOk = (lib, nj) => CONFIG_POINTAGE.villes.every(([v, b]) => !v.test(lib) || b.test(nj));
-const montantNom = (j) => { const m = /(?<![\d,])(\d{1,3}(?:[ .]\d{3})*(?:,\d{2})?)\s*(?:€|EUR)/.exec(j); return m ? montant(m[1].includes(',') ? m[1] : m[1] + ',00') : null; };
+const montantNom = (j) => { const m = /(?<![\d,])(\d{1,3}(?:[ .]\d{3})*(?:,\d{2})?|\d{4,6},\d{2})\s*(?:€|EUR)/.exec(j); return m ? montant(m[1].includes(',') ? m[1] : m[1] + ',00') : null; }; // COL19 : « 1840,00 € » sans espace (anciens noms)
 // indices d'au plus k montants dont la somme vaut cible (au centime près)
 function sousSomme(ms, cible, k) {
   const c = Math.round(cible * 100), v = ms.map((x) => Math.round(x * 100)).slice(0, 40);
@@ -124,7 +124,7 @@ const PISTE_LMNP = CONFIG_POINTAGE.pisteLmnp;
 export function pointer(ops, justifs, decisions = {}) {
   const parMontant = new Map();
   // un avoir (« -12,00 », « moins 26,98 », « avoir ») n'est jamais le justificatif d'un paiement
-  for (const j of justifs) if (!/\bavoir\b/i.test(j)) for (const x of j.matchAll(/(?<![-\d]|moins )(\d{1,3}(?:[ .]\d{3})*[,.]\d{2})\s*(€|EUR|eur)/g)) {
+  for (const j of justifs) if (!/\bavoir\b/i.test(j)) for (const x of j.matchAll(/(?<![-\d]|moins )(\d{1,3}(?:[ .]\d{3})*[,.]\d{2}|\d{4,6}[,.]\d{2})\s*(€|EUR|eur)/g)) {
     const k = montant(x[1].replace(/\.(\d{2})$/, ',$1'));
     if (!parMontant.has(k)) parMontant.set(k, []);
     parMontant.get(k).push(j);

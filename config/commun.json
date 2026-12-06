@@ -1,6 +1,8 @@
 {
  "version": 1,
  "fichierCorrections": "00 - Claude/Données communes.json",
+ "dossierArrivee": "00 - Claude/À classer",
+ "noteDossierArrivee": "COL19 (06/12/2026) : dossier d'arrivée UNIQUE de tout papier téléchargé ou déposé à la main (et des envois à la boîte sans entité reconnue). Seul endroit où il est écrit : lu par api/_boite.js et par le robot du PC (pc/ranger.mjs, ajouté à ses sources). Les robots rangent ; personne d'autre ne range à la main.",
  "base": {
   "cles": {
    "montevrain_pret": {

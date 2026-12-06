@@ -38,6 +38,7 @@ Une configuration fausse **arrête le chargement** avec un message clair : jamai
 - **Libellé du FEC qui ne cite pas le bien** (« LOCATION HABITATION PRINCIPALE » = Saint-Maurice) : `fecComptes.recettes.<id du bien>` dans `config/lmnp.json`.
 - **Un chiffre de référence** (bilan, déclaration) : le corriger dans le fichier de la société ; le test de référence dira ce qui change.
   Un changement voulu : mettre à jour `tests/donnees/reference-avant-config.json` dans le même changement, avec la raison dans le message.
+- **Dossier d'arrivée unique** (COL19, 06/12) : `config/commun.json › dossierArrivee` (« 00 - Claude/À classer »), seul endroit où il est écrit. Tout papier téléchargé ou déposé à la main y va ; la boîte (`api/_boite.js`, envoi sans entité reconnue) y range, et le robot du PC (`pc/ranger.mjs`, `sourcesDuRobot`) le lit toujours parmi ses sources, puis copie au bon endroit sous le nom unique. Personne d'autre ne range à la main.
 - **Un écart accepté** : l'écrire dans `config/commun.json › ecartsExpliques` : `{ "libelle", "an", "ecart" (centimes, signé), "cause" }`.
   Sans cause écrite, tout écart, même d'1 centime, reste signalé (règle C1, `docs/REGLES.md`).
 - **Une règle fiscale** : `config/fiscalite.json`, avec la source (loi de finances, site officiel).
