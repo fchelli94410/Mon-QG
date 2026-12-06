@@ -9,6 +9,7 @@
 // Ce module ne dépend pas de _lmnp.js au chargement (pas d'import circulaire) : les sources de fichiers l'importent à la demande.
 
 import { porteEcriture } from './_porte.js'; // 05/12 (SEC1, ST2)
+import { cleRegistre } from './_conservation.js'; // 06/12 (CON1) : empreinte et date de chaque pièce
 
 export const TABLE = 'qg_pieces';
 export const COLONNES = ['id', 'nom', 'dossier', 'modifie', 'fournisseur', 'type_doc', 'periode', 'montant_centimes', 'bien', 'confiance', 'source', 'lu_le', 'erreur'];
@@ -168,19 +169,37 @@ export function depotSupabase(opts = {}) {
     // 05/12 : liste des fichiers gardée 30 min (qg_etat) : 6 robots ne relistent pas OneDrive à chaque lot (OneDrive saturait)
     async facturesEcrire(l) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify(l.map((x) => ({ cle: CLE_FACTURE + x.id, valeur: x.facture, maj: new Date().toISOString() }))), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
     async listeLire(c) { const l = (await appel(`qg_etat?select=valeur,maj&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] && Date.now() - Date.parse(l[0].maj) < LISTE_MS ? l[0].valeur : null; },
-    async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); }
+    async listeEcrire(c, valeur) { await appel('qg_etat?on_conflict=cle', { method: 'POST', body: JSON.stringify([{ cle: c, valeur, maj: new Date().toISOString() }]), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } }); },
+    // 06/12 (CON1) : registre des empreintes dans qg_etat (sans durée de vie), et toutes les fiches lues (par pages de 1 000)
+    async etatLire(c) { const l = (await appel(`qg_etat?select=valeur&cle=eq.${encodeURIComponent(c)}`)) || []; return l[0] ? l[0].valeur : null; },
+    async etatPrefixe(p) { return ((await appel(`qg_etat?select=cle,valeur&cle=like.${encodeURIComponent(p + '*')}`)) || []).map((/** @type {any} */ l) => l.valeur); },
+    async etatEcrire(c, valeur) { await this.listeEcrire(c, valeur); },
+    async toutes() {
+      const out = [];
+      for (let p = 0; p < 50; p++) {
+        const l = (await appel(`${TABLE}?select=id,nom,dossier,modifie,bien&order=id&limit=1000&offset=${p * 1000}`)) || [];
+        out.push(...l);
+        if (l.length < 1000) break;
+      }
+      return out;
+    }
   };
 }
 // Version tests : en mémoire
 /** @param {any[]} [depart] @param {{ panne?: string | null }} [o] */
 export function depotMemoire(depart = [], { panne = null } = {}) {
-  const t = new Map(depart.map((l) => [l.id, { ...l }]));
+  const t = new Map(depart.map((l) => [l.id, { ...l }])), etat = new Map();
   return {
     lignes: t,
     async lire(ids) { if (panne) throw new Error(panne); return new Map(ids.filter((i) => t.has(i)).map((i) => [i, { ...t.get(i) }])); },
     async ecrire(lignes) { if (panne) throw new Error(panne); for (const l of lignes) t.set(l.id, { ...(t.get(l.id) || {}), ...l }); },
     factures: new Map(),
-    async facturesEcrire(l) { if (panne) throw new Error(panne); for (const x of l) this.factures.set(CLE_FACTURE + x.id, x.facture); }
+    async facturesEcrire(l) { if (panne) throw new Error(panne); for (const x of l) this.factures.set(CLE_FACTURE + x.id, x.facture); },
+    etat,
+    async etatLire(c) { return etat.has(c) ? etat.get(c) : null; },
+    async etatPrefixe(p) { return [...etat].filter(([c]) => c.startsWith(p)).map(([, v]) => v); },
+    async etatEcrire(c, v) { etat.set(c, v); },
+    async toutes() { if (panne) throw new Error(panne); return [...t.values()].map(({ id, nom, dossier, modifie, bien }) => ({ id, nom, dossier, modifie, bien })); }
   };
 }
 
@@ -201,12 +220,14 @@ export async function lireUneFiche(f, { lire, ia, maintenant = () => new Date().
   let lu;
   try { lu = await lire(f); } catch (e) { if (e && e.reconnect) throw e; return { ...base, ...vide, erreur: 'lecture : ' + String((e && e.message) || e).slice(0, 150) }; }
   const texte = String((lu && (lu.texte_complet || lu.texte)) || '').trim();
-  if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) return { ...base, ...vide, erreur: 'illisible : ' + String((lu && lu.erreur) || 'texte vide').slice(0, 150) };
+  // 06/12 (CON1) : empreinte SHA-256 du fichier téléchargé, gardée à part (registre des empreintes, api/_conservation.js), même illisible
+  const emp = lu && lu.empreinte ? { empreinte: lu.empreinte } : {};
+  if (!lu || lu.erreur || texte.replace(/\s/g, '').length < 20) return { ...base, ...vide, erreur: 'illisible : ' + String((lu && lu.erreur) || 'texte vide').slice(0, 150), ...emp };
   let r = null;
   try { r = await ia(consigneIA({ nom: f.nom, dossier: f.dossier, texte, docs: f.docs, biens: f.biens })); } catch (e) { r = null; console.warn('pieces ia', (e && e.message) || e); }
-  if (!r || !r.out) return { ...base, ...vide, ...ficheFacture(vide, lu.facture), erreur: 'ia indisponible' };
+  if (!r || !r.out) return { ...base, ...vide, ...ficheFacture(vide, lu.facture), erreur: 'ia indisponible', ...emp };
   const fiche = ficheDepuisIA(r.out, { docs: f.docs, biens: f.biens, bienSource: f.bien || null });
-  return { ...base, ...fiche, ...ficheFacture(fiche, lu.facture), erreur: null };
+  return { ...base, ...fiche, ...ficheFacture(fiche, lu.facture), erreur: null, ...emp };
 }
 
 // 06/12 (COL10) : facture électronique (Factur-X, UBL, CII) : fournisseur, TTC et date viennent du XML, jamais de l'IA.
@@ -248,22 +269,25 @@ export async function remplirFiches(fichiers, { depot = depotSupabase(), lire, i
   const connues = await depot.lire(lisibles.map((f) => f.id));
   // les fichiers déjà en échec passent après les neufs : un fichier qui bloque ne retient jamais la pile
   const afaire = lisibles.filter((f) => aRelire(connues.get(f.id), f, horloge())).sort((a, b) => numeroEssai(connues.get(a.id)) - numeroEssai(connues.get(b.id)));
-  const lues = [];
+  const lues = [], empreintes = [];
   // 05/12 : 4 fichiers lus en même temps (un par un, un lot n'en lisait qu'un : 927 fichiers = 13 h)
   for (let i = 0; i < afaire.length; i += PARALLELE) {
     if (lues.length >= max || horloge() - debut > budgetMs - reserveMs) break;
     const lot = afaire.slice(i, Math.min(i + PARALLELE, i + max - lues.length));
     // noté « en cours N » AVANT la lecture : si la fonction est tuée pendant la lecture, la trace reste et compte comme un essai
     await depot.ecrire(lot.map((f) => ({ id: f.id, nom: f.nom, dossier: f.dossier || null, modifie: f.modifie || null, bien: f.bien || null, source: 'contenu', confiance: 0, lu_le: new Date(horloge()).toISOString(), erreur: `en cours ${numeroEssai(connues.get(f.id)) + 1}` })));
-    const fiches = await Promise.all(lot.map((f) => lireBornee(f, { lire, ia, limiteMs, essai: numeroEssai(connues.get(f.id)) + 1 })));
-    await depot.ecrire(fiches.map(({ facture, ...x }) => x)); // écrites tout de suite : un lot coupé par le temps ne perd rien
+    const lus = await Promise.all(lot.map((f) => lireBornee(f, { lire, ia, limiteMs, essai: numeroEssai(connues.get(f.id)) + 1 })));
+    // 06/12 (CON1) : l'empreinte n'est pas une colonne de qg_pieces : mise à part, la fiche seule est écrite
+    for (const x of lus) if (x.empreinte) empreintes.push({ id: x.id, nom: x.nom, modifie: x.modifie, ...x.empreinte });
+    const fiches = lus.map(({ empreinte: _e, facture: _f, ...x }) => x);
+    await depot.ecrire(fiches); // écrites tout de suite : un lot coupé par le temps ne perd rien
     // 06/12 (COL10) : détail des factures électroniques gardé à côté de la fiche (la table qg_pieces n'a pas ces colonnes)
-    const factures = fiches.filter((x) => x.facture).map((x) => ({ id: x.id, facture: x.facture }));
+    const factures = lus.filter((x) => x.facture).map((x) => ({ id: x.id, facture: x.facture }));
     if (factures.length) await depot.facturesEcrire(factures);
     lues.push(...fiches);
   }
   const erreurs = lues.filter((x) => x.erreur).map((x) => ({ nom: x.nom, erreur: x.erreur }));
-  return { suivis: lisibles.length, aJour: lisibles.length - afaire.length, lues: lues.length, erreurs, restants: afaire.length - lues.length, fin: afaire.length === lues.length };
+  return { suivis: lisibles.length, aJour: lisibles.length - afaire.length, lues: lues.length, erreurs, restants: afaire.length - lues.length, fin: afaire.length === lues.length, empreintes };
 }
 
 // ---------- Sources des fichiers suivis (une par domaine) ----------
@@ -308,8 +332,27 @@ export async function lireFichierParId(at, f) {
   if (!r.ok) throw new Error('OneDrive a répondu ' + r.status);
   const nom = String(f.nom || '').toLowerCase();
   const type = /\.xml$/.test(nom) ? 'application/xml' : /\.pdf$/.test(nom) ? 'application/pdf' : /\.png$/.test(nom) ? 'image/png' : /\.webp$/.test(nom) ? 'image/webp' : /\.heic$/.test(nom) ? 'image/heic' : 'image/jpeg';
-  const { lireContenu } = await import('./_pj.js');
-  return lireContenu(type, Buffer.from(await r.arrayBuffer()), { nom: f.nom, dossier: f.dossier || '' });
+  const { lireContenu } = await import('./_pj.js'), { empreintePiece } = await import('./_conservation.js');
+  const buf = Buffer.from(await r.arrayBuffer());
+  const lu = await lireContenu(type, buf, { nom: f.nom, dossier: f.dossier || '' });
+  return { ...(lu || {}), empreinte: empreintePiece(buf) }; // 06/12 (CON1) : empreinte SHA-256 du fichier tel que téléchargé
+}
+
+// 06/12 (CON1) : contenu brut d'une pièce (sans lecture du texte), pour recalculer son empreinte, avec sa date de modification
+// OneDrive. Taille lue d'abord : plus de TAILLE_MAX = { tropGros } sans téléchargement. 404 = pièce disparue.
+export async function telechargerParId(at, f, { fetch: fe = fetch } = {}) {
+  const base = `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(f.id)}`, h = { headers: { Authorization: 'Bearer ' + at } };
+  const verifier = (r) => {
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
+    if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
+  };
+  const m = await fe(`${base}?$select=size,lastModifiedDateTime`, h);
+  verifier(m);
+  const meta = await m.json();
+  if (Number(meta.size) > TAILLE_MAX) throw Object.assign(new Error(`trop gros (${Math.round(Number(meta.size) / 1e6)} Mo)`), { tropGros: true });
+  const r = await fe(`${base}/content`, h);
+  verifier(r);
+  return { contenu: Buffer.from(await r.arrayBuffer()), modifie: meta.lastModifiedDateTime || null };
 }
 
 // Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
@@ -351,5 +394,41 @@ export async function passerPieces(at, { domaine = 'lmnp', an, budgetMs = 45000,
   const ia = async (t) => { if (!geminiSature) { const g = await gemini(t, 600); if (g) return g; geminiSature = true; } return claude(t); };
   // le temps passé à lister OneDrive est retiré du budget du lot (la fonction a 60 s au plus)
   const r = await remplirFiches(fichiers, { depot, lire: (f) => lireFichierParId(at, f), ia, budgetMs: budgetMs - (Date.now() - t0), max, part, parts });
-  return { domaine, an: annee, part, parts, ...r };
+  const empreintes = await noterEmpreintes(depot, cleRegistre(domaine, annee, part, parts), r.empreintes);
+  return { domaine, an: annee, part, parts, ...r, empreintes };
+}
+
+// 06/12 (CON1) : empreintes des pièces lues ajoutées au registre de cette part (qg_etat). → nombre noté, ou le message d'échec
+export async function noterEmpreintes(depot, cle, empreintes) {
+  if (!empreintes || !empreintes.length) return 0;
+  try {
+    const { ajouterEmpreintes } = await import('./_conservation.js');
+    await depot.etatEcrire(cle, ajouterEmpreintes((await depot.etatLire(cle)) || {}, empreintes));
+    return empreintes.length;
+  } catch (e) { console.warn('empreintes', (e && e.message) || e); return 'non notées : ' + String((e && e.message) || e).slice(0, 120); }
+}
+
+// 06/12 (CON1) : contrôle de nuit (op=empreintes, robot pieces.yml) : un échantillon de pièces retéléchargé, empreinte recalculée.
+// Contenu différent = alerte bloquante (ok: false) ; pièce sans empreinte = empreinte posée ; registre des vérifications gardé.
+/** @param {any} at @param {{ depot?: any, telecharger?: (f: any) => Promise<any>, n?: number, budgetMs?: number }} [o] */
+export async function verifierEmpreintes(at, { depot = depotSupabase(), telecharger = (f) => telechargerParId(at, f), n, budgetMs } = {}) {
+  await porteEcriture(); // SEC1 : le registre des empreintes n'est écrit qu'avec une sauvegarde de moins de 26 h
+  const C = await import('./_conservation.js');
+  const fiches = (await depot.toutes()).filter((f) => f.id && LISIBLE.test(String(f.nom || '')));
+  const registre = C.fusionRegistres(await depot.etatPrefixe(C.PREFIXE));
+  const cleVerif = 'conservation:verifications', verifiees = (await depot.etatLire(cleVerif)) || {};
+  const ech = C.choisirEchantillon(fiches, registre, { n, verifiees });
+  const cleControle = C.cleRegistre('controle', 0);
+  // gardé après chaque lot : un contrôle coupé (temps, plantage) ne perd ni les vérifications ni les empreintes posées
+  const apresLot = async ({ verifiees: faites, nouvelles }) => {
+    if (nouvelles.length) await depot.etatEcrire(cleControle, { ...((await depot.etatLire(cleControle)) || {}), ...Object.fromEntries(nouvelles.map(({ id, ...e }) => [id, e])) });
+    if (faites.length) { const quand = new Date().toISOString(); for (const id of faites) verifiees[id] = quand; await depot.etatEcrire(cleVerif, verifiees); }
+  };
+  const r = await C.verifierEchantillon(ech, registre, { telecharger, apresLot, ...(budgetMs ? { budgetMs } : {}) });
+  // une altération ou une disparition n'est jamais oubliée : gardée dans « conservation:alertes » (l'ancienne empreinte reste dans « avant »)
+  const quand = new Date().toISOString();
+  const alertes = [...r.alterations.map((d) => ({ type: 'alteration', ...d, vu: quand })), ...r.disparues.map((d) => ({ type: 'disparue', ...d, vu: quand }))];
+  if (alertes.length) await depot.etatEcrire('conservation:alertes', [...((await depot.etatLire('conservation:alertes')) || []), ...alertes]);
+  const { registre: _r, ...res } = r;
+  return { ...res, pieces: fiches.length, avecEmpreinte: Object.keys(registre).length };
 }

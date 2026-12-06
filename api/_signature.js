@@ -5,6 +5,7 @@
 // Un chiffre qui change ensuite change l'empreinte : la feuille passe « à resigner ».
 import { signer, etatSignature } from './_feuille.js';
 import { porteEcriture } from './_porte.js';
+import { valeurEtat } from './_etat.js';
 
 export const DECLARATIONS = ['lmnp', 'fci', 'chelsy', 'perso'];
 
@@ -36,7 +37,7 @@ export async function feuilleDe(decl, an, jeton) {
 export async function avecSignature(feuille, decl, an, lire) {
   if (!feuille) return feuille;
   const lit = lire || (await import('./_souvenirs.js')).etatLire;
-  const s = await lit(`signature:${decl}:${an}`).catch(() => null);
+  const s = valeurEtat(await lit(`signature:${decl}:${an}`).catch(() => null)); // {} = pas signée (api/_etat.js)
   return { ...feuille, signature: { etat: etatSignature(feuille, s), quand: s ? s.quand : null, qui: s ? s.qui : null } };
 }
 
@@ -56,7 +57,7 @@ export async function signerDeclaration({ decl, an, qui = 'Franck', jeton, lire,
   const note = journal || (async (l) => (await import('./_coeur/guichetProd.js')).noterJournal(l));
   await note({ type: 'Décision', titre: `H4 : feuille ${f.titre} ${an} signée par ${qui}`, resume: `Empreinte ${f.empreinte.slice(0, 12)} ; ${f.lignes.length} cases. Un chiffre qui change annule la signature.` }).catch(() => {});
   // L5 : feuille LMNP signée = registre 39 C de l'année gardé (B de l'an prochain par bien)
-  if (decl === 'lmnp' && f.e39) { const r = await import('./_registre39c.js'); await ecrit(`registre39c:${an}`, r.registreDe(f.e39, an, await r.datesMiseEnLocation())); }
+  if (decl === 'lmnp' && f.e39) { const r = await import('./_registre39c.js'); await ecrit(`registre39c:${an}`, r.registreDe(f.e39, an, await r.datesMiseEnLocation(), await r.cumulDuRegistre(an, lire).catch(() => ({})))); } // 06/12 (L6) : cumul déduit par bien
   // S2 : feuille d'une société signée pour un exercice passé = clôture (instantané signé, sans écraser)
   let cloture = null;
   if (['fci', 'chelsy'].includes(decl) && an < new Date().getFullYear()) {

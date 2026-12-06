@@ -73,3 +73,30 @@ export function echeances(cal, aujourdhui, { perso, proche = 30 } = {}) {
   const sansDate = liste.filter((e) => !e.date).map((e) => e.id);
   return { echeances: res, aRappeler: res.filter((e) => e.etat === 'en retard' || e.etat === 'proche'), sansDate };
 }
+
+/**
+ * Année d'imposition suivie à une date (règle unique, 06/12 : écrans « feuille » et « suivi ») : jusqu'à fin juin, celle
+ * qu'on déclare (année d'avant) ; à partir de juillet, l'année en cours.
+ * @param {string} aujourdhui AAAA-MM-JJ
+ */
+export function anneeSuivie(aujourdhui) {
+  const [y, m] = String(aujourdhui).split('-').map(Number);
+  return m <= 6 ? y - 1 : y;
+}
+
+export const PREMIERE_ANNEE = 2020;
+/** Dernière année qu'un écran peut demander : l'année en cours + 1. @param {string} aujourdhui AAAA-MM-JJ */
+export const anneeMax = (aujourdhui) => Number(String(aujourdhui).slice(0, 4)) + 1;
+
+/**
+ * Année demandée par un écran (paramètre « an ») : absente → anneeSuivie ; autre chose que 4 chiffres, ou hors de
+ * PREMIERE_ANNEE … anneeMax → erreur (l'appel répond 400).
+ * @param {string|null} brut valeur du paramètre @param {string} aujourdhui AAAA-MM-JJ
+ * @returns {{ an: number } | { erreur: string }}
+ */
+export function anneeDemandee(brut, aujourdhui) {
+  if (brut == null || brut === '') return { an: anneeSuivie(aujourdhui) };
+  const an = Number(brut), max = anneeMax(aujourdhui);
+  if (!/^\d{4}$/.test(String(brut)) || an < PREMIERE_ANNEE || an > max) return { erreur: `année ${String(brut).slice(0, 10)} hors de ${PREMIERE_ANNEE} à ${max}` };
+  return { an };
+}

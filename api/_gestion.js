@@ -398,6 +398,16 @@ const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question o
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
 export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
+  // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
+  if (soc.id === 'perso') {
+    if (!PERSO.releves) return { juge: null, erreurs: [] };
+    let p;
+    try { p = await (lire || (async (a, y) => (await import('./_lmnp.js')).pointageBrut(a, y)))(at, an); } catch (e) { if (/** @type {any} */ (e).reconnect) throw e; return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} non lu (${/** @type {any} */ (e).message})`] }; }
+    if (!p || !Array.isArray(p.lignes)) return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} pas encore déposé (robot lmnp-pointage)`] };
+    const { jugerDebitsPerso } = await import('./_banque_societe.js');
+    const juge = jugerDebitsPerso(p, PERSO.releves);
+    return { juge: { ...juge, lignes: undefined, consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
+  }
   const { FCI, CHELSY } = await import('./_config.js');
   const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;
   if (!rcfg) return { juge: null, erreurs: [] };

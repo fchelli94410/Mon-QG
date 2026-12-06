@@ -276,11 +276,23 @@ export async function declarationSociete(op, texteAn, jeton) {
   const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
-  const releves = at && cfgOp.releves ? await (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null;
+  // 06/12 (S3) : FEC des années d'origine des déficits cherchés en même temps que les relevés (celui de l'année déjà lu n'est pas relu)
+  const S = await import('./_societes_suivi.js');
+  const [releves, fecPresents] = await Promise.all([
+    at && cfgOp.releves ? (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null,
+    at ? S.fecDesDeficits(cfgOp, (a) => fecAnnee(at, a, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }), { [String(an)]: fec }) : {}
+  ]);
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
   const r = /** @type {any} */ (liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue));
   // 05/12 (FC1, FC2) : feuille de contrôle dans l'ordre de saisie (config/efi.json › is) ; pièce source = FEC ou balance lue
   const { EFI } = await import('./_config.js'); const { construireFeuille } = await import('./_feuille.js');
   const feuille = r.a && !r.nonLu && !r.provisoire ? construireFeuille(/** @type {any} */ (EFI).is, { ...r, controles: [...(r.controles || []), ...(r.erreurs || []).map((e) => ({ nom: `erreur : ${e}`, ok: false }))] }, { an, sources: { fec: [{ nom: r.source.nom }] } }) : null;
-  return { ...r, feuille, horsLigne: !at };
+  // 06/12 (S3, S6, S7) : TVA = balance, années d'origine des déficits et leurs FEC, dossier greffe
+  const annee = cfgOp.liasse && cfgOp.liasse.annees && cfgOp.liasse.annees[String(an)];
+  const fecA = /** @type {any} */ (fec), tenueA = /** @type {any} */ (tenue);
+  const comptes = r.source && r.source.type === 'fec' ? fecA.comptes : r.source && r.source.type === 'tenue' ? tenueA.fec.comptes : annee && annee.balance ? balanceVersComptes(annee.balance).comptes : null;
+  // exercice précédent (catégorie micro / petite sur deux exercices) : depuis la balance de la configuration seulement (pas de lecture en plus)
+  const avant = cfgOp.liasse && cfgOp.liasse.annees && cfgOp.liasse.annees[String(an - 1)] ? liasseSociete(cfgOp, an - 1, null) : null;
+  const suivi = S.suiviSociete(cfgOp, an, { comptes, liasse: r, liasseAvant: avant, fecPresents: at ? fecPresents : null });
+  return { ...r, feuille, suivi, horsLigne: !at };
 }

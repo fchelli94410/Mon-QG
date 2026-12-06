@@ -4,6 +4,7 @@
 //    et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons et mots de passe retirés).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
+import { DEMANDES } from './_config.js';
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
 const SECRET = /token|jeton|secret|password|mot_?de_?passe|refresh|access|cle_?api|apikey|authorization|cookie/i;
@@ -112,11 +113,13 @@ export async function alerte({ robot, lien }) {
 // 04/12 (audit) : les états ont « societe » (pas « id ») ; une ligne par document (les mois regroupés) ;
 // un papier des SCI de Chelsy aussi suivi dans « Sociétés (contrôle) » (doc.memeQue) n'est listé qu'une fois
 export function papiersJamaisDemandes(etats, auj = new Date().toISOString().slice(0, 10)) {
+  const NON_SUIVIS = new Set((DEMANDES.sci2072 || []).filter((s) => s.suivi === false).map((s) => s.groupe));
   const entrees = [], limite = new Date(Date.parse(auj) - 30 * 864e5).toISOString().slice(0, 10);
   const jj = (x) => String(x).split('-').reverse().join('/');
   for (const d of etats || []) {
     const sid = d && (d.societe || d.id);
     for (const g of (d && d.groupes) || []) for (const doc of g.docs || []) {
+      if (sid === 'participations' && NON_SUIVIS.has(g.id)) continue; // 06/12 : société plus suivie (Boost Invest, config/demandes.json)
       const base = `${d.nom} · ${sid === 'participations' ? g.nom + ' · ' : ''}${doc.nom}`;
       const parSuite = new Map(); // même suite (« à récupérer toi-même… ») → périodes regroupées
       for (const c of doc.cases || []) {
@@ -224,7 +227,28 @@ export async function papiers({ annee } = {}) {
   const trancher = aTrancherGestion(etats).map((x) => `${an} · ${x}`);
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
   if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher };
+  const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
+}
+
+// 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées
+// dans qg_etat « brouillons-papiers », écrites à chaque brouillon) ; alerte 2072 au 30 avril ; questions « nouveau papier à suivre ? »
+// et « IR ou IS ? » (guichet, clé unique). Logique et tests : api/_papiers_demandes.js.
+/** @param {any[]} etats @param {string} quand @param {boolean} anneePassee */
+async function demandesSeules(etats, quand, anneePassee) {
+  const P = await import('./_papiers_demandes.js');
+  const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+  const { jetonServeur } = await import('./_tri.js');
+  const { coeurActif } = await import('./_coeur/robots.js');
+  let poser = null;
+  if (coeurActif()) { const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); poser = (q) => k.poserQuestion(q); }
+  const { GESTION } = await import('./_config.js');
+  const connusBanque = Object.values(GESTION.societes).flatMap((s) => s.groupes.flatMap((g) => g.docs.map((d) => d.mots)));
+  return P.demandesSeules(etats, quand, anneePassee, {
+    etatLire, etatEcrire, poser, connusBanque,
+    jeton: () => jetonServeur('Mail.ReadWrite offline_access'),
+    tache: (t) => tacheGarde(t, quand)
+  });
 }
 
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,

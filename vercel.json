@@ -33,7 +33,7 @@
   "functions": {
     "api/home.js": {
       "maxDuration": 60,
-      "includeFiles": "node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**"
+      "includeFiles": "{node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data/fra}/**,docs/MATRICE-EXIGENCES.md,docs/PROMPT-CADRAGE-COMPTA.md,docs/DECISIONS.md}"
     },
     "api/mcp.js": {
       "maxDuration": 60,
@@ -104,6 +104,10 @@
     {
       "source": "/comptes",
       "destination": "/comptes.html"
+    },
+    {
+      "source": "/suivi",
+      "destination": "/suivi.html"
     },
     {
       "source": "/perso",

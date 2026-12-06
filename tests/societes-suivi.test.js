@@ -1,0 +1,139 @@
+// S3 (années d'origine des déficits de FCI et leurs FEC), S6 (dossier greffe et confidentialité), S7 (TVA de FCI = balance ;
+// Chelsy non assujettie). Config réelle (config/fci.json, config/chelsy.json) et cas limites ; sans réseau.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as S from '../api/_societes_suivi.js';
+import { balanceVersComptes, liasseSociete } from '../api/_liasse_is.js';
+import { FCI, CHELSY } from '../api/_config.js';
+
+const balance = (cfg, an = 2025) => balanceVersComptes(cfg.liasse.annees[String(an)].balance).comptes;
+const solde445 = (cfg) => Math.round(cfg.liasse.annees['2025'].balance.filter((x) => x.num.startsWith('445')).reduce((s, x) => s + x.solde, 0) * 100);
+
+test('S7 : TVA de FCI = balance (chaque compte 445 rangé dans un poste, total au centime)', () => {
+  const t = S.tvaSociete(FCI, balance(FCI));
+  assert.equal(t.assujettie, true);
+  assert.deepEqual(t.points, []);
+  assert.equal(t.egalBalance, true);
+  assert.equal(t.totalBalance, solde445(FCI));
+  assert.equal(t.totalPostes, t.totalBalance);
+  const parPoste = Object.fromEntries(t.postes.map((p) => [p.id, p.comptes.map((c) => c.num)]));
+  assert.deepEqual(parPoste.collectee, ['445712']);
+  assert.deepEqual(parPoste.credit, ['445670'], 'le préfixe le plus long l’emporte (44567 avant 4456)');
+  assert.deepEqual(parPoste.deductible, ['445660']);
+  assert.equal(t.postes.reduce((n, p) => n + p.comptes.length, 0), FCI.liasse.annees['2025'].balance.filter((x) => x.num.startsWith('445')).length);
+});
+
+test('S7 : compte de TVA rangé nulle part = signalé (jamais un zéro caché)', () => {
+  const c = { ...balance(FCI), 445200: { lib: 'TVA due intracommunautaire', debit: 0, credit: 1000 } };
+  const cfg = { tva: { ...FCI.tva, postes: FCI.tva.postes.filter((p) => p.id !== 'autres') } };
+  const t = S.tvaSociete(cfg, c);
+  assert.equal(t.ok, false);
+  assert.match(t.points[0].titre, /445200 non suivi/);
+  assert.match(t.points.at(-1).titre, /TVA suivie ≠ balance/);
+  assert.equal(S.tvaSociete(FCI, null).ok, false, 'balance non lue : pas de vert');
+});
+
+test('S7 : Chelsy non assujettie : aucun compte 445 ; un compte 445 mouvementé est signalé ; « à confirmer au SIE » toujours dit', () => {
+  const t = S.tvaSociete(CHELSY, balance(CHELSY));
+  assert.deepEqual([t.ok, t.assujettie, t.comptes.length], [true, false, 0]);
+  assert.match(t.points[0].detail, /SIE/);
+  const avec = S.tvaSociete(CHELSY, { ...balance(CHELSY), 445660: { lib: 'TVA déductible', debit: 2000, credit: 0 } });
+  assert.equal(avec.ok, false);
+  assert.match(avec.points[0].titre, /445660 mouvementé/);
+});
+
+test('S3 : déficits de FCI : total = déficits d’avant 2025 + déficit 2025 de la liasse ; années inconnues et FEC manquants signalés', () => {
+  const l = liasseSociete(FCI, 2025, null);
+  const d = S.deficitsSuivi(FCI, { 2025: 'present' });
+  assert.equal(d.total, l.b.cases['360'] + l.b.cases['372'], 'origines = case 360 + case 372 de la liasse 2025');
+  assert.equal(d.total, FCI.liasse.annees['2025'].fiscal.deficitsAvant - FCI.annee2025.fiscal.resultat);
+  assert.deepEqual(d.annees, [2025]);
+  assert.equal(d.ok, false);
+  assert.match(d.points[0].titre, /231\s038 € de déficits sans année d'origine/);
+  const manque = S.deficitsSuivi(FCI, {});
+  assert.ok(manque.points.some((p) => /FEC 2025 manquant/.test(p.titre)));
+  assert.ok(S.deficitsSuivi(FCI, null).points.some((p) => /FEC 2025 non vérifié/.test(p.titre)), 'OneDrive pas lu ≠ absent');
+  // toutes les années connues et leurs FEC là : vert
+  const cfg = { deficits: { origines: [{ an: 2019, montant: 1000 }, { an: 2025, montant: 500 }, { an: 2018, montant: 0 }] } };
+  assert.deepEqual(S.deficitsSuivi(cfg, { 2019: 'present', 2025: 'present' }).points, []);
+  assert.deepEqual(S.deficitsSuivi(cfg, { 2019: 'present', 2025: 'present' }).annees, [2019, 2025], 'déficit épuisé : FEC plus exigé');
+  assert.equal(S.deficitsSuivi(CHELSY).sansDeficit, true);
+});
+
+test('S3 : FEC des années d’origine lus en même temps ; celui déjà lu n’est pas relu ; panne = non lu', async () => {
+  const cfg = { deficits: { origines: [{ an: 2019, montant: 1 }, { an: 2020, montant: 1 }, { an: 2021, montant: 1 }, { an: 2025, montant: 1 }, { an: null, montant: 5 }] } };
+  const lus = [];
+  const lire = async (an) => { lus.push(an); if (an === 2020) return null; if (an === 2021) throw new Error('503'); return { comptes: {} }; };
+  const r = await S.fecDesDeficits(cfg, lire, { 2025: { comptes: {} } });
+  assert.deepEqual(r, { 2019: 'present', 2020: 'absent', 2021: 'nonLu', 2025: 'present' });
+  assert.deepEqual(lus.sort(), [2019, 2020, 2021]);
+  assert.equal(S.etatFEC({ rejete: true }), 'refuse');
+  await assert.rejects(S.fecDesDeficits(cfg, async () => { throw Object.assign(new Error('x'), { reconnect: true }); }), (e) => e.reconnect);
+});
+
+test('S6 : dossier greffe de FCI (SARL) : pièces, dates, micro-entreprise, confidentialité à décider', () => {
+  const l = liasseSociete(FCI, 2025, null);
+  const g = S.suiviSociete(FCI, 2026, { liasse: l, liasseAvant: l }).greffe;
+  assert.deepEqual([g.obligatoire, g.categorie, g.categorieConfirmee], [true, 'micro', true]);
+  // deux cas d'échéance, jamais un « 31/07 » fixe : dépôt valant approbation (L223-31) avant le 30/06, ou approbation puis dépôt
+  assert.deepEqual(g.echeances, [
+    { cas: 'Dépôt des comptes signés valant approbation (associé unique seul gérant, art. L223-31)', depotAvant: '2027-06-30' },
+    { cas: 'Approbation par décision, puis dépôt', approbationAvant: '2027-06-30', depot: 'dans le mois qui suit l’approbation (2 mois en ligne)', depotAuPlusTard: '2027-07-30', depotAuPlusTardEnLigne: '2027-08-30' }]);
+  assert.ok(!('depotAvant' in g));
+  assert.deepEqual(g.pieces.map((p) => p.id), ['comptes', 'approbation', 'affectation']);
+  // Kbis du 10/03/2026 : activité inscrite avec gestion de participations → totale exclue, affichée avec sa source ; Franck décide
+  assert.equal(g.confidentialite.possible, 'compte de résultat seulement (à confirmer par Franck)');
+  assert.match(g.confidentialite.detail, /Holding : acquisition et la gestion de participation/);
+  assert.match(g.confidentialite.detail, /Kbis de FCI du 10\/03\/2026/);
+  assert.match(g.confidentialite.detail, /confidentialité totale exclue \(art\. L232-25\)/);
+  const sansKbis = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: null } } }, 2026, { bilan: 1, ca: 1 }, { bilan: 1, ca: 1 });
+  assert.equal(sansKbis.confidentialite.possible, 'à trancher');
+  assert.deepEqual(g.points.map((p) => p.titre), ['Confidentialité des comptes au greffe : à décider']);
+  // un seul exercice connu (2025) : catégorie dite à confirmer
+  const seul = S.suiviSociete(FCI, 2025, { liasse: l }).greffe;
+  assert.deepEqual([seul.categorie, seul.categorieConfirmee], ['micro', false]);
+  assert.match(seul.points[0].detail, /un seul exercice connu/);
+  // option choisie : la déclaration de confidentialité rejoint le dossier
+  const avec = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: false, choix: 'demandee' } } }, 2026, { bilan: 356139, ca: 42055 }, { bilan: 356139, ca: 42055 });
+  assert.deepEqual([avec.ok, avec.confidentialite.possible], [true, 'totale']);
+  assert.deepEqual(avec.pieces.map((p) => p.id), ['comptes', 'approbation', 'affectation', 'confidentialite']);
+  const titres = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: true, groupe: false, choix: 'non' } } }, 2026, { bilan: 356139, ca: 42055 });
+  assert.equal(titres.confidentialite.possible, 'compte de résultat');
+  assert.equal(titres.pieces.length, 3, 'option refusée : pas de déclaration');
+});
+
+test('S6 : catégorie : pas plus d’un seuil dépassé sur trois ; effectif inconnu pris en compte', () => {
+  const s = FCI.greffe.seuils;
+  assert.equal(S.categorieEntreprise(s, { bilan: s.micro.bilan, ca: s.micro.ca, salaries: null }), 'micro', 'au seuil = pas dépassé');
+  assert.equal(S.categorieEntreprise(s, { bilan: s.micro.bilan + 1, ca: 1, salaries: 0 }), 'micro', 'un seul seuil dépassé');
+  assert.equal(S.categorieEntreprise(s, { bilan: s.micro.bilan + 1, ca: s.micro.ca + 1, salaries: 0 }), 'petite');
+  assert.equal(S.categorieEntreprise(s, { bilan: s.micro.bilan + 1, ca: 1, salaries: null }), null, 'dépend de l’effectif inconnu');
+  assert.equal(S.categorieEntreprise(s, { bilan: s.petite.bilan + 1, ca: s.petite.ca + 1, salaries: 0 }), 'autre');
+  assert.equal(S.categorieEntreprise(s, { bilan: null, ca: 1, salaries: 0 }), null);
+});
+
+test('S6 : la catégorie ne change qu’après deux exercices consécutifs', () => {
+  const s = FCI.greffe.seuils, micro = { bilan: 1, ca: 1, salaries: 0 }, petite = { bilan: s.micro.bilan + 1, ca: s.micro.ca + 1, salaries: 0 };
+  assert.deepEqual(S.categorieRetenue(s, petite, petite).categorie, 'petite');
+  const r = S.categorieRetenue(s, petite, micro);
+  assert.deepEqual([r.categorie, r.confirmee], ['micro', false], 'un seul exercice au-dessus : micro gardée');
+  assert.match(r.detail, /deux exercices consécutifs/);
+  assert.deepEqual([S.categorieRetenue(s, micro).categorie, S.categorieRetenue(s, micro).confirmee], ['micro', false]);
+});
+
+test('S6 : Chelsy (société civile) : pas de dépôt au greffe, raison dite', () => {
+  const g = S.dossierGreffe(CHELSY, 2026);
+  assert.deepEqual([g.ok, g.obligatoire, g.pieces.length], [true, false, 0]);
+  assert.match(g.raison, /sociétés civiles ne déposent pas/);
+});
+
+test('S3, S6, S7 : la route « Déclaration » des sociétés rend le suivi (vrai appel, sans OneDrive)', async () => {
+  const { declarationSociete } = await import('../api/_liasse_is.js');
+  const fci = await declarationSociete('fci', '2025', async () => null);
+  assert.equal(fci.horsLigne, true);
+  assert.deepEqual([fci.suivi.tva.egalBalance, fci.suivi.greffe.categorie], [true, 'micro']);
+  assert.ok(fci.suivi.deficits.points.some((p) => /FEC 2025 non vérifié/.test(p.titre)), 'hors ligne : FEC des déficits « non vérifié », jamais « manquant »');
+  const chelsy = await declarationSociete('chelsy', '2025', async () => null);
+  assert.deepEqual([chelsy.suivi.tva.assujettie, chelsy.suivi.greffe.obligatoire], [false, false]);
+});
