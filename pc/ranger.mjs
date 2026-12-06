@@ -29,7 +29,8 @@ export const ARRIVEE = (() => { try { return JSON.parse(fs.readFileSync(new URL(
 export function sourcesDuRobot(regles = REGLES, arrivee = ARRIVEE) {
   const s = (regles.sources || []).map(remplace);
   const a = arrivee ? path.join(ONEDRIVE, ...arrivee.split('/')) : null;
-  return a && !s.some((x) => path.resolve(x) === path.resolve(a)) ? [...s, a] : s;
+  const pareil = (x) => path.resolve(x).normalize('NFC').toLowerCase(); // OneDrive et Windows : accents (NFC/NFD) et casse indifférents
+  return a && !s.some((x) => pareil(x) === pareil(a)) ? [...s, a] : s;
 }
 const JOURNAL_F = path.join(DOSSIER, 'journal.json');
 const journal = fs.existsSync(JOURNAL_F) ? JSON.parse(fs.readFileSync(JOURNAL_F, 'utf8')) : {};

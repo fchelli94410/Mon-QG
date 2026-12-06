@@ -1,64 +1,88 @@
 // Doublon reconnu par sa fiche (06/12/2026, exigence COL19, DC12 de docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md).
 // La même facture reçue par mail ET téléchargée à la main ne compte qu'une fois, quel que soit son nom ou son dossier.
-// Règle : deux pièces de la même entité (bien LMNP, ou société FCI / Chelsy / perso : début de fiche.bien avant « : »),
-// même fournisseur (normFournisseur de _boite_arrivee.js), même montant au centime, et même date à un jour près
-// (date « AAAA-MM-JJ » lue dans le nom) ; sans jour lisible des deux côtés : même période de fiche (« AAAA-MM »…).
-// La plus récente (date de modification, puis id) est « doublon » de la plus ancienne.
-// Prudence : fiche illisible, en erreur, sans montant (ou 0), sans fournisseur ou sans entité = jamais de doublon décidé ;
-// un fichier déjà tranché par Franck (fic|<id> dans les décisions) n'est jamais déclaré doublon (sa réponse prime).
-// Rien n'est supprimé ni déplacé : le doublon est retiré du calcul des cases et des débits, et SIGNALÉ (liste « doublons »
-// de etat_lmnp et etat_gestion, avec la clé fic|<id> pour que Franck confirme). Règle pure, sans réseau (tests/doublons.test.js).
+// Même pièce : même entité (bien LMNP, ou société FCI / Chelsy / perso : début de fiche.bien avant « : »), même fournisseur
+// (normFournisseur de _boite_arrivee.js), même montant au centime, périodes de fiche jamais différentes, et :
+//   - jour écrit dans les DEUX noms (date séparée par tirets ou espaces, jamais un n° de facture ni un « AAAAMMJJ ») à un jour près ;
+//   - sinon même période au mois (« AAAA-MM ») ; une période trimestrielle ou annuelle exige le jour dans les deux noms.
+// Laquelle garder (relecture du 06/12) : celle qui remplit une case (classée par Franck, puis nom rangé « AAAA-MM… - … »,
+// puis fiche sûre), l'âge seulement en dernier ; l'autre est le doublon.
+// Retirée du calcul (cases, « à classer », débits) SEULEMENT avec un signe d'origine commune : même empreinte du contenu,
+// même n° de facture lu dans les deux noms, ou une copie arrivée par mail / la boîte (« Pièces jointes reçues » ou nom de robot)
+// et l'autre déposée à la main. Sinon « doublon possible » : signalé, jamais retiré (deux nuits d'hôtel identiques le même
+// jour restent deux justificatifs). Fiche illisible, sans montant, sans fournisseur ou déjà tranchée par Franck = jamais doublon.
+// Rien n'est supprimé ni déplacé. Règle pure, sans réseau (tests/doublons.test.js).
 import { normFournisseur } from './_boite_arrivee.js';
+import { SEUIL_CONFIANCE } from './_pieces.js';
 
 const JOUR_MS = 86400000;
-// Jour écrit dans le nom : « 2026-11-14 - … », « …_20261114.pdf », « … 14-11-2026 … » ; sinon null
+// Jour écrit dans le nom : « 2026-11-14 - … » ou une date isolée « 2026-11-14 », « 14-11-2026 », « 14 11 2026 » (entourée
+// d'espaces, de « _ », de parenthèses ou du bord du nom) ; jamais « INV-2025-1103 » ni « facture_20261114 » (date de téléchargement)
 export function jourDuNom(nom) {
-  const s = String(nom || '');
+  const s = String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '');
   const ok = (a, m, j) => (m >= 1 && m <= 12 && j >= 1 && j <= 31 ? Date.UTC(a, m - 1, j) : null);
-  let m = /(?<!\d)(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)(?!\d)/.exec(s);
-  if (m) { const t = ok(+m[1], +m[2], +m[3]); if (t != null) return t; }
-  m = /(?<!\d)(\d\d)[-_./](\d\d)[-_./](20\d\d)(?!\d)/.exec(s);
-  return m ? ok(+m[3], +m[2], +m[1]) : null;
+  let m = /(?:^|[\s_(])(20\d\d)([- ])(\d\d)\2(\d\d)(?=$|[\s_)])/.exec(s);
+  if (m) { const t = ok(+m[1], +m[3], +m[4]); if (t != null) return t; }
+  m = /(?:^|[\s_(])(\d\d)([- ])(\d\d)\2(20\d\d)(?=$|[\s_)])/.exec(s);
+  return m ? ok(+m[4], +m[3], +m[1]) : null;
 }
 const entiteDe = (fiche) => String((fiche && fiche.bien) || '').split(':')[0] || null;
 const utilisable = (fiche) => !!fiche && !fiche.erreur && Number.isInteger(fiche.montant_centimes) && fiche.montant_centimes !== 0 && !!normFournisseur(fiche.fournisseur) && !!entiteDe(fiche);
+const MOIS = /^\d{4}-\d\d$/;
 
 // Les deux fiches désignent-elles la même pièce ? → 'jour' | 'periode' | null
 export function memePiece(a, b) {
   if (!utilisable(a) || !utilisable(b) || a.id === b.id) return null;
   if (entiteDe(a) !== entiteDe(b) || a.montant_centimes !== b.montant_centimes || normFournisseur(a.fournisseur) !== normFournisseur(b.fournisseur)) return null;
+  if (a.periode && b.periode && a.periode !== b.periode) return null; // factures Free d'octobre et de novembre : jamais
   const ja = jourDuNom(a.nom), jb = jourDuNom(b.nom);
   if (ja != null && jb != null) return Math.abs(ja - jb) <= JOUR_MS ? 'jour' : null;
-  if (!a.periode || a.periode !== b.periode) return null;
-  // un seul jour lisible : il doit tomber dans la période commune
+  if (!a.periode || a.periode !== b.periode || !MOIS.test(a.periode)) return null;
   const j = ja != null ? ja : jb;
-  return j == null || new Date(j).toISOString().startsWith(String(a.periode).slice(0, 7)) || /-Q|^\d{4}$/.test(a.periode) ? 'periode' : null;
+  return j == null || new Date(j).toISOString().startsWith(a.periode) ? 'periode' : null;
 }
 
-// fiches : Map id → fiche ; decisions : décisions de l'année. → Map id du doublon → { de: id de l'original, par }
-export function doublonsParFiche(fiches, decisions = {}) {
+// Signes d'origine commune (fichier vu dans la lecture : nom, dossier, empreinte du contenu)
+export const NOM_RANGE = /^(?:19|20)\d\d(?:-\d\d){0,2} - /;
+const deMail = (f) => /pi[eè]ces jointes re[çc]ues/i.test(String(f.dossier || '')) || /^20\d\d-\d\d-\d\d - /.test(String(f.nom || ''));
+const numeros = (nom) => new Set([...String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(NOM_RANGE, '').matchAll(/(?<![\d,.])\d{5,}(?![\d,.])/g)].map((m) => m[0]));
+export function origineCommune(fa, fb) {
+  if (fa.empreinte && fa.empreinte === fb.empreinte) return 'meme contenu';
+  const nb = numeros(fb.nom);
+  if ([...numeros(fa.nom)].some((x) => nb.has(x))) return 'meme numero';
+  if (deMail(fa) !== deMail(fb)) return 'mail et main';
+  return null;
+}
+
+// fiches : Map id → fiche ; fichiers : Map id → fichier lu (dossier, empreinte), sinon la fiche sert de fichier.
+// → Map id du doublon → { de: id gardé, par, retire, signe }
+export function doublonsParFiche(fiches, decisions = {}, fichiers = new Map()) {
   const out = new Map();
   if (!fiches || !fiches.size) return out;
   const t = (f) => { const x = Date.parse(String(f.modifie || '')); return isFinite(x) ? x : Infinity; };
-  const liste = [...fiches.values()].filter(utilisable).sort((a, b) => t(a) - t(b) || String(a.id).localeCompare(String(b.id)));
-  const originaux = [];
+  // celle qui remplit une case passe devant : classée par Franck, nom rangé, fiche sûre ; l'âge en dernier
+  const rang = (f) => (decisions[`fic|${f.id}`] ? 4 : 0) + (NOM_RANGE.test(String(f.nom || '')) ? 2 : 0) + (f.type_doc && Number(f.confiance) >= SEUIL_CONFIANCE ? 1 : 0);
+  const liste = [...fiches.values()].filter(utilisable).sort((a, b) => rang(b) - rang(a) || t(a) - t(b) || String(a.id).localeCompare(String(b.id)));
+  const gardes = [];
   for (const f of liste) {
-    const o = decisions[`fic|${f.id}`] ? null : originaux.find((x) => memePiece(x, f));
-    if (o) out.set(f.id, { de: o.id, par: memePiece(o, f) }); else originaux.push(f);
+    const o = decisions[`fic|${f.id}`] ? null : gardes.find((x) => memePiece(x, f));
+    if (!o) { gardes.push(f); continue; }
+    const signe = origineCommune({ ...o, ...(fichiers.get(o.id) || {}) }, { ...f, ...(fichiers.get(f.id) || {}) });
+    out.set(f.id, { de: o.id, par: memePiece(o, f), retire: !!signe, signe });
   }
   return out;
 }
 
-// Retire les doublons des fichiers lus (lus : Map chemin → { fichiers }), SUR PLACE, et rend la liste à signaler.
-// Un fichier jamais lu par sa fiche n'est pas touché. → [{ id, cle, fichier, dossier, doublon_de: { nom, dossier }, fournisseur, montant, par }]
+// Retire les doublons sûrs des fichiers lus (lus : Map chemin → { fichiers }), SUR PLACE, et rend la liste à signaler
+// (sûrs et possibles). → [{ id, cle, fichier, dossier, doublon_de: { nom, dossier }, fournisseur, montant, par, statut, signe }]
 export function retirerDoublons(lus, fiches, decisions = {}) {
-  const dbl = doublonsParFiche(fiches, decisions);
-  if (!dbl.size || !lus) return [];
+  if (!lus || !fiches || !fiches.size) return [];
   const parId = new Map();
   for (const v of lus.values()) for (const f of (v && v.fichiers) || []) if (f && f.id && !parId.has(f.id)) parId.set(f.id, f);
-  for (const [k, v] of lus) if (v && Array.isArray(v.fichiers) && v.fichiers.some((f) => f && dbl.has(f.id))) lus.set(k, { ...v, fichiers: v.fichiers.filter((f) => !(f && dbl.has(f.id))) });
-  return [...dbl].filter(([id]) => parId.has(id)).map(([id, d]) => {
+  const dbl = [...doublonsParFiche(fiches, decisions, parId)].filter(([id]) => parId.has(id));
+  const sortir = new Set(dbl.filter(([, d]) => d.retire).map(([id]) => id));
+  for (const [k, v] of lus) if (v && Array.isArray(v.fichiers) && v.fichiers.some((f) => f && sortir.has(f.id))) lus.set(k, { ...v, fichiers: v.fichiers.filter((f) => !(f && sortir.has(f.id))) });
+  return dbl.map(([id, d]) => {
     const f = parId.get(id), o = parId.get(d.de) || fiches.get(d.de) || {}, fi = fiches.get(id);
-    return { id, cle: `fic|${id}`, fichier: f.nom, dossier: f.dossier || null, doublon_de: { nom: o.nom, dossier: o.dossier || null }, fournisseur: fi.fournisseur, montant: (fi.montant_centimes / 100).toFixed(2).replace('.', ',') + ' €', par: d.par };
+    return { id, cle: `fic|${id}`, fichier: f.nom, dossier: f.dossier || null, doublon_de: { nom: o.nom, dossier: o.dossier || null }, fournisseur: fi.fournisseur, montant: (fi.montant_centimes / 100).toFixed(2).replace('.', ',') + ' €', par: d.par, statut: d.retire ? 'doublon' : 'doublon possible', ...(d.signe ? { signe: d.signe } : {}) };
   });
 }
