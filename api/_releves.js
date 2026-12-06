@@ -120,6 +120,9 @@ export function enchainer(lus, { soldeDepart } = {}) {
   return { releves: tri, erreurs, jusquau: tri.length ? tri[tri.length - 1].au : null, solde: tri.length ? tri[tri.length - 1].nouveau : soldeDepart };
 }
 
+/** Nom du relevé le plus récent (tri naturel : « 2025-9 » avant « 2025-12 ») : [] ou [nom]. @param {string[]} noms */
+export function dernierNom(noms) { return [...noms].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).slice(-1); }
+
 /**
  * Relevés du compte courant d'une année, lus dans OneDrive (dossier et motif du nom dans la configuration « releves »).
  * Renvoie [{ nom, texte }] dans l'ordre des noms, ou { nonLu, erreur } si OneDrive ne répond pas (jamais « aucun relevé » sur une panne).
@@ -127,7 +130,7 @@ export function enchainer(lus, { soldeDepart } = {}) {
  * @param {{ dossier: string, motif: string }} cfg
  * @param {number} an
  */
-export async function relevesAnnee(at, cfg, an) {
+export async function relevesAnnee(at, cfg, an, { dernier = false } = {}) {
   const G = 'https://graph.microsoft.com/v1.0';
   // le chargeur de configuration change un texte à « {an} » en fonction de l'année (api/_config.js)
   const d = /** @type {any} */ (cfg.dossier);
@@ -140,6 +143,8 @@ export async function relevesAnnee(at, cfg, an) {
     const plat = (/** @type {string} */ x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const motif = plat(cfg.motif);
     const noms = ((await r.json()).value || []).map((/** @type {any} */ x) => x.name).filter((/** @type {string} */ n) => plat(n).includes(motif) && n.startsWith(String(an)) && /\.pdf$/i.test(n)).sort();
+    // revue COL20 : tri naturel (« 2025-9 » avant « 2025-12 ») ; le mois du relevé pris est revérifié par l'appelant
+    if (dernier) noms.splice(0, noms.length, ...dernierNom(noms)); // 06/12 (COL20) : relevé le plus récent seul (décembre de l'année d'avant)
     const { texteDe } = await import('./_compta.js');
     const lus = [];
     for (const nom of noms) lus.push({ nom, texte: await texteDe(at, { nom, dossier }) });
@@ -155,9 +160,11 @@ export async function relevesAnnee(at, cfg, an) {
  * @param {string} at
  * @param {any} rcfg configuration « releves » de la société
  * @param {number} an
+ * @param {{ dernier?: boolean, seulPrincipal?: boolean }} [opts] dernier relevé seul, du 1er compte seul (COL20 : décembre d'avant)
  */
-export async function relevesComptes(at, rcfg, an) {
+export async function relevesComptes(at, rcfg, an, { dernier = false, seulPrincipal = false } = {}) {
   const res = /** @type {Record<string, any>} */ ({});
-  for (const c of rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }]) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an);
+  const cs = rcfg.comptes || [{ compte: rcfg.compte, motif: rcfg.motif }];
+  for (const c of seulPrincipal ? cs.slice(0, 1) : cs) res[c.compte] = await relevesAnnee(at, { dossier: c.dossier || rcfg.dossier, motif: c.motif }, an, { dernier });
   return res;
 }

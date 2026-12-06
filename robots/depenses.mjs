@@ -8,12 +8,14 @@
 // La note de frais d'un mois est « définitive » quand chaque ligne a son justificatif et qu'aucune question ne reste.
 // Pur (aucun accès réseau) : testé par tests/depenses.test.js.
 import { destinationParDefaut } from '../api/_config.js'; // 06/12 : course Bolt ou Uber = FCI par défaut
+import { centimes, nomDansFenetre, periodePiece, ecartJours, tiersConcorde, tiersDuNom, dateDuNom } from '../api/_rapprochement.js'; // V5 : règles uniques du rapprochement
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const montantTexte = (s) => Number(String(s).replace(/[ .]/g, '').replace(',', '.'));
 const euros = (n) => n.toFixed(2).replace('.', ',');
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
-const dateNom = (nom) => { const m = /(?:^|\/)(20\d\d)-(\d\d)(?:-(\d\d))?/.exec(nom); return m ? `${m[1]}-${m[2]}-${m[3] || '15'}` : null; };
+// date du papier : lecteur unique api/_rapprochement.js › dateDuNom (même date que le pointage LMNP et les sociétés)
+const dateNom = (nom) => dateDuNom(nom).date;
 // montants écrits dans le nom d'une facture (« 31,40 € », « 92,33 EUR ») ; jamais ceux d'un avoir
 const montantsNom = (j) => (/\bavoir\b/i.test(j) ? [] : [...j.matchAll(/(?<![-\d,])(\d{1,3}(?:[ .]\d{3})*,\d{2})\s*(?:€|EUR)/gi)].map((x) => montantTexte(x[1])));
 const cleDe = (o) => `${o.compte}|${o.date}|${euros(o.montant)}`;
@@ -58,12 +60,15 @@ const proche = (j, o, jours) => { const d = dateNom(j); return d ? Math.abs(jour
 
 // Justificatif de la société pour un débit : même montant écrit dans le nom et date proche, sinon même fournisseur et date proche
 function chercherJustif(o, justifs, pris, f) {
-  const parMontant = justifs.filter((j) => !pris.has(j) && montantsNom(j).some((m) => Math.abs(m - o.montant) < 0.005) && proche(j, o, 45))
-    .sort((a, b) => Math.abs(jour(dateNom(a) || o.date) - jour(o.date)) - Math.abs(jour(dateNom(b) || o.date) - jour(o.date)));
+  // V5 : montant au centime, débit dans la fenêtre du type de papier (depuis la date « PAYEE » si le nom la porte, mois entier
+  // pour un papier daté du mois seul : api/_rapprochement.js › periodePiece), même tiers
+  const parMontant = justifs.filter((j) => !pris.has(j) && montantsNom(j).some((m) => centimes(m) === centimes(o.montant))
+    && nomDansFenetre(j, o.libelle, o.date) && tiersConcorde(tiersDuNom(j), o.libelle))
+    .sort((a, b) => ecartJours(/** @type {any} */ (periodePiece(a)), o.date) - ecartJours(/** @type {any} */ (periodePiece(b)), o.date));
   if (parMontant.length) return { justif: parMontant[0], sur: true };
   // même fournisseur, sans autre montant écrit dans le nom (sinon c'est une autre facture)
   if (f) {
-    const j = justifs.find((x) => !pris.has(x) && f[1].test(x) && proche(x, o, 40) && !montantsNom(x).some((m) => Math.abs(m - o.montant) >= 0.005));
+    const j = justifs.find((x) => !pris.has(x) && f[1].test(x) && proche(x, o, 40) && !montantsNom(x).some((m) => centimes(m) !== centimes(o.montant)));
     if (j) return { justif: j, sur: false };
   }
   return null;
@@ -114,7 +119,7 @@ export function ventiler(ops, lmnp, societes, decisions = {}) {
     // facture rangée chez une société, même montant, date proche : c'est une dépense de cette société payée de ta poche
     let trouve = null;
     for (const [nom, s] of Object.entries(societes)) {
-      const j = s.justifs.find((x) => !pris.has(x) && montantsNom(x).some((m) => Math.abs(m - o.montant) < 0.005) && proche(x, o, 10));
+      const j = s.justifs.find((x) => !pris.has(x) && montantsNom(x).some((m) => centimes(m) === centimes(o.montant)) && proche(x, o, 10)); // V5 : au centime ; tiers PAS exigé ici (ticket de restaurant nommé d'après l'invité : tests/depenses.test.js), limite écrite dans la matrice
       if (j) { trouve = { nom, j }; break; }
     }
     if (trouve) { pris.add(trouve.j); lignes.push({ ...base, societe: trouve.nom, paye: 'perso', statut: 'justifié', justif: trouve.j, raison: 'facture rangée chez ' + trouve.nom }); continue; }
@@ -154,7 +159,7 @@ export function ajouterPaypal(lignes, paypal, justifsSocietes = {}, { suivants =
     if (NDF_MANUELLES[nom] && x.date.slice(0, 7) <= NDF_MANUELLES[nom]) continue;
     const v = x.via && deja.get(x.via);
     if (v && v.societe === nom) continue;
-    const banque = candidats.find((l) => l.societe === nom && !servis.has(l) && /paypal/i.test(String(l.libelle || '')) && Math.abs(l.montant - x.montant) < 0.005 && jour(l.date) - jour(x.date) >= 0 && jour(l.date) - jour(x.date) <= 7);
+    const banque = candidats.find((l) => l.societe === nom && !servis.has(l) && /paypal/i.test(String(l.libelle || '')) && centimes(l.montant) === centimes(x.montant) && jour(l.date) - jour(x.date) >= 0 && jour(l.date) - jour(x.date) <= 7);
     if (banque) { servis.add(banque); continue; }
     if (v && v.statut === 'à classer') questions.add(v.cle);
     const f = FOURNISSEURS_FCI.find(([re]) => re.test(norm(x.nom)));
@@ -181,7 +186,7 @@ export function noteDeFrais(lignes, societe, mois) {
   // du montant exact de la note, ou dont le libellé cite la note (« NDF FCI 2026-11 »)
   const cite = new RegExp(`ndf.{0,12}${mois.slice(0, 4)}.?${mois.slice(5, 7)}|ndf.{0,12}${mois.slice(5, 7)}.?${mois.slice(0, 4)}`, 'i');
   const vir = total > 0 && lignes.find((l) => l.societe === societe && l.paye === 'société' && /virement à Franck/.test(l.raison || '') && l.date > `${mois}-31`
-    && (Math.abs(l.montant - total) < 0.005 || cite.test(norm(l.libelle))));
+    && (centimes(l.montant) === centimes(total) || cite.test(norm(l.libelle))));
   const rembourse = vir ? { date: vir.date, montant: vir.montant, ecart: Math.round((vir.montant - total) * 100) / 100 } : null;
   const etat = dejaFaite ? 'faite à la main (tableur)' : !items.length && !questions ? 'rien'
     : rembourse && !rembourse.ecart ? 'remboursée' : rembourse ? 'remboursée avec un écart' : manquants || questions ? 'en attente' : 'définitive';

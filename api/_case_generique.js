@@ -33,8 +33,9 @@ const enRetard = (l, maintenant) => { const t = Date.parse(String(l.date || '') 
 
 /** Résumé par mois des débits d'une société (gardé dans etat.banque.generique, compact) et débits récurrents sans case.
  * rcfg = releves de la config de la société ({ comptes: [{ compte, virements? }] }) ; operations = toutes les opérations lues (débits et crédits).
- * @param {{ lignes: any[], operations?: any[], couverture: { compte: string, du: string, au: string }[], rcfg: any, docs?: any[], an: number|string, societe?: string, maintenant?: number, regles?: any[] | null }} o */
-export function resumeGenerique({ lignes, operations = [], couverture, rcfg, docs = [], an, societe = '', maintenant = Date.now(), regles = null }) {
+ * precedent = débits de décembre de l'année d'avant (api/_gestion.js › debitsSociete) : seulement pour la paire décembre → janvier.
+ * @param {{ lignes: any[], operations?: any[], couverture: { compte: string, du: string, au: string }[], rcfg: any, docs?: any[], an: number|string, societe?: string, maintenant?: number, regles?: any[] | null, precedent?: { debits: any[], lu: boolean, erreur?: string } | null }} o */
+export function resumeGenerique({ lignes, operations = [], couverture, rcfg, docs = [], an, societe = '', maintenant = Date.now(), regles = null, precedent = null }) {
   // règles du relevé : celles de chaque compte (limitées à ce compte), puis celles de la société
   const rg = regles || [...((rcfg && rcfg.comptes) || []).flatMap((c) => (c.regles || []).map((r) => ({ ...r, comptes: [c.compte] }))), ...((rcfg && rcfg.regles) || [])];
   const comptes = (rcfg && (rcfg.comptes || (rcfg.compte ? [{ compte: rcfg.compte }] : []))) || [];
@@ -59,7 +60,10 @@ export function resumeGenerique({ lignes, operations = [], couverture, rcfg, doc
     mois[m] = { couvert: okPrincipal && !nonCouverts.length, ...(nonCouverts.length ? { nonCouverts } : {}), ...(presumes.length ? { presumes } : {}), total: ici.length, aJustifier: vieux.length, recents: aj.length - vieux.length,
       ...(aj.length ? { exemples: (vieux.length ? vieux : aj).slice(0, 3).map((l) => `${l.libelle} ${euros(l.montant)} le ${fr(l.date)}`) } : {}) };
   }
-  return { mois, maj: new Date(maintenant).toISOString(), recurrents: debitsRecurrents(debits, docs, societe, rg) };
+  // décembre d'avant : seuls ses débits du mois de décembre de l'année précédente comptent (jamais ses mois dans le résumé)
+  const dec = ((precedent && precedent.debits) || []).filter((l) => l && l.sens !== 'credit' && String(l.date).startsWith(`${Number(an) - 1}-12`));
+  const decembre = precedent ? { decembre: { lu: !!precedent.lu, debits: dec.length, ...(precedent.erreur ? { erreur: precedent.erreur } : {}) } } : {};
+  return { mois, maj: new Date(maintenant).toISOString(), recurrents: debitsRecurrents([...dec, ...debits], docs, societe, rg), ...decembre };
 }
 
 /** Débits du même marchand sur 2 mois consécutifs, sans case de collecte dédiée (mots d'un document autre que la case générique).

@@ -12,8 +12,9 @@
 // ou « pas un justificatif » ne sert pas. Un papier ne justifie jamais plus que son montant : le reste demeure « à justifier ».
 // Justification « approx » (à confirmer), comme les autres rapprochements par somme. Règle pure (tests/banque-lmnp-plusieurs.test.js).
 import { fichierBanque, unPourPlusieurs, memePapier, motsDe } from '../api/_banque_societe.js';
+import { FENETRES } from '../api/_rapprochement.js'; // V5 : fenêtre « travaux » (100 jours) écrite une fois
 
-export const FENETRE = 100, SERRE = 62, ECART_ECHEANCES = 45, ECHEANCES_MAX = 12;
+export const FENETRE = FENETRES.travaux.apres, SERRE = 62, ECART_ECHEANCES = 45, ECHEANCES_MAX = 12;
 const jour = (d) => Date.parse(`${d}T12:00:00Z`) / 86400000;
 const cents = (x) => Math.round(Number(x) * 100);
 
