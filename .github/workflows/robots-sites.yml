@@ -1,6 +1,7 @@
 # Robots des sites LMNP (Orange, RED by SFR, Cleerz, Airbnb, Abritel, ETC Gestion, AXA) : documents rangés dans OneDrive via Mon QG.
 # COL13 : chaque jour, mais seulement les robots dont une case a sa date de passage aujourd'hui (agenda de collecte,
-# robots/agenda-du-jour.mjs ; Cleerz du 8 au 10, rattrapage 2 jours) ; ou à la demande (tous, ou un seul site). Un site sans accès enregistré dans l'appli LMNP est sauté.
+# robots/agenda-du-jour.mjs ; Cleerz du 8 au 10, passage mensuel du 8 pour Airbnb, Abritel, ETC ; rattrapage 2 jours ;
+# agenda en panne : repli sur le 8 du mois et tâche « alerte » en échec) ; ou à la demande (tous, ou un seul site). Un site sans accès enregistré dans l'appli LMNP est sauté.
 name: Robots des sites LMNP
 on:
   schedule:
@@ -20,6 +21,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       sites: ${{ steps.a.outputs.sites }}
+      panne: ${{ steps.a.outputs.panne }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,9 +29,23 @@ jobs:
           node-version: 22
       - id: a
         run: node robots/agenda-du-jour.mjs
+  # Agenda en panne (ou tâche « agenda » tombée) : les robots ont tourné en repli (le 8, comme avant) ; cette tâche échoue
+  # pour que le passage soit « En panne » sur l'écran Collecte et que GitHub prévienne (relecture du 06/12).
+  alerte:
+    needs: agenda
+    if: always() && github.event_name == 'schedule' && (needs.agenda.result != 'success' || needs.agenda.outputs.panne != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PANNE: ${{ needs.agenda.outputs.panne }}
+        run: |
+          echo "::error::Agenda de collecte en panne : ${PANNE:-tâche agenda en échec}"
+          exit 1
   sites:
     needs: agenda
-    if: github.event_name == 'workflow_dispatch' || needs.agenda.outputs.sites != ''
+    # always() : un lancement à la main passe toujours, même si la tâche « agenda » a échoué (relecture du 06/12)
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.sites != '')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:

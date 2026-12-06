@@ -19,14 +19,14 @@
   /** @param {any} t réponse de /api/home?op=sites */
   function html(t) {
     const lignes = t.sites.map((s) => `<tr data-id="${esc(s.id)}"${s.clos ? ' class="barre"' : ''}>
-      <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}</td>
+      <td class="txt"><b>${esc(s.site)}</b><br>${pastille(s.statut)}${s.champsManquants.length ? `<br><small>à remplir : ${esc(s.champsManquants.join(', '))}</small>` : ''}${s.clos ? `<br><small>clos le ${esc(String(s.clos.le).slice(0, 10))} : ${esc(s.clos.raison)}</small>` : ''}${!s.clos && s.prochainPassage ? `<br><small>prochain passage : ${esc(jj(s.prochainPassage))}</small>` : ''}</td>
       <td class="txt">${s.connexion ? `<a class="lien" href="${esc(s.connexion)}" target="_blank" rel="noopener">${esc(s.connexion)}</a>` : ''}</td><td class="txt">${esc(s.identifiant)}</td><td class="txt">${esc(s.mode)}</td><td class="txt">${esc(s.module)}</td><td class="txt">${esc(s.paiement)}</td>
       <td class="txt desc"><textarea data-description="${esc(s.id)}">\n${esc(s.description)}</textarea><button class="bouton" data-enregistrer="${esc(s.id)}">Garder ma description</button></td>
       <td class="txt">${s.clos ? '' : `<button class="bouton" data-modifier="${esc(s.id)}">Modifier</button> <button class="bouton" data-retirer="${esc(s.id)}">Retirer</button>`}</td></tr>`).join('');
     const tete = t.colonnes.map((c) => `<th class="txt">${esc(c.titre)}</th>`).join('');
     return `<header class="haut"><h1>Sites et sources</h1><p>Une ligne par site. Le Word « Collecte compta 2026 - sites et sources » est une extraction de ce tableau ; ta colonne « Description » y est recopiée telle quelle.</p></header>
       ${onglets('sites')}<section class="carte2"><h3>${t.sites.filter((s) => !s.clos).length} site(s) ouverts</h3>
-      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'} <button class="bouton" data-word="1">Extraire le Word</button></p>
+      <p>${t.casesSansSite ? `${t.casesSansSite} case(s) de collecte n’ont pas encore de site (voir « Ce qu’on va chercher »).` : 'Chaque case de collecte a son site.'}${t.casesSansDate ? ` <b>${t.casesSansDate} case(s) sans date de passage</b> (voir « Agenda »).` : ''} <button class="bouton" data-word="1">Extraire le Word</button></p>
       <div class="defile"><table class="chiffres liste"><thead><tr>${tete}<th></th></tr></thead><tbody>${lignes || '<tr><td class="txt" colspan="8">Aucun site pour l’instant.</td></tr>'}</tbody></table></div></section>
       ${formulaire(t)}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
@@ -50,7 +50,7 @@
     const t = a.total;
     const alertes = a.alertes.length ? `<section class="carte2"><h3 class="erreur">${a.alertes.length} case(s) sans date de passage</h3><ul>${a.alertes.map((x) => `<li>${esc(x.nom)} <small>(${esc(x.cle)}${x.periode ? ` · ${esc(x.periode)}` : ''})</small> : ${esc(x.raison)}</li>`).join('')}</ul></section>` : '';
     const jours = a.jours.map((j) => `<section class="carte2"><h3>${esc(jj(j.date))}${j.seance ? ' · <span class="etat rouge">séance à code</span>' : ''} <small>${esc(j.sources.join(', '))}</small></h3><ul>${j.passages.map((p) => `<li><b>${esc(p.nom)}</b> ${esc(p.periode)} <small>${esc(p.module)} · ${esc(p.regle)}, sorti le ${esc(jj(p.sortie))}${p.fin ? ` · jusqu’au ${esc(jj(p.fin))}` : ''}</small></li>`).join('')}</ul></section>`).join('');
-    return `<header class="haut"><h1>Agenda de la collecte</h1><p>${t.dates} document(s) sur ${t.documents} ont leur prochain passage${t.sansDate ? ` · <b>${t.sansDate} sans date</b>` : ''}. Passage = sortie du papier + délai de sa source (banque : le lendemain du relevé ; Cleerz : du 8 au 10 ; facture : le lendemain ; échéance). Sources à code : une séance par mois.</p></header>
+    return `<header class="haut"><h1>Agenda de la collecte</h1><p>${t.dates} document(s) sur ${t.documents} ont leur prochain passage${t.sansDate ? ` · <b>${t.sansDate} sans date</b>` : ''}. Passage = sortie du papier + délai de sa source (banque : le lendemain du relevé ; Cleerz : du 8 au 10 ; facture : le lendemain ; échéance). Sources à code : séances groupées, jamais après la limite d’une case qu’elles couvrent (début et fin de mois).</p></header>
       ${onglets('agenda')}${alertes}${jours || '<p>Aucun passage prévu.</p>'}<p><a class="lien" href="/comptes">← Mes comptes</a></p>`;
   }
 

@@ -9,12 +9,22 @@
 //                      pour un appel de fonds de copropriété (même règle que api/_lmnp_dates.js).
 // Date de sortie d'un mensuel : même règle que les cases (api/_lmnp.js, date habituelle) : jour « jour » (5 par défaut, 28 au
 // plus) du mois couvert, ou du mois suivant si « moisSuivant ».
-// Sources à code (« code SMS » écrit dans « ou » d'un de leurs papiers : banques, Booking) : UNE séance mensuelle ; tous leurs passages d'un même mois
-// sont regroupés au dernier d'entre eux (chaque papier est sorti ce jour-là). Les passages d'un même jour sont groupés.
+// 06/12 (relecture) : les PÉRIODES et la LIMITE de chaque case viennent du moteur des cases lui-même (api/_gestion.js ›
+// casesGestion, qui appelle api/_lmnp.js › cases) : plus aucun découpage recopié ici. Sortie d'un mensuel ou d'un trimestriel
+// = limite du moteur moins sa marge (7 jours) ; papier annuel = 1er jour du mois de sa limite (ou date « échéance » écrite).
+// Papier annuel ramené par un ROBOT (export Airbnb, Abritel, décompte ETC, électricité mensualisée OHM) : le relevé de
+// l'année N n'existe qu'une fois l'année finie : passage le 2 janvier N + 1 (ces robots gardent en plus un passage mensuel,
+// config/lmnp.json › robots.passageMensuel, voir robotsDuJour).
+// Sources à code (« code SMS » écrit dans « ou » d'un de leurs papiers : banques, Booking) : séances groupées. Une séance
+// réunit les passages qui se suivent tant qu'elle tombe AU PLUS TARD à la limite la plus proche des cases qu'elle couvre (une
+// case n'est jamais relevée après sa limite pour attendre les autres) ; elle a lieu au dernier passage du groupe (chaque
+// papier est sorti ce jour-là). En pratique : deux séances par mois au plus (début de mois, fin de mois pour le Crédit
+// Agricole Pro). Les passages d'un même jour sont groupés.
 // Une case qui n'a pas de date est une ALERTE (jamais un oubli muet). Tout est calculé à la volée, en heure de Paris, sans
 // stockage (le cœur des données reste dans Supabase) ; fonctions pures testées par tests/agenda-collecte.test.js ;
 // op `sites` de api/home.js, vue « agenda » (écran public/sites.js, onglet « Agenda »).
 import { createRequire } from 'node:module';
+import { casesGestion } from './_gestion.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -45,12 +55,24 @@ export function regleDe(doc) {
   if (doc.freq === 'mois') return 'fournisseur';
   return 'échéance';
 }
-// « AXA (échéance 1er octobre) » : la date écrite dans « ou » l'emporte pour un papier annuel
-const echeanceEcrite = (ou) => {
+// « AXA (échéance 1er octobre) » : la date écrite dans « ou » l'emporte pour un papier annuel. Date impossible pour l'année
+// (« 29 février » une année non bissextile, « 31 avril », mois inconnu) : { impossible } (case sans date, alerte), jamais un
+// glissement muet au jour suivant.
+export const echeanceEcrite = (ou, an) => {
   const m = /[ée]ch[ée]ance\s+(?:le\s+)?(1er|\d{1,2})\s+([a-zéû]+)/i.exec(String(ou || ''));
-  const mois = m ? MOIS.indexOf(sansAccents(m[2])) + 1 : 0;
-  return m && mois ? { jour: m[1] === '1er' ? 1 : Number(m[1]), mois } : null;
+  if (!m) return null;
+  const mois = MOIS.indexOf(sansAccents(m[2])) + 1, jour = m[1] === '1er' ? 1 : Number(m[1]);
+  const texte = `${m[1]} ${m[2]}`;
+  if (!mois) return { impossible: `échéance « ${texte} » illisible` };
+  if (jour < 1 || jour > new Date(Date.UTC(an, mois, 0)).getUTCDate()) return { impossible: `échéance « ${texte} » impossible en ${an}` };
+  return { jour, mois };
 };
+const MARGE_JOURS = 7; // marge du moteur des cases (api/_lmnp.js) : limite d'un mensuel ou d'un trimestriel = sortie + 7 jours
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const FREQS = ['mois', 'trimestre', 'an', 'an-1', 'an+1', 'cumul'];
+/** Robots à passage mensuel (config/lmnp.json › robots.passageMensuel). */
+export const robotsMensuels = (config = CONFIG()) => new Set(((config.lmnp.robots && config.lmnp.robots.passageMensuel) || {}).robots || []);
+const robotDe = (doc) => (/^robot:([a-z]+)$/.exec(String(doc.collecte || '')) || [])[1] || null;
 
 /**
  * Cases d'un document pour la période `an` (même découpage que api/_lmnp.js › cases) avec leur date de sortie et de passage
@@ -62,34 +84,39 @@ export function passagesDoc(doc0, an) {
   const doc = docDeLAnnee(doc0, an);
   if (!doc || doc.absent || doc.freq === 'unique') return [];
   const regle = regleDe(doc), delai = (s) => plus(s, DELAIS[regle] || 0);
-  const sansDate = (periode, raison) => ({ periode, sortie: null, passage: null, regle, raison });
-  if (doc.freq === 'mois') {
-    if (!Array.isArray(doc.mois) || !doc.mois.length) return [sansDate(`${an}-??`, 'mensuel sans liste de mois')];
-    return doc.mois.map((m) => {
-      const [as, ms] = doc.moisSuivant ? (m === 12 ? [an + 1, 1] : [an, m + 1]) : [an, m];
+  const sansDate = (periode, raison) => ({ periode, sortie: null, passage: null, limite: null, regle, raison });
+  if (!FREQS.includes(doc.freq)) return [sansDate(String(an), `fréquence « ${doc.freq} » inconnue`)];
+  if (doc.freq === 'mois' && (!Array.isArray(doc.mois) || !doc.mois.length)) return [sansDate(`${an}-??`, 'mensuel sans liste de mois')];
+  if (doc.freq === 'cumul') { // export sur période (bunq, Trade Republic, PayPal) : un export par mois, le lendemain de la fin du mois (pas de limite au moteur)
+    return Array.from({ length: 12 }, (_, i) => { const sortie = iso(an, i + 2, 0); return { periode: `${an}-${p2(i + 1)}`, sortie, passage: delai(sortie), limite: null, regle }; });
+  }
+  // périodes et limites : moteur des cases, sans aucun fichier et « aujourd'hui » très tôt (chaque case revient « à venir »)
+  const moteur = /** @type {any[]} */ (casesGestion(doc0, [], an, '0000-01-01'));
+  return moteur.map((k) => {
+    const periode = String(k.periode), limite = ISO.test(String(k.limite || '')) ? String(k.limite) : null;
+    if (!limite) return sansDate(periode, 'pas de limite au moteur des cases');
+    if (doc.freq === 'mois') {
+      const sortie = plus(limite, -MARGE_JOURS);
       // Cleerz : le rapport sort entre le 8 et le 10 : passage le 8, fenêtre jusqu'au 10
-      if (regle === 'cleerz') return { periode: `${an}-${p2(m)}`, sortie: iso(as, ms, CLEERZ.debut), passage: iso(as, ms, CLEERZ.debut), fin: iso(as, ms, CLEERZ.fin), regle };
-      const sortie = iso(as, ms, Math.min(Number(doc.jour) || 5, 28));
-      return { periode: `${an}-${p2(m)}`, sortie, passage: delai(sortie), regle };
-    });
-  }
-  if (doc.freq === 'trimestre') {
-    return [1, 2, 3, 4].map((q) => {
-      // appel de fonds : échéance = 1er jour du trimestre ; relevé trimestriel : arrêté au dernier jour du trimestre
-      const sortie = regle === 'échéance' ? iso(an, q * 3 - 2, 1) : iso(an, q * 3 + 1, 0);
-      return { periode: `${an}-T${q}`, sortie, passage: delai(sortie), regle };
-    });
-  }
-  if (doc.freq === 'cumul') { // export sur période (bunq, Trade Republic, PayPal) : un export par mois, le lendemain de la fin du mois
-    return Array.from({ length: 12 }, (_, i) => { const sortie = iso(an, i + 2, 0); return { periode: `${an}-${p2(i + 1)}`, sortie, passage: delai(sortie), regle }; });
-  }
-  let sortie = null;
-  if (doc.apres) sortie = iso(an + 1, Number(doc.apres), 1); // revenus de l'année an, reçus l'année suivante
-  else if (doc.freq === 'an-1' || doc.cloture) sortie = iso(an + 1, Number(doc.limite) || 6, 1); // exercice an, clôturé en an + 1
-  else if (doc.freq === 'an+1') sortie = iso(an + 1, Number(doc.limite) || 3, 1);
-  else if (doc.freq === 'an') { const e = echeanceEcrite(doc.ou); sortie = e ? iso(an, e.mois, e.jour) : iso(an, Number(doc.limite) || 12, 1); }
-  if (!sortie) return [sansDate(String(an), `fréquence « ${doc.freq} » inconnue`)];
-  return [{ periode: String(an), sortie, passage: delai(sortie), regle }];
+      if (regle === 'cleerz') { const m = sortie.slice(0, 8); return { periode, sortie: `${m}${p2(CLEERZ.debut)}`, passage: `${m}${p2(CLEERZ.debut)}`, fin: `${m}${p2(CLEERZ.fin)}`, limite, regle }; }
+      return { periode, sortie, passage: delai(sortie), limite, regle };
+    }
+    if (doc.freq === 'trimestre') {
+      // appel de fonds : échéance = 1er jour du trimestre ; autre trimestriel : date habituelle du moteur (limite − 7 jours)
+      const q = Number(periode.slice(-1));
+      const sortie = regle === 'échéance' && appelDeFonds(doc) ? iso(an, q * 3 - 2, 1) : plus(limite, -MARGE_JOURS);
+      return { periode, sortie, passage: delai(sortie), limite, regle };
+    }
+    // papier annuel (an, an-1, an+1, clôture, « apres ») : 1er jour du mois de la limite du moteur, ou échéance écrite
+    if (doc.freq === 'an' && !doc.cloture) {
+      const e = echeanceEcrite(doc.ou, an);
+      if (e && 'impossible' in e) return sansDate(periode, String(e.impossible));
+      if (e) return { periode, sortie: iso(an, e.mois, e.jour), passage: delai(iso(an, e.mois, e.jour)), limite, regle };
+      if (robotDe(doc)) { const sortie = iso(an + 1, 1, 1); return { periode, sortie, passage: plus(sortie, 1), limite, regle, apresAnnee: true }; }
+    }
+    const sortie = `${limite.slice(0, 8)}01`;
+    return { periode, sortie, passage: delai(sortie), limite, regle };
+  });
 }
 
 /** Tous les documents de collecte (hors « unique ») avec leur clé unique, au format de api/_sites.js (societe|groupe|doc, lmnp|bien|doc). */
@@ -103,8 +130,27 @@ export function documentsCollecte(config = CONFIG()) {
 }
 
 /**
+ * Séances des sources à code (pur) : groupes de cases { passage, limite } dont la date (dernier passage du groupe) ne dépasse
+ * aucune limite du groupe. @param {any[]} cases @returns {{ date: string, borne: string|null, cases: any[] }[]}
+ */
+export function seancesACode(cases) {
+  const l = cases.filter((c) => c.aCode && c.passage).sort((a, b) => a.passage.localeCompare(b.passage) || String(a.cle).localeCompare(String(b.cle)));
+  /** @type {{ date: string, borne: string|null, cases: any[] }[]} */
+  const groupes = [];
+  /** @type {{ date: string, borne: string|null, cases: any[] } | null} */
+  let g = null;
+  for (const c of l) {
+    const borne = !g ? c.limite || null : [g.borne, c.limite].filter(Boolean).sort()[0] || null;
+    if (g && (!borne || c.passage <= borne)) { g.cases.push(c); g.date = c.passage; g.borne = borne; continue; }
+    g = { date: c.passage, borne: c.limite || null, cases: [c] };
+    groupes.push(g);
+  }
+  return groupes;
+}
+
+/**
  * Agenda de collecte vu le jour `auj` (AAAA-MM-JJ, heure de Paris) : cases des périodes an - 1, an et an + 1 (un papier de
- * l'exercice précédent passe cette année), séance mensuelle des sources à code, passages groupés par jour à partir d'aujourd'hui
+ * l'exercice précédent passe cette année), séances groupées des sources à code (jamais après une limite), passages groupés par jour à partir d'aujourd'hui
  * (sur `horizon` jours), prochain passage de chaque document et alertes (document sans aucune date).
  * @param {{ auj?: string, config?: any, horizon?: number }} [o]
  */
@@ -125,10 +171,9 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
       }
     }
   }
-  // Séance mensuelle des sources à code : tous leurs passages d'un mois au dernier d'entre eux
-  const seances = new Map();
-  for (const c of cases) if (c.aCode && c.passage) { const m = c.passage.slice(0, 7); if (!seances.has(m) || seances.get(m) < c.passage) seances.set(m, c.passage); }
-  for (const c of cases) if (c.aCode && c.passage) { c.passagePropre = c.passage; c.passage = seances.get(c.passage.slice(0, 7)); c.seance = true; }
+  // Séances des sources à code : passages pris dans l'ordre ; un passage rejoint la séance en cours tant qu'il tombe au plus
+  // tard à la plus proche des limites du groupe (sa propre limite comprise) ; la séance a lieu au dernier passage du groupe
+  for (const g of seancesACode(cases)) for (const c of g.cases) { c.passagePropre = c.passage; c.passage = g.date; c.seance = true; }
   // Prochain passage de chaque document (au plus tôt aujourd'hui) ; aucun = alerte
   const prochains = {};
   for (const c of cases) if (c.passage && c.passage >= auj && (!prochains[c.cle] || c.passage < prochains[c.cle].date)) prochains[c.cle] = { date: c.passage, periode: c.periode, regle: c.regle, ...(c.seance ? { seance: true } : {}) };
@@ -150,6 +195,22 @@ export function agendaCollecte({ auj = aujourdhuiParis(), config = CONFIG(), hor
 }
 
 /**
+ * Prochain passage de chaque site ouvert (COL14) : le plus tôt des prochains passages de ses cases rattachées.
+ * @param {any[]} liste sites (api/_sites.js) @param {Record<string, any>} prochains (agendaCollecte › prochains)
+ * @param {any[]} cases cases avec cle, collecte, ou (api/_sites.js › casesDeCollecte) @param {(c: any) => any} siteDe site d'une case ou null
+ * @returns {Record<string, string | null>}
+ */
+export function prochainsPassagesParSite(liste, prochains, cases, siteDe) {
+  /** @type {Record<string, string | null>} */
+  const r = Object.fromEntries(liste.filter((s) => !s.clos).map((s) => [s.id, null]));
+  for (const c of cases) {
+    const p = prochains[c.cle], site = p ? siteDe(c) : null;
+    if (site && site.id in r && (!r[site.id] || p.date < /** @type {string} */ (r[site.id]))) r[site.id] = p.date;
+  }
+  return r;
+}
+
+/**
  * Robots à lancer le jour `auj` (COL13, suite) : les robots des sites (« robot:xxx » dans « collecte ») ne tournent plus à date
  * fixe (le 8) mais le jour de passage d'une de leurs cases ; Cleerz tourne chaque jour de sa fenêtre (du 8 au 10). Une case
  * passée sans robot (GitHub n'a pas tourné ce jour-là) est rattrapée pendant `rattrapage` jours : sans risque, le robot ne
@@ -167,6 +228,16 @@ export function robotsDuJour({ auj = aujourdhuiParis(), config = CONFIG(), rattr
       if (!(c.passage <= auj && finFenetre >= depuis)) continue;
       if (!parRobot.has(m[1])) parRobot.set(m[1], []);
       parRobot.get(m[1]).push({ cle: x.cle, periode: c.periode, passage: c.passage });
+    }
+  }
+  // passage mensuel des robots dont les papiers sortent chaque mois (config/lmnp.json › robots.passageMensuel) : le « jour » de
+  // chaque mois, rattrapage compris, en plus de l'agenda (leur case annuelle seule ne les ferait tourner qu'une fois par an)
+  const pm = (config.lmnp.robots && config.lmnp.robots.passageMensuel) || null;
+  if (pm && Array.isArray(pm.robots)) {
+    const passage = `${auj.slice(0, 8)}${p2(Math.min(Number(pm.jour) || 8, 28))}`;
+    if (passage <= auj && passage >= depuis) for (const r of pm.robots) {
+      if (!parRobot.has(r)) parRobot.set(r, []);
+      parRobot.get(r).push({ cle: `robot:${r}`, periode: auj.slice(0, 7), passage, mensuel: true });
     }
   }
   return [...parRobot.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([robot, raisons]) => ({ robot, raisons }));

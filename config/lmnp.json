@@ -1980,6 +1980,7 @@
   ]
  },
  "robots": {
+  "passageMensuel": { "note": "COL13 (06/12) : robots dont les documents sortent chaque mois (rapports, versements, factures) alors que leur case est annuelle : un passage le jour donné de chaque mois, en plus des dates de l’agenda (robotsDuJour, api/_agenda_collecte.js)", "jour": 8, "robots": ["airbnb", "abritel", "etcgestion", "ohm"] },
   "biensSites": [
    "Courbevoie",
    "Montévrain",

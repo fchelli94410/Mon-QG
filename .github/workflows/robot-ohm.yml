@@ -1,6 +1,7 @@
 # Robot OHM Énergie : récupère les factures d'électricité (Courbevoie, Saint-Maurice, Arles) sur l'espace client
 # et les range dans OneDrive via Mon QG. COL13 : chaque jour, mais seulement si une facture OHM a sa date de passage
-# aujourd'hui (agenda de collecte, robots/agenda-du-jour.mjs, rattrapage 2 jours), ou à la demande.
+# aujourd'hui (agenda de collecte, robots/agenda-du-jour.mjs, rattrapage 2 jours) ou son passage mensuel du 8, ou à la demande.
+# Agenda en panne : repli sur le 8 du mois et tâche « alerte » en échec.
 name: Robot OHM Énergie
 on:
   schedule:
@@ -15,6 +16,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       ohm: ${{ steps.a.outputs.ohm }}
+      panne: ${{ steps.a.outputs.panne }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,9 +24,23 @@ jobs:
           node-version: 22
       - id: a
         run: node robots/agenda-du-jour.mjs
+  # Agenda en panne (ou tâche « agenda » tombée) : les robots ont tourné en repli (le 8, comme avant) ; cette tâche échoue
+  # pour que le passage soit « En panne » sur l'écran Collecte et que GitHub prévienne (relecture du 06/12).
+  alerte:
+    needs: agenda
+    if: always() && github.event_name == 'schedule' && (needs.agenda.result != 'success' || needs.agenda.outputs.panne != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PANNE: ${{ needs.agenda.outputs.panne }}
+        run: |
+          echo "::error::Agenda de collecte en panne : ${PANNE:-tâche agenda en échec}"
+          exit 1
   ohm:
     needs: agenda
-    if: github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true'
+    # always() : un lancement à la main passe toujours, même si la tâche « agenda » a échoué (relecture du 06/12)
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.agenda.outputs.ohm == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
