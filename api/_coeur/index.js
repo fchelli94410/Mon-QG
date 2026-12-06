@@ -138,6 +138,7 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
       case 'regime_sci':
         await base.etatEcrire('regime-sci:' + action.groupe, { regime: oui ? 'IR' : 'IS', nom: action.nom || null, le: aujourdhui() });
         return { regime: oui ? 'IR' : 'IS' };
+      case 'boite_quoi': return (await import('../_boite_question.js')).repondreBoite(action, choix); // 06/12 (COL4) : « c'est quoi ? » de la boîte d'arrivée
       case 'coach_claude':
       case 'info':
         return { rien: true };

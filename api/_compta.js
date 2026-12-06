@@ -229,8 +229,8 @@ export async function verifierCompta({ mots, annee, entite } = {}, jeton) {
 // avec « ✅ », ou « Pas de FEC dans OneDrive… demande-le au cabinet » alors qu'il y est. Désormais
 // { nonLu: true, illisible: true, erreur: 'FEC trouvé mais illisible : <nom> (<raison>)' } (bandeau orange, contrôle « FEC lu » en échec).
 // Un FEC rangé en .zip/.xml/.xlsx : { nonLu, illisible, erreur: 'FEC trouvé dans un format non lu (<nom>)…' }.
-/** @param {any} at @param {any} an @param {{ entite?: string }} [opts] */
-export async function fecAnnee(at, an, { entite } = {}) {
+/** @param {any} at @param {any} an @param {{ entite?: string, garderTexte?: boolean }} [opts] */
+export async function fecAnnee(at, an, { entite, garderTexte = false } = {}) {
   let nonLu = null, illisible = null;
   try {
     const { parseFEC, controleFEC } = await import('./_fec.js');
@@ -255,7 +255,7 @@ export async function fecAnnee(at, an, { entite } = {}) {
       if (r.annee && r.annee !== Number(an)) continue; // 04/12 : « 2026-12-02 - FEC 2025 » n'est pas le FEC 2026
       // 04/12 (audit) : un FEC déséquilibré ou avec des lignes illisibles n'est plus pris pour juste : il est signalé
       const anomalies = controleFEC(r);
-      if (!anomalies.length) return { nom: d.nom, ...r };
+      if (!anomalies.length) return { nom: d.nom, ...(garderTexte ? { texte } : {}), ...r }; // 06/12 (CON2) : texte seulement pour l’export mensuel (api/_export_mensuel.js)
       rejete = rejete || { rejete: true, nom: d.nom, anomalies };
     }
     if (nonLu) return { nonLu: true, erreur: nonLu };

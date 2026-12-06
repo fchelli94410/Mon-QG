@@ -4,10 +4,12 @@
 // Usage :
 //   node scripts/export-compta.mjs --sauvegarde <dossier de la sauvegarde> --sortie <dossier> \
 //     [--fec fci:2025:"FEC 2025 FCI.txt"]... [--decisions gestion-2026:decisions.json]...
-// Écrit ecritures-<société>-<an>.csv, pieces.csv, decisions.csv et LISEZ-MOI.txt, puis les relit : relecture fausse = code 1.
+// Écrit ecritures-<société>-<an>.csv, pieces.csv, decisions.csv, LISEZ-MOI.txt et export-compta.pdf (06/12 : PDF texte écrit
+// à la main, api/_export_pdf.js), puis les relit : relecture fausse (CSV ou structure du PDF) = code 1.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { exportComplet, fusionRegistres, PREFIXE } from '../api/_conservation.js';
+import { exportPDF, verifierPDF } from '../api/_export_pdf.js';
 
 const args = process.argv.slice(2);
 const pris = (nom) => args.flatMap((a, i) => (a === nom && args[i + 1] ? [args[i + 1]] : []));
@@ -22,6 +24,10 @@ const decisions = pris('--decisions').map((x) => { const [source, ...f] = x.spli
 const r = exportComplet({ fec, fiches, registre, decisions });
 mkdirSync(sortie, { recursive: true });
 for (const [nom, texte] of Object.entries(r.fichiers)) writeFileSync(join(sortie, nom), texte, 'utf8');
+const { pdf } = exportPDF({ fec, fiches, registre, decisions });
+writeFileSync(join(sortie, 'export-compta.pdf'), pdf);
+const pdfRelu = verifierPDF(readFileSync(join(sortie, 'export-compta.pdf')));
+if (!pdfRelu.ok) { console.error('PDF illisible :\n' + pdfRelu.ecarts.join('\n')); process.exit(1); }
 console.log(Object.entries(r.attendu).map(([n, a]) => `${n} : ${a.lignes} lignes`).join('\n'));
 if (!r.relu.ok) { console.error('relecture fausse :\n' + r.relu.ecarts.join('\n')); process.exit(1); }
 console.log('export relu : ok');

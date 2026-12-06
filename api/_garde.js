@@ -225,7 +225,14 @@ export async function papiers({ annee } = {}) {
   if (liste.length) await tacheGarde(textePapiers(liste, quand, an), quand);
   if (trancher.length) await tacheGarde(texteATrancher(trancher, quand, an), quand);
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules };
+  // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
+  const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite };
+}
+async function questionsBoiteNuit(etats, an) {
+  const { coeurActif } = await import('./_coeur/robots.js');
+  const poser = coeurActif() ? ((k) => (q) => k.poserQuestion(q))((await import('./_coeur/index.js')).coeur({ qui: 'garde' })) : null;
+  return (await import('./_boite_question.js')).poserQuestionsBoite(etats, an, { poser });
 }
 
 // 06/12 (COL6, COL8, COL11) : brouillons de demande prêts dans Outlook (jamais envoyés), un seul par papier (clés gardées
