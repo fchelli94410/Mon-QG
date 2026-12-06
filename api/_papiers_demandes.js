@@ -113,17 +113,21 @@ export function brouillonDemande(p) {
   const finObjet = pourMoi ? ` (${minuscule(A_TRANSFERER)})` : '';
   if (p.type === 'relance') {
     const corps = texteParDefaut({ contact: p.contact, objet: `${quoi}, demandé le ${fr(p.demandeLe)}`, nb_relances: 1 });
-    return { a: p.a || '', objet: `Relance : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}${finObjet}`.slice(0, 160), corps: tete + corps };
+    // la date de la demande dans l'objet : deux relances du même papier n'ont jamais le même objet (recherche par objet)
+    return { a: p.a || '', objet: `Relance : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''} (demande du ${fr(p.demandeLe)})${finObjet}`.slice(0, 200), corps: tete + corps };
   }
   const corps = `Bonjour,\n\nPouvez-vous m'envoyer ${quoi} ?\nJe ne l'ai pas encore reçu${p.limite ? ` et je l'attendais au plus tard le ${fr(p.limite)}` : ''}.\n\nSincères Salutations.\nFranck`;
-  return { a: p.a || '', objet: `Demande : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}${finObjet}`.slice(0, 160), corps: tete + corps };
+  return { a: p.a || '', objet: `Demande : ${p.doc} ${p.libelle}${qui ? ` – ${qui}` : ''}${finObjet}`.slice(0, 200), corps: tete + corps };
 }
 
 // ---------- COL11 : 2072 des SCI ----------
 
 // Régime de chaque SCI : config (sci2072[].regime) sinon réponse de Franck (qg_etat « regime-sci:<groupe> »). null = inconnu.
+// 06/12 (2e relecture) : seuls « IR » et « IS » explicites comptent ; toute autre valeur = inconnu (question reposée).
+/** @param {any} r */
+export const regimeValide = (r) => (/^(IR|IS)$/.test(String(r || '').trim().toUpperCase()) ? String(r).trim().toUpperCase() : null);
 /** @param {any} s @param {Record<string, string | null>} [regimes] */
-const regimeDe = (s, regimes = {}) => { const r = s.regime || regimes[s.groupe] || null; return r ? String(r).toUpperCase() : null; };
+const regimeDe = (s, regimes = {}) => regimeValide(s.regime) || regimeValide(regimes[s.groupe]);
 
 // État de la 2072 de l'exercice an (déposée par le gérant avant mai de l'année an+1). La 2072 arrive avec la liasse de la SCI :
 // elle est reçue quand la case « Bilan et liasse » de l'exercice est remplie dans « Sociétés (contrôle) ».
@@ -196,9 +200,10 @@ export function suivi2072(etats, auj, cfg = DEMANDES, { faits = {}, regimes = {}
 }
 
 // Question « IR ou IS ? » pour une SCI au régime inconnu (une seule fois : clé unique ; la réponse va dans qg_etat).
-/** @param {{ groupe: string, nom: string }} s */
-export const questionRegime = (s) => ({
-  cle: `regime-sci:${s.groupe}`,
+// essai : réponse déjà donnée mais illisible (ni IR ni IS) → nouvelle clé, la question est reposée.
+/** @param {{ groupe: string, nom: string }} s @param {string | null} [essai] */
+export const questionRegime = (s, essai = null) => ({
+  cle: `regime-sci:${s.groupe}${essai ? `:${essai}` : ''}`,
   texte: `${s.nom} est-elle à l'IR (2072) ou à l'IS ?`,
   action: { type: 'regime_sci', groupe: s.groupe, nom: s.nom },
   contexte: { titre: `${s.nom} : IR ou IS ?`, sous: `${s.nom} est-elle à l’IR (elle dépose une déclaration 2072 chaque année) ?`, source: 'veille',
@@ -238,14 +243,16 @@ export async function creerBrouillons(at, brouillons, { deja = {}, f = fetch, no
       await note(b.cle, { etat: 'en_cours', depuis: new Date(maintenant).toISOString() });
     } catch (e) { erreurs.push(`mémoire des brouillons : ${e.message}`); break; }
     const corps = { subject: b.objet, body: { contentType: 'HTML', content: enHtml(b.corps) }, toRecipients: MAIL.test(b.a || '') ? [{ emailAddress: { address: b.a } }] : [] };
-    let m = null;
+    let m = null, refuse = false;
     try {
       const r = await f(`${G}/me/messages`, { method: 'POST', headers: H, body: JSON.stringify(corps) });
-      if (!r.ok) erreurs.push(`${b.objet} : Outlook ${r.status}`);
+      if (!r.ok) { erreurs.push(`${b.objet} : Outlook ${r.status}`); refuse = r.status >= 400 && r.status < 500; } // 4xx : refus net, rien créé
       else m = await r.json();
     } catch (e) { erreurs.push(`${b.objet} : ${e.message}`); }
     try {
-      if (!m) { await note(b.cle, null); continue; } // pas créé : la clé est rendue, il sera refait
+      // 06/12 (2e relecture) : refus clair (4xx) → la clé est rendue, il sera refait ; erreur réseau, délai ou 5xx → le brouillon a
+      // peut-être été créé : la clé reste « en cours », la recherche par objet tranchera au passage suivant
+      if (!m) { if (refuse) await note(b.cle, null); continue; }
       crees.push({ cle: b.cle, id: m.id, lien: m.webLink || null, objet: b.objet });
       await note(b.cle, { le: new Date(maintenant).toISOString().slice(0, 10), id: m.id });
     } catch (e) { erreurs.push(`mémoire des brouillons : ${e.message}`); break; }
@@ -312,7 +319,7 @@ export function nouveauxExpediteurs(mails, { connus = [], moi = DEMANDES.veille.
     const adr = String(e.address || '').toLowerCase();
     if (!m || !m.hasAttachments || !MAIL.test(adr) || (moi && moi.test(adr)) || vus.has(adr)) continue;
     vus.add(adr);
-    l.push({ cle: `veille:mail:${adr}`, adresse: adr, texte: `Nouvel expéditeur avec pièce jointe : ${e.name ? `${e.name} <${adr}>` : adr} (« ${String(m.subject || '').slice(0, 60)} »). Nouveau papier à suivre ?` });
+    l.push({ cle: `veille:mail:${adr}`, adresse: adr, mail: m, texte: `Nouvel expéditeur avec pièce jointe : ${e.name ? `${e.name} <${adr}>` : adr} (« ${String(m.subject || '').slice(0, 60)} »). Nouveau papier à suivre ?` });
   }
   return l;
 }
@@ -342,12 +349,13 @@ export const questionVeille = (v) => ({
 // lire(chemin) : lecture Graph (gget du tri).
 /** @param {(chemin: string) => Promise<any>} lire @returns {Promise<string[]>} */
 export async function historiqueAdresses(lire) {
+  // 06/12 (2e relecture) : une lecture ratée lève une erreur (≠ « historique lu ») : réessayée au passage suivant
   const [recus, envoyes] = await Promise.all([
-    lire('/me/messages?$select=from&$top=1000').catch(() => ({ value: [] })),
-    lire('/me/mailFolders/sentitems/messages?$select=toRecipients,ccRecipients&$top=500').catch(() => ({ value: [] }))
+    lire('/me/messages?$select=from&$top=1000'),
+    lire('/me/mailFolders/sentitems/messages?$select=toRecipients,ccRecipients&$top=500')
   ]);
-  const l = (recus.value || []).map((m) => (((m || {}).from || {}).emailAddress || {}).address || '');
-  for (const m of envoyes.value || []) for (const x of [...(m.toRecipients || []), ...(m.ccRecipients || [])]) l.push((x.emailAddress || {}).address || '');
+  const l = ((recus && recus.value) || []).map((m) => (((m || {}).from || {}).emailAddress || {}).address || '');
+  for (const m of (envoyes && envoyes.value) || []) for (const x of [...(m.toRecipients || []), ...(m.ccRecipients || [])]) l.push((x.emailAddress || {}).address || '');
   return [...new Set(l.map((x) => String(x).toLowerCase()).filter((x) => MAIL.test(x)))];
 }
 
@@ -355,25 +363,54 @@ export async function historiqueAdresses(lire) {
 // 06/12 (relecture) : pubs, newsletters et mails de connexion ignorés (ignorer) ; connus = toute la config (adresses écrites dedans)
 // + historique (expéditeurs et destinataires des mails passés, lus une fois) + mémoire ; plafond de 3 questions PAR JOUR
 // (qg_etat « veille-quota ») ; 1er passage : mémoire remplie sans aucune question.
+// 06/12 (2e relecture) : l'adresse d'un mail ignoré (pub) n'entre jamais dans les connus ; en-têtes (désabonnement, envoi en masse)
+// lus (entetes) pour un mail frais qui serait demandé, avant de poser la question ; historique raté = réessayé ; mails mis de côté
+// quand l'étape a été sautée (memoriserVeille) repris ici.
 /** @param {any[]} inbox
  *  @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: (q: any) => Promise<any>,
- *    ignorer?: (m: any) => boolean, historique?: () => Promise<string[]>, config?: any, auj: string, max?: number }} o */
-export async function veilleMails(inbox, { etatLire, etatEcrire, poser, ignorer = () => false, historique = async () => [], config = {}, auj, max = MAX_QUESTIONS }) {
+ *    ignorer?: (m: any) => boolean, historique?: () => Promise<string[]>, entetes?: ((m: any) => Promise<any>) | null, config?: any, auj: string, max?: number, maxEntetes?: number }} o */
+export async function veilleMails(inbox, { etatLire, etatEcrire, poser, ignorer = () => false, historique = async () => [], entetes = null, config = {}, auj, max = MAX_QUESTIONS, maxEntetes = 10 }) {
   const m = (await etatLire('veille-expediteurs')) || {};
   const connus = Array.isArray(m.adresses) ? m.adresses : null;
-  const hist = m.historiqueLu ? [] : (await historique().catch(() => [])).map((x) => String(x).toLowerCase());
+  const attente = Array.isArray(m.attente) ? m.attente : [];
+  const mails = [...(inbox || []), ...attente].filter(Boolean);
+  let hist = [], histLu = !!m.historiqueLu;
+  if (!histLu) { try { hist = (await historique()).map((x) => String(x).toLowerCase()); histLu = true; } catch (e) { console.warn('historique des mails', e.message); } }
   const base = new Set([...(connus || []), ...hist, ...adressesDans(config)]);
-  const candidats = connus ? nouveauxExpediteurs((inbox || []).filter((x) => x && !ignorer(x)), { connus: base }) : [];
+  const gardes = mails.filter((x) => !ignorer(x));
+  const candidats = connus ? nouveauxExpediteurs(gardes, { connus: base }) : [];
   const q = candidats.length ? (await etatLire('veille-quota')) || {} : {};
   const reste = candidats.length ? resteQuota(q, auj, max) : 0;
-  const poses = [];
-  for (const x of candidats.slice(0, reste)) { try { await poser(questionVeille(x)); poses.push(x); } catch (e) { console.warn('question veille', e.message); } }
+  const poses = [], ignores = new Set(), enAttente = new Set();
+  let lus = 0;
+  for (const c of candidats) {
+    if (poses.length >= reste) { enAttente.add(c.adresse); continue; }
+    if (entetes && !Array.isArray(c.mail.internetMessageHeaders)) {
+      if (lus >= maxEntetes) { enAttente.add(c.adresse); continue; }
+      lus++;
+      const h = await entetes(c.mail).catch(() => null);
+      if (!Array.isArray(h)) { enAttente.add(c.adresse); continue; } // en-têtes illisibles : demandé un autre jour
+      c.mail.internetMessageHeaders = h;
+    }
+    if (ignorer(c.mail)) { ignores.add(c.adresse); continue; } // envoi en masse : une pub, jamais « connue »
+    try { await poser(questionVeille(c)); poses.push(c); } catch (e) { console.warn('question veille', e.message); enAttente.add(c.adresse); }
+  }
   if (poses.length) await etatEcrire('veille-quota', { jour: auj, n: (q.jour === auj ? Number(q.n) || 0 : 0) + poses.length });
-  // pas encore demandé (plafond du jour atteint, ou question ratée) : pas noté, il sera demandé un autre jour
-  const enAttente = new Set(candidats.filter((x) => !poses.includes(x)).map((x) => x.adresse));
-  const toutes = [...new Set([...(connus || []), ...hist, ...adressesDe(inbox).filter((a) => !enAttente.has(a))])];
-  if (!connus || !m.historiqueLu || toutes.length !== connus.length) await etatEcrire('veille-expediteurs', { adresses: toutes.slice(-20000), historiqueLu: true });
+  // pas encore demandé (plafond du jour, en-têtes pas lus, question ratée) : pas noté, il sera demandé un autre jour
+  const nouvelles = adressesDe(gardes).filter((a) => !enAttente.has(a) && !ignores.has(a));
+  const toutes = [...new Set([...(connus || []), ...hist, ...nouvelles])];
+  if (!connus || histLu !== !!m.historiqueLu || attente.length || toutes.length !== connus.length) await etatEcrire('veille-expediteurs', { adresses: toutes.slice(-20000), historiqueLu: histLu, attente: [] });
   return { premier: !connus, questions: poses.length, enAttente: enAttente.size };
+}
+
+// Étape sautée faute de temps : les mails avec pièce jointe sont gardés pour le passage suivant (au plus 200).
+/** @param {any[]} inbox @param {{ etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any> }} o */
+export async function memoriserVeille(inbox, { etatLire, etatEcrire }) {
+  const { _maj, ...garde } = (await etatLire('veille-expediteurs')) || {};
+  const court = (inbox || []).filter((x) => x && x.hasAttachments).map((x) => ({ id: x.id, from: x.from, hasAttachments: true, subject: String(x.subject || '').slice(0, 120), receivedDateTime: x.receivedDateTime }));
+  const parId = new Map([...(Array.isArray(garde.attente) ? garde.attente : []), ...court].map((x) => [x.id, x]));
+  await etatEcrire('veille-expediteurs', { ...garde, attente: [...parId.values()].slice(-200) });
+  return parId.size;
 }
 
 // Veille de la banque (COL8) : une seule fois par nuit (qg_etat « veille-banque », le = jour), fournisseurs déjà vus ou déjà
@@ -400,12 +437,14 @@ export async function veilleBanque(etats, quand, { etatLire, etatEcrire, poser, 
 
 // Brouillons de demande du passage (pur) : papiers en retard + 2072 ; la 2072 d'une SCI dont le bilan du même exercice est déjà
 // demandé est ajoutée à CE brouillon (un seul mail, pas deux).
-/** @param {any[]} etats @param {string} quand @param {boolean} anneePassee @param {any} [cfg] @param {Record<string, string | null>} [regimes] */
-export function brouillonsDuPassage(etats, quand, anneePassee, cfg = DEMANDES, regimes = {}) {
+// faits : clés déjà préparées ; une 2072 déjà demandée (brouillon d'avril) n'est jamais remise dans le brouillon du bilan.
+/** @param {any[]} etats @param {string} quand @param {boolean} anneePassee @param {any} [cfg] @param {Record<string, string | null>} [regimes] @param {Record<string, any>} [faits] */
+export function brouillonsDuPassage(etats, quand, anneePassee, cfg = DEMANDES, regimes = {}, faits = {}) {
   const papiers = papiersEnRetard(etats, quand, cfg);
   const s = anneePassee ? suivi2072(etats, quand, cfg, { regimes }) : { ...etat2072(etats, quand, cfg, regimes), brouillons: [], alerte: null };
   const b2072 = [];
   for (const b of s.brouillons) {
+    if (faits[b.cle]) { b2072.push(b); continue; } // déjà demandée : creerBrouillons ne la refait pas, le bilan reste seul
     const p = papiers.find((x) => x.commun === `${b.groupe}|bilan|${s.an}`);
     if (!p) { b2072.push(b); continue; }
     p.avec2072 = s.an;
@@ -422,22 +461,33 @@ export function brouillonsDuPassage(etats, quand, anneePassee, cfg = DEMANDES, r
  *    f?: typeof fetch, poser?: ((q: any) => Promise<any>) | null, tache?: (t: any) => Promise<any>, connusBanque?: any[], cfg?: any, max?: number }} o */
 export async function demandesSeules(etats, quand, anneePassee, { etatLire, etatEcrire, jeton, f = fetch, poser = null, tache = async () => {}, connusBanque = [], cfg = DEMANDES, max = MAX_BROUILLONS }) {
   const bilan = /** @type {any} */ ({ brouillons: 0, reste: 0, erreurs: [], questions: 0 });
-  const regimes = /** @type {Record<string, string | null>} */ ({});
-  for (const s of cfg.sci2072 || []) if (!s.regime && s.suivi !== false) regimes[s.groupe] = ((await etatLire(`regime-sci:${s.groupe}`).catch(() => ({}))) || {}).regime || null;
-  const { brouillons, s2072 } = brouillonsDuPassage(etats, quand, anneePassee, cfg, regimes);
+  const regimes = /** @type {Record<string, string | null>} */ ({}), illisibles = /** @type {Record<string, string>} */ ({});
+  for (const s of cfg.sci2072 || []) {
+    if (s.regime || s.suivi === false) continue;
+    const r = (await etatLire(`regime-sci:${s.groupe}`).catch(() => ({}))) || {};
+    regimes[s.groupe] = regimeValide(r.regime);
+    if (r.regime && !regimes[s.groupe]) illisibles[s.groupe] = String(r.le || 'x'); // réponse ni IR ni IS : question reposée
+  }
   const { _maj, ...deja } = (await etatLire('brouillons-papiers')) || {};
+  const { brouillons, s2072 } = brouillonsDuPassage(etats, quand, anneePassee, cfg, regimes, deja);
   if (brouillons.some((b) => !brouillonFait(deja, b.cle))) {
     const at = await jeton().catch(() => null);
     if (!at) bilan.erreurs.push('connexion Outlook indisponible : brouillons non préparés');
     else {
-      // chaque clé écrite tout de suite (en cours, puis faite) : une coupure ne refait jamais un brouillon déjà créé
-      const r = await creerBrouillons(at, brouillons, { deja, f, max, noter: async () => { await etatEcrire('brouillons-papiers', deja); } });
+      // chaque clé écrite tout de suite (en cours, puis faite) : une coupure ne refait jamais un brouillon déjà créé.
+      // 06/12 (2e relecture) : écriture par fusion (relue juste avant) : un autre passage ne perd jamais ses clés
+      const noter = async (cle, v) => {
+        const { _maj: _m, ...cur } = (await etatLire('brouillons-papiers')) || {};
+        if (v) cur[cle] = v; else delete cur[cle];
+        await etatEcrire('brouillons-papiers', cur);
+      };
+      const r = await creerBrouillons(at, brouillons, { deja, f, max, noter });
       bilan.brouillons = r.crees.length; bilan.reste = r.reste; bilan.erreurs.push(...r.erreurs);
     }
   }
   if (s2072.alerte) await tache(alerte2072(s2072, deja));
   if (poser) {
-    const qs = [...(s2072.regimeInconnu || []).map(questionRegime), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
+    const qs = [...(s2072.regimeInconnu || []).map((x) => questionRegime(x, illisibles[x.groupe] || null)), ...(questionJanvier(quand) ? [questionVeille(/** @type {any} */ (questionJanvier(quand)))] : [])];
     for (const q of qs) { try { await poser(q); bilan.questions++; } catch (e) { bilan.erreurs.push('question : ' + e.message); } }
     if (!anneePassee) {
       const v = await veilleBanque(etats, quand, { etatLire, etatEcrire, poser, connus: connusBanque }).catch((e) => { bilan.erreurs.push('veille banque : ' + e.message); return { questions: 0 }; });

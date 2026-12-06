@@ -10,6 +10,10 @@ on:
 permissions:
   id-token: write
   contents: read
+# 06/12 (relecture) : jamais deux sauvegardes en même temps (la demande des papiers écrit des brouillons : pas de passage double)
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false
 jobs:
   sauvegarde:
     runs-on: ubuntu-latest

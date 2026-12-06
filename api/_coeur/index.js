@@ -133,11 +133,12 @@ export function coeur({ base = baseSupabase(), aujourdhui = () => jourParis(), q
         return /^(Oui|Non)$/.test(choix) ? (await brancheCoach()).repondreDossier(action.dossier, choix) : { rien: true };
       case 'coach_lien':
         return oui && action.mail && action.fiche ? (await brancheCoach()).lierFiche(action.mail, action.fiche) : { rien: true };
-      // 06/12 (COL11) : SCI au régime inconnu (Boost Invest) : Oui = IR (2072 demandée chaque avril), Non = IS (pas de 2072).
-      // Réponse gardée dans qg_etat « regime-sci:<groupe> », lue par api/_papiers_demandes.js (demandesSeules).
-      case 'regime_sci':
-        await base.etatEcrire('regime-sci:' + action.groupe, { regime: oui ? 'IR' : 'IS', nom: action.nom || null, le: aujourdhui() });
-        return { regime: oui ? 'IR' : 'IS' };
+      // 06/12 (COL11) : SCI au régime inconnu : Oui / IR = IR (2072 chaque avril), Non / IS = IS ; autre réponse = erreur, la question
+      // est rendue et reposée. Gardé dans qg_etat « regime-sci:<groupe> », lu par api/_papiers_demandes.js (demandesSeules).
+      case 'regime_sci': {
+        const regime = { Oui: 'IR', IR: 'IR', Non: 'IS', IS: 'IS' }[choix]; if (!regime) throw new Error('réponse attendue : IR ou IS');
+        await base.etatEcrire('regime-sci:' + action.groupe, { regime, nom: action.nom || null, le: aujourdhui() }); return { regime };
+      }
       case 'coach_claude':
       case 'info':
         return { rien: true };
