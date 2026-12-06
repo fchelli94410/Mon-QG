@@ -47,7 +47,7 @@ const nombre = (v) => {
 
 /**
  * P7 : déficits LMNP déclarés (préremplis) comparés au registre de Mon QG.
- * @param {{ revenus: number, registre: { an: number|null, montant: number }[], declare: Record<string, any> }} o
+ * @param {{ revenus: number, registre: { an: number|null, montant: number }[] | null | undefined, declare: Record<string, any> }} o
  *   registre en euros (déficits restant au début de l'année des revenus, par année d'origine) ; declare = cases de la 2042 C PRO
  */
 export function verifierDeficitsPreremplis({ revenus, registre, declare }) {

@@ -213,8 +213,8 @@ export function xmlsDuPdf(buf) {
       // 06/12 (relecture G2) : jamais plus de 5 Mo décompressés (bombe de décompression : XML ignoré)
       if (reste <= 0) break;
       try { donnees = zlib.inflateSync(donnees, { maxOutputLength: Math.min(XML_MAX, reste) }); } catch (e) {
-        // trop gros : le travail de décompression déjà fait compte dans le plafond du PDF ; flux abîmé : ignoré
-        if (e && /** @type {any} */ (e).code === 'ERR_BUFFER_TOO_LARGE') reste -= Math.min(XML_MAX, reste);
+        // trop gros ou flux abîmé (coupé après avoir décompressé) : le travail déjà fait compte toujours dans le plafond du PDF
+        reste -= Math.min(XML_MAX, reste);
         continue;
       }
       reste -= donnees.length;

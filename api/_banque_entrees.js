@@ -66,7 +66,8 @@ export function jugerEntrees({ operations, regles = [], familles = [], decisions
     const base = { cle: cleEntree(o, rang), compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'credit' };
     if (decisions[base.cle]) {
       const lib = decisions[cleLibelle(base.cle)];
-      if (lib == null || plat(lib) === plat(o.libelle)) return { ...base, statut: 'décidée', raison: decisions[base.cle], ...(lib == null ? { libelleNonGarde: true } : {}) };
+      if (lib != null && plat(lib) === plat(o.libelle)) return { ...base, statut: 'décidée', raison: decisions[base.cle] };
+      if (lib == null) return { ...base, statut: 'question', libelleNonGarde: true, question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : la réponse « ${decisions[base.cle]} » n'a pas son libellé gardé, à redonner.` };
       return { ...base, statut: 'question', libelleChange: lib, question: `Entrée de ${euros(o.montant)} le ${fr(o.date)} sur le compte ${o.compte} (« ${o.libelle} ») : la réponse « ${decisions[base.cle]} » avait été donnée pour « ${lib} », le libellé ne correspond plus : c'est quoi ?` };
     }
     const r = regleDe(o);

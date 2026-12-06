@@ -181,3 +181,10 @@ test('devise « eur » en minuscules = EUR ; date UBL avec fuseau acceptée ; SI
   assert.equal(sirenDe('35600000000010'), '356000000');
   assert.equal(sirenDe('35600000000011'), null);
 });
+
+test('G2 bis (relecture de 3a39d2b) : un flux coupé compte aussi dans le plafond de 10 Mo du PDF', () => {
+  const coupe = zlib.deflateSync(Buffer.alloc(4.9e6, 32)).subarray(0, -20); // décompresse ~4,9 Mo puis s’arrête (flux abîmé)
+  const bon = zlib.deflateSync(Buffer.from(ciiTexte()));
+  assert.equal(xmlsDuPdf(Buffer.concat([pdfAvec(coupe), pdfAvec(bon)])).length, 1, 'un flux coupé ne bloque pas le XML suivant');
+  assert.deepEqual(xmlsDuPdf(Buffer.concat([pdfAvec(coupe), pdfAvec(coupe), pdfAvec(bon)])), [], 'deux flux coupés épuisent le plafond : rien de plus n’est décompressé');
+});

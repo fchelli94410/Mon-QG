@@ -76,7 +76,7 @@ test('entrée reconnue = classée (règle du relevé, puis famille connue) ; ent
 });
 
 test('question tranchée (decider_gestion) = décidée, plus bloquante ; sans famille connue, coupons, loyer et avoir deviennent des questions', () => {
-  const r = jugerEntrees({ operations: entrees, regles: reglesFci, familles, decisions: { 'banque|512001|2026-10-25|300.00|c': 'entrée : apport d’un client, facture 2026-14' } });
+  const r = jugerEntrees({ operations: entrees, regles: reglesFci, familles, decisions: { 'banque|512001|2026-10-25|300.00|c': 'entrée : apport d’un client, facture 2026-14', 'libelle|banque|512001|2026-10-25|300.00|c': 'Virement Sarl Xyz Conseil' } });
   assert.equal(r.bloquant, false);
   assert.equal(r.decidees, 1);
   const sans = jugerEntrees({ operations: entrees, regles: reglesFci, familles: [] });
@@ -122,7 +122,7 @@ import fs from 'node:fs';
 
 test('G1 : clé d’entrée avec le sens et le rang : jamais confondue avec un débit, deux entrées identiques tranchées une par une', () => {
   const ops = [entree('2026-10-25', 'Virement Sarl Xyz', 300), entree('2026-10-25', 'Virement Sarl Xyz', 300), { ...entree('2026-10-25', 'Prlv Xyz', 300), sens: 'debit' }];
-  const decisions = { 'banque|512001|2026-10-25|300.00': 'sans facture : débit tranché', 'banque|512001|2026-10-25|300.00|c': 'entrée : acompte client' };
+  const decisions = { 'banque|512001|2026-10-25|300.00': 'sans facture : débit tranché', 'banque|512001|2026-10-25|300.00|c': 'entrée : acompte client', 'libelle|banque|512001|2026-10-25|300.00|c': 'Virement Sarl Xyz' };
   const r = jugerEntrees({ operations: ops, decisions });
   assert.deepEqual(r.lignes.map((l) => [l.cle, l.statut]), [['banque|512001|2026-10-25|300.00|c', 'décidée'], ['banque|512001|2026-10-25|300.00|c2', 'question']]);
   const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
@@ -198,4 +198,10 @@ test('clé d’entrée : « |c01 » refusé, « |c10 » accepté', () => {
   const fci = Object.values(SOCIETES).find((s) => s.id === 'fci');
   assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c01', 'entrée : acompte', fci), false);
   assert.equal(decisionGestionValide('banque|512001|2026-10-25|300.00|c10', 'entrée : acompte', fci), true);
+});
+
+test('relecture de 3a39d2b : décision d’entrée sans libellé gardé = question à redonner, jamais « décidée »', () => {
+  const r = jugerEntrees({ operations: [entree('2026-10-25', 'Virement Sarl Xyz', 300)], decisions: { 'banque|512001|2026-10-25|300.00|c': 'entrée : acompte client' } });
+  assert.deepEqual([r.lignes[0].statut, r.lignes[0].libelleNonGarde], ['question', true]);
+  assert.match(r.lignes[0].question, /libellé gardé/);
 });
