@@ -1,40 +1,48 @@
 // COL15 (06/12/2026, DC8) : toute adresse de facturation d'une source est une boîte lue par la collecte, Indésirables compris ;
-// chaque boîte a son dernier passage réussi ; plus de 48 h sans passage = alerte bloquante de nuit ; les cases de ses sources
-// sont « non vérifiées » (à vérifier), jamais « manque » ni vertes par la boîte. Lancé avec TZ=Europe/Paris (npm test).
+// chaque boîte a son dernier passage réussi ; boîte lue habituellement et non lue depuis plus de 48 h = alerte bloquante de nuit
+// et ses cases en manque attendues depuis son dernier passage = « non vérifié » (à vérifier) ; une case reçue avec sa pièce reste
+// verte ; boîte jamais connectée (cf@) ou jamais lue (Gmail) = toutes les cases en manque de ses sources « non vérifiées » et
+// alerte mineure « en attente de Franck » ; Indésirables : domaine ancré + SPF/DKIM. Lancé avec TZ=Europe/Paris (npm test).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BOITES, LMNP, GESTION, compiler, verifierLmnp } from '../api/_config.js';
-import { etatsBoites, appliquerBoites, boiteDeDoc, controlesBoitesNuit, noterPassages, indesirablesConnus, lirePassages, boitesDeLEcran, CLE_PASSAGES } from '../api/_boites.js';
+import { etatsBoites, appliquerBoites, boiteDeDoc, controlesBoitesNuit, noterPassages, lireIndesirables, lirePassages, boitesDeLEcran, CLE_PASSAGES } from '../api/_boites.js';
+import { classerIndesirable, domaineDe } from '../api/_lmnp_mails.js';
+import { resumeCollecte } from '../api/_tri_collecte.js';
 import { bilanNuit } from '../api/_bilan_nuit.js';
+import { lignesEtatGestion } from '../api/_outils_notes.js';
 import * as L from '../api/_lmnp.js';
 
-const T = Date.parse('2026-12-06T05:10:00Z'), H = 3600e3;
+const T = Date.parse('2026-12-06T05:10:00Z'), H = 3600e3, J = 24 * H;
 const iso = (t) => new Date(t).toISOString();
-const frais = { altedis: { inbox: iso(T - 2 * H), junkemail: iso(T - 3 * H) } };
-const vieux = { altedis: { inbox: iso(T - 50 * H), junkemail: iso(T - 3 * H) } };
+const jour = (t) => iso(t).slice(0, 10);
+const frais = { altedis: { inbox: iso(T - 2 * H), junkemail: iso(T - 3 * H), _premier: iso(T - 30 * J) } };
+const vieux = { altedis: { inbox: iso(T - 50 * H), junkemail: iso(T - 3 * H), _premier: iso(T - 30 * J) } };
 const memoire = (init = {}) => { const m = new Map(Object.entries(init)); return { m, lire: async (k) => m.get(k) ?? null, ecrire: async (k, v) => { m.set(k, v); return v; } }; };
-// Un groupe de cases comme le moteur les rend (bien LMNP ou groupe d'une société)
-const groupe = () => ({ id: 'g', nom: 'Groupe test', compte: { ok: 1, manque: 2, a_verifier: 0, a_venir: 1, introuvable: 0 }, docs: [
+// Un groupe de cases comme le moteur les rend (bien LMNP ou groupe d'une société) ; limites relatives à T
+const groupe = () => ({ id: 'g', nom: 'Groupe test', compte: { ok: 1, manque: 4, a_verifier: 0, a_venir: 1, introuvable: 0 }, docs: [
   { id: 'gerance', nom: 'Relevé de gérance', collecte: 'mail', cases: [
+    { periode: '2026-06', etat: 'manque', limite: jour(T - 120 * J), aDemander: true },
     { periode: '2026-09', etat: 'ok', fichiers: [{ nom: '2026-09 - Gérance.pdf', lien: 'u' }] },
-    { periode: '2026-10', etat: 'manque', aDemander: true },
+    { periode: '2026-10', etat: 'manque', limite: jour(T - 5 * J), aDemander: true },
+    { periode: 'unique', etat: 'manque' },
     { periode: '2026-12', etat: 'a_venir' }] },
-  { id: 'tf', nom: 'Taxe foncière', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque' }] }
+  { id: 'tf', nom: 'Taxe foncière', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque', limite: jour(T - 5 * J) }] }
 ] });
 const tousLesDocs = () => [...LMNP.biens.flatMap((b) => b.docs), ...Object.values(GESTION.societes).flatMap((s) => s.groupes.flatMap((g) => g.docs))];
+const mail = (adresse, nom, auth) => ({ id: adresse, subject: 'Facture', from: { emailAddress: { address: adresse, name: nom } }, hasAttachments: true, ...(auth ? { internetMessageHeaders: [{ name: 'Authentication-Results', value: auth }] } : {}) });
+const ok = (d) => `spf=pass (sender IP is 1.2.3.4) smtp.mailfrom=${d}; dkim=pass (signature was verified) header.d=${d};dmarc=pass action=none header.from=${d};compauth=pass reason=100`;
 
 test('COL15 config : altedis lue avec Indésirables, cf@ non connectée, Gmail jamais lu ; une boîte inconnue est refusée', () => {
   const par = Object.fromEntries(BOITES.boites.map((b) => [b.id, b]));
   assert.equal(BOITES.principale, 'altedis');
   assert.equal(BOITES.delaiHeures, 48);
+  assert.equal(BOITES.margeJours, 10);
   assert.equal(par.altedis.adresse, 'fchelli@altedis.com');
   assert.deepEqual(par.altedis.dossiers.map((d) => d.id), ['inbox', 'junkemail']);
-  assert.equal(par.fci.adresse, 'cf@fci-consulting.fr');
-  assert.equal(par.fci.lecture, 'non_connectee');
-  assert.equal(par.gmail.adresse, 'chellifranck@gmail.com');
-  assert.equal(par.gmail.lecture, 'jamais');
-  // aucune adresse inventée : chaque boîte citée par un document existe ; sans champ, un document « mail » dépend de la principale
+  assert.equal(par.fci.adresse, 'cf@fci-consulting.fr'); assert.equal(par.fci.lecture, 'non_connectee');
+  assert.equal(par.gmail.adresse, 'chellifranck@gmail.com'); assert.equal(par.gmail.lecture, 'jamais');
   const ids = new Set(BOITES.boites.map((b) => b.id));
   for (const d of tousLesDocs()) if (d.boite !== undefined) assert.ok(ids.has(d.boite), `${d.id} : boîte ${d.boite}`);
   assert.equal(boiteDeDoc({ collecte: 'mail' }), 'altedis');
@@ -45,148 +53,228 @@ test('COL15 config : altedis lue avec Indésirables, cf@ non connectée, Gmail j
   assert.ok(verifierLmnp(compiler(brut, 'lmnp.json')).some((e) => /boîte « boite-inventee » absente/.test(e)));
 });
 
-test('COL15 : dernier passage réussi par dossier ; plus de 48 h = panne ; Indésirables jamais lus = jamais ; cf@ et Gmail non lues', () => {
-  const ok = etatsBoites({ passages: frais, maintenant: T });
-  const a = ok.find((e) => e.id === 'altedis');
+test('COL15 : dernier passage par dossier ; > 48 h = panne ; aucun passage = en attente (neutre) ; dossier jamais lu compté depuis le 1er passage', () => {
+  const a = etatsBoites({ passages: frais, maintenant: T }).find((e) => e.id === 'altedis');
   assert.equal(a.etat, 'ok'); assert.equal(a.lue, true);
   assert.equal(a.dernierReussi, frais.altedis.junkemail, 'dernier passage de la boîte = le plus ancien de ses dossiers');
   const panne = etatsBoites({ passages: vieux, maintenant: T }).find((e) => e.id === 'altedis');
   assert.equal(panne.etat, 'panne'); assert.equal(panne.lue, false);
   assert.match(panne.message, /Boîte de réception non lu depuis 50 h \(dernier passage réussi le 04\/12 à 04:10\)/);
-  const sansJunk = etatsBoites({ passages: { altedis: { inbox: iso(T) } }, maintenant: T }).find((e) => e.id === 'altedis');
-  assert.equal(sansJunk.etat, 'jamais');
-  assert.match(sansJunk.message, /Indésirables jamais lu/);
-  assert.equal(etatsBoites({ passages: {}, maintenant: T }).find((e) => e.id === 'altedis').etat, 'jamais');
-  const fci = ok.find((e) => e.id === 'fci'), gmail = ok.find((e) => e.id === 'gmail');
-  assert.equal(fci.etat, 'non_connectee'); assert.equal(fci.lue, false);
-  assert.equal(gmail.etat, 'jamais_lue'); assert.equal(gmail.lue, false);
-  assert.match(gmail.message, /jamais lu.*changer l'adresse de facturation/);
-  // passages illisibles = boîte non vérifiée ; mémoire pas branchée (poste, tests) = non mesurée, cases laissées
+  const attente = etatsBoites({ passages: {}, maintenant: T }).find((e) => e.id === 'altedis');
+  assert.equal(attente.etat, 'attente'); assert.equal(attente.neutre, true);
+  const junkRecent = etatsBoites({ passages: { altedis: { inbox: iso(T), _premier: iso(T - 10 * H) } }, maintenant: T }).find((e) => e.id === 'altedis');
+  assert.equal(junkRecent.etat, 'ok', 'Indésirables pas encore lus, premier passage il y a 10 h : délai de grâce');
+  const junkJamais = etatsBoites({ passages: { altedis: { inbox: iso(T), _premier: iso(T - 60 * H) } }, maintenant: T }).find((e) => e.id === 'altedis');
+  assert.equal(junkJamais.etat, 'panne');
+  assert.match(junkJamais.message, /Indésirables jamais lu depuis le premier passage du 03\/12/);
+  const par = Object.fromEntries(etatsBoites({ passages: frais, maintenant: T }).map((e) => [e.id, e]));
+  assert.equal(par.fci.etat, 'non_connectee'); assert.equal(par.fci.attenteFranck, true);
+  assert.equal(par.gmail.etat, 'jamais_lue');
+  assert.match(par.gmail.message, /jamais lu.*changer l'adresse de facturation/);
   assert.equal(etatsBoites({ erreur: 'mémoire 500', maintenant: T }).find((e) => e.id === 'altedis').etat, 'inconnu');
   assert.equal(etatsBoites({ nonMesure: true, maintenant: T }).find((e) => e.id === 'altedis').nonMesure, true);
 });
 
-test('COL15 : boîte OK → cases inchangées ; seules les sources hors catalogue des boîtes non lues sont des trous', () => {
-  const g = groupe(), avant = structuredClone(g);
-  const trous = appliquerBoites([g], etatsBoites({ passages: frais, maintenant: T }));
-  assert.deepEqual(g, avant);
-  assert.ok(!trous.some((t) => t.document));
-  assert.deepEqual(trous.map((t) => `${t.source}@${t.boite}`).sort(), ['Bolt@fci', 'Notion@gmail', 'Uber@fci']);
+test('COL15 : boîte OK ou en attente du 1er passage → cases inchangées ; seules les sources hors catalogue de cf@ et Gmail sont des trous', () => {
+  for (const passages of [frais, {}]) {
+    const g = groupe(), avant = structuredClone(g);
+    const trous = appliquerBoites([g], etatsBoites({ passages, maintenant: T }), { maintenant: T });
+    assert.deepEqual(g, avant);
+    assert.ok(!trous.some((t) => t.document || t.boite === 'altedis'));
+    assert.deepEqual(trous.map((t) => `${t.source}@${t.boite}`).sort(), ['Bolt@fci', 'Notion@gmail', 'Uber@fci']);
+  }
 });
 
-test('COL15 : boîte en panne (> 48 h) → ses cases « manque » passent à « non vérifié » (à vérifier), jamais vertes ni « manque »', () => {
+test('COL15 : boîte en panne → seules les cases en manque attendues depuis son dernier passage (− 10 j) passent « non vérifié »', () => {
   const g = groupe();
-  const trous = appliquerBoites([g], etatsBoites({ passages: vieux, maintenant: T }));
-  const [ok, manque, avenir] = g.docs[0].cases;
-  assert.equal(manque.etat, 'a_verifier');
-  assert.equal(manque.nonVerifie, true);
-  assert.match(manque.motif, /^non vérifié : fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/);
-  assert.equal(manque.aDemander, undefined, 'non vérifié : rien à demander à Franck');
-  assert.equal(ok.etat, 'ok', 'une case déjà reçue garde sa pièce');
+  const trous = appliquerBoites([g], etatsBoites({ passages: vieux, maintenant: T }), { maintenant: T });
+  const [ancien, recu, recent, sansDate, avenir] = g.docs[0].cases;
+  assert.equal(recent.etat, 'a_verifier');
+  assert.equal(recent.nonVerifie, true);
+  assert.match(recent.motif, /^non vérifié : fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/);
+  assert.equal(recent.aDemander, undefined, 'non vérifié : rien à demander à Franck');
+  assert.equal(ancien.etat, 'manque', 'attendue 4 mois avant le dernier passage réussi : vraiment manquante');
+  assert.equal(ancien.aDemander, true);
+  assert.equal(sansDate.etat, 'manque');
+  assert.equal(recu.etat, 'ok', 'une case déjà reçue avec sa pièce reste verte');
   assert.equal(avenir.etat, 'a_venir');
-  assert.equal(g.docs[1].cases[0].etat, 'manque', 'document récupéré sur un site (pas par mail) : la boîte ne change rien');
-  assert.deepEqual(g.compte, { ok: 1, manque: 1, a_verifier: 1, a_venir: 1, introuvable: 0 });
+  assert.equal(g.docs[1].cases[0].etat, 'manque', 'document récupéré sur un site : la boîte ne change rien');
+  assert.deepEqual(g.compte, { ok: 1, manque: 3, a_verifier: 1, a_venir: 1, introuvable: 0 });
   const t = trous.find((x) => x.document === 'Relevé de gérance');
   assert.equal(t.boite, 'altedis'); assert.equal(t.etat, 'panne'); assert.equal(t.cases_non_verifiees, 1);
-  // aucune case ne reste « manque » pour une source dont la boîte n'est pas lue
-  assert.ok(!g.docs[0].cases.some((c) => c.etat === 'manque'));
+  // année close : aucune case touchée
+  const g2 = groupe(), avant = structuredClone(g2);
+  appliquerBoites([g2], etatsBoites({ passages: vieux, maintenant: T }), { maintenant: T, close: true });
+  assert.deepEqual(g2, avant);
 });
 
-test('COL15 : une source dont l’adresse n’est pas lue (cf@, Gmail) apparaît dans la liste des trous, même toute reçue', () => {
-  const g = { id: 'g', nom: 'FCI frais', compte: { ok: 1, manque: 1, a_verifier: 0, a_venir: 0, introuvable: 0 }, docs: [
+test('COL15 : une source dont l’adresse n’est pas lue (cf@, Gmail) apparaît dans la liste des trous ; toutes ses cases en manque sont non vérifiées', () => {
+  const g = { id: 'g', nom: 'FCI frais', compte: { ok: 1, manque: 2, a_verifier: 0, a_venir: 0, introuvable: 0 }, docs: [
     { id: 'taxi', nom: 'Reçus de taxi', collecte: 'toi', boite: 'fci', cases: [{ periode: '2026-11', etat: 'ok', fichiers: [{ nom: 'x.pdf' }] }] },
-    { id: 'notion', nom: 'Abonnement Notion', collecte: 'mail', boite: 'gmail', cases: [{ periode: '2026-11', etat: 'manque', aDemander: true }] }] };
-  const trous = appliquerBoites([g], etatsBoites({ passages: frais, maintenant: T }));
+    { id: 'notion', nom: 'Abonnement Notion', collecte: 'mail', boite: 'gmail', cases: [{ periode: '2026-01', etat: 'manque', limite: '2026-02-15', aDemander: true }, { periode: 'unique', etat: 'manque' }] }] };
+  const trous = appliquerBoites([g], etatsBoites({ passages: frais, maintenant: T }), { maintenant: T });
   const taxi = trous.find((t) => t.document === 'Reçus de taxi'), notion = trous.find((t) => t.document === 'Abonnement Notion');
   assert.equal(taxi.adresse, 'cf@fci-consulting.fr'); assert.equal(taxi.etat, 'non_connectee'); assert.equal(taxi.cases_non_verifiees, 0);
-  assert.equal(notion.adresse, 'chellifranck@gmail.com');
+  assert.equal(g.docs[0].cases[0].etat, 'ok');
+  assert.equal(notion.adresse, 'chellifranck@gmail.com'); assert.equal(notion.cases_non_verifiees, 2);
   assert.match(g.docs[1].cases[0].motif, /non vérifié : chellifranck@gmail\.com n'est jamais lue : Gmail n'est jamais lu .*changer l'adresse de facturation/);
-  assert.equal(g.docs[1].cases[0].etat, 'a_verifier');
-  // mémoire pas branchée : boîte du tri non mesurée, ses cases ne bougent pas ; cf@ et Gmail restent non lues (config)
-  const g2 = groupe(); appliquerBoites([g2], etatsBoites({ nonMesure: true, maintenant: T }));
-  assert.equal(g2.docs[0].cases[1].etat, 'manque');
+  assert.ok(g.docs[1].cases.every((c) => c.etat === 'a_verifier'));
+  // mémoire pas branchée : boîte du tri non mesurée, ses cases ne bougent pas
+  const g2 = groupe(); appliquerBoites([g2], etatsBoites({ nonMesure: true, maintenant: T }), { maintenant: T });
+  assert.equal(g2.docs[0].cases[2].etat, 'manque');
 });
 
-test('COL15 nuit : boîte non lue depuis plus de 48 h = alerte bloquante ; cf@ et Gmail = alerte permanente', async () => {
+test('COL15 nuit : boîte lue non lue depuis plus de 48 h = bloquante ; cf@ et Gmail = mineure « en attente de Franck » ; 1er passage attendu = rien', async () => {
   const okNuit = await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T });
-  assert.ok(okNuit.every((c) => c.bloquant && c.decl === 'boîtes mail'));
-  assert.ok(!okNuit.some((c) => c.message.startsWith('fchelli@altedis.com')), 'boîte lue il y a 2 h : pas d’alerte');
-  assert.ok(okNuit.some((c) => /cf@fci-consulting\.fr n'est pas connectée.*Bolt, Uber/.test(c.message)));
-  assert.ok(okNuit.some((c) => /chellifranck@gmail\.com.*Notion/.test(c.message)));
+  assert.ok(!okNuit.some((c) => c.bloquant), JSON.stringify(okNuit));
+  assert.ok(!okNuit.some((c) => /fchelli@altedis\.com :/.test(c.message)));
+  assert.ok(okNuit.some((c) => /^en attente de Franck : cf@fci-consulting\.fr n'est pas connectée.*Bolt, Uber/.test(c.message)));
+  assert.ok(okNuit.some((c) => /^en attente de Franck : chellifranck@gmail\.com.*Notion/.test(c.message)));
   const ko = await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: vieux }).lire, maintenant: T });
-  assert.ok(ko.some((c) => c.bloquant && /fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/.test(c.message)));
+  assert.ok(ko.some((c) => c.bloquant && /^fchelli@altedis\.com : Boîte de réception non lu depuis 50 h/.test(c.message)));
   const panne = await controlesBoitesNuit({ lire: async () => { throw new Error('mémoire 503'); }, maintenant: T });
   assert.ok(panne.some((c) => c.bloquant && /altedis.*illisibles \(mémoire 503\)/.test(c.message)));
-  // boîte non connectée sans aucune source (ni document, ni source connue) : pas d'alerte
+  const attente = await controlesBoitesNuit({ lire: memoire({}).lire, maintenant: T });
+  assert.ok(!attente.some((c) => c.bloquant), 'mise en ligne : pas d’alerte bloquante avant le premier passage');
   const conf = { ...BOITES, boites: BOITES.boites.map((b) => ({ ...b, sourcesHorsCases: [] })) };
-  const sansSource = await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T, conf });
-  assert.deepEqual(sansSource, []);
-  // dans le bilan de nuit : alerte bloquante, compteur des 30 nuits remis à 0
-  const b = memoire({ sauvegarde: { quand: '2026-12-06T02:00:00Z' }, [CLE_PASSAGES]: vieux });
-  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: T });
-  assert.ok(r.bloquantes.some((x) => /^boîtes mail : fchelli@altedis\.com/.test(x)), r.bloquantes.join(' | '));
-  assert.equal(r.compteur.n, 0);
+  assert.deepEqual(await controlesBoitesNuit({ lire: memoire({ [CLE_PASSAGES]: frais }).lire, maintenant: T, conf }), []);
+  // dans le bilan de nuit : cf@ et Gmail ne remettent pas le compteur à 0 ; la boîte en panne, oui
+  const b = memoire({ sauvegarde: { quand: '2026-12-06T02:00:00Z' }, [CLE_PASSAGES]: frais });
+  const r = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T });
+  assert.deepEqual(r.bloquantes, []);
+  assert.ok(r.mineures.some((x) => /^boîtes mail : en attente de Franck : cf@/.test(x)));
+  assert.equal(r.compteur.n, 1);
+  b.m.set(CLE_PASSAGES, vieux);
+  const r2 = await bilanNuit({ ...b, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], alertesAgenda: async () => [], maintenant: T + 24 * H });
+  assert.ok(r2.bloquantes.some((x) => /^boîtes mail : fchelli@altedis\.com/.test(x)), r2.bloquantes.join(' | '));
+  assert.equal(r2.compteur.n, 0);
 });
 
-test('COL15 : le tri note le passage de chaque dossier ; Indésirables : sources connues seulement, échec = rien de noté', async () => {
-  const b = memoire({ [CLE_PASSAGES]: { altedis: { inbox: 'ancien' }, _maj: 'x' } });
-  const v = await noterPassages('altedis', { junkemail: iso(T) }, b);
-  assert.deepEqual(v, { altedis: { inbox: 'ancien', junkemail: iso(T) } });
-  const notes = [];
-  const mails = [{ id: '1', from: { emailAddress: { address: 'facture@connu.fr' } } }, { id: '2', from: { emailAddress: { address: 'pub@spam.biz' } } }];
-  const pris = await indesirablesConnus('jeton', { get: async (at, url) => { assert.match(url, /mailFolders\/junkemail\/messages/); return { value: mails }; }, noter: async (bx, d) => notes.push([bx, Object.keys(d)]), connu: (m) => /connu/.test(m.from.emailAddress.address) });
-  assert.deepEqual(pris.map((m) => [m.id, m.indesirable]), [['1', true]]);
-  assert.deepEqual(notes, [['altedis', ['junkemail']]]);
-  const rien = await indesirablesConnus('jeton', { get: async () => { throw new Error('Graph 503'); }, noter: async () => notes.push('x') });
-  assert.deepEqual(rien, []); assert.equal(notes.length, 1, 'Indésirables non lus : aucun passage noté');
+test('COL15 Indésirables (vrai filtre) : hameçonnage refusé, domaine ancré + SPF/DKIM exigés, sinon « à vérifier »', () => {
+  // nom affiché trompeur, domaine inconnu : ignoré
+  assert.equal(classerIndesirable(mail('x@evil.ru', 'AXA Assurances', ok('evil.ru'))), null);
+  assert.equal(classerIndesirable(mail('x@evil.ru', 'Cabinet Poulet pouletimmobilier.fr', ok('evil.ru'))), null);
+  // domaine connu en début, suivi d'un domaine pirate : ignoré
+  assert.equal(classerIndesirable(mail('no-reply@pouletimmobilier.fr.secure-login.ru', '', ok('secure-login.ru'))), null);
+  assert.equal(classerIndesirable(mail('service@paypal.com.secure-login.ru', 'PayPal', ok('secure-login.ru'))), null);
+  assert.equal(classerIndesirable(mail('service@paypa1.com', 'PayPal', ok('paypa1.com'))), null);
+  assert.equal(classerIndesirable(mail('no-reply@evilpouletimmobilier.fr', '', ok('evilpouletimmobilier.fr'))), null);
+  assert.equal(classerIndesirable(mail('billing@anthropic.com.phish.io', 'Anthropic', ok('phish.io'))), null);
+  assert.equal(classerIndesirable(mail('pas une adresse', 'AXA')), null);
+  assert.equal(domaineDe(mail('Facture@Mail.PouletImmobilier.FR')), 'mail.pouletimmobilier.fr');
+  // domaine connu sans en-tête, SPF ou DKIM en échec, DKIM d'un autre domaine : rien rangé, à vérifier
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', 'Cabinet Poulet')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=fail smtp.mailfrom=pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=pouletimmobilier.fr; dkim=none (message not signed) header.d=none')), 'a_verifier');
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', 'spf=pass smtp.mailfrom=evil.ru; dkim=pass header.d=evil.ru')), 'a_verifier');
+  // vraie source authentifiée (domaine ou sous-domaine) : collectée
+  assert.equal(classerIndesirable(mail('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr'))), 'collecte');
+  assert.equal(classerIndesirable(mail('facture@mail.pouletimmobilier.fr', '', `spf=pass smtp.mailfrom=mail.pouletimmobilier.fr; dkim=pass header.d=pouletimmobilier.fr`)), 'collecte');
+  assert.equal(classerIndesirable(mail('invoice+statements@mail.anthropic.com', 'Anthropic', ok('anthropic.com'))), 'collecte');
+  assert.equal(classerIndesirable(mail('service@paypal.fr', 'PayPal', ok('paypal.fr'))), 'collecte');
+  assert.equal(classerIndesirable(mail('compta@crowe-fideliance.fr', '', ok('crowe-fideliance.fr'))), 'collecte');
+});
+
+test('COL15 : lecture des Indésirables (vrai filtre), passage noté avec le premier passage, résumé du tri', async () => {
+  const mails = [mail('facture@pouletimmobilier.fr', '', ok('pouletimmobilier.fr')), mail('x@evil.ru', 'AXA'), mail('facture@immobaltard.com', 'Baltard')];
+  const r = await lireIndesirables('jeton', { get: async (at, url) => { assert.match(url, /mailFolders\/junkemail\/messages\?.*internetMessageHeaders/); return { value: mails }; } });
+  assert.deepEqual(r.mails.map((m) => [m.id, m.indesirable]), [['facture@pouletimmobilier.fr', true]]);
+  assert.deepEqual(r.aVerifier.map((x) => x.de), ['facture@immobaltard.com']);
+  await assert.rejects(lireIndesirables('jeton', { get: async () => { throw new Error('Graph 503'); } }), /Graph 503/);
+  assert.match(resumeCollecte({ indesirablesAVerifier: r.aVerifier }).join(), /Indésirables : 1 mail\(s\) d'une source connue sans SPF\/DKIM valides, rien rangé, à vérifier dans Outlook \(facture@immobaltard\.com\)/);
+  const b = memoire({ [CLE_PASSAGES]: { _maj: 'x' } });
+  assert.deepEqual(await noterPassages('altedis', { inbox: iso(T), junkemail: iso(T + 1) }, b), { altedis: { inbox: iso(T), junkemail: iso(T + 1), _premier: iso(T) } });
+  assert.equal((await noterPassages('altedis', { inbox: iso(T + 5) }, b)).altedis._premier, iso(T), 'premier passage gardé');
   assert.deepEqual(await lirePassages(async () => { throw Object.assign(new Error('pas branchée'), { pasBranchee: true }); }), { passages: null, erreur: null, nonMesure: true });
-  // le tri appelle bien ces deux fonctions (boîte de réception après rangement, Indésirables avec la collecte des pièces)
-  const tri = fs.readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8');
-  assert.match(tri, /indesirablesConnus\(j\.at\)/);
-  assert.match(tri, /noterPassages\(x\.PRINCIPALE, \{ inbox:/);
+  // branchement : passage noté APRÈS rangerMailsLMNP et seulement sans échec ; Indésirables lus en même temps que « Immobilier »
+  const src = fs.readFileSync(new URL('../api/_tri_pieces.js', import.meta.url), 'utf8');
+  assert.match(src, /Promise\.all\(\[lireImmo\(\), lireIndesirables\(j\.at\)/);
+  assert.ok(src.indexOf('rangerMailsLMNP(jf.at') < src.indexOf('noterPassages(PRINCIPALE'));
+  assert.match(src, /if \(!\(lmnp\.echecs \|\| \[\]\)\.length\) await noterPassages\(PRINCIPALE/);
+  assert.match(fs.readFileSync(new URL('../api/_tri.js', import.meta.url), 'utf8'), /etape\('pièces jointes', 28000, async \(\) => \{ lmnp = await collecterPiecesJointes\(/);
 });
 
-test('COL15 écran : total recalculé et trous rendus (boitesDeLEcran)', async () => {
-  const g = groupe(), data = { total: { ok: 1, manque: 2, a_verifier: 0, a_venir: 1, introuvable: 0, a_classer: 0 } };
+test('COL15 écran : total recalculé et trous rendus ; une erreur ne fait jamais tomber l’écran', async () => {
+  const g = groupe(), data = { total: { ok: 1, manque: 4, a_verifier: 0, a_venir: 1, introuvable: 0, a_classer: 0 } };
   const r = await boitesDeLEcran(data, [g], { lire: memoire({ [CLE_PASSAGES]: vieux }).lire, maintenant: T });
-  assert.deepEqual(data.total, { ok: 1, manque: 1, a_verifier: 1, a_venir: 1, introuvable: 0, a_classer: 0 });
+  assert.deepEqual(data.total, { ok: 1, manque: 3, a_verifier: 1, a_venir: 1, introuvable: 0, a_classer: 0 });
   assert.ok(r.trous.some((t) => t.document === 'Relevé de gérance'));
   assert.equal(r.etats.find((e) => e.id === 'altedis').etat, 'panne');
+  const casse = await boitesDeLEcran({}, [{ docs: [{ collecte: 'mail', cases: 5 }] }], { lire: memoire({ [CLE_PASSAGES]: vieux }).lire, maintenant: T });
+  assert.match(casse.erreur, /^boîtes mail non vérifiées : /);
+  // année close (config/lmnp.json › anneesCloses) : aucune case touchée
+  const close = Number(Object.keys(LMNP.anneesCloses)[0]), g3 = groupe(), avant = structuredClone(g3);
+  await boitesDeLEcran(null, [g3], { an: close, lire: memoire({ [CLE_PASSAGES]: vieux }).lire, maintenant: T });
+  assert.deepEqual(g3, avant);
 });
 
-// Écran LMNP complet (OneDrive, Notion et mémoire simulés) : boîte principale en panne → cases « mail » à vérifier, trous dits
+// Écrans complets (OneDrive, Notion et mémoire simulés) : boîte principale en panne → cases « mail » en manque récentes non vérifiées
 const AN = Number(L.aujourdhuiParis().slice(0, 4));
-async function etatLmnpAvec(passages) {
+async function avecMemoire(passages, fn) {
   const sauve = { u: process.env.SUPABASE_URL, k: process.env.SUPABASE_SERVICE_KEY }, fetch0 = globalThis.fetch;
   process.env.SUPABASE_URL = 'https://base.test'; process.env.SUPABASE_SERVICE_KEY = 'cle-de-test';
   const json = (x) => new Response(JSON.stringify(x), { status: 200, headers: { 'Content-Type': 'application/json' } });
   globalThis.fetch = /** @type {any} */ (async (u) => {
     const url = decodeURIComponent(String(u));
-    if (url.includes(`qg_etat?select=valeur,maj&cle=eq.${CLE_PASSAGES}`)) return json([{ valeur: passages, maj: iso(Date.now()) }]);
+    if (url.includes(`qg_etat?select=valeur,maj&cle=eq.${CLE_PASSAGES}`)) return json(passages ? [{ valeur: passages, maj: iso(Date.now()) }] : []);
     if (url.includes('base.test')) return json([]);
     if (url.includes('api.notion.com')) return json({ results: [] });
     return new Response('', { status: 404 });
   });
-  try { return await L.etatLMNP('jeton', { an: AN, frais: true }); } finally {
+  try { return await fn(); } finally {
     globalThis.fetch = fetch0;
     if (sauve.u === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = sauve.u;
     if (sauve.k === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = sauve.k;
   }
 }
-const casesMail = (d) => d.biens.flatMap((b) => b.docs.filter((x) => x.collecte === 'mail').flatMap((x) => x.cases));
+const casesMail = (groupes) => groupes.flatMap((b) => b.docs.filter((x) => x.collecte === 'mail').flatMap((x) => x.cases));
+const passagesA = (t) => ({ altedis: { inbox: iso(t), junkemail: iso(t), _premier: iso(t - 60 * J) } });
+// invariant : seules les cases attendues après (dernier passage − 10 j) sont non vérifiées ; aucune case verte sans pièce
+function verifierBorne(cs, dernier) {
+  const borne = dernier - BOITES.margeJours * J;
+  for (const c of cs) {
+    if (c.nonVerifie) { assert.equal(c.etat, 'a_verifier'); assert.ok(Date.parse(`${c.limite}T23:59:59Z`) >= borne, JSON.stringify(c)); assert.match(c.motif, /^non vérifié : fchelli@altedis\.com/); }
+    if (c.etat === 'manque' && c.limite) assert.ok(Date.parse(`${c.limite}T23:59:59Z`) < borne, `case en manque après la borne : ${JSON.stringify(c)}`);
+    if (c.etat === 'ok') assert.ok((c.fichiers || []).length || c.decision || c.connu || c.preuve, JSON.stringify(c));
+  }
+}
 
-test('COL15 écran LMNP : boîte lue → « manque » ; boîte en panne → « non vérifié », dans les trous et le résumé', async () => {
-  const maintenant = Date.now();
-  const lue = await etatLmnpAvec({ altedis: { inbox: iso(maintenant - H), junkemail: iso(maintenant - H) } });
-  assert.ok(casesMail(lue).some((c) => c.etat === 'manque'), 'aucun fichier : des cases « mail » manquent');
-  assert.ok(!casesMail(lue).some((c) => c.nonVerifie));
+test('COL15 écran LMNP : boîte lue ou en attente → inchangé ; en panne → manques récents « non vérifié », trous et résumé', async () => {
+  const now = Date.now();
+  const lue = await avecMemoire(passagesA(now - H), () => L.etatLMNP('jeton', { an: AN, frais: true }));
+  assert.ok(!casesMail(lue.biens).some((c) => c.nonVerifie));
   assert.ok(!lue.boites.trous.some((t) => t.document));
-  const panne = await etatLmnpAvec({ altedis: { inbox: iso(maintenant - 72 * H), junkemail: iso(maintenant - H) } });
-  assert.ok(!casesMail(panne).some((c) => c.etat === 'manque' || (c.etat === 'ok' && !(c.fichiers || []).length)));
-  assert.ok(casesMail(panne).some((c) => c.etat === 'a_verifier' && /^non vérifié : fchelli@altedis\.com/.test(c.motif)));
-  assert.ok(panne.boites.trous.some((t) => t.boite === 'altedis' && t.etat === 'panne'));
+  const attente = await avecMemoire(null, () => L.etatLMNP('jeton', { an: AN, frais: true }));
+  assert.ok(!casesMail(attente.biens).some((c) => c.nonVerifie), 'mise en ligne : pas de « non vérifié » de masse');
+  const panne = await avecMemoire(passagesA(now - 72 * H), () => L.etatLMNP('jeton', { an: AN, frais: true }));
+  verifierBorne(casesMail(panne.biens), now - 72 * H);
   assert.equal(panne.autocontrole.anomalies.filter((a) => /compteur|total/.test(a.code)).length, 0, 'compteurs recalculés');
-  const r = L.resumeEtatLMNP(panne);
-  assert.ok(r.boites_non_lues.some((t) => t.boite === 'altedis'));
-  assert.ok(r.a_verifier.some((x) => /non vérifié/.test(x.motif || '')));
+  assert.ok(panne.boites.trous.some((t) => t.boite === 'altedis' && t.etat === 'panne'));
+  assert.ok(L.resumeEtatLMNP(panne).boites_non_lues.some((t) => t.boite === 'altedis'));
+  if (casesMail(lue.biens).some((c) => c.etat === 'manque')) { // des cases « mail » manquent cette année (pas en tout début d'année)
+    const tres = await avecMemoire(passagesA(now - 400 * J), () => L.etatLMNP('jeton', { an: AN, frais: true }));
+    assert.ok(casesMail(tres.biens).some((c) => c.nonVerifie));
+    assert.ok(L.resumeEtatLMNP(tres).a_verifier.some((x) => /^non vérifié/.test(x.motif || '')));
+  }
+  const close = Number(Object.keys(LMNP.anneesCloses)[0]);
+  const fermee = await avecMemoire(passagesA(now - 400 * J), () => L.etatLMNP('jeton', { an: close, frais: true }));
+  assert.ok(!casesMail(fermee.biens).some((c) => c.nonVerifie), 'année close jamais touchée');
+});
+
+test('COL15 écran sociétés (etatGestion, bout en bout) : boîte en panne → manques « mail » récents non vérifiés, motif dans etat_gestion', async () => {
+  const { etatGestion } = await import('../api/_gestion.js');
+  const now = Date.now();
+  const lue = await avecMemoire(passagesA(now - H), () => etatGestion('jeton', { societe: 'fci', an: AN, frais: true }));
+  assert.ok(!casesMail(lue.groupes).some((c) => c.nonVerifie));
+  const panne = await avecMemoire(passagesA(now - 72 * H), () => etatGestion('jeton', { societe: 'fci', an: AN, frais: true }));
+  verifierBorne(casesMail(panne.groupes), now - 72 * H);
+  assert.ok(panne.boites.trous.some((t) => t.boite === 'altedis' && t.etat === 'panne'));
+  const recompte = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0 };
+  for (const g of panne.groupes) for (const d of g.docs) for (const c of d.cases) recompte[c.etat]++;
+  for (const k of Object.keys(recompte)) assert.equal(panne.total[k], recompte[k], k);
+  if (casesMail(lue.groupes).some((c) => c.etat === 'manque')) {
+    const tres = await avecMemoire(passagesA(now - 400 * J), () => etatGestion('jeton', { societe: 'fci', an: AN, frais: true }));
+    assert.ok(casesMail(tres.groupes).some((c) => c.nonVerifie));
+    assert.ok(lignesEtatGestion(tres, 'a_verifier').some((x) => /^non vérifié : fchelli@altedis\.com/.test(x.motif || '')));
+  }
 });

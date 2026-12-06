@@ -30,6 +30,7 @@ export function resumeCollecte(lmnp) {
     l.restants ? `pièces jointes : ${l.restants} mail(s) restant(s) pour le prochain passage` : '',
     l.reportes ? `pièces jointes : ${l.reportes} pièce(s) reportée(s)` : '',
     n(l.abandonnes) ? `pièces jointes ABANDONNÉES (${l.abandonnes.length}) : ${l.abandonnes.slice(0, 3).join(' ; ')}` : '',
-    n(l.ignores) ? `pièces écartées (logo, fichier technique) : ${l.ignores.length}` : ''
+    n(l.ignores) ? `pièces écartées (logo, fichier technique) : ${l.ignores.length}` : '',
+    n(l.indesirablesAVerifier) ? `Indésirables : ${l.indesirablesAVerifier.length} mail(s) d'une source connue sans SPF/DKIM valides, rien rangé, à vérifier dans Outlook (${l.indesirablesAVerifier.slice(0, 3).map((x) => x.de).join(', ')})` : ''
   ].filter(Boolean);
 }

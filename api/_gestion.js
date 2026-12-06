@@ -537,7 +537,7 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   top('calcul et années passées');
   data.erreursLecture = [...lus.entries()].filter(([, v]) => v && v.erreur).map(([ch, v]) => `${ch} : ${v.erreur}`).concat(erreursDecisions, erreursBanque, erreursDebits, data.erreursLectureAnciens || []);
   delete data.erreursLectureAnciens;
-  data.boites = await (await import('./_boites.js')).boitesDeLEcran(data, data.groupes); // COL15 : boîte de facturation non lue = cases « non vérifié », source dans boites.trous
+  data.boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(data, data.groupes, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (data.boites.erreur) data.erreursLecture.push(data.boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié », source dans boites.trous ; année close jamais touchée
   data.autocontrole = autocontroleGestion(data);
   // 05/12 (audit 9) : une source de vérité en panne (notes, recherche partout, mails envoyés) → pas de cache, relu au prochain appel
   if (!notesErreur && !partoutErreur && !envoisErreur && !fichesErreur && !data.erreursLecture.length) caches.set(cle, { t: Date.now(), data }); else caches.delete(cle);

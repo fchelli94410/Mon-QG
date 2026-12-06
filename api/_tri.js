@@ -1,4 +1,4 @@
-import { rangerMailsLMNP } from './_lmnp_mails.js';
+import { collecterPiecesJointes } from './_tri_pieces.js'; // 06/12 : étape « pièces jointes » (collecte, Indésirables, passage des boîtes)
 import { suivreDocumentsDossiers, verifierDocumentsDossiers, questionsDuJour } from './_dossiers.js';
 // Tri automatique des mails (fchelli@altedis.com), sans Claude, gratuit.
 // Déclenché à chaque nouveau mail (Outlook, « direct »), toutes les 2 h (GitHub Actions), à l'ouverture de l'appli, et une fois par jour (Vercel).
@@ -496,28 +496,10 @@ export async function trierMails({ force = false, direct = false, nuit = false }
     } })).catch((e) => console.warn('journal rdv', e.message));
   }
 
-  // 09/11 (outil LMNP) : pièces jointes des gestionnaires, syndics et fournisseurs LMNP rangées seules dans OneDrive (avant tout déplacement)
+  // 09/11 (outil LMNP) : pièces jointes rangées seules dans OneDrive (avant tout déplacement) ; Indésirables et passage de la boîte
+  // (COL15) : étape sortie dans api/_tri_pieces.js le 06/12 (plafond de lignes)
   let lmnp = /** @type {any} */ ({ ranges: [], aClasser: [], autres: [], echecs: [] });
-  await etape('pièces jointes', 28000, async () => { try {
-    const jf = await jetonMail(L.etat.rt, 'Mail.ReadWrite Files.ReadWrite offline_access');
-    if (jf && jf.at) {
-      if (jf.rt) L.etat.rt = jf.rt;
-      const immoId = await dossierNom(j.at, IMMO).catch(() => null);
-      const immo = immoId ? ((await gget(j.at, `/me/mailFolders/${immoId}/messages?$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,internetMessageId&$orderby=receivedDateTime desc&$top=50`).catch(() => ({}))).value || []) : [];
-      lmnp = await rangerMailsLMNP(jf.at, [...inbox, ...immo, ...await import('./_boites.js').then((x) => x.indesirablesConnus(j.at))], L.etat, { debutTri: debut }); // COL15 : Indésirables lus (sources connues seulement), passage noté
-      // 26/11 : documents que Franck s'envoie à l'adresse de rangement (fchelli+ranger@altedis.com) : lus, renommés, rangés
-      try {
-        const b = await import('./_boite.js').then((x) => x.rangerEnvoisAMoi(jf.at));
-        lmnp.chemins = [...(lmnp.chemins || []), ...b.ranges.map((x) => `${x.dossier}/${x.nom}`)];
-        lmnp.autres = [...(lmnp.autres || []), ...b.ranges];
-        if (b.questions.length) await withRetry(() => notion('pages', 'POST', { parent: { data_source_id: journalDs() }, properties: {
-          Titre: { title: [{ text: { content: `À classer : ${b.questions.length} document${b.questions.length > 1 ? 's' : ''} envoyé${b.questions.length > 1 ? 's' : ''} sans dire pour qui` } }] },
-          Type: { select: { name: 'Activité' } }, Quand: { date: { start: new Date().toISOString() } },
-          'Résumé': { rich_text: [{ text: { content: b.questions.map((q) => '• ' + q).join('\n').slice(0, 1900) } }] }
-        } })).catch((e) => console.warn('journal à classer', e.message));
-      } catch (e) { console.warn('adresse de rangement', e.message); lmnp.echecs.push('adresse de rangement : ' + e.message); }
-    }
-  } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); } });
+  await etape('pièces jointes', 28000, async () => { lmnp = await collecterPiecesJointes({ L, j, inbox, debut }); });
 
   // 06/12 (COL8) : expéditeur jamais vu avec pièce jointe → « nouveau papier à suivre ? » (règles : P.veilleMails, api/_papiers_demandes.js)
   if (!nuit && coeurActif()) await etape('veille expéditeurs', 8000, async () => { try {
@@ -623,7 +605,7 @@ export async function trierMails({ force = false, direct = false, nuit = false }
   if (rs.retenus) { moves.length = 0; moves.push(...rs.moves); console.log('rangement : ' + rs.retenus + ' mail(s) avec pièce jointe gardé(s), pas encore collecté(s)'); }
   const deplaces = await etape('rangement', -1e6, () => deplacer(j.at, moves)); // toujours fait
   // 28/11 : l'état (jusqu'où le tri a lu, jeton) est gardé dès les mails rangés : si la suite dépasse 60 s, rien n'est relu
-  await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message)); await import('./_boites.js').then((x) => x.noterPassages(x.PRINCIPALE, { inbox: new Date(debut).toISOString() })).catch((e) => console.warn('passage de la boîte', e.message)); // COL15 : boîte lue et rangée = passage réussi
+  await ecrireEtat(L, L.etat).catch((e) => console.warn('état du tri', e.message));
   const etatEcrit = JSON.stringify(L.etat);
   console.log('tri chrono (rangé) :', JSON.stringify({ a: Date.now() - debut, ...chrono }));
 

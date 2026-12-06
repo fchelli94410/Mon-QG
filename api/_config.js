@@ -91,6 +91,7 @@ export function verifierBoites(c) {
   }
   if (!ids.has(c.principale)) erreurs.push('boites.json : boîte principale inconnue');
   if (!(Number(c.delaiHeures) > 0)) erreurs.push('boites.json : delaiHeures invalide');
+  if (!(Number(c.margeJours) >= 0)) erreurs.push('boites.json : margeJours invalide');
   return erreurs;
 }
 const idsBoites = () => new Set((BOITES.boites || []).map((b) => b.id));

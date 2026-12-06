@@ -36,7 +36,7 @@
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
 | `api/_liens.js` | Lien automatique fiche ↔ tâches ↔ relances ↔ mails ↔ journal (seuils 80 % / 50 %) |
 | `api/_lmnp_liasse.js` | Déclaration LMNP : cases des 2033-A à D, 2031 et 2031 bis, état de suivi 39 C par bien, 2042 C PRO (écran « Déclaration ») |
-| `api/_boites.js` | Boîtes mail lues par la collecte (COL15, 06/12) : état de chaque boîte (dernier passage réussi par dossier, plus de 48 h = panne), cases « manque » des sources d'une boîte non lue mises « à vérifier » (non vérifié), liste des trous, alerte bloquante de nuit, lecture des Indésirables |
+| `api/_boites.js` | Boîtes mail lues par la collecte (COL15, 06/12) : état de chaque boîte (dernier passage réussi par dossier, plus de 48 h = panne, en attente du premier passage), cases en manque des sources d'une boîte non lue mises « à vérifier » (non vérifié), liste des trous, alertes de nuit (bloquante ou « en attente de Franck »), lecture filtrée des Indésirables |
 | `api/_collecte_voyants.js` | Onglet « Collecte » de l'outil LMNP : voyant de chaque automatisme (passages GitHub) et bilan d'un site après un passage (sortis de `_lmnp.js` le 06/12) |
 | `api/_lmnp_recoupements.js` | Recoupements de la liasse LMNP (06/12) : plaquette du cabinet par année (L2), composants = prix d'achat hors terrain (L7), quote-part de chaque ligne mixte au centime (L8), grand livre ↔ FEC compte par compte (L14) ; jamais vert sans donnée |
 | `api/_lmnp_calculs.js` | Calculs purs du registre LMNP (centimes, amortissements, fiscalité au réel, déficits, état 39 C par bien, postes du bilan de fin d'année) |
@@ -74,6 +74,7 @@
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
 | `api/_mailtache.js` | Un mail devient une tâche (drapeau + catégorie) ; cocher la tâche règle le mail |
 | `api/_memoire_onedrive.js` | Synchro OneDrive de la mémoire et file des lignes refusées (sorti de `_souvenirs.js` le 04/12) |
+| `api/_tri_pieces.js` | Étape « pièces jointes » du tri des mails (sortie de `_tri.js` le 06/12) : collecte LMNP et FCI, Indésirables lus en même temps qu'« Immobilier », passage de la boîte noté après succès (COL15), adresse de rangement |
 | `api/_tri_collecte.js` | Tri des mails : clé de collecte, mails retenus tant que leurs pièces jointes ne sont pas rangées, résumé de la collecte (sorti de `_tri.js` le 04/12) |
 | `api/_outlookpc.js` | Ouvre un mail dans Outlook classique du PC (conversion de l'identifiant Graph en EntryID) |
 | `api/_proposer.js` | Bouton « Ajouter » : Gemini propose une fiche rangée à partir d'une phrase dite ou écrite |

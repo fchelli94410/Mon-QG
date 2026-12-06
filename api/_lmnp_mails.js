@@ -342,9 +342,24 @@ export const fraisConnu = (m) => {
   if (!PAYPAL.test(de) || !estFacture(sujet) || /rembours|refund/i.test(vu)) return null;
   return FRAIS.find((f) => f.marchand && new RegExp(`(?:^|\\s)(?:à|a|to)\\s+(?:la soci[ée]t[ée]\\s+)?${f.marchand}\\b`, 'i').test(vu) && (!f.verifie || f.verifie(vu))) || null;
 };
-// COL15 (06/12) : mail des Indésirables pris par la collecte seulement s'il vient d'une source connue (agence, syndic, comptable,
-// abonnement FCI) : une pièce jointe de pub ou de hameçonnage n'est jamais rangée dans OneDrive.
-export const connuDeLaCollecte = (m) => !!fraisConnu(m) || REGLES.some((r) => r.de.test(adresse(m))) || COMPTABLE.test(adresse(m));
+// COL15 (06/12, relecture G1) : mails des Indésirables. Jamais le nom affiché (« AXA » depuis x@evil.ru) : seulement le DOMAINE de
+// l'adresse, reconnu par un motif d'une source connue qui finit exactement le domaine (le domaine lui-même ou un vrai
+// sous-domaine : orange.fr.secure-login.ru n'est pas orange.fr). Puis SPF et DKIM « pass » dans le premier en-tête
+// Authentication-Results (celui de Microsoft), DKIM signé par le domaine de l'expéditeur. Source connue non authentifiée :
+// « a_verifier » (rien n'est rangé, aucune case ne devient verte) ; inconnue : null (ignorée).
+export const domaineDe = (m) => { const x = /^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.exec(String(((m && m.from) || {}).emailAddress?.address || '').trim().toLowerCase()); return x ? x[1] : null; };
+const finitLeDomaine = (re, d) => { for (const x of d.matchAll(new RegExp(re.source, re.flags.replace('g', '') + 'g'))) if (x[0] && (x.index === 0 || d[x.index - 1] === '.') && x.index + x[0].length === d.length) return true; return false; };
+export const domaineConnu = (d) => !!d && (FRAIS.some((f) => f.de.test('@' + d)) || PAYPAL.test('@' + d) || REGLES.some((r) => finitLeDomaine(r.de, d)) || finitLeDomaine(COMPTABLE, d));
+export function authentifie(m, d) {
+  const h = ((m && m.internetMessageHeaders) || []).find((x) => /^authentication-results$/i.test(String(x.name || '')));
+  const v = String((h && h.value) || '').toLowerCase(), signe = /\bdkim=pass\b[^;]*?\bheader\.d=([a-z0-9.-]+)/.exec(v);
+  return /\bspf=pass\b/.test(v) && !!signe && (d === signe[1] || d.endsWith('.' + signe[1]) || signe[1].endsWith('.' + d));
+}
+export function classerIndesirable(m) {
+  const d = domaineDe(m);
+  if (!domaineConnu(d)) return null;
+  return authentifie(m, /** @type {string} */ (d)) ? 'collecte' : 'a_verifier';
+}
 export function dossierFrais(m, f) {
   const j = jourParis(m.receivedDateTime);
   return `${f.dossier}/FRAIS ${j.slice(0, 4)}/${j.slice(5, 7)}${j.slice(2, 4)}`;
