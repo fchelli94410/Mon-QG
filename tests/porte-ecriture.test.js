@@ -21,12 +21,18 @@ test('porte : écriture refusée avec un message clair (423) ; acceptée si la s
   assert.deepEqual(await porteEcriture({ lire: async () => ({ quand: '2026-12-05T02:41:00Z' }), maintenant: now }), { ok: true });
 });
 
-test('la porte est appelée avant chaque écriture compta', async () => {
+test('la porte est appelée AVANT toute écriture compta (dans le corps de chaque fonction)', async () => {
   const { readFileSync } = await import('node:fs');
-  const lmnp = readFileSync(new URL('../api/_lmnp.js', import.meta.url), 'utf8'), gestion = readFileSync(new URL('../api/_gestion.js', import.meta.url), 'utf8'), pieces = readFileSync(new URL('../api/_pieces.js', import.meta.url), 'utf8');
-  for (const [src, f] of [[lmnp, 'ajouterChargeLMNP'], [lmnp, 'majReportLMNP'], [lmnp, 'deciderDoc'], [lmnp, 'deciderPointage'], [gestion, 'deciderGestion'], [gestion, 'noterChiffre'], [pieces, 'passerPieces'], [pieces, 'verifierEmpreintes']]) {
+  const lire = (f) => readFileSync(new URL(`../api/${f}`, import.meta.url), 'utf8');
+  const lmnp = lire('_lmnp.js'), gestion = lire('_gestion.js'), pieces = lire('_pieces.js'), entrees = lire('_lmnp_entrees.js');
+  // écritures : PUT / PATCH OneDrive, écriture dans qg_etat ou la base, nouvelle version (V6)
+  const ECRIT = /method: '(PUT|PATCH|POST|DELETE)'|etatEcrire\(|\becrire\(|avecVersion\(|\.modifier\(|\.inserer\(|upsert/;
+  for (const [src, f] of [[lmnp, 'ajouterChargeLMNP'], [lmnp, 'majReportLMNP'], [lmnp, 'deciderDoc'], [lmnp, 'deciderPointage'], [gestion, 'deciderGestion'], [gestion, 'noterChiffre'], [entrees, 'deciderEntreeLMNP'], [pieces, 'passerPieces'], [pieces, 'verifierEmpreintes']]) {
     const i = src.indexOf(`export async function ${f}(`);
     assert.ok(i >= 0, f);
-    assert.ok(/await porteEcriture\(/.test(src.slice(i, i + 1200)), `${f} passe par la porte`); // 06/12 (V6) : avec la période et le motif
+    const fin = src.indexOf('\nexport ', i + 10), corps = src.slice(i, fin < 0 ? undefined : fin);
+    const porte = corps.search(/await porteEcriture\(/), ecrit = corps.search(ECRIT);
+    assert.ok(porte > 0, `${f} passe par la porte`);
+    assert.ok(ecrit < 0 || porte < ecrit, `${f} : la porte vient avant la première écriture`);
   }
 });

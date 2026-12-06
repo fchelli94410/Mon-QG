@@ -233,13 +233,18 @@ export function questionsRienEnTrop(verdicts, an) {
 /**
  * Pose les questions de la nuit : une seule fois chacune (clés gardées dans qg_etat « rien-en-trop » + clé unique du guichet),
  * au plus ce qui reste du quota du jour (« veille-quota », partagé avec la veille COL8).
- * @param {any[]} verdicts @param {{ an: number, auj: string, etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: ((q: any) => Promise<any>) | null, max?: number }} o
+ * 06/12 (V6) : année LMNP signée (signee) = pas de question « je l'ajoute à la note de frais ? » (elle écrirait une décision de
+ * l'année signée et tournerait en boucle) : une alerte unique à la place (alerter).
+ * @param {any[]} verdicts @param {{ an: number, auj: string, etatLire: (k: string) => Promise<any>, etatEcrire: (k: string, v: any) => Promise<any>, poser: ((q: any) => Promise<any>) | null, max?: number, signee?: boolean, alerter?: ((a: any) => Promise<any>) | null }} o
  */
-export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire, poser, max = MAX_QUESTIONS }) {
+export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire, poser, max = MAX_QUESTIONS, signee = false, alerter = null }) {
   if (!poser) return { erreur: 'cœur de Mon QG éteint : questions « rien en trop » non posées', posees: 0 };
   const memo = (await etatLire(CLE_POSEES)) || {}, deja = new Set(Array.isArray(memo.cles) ? memo.cles : []);
-  const qs = questionsRienEnTrop(verdicts, an).filter((q) => !deja.has(q.cle));
-  if (!qs.length) return { posees: 0, enAttente: 0 };
+  const toutes = questionsRienEnTrop(verdicts, an).filter((q) => !deja.has(q.cle));
+  const bloquees = signee ? toutes.filter((q) => q.action.genre === 'ndf') : [];
+  if (bloquees.length && alerter) await alerter({ decl: 'lmnp', an, sujet: 'rien-en-trop-ndf', quoi: `${bloquees.length} facture(s) payée(s) de ta poche hors note de frais` }).catch(() => {});
+  const qs = toutes.filter((q) => !bloquees.includes(q));
+  if (!qs.length) return { posees: 0, enAttente: 0, ...(bloquees.length ? { anneeValidee: bloquees.length } : {}) };
   const quota = (await etatLire(CLE_QUOTA)) || {}, place = resteQuota(quota, auj, max);
   const faites = [], erreurs = [];
   for (const q of qs.slice(0, place)) {
@@ -249,7 +254,7 @@ export async function poserRienEnTrop(verdicts, { an, auj, etatLire, etatEcrire,
     await etatEcrire(CLE_QUOTA, { jour: auj, n: (quota.jour === auj ? Number(quota.n) || 0 : 0) + faites.length });
     await etatEcrire(CLE_POSEES, { cles: [...deja, ...faites].slice(-5000) });
   }
-  return { posees: faites.length, enAttente: qs.length - faites.length, ...(erreurs.length ? { erreurs } : {}) };
+  return { posees: faites.length, enAttente: qs.length - faites.length, ...(bloquees.length ? { anneeValidee: bloquees.length } : {}), ...(erreurs.length ? { erreurs } : {}) };
 }
 
 /** Réponse (texte de Franck ou bouton) → décision gardée ; null = illisible. */
@@ -268,7 +273,8 @@ export function decisionDe(genre, choix) {
  * Un débit qui a déjà une décision dans « Pointage décisions.json » n'est JAMAIS réécrit (COL16) : rien n'est écrit, c'est dit.
  * Réponse illisible ou écriture refusée = erreur : la question est rendue.
  * @param {any} action @param {string} choix @param {{ etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, jeton?: () => Promise<any>,
- *   decisionsPointage?: (at: any, an: number) => Promise<any>, deciderPointage?: (at: any, an: number, cle: string, d: string) => Promise<any>, aujourdhui?: string }} [deps]
+ *   decisionsPointage?: (at: any, an: number) => Promise<any>, deciderPointage?: (at: any, an: number, cle: string, d: string) => Promise<any>, aujourdhui?: string, alerter?: (a: any) => Promise<any> }} [deps]
+ * 06/12 (V6) : année signée (refus 423 « verrou ») = rien écrit, alerte unique, la question est close (jamais rouverte en boucle).
  */
 export async function repondreRienEnTrop(action, choix, deps = {}) {
   let decision = decisionDe(action && action.genre, choix);
@@ -284,7 +290,13 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
     if (dp[action.debit]) { deja = String(dp[action.debit]); decision = `débit déjà décidé (${court(deja, 40)}) : rien réécrit`; }
     else {
       const decider = deps.deciderPointage || (async (a, y, c, d) => (await import('./_lmnp.js')).deciderPointage(a, y, c, d));
-      const r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`);
+      let r;
+      try { r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`); }
+      catch (e) {
+        if (!(e && e.verrou)) throw e;
+        const al = await (deps.alerter || (async (a) => (await import('./_porte.js')).alerteVerrou(a)))({ decl: 'lmnp', an: Number(action.an), sujet: 'rien-en-trop-ndf', quoi: 'note de frais' });
+        decision = 'année validée : à corriger avec un motif via Claude'; deja = al && al.texte ? al.texte : decision;
+      }
       if (r && r.erreur) throw new Error(r.erreur);
     }
   }
@@ -299,7 +311,7 @@ export async function repondreRienEnTrop(action, choix, deps = {}) {
  * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
  * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
  *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null }>,
- *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string> }} [deps]
+ *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string>, signee?: boolean, alerter?: (a: any) => Promise<any> }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
   const t0 = Date.now(), at = deps.at, erreurs = [], ms = /** @type {Record<string, number>} */ ({});
@@ -327,7 +339,10 @@ export async function rienEnTropNuit(an, deps = {}) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (coeurActif()) { const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); poser = (q) => k.poserQuestion(q); } else poser = null;
   }
-  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser });
+  // 06/12 (V6) : année LMNP signée = pas de question qui écrirait dedans (alerte unique) ; base illisible = questions posées
+  const P = await import('./_porte.js');
+  const signee = deps.signee !== undefined ? deps.signee : await P.anneesSignees('lmnp', [an]).then((x) => x.length > 0, () => false);
+  const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser, signee, alerter: deps.alerter || ((a) => P.alerteVerrou(a)) });
   ms.total = Date.now() - t0;
   return { compte: r.compte, questions: q, ms, ...(erreurs.length ? { erreurs } : {}) };
 }

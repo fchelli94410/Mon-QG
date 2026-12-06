@@ -3,7 +3,7 @@
 // Un document compte pour une période si son nom commence par AAAA-MM (règle de nommage de Franck) et contient les bons mots.
 // Aucun calcul par l'IA : uniquement des règles écrites ici. Premier bloc = l'écran « Ce qui manque » ; les chiffres viendront ensuite.
 
-import { porteEcriture, nouvelleVersion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
+import { porteEcriture, avecVersion } from './_porte.js'; // 05/12 (SEC1, ST2) ; 06/12 (V6) : période validée = motif + nouvelle version
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -601,20 +601,22 @@ export async function deciderGestion(at, societe, an, cle, decision, { libelle =
   const lib = libelleDecision(cle, libelle);
   if (lib && lib.erreur) return { erreur: lib.erreur };
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
-  const { verrou } = await porteEcriture({ periode: { decl: soc.id, an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
+  const { verrou } = await porteEcriture({ periode: { decl: soc.id, an, ans: /^doc\|.*\|unique$/.test(cle) ? [an - 1, an, an + 1, an + 2, an + 3] : [an] }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit ; « …|unique » vaut aussi pour les années qui lisent celle-ci (decisionsAvecUniques)
   const chemin = soc.decisions(an);
   const valeur = decision === 'depose' || decision === 'suivre' ? `${decision}|${aujourdhuiParis()}` : decision;
   // 04/12 (audit) : même file d'attente que noter_chiffre (2 réponses de Franck en même temps : l'une effaçait l'autre)
   return enFile(`decisions|${chemin}`, async () => {
     // 20/11 (audit) : seul un fichier absent permet de partir de zéro ; une lecture en échec refuse l'écriture (lireJsonStrict)
     const decisions = await lireJsonStrict(at, chemin);
-    const version = await nouvelleVersion({ verrou, cle, avant: decisions[cle], apres: valeur }); // V6 : l'ancienne décision reste lisible
+    const avantV = decisions[cle];
     decisions[cle] = valeur;
     if (lib && lib.cle) decisions[lib.cle] = lib.valeur;
     // 05/12 (COL4) : la réponse sur un fichier est retenue pour son fournisseur (fichiers suivants rangés seuls)
     if (apprendre && /^fic\|/.test(cle)) { const { fiches } = await fichesPour([cle.slice(4)]).catch(() => ({ fiches: null })); const rg = regleDepuisDecision(cle, decision, fiches && fiches.get(cle.slice(4))); if (rg) decisions[rg.cle] = rg.valeur; }
-    const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: valeur }, async () => { // V6 : l'ancienne décision reste lisible ; version confirmée seulement si OneDrive accepte
+      const r = await fetch(`${G}${cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+      if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+    });
     caches.delete(`${soc.id}|${an}`);
     return version ? { ok: true, version } : { ok: true };
   });

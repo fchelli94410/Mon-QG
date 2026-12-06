@@ -19,7 +19,7 @@ import { jugerEntrees, cleLibelle } from './_banque_entrees.js';
 import { fichierBanque } from './_banque_societe.js';
 import { dateRegistre, centimes } from './_lmnp_calculs.js';
 import { POINTAGE } from './_config.js';
-import { porteEcriture, nouvelleVersion } from './_porte.js';
+import { porteEcriture, avecVersion } from './_porte.js';
 import { anValide } from './_lmnp_dates.js';
 
 const E = POINTAGE.entrees;
@@ -186,11 +186,13 @@ export async function deciderEntreeLMNP(at, an, cle, decision, libelle, { motif 
   if (!(an = anValide(an))) return { erreur: 'année illisible' };
   const { verrou } = await porteEcriture({ periode: { decl: 'lmnp', an }, motif }); // 05/12 (SEC1, ST2) : sauvegarde de moins de 26 h ; 06/12 (V6) : période validée = motif écrit
   const chemin = L.decisionsChemin(an), decisions = await L.lireJsonStrict(at, chemin);
-  const version = await nouvelleVersion({ verrou, cle, avant: decisions[cle], apres: d }); // V6 : l'ancienne décision reste lisible
+  const avantV = decisions[cle];
   decisions[cle] = d;
   decisions[cleLibelle(cle)] = l;
-  const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
-  if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  const { version } = await avecVersion({ verrou, cle, avant: avantV, apres: d }, async () => { // V6 : l'ancienne décision reste lisible ; confirmée seulement si OneDrive accepte
+    const r = await fetch(`https://graph.microsoft.com/v1.0${L.cheminApi(chemin)}:/content`, { method: 'PUT', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' }, body: JSON.stringify(decisions) });
+    if (!r.ok) throw new Error('OneDrive a refusé (' + r.status + ')');
+  });
   L.oublierCaches();
   return version ? { ok: true, version } : { ok: true };
 }
