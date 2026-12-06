@@ -12,7 +12,8 @@
       "date": "2026-12-15",
       "confirmee": true,
       "source": "CGI art. 1679 quinquies : solde de la CFE au 15 décembre",
-      "fait": null
+      "fait": null,
+      "obligation": "cfe"
     },
     {
       "id": "liasse-lmnp-2026",
@@ -24,7 +25,8 @@
       "annee": 2027,
       "confirmee": false,
       "source": "CGI art. 175 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
-      "fait": null
+      "fait": null,
+      "obligation": "liasse"
     },
     {
       "id": "liasse-fci-2026",
@@ -36,7 +38,8 @@
       "annee": 2027,
       "confirmee": false,
       "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
-      "fait": null
+      "fait": null,
+      "obligation": "liasse"
     },
     {
       "id": "liasse-chelsy-2026",
@@ -48,7 +51,8 @@
       "annee": 2027,
       "confirmee": false,
       "source": "CGI art. 223 : 2e jour ouvré après le 1er mai ; + 15 jours en ligne seulement quand la DGFiP les publie (2026 : 20 mai, publié ; 2027 : pas encore)",
-      "fait": null
+      "fait": null,
+      "obligation": "liasse"
     },
     {
       "id": "solde-is-2026",
@@ -60,8 +64,9 @@
       "regle": "soldeIS",
       "annee": 2027,
       "confirmee": false,
-      "source": "CGI art. 1668 : solde d'IS le 15 du 5e mois après la clôture, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte)",
-      "fait": null
+      "source": "CGI art. 1668, 2 : solde d'IS le 15 du 4e mois après la clôture, porté au 15 mai pour un exercice clos le 31/12, reporté au jour ouvré suivant (2027 : mardi 18 mai, le 17 est le lundi de Pentecôte) ; impots.gouv.fr/pro-150526-societes-soumises-lis (2026 : 15 mai)",
+      "fait": null,
+      "obligation": "soldeIS"
     },
     {
       "id": "revenus-2026",
@@ -73,10 +78,369 @@
       "confirmee": false,
       "source": "Estimation au plus tôt : dates par département publiées en avril 2027 (Val-de-Marne : zone 3, la plus tardive)",
       "fait": null
+    },
+    {
+      "id": "tva-fci-2027",
+      "quoi": "TVA de FCI (CA3 ou CA12 selon la périodicité)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "tva",
+      "regle": "tva",
+      "condition": "FCI assujettie à la TVA (config/fci.json › tva.assujettie) ; dates selon tva.periodicite",
+      "societe": "FCI",
+      "annee": 2027,
+      "confirmee": false,
+      "source": "CGI art. 287 ; impots.gouv.fr/professionnel/tva : réel normal = CA3 chaque mois (trimestrielle si TVA < 4 000 €/an) ; simplifié = CA12 au 2e jour ouvré après le 1er mai et acomptes de juillet (55 %) et décembre (40 %) ; jour exact (15 au 24 du mois) dans l'espace professionnel : l'outil vise le 15",
+      "fait": null
+    },
+    {
+      "id": "tva-chelsy-2027",
+      "quoi": "TVA de Chelsy Invest",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "tva",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy non assujettie à la TVA (parts de SCI et placements, aucune facture avec TVA)",
+      "raison": "aucun compte 445 dans la balance 2025 ; non-assujettissement à confirmer auprès du SIE (config/chelsy.json › tva.aConfirmer) : rien à dater tant qu’il n’est pas infirmé",
+      "confirmee": false,
+      "source": "config/chelsy.json › tva (balance Fideliance 2025) ; CGI art. 256 A (assujettis)",
+      "fait": null
+    },
+    {
+      "id": "acomptes-is-fci-2027",
+      "quoi": "Acomptes d'IS 2027 de FCI (2571)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "acomptesIS",
+      "regle": "acomptesIS",
+      "societe": "FCI",
+      "annee": 2027,
+      "exerciceBase": 2025,
+      "condition": "IS de l'exercice de référence > 3 000 €",
+      "revoir": "à revoir après la liasse 2026 (mai 2027) : l'IS 2026 sert de référence aux acomptes du 15/06 au 15/12 (déficits reportables de FCI : 262 863 €)",
+      "confirmee": false,
+      "source": "CGI art. 1668 ; bofip.impots.gouv.fr BOI-IS-DECLA-20-10 (acomptes au plus tard les 15/03, 15/06, 15/09, 15/12 ; dispense si l'IS de référence ne dépasse pas 3 000 €) ; impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes",
+      "fait": null
+    },
+    {
+      "id": "acomptes-is-chelsy-2027",
+      "quoi": "Acomptes d'IS 2027 de Chelsy (2571)",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "acomptesIS",
+      "regle": "acomptesIS",
+      "societe": "Chelsy",
+      "annee": 2027,
+      "exerciceBase": 2025,
+      "condition": "IS de l'exercice de référence > 3 000 €",
+      "revoir": "à revoir après la liasse 2026 (mai 2027) : l'IS 2026 sert de référence aux acomptes du 15/06 au 15/12",
+      "confirmee": false,
+      "source": "CGI art. 1668 ; bofip.impots.gouv.fr BOI-IS-DECLA-20-10 (acomptes au plus tard les 15/03, 15/06, 15/09, 15/12 ; dispense si l'IS de référence ne dépasse pas 3 000 €) ; impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes",
+      "fait": null
+    },
+    {
+      "id": "das2-fci-2026",
+      "quoi": "DAS2 de FCI : honoraires versés en 2026 (Fideliance, juridique)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "das2",
+      "date": "2027-01-29",
+      "applicabilite": "à confirmer",
+      "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire (seuil relevé de 1 200 € à 2 400 € depuis les revenus 2024)",
+      "raison": "honoraires 2025 de FCI : 2 224 € pour Fideliance et le juridique ensemble (liasse 2025) ; total 2026 versé à Fideliance à lire sur ses factures",
+      "confirmee": false,
+      "source": "CGI art. 240 et 89 A ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140 (seuil 2 400 €) et § 400 (courant janvier ; par dérogation avec la liasse, ann. III art. 344 I-0 bis) : le 31/01/2027 est un dimanche, l’outil vise le vendredi 29",
+      "fait": null
+    },
+    {
+      "id": "das2-chelsy-2026",
+      "quoi": "DAS2 de Chelsy : honoraires versés en 2026",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "das2",
+      "applicabilite": "sans objet",
+      "condition": "plus de 2 400 € versés en 2026 à un même bénéficiaire",
+      "raison": "honoraires Fideliance 2026 estimés à 1 645 € hors TVA, 1 974 € TVA comprise (config/chelsy.json › estimation2026) : sous 2 400 € ; à revoir si les factures 2026 dépassent ce seuil",
+      "confirmee": false,
+      "source": "CGI art. 240 ; bofip.impots.gouv.fr BOI-BIC-DECLA-30-70-20-20250212 § 140",
+      "fait": null
+    },
+    {
+      "id": "2777-fci-2027",
+      "quoi": "2777 de FCI : prélèvement sur intérêts de compte courant ou dividendes versés",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "2777",
+      "applicabilite": "à confirmer",
+      "condition": "FCI verse des intérêts de compte courant ou des dividendes en 2027",
+      "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
+      "confirmee": false,
+      "source": "CGI art. 125 A et 1678 bis ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
+      "fait": null
+    },
+    {
+      "id": "2777-chelsy-2027",
+      "quoi": "2777 de Chelsy : prélèvement sur intérêts de compte courant ou dividendes versés",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "2777",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy verse des intérêts de compte courant ou des dividendes en 2027",
+      "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json ; si un versement a lieu : 2777 en ligne dans les 15 premiers jours du mois suivant",
+      "confirmee": false,
+      "source": "CGI art. 125 A et 1678 bis ; impots.gouv.fr/fiche-focus-declarer-et-payer-les-revenus-de-capitaux-mobiliers",
+      "fait": null
+    },
+    {
+      "id": "ifu-fci-2026",
+      "quoi": "IFU 2561 de FCI (intérêts de compte courant ou dividendes versés en 2026)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "ifu",
+      "date": "2027-02-15",
+      "applicabilite": "à confirmer",
+      "condition": "intérêts de compte courant ou dividendes versés en 2026",
+      "raison": "aucune donnée de distribution ni d’intérêts versés dans config/fci.json",
+      "confirmee": true,
+      "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
+      "fait": null
+    },
+    {
+      "id": "ifu-chelsy-2026",
+      "quoi": "IFU 2561 de Chelsy (intérêts de compte courant ou dividendes versés en 2026)",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "ifu",
+      "date": "2027-02-15",
+      "applicabilite": "à confirmer",
+      "condition": "intérêts de compte courant ou dividendes versés en 2026",
+      "raison": "aucune donnée de distribution ni d’intérêts versés dans config/chelsy.json",
+      "confirmee": true,
+      "source": "CGI art. 242 ter ; impots.gouv.fr/formulaire/2561 (notice 2561 : au plus tard le 15 février de l’année suivante)",
+      "fait": null
+    },
+    {
+      "id": "acompte-cfe-fci-2027",
+      "quoi": "Acompte de CFE de FCI (50 % de la CFE 2026)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "acompteCFE",
+      "applicabilite": "sans objet",
+      "condition": "CFE de l’année précédente ≥ 3 000 €",
+      "raison": "CFE de FCI : 1 252 € avec la formation en 2025 (liasse), 1 134 € estimés en 2026 : sous 3 000 €",
+      "confirmee": false,
+      "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (acompte au 15/06 si la CFE N-1 ≥ 3 000 €)",
+      "fait": null
+    },
+    {
+      "id": "acompte-cfe-chelsy-2027",
+      "quoi": "Acompte de CFE de Chelsy (50 % de la CFE 2026)",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "acompteCFE",
+      "applicabilite": "sans objet",
+      "condition": "CFE de l’année précédente ≥ 3 000 €",
+      "raison": "aucune CFE dans les comptes 2025 ni dans l’estimation 2026 de Chelsy (config/chelsy.json) : sous 3 000 €",
+      "confirmee": false,
+      "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae",
+      "fait": null
+    },
+    {
+      "id": "cfe-2027",
+      "quoi": "CFE 2027 : payer les avis de l'espace professionnel (LMNP, FCI, Chelsy)",
+      "qui": [
+        "LMNP",
+        "FCI",
+        "Chelsy"
+      ],
+      "obligation": "cfe",
+      "date": "2027-12-15",
+      "confirmee": true,
+      "source": "CGI art. 1679 quinquies ; impots.gouv.fr/professionnel/cet-cfe-et-cvae (solde au 15 décembre)",
+      "fait": null
+    },
+    {
+      "id": "approbation-fci-2026",
+      "quoi": "Approbation des comptes 2026 de FCI par l'associé unique (ou dépôt des comptes signés, qui vaut approbation)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "approbation",
+      "date": "2027-06-30",
+      "confirmee": true,
+      "source": "Code de commerce art. L223-26 (6 mois après la clôture) et L223-31 (associé unique) ; entreprendre.service-public.gouv.fr/vosdroits/F36714",
+      "fait": null
+    },
+    {
+      "id": "approbation-chelsy-2026",
+      "quoi": "Approbation des comptes 2026 de Chelsy par les associés (procès-verbal gardé au siège)",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "approbation",
+      "date": "2027-06-30",
+      "confirmee": false,
+      "source": "Code civil art. 1856 (compte rendu de gestion au moins une fois par an) : pas de délai légal de 6 mois pour une société civile, date des statuts à vérifier ; 30/06 visé comme pour FCI",
+      "fait": null
+    },
+    {
+      "id": "greffe-fci-2026",
+      "quoi": "Dépôt des comptes 2026 de FCI au greffe (guichet unique)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "greffe",
+      "date": "2027-07-30",
+      "confirmee": false,
+      "source": "Code de commerce art. L232-22 ; entreprendre.service-public.gouv.fr/vosdroits/F31214 : 1 mois après l’approbation (2 mois en ligne, soit le 30/08 si approbation le 30/06) ; date visée pour une approbation le 30/06",
+      "fait": null
+    },
+    {
+      "id": "greffe-chelsy-2026",
+      "quoi": "Dépôt des comptes 2026 de Chelsy au greffe",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "greffe",
+      "applicabilite": "sans objet",
+      "condition": "société commerciale",
+      "raison": "société civile : pas de dépôt des comptes au greffe (config/chelsy.json › greffe)",
+      "confirmee": false,
+      "source": "Code de commerce art. L232-21 à L232-23 ; entreprendre.service-public.gouv.fr/vosdroits/F31214 (sociétés commerciales seulement)",
+      "fait": null
+    },
+    {
+      "id": "urssaf-fci-2027",
+      "quoi": "Cotisations Urssaf de Franck, gérant majoritaire de FCI (travailleur indépendant), prélevées selon l’échéancier",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "urssaf",
+      "applicabilite": "à confirmer",
+      "condition": "gérant majoritaire (100 % des parts) : affilié aux indépendants, cotisations minimales dues même sans rémunération",
+      "raison": "rythme de prélèvement (le 5 ou le 20 de chaque mois, ou les 5/02, 5/05, 5/08 et 5/11) à recopier depuis l’échéancier de l’espace urssaf ; prélèvements « URSSAF » vus sur les relevés de FCI",
+      "confirmee": false,
+      "source": "urssaf.fr/accueil/independant/comprendre-payer-cotisations/calendrier-paiement-cotisations.html ; urssaf.fr/accueil/independant/comprendre-payer-cotisations/vos-cotisations.html (cotisations minimales) ; entreprendre.service-public.gouv.fr/vosdroits/F36235 (gérant majoritaire = indépendant)",
+      "fait": null
+    },
+    {
+      "id": "urssaf-chelsy-2027",
+      "quoi": "Cotisations sociales du gérant de Chelsy",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "urssaf",
+      "applicabilite": "sans objet",
+      "condition": "rémunération du gérant par Chelsy",
+      "raison": "sans objet tant que Chelsy ne verse aucune rémunération à son gérant (aucune dans les comptes 2025 ni dans l’estimation 2026)",
+      "confirmee": false,
+      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "fait": null
+    },
+    {
+      "id": "revenus-gerant-fci-2026",
+      "quoi": "Rémunération 2026 de gérant de FCI dans le volet social de la déclaration de revenus (ancienne DSI), même nulle",
+      "qui": [
+        "FCI",
+        "Franck"
+      ],
+      "obligation": "revenusGerant",
+      "date": "2027-05-20",
+      "confirmee": false,
+      "source": "urssaf.fr/accueil/independant/declarer-vos-revenus/declaration-revenus-independants.html (une seule déclaration sur impots.gouv, obligatoire même à revenu nul) ; date = celle de la déclaration des revenus 2026 (estimation au plus tôt)",
+      "fait": null
+    },
+    {
+      "id": "revenus-gerant-chelsy-2026",
+      "quoi": "Rémunération 2026 de gérant de Chelsy dans la déclaration de revenus",
+      "qui": [
+        "Chelsy",
+        "Franck"
+      ],
+      "obligation": "revenusGerant",
+      "applicabilite": "sans objet",
+      "condition": "rémunération du gérant par Chelsy",
+      "raison": "aucune rémunération de gérant versée par Chelsy (config/chelsy.json)",
+      "confirmee": false,
+      "source": "config/chelsy.json › annee2025 et estimation2026",
+      "fait": null
+    },
+    {
+      "id": "plateforme-fci-2026",
+      "quoi": "Plateforme agréée choisie pour recevoir les factures électroniques de FCI",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "facturationElectronique",
+      "date": "2026-09-01",
+      "confirmee": true,
+      "source": "CGI art. 289 bis ; impots.gouv.fr/depliant-la-facturation-electronique-en-4-questions et guide pratique du 1er septembre 2026 (réception obligatoire pour toutes les entreprises assujetties au 01/09/2026)",
+      "fait": null
+    },
+    {
+      "id": "emission-fci-2027",
+      "quoi": "FCI émet ses factures en électronique par sa plateforme agréée (PME et micro-entreprises)",
+      "qui": [
+        "FCI"
+      ],
+      "obligation": "facturationElectronique",
+      "date": "2027-09-01",
+      "confirmee": true,
+      "source": "CGI art. 289 bis ; economie.gouv.fr/tout-savoir-sur-la-facturation-electronique-pour-les-entreprises (émission au 01/09/2027 pour les PME et micro-entreprises)",
+      "fait": null
+    },
+    {
+      "id": "facturation-chelsy-2027",
+      "quoi": "Facturation électronique de Chelsy (réception et émission)",
+      "qui": [
+        "Chelsy"
+      ],
+      "obligation": "facturationElectronique",
+      "applicabilite": "à confirmer",
+      "condition": "Chelsy assujettie à la TVA",
+      "raison": "la réforme vise les assujettis à la TVA ; Chelsy est traitée non assujettie (à confirmer au SIE) : rien à dater tant que ce n’est pas infirmé",
+      "confirmee": false,
+      "source": "CGI art. 289 bis ; impots.gouv.fr/facturation-electronique-et-plateformes-agreees (entreprises assujetties)",
+      "fait": null
     }
   ],
   "delaiEnLignePublie": [
     2025,
     2026
-  ]
+  ],
+  "obligationsSocietes": {
+    "note": "06/12/2026 (T12, Agenda 2) : obligations de FCI et de Chelsy suivies à partir de 2027. Chaque obligation de chaque société a au moins une échéance (champ « obligation ») : datée, ou « sans objet » / « à confirmer » avec sa raison (tests/agenda-societes.test.js). « applicabilite » : « s'applique » (par défaut), « sans objet » ou « à confirmer », avec « condition » et « raison ». Règles calculées : « tva » et « acomptesIS » (api/_agenda_societes.js).",
+    "societes": [
+      "FCI",
+      "Chelsy"
+    ],
+    "liste": [
+      "tva",
+      "acomptesIS",
+      "soldeIS",
+      "liasse",
+      "das2",
+      "2777",
+      "ifu",
+      "cfe",
+      "acompteCFE",
+      "approbation",
+      "greffe",
+      "urssaf",
+      "revenusGerant",
+      "facturationElectronique"
+    ]
+  }
 }

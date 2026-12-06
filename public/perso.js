@@ -205,7 +205,15 @@
     const ic = { 'en retard': '🔴', proche: '🟠', 'à venir': '⚪', faite: '✅' };
     return `<section class="bloc"><h2>Dates limites</h2><table class="tab"><tbody>
       ${c.echeances.map((e) => `<tr><td>${ic[e.etat] || ''} ${esc(e.date.split('-').reverse().join('/'))}${e.confirmee ? '' : ' <span class="sous">(à confirmer)</span>'}</td><td>${esc(e.quoi)}<br><span class="sous">${esc((e.qui || []).join(', '))} — ${esc(e.source || '')}</span></td><td>${e.etat === 'faite' ? 'fait' : e.jours < 0 ? `${-e.jours} j de retard` : `dans ${e.jours} j`}</td></tr>`).join('')}
-      </tbody></table></section>`;
+      </tbody></table>${vueConditions(c)}</section>`;
+  }
+
+  // 06/12 (T12, Agenda 2) : alertes (périodicité de TVA à recopier…), obligations « à confirmer » et « sans objet » avec leur raison
+  function vueConditions(c) {
+    const al = (c.alertes || []).map((a) => `<li>${a.bloquante ? '🔴 <b>bloquant</b>' : '🟠'} ${esc(a.quoi)}</li>`).join('');
+    const ligne = (e) => `<li>${esc(e.quoi)} <span class="sous">(${esc((e.qui || []).join(', '))}) : ${esc(e.raison || '')}</span></li>`;
+    const ac = (c.aConfirmer || []).map(ligne).join(''), so = (c.sansObjet || []).map(ligne).join('');
+    return `${al ? `<h3>Alertes</h3><ul>${al}</ul>` : ''}${ac ? `<h3>À confirmer (sans date)</h3><ul>${ac}</ul>` : ''}${so ? `<details><summary>Sans objet (${(c.sansObjet || []).length})</summary><ul>${so}</ul></details>` : ''}`;
   }
 
   // 05/12 (faille A11) : loi de finances 2027 en discussion : rien ne s'applique avant sa publication

@@ -108,6 +108,9 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   controles.push(...await archivesNuit({ lit, ecrit, archivesImpots, delaiArchivesMs, date }));
+  // T12 (Agenda 2) : alertes de l'agenda des sociétés (périodicité de TVA à recopier…), bloquantes après leur date limite
+  const agenda = await (async () => { const { CALENDRIER } = await import('./_config.js'); return (await import('./_calendrier.js')).echeances(CALENDRIER, date).alertes; })();
+  controles.push(...agenda.map((a) => ({ decl: 'agenda', message: a.quoi, bloquant: a.bloquante })));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);
