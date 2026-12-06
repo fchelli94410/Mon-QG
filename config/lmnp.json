@@ -1494,6 +1494,98 @@
    "d2031": { "benefice": 14096 }
   }
  },
+ "cumulOuverture": {
+  "_note": "L6 (06/12/2026) : cumul d'ouverture au 31/12/2025, en euros, par bien (nom court, celui de l'onglet Amortissements du registre). comptabilise = amortissements comptabilisés (2033-C, tableau des dotations du cabinet) ; deduit = réellement déduits = comptabilisés − différés art. 39 C pas encore imputés (chiffre utile pour la plus-value, art. 150 VB du CGI, loi de finances 2025). deduit null = inconnu : le cumul 2026 du bien reste « à reprendre ». complet true seulement si la reprise remonte à la mise en location ; sinon depuis = année d'où part la reprise. Branché comme cumul de l'an passé de 2026 (api/_registre39c.js, cumulOuverture).",
+  "au": "2025-12-31",
+  "parBien": {
+   "Arles": {
+    "comptabilise": 26017.21,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2019-02-05",
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+     "page": "pages 1 à 4 (Edition des dotations au 31/12/2025)",
+     "case": "sous-totaux colonne « Amort. fin » : compte 213000 (p. 1) 15 357,27 + 218100 (p. 2) 4 981,20 + 218400 (p. 4) 5 678,74"
+    },
+    "manque": "Ventilation par bien des 23 361 € d'amortissements différés (art. 39 C) restant au 31/12/2025 : l'état de suivi 39 C de Fideliance est tenu pour l'ensemble des biens (« Dénomination du bien : 1 », 100 %) dans les liasses 2022, 2024 et 2025 corrigée ; à demander à Fideliance, bien par bien, depuis 2019."
+   },
+   "Le Havre": {
+    "comptabilise": 28186.84,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2019-05-07",
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+     "page": "pages 1 à 5 (Edition des dotations au 31/12/2025)",
+     "case": "sous-totaux colonne « Amort. fin » : compte 213100 (p. 1) 9 077,25 + 218110 (p. 2) 9 234,02 + 218410 (p. 5) 9 875,57"
+    },
+    "manque": "Ventilation par bien des 23 361 € d'amortissements différés (art. 39 C) restant au 31/12/2025 : l'état de suivi 39 C de Fideliance est tenu pour l'ensemble des biens (« Dénomination du bien : 1 », 100 %) dans les liasses 2022, 2024 et 2025 corrigée ; à demander à Fideliance, bien par bien, depuis 2019."
+   },
+   "Courbevoie": {
+    "comptabilise": 86844.13,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2020-06-30",
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+     "page": "pages 2 à 5 (Edition des dotations au 31/12/2025)",
+     "case": "sous-totaux colonne « Amort. fin » : compte 213200 (p. 2) 21 609,41 + 218120 (p. 3) 55 388,74 + 218420 (p. 5) 9 845,98"
+    },
+    "manque": "Ventilation par bien des 23 361 € d'amortissements différés (art. 39 C) restant au 31/12/2025 : l'état de suivi 39 C de Fideliance est tenu pour l'ensemble des biens (« Dénomination du bien : 1 », 100 %) dans les liasses 2022, 2024 et 2025 corrigée ; à demander à Fideliance, bien par bien, depuis 2019."
+   },
+   "Montévrain": {
+    "comptabilise": 13782.84,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2021-10-07",
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+     "page": "pages 2 à 6 (Edition des dotations au 31/12/2025)",
+     "case": "sous-totaux colonne « Amort. fin » : compte 213300 (p. 2) 7 823,20 + 218130 (p. 5) 4 851,81 + 218430 (p. 6) 1 107,83"
+    },
+    "manque": "Ventilation par bien des 23 361 € d'amortissements différés (art. 39 C) restant au 31/12/2025 : l'état de suivi 39 C de Fideliance est tenu pour l'ensemble des biens (« Dénomination du bien : 1 », 100 %) dans les liasses 2022, 2024 et 2025 corrigée ; à demander à Fideliance, bien par bien, depuis 2019."
+   },
+   "Saint-Maurice": {
+    "comptabilise": 3722.4,
+    "deduit": null,
+    "complet": false,
+    "depuis": null,
+    "debutAmortissement": "2025-01-01",
+    "source": {
+     "fichier": "01 - Immobilier/11.LMNP/116-Comptabilité & Fiscalité LMNP/Échanges comptables/2026-11-25 - Document - LMNP - Vanessa SOUBRIER (tableau amortissements).pdf",
+     "page": "pages 2 et 3 (Edition des dotations au 31/12/2025)",
+     "case": "sous-totaux colonne « Amort. fin » : compte 213400 (p. 2) 2 647,04 + 218140 (p. 3) 1 075,36 ; première année 2025, aucun amortissement avant"
+    },
+    "manque": "Ventilation par bien des 23 361 € d'amortissements différés (art. 39 C) restant au 31/12/2025 : l'état de suivi 39 C de Fideliance est tenu pour l'ensemble des biens (« Dénomination du bien : 1 », 100 %) dans les liasses 2022, 2024 et 2025 corrigée ; à demander à Fideliance, bien par bien, depuis 2019."
+   }
+  },
+  "total": {
+   "comptabilise": 158553.42,
+   "differes39C": 23361,
+   "deduit": 135192.42,
+   "complet": true,
+   "depuis": 2019,
+   "source": {
+    "comptabilise": {
+     "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+     "page": "page 18 de la plaquette (2033-C), recoupée page 6 du tableau des dotations (Total 158 553,42)",
+     "case": "2033-C cadre II, ligne Total, case 576 (amortissements à la fin de l'exercice) : 158 553"
+    },
+    "differes39C": {
+     "fichier": "03 - Finances personnelles/31 - Impôts/2026-12-02 - Comptes annuels et liasse fiscale - Impôts perso - Vanessa SOUBRIER (plaquette du 01 01 2025 au 31 12 2025).pdf",
+     "page": "page 25 de la plaquette (Etat de suivi des amortissements, article 39 C)",
+     "case": "ligne B 13 292 (non déduits des exercices antérieurs) + ligne C 10 069 (non déduits de 2025) = D 23 361 ; G 0 imputé ; H 23 361 restant à déduire"
+    },
+    "chaine": "États 39 C relus : 2022 (plaquette 2022 p. 23 : B 17 463, G 5 167, H 12 296), 2023 (déficit 4 653 → B 2024 16 949), 2024 (plaquette 2024 p. 25 : B 16 949, G 3 657, H 13 292), 2025 corrigée (B 13 292, C 10 069, H 23 361) : chaîne continue ; activité commencée le 05/02/2019 (plaquette 2019 du 05/02 au 31/12)."
+   },
+   "calcul": "158 553,42 − 23 361 = 135 192,42 € déduits depuis 2019, tous biens ; montants 39 C à l'euro (liasse)."
+  }
+ },
  "ecartsGrandLivreFEC": {
   "_note": "L14 (06/12/2026) : écarts grand livre − FEC expliqués, par année puis par compte : { \"2026\": { \"606100\": { \"ecart\": grand livre − FEC en euros, \"raison\": \"…\" } } }. Un écart non nul sans explication du même montant bloque."
  },
