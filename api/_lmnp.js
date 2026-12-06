@@ -8,7 +8,7 @@ import { notion, config, toItem, withRetry, DEFAULT_JOURNAL } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { coherenceCommune, jsonFacultatif, lireFECsLMNP, ecartN1Apres } from './_lmnp_sources.js'; // 05/12 (audit 8) : sources non lues = alerte
 import { appliquerFiches, aClasserDouteux, fichesPour, messageFiches } from './_pieces.js'; // 05/12 : fiches d'identité des pièces (contenu lu)
-import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js';
+import { classerParRegle, regleDepuisDecision, ageBoite } from './_boite_arrivee.js'; import { retirerDoublons } from './_doublons.js'; // 06/12 (COL19)
 import { jugerBanque } from './_banque_juge.js'; // 05/12 (COL5) : chaque débit a un statut, « à justifier » > 45 jours bloque // 05/12 (COL4) : réponse retenue par fournisseur
 import { g, cheminApi, lireJsonStrict } from './_jsonsur.js';
 import { autocontroleEtat, autocontroleChiffres } from './_autocontrole.js';
@@ -501,6 +501,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const decisions = decisionsCorrigees(decisionsLues, [decAvant, decApres]);
   // 05/12 (plan collecte sans trou, étape 2) : fiches d'identité (contenu lu) ; base en panne = nom seul + source non lue (orange, jamais vert)
   const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => (x.fichiers || []).map((f) => f.id)));
+  const doublons = retirerDoublons(lus, fiches, decisions); // 06/12 (COL19) : même fournisseur, date et montant = compté une fois, l'autre signalé
   const biens = CATALOGUE.map((b) => {
     const dossiersBien = b.dossiers.map((d) => (typeof d === 'function' ? d(an) : d));
     // fichier classé à la main par Franck : fic|<id> = '<bien>|<doc>'
@@ -550,7 +551,7 @@ export async function etatLMNP(at, { an, frais = false } = {}) {
   const boites = await import('./_boites.js').then((x) => x.boitesDeLEcran(null, biens, { an })).catch((e) => ({ etats: [], trous: [], erreur: e.message })); if (boites.erreur) erreursLecture.push(boites.erreur); // COL15 : boîte de facturation non lue = cases en manque « non vérifié » (à vérifier), source dans boites.trous ; année close jamais touchée
   const total = { ok: 0, manque: 0, a_verifier: 0, a_venir: 0, introuvable: 0, a_classer: 0 };
   for (const b of biens) { for (const k of Object.keys(b.compte)) total[k] += b.compte[k]; total.a_classer += (b.aClasser || []).length; }
-  const data = /** @type {any} */ ({ an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
+  const data = /** @type {any} */ ({ an, aujourdhui: auj, maj: new Date().toISOString(), total, biens, attendus, pointage, questions, verifPartout: { fichiers: partout.length, erreur: partoutErreur, ms: msPartout }, erreursLecture, boites, doublons, fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches.size } });
   if (fichesErreur) { data.sourcesNonLues = [messageFiches(fichesErreur)]; data.fiable = false; }
   // 03/12 : l'écran se vérifie lui-même à chaque calcul ; un point déjà réglé (registre) ne ressort pas, et on dit pourquoi
   const ac = autocontroleEtat(data);
@@ -576,7 +577,7 @@ export function resumeEtatLMNP(d, registre = registreLMNP(d && d.an)) {
   const aClasser = (d.biens || []).flatMap((b) => (b.aClasser || []).map((f) => ({ bien: b.nom, fichier: f.nom, dossier: f.dossier, ...(f.id ? { cle: 'fic|' + f.id } : {}) }))); // 05/12 : cle = pour decider_lmnp
   const boite = ageBoite((d.biens || []).flatMap((b) => b.aClasser || [])); // 05/12 (COL4) : > 7 jours = alerte mineure, > 30 = Ligne d'arrivée bloquée
   const close = ANNEES_CLOSES[d.an], aClore = close ? manquants.splice(0) : []; // année close : rien à demander, Claude cherche et clôt lui-même
-  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, papiers_a_suivre: (d.biens || []).flatMap((b) => (b.aSuivre || []).map((f) => ({ bien: b.nom, ...f, consigne: 'nouveau papier à suivre : ajouter sa case au catalogue (config/lmnp.json)' }))), banque: !close && d.pointage && d.pointage.juge ? d.pointage.juge : null, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
+  return { annee: d.an, calcule_le: d.maj, depuis_cache: !!d.depuisCache, total: d.total && { ...d.total, manque: manquants.length, introuvable: introuvables.length + aClore.length }, manquants, ...(close && { annee_close: close, a_clore_par_claude_sans_rien_demander: aClore, consigne: aClore.length ? 'Année close : NE DEMANDE RIEN à Franck. Cherche chaque document (chercher_document) ; introuvable partout = point_regle « sans objet » toi-même.' : undefined }), a_verifier: aVerifier, deja_tranche_ne_pas_redemander: introuvables, a_classer: aClasser, boite_arrivee: boite, papiers_a_suivre: (d.biens || []).flatMap((b) => (b.aSuivre || []).map((f) => ({ bien: b.nom, ...f, consigne: 'nouveau papier à suivre : ajouter sa case au catalogue (config/lmnp.json)' }))), ...((d.doublons || []).length ? { doublons: d.doublons } : {}), banque: !close && d.pointage && d.pointage.juge ? d.pointage.juge : null, dossiers_absents: (d.biens || []).flatMap((b) => (b.dossiersAbsents || []).map((c) => ({ bien: b.nom, dossier: c }))), verification_partout: d.verifPartout || null, erreurs_lecture: d.erreursLecture || [], ...((d.sourcesNonLues || []).length ? { sources_non_lues: d.sourcesNonLues, fiable: false } : {}), ...(d.boites && d.boites.trous.length ? { boites_non_lues: d.boites.trous } : {}), autocontrole: d.autocontrole || null }; // 05/12 : fiches des pièces non lues = à dire
 }
 
 // =====================================================================

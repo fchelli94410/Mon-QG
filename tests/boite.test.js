@@ -38,7 +38,7 @@ test('société en contrôle → son dossier Administratif', () => {
 test('nom selon la règle : date - émetteur - objet - montant - entité', () => {
   const objet = objetDe('LMNP Saint-Maurice - four et micro-ondes', {});
   assert.equal(objet, 'Four et micro-ondes');
-  assert.equal(nomDoc({ jour: J, emetteur: 'IKEA', objet, montant: '349.90', entite: 'Saint-Maurice', ext: '.jpg' }), '2026-11-23 - IKEA - Four et micro-ondes - 349,90 € - Saint-Maurice.jpg');
+  assert.equal(nomDoc({ jour: J, emetteur: 'IKEA', objet, montant: '349.90', entite: 'Saint-Maurice', ext: '.jpg' }), '2026-11-23 - IKEA - Four et micro-ondes - 349,90 EUR - Saint-Maurice.jpg'); // 06/12 (COL19) : « 12,34 EUR », nom unique
 });
 test('date lue dans le document, sinon jour d’envoi', () => {
   assert.equal(dateDoc({ date: '21/11/2026' }, '2026-11-26T10:00:00Z'), '2026-11-21');
