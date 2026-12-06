@@ -170,17 +170,35 @@ export function sansSignature(t) {
   return garde.filter((x) => !(x.trim().length <= 80 && LIGNE_SIGNATURE.test(x) && !VERBE_DEMANDE.test(sansAcc(x)))).join('\n');
 }
 // 04/12 (audit) : date d'un mail (quand en UTC) en date de Paris (un mail du 1er janvier 0 h 30 était daté du 31 décembre)
+// 06/12 (lenteur de nuit) : un seul format créé (avant : un Intl.DateTimeFormat neuf par mail et par case, des millions d'appels)
+const FMT_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 export function jourParis(quand) {
   const s = String(quand || '');
   if (!/T\d\d:/.test(s)) return s.slice(0, 10);
   const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(d);
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : FMT_PARIS.format(d);
 }
 const MOIS_MAIL = ['janvier', 'fevrier', 'mars', 'avril', '(?<![a-z])mai(?![a-z])', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 // 04/12 (audit) : réponse (RE:, « merci bien reçu ») ou transfert : une demande seulement si le texte écrit demande quelque chose
 // 04/12 (audit 5, m1) : impératif compris (« Envoyez-moi », « Transmettez-moi », « Adressez-nous », « Faites-moi parvenir ») ;
 // lu sur le texte écrit seul (sans citation ni signature), donc une signature ou un mail cité ne déclenche rien
 const VERBE_DEMANDE = /envoyer|transmettre|peux[- ]tu|pouvez[- ]vous|pourrais[- ]tu|pourriez[- ]vous|merci de|besoin|manque|demande|\b(?:envoyez|transmettez|adressez|renvoyez|communiquez)\b|\b(?:envoie|transmets|adresse|renvoie)-(?:moi|nous)\b|\b(?:faites|fais)[- ](?:moi|nous)[- ]parvenir\b/;
+// 06/12 (lenteur de nuit : « ce qui manque participations » à 20 s, contrôle raté 9 fois sur 10) : chaque case en manque relisait
+// TOUS les mails envoyés de l'année (citation, signature, accents, date de Paris refaits à chaque fois : ~3 000 mails × 50 cases).
+// Ce qui ne dépend que du mail est calculé une fois par mail (WeakMap : oublié avec la liste) ; les règles et le résultat sont les mêmes.
+const LU_MAIL = new WeakMap();
+function mailLu(e) {
+  let x = LU_MAIL.get(e);
+  if (x) return x;
+  const dest = String(e.personnes || '').split(',').map((v) => v.trim()).filter(Boolean).slice(1);
+  const avecSignature = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
+  const ecrit = sansSignature(avecSignature);
+  const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
+  x = { jour: jourParis(e.quand), aSoi: !dest.length || dest.every((v) => /chelli|altedis/i.test(v)), ecrit,
+    reponseSansDemande: /^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit)), t, tSans: sansAcc(t), annees: new WeakMap() };
+  LU_MAIL.set(e, x);
+  return x;
+}
 export function demandeDe(doc, c, envois, entite) {
   if (!doc || !c || !(c.etat === 'manque' || c.etat === 'introuvable') || !Array.isArray(envois) || !envois.length) return null;
   const re = doc.mail || doc.mots;
@@ -199,18 +217,17 @@ export function demandeDe(doc, c, envois, entite) {
   const fin = mm ? `${Number(periode.slice(0, 4)) + 1}-${mm}-01` : null;
   const anPeriode = Number(periode.slice(0, 4)) || null;
   const m = envois.find((e) => {
-    if (!e || jourParis(e.quand) < debut || (fin && jourParis(e.quand) >= fin)) return false;
+    if (!e || typeof e !== 'object') return false;
+    const x = mailLu(e);
+    if (x.jour < debut || (fin && x.jour >= fin)) return false;
     // un mail envoyé à soi-même (note, pense-bête) n'est pas une demande
-    const dest = String(e.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1);
-    if (!dest.length || dest.every((x) => /chelli|altedis/i.test(x))) return false;
+    if (x.aSoi) return false;
     // 04/12 (audit) : la ligne « Pièces jointes : … » ajoutée par la mémoire = Franck ENVOIE le papier, pas une demande
-    const avecSignature = texteEcrit(e.texte).split('\n').filter((l) => !/^\s*Pi[èe]ces? jointes?\s*:/i.test(l)).join('\n');
     // 04/12 (audit 4, B) : signature retirée (années, sociétés citées, mots du papier lus sur le texte de la demande seul)
-    const ecrit = sansSignature(avecSignature);
-    if (/^\s*(?:RE|TR|Fwd?|AW|WG)\s*:/i.test(String(e.titre || '')) && !VERBE_DEMANDE.test(sansAcc(ecrit))) return false;
+    if (x.reponseSansDemande) return false;
     // 04/12 : texte mis sur une ligne (« (?=.*urssaf)(?=.*attestation) » ne voyait pas les 2 mots sur 2 lignes) et sans accents
-    const t = `${e.titre || ''} ${ecrit}`.replace(/\s+/g, ' ');
-    if (reMois && !reMois.test(sansAcc(t))) return false;
+    const t = x.t;
+    if (reMois && !reMois.test(x.tSans)) return false;
     // 04/12 (audit 2) : année citée dans le mail (même règle que les noms de fichiers) : un mail qui ne cite que d'autres années
     // (« liasse 2024 » en juin 2026) n'est pas la demande du papier de l'exercice 2025
     // 04/12 (audit 3) : seulement les années collées aux mots du papier (« bilan 2024 », « revenus 2025 »), jamais une année
@@ -218,12 +235,18 @@ export function demandeDe(doc, c, envois, entite) {
     // 04/12 (audit 4, B) : refus seulement si une année est collée aux mots de CE papier (doc.mail / doc.mots) et donne une autre
     // période (mêmes règles que les noms, exceptions par document : « PV de l'AGO 2026 » = exercice 2025) ; toute autre année
     // (« pour ma déclaration d'impôts 2026 », montant « 2040 € », signature) est ignorée
-    if (anPeriode) { const a = anneesDemandees(`${e.titre || ''}\n${ecrit}`, doc); if (a.length && !a.includes(anPeriode)) return false; }
+    // 06/12 : mots du papier testés avant les années (même résultat : les deux doivent passer), années gardées par document
+    if (!(re.test(t) || re.test(x.tSans))) return false;
     // 04/12 (audit) : la société testée sur le texte brut ET sans accents (« CI » en majuscules ne se voyait pas en minuscules)
     // 04/12 (audit 5, M2) : la société visée se lit sur le titre et le texte écrit seuls, jamais dans la signature (« Président
     // FCI SASU » sous une demande pour Chelsy ne marque rien côté FCI)
-    const soc = (x) => entite.test(x) || entite.test(sansAcc(x));
-    return (re.test(t) || re.test(sansAcc(t))) && (!entite || soc(t));
+    if (entite && !(entite.test(t) || entite.test(x.tSans))) return false;
+    if (anPeriode) {
+      let a = x.annees.get(doc);
+      if (!a) { a = anneesDemandees(`${e.titre || ''}\n${x.ecrit}`, doc); x.annees.set(doc, a); }
+      if (a.length && !a.includes(anPeriode)) return false;
+    }
+    return true;
   });
   if (!m) return null;
   const a = String(m.personnes || '').split(',').map((x) => x.trim()).filter(Boolean).slice(1).join(', ');
@@ -369,7 +392,9 @@ const CACHE_DECEMBRE = new Map(); // compte|année d'avant → { t, l } : relev�
 const societeDe = (id) => (typeof id === 'string' && Object.hasOwn(SOCIETES, id) ? SOCIETES[id] : null);
 // 05/12 soir : chronomètre par étape (ms depuis le début), lu par le contrôle de nuit même quand l'écran est coupé (lenteur à trouver)
 export const CHRONO = /** @type {Record<string, Record<string, number>>} */ ({});
-const ENVOIS = new Map(); // an → { t, l } : mails envoyés de l'année (lecture lente), communs aux 4 sociétés
+// 06/12 : lecture des mails envoyés de l'année sortie dans api/_mails_envoyes.js (plafond de taille du fichier)
+import { mailsEnvoyes, ENVOIS } from './_mails_envoyes.js';
+export { mailsEnvoyes, ENVOIS };
 /** 05/12 (COL12) : Map(doc.id → relevés décodés) pour les documents qui ont « banque » ; relevés pris parmi les fichiers déjà lus
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {any} [lire] */
 export async function relevesPourBanque(at, soc, an, lus, lire = null) {
@@ -378,16 +403,23 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
   if (!docs.length) return { banque, erreurs };
   const tous = [...lus.values()].flatMap((v) => (v && v.fichiers) || []);
   const texteDe = lire || (await import('./_compta.js')).texteDe;
-  const { lireReleveCA } = await import('./_releves.js');
+  const { lireReleveCA, lireParLots, limiteReleves } = await import('./_releves.js');
   const decodes = new Map();
-  for (const doc of docs) {
-    const fs = tous.filter((f, i, l) => /\.pdf$/i.test(f.nom) && String(f.nom).startsWith(String(an)) && doc.banque.releve.test(f.nom) && l.findIndex((x) => x.id === f.id) === i);
+  const parDoc = docs.map((doc) => tous.filter((f, i, l) => /\.pdf$/i.test(f.nom) && String(f.nom).startsWith(String(an)) && doc.banque.releve.test(f.nom) && l.findIndex((x) => x.id === f.id) === i));
+  // 06/12 (lenteur de nuit : « relevés (COL12) » jusqu'à 5 s) : chaque relevé lu une fois, 4 à la fois (avant : un par un) ;
+  // même résultat, et un accès refusé (reconnect) remonte dans le même ordre qu'avant
+  const aLire = parDoc.flat().filter((f, i, l) => l.findIndex((x) => x.id === f.id) === i);
+  const lu = await lireParLots(aLire, 4, (f) => limiteReleves(() => texteDe(at, f)).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
+  aLire.forEach((f, i) => {
+    const x = lu[i];
+    if (x.status === 'rejected') throw x.reason;
+    const r = /** @type {any} */ (x.value);
+    decodes.set(f.id, r.erreurs && r.erreurs.length && !r.du ? { erreur: `${f.nom} : ${r.erreurs[0]}` } : { nom: f.nom, lien: f.lien || null, du: r.du, au: r.au, operations: r.operations || [] });
+  });
+  for (const [k, doc] of docs.entries()) {
+    const fs = parDoc[k];
     const liste = [];
     for (const f of fs) {
-      if (!decodes.has(f.id)) {
-        const r = /** @type {any} */ (await texteDe(at, f).then((t) => lireReleveCA(t, { an }), (e) => { if (e && e.reconnect) throw e; return { erreurs: [e.message] }; }));
-        decodes.set(f.id, r.erreurs && r.erreurs.length && !r.du ? { erreur: `${f.nom} : ${r.erreurs[0]}` } : { nom: f.nom, lien: f.lien || null, du: r.du, au: r.au, operations: r.operations || [] });
-      }
       const x = decodes.get(f.id);
       if (x.erreur) { if (!erreurs.includes(x.erreur)) erreurs.push(x.erreur); } else liste.push(x);
     }
@@ -521,57 +553,56 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
   if (!frais && c && Date.now() - c.t < 5 * 60000) return { ...c.data, depuisCache: true };
   const chemins = [...new Set(soc.groupes.flatMap((gr) => cheminsGroupe(gr, an, true)))];
   const lus = new Map(), t0 = Date.now(), ch = CHRONO[soc.id] = {}, top = (k) => { ch[k] = Date.now() - t0; };
-  for (let i = 0; i < chemins.length; i += 8) { // 05/12 soir : 8 dossiers OneDrive à la fois (4 : 8 à 12 s)
-    const lot = chemins.slice(i, i + 8);
-    const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
-    lot.forEach((ch, k) => lus.set(ch, r[k]));
-  }
+  // 06/12 (lenteur de nuit : « ce qui manque participations » à 20 s, contrôle raté 9 fois sur 10) : les lectures qui ne dépendent
+  // pas l'une de l'autre (dossiers OneDrive, décisions, recherche partout, mails envoyés, chiffres connus, relevés des débits,
+  // années passées) partent en même temps (avant : l'une après l'autre, 10 s d'attente avant tout calcul). Même résultat ;
+  // le chronomètre donne l'heure d'arrivée de chaque lecture (ms depuis le début).
+  const fini = (k, p) => p.finally(() => top(k));
+  const pDossiers = fini(`dossiers OneDrive (${chemins.length})`, (async () => {
+    for (let i = 0; i < chemins.length; i += 8) { // 05/12 soir : 8 dossiers OneDrive à la fois (4 : 8 à 12 s)
+      const lot = chemins.slice(i, i + 8);
+      const r = await Promise.all(lot.map((ch) => fichiersDe(at, ch).catch((e) => { if (e.reconnect) throw e; return { fichiers: [], erreur: e.message }; })));
+      lot.forEach((ch, k) => lus.set(ch, r[k]));
+    }
+  })());
   // 04/12 (audit) : seul un fichier absent (404) vaut « aucune décision » ; une lecture en échec est dite (erreursLecture).
   // Les décisions « une fois » (…|unique) des autres années valent aussi pour celle-ci (comme decisionsCorrigees du LMNP).
-  top(`dossiers OneDrive (${chemins.length})`);
   const erreursDecisions = [];
   const lireDec = (a) => lireDecisions(at, soc.decisions(a)).then((r) => { if (r.erreur) erreursDecisions.push(r.erreur); return r.decisions; });
-  const [decisionsAn, autresDec, attendus] = await Promise.all([lireDec(an), Promise.all([an - 3, an - 2, an - 1, an + 1].map(lireDec)), attendusMonQG(soc)]);
-  top('décisions et attendus');
-  const decisions = decisionsAvecUniques(decisionsAn, autresDec);
+  const pDec = fini('décisions et attendus', Promise.all([lireDec(an), Promise.all([an - 3, an - 2, an - 1, an + 1].map(lireDec)), attendusMonQG(soc)]));
   // 03/12 : une recherche « partout » qui échoue ne se tait plus (avant : .catch(() => []) → faux « introuvable » sans le dire)
   let partoutErreur = null;
-  const partout = await import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; });
-  top('recherche partout');
+  const pPartout = fini('recherche partout', import('./_souvenirs.js').then((m) => Promise.all([an, an + 1].map((a) => m.fichiersDesAnnees([a]))).then((l) => l.flat())).catch((e) => { partoutErreur = e.message; return []; }));
   // 04/12 : mails envoyés depuis le début de l'année (mémoire) pour savoir ce qui a déjà été demandé ; en échec, on le dit
   let envoisErreur = null, envoisCoupe = false;
-  // 04/12 : lus par pages de 1 000 (avant : 800 au plus, les mails plus anciens de l'année n'étaient jamais vus → « pas encore demandé » à tort)
-  // 05/12 soir (chronomètre) : cette lecture prenait 10 à 17 s et chaque société la refaisait : gardée 10 min, commune aux 4
-  const envC = ENVOIS.get(an), envois = envC && Date.now() - envC.t < 600000 ? envC.l : await import('./_souvenirs.js').then(async (m) => {
-    const tous = [];
-    const page = (p) => m.lireMemoire(`qg_memoire?select=titre,texte,personnes,quand,lien&source=eq.mail_envoye&quand=gte.${an}-01-01&order=quand.desc,id&limit=1000&offset=${p * 1000}`).then((r) => r || []);
-    for (const lot of [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]]) { // 05/12 soir : 5 pages à la fois (une à une : 10 à 17 s)
-      const rs = await Promise.all(lot.map(page)); let fin = false;
-      for (const r of rs) { if (fin) break; tous.push(...r); if (r.length < 1000) fin = true; }
-      if (fin) break;
-      if (lot[0] === 5) envoisCoupe = true; // 04/12 (audit) : plafond de 10 pages atteint, dit (plus de coupure muette)
-    }
-    return tous;
-  }).then((l) => { if (!envoisCoupe) ENVOIS.set(an, { t: Date.now(), l }); return l; }).catch((e) => { envoisErreur = e.message; return []; });
-  top('mails envoyés');
+  const pEnvois = fini('mails envoyés', mailsEnvoyes(an).then((r) => { envoisCoupe = r.coupe; return r.l; }, (e) => { envoisErreur = e.message; return []; }));
   // 05/12 (audit 9) : avant `.catch(() => ({}))` mis en cache → un chiffre déjà connu redevenait « à demander » pendant 5 min
   let notesErreur = null;
-  const notes = await import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; });
-  top('chiffres connus');
+  const pNotes = fini('chiffres connus', import('./_souvenirs.js').then((m) => m.etatLire('chiffres_connus')).catch((e) => { notesErreur = (e && e.message) || 'erreur'; return {}; }));
+  // relevés bancaires des débits (COL5) : ne dépendent pas des fichiers, lus pendant ce temps (perso : pointage LMNP, inchangé)
+  const rcfg = soc.id === 'perso' ? null : await import('./_config.js').then((m) => /** @type {any} */ ({ fci: m.FCI, chelsy: m.CHELSY })[soc.id]?.releves);
+  const pReleves = rcfg ? import('./_releves.js').then((m) => m.relevesComptes(at, rcfg, an)) : null;
+  if (pReleves) pReleves.catch(() => {}); // attendu plus bas ; jamais de rejet « non suivi » si une autre lecture casse avant
+  let erreursAnciens = null;
+  const pAnciens = soc.id !== 'perso' ? null : import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { erreursAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
+  const [, [decisionsAn, autresDec, attendus], partout, envois, notes] = await Promise.all([pDossiers, pDec, pPartout, pEnvois, pNotes]);
+  const decisions = decisionsAvecUniques(decisionsAn, autresDec);
   const persoNotes = avecNotes(PERSO, notes, notesErreur);
   // 05/12 (COL2) : fiches d'identité des papiers (contenu lu la nuit) ; base non lue → classement par le nom seulement, et c'est dit
   const { fiches, erreur: fichesErreur } = await fichesPour([...lus.values()].flatMap((x) => ((x && x.fichiers) || []).map((f) => f.id))).catch((e) => ({ fiches: null, erreur: e.message }));
   const doublons = retirerDoublons(lus, fiches, decisions); // 06/12 (COL19) : même fournisseur, date et montant = compté une fois (cases et débits), l'autre signalé
   top('fiches des pièces');
   // 05/12 (COL12) : relevés bancaires des documents jugés par la banque (doc.banque), lus et décodés ; illisible = dit, case laissée « à vérifier »
-  const { banque, erreurs: erreursBanque } = await relevesPourBanque(at, soc, an, lus);
-  top('relevés (COL12)');
   // 05/12 (COL5) : chaque débit des relevés de la société jugé (papier, décision ou « sans facture » prouvé par la règle)
-  const { juge: jugeBanque, erreurs: erreursDebits } = await debitsSociete(at, soc, an, lus, decisions);
-  top('débits jugés (COL5)');
+  // 06/12 : les deux en même temps (lisent les fichiers sans les changer)
+  const [{ banque, erreurs: erreursBanque }, { juge: jugeBanque, erreurs: erreursDebits }] = await Promise.all([
+    fini('relevés (COL12)', relevesPourBanque(at, soc, an, lus)),
+    fini('débits jugés (COL5)', debitsSociete(at, soc, an, lus, decisions, pReleves ? () => pReleves : null))
+  ]);
   const data = /** @type {any} */ ({ ...etatDepuisFichiers(soc, lus, an, auj, decisions, partout, envois, persoNotes, fiches, banque), ...(jugeBanque ? { banque: jugeBanque } : {}), ...(doublons.length ? { doublons } : {}), fichesPieces: fichesErreur ? { nonLu: true, erreur: fichesErreur } : { lues: fiches ? fiches.size : 0 }, ...(fichesErreur ? { sourcesNonLues: [messageFiches(fichesErreur)], fiable: false } : {}), verifDemandes: { mails: envois.length, erreur: envoisErreur, ...(envoisCoupe ? { coupe: true } : {}) }, maj: new Date().toISOString(), attendus, verifPartout: { fichiers: partout.length, erreur: partoutErreur }, ...(notesErreur ? { verifNotes: { erreur: notesErreur } } : {}) });
   if (soc.id === 'perso') {
-    const anciens = await import('./_souvenirs.js').then((m) => Promise.all([1, 2, 3, 4, 5].map((k) => m.fichiersDesAnnees([an - k])))).then((l) => l.flat()).catch((e) => { data.erreursLectureAnciens = `avis d'impôt des années passées non vérifiés : ${e.message}`; return []; }); // audit 9
+    const anciens = await /** @type {Promise<any[]>} */ (pAnciens);
+    if (erreursAnciens) data.erreursLectureAnciens = erreursAnciens; // audit 9
     data.impotsNonLus = notesErreur ? [] : impotsNonLus([...partout, ...anciens], persoNotes); // notes non lues : « à lire » non calculable
     data.chiffresARelire = chiffresARelire(notes); // 05/12 (faille A09)
   }
