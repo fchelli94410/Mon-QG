@@ -338,7 +338,9 @@ async function paypalJuge(pointage, decisions, { at, an, auj }) {
   const p0 = await bp.paypalPartage(an, () => bp.etatPaypal(an, { ...bp.paypalOneDrive(at, an), aujourdhui: auj }));
   if (!Array.isArray(p0 && p0.depenses)) return { lignes: [], erreur: (p0 && p0.erreur) || `PayPal non jugé (${(p0 && p0.etat) || 'relevé absent'})` };
   const { jugerPaypal } = await import('./_paypal.js');
-  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes };
+  // 06/12 : reçus fiscaux des dons (même jugement que l'outil perso) ; dossier non lu = dons « sans facture », jamais plus
+  const recus = p0.depenses.some((d) => d.don) ? await bp.recusDonsOneDrive(at, Number(an)).catch((e) => { if (e.reconnect) throw e; return null; }) : null;
+  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], recus, maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes };
 }
 
 // Fiches de qg_pieces des sociétés et des biens LMNP de l'année (date de la fiche : période, date du nom, sinon nom ou dossier),

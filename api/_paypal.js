@@ -23,8 +23,10 @@
 //      raisons acceptées, ex. « personnel » pour Uber Eats, Basic Fit) ; un nom de marchand n'est pas un libellé bancaire
 //      (« Franck Dupont » ne devient jamais « virement entre tes comptes ») ;
 //   4. sinon « à justifier » (comme un débit de compte perso : bloquant après 45 jours).
-// - un don (« Paiement de don ») garde son statut et est signalé « reçu fiscal à garder » (réduction d'impôt). Aucune règle perso
-//   des dons n'existe : il est dit « à vérifier » (non bloquant).
+// - un don (« Paiement de don ») garde le statut d'une décision ou du débit bancaire hérité ; sinon (06/12, règle perso des dons,
+//   config/perso.json › releves.dons) il est « justifié » par son reçu fiscal rangé dans « 31 - Impôts/Revenus AAAA », ou
+//   « sans facture » (don : perso, jamais une charge). Chaque don dit son reçu : trouvé (compté en case 7UF, total en centimes),
+//   « sans reçu » décidé par Franck (hors 7UF), à fournir, ou non vérifié (dossier non lu, jamais compté). Non bloquant pour la banque.
 // Règle pure, sans réseau (tests/paypal.test.js, tests/paypal-relecture.test.js).
 import { POINTAGE, PERSO, destinationParDefaut } from './_config.js';
 import { jugerBanque } from './_banque_juge.js';
@@ -133,16 +135,31 @@ export function depensesPaypal(rows, an) {
 }
 
 /** Règles « sans facture » du pointage qui valent pour un nom de marchand PayPal (raisons listées dans la config). */
+const cfgDons = () => /** @type {any} */ ((PERSO.releves && PERSO.releves.dons) || {});
+/** Dossier des reçus fiscaux des dons de l'année `an` (revenus de l'année). */
+export const dossierRecusDons = (an) => { const d = cfgDons().dossier; return typeof d === 'function' ? d(Number(an)) : String(d || '03 - Finances personnelles/31 - Impôts/Revenus {an}').replace('{an}', String(an)); }; // la config change « {an} » en fonction
+/** Reçu fiscal d'un don : fichier au nom de reçu fiscal qui porte un mot distinctif du nom de l'organisme (« GUSTAVE ROUSSY »
+ * ↔ « … Reçu fiscal (don) revenus 2026 - Gustave Roussy (recu).pdf ») ; un reçu peut couvrir plusieurs dons du même organisme. */
+export function recuDuDon(don, recus, c = cfgDons()) {
+  const reRecu = new RegExp(c.reRecu || 're[çc]u fiscal|re[çc]u.{0,20}don', 'i');
+  const communs = new Set((c.motsCommuns || []).map(plat));
+  const mots = plat(don.nom).replace(/[^a-z0-9]+/g, ' ').split(' ').filter((m) => m.length >= 4 && !communs.has(m));
+  if (!mots.length) return null;
+  return (recus || []).find((f) => { const n = plat(f.nom); return reRecu.test(n) && mots.some((m) => new RegExp(`\\b${m}\\b`).test(n.replace(/[^a-z0-9]+/g, ' '))); }) || null;
+}
+const SANS_RECU = /sans re[çc]u|pas de re[çc]u|sans r[ée]duction|pas de r[ée]duction/i;
+
 export const reglesPaypal = (sansFacture = POINTAGE.sansFacture, raisons = cfg().regles || []) => (sansFacture || []).filter(([, r]) => raisons.includes(r));
 
 /**
  * Juge chaque dépense PayPal comme un débit de compte perso.
  * @param {any[]} depenses de depensesPaypal
- * @param {{ pointage?: any, decisions?: Record<string, string>, regles?: any[], comptes?: string[], annulees?: any[], maintenant?: number }} o
+ * @param {{ pointage?: any, decisions?: Record<string, string>, regles?: any[], comptes?: string[], annulees?: any[], maintenant?: number, recus?: { nom: string }[] | null, erreurRecus?: string | null }} o
  *   pointage : « Pointage bancaire.json » ; decisions : « Pointage décisions.json » ; comptes : comptes perso du pointage ;
- *   annulees : paiements remboursés (leur prélèvement compte dans le rapprochement un pour un)
+ *   annulees : paiements remboursés (leur prélèvement compte dans le rapprochement un pour un) ;
+ *   recus : fichiers du dossier des reçus fiscaux ({ nom }[]), null = dossier non lu (reçus « non vérifié ») ; erreurRecus : pourquoi
  */
-export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles = reglesPaypal(), comptes = (PERSO.releves && PERSO.releves.comptes) || [], annulees = [], maintenant = Date.now() } = {}) {
+export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles = reglesPaypal(), comptes = (PERSO.releves && PERSO.releves.comptes) || [], annulees = [], maintenant = Date.now(), recus = null, erreurRecus = null } = {}) {
   const duCompte = (l) => !comptes.length || comptes.some((c) => String(l.compte || '') === c || String(l.compte || '').startsWith(c + ' '));
   const banque = ((pointage && pointage.lignes) || []).filter((l) => l && l.sens !== 'credit' && /paypal/i.test(String(l.libelle || '')) && l.date && duCompte(l));
   // rapprochement un pour un : un financement par virement ↔ un prélèvement ; ambigu dans un sens ou l'autre = rien d'hérité
@@ -167,14 +184,28 @@ export function jugerPaypal(depenses, { pointage = null, decisions = {}, regles 
     if (c.length && !seul) { lignes.push({ ...base, statut: 'à justifier', ambigu: c.map((l) => l.cle) }); continue; }
     if (defaut) { lignes.push({ ...base, statut: 'décidé', raison: pd.raison, destination: defaut, parDefaut: true, ...(seul ? { via: viaDe(seul) } : {}) }); continue; }
     if (pd && pd.avant) { lignes.push({ ...base, statut: 'sans facture', raison: pd.avant }); continue; } // mois faits à la main : comme avant
+    if (d.don) { // 06/12 : règle perso des dons
+      const recu = recuDuDon(d, recus);
+      lignes.push(recu ? { ...base, statut: 'justifié', justif: recu.nom, raison: 'don : reçu fiscal' } : { ...base, statut: 'sans facture', raison: 'don (perso) : pas de facture, reçu fiscal pour la réduction d\'impôt' });
+      continue;
+    }
     const r = (regles || []).find(([re]) => re.test(plat(d.nom)));
     if (r) { lignes.push({ ...base, statut: 'sans facture', raison: r[1] }); continue; }
     lignes.push({ ...base, statut: 'à justifier' });
   }
   const juge = jugerBanque(lignes, maintenant);
-  const dons = lignes.filter((x) => x.don).map((x) => ({ cle: x.cle, date: x.date, nom: x.nom, montant: x.montant, recuFiscal: 'à vérifier', texte: `don ${x.nom} ${euros(x.montant)} € le ${fr(x.date)} : reçu fiscal à garder (réduction d'impôt)` }));
+  const caseDons = cfgDons().case || '7UF';
+  const dons = lignes.filter((x) => x.don && x.montant !== null).map((x) => {
+    const dec = decisions[x.cle], recu = recus ? recuDuDon(x, recus) : null;
+    const recuFiscal = dec && SANS_RECU.test(dec) ? 'sans reçu' : recu ? 'trouvé' : recus ? 'à fournir' : 'non vérifié';
+    const quoi = { 'trouvé': `reçu fiscal trouvé (${recu && recu.nom}), compté en case ${caseDons}`, 'sans reçu': `sans reçu décidé par Franck : hors case ${caseDons}`, 'à fournir': `reçu fiscal à fournir (à ranger dans « ${dossierRecusDons(String(x.date).slice(0, 4)).split('/').pop()} ») pour la case ${caseDons}`, 'non vérifié': `reçu fiscal non vérifié${erreurRecus ? ` (${erreurRecus})` : ''}` }[recuFiscal];
+    return { cle: x.cle, date: x.date, nom: x.nom, montant: x.montant, recuFiscal, ...(recu && recuFiscal === 'trouvé' ? { recu: recu.nom } : {}), texte: `don ${x.nom} ${euros(x.montant)} € le ${fr(x.date)} : ${quoi}` };
+  });
+  // total de la case en centimes (jamais de flottants additionnés) ; seulement les dons au reçu trouvé
+  const avecRecu = dons.filter((x) => x.recuFiscal === 'trouvé'), centimes = avecRecu.reduce((t, x) => t + cents(x.montant), 0);
+  const case7 = dons.length ? { case: caseDons, centimes, montant: centimes / 100, dons: avecRecu.length, aFournir: dons.filter((x) => x.recuFiscal === 'à fournir').length, nonVerifies: dons.filter((x) => x.recuFiscal === 'non vérifié').length, sansRecu: dons.filter((x) => x.recuFiscal === 'sans reçu').length } : null;
   return {
-    ...juge, lignes, dons,
+    ...juge, lignes, dons, ...(case7 ? { caseDons: case7 } : {}),
     rattachees: lignes.filter((x) => x.via || x.statut === 'décidé').length,
     ambigus: lignes.filter((x) => x.ambigu).length,
     financements: finances.length, retrouves: finances.filter((d) => cands.get(d).length).length,
@@ -196,7 +227,10 @@ export function textePaypalJuge(j) {
   if (!j) return '';
   const p = j.parStatut || {};
   const bouts = [`${s(j.total, 'dépense')} PayPal jugée${j.total > 1 ? 's' : ''} (${j.rattachees} rattachée${j.rattachees > 1 ? 's' : ''} à une décision ou au débit de la banque, ${p['sans facture'] || 0} sans facture, ${p['à justifier'] || 0} à justifier dont ${j.enRetard.length} de plus de 45 jours${j.ambigus ? ` et ${j.ambigus} au prélèvement ambigu` : ''}${j.sansStatut.length ? `, ${j.sansStatut.length} sans statut` : ''})`];
-  if (j.dons && j.dons.length) bouts.push(`${s(j.dons.length, 'don')} à vérifier : ${j.dons.map((d) => d.texte).join(', ')}`);
+  if (j.dons && j.dons.length) {
+    const c = j.caseDons || { case: '7UF', centimes: 0, dons: 0 };
+    bouts.push(`${s(j.dons.length, 'don')} : ${euros(c.centimes / 100)} € en case ${c.case} (${c.dons > 1 ? `${c.dons} reçus fiscaux trouvés` : `${c.dons} reçu fiscal trouvé`}) : ${j.dons.map((d) => d.texte).join(', ')}`);
+  }
   if (j.erreur) bouts.push(`PayPal : ${j.erreur}`);
   return bouts.join(' ; ');
 }

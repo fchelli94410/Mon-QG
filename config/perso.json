@@ -378,6 +378,29 @@
    "noteRegles": "06/12 (relecture COL5) : raisons des règles « sans facture » du pointage (config/pointage.json › sansFacture) qui valent aussi pour un nom de marchand PayPal (Uber Eats, Uber One, Basic Fit… = personnel). Les autres règles visent des libellés bancaires (« virement entre tes comptes ») et ne s'appliquent jamais à un nom de marchand. 06/12 (décision de Franck) : une course Bolt ou Uber n'est plus « personnel » : elle a la destination « fci: Déplacement VTC (Bolt/Uber) » par défaut (config/pointage.json › parDefaut, à partir de novembre 2026 ; avant : « personnel » comme avant, notes de frais faites à la main). Sur PayPal elle reste « à justifier » avec cette destination proposée (reçu réclamé, les dépenses PayPal n'entrent pas dans la note de frais FCI) ; une décision de Franck sur la dépense gagne toujours. Uber Eats, UBR* Eats, Uber One, Bolt Food, Bolt Market restent « personnel »."
   },
   "feuilleDepuis": 2026,
-  "noteFeuille": "La ligne banque de la feuille de contrôle perso ne vaut que pour les années pas encore déposées, à partir de 2026 ; une année déposée (cases2042.source = PDF de la déclaration déposée) ou close (config/lmnp.json › anneesCloses) en est exemptée."
+  "noteFeuille": "La ligne banque de la feuille de contrôle perso ne vaut que pour les années pas encore déposées, à partir de 2026 ; une année déposée (cases2042.source = PDF de la déclaration déposée) ou close (config/lmnp.json › anneesCloses) en est exemptée.",
+  "dons": {
+   "note": "06/12 (COL5, règle perso des dons) : un don payé par PayPal (« Paiement de don ») est une dépense perso, jamais une charge : sans décision de Franck ni débit bancaire déjà tranché, il est « justifié » par son reçu fiscal s'il est rangé dans le dossier ci-dessous (le tri des mails y range seul les reçus, api/_lmnp_mails.js › fiscalPerso), sinon « sans facture » (raison : don, perso). Le reçu sert à la réduction d'impôt : total des dons avec reçu = montant à porter en case 7UF (7UD si l'organisme aide les personnes en difficulté : à vérifier par Franck). Reçu absent : « reçu fiscal à fournir » (non bloquant pour la banque, la réduction n'est pas demandée sans reçu) ; Franck peut trancher « sans reçu » (decider_lmnp sur la clé PayPal) : le don sort alors du total 7UF. Dossier non lu : « non vérifié », jamais compté.",
+   "case": "7UF",
+   "dossier": "03 - Finances personnelles/31 - Impôts/Revenus {an}",
+   "reRecu": "re[çc]u fiscal|re[çc]u.{0,20}don|cerfa.{0,10}11580",
+   "motsCommuns": [
+    "association",
+    "fondation",
+    "france",
+    "pour",
+    "dans",
+    "avec",
+    "institut",
+    "centre",
+    "fonds",
+    "dotation",
+    "paypal",
+    "paiement",
+    "recu",
+    "fiscal",
+    "revenus"
+   ]
+  }
  }
 }
