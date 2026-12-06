@@ -87,7 +87,7 @@ foreach ($f in $d.chemins) {
       $r = New-Object IO.StreamReader($z.GetEntry('xl/worksheets/sheet1.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close()
       foreach ($row in $x.worksheet.sheetData.row) {
         $c = @('') * 12
-        foreach ($k in @($row.c)) { $col = [int][char]($k.r -replace '\d', '')[0] - 65; $v = [string]$k.v
+        foreach ($k in @($row.c)) { $col = [int][char]($k.r -replace '\\d', '')[0] - 65; $v = [string]$k.v
           if ($k.t -eq 's') { $v = $S[[int]$v] } elseif ($k.t -eq 'inlineStr') { $v = $k.is.InnerText }
           if ($col -ge 0 -and $col -lt 12) { $c[$col] = ([string]$v).Trim() } }
         $lignes += ,$c }
@@ -100,21 +100,24 @@ foreach ($f in $d.chemins) {
     $z.Dispose(); $fs.Dispose() }
   catch { Write-Output ('  illisible : ' + $_.Exception.Message); continue }
   Write-Output ('  lignes : ' + $lignes.Count)
-  if (-not @($lignes | Where-Object { @($_ | Where-Object { @('MDP','Homonyme','Note perso Franck') -contains $_ }).Count }).Count) { continue }
+  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('MDP','Homonyme','Note perso Franck') -contains ([string]$v).Trim()) { $aTitre = $true } } }
+  Write-Output ('  colonne MDP trouvee : ' + $aTitre)
+  if (-not $aTitre) { Write-Output ('  titres : ' + (($lignes[0] | ForEach-Object { [string]$_ }) -join ' | ')); continue }
   $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = 3; $ip = 4
   foreach ($c in $lignes) {
     # colonnes repérées par leur titre (l'ordre des colonnes peut changer d'un tableau à l'autre)
     for ($j = 0; $j -lt $c.Count; $j++) { if ($c[$j] -eq 'Identifiant') { $iu = $j }; if (@('MDP','Homonyme','Note perso Franck') -contains $c[$j]) { $ip = $j } }
-    if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
+    if ($c.Count -lt 5 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
-    if (-not $L.Contains($n)) { $L[$n] = @{ site = ($c[1] -replace '\s+', ' '); u = ''; p = '' } }
-    $u = ([string]$c[$iu] -replace '\s*\(.*$', '').Trim(); $p = [string]$c[$ip]
+    if (-not $L.Contains($n)) { $L[$n] = @{ site = ($c[1] -replace '\\s+', ' '); u = ''; p = '' } }
+    $u = ([string]$c[$iu] -replace '\\s*\\(.*$', '').Trim(); $p = [string]$c[$ip]
     if (-not $L[$n].u -and $u) { $L[$n].u = $u }
-    if (-not $L[$n].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L[$n].p = $p }
+    if (-not $L[$n].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L[$n].p = $p }
   }
   $x = $null
 }
+Write-Output ('Lignes numerotees : ' + $L.Count + ' ; avec identifiant : ' + @($L.Values | Where-Object { $_.u }).Count + ' ; avec mot de passe : ' + @($L.Values | Where-Object { $_.p }).Count)
 $ranges = @(); $sans = @()
 foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
 if ($ranges.Count -and $env:QG_AUTO -eq '1') {
@@ -128,7 +131,7 @@ if ($ranges.Count) {
   foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
   Write-Host ''; Write-Host ('Sans mot de passe : ' + ($sans -join ', '))
   $non = Read-Host 'Numeros FAUX a ne pas ranger (ex. 5 12), ou Entree pour tout ranger, ou STOP'
-  if ($non -match '^\s*stop\s*$') { Write-Host 'Rien range.'; exit 1 }
+  if ($non -match '^\\s*stop\\s*$') { Write-Host 'Rien range.'; exit 1 }
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
   $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
   $ranges = $null; $L = $null; Clear-Host
