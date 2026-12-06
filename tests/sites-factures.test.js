@@ -25,6 +25,21 @@ test('config des sites : valide, ids uniques, https, RED et Orange gardés', () 
   }
 });
 
+test('COL7 : pages documents / paiement / profil — le motif « déconnecté » ne les prend pas pour la page de connexion ; banques en lecture seule ; null = remarque', () => {
+  for (const brut of CONF.sites) {
+    const s = avecDefauts(brut);
+    for (const k of ['documents', 'paiement', 'profil']) {
+      if (!brut[k]) continue;
+      assert.equal(s.deconnecte.test(brut[k]), false, `${brut.id} ${k} : pris pour la page de connexion`);
+      const u = new URL(brut[k]);
+      assert.doesNotMatch(u.pathname + u.hash, /virement|transfer|send-money|\/pay(?:er|now)?\b|signer|ordre/i, `${brut.id} ${k} : page d'action interdite`);
+    }
+    if (!brut.documents || !brut.paiement || !brut.profil) assert.ok(brut.remarque,`${brut.id} : dire en remarque pourquoi une adresse manque`);
+  }
+  const remplis = CONF.sites.filter((s) => s.documents || s.paiement || s.profil).map((s) => s.id);
+  for (const id of ['redsfr', 'orange', 'ovh', 'openai', 'microsoft', 'hostinger', 'canalplus', 'paypal']) assert.ok(remplis.includes(id), id);
+});
+
 test('config des sites : aucun champ secret, aucun identifiant, numéro de compte ni impots.gouv / FranceConnect (SEC3)', () => {
   const sites = JSON.stringify(CONF.sites);
   for (const s of CONF.sites) assert.doesNotMatch([s.id, s.nom, s.connexion, s.documents, s.paiement, s.profil].join(' '), /impots|franceconnect/i, s.id);
