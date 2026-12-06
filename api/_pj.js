@@ -363,17 +363,25 @@ export async function lireContenu(type, buf, { complet = false, fin = Date.now()
   // 05/12 (SEC2) : un papier de locataire n'est jamais lu ni envoyé à une IA
   if (nom || dossier) { const { estLocataire, REFUS_LOCATAIRE } = await import('./_locataires.js'); if (estLocataire({ nom, dossier })) return { erreur: REFUS_LOCATAIRE }; }
   const mime = mimeOk(type);
-  if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF ou image.' };
   if (buf.length > MAX_LECTURE) return { erreur: 'Trop gros pour la lecture (plus de 15 Mo).' };
+  // 06/12 (COL10) : facture électronique (XML UBL ou CII, PDF Factur-X) : chiffres pris dans le XML, fichier jamais modifié
+  const fx = await import('./_facturx.js');
+  const elec = fx.lireFactureElectronique({ type: mime, buf, nom });
+  if (elec && elec.erreur) return { erreur: 'Facture électronique illisible : ' + elec.erreur };
+  if (elec && fx.estXml(mime, nom)) return { ...fx.champsFacture(elec.facture), resume: 'Facture électronique lue dans son XML.', lu_par: 'XML de la facture (gratuit)' };
+  if (!LISIBLE.test(mime)) return { erreur: 'Format non lisible (' + (type || 'inconnu') + ') : seulement PDF, image ou facture XML (UBL, CII).' };
+  const enPlus = elec ? { facture: elec.facture, texte_facture: fx.texteFacture(elec.facture) } : {};
   if (/pdf/.test(mime)) {
     const pages = await textePDF(buf);
     if (pages) {
       const lu_par = 'texte du PDF (gratuit)';
-      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par };
+      if (complet) return { texte_complet: pages.map((p, i) => `=== Page ${i + 1} ===\n${p}`).join('\n\n'), lu_par, ...enPlus };
       const tout = pages.join('\n');
       // Audit 04/12 (B3) : date, émetteur et montant devinés aussi pour un PDF à texte (avant : vides, seul l'OCR les donnait)
-      return { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
+      const lu = { ...champs(tout), resume: 'Texte du PDF lu directement (début ci-dessous ; complet = true pour tout le texte).', texte: tout.slice(0, 4000), lu_par };
+      return elec ? { ...lu, ...fx.champsFacture(elec.facture), texte: `${enPlus.texte_facture}\n\n${lu.texte}`, ...enPlus } : lu;
     }
+    if (elec) return { ...fx.champsFacture(elec.facture), resume: 'Factur-X : chiffres lus dans le XML (PDF sans texte).', lu_par: 'XML de la facture (gratuit)' };
   }
   const causes = [];
   const r = await ocrLocal(mime, buf, { complet, fin, causes });
@@ -386,7 +394,10 @@ export async function lirePJ(at, { messageId, seulement, complet = false }) {
   const fin = Date.now() + BUDGET_MS;
   const tout = await listerPJ(at, messageId);
   const mots = String(seulement || '').toLowerCase().split(/\s+/).filter(Boolean);
-  const lisibles = tout.filter((x) => (!x.inline || /pdf/i.test(x.type)) && LISIBLE.test(mimeOk(x.type)) && (!mots.length || mots.every((m) => String(x.nom).toLowerCase().includes(m))));
+  // 06/12 (COL10) : les factures XML (UBL, CII) se lisent aussi
+  const { estXml } = await import('./_facturx.js');
+  const lisibles = tout.filter((x) => (!x.inline || /pdf/i.test(x.type)) && (LISIBLE.test(mimeOk(x.type)) || estXml(x.type, x.nom))
+    && (!mots.length || mots.every((m) => String(x.nom).toLowerCase().includes(m))));
   const max = complet ? 1 : 5;
   const choix = lisibles.slice(0, max);
   if (!choix.length) return { lus: [], pieces_jointes: tout, autres_pieces_jointes: tout.map((x) => x.nom), message: 'Aucune pièce jointe PDF ou image à lire.' };
@@ -420,6 +431,7 @@ export async function lireFichierOneDrive(at, fichier, { complet = false } = {})
   if (!d.ok) throw new Error('OneDrive a répondu ' + d.status + ' (téléchargement)');
   let type = (info.file.mimeType || d.headers.get('content-type') || '').toLowerCase();
   if (!LISIBLE.test(mimeOk(type)) && /\.pdf$/i.test(info.name)) type = 'application/pdf';
+  if (/\.xml$/i.test(info.name)) type = 'application/xml'; // 06/12 (COL10) : facture XML
   return { nom: info.name, fichier: p, ...(await lireContenu(type, Buffer.from(await d.arrayBuffer()), { complet, fin, nom: info.name, dossier: p })) };
 }
 

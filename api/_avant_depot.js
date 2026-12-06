@@ -23,12 +23,15 @@ export function avantDepot(e, an) {
   const dri = (e.dri3916 || []).find((x) => x.annee === an);
   const fmt = (v) => (v == null ? 'vide' : typeof v === 'boolean' ? (v ? 'cochée' : 'non cochée') : `${v} €`);
   const blocs = [
-    bloc('2042 : cases', cmp ? (cmp.aVoir || []).map((x) => rouge(`Case ${x.case} déclarée en ${an - 1} (${fmt(x.avant)}), absente en ${an}, sans raison écrite`)) : [orange(`Cases ${an} pas encore préparées : rien à comparer avec ${an - 1}.`)]),
+    bloc('2042 : cases', cmp ? (cmp.aVoir || []).map((x) => rouge(x.texte ? `${x.texte}, sans raison écrite` : `Case ${x.case} déclarée en ${an - 1} (${fmt(x.avant)}), absente en ${an}, sans raison écrite`)) : [orange(`Cases ${an} pas encore préparées : rien à comparer avec ${an - 1}.`)]),
     bloc('2044 : revenus fonciers', d44 ? [...(d44.erreurs || []).map(rouge), ...ratés(d44.controles), ...(d44.points || []).map((p) => orange(`${p.titre} : ${p.detail}`))] : [orange(`2044 ${an} pas encore préparée.`)]),
     bloc('DRI : revenus d’indépendant', dri ? [...ratés(dri.dri.controles), ...(dri.dri.points || []).map((p) => orange(`${p.titre} : ${p.detail}`))] : [orange(`DRI ${an} pas encore préparée.`)]),
     bloc('3916 : comptes à l’étranger', dri ? [...ratés(dri.d3916.controles), ...(dri.d3916.points || []).map((p) => orange(`${p.titre} : ${p.detail}`))] : [orange(`3916 ${an} pas encore préparé.`)]),
     bloc('Règles fiscales', [...((e.regles || []).length ? [orange(`${e.regles.length} règle(s) à revérifier pour ${an} : ${e.regles.map((r) => r.nom || r.regle).join(', ')} (détail dans « Règles fiscales à revérifier »).`)] : []), ...((e.loiFinances && e.loiFinances.alertes) || []).map(orange)])
   ];
+  // 06/12 : points « à vérifier » écrits pour l'année (config/perso.json › anneeAAAA.aVerifier), toujours visibles en orange
+  const aVerifier = (e.aVerifier || []).filter((x) => x.annee === an);
+  if (aVerifier.length) blocs.push(bloc('À vérifier', aVerifier.map((x) => orange(x.texte))));
   const lim = ((e.calendrier && e.calendrier.echeances) || []).find((x) => x.id === `revenus-${an}`);
   if (lim) blocs.push(bloc('Date limite', lim.etat === 'en retard' ? [rouge(`Date limite du ${fr(lim.date)} dépassée.`)] : lim.confirmee ? [] : [orange(`Date limite estimée (${fr(lim.date)}) : à confirmer.`)]));
   const changements = cmp ? [

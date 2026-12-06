@@ -175,6 +175,9 @@ export function aTrancherGestion(etats) {
     // 05/12 (COL5) : débits de la banque sans papier ni décision (FCI, Chelsy)
     const aj = (d && d.banque && d.banque.aJustifier) || [];
     if (aj.length) l.push(`${d.nom} · banque : ${aj.length} débit${aj.length > 1 ? 's' : ''} à justifier (${aj.slice(0, 3).map((x) => `${x.date.split('-').reverse().join('/')} ${x.libelle.slice(0, 30)} ${x.montant} €`).join(', ')}${aj.length > 3 ? ', …' : ''})`);
+    // 06/12 (COL12) : entrées d'argent inconnues = question obligatoire
+    const eq = (d && d.banque && d.banque.entrees && d.banque.entrees.questions) || [];
+    if (eq.length) l.push(`${d.nom} · banque : ${eq.length} entrée${eq.length > 1 ? 's' : ''} d'argent inconnue${eq.length > 1 ? 's' : ''}, question obligatoire (${eq.slice(0, 3).map((x) => `${x.date.split('-').reverse().join('/')} ${x.libelle.slice(0, 30)} ${x.montant} €`).join(', ')}${eq.length > 3 ? ', …' : ''})`);
   }
   for (const d of etats || []) for (const g of (d && d.groupes) || []) {
     const n = (g.aClasser || []).length;

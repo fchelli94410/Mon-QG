@@ -6,6 +6,7 @@
 // Montants calculés en centimes, cases rendues en euros arrondis. Un compte non classé ou un écart = signalé, jamais un zéro caché.
 import { LIASSE_IS, FISCALITE } from './_config.js';
 import { impotSocietes, reporterDeficits } from './_chelsy.js';
+import { ecartN1Societe } from './_ecart_n1.js'; // 06/12 (DC4) : écart N/N-1
 
 const euros = (c) => Math.round(c / 100);
 const commence = (num, pref) => pref.some((p) => num.startsWith(p));
@@ -223,8 +224,24 @@ export function liasseIS(fec, { fiscal = null, societe = null, regles = LIASSE_I
 export const FEC_NON_LU = 'FEC non lu (OneDrive en panne) — rien n’est sûr';
 // 05/12 (audit 11, M3) : FEC TROUVÉ mais illisible (format refusé, 4xx, .zip) : même bandeau orange, autre cause, autre conseil
 export const FEC_ILLISIBLE = 'FEC trouvé mais illisible — rien n’est sûr';
-/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) */
-export function liasseSociete(cfg, an, fec, tenue = null) {
+// 06/12 (DC4) : chaque poste de N comparé à N-1 (api/_ecart_n1.js). N-1 = « precedent » (liasse N-1 déjà calculée, par exemple
+// depuis le FEC N-1) sinon la balance N-1 de la configuration. Compte de résultat : écart non expliqué = contrôle rouge ; bilan et
+// impôt : points « à vérifier ». Sans N-1 : un point le dit (et pourquoi), jamais un « ✅ » muet. Année en cours : à la clôture.
+/** @param {any} r @param {any} cfg @param {number} an @param {{ entite?: string, precedent?: any, explications?: any[], raisonN1?: string | null }} o */
+function avecEcartN1(r, cfg, an, { precedent = null, ...o } = {}) {
+  if (!r || !r.a) return r;
+  const balN1 = cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an - 1)];
+  const avant = precedent && precedent.a ? precedent : balN1 && balN1.balance && !r.provisoire ? liasseIS(balanceVersComptes(balN1.balance), { fiscal: balN1.fiscal, societe: cfg.societe }) : null;
+  return ecartN1Societe(r, avant, an, o);
+}
+
+/** @param {any} cfg @param {number} an @param {any} fec résultat de fecAnnee (null si absent, { nonLu } si OneDrive en panne) @param {any} [tenue] comptaTenue (api/_ecritures.js) @param {{ entite?: string, precedent?: any, explications?: any[], raisonN1?: string | null, sansN1?: boolean }} [n1] */
+export function liasseSociete(cfg, an, fec, tenue = null, n1 = {}) {
+  const r = liasseSocieteBrute(cfg, an, fec, tenue);
+  return n1.sansN1 ? r : avecEcartN1(r, cfg, an, n1);
+}
+/** @param {any} cfg @param {number} an @param {any} fec @param {any} tenue */
+function liasseSocieteBrute(cfg, an, fec, tenue) {
   const annee = (cfg && cfg.liasse && cfg.liasse.annees && cfg.liasse.annees[String(an)]) || null;
   const opts = { fiscal: annee && annee.fiscal, societe: cfg && cfg.societe };
   if (fec && fec.comptes && !fec.rejete && !fec.nonLu) {
@@ -273,7 +290,9 @@ export async function declarationSociete(op, texteAn, jeton) {
   const { FCI, CHELSY } = await import('./_config.js');
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
-  const fec = at ? await fecAnnee(at, an, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }) : { nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' };
+  const entite = op === 'fci' ? 'FCI' : 'Chelsy';
+  // 06/12 (DC4) : FEC N-1 lu en même temps, pour comparer chaque poste à l'an dernier (en panne : balance N-1 de la configuration)
+  const [fec, fecN1] = /** @type {any[]} */ (at ? await Promise.all([fecAnnee(at, an, { entite }), fecAnnee(at, an - 1, { entite }).catch((e) => ({ nonLu: true, erreur: e.message }))]) : [{ nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' }, null]);
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
   // 06/12 (S3) : FEC des années d'origine des déficits cherchés en même temps que les relevés (celui de l'année déjà lu n'est pas relu)
@@ -283,7 +302,10 @@ export async function declarationSociete(op, texteAn, jeton) {
     at ? S.fecDesDeficits(cfgOp, (a) => fecAnnee(at, a, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }), { [String(an)]: fec }) : {}
   ]);
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
-  const r = /** @type {any} */ (liasseSociete(op === 'fci' ? FCI : CHELSY, an, fec, tenue));
+  const cfg = op === 'fci' ? FCI : CHELSY;
+  const precedent = fecN1 && fecN1.comptes && !fecN1.rejete && !fecN1.nonLu ? liasseSociete(cfg, an - 1, fecN1, null, { sansN1: true }) : null;
+  const raisonN1 = !fecN1 ? null : fecN1.nonLu ? fecN1.erreur || 'erreur inconnue' : fecN1.rejete ? `refusé : ${(fecN1.anomalies || []).map((x) => x.detail).join(' ; ')}` : null;
+  const r = /** @type {any} */ (liasseSociete(cfg, an, fec, tenue, { entite, precedent, raisonN1 }));
   // 05/12 (FC1, FC2) : feuille de contrôle dans l'ordre de saisie (config/efi.json › is) ; pièce source = FEC ou balance lue
   const { EFI } = await import('./_config.js'); const { construireFeuille } = await import('./_feuille.js');
   const feuille = r.a && !r.nonLu && !r.provisoire ? construireFeuille(/** @type {any} */ (EFI).is, { ...r, controles: [...(r.controles || []), ...(r.erreurs || []).map((e) => ({ nom: `erreur : ${e}`, ok: false }))] }, { an, sources: { fec: [{ nom: r.source.nom }] } }) : null;

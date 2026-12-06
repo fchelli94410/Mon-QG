@@ -18,6 +18,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/SPECIFICATIONS-TECHNIQUES-COMPTA.md` | Spécifications techniques de la compta (étape 4 sur 10) : données, verrou des écritures, feuille de contrôle, robots, sécurité, conservation | v1.0 validée le 05/12/2026, figée |
 | `docs/DECISIONS.md` | Registre des décisions, contradictions à trancher et état de chaque document | en vigueur |
 | `docs/REGLES.md` | Registre des règles en vigueur et remplacées (C1 à C18) | en vigueur |
+| `docs/PLAN-B-DECLARATIONS.md` | Plan B (FC4) : déposer chaque déclaration à la main sans Mon QG, avec l'export « plan B » et les pièces ; ce qui reste à vérifier | en vigueur (06/12/2026) |
 | `docs/MATRICE-EXIGENCES.md` | Matrice exigence → code → test des 77 exigences (lue par les tests) | v2 du 05/12/2026, à jour à chaque lot |
 | `docs/PLAN-TESTS-COMPTA.md` | Plan de tests et de recette de la compta (étape 5 sur 10) : niveaux, règles, tests par lot, scénario de recette | v1.0 validé le 05/12/2026, figé |
 | `docs/AUDIT-FAILLES.md` | Failles connues par classe, compteur (objectif 0) | annexe du plan de tests |

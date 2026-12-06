@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   estSansPaiement, papiersEnRetard, brouillonDemande, etat2072, suivi2072, brouillon2072, creerBrouillons,
   fournisseurDuLibelle, nouveauxFournisseurs, nouveauxExpediteurs, questionJanvier, questionVeille, adressesDe,
-  brouillonsDuPassage, demandesSeules, veilleMails, veilleBanque, questionRegime, alerte2072, historiqueAdresses
+  brouillonsDuPassage, demandesSeules, veilleMails, veilleBanque, questionRegime, alerte2072, historiqueAdresses, memoriserVeille
 } from '../api/_papiers_demandes.js';
 import { DEMANDES, GESTION } from '../api/_config.js';
 
@@ -57,7 +57,7 @@ test('COL6 : demandé il y a plus de 30 jours, pas reçu → relance à la même
   assert.equal(l[0].a, 'vanessa@exemple.fr');
   const b = brouillonDemande(l[0]);
   assert.equal(b.a, 'vanessa@exemple.fr');
-  assert.match(b.objet, /^Relance : Solde du compte courant exercice 2025 – Freeriders \(SCI\)$/);
+  assert.match(b.objet, /^Relance : Solde du compte courant exercice 2025 – Freeriders \(SCI\) \(demande du 27\/10\/2026\)$/, 'date de la demande dans l’objet : deux relances jamais confondues');
   assert.match(b.corps, /^Bonjour Vanessa,\n\nJe reviens à nouveau vers vous/);
   assert.match(b.corps, /demandé le 27\/10\/2026/);
 });
@@ -409,4 +409,115 @@ test('veille : historique = expéditeurs reçus + destinataires des envois', asy
   const lire = async (ch) => (/sentitems/.test(ch) ? { value: [{ toRecipients: [{ emailAddress: { address: 'Notaire@Etude.fr' } }], ccRecipients: [{ emailAddress: { address: 'x' } }] }] }
     : { value: [{ from: { emailAddress: { address: 'ancien@client.fr' } } }, { from: {} }] });
   assert.deepEqual(await historiqueAdresses(lire), ['ancien@client.fr', 'notaire@etude.fr']);
+});
+
+// ---------- 06/12 : 2e relecture (points mineurs) ----------
+
+test('2e relecture 1 : création qui plante (réseau, délai, 5xx) → clé gardée « en cours » ; refus clair (4xx) → clé rendue', async () => {
+  const T0 = Date.parse('2026-12-06T02:00:00Z');
+  const essai = async (rep) => {
+    const deja = {};
+    const r = await creerBrouillons('j', [{ cle: 'k', a: '', objet: 'O', corps: '' }], { deja, maintenant: T0, noter: async () => {}, f: /** @type {any} */ (async () => rep()) });
+    return { deja, r };
+  };
+  const reseau = await essai(() => { throw new Error('fetch failed'); });
+  assert.equal(reseau.deja.k.etat, 'en_cours', 'erreur réseau : le brouillon a peut-être été créé');
+  assert.equal((await essai(() => { throw new Error('The operation was aborted due to timeout'); })).deja.k.etat, 'en_cours', 'délai dépassé');
+  assert.equal((await essai(() => ({ ok: false, status: 503 }))).deja.k.etat, 'en_cours', '5xx');
+  const refus = await essai(() => ({ ok: false, status: 400 }));
+  assert.equal(refus.deja.k, undefined, '4xx : rien créé, la clé est rendue');
+  assert.deepEqual(refus.r.erreurs, ['O : Outlook 400']);
+  // passage suivant : la recherche par objet tranche (créé malgré l'erreur → retrouvé ; pas créé → refait une fois)
+  const o = fauxOutlook([{ id: 'X1', subject: 'O' }]);
+  const r1 = await creerBrouillons('j', [{ cle: 'k', a: '', objet: 'O', corps: '' }], { deja: reseau.deja, f: o.f, maintenant: T0 + 11 * 60e3 });
+  assert.deepEqual(r1.retrouves, ['k']);
+  assert.deepEqual(o.posts, []);
+  assert.equal(reseau.deja.k.id, 'X1');
+});
+
+test('2e relecture 7 : coupure Supabase, clé « en cours » de plus de 10 min → recherche par objet, jamais de doublon ; écriture par fusion', async () => {
+  const part = [etat([{ id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque' }] }] }], 'participations', 'Sociétés (contrôle)')];
+  const st = fauxEtat();
+  // passage coupé : « en cours » écrit, brouillon créé dans Outlook, puis Supabase en panne avant l'id
+  st.kv.set('brouillons-papiers', { '2072:letrident:2026': { etat: 'en_cours', depuis: new Date(Date.now() - 11 * 60e3).toISOString() }, 'papier:autre|x|2025|demande': { le: '2027-04-01', id: 'Z' } });
+  const o = fauxOutlook([{ id: 'B-avant', subject: 'Déclaration 2072 2026 – Le Trident' }]);
+  const taches = [];
+  const r = await demandesSeules(part, '2027-05-02', true, { ...st, jeton: async () => 'j', f: o.f, tache: async (t) => { taches.push(t); } });
+  assert.deepEqual(o.posts, [], 'brouillon retrouvé par son objet : pas refait');
+  assert.equal(r.brouillons, 0);
+  const m = st.kv.get('brouillons-papiers');
+  assert.equal(m['2072:letrident:2026'].id, 'B-avant');
+  assert.equal(m['papier:autre|x|2025|demande'].id, 'Z', 'les autres clés sont gardées (fusion)');
+  assert.match(taches[0].detail, /brouillon prêt dans Outlook pour Le Trident/);
+  // une clé écrite par un autre passage pendant celui-ci n'est pas effacée
+  const st2 = fauxEtat(), o2 = fauxOutlook();
+  const ecrire = st2.etatEcrire;
+  let une = true;
+  st2.etatEcrire = async (k, v) => { await ecrire(k, v); if (une && k === 'brouillons-papiers') { une = false; st2.kv.set(k, { ...st2.kv.get(k), 'autre:passage': { le: 'x', id: 'Y' } }); } }; // un autre passage écrit entre nos deux écritures
+  await demandesSeules(part, '2027-05-02', true, { ...st2, etatEcrire: st2.etatEcrire, jeton: async () => 'j', f: o2.f });
+  assert.equal(st2.kv.get('brouillons-papiers')['autre:passage'].id, 'Y');
+  assert.equal(st2.kv.get('brouillons-papiers')['2072:letrident:2026'].id, 'B0');
+});
+
+test('2e relecture 2 : la sauvegarde (qui demande les papiers) ne tourne jamais deux fois en même temps', async () => {
+  const fs = await import('node:fs');
+  const y = fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
+  assert.match(y, /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
+});
+
+test('2e relecture 6 : 2072 déjà demandée en avril → pas remise dans le brouillon du bilan', () => {
+  const etats = etatsVrais('2025', '2026-07-31');
+  const avant = brouillonsDuPassage(etats, '2026-08-15', true).brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  assert.match(avant.corps, /2072/);
+  const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true, DEMANDES, {}, { '2072:les3m:2025': { le: '2026-04-01', id: 'A' } });
+  const apres = brouillons.find((b) => /Les 3M : bilan/.test(b.objet));
+  assert.doesNotMatch(apres.corps, /2072/, 'la 2072 a déjà son brouillon d’avril');
+});
+
+test('2e relecture 6 : IR / IS : seule une réponse explicite est gardée ; réponse illisible → question reposée', async () => {
+  const { coeur } = await import('../api/_coeur/index.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const c = coeur({ base: baseMemoire() });
+  const r = await c.poserQuestion(questionRegime({ groupe: 'inconnue', nom: 'SCI Inconnue' }));
+  await assert.rejects(c.repondre(r.question.id, 'Traité'));
+  assert.equal((await c.base.etats('regime-sci:inconnue'))[''], undefined, 'rien enregistré');
+  assert.equal(c.base.tables.qg_questions[0].statut, 'ouverte', 'question rendue : Franck répond à nouveau');
+  await c.repondre(r.question.id, 'Oui');
+  assert.equal((await c.base.etats('regime-sci:inconnue'))[''].regime, 'IR');
+  // valeur illisible déjà en mémoire : nouvelle clé, la question revient
+  const cfg = { ...DEMANDES, sci2072: [{ groupe: 'inconnue', nom: 'SCI Inconnue', regime: null }] };
+  const st = fauxEtat(); st.kv.set('regime-sci:inconnue', { regime: 'peut-être', le: '2026-12-01' });
+  const poses = [];
+  await demandesSeules([], '2026-12-06', true, { ...st, cfg, jeton: async () => null, poser: async (q) => { poses.push(q.cle); } });
+  assert.ok(poses.includes('regime-sci:inconnue:2026-12-01'));
+  st.kv.set('regime-sci:inconnue', { regime: 'IS', le: '2026-12-07' });
+  const poses2 = [];
+  await demandesSeules([], '2026-12-08', true, { ...st, cfg, jeton: async () => null, poser: async (q) => { poses2.push(q.cle); } });
+  assert.ok(!poses2.some((k) => /regime-sci/.test(k)), 'réponse IS lue : plus de question');
+});
+
+test('2e relecture 4 et 5 : pub jamais « connue », en-têtes lus pour un mail frais, étape sautée reprise, historique raté réessayé', async () => {
+  const { ignorerVeille } = await import('../api/_tri.js');
+  const mail = (address, o = {}) => ({ id: 'id-' + address, from: { emailAddress: { name: 'X', address } }, hasAttachments: true, subject: 'Facture', receivedDateTime: '2026-12-06T08:00:00Z', ...o });
+  const st = fauxEtat(), poses = [];
+  let histOk = false, entetesLus = 0;
+  const deps = (auj) => ({ ...st, auj, poser: async (q) => { poses.push(q.cle); }, ignorer: (m) => ignorerVeille(m),
+    historique: async () => { if (!histOk) throw new Error('Graph 503'); return ['ancien@client.fr']; },
+    entetes: async (m) => { entetesLus++; return /masse/.test(m.from.emailAddress.address) ? [{ name: 'List-Unsubscribe', value: '<mailto:x>' }] : []; } });
+  await veilleMails([mail('deja@boite.fr'), mail('promo@temu.com')], deps('2026-12-06'));
+  let memo = st.kv.get('veille-expediteurs');
+  assert.equal(memo.historiqueLu, false, 'historique raté : pas « lu »');
+  assert.ok(!memo.adresses.includes('promo@temu.com'), 'pub (estPub) : jamais ajoutée aux connus');
+  histOk = true;
+  await veilleMails([mail('ancien@client.fr'), mail('masse@lettre.fr'), mail('vrai@fournisseur.fr')], deps('2026-12-06'));
+  memo = st.kv.get('veille-expediteurs');
+  assert.equal(memo.historiqueLu, true, 'réessayé et lu');
+  assert.deepEqual(poses, ['veille:mail:vrai@fournisseur.fr'], 'historique connu ; envoi en masse (en-têtes lus) ignoré');
+  assert.equal(entetesLus, 2);
+  assert.ok(!memo.adresses.includes('masse@lettre.fr'), 'envoi en masse : jamais ajouté aux connus');
+  // étape sautée faute de temps : le mail est gardé, demandé au passage suivant (même s'il n'est plus dans les 100 derniers)
+  assert.equal(await memoriserVeille([mail('tard@nouveau.fr'), mail('sanspj@x.fr', { hasAttachments: false })], st), 1);
+  await veilleMails([], deps('2026-12-06'));
+  assert.equal(poses.at(-1), 'veille:mail:tard@nouveau.fr');
+  assert.deepEqual(st.kv.get('veille-expediteurs').attente, [], 'mis de côté : repris une fois');
 });

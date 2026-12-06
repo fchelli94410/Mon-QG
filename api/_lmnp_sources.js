@@ -6,6 +6,7 @@ import { lireCommun, controleCommun } from './_commun.js';
 import { g, cheminApi } from './_jsonsur.js';
 import { fecAnnee } from './_compta.js';
 import { SEP_NON_REGLEMENTAIRE } from './_fec.js';
+import { ecartN1LMNP } from './_ecart_n1.js';
 
 // Message lisible de l'état de la base commune (null si tout a été lu)
 export function messageCommun(etat) {
@@ -46,7 +47,7 @@ export async function jsonFacultatif(at, chemin, nom, suite = 'contrôle sauté'
 // FEC faux = constat « fec_rejete » ; OneDrive en panne = alerte (sourcesNonLues) : jamais « pas d'écart » ni provisions
 // codées en dur prises en silence pour un FEC qui n'a pas pu être lu.
 // 05/12 (audit 12, m3) : remarques d'un FEC utilisé (séparateur « ; ») → notesFEC, note orange à l'écran ; chiffres justes (fiable inchangé)
-/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[] }>} */
+/** @returns {Promise<{ fecPrec: any, fecAn: any, fecRejetes: any[], alertes: string[], notesFEC: string[], fecPrecErreur: string | null }>} */
 export async function lireFECs(at, an) {
   const lire = (a) => fecAnnee(at, a, { entite: 'LMNP' }).then((f) => /** @type {any} */ (f)).catch((e) => { if (e.reconnect) throw e; return { nonLu: true, erreur: e.message }; });
   const [prec, cour] = [await lire(an - 1), await lire(an)];
@@ -57,5 +58,15 @@ export async function lireFECs(at, an) {
   const fecRejetes = [prec, cour].filter((f) => f && f.rejete).map((f) => ({ code: 'fec_rejete', detail: `${f.nom} pas utilisé : ${f.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` }));
   const notesFEC = [bon(prec), bon(cour)].filter(Boolean).flatMap((f) => (f.remarques || []).map((r) => (r === SEP_NON_REGLEMENTAIRE
     ? `FEC non conforme : séparateur ; — à redemander au cabinet (${f.nom})` : `${f.nom} : ${r}`)));
-  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC };
+  const fecPrecErreur = prec && prec.nonLu ? prec.erreur || 'erreur inconnue' : prec && prec.rejete ? `refusé : ${prec.anomalies.slice(0, 3).map((a) => a.detail).join(' ; ')}` : null;
+  return { fecPrec: bon(prec), fecAn: bon(cour), fecRejetes, alertes, notesFEC, fecPrecErreur };
+}
+
+// 06/12 (DC4) : FEC lus, puis compte de résultat de la liasse comparé au FEC N-1 (api/_ecart_n1.js) : contrôles rouges ajoutés à la
+// liasse, anomalies rendues dans ecartsN1 (autocontrôle), alertes de lecture ajoutées à sourcesNonLues. Une ligne d'appel dans chiffresLMNP.
+/** @param {any} at @param {number} an @param {any} liasse @param {string[]} sourcesNonLues */
+export async function lireFECsEtEcartN1(at, an, liasse, sourcesNonLues) {
+  const r = await lireFECs(at, an);
+  sourcesNonLues.push(...r.alertes);
+  return { ...r, ecartsN1: ecartN1LMNP(liasse, r.fecPrec, an, { raisonN1: r.fecPrecErreur }) };
 }

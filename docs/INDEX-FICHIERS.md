@@ -13,6 +13,7 @@
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
 | `api/_liasse_is.js` | Liasse des sociétés à l'IS (FCI, Chelsy) : cases 2033-A à D, F, G, 2065, 2065 bis et solde d'IS depuis le FEC ou les soldes du grand livre (05/12) |
+| `api/_ecart_n1.js` | Contrôle d'écart N/N-1 (DC4, 06/12) : chaque poste comparé à l'an dernier (seuil unique config/commun.json › seuilsEcartN1, partagé avec la feuille), sans raison écrite (ecartsExpliques) = contrôle bloquant du compte de résultat, bilan et impôt « à vérifier » (FCI, Chelsy, LMNP) |
 | `api/_ecritures.js` | Écritures en partie double de FCI et Chelsy passées par l'outil : affectation du résultat, à-nouveaux, opérations, FEC relu, liasse de l'année en cours (provisoire) (05/12, failles A01, A03) |
 | `api/_home_ops.js` | Ops des robots GitHub sorties de `api/home.js` : fiches des pièces (`pieces`), empreintes de nuit (`empreintes`), pointage LMNP (`lmnp-pointage-sources`, `lmnp-pointage-depot`) ; jeton GitHub exigé (06/12) |
 | `api/_conservation.js` | Conservation 10 ans et export (CON1, CON2) : empreinte SHA-256, taille et date de chaque pièce (registre dans `qg_etat`), échantillon de 50 recalculé chaque nuit (op `empreintes`, 40 s au plus, 15 Mo au plus ; altération ou pièce disparue = rouge, modification datée = visible), export CSV complet (écritures, pièces, décisions) relu sans aucun service (06/12) |
@@ -22,7 +23,7 @@
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
-| `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents |
+| `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents ; déficits LMNP 5GA à 5GJ comparés par année d'origine (06/12) |
 | `api/_avant_depot.js` | Contrôle avant dépôt : feu rouge, orange ou vert par déclaration du foyer, et changements depuis l'an dernier (faille A15) |
 | `api/_copie_test.js` | Empreinte du registre LMNP (lignes, montants par onglet) ; écarts entre le vrai registre et la copie de test (faille A13) |
 | `api/_calendrier.js` | Dates limites des déclarations (règle des liasses, jours fériés), échéances en retard ou proches à rappeler (faille A12) |
@@ -39,6 +40,8 @@
 | `api/_bilan_nuit.js` | Bilan de nuit (SUI2-SUI4, 05/12) : alertes bloquantes de la nuit, compteur des 30 nuits, classe H1 à H4 ou « défaut » de chaque demande, 3 feux de « terminé » en haut de « Mes comptes » |
 | `api/_banque_juge.js` | La banque juge (COL5, 05/12) : chaque débit pointé a un statut (justifié, décidé, sans facture, à justifier) ; « à justifier » de plus de 45 jours ou statut inconnu = bloquant |
 | `api/_banque_societe.js` | La banque juge les débits de FCI et Chelsy (COL5, 05/12) : papier par montant ou fournisseur dans le nom, règle « sans facture » du relevé (piece: false), décision « banque » écrite ; sinon « à justifier » |
+| `api/_banque_entrees.js` | La banque juge aussi les entrées d'argent de FCI et Chelsy (COL12, 06/12) : crédit reconnu (règle du relevé ou famille connue : coupons, dividendes, loyers, remboursements, intérêts) = classé ; inconnu = question obligatoire (decider_gestion) ; mois couvert sans entrée = sans objet |
+| `api/_facturx.js` | Factures électroniques reçues (COL10, 06/12) : lit le XML d'un PDF Factur-X, d'un UBL ou d'un CII (fournisseur, n°, date, HT, TVA, TTC, SIREN), sans plateforme ni abonnement ; le fichier d'origine n'est jamais modifié |
 | `api/_cloture.js` | Verrou des écritures, option B (S2, 05/12) : à la signature d’un exercice passé, instantané déposé dans OneDrive sans écraser et empreinte gardée ; recalculé chaque nuit, un centime de différence = alerte bloquante |
 | `api/_controles_compta.js` | Contrôles bloquants des déclarations (lot 2, 05/12) : terrain amorti, amortissement qui crée un déficit, composants ≠ prix hors terrain, 2042 C PRO ≠ 2031, compte du 3916 disparu ; seuils LMP 23 000 € / autres revenus et 100-120 nuits (L13, 06/12) |
 | `api/_locataires.js` | Quarantaine locataires (SEC2, 05/12) : pièce d’identité, dossier de location, garant, avis d’impôt dans 11.LMNP… jamais lus ni envoyés à l’IA (règles dans config/lmnp.json « locataires ») |
@@ -46,7 +49,11 @@
 | `api/_registre39c.js` | Registre 39 C par bien (L5, 05/12) : H de chaque bien gardé à la signature LMNP, devient B l’an prochain ; date de mise en location ; stock = total de l’état 39 C ; cumul des amortissements réellement déduits par bien (L6, 06/12) |
 | `api/_regles_gel.js` | Règles par année et gel (R1, R2, 05/12) : règles d’une année = celles qui la couvrent ; empreinte gelée dans config/fiscalite.json › gels ; règle gelée modifiée = test rouge et alerte bloquante |
 | `api/_signature.js` | « Je signe » (FCR3, 05/12) : feuille recalculée côté serveur, refus si rouge ou sans sauvegarde, signature et version gardées, ligne H4 au journal ; feuille perso |
-| `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer, suivi (tableau d'avancement, 06/12) |
+| `api/_ops_compta.js` | Opérations écran compta sorties de home.js (05/12) : feux, feuille, signer ; 06/12 : suivi (tableau d'avancement), saisie relue (FC3), déficits préremplis (P7), archives (P9), plan B (FC4) |
+| `api/_declaration_controles.js` | Après la saisie sur impots.gouv (06/12) : déficits LMNP 5GA à 5GJ comparés au registre (P7), montants relus ou lus dans le PDF comparés case par case à la feuille (FC3) ; clés de case normalisées (« 2042 C PRO 5GF » = « 5GF ») ; cases non gérées (5OA, 5PA, 5OY, 5PY, micro-BIC) montrées « à vérifier » |
+| `api/_saisie_relue.js` | Montants relus sur impots.gouv (06/12, FC3 et P7) : corps de op=saisie contrôlé (50 Ko au plus, objets simples de nombres), saisie manuelle et lecture du PDF gardées côte à côte (la manuelle passe avant), cases utilisées par P7 (« rien de relu » sinon) |
+| `api/_declaration_archives.js` | PDF de la déclaration et de l'avis d'impôt de chaque année cherchés dans OneDrive (31 - Impôts), manque signalé (P9, 06/12) |
+| `api/_plan_b.js` | Plan B d'une déclaration (FC4, 06/12) : mode d'emploi manuel + cases, montants, pièces, totaux en un fichier Markdown qui suffit sans Mon QG |
 | `api/_etat.js` | Lecture de l'état du serveur dans sa vraie forme (06/12) : etatLire rend {} pour une clé absente et un objet pour une liste ; listeEtat, listeDe, valeurEtat rendent la liste ou null |
 | `api/_suivi.js` | Tableau d'avancement (SUI1, 06/12) d'une année d'imposition en paramètre : étapes, exigences Code / Réel, échéances, lois, préalables, tous calculés |
 | `api/_suivi_lire.js` | Tableau d'avancement : lit la matrice des exigences, les 10 étapes de la méthode et le registre des décisions (étape fermée = validée) |
@@ -108,6 +115,7 @@
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
 | `public/feuille.js` | Feuille de contrôle à l’écran et bouton « Je signe » (FC1, 05/12) : remplit chaque <div class="feuille-ctrl"> des pages LMNP, perso, FCI, Chelsy |
+| `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
 | `public/lmnp.css` | Styles de l'écran LMNP |
 | `public/lmnp-afaire.js` | Onglet « À faire » du LMNP sur téléphone : bandeau d'état, un seul bouton, manquants, tri replié, une ligne par bien |
@@ -133,6 +141,7 @@
 | `scripts/restaurer-sauvegarde.sh` | Restaure la sauvegarde de nuit dans une base vide et la compare (lignes, colonnes, valeurs) ; chaque nuit et dans les tests (faille A14) |
 | `scripts/export-compta.mjs` | Export complet de la compta en CSV et en PDF (06/12) depuis la sauvegarde de nuit, les FEC et les fichiers de décisions, sans Vercel, Supabase ni Notion ; relu avant d'être donné pour bon (CON2, 06/12) |
 | `scripts/compteur-failles.mjs` | Affiche le nombre de failles ouvertes par classe, lu dans `docs/AUDIT-FAILLES.md` (objectif : 0) |
+| `scripts/plan-b.mjs` | Plan B hors ligne (FC4, 06/12) : écrit le mode d'emploi manuel d'une déclaration sans Vercel ni Supabase (feuille perso recalculée, ou feuille gardée en fichier) |
 | `pc/chercher.mjs` | Chercher un document partout (inventaire complet du PC) avant de dire « tu ne l'as pas » |
 | `pc/factures.mjs` | Robot des factures SFR et Orange, avec la connexion de Franck sur son PC |
 | `pc/lancer-ranger.bat` | Lance le robot de rangement du PC |
@@ -155,6 +164,7 @@
 | `config/liasse_is.json` | Passage des comptes du plan comptable aux cases 2033 (formulaire et notice 2026) |
 | `config/gestion.json` | Chemins OneDrive et catalogue du moteur « Ce qui manque » commun |
 | `config/perso.json` | Impôt du foyer : déclarations et avis par année |
+| `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
 
 ## .github/workflows/ — robots planifiés

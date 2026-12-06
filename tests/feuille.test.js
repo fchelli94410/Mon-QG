@@ -75,10 +75,12 @@ test('FCR3, FCR4 : signature = qui, quand, empreinte ; un chiffre changé change
   assert.equal(etatSignature(f, null), 'non signée');
 });
 
-test('N-1 : montant de l’an dernier et écart signalé au-delà de 20 % ou 1 000 €', () => {
-  const f = feuille(liasse(), { n1: liasse(1200000) });
+test('N-1 : montant de l’an dernier et écart signalé au-delà de 20 % et 500 € (seuil unique, config/commun.json › seuilsEcartN1)', () => {
+  const f = feuille(liasse(), { n1: liasse(1100000) });
   const l310 = f.lignes.find((x) => x.case === '310' && x.formulaire === '2033-B');
-  assert.equal(l310.n1, 12000);
-  assert.equal(l310.ecartN1, true, '+2 096 € : plus de 1 000 €');
+  assert.equal(l310.n1, 11000);
+  assert.equal(l310.ecartN1, true, '+3 096 € et +28 %');
+  // 06/12 (DC4) : même seuil que le contrôle des liasses : +2 096 € mais +17,5 % = pas signalé
+  assert.equal(feuille(liasse(), { n1: liasse(1200000) }).lignes.find((x) => x.case === '310' && x.formulaire === '2033-B').ecartN1, false);
   assert.equal(f.lignes.find((x) => x.case === '218').ecartN1, false);
 });

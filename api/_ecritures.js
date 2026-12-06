@@ -97,6 +97,20 @@ export function passer(operations, { an }) {
   return { ecritures, erreurs };
 }
 
+// 06/12 (2e relecture, M8) : une opération de décembre N-1 lue sur le relevé de janvier N est sur le relevé (et dans le solde
+// du 512) mais hors exercice : refusée par passer, elle cassait le solde. Elle est gardée, datée du 01/01/N, avec sa date réelle
+// dans le libellé (et dans dateReelle), et dite dans les points.
+export function dansExercice(operations, an) {
+  const decalees = [];
+  const ops = (operations || []).map((o) => {
+    if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(o.date || '') || Number(o.date.slice(0, 4)) !== an - 1) return o;
+    const x = { ...o, date: `${an}-01-01`, dateReelle: o.date, libelle: `${o.libelle} (opération du ${o.date.split('-').reverse().join('/')})` };
+    decalees.push(x);
+    return x;
+  });
+  return { operations: ops, decalees };
+}
+
 /**
  * Comptabilité d'une année tenue par l'outil : à-nouveaux + opérations → FEC → relu.
  * @param {{ an: number, balancePrecedente: any[], decision?: any, operations?: any[] }} p
@@ -181,7 +195,9 @@ export async function comptaTenue(op, an, { releves = /** @type {any} */ (null) 
       const ch = enchainer(lus.filter((l) => !l.erreurs.length), { soldeDepart: depart });
       erreursReleves.push(...ch.erreurs.map((e) => `compte ${c.compte} : ${e}`));
       const cl = classerOperations(ch.releves.flatMap((r) => r.operations), c.regles || rcfg.regles, { banque: c.compte });
-      reels.push(...cl.operations); aClasser.push(...cl.aClasser);
+      const dx = dansExercice(cl.operations, an);
+      reels.push(...dx.operations); aClasser.push(...cl.aClasser);
+      if (dx.decalees.length) pointsReleves.push({ titre: `Compte ${c.compte} : ${dx.decalees.length} opération(s) de décembre ${an - 1} sur le relevé de janvier`, detail: `Passées au 01/01/${an} (date réelle dans le libellé), pour que le solde du relevé tombe juste : ${dx.decalees.map((o) => o.libelle.slice(0, 60)).join(' ; ')}.` });
       comptesLus.push({ compte: c.compte, nombre: ch.releves.length, jusquau: ch.jusquau, solde: ch.solde });
       pointsReleves.push({ titre: `Relevés du compte ${c.compte} lus jusqu’au ${String(ch.jusquau).split('-').reverse().join('/')}`, detail: `${ch.releves.length} relevé(s), solde ${ch.solde} € retrouvé au centime.` });
     }
