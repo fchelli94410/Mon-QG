@@ -915,12 +915,14 @@
    {
     "re": "Virement Web chelli Sg.*Lyr",
     "compte": "613200",
-    "lib": "Loyer du bureau de Saint-Maurice"
+    "lib": "Loyer du bureau de Saint-Maurice",
+    "sansQuestion": true
    },
    {
     "re": "Vir Inst vers chelli Sg",
     "compte": "625700",
-    "lib": "Frais du gérant (note de frais)"
+    "lib": "Frais du gérant (note de frais)",
+    "sansQuestion": true
    },
    {
     "re": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
@@ -1009,11 +1011,15 @@
    },
    {
     "compte": "512200",
-    "motif": "Releve CA Compte excedent pro"
+    "motif": "Releve CA Compte excedent pro",
+    "virements": "^Virement (De S\\.a\\.r\\.l\\. Fci|Web S\\.a\\.r\\.l\\. Fci|app+ort compte courant S\\.a\\.r\\.l)",
+    "noteVirements": "COL20 : relevé émis seulement s'il y a des mouvements ; mois sans relevé = présumé sans mouvement si aucun de ces virements n'apparaît ce mois sur le compte courant"
    },
    {
     "compte": "512300",
     "motif": "Releve CA Especes titres",
+    "virements": "65074717688",
+    "noteVirements": "COL20 : relevé émis seulement s'il y a des mouvements (titres-2026-01 reprend l'ancien solde du 31.07.2025) ; mois sans relevé = présumé sans mouvement si aucun virement citant le numéro du compte-titres n'apparaît ce mois sur le compte courant",
     "regles": [
      {
       "re": "^Achat Stmicroelectronics",

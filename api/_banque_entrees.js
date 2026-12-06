@@ -21,11 +21,11 @@ const plat = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const re = (x) => (x instanceof RegExp ? x : new RegExp(x, 'i'));
 const fr = (d) => String(d).split('-').reverse().join('/');
 const euros = (m) => Number(m).toFixed(2).replace('.', ',') + ' €';
-const lendemain = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
+export const lendemain = (d) => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
 
 // Jours couverts par un relevé : de du (exclu : date de l'« ancien solde ») à au (compris). Mois couvert si les relevés,
 // mis bout à bout, couvrent tous ses jours.
-function couvert(releves, debut, fin) {
+export function couvert(releves, debut, fin) {
   let jour = debut;
   for (let n = 0; n < 50; n++) {
     const r = releves.find((x) => x.du < jour && x.au >= jour);
