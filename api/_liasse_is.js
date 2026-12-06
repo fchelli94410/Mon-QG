@@ -286,20 +286,22 @@ function liasseSocieteBrute(cfg, an, fec, tenue) {
 export async function declarationSociete(op, texteAn, jeton) {
   const { anValide } = await import('./_lmnp_dates.js');
   const an = anValide(texteAn) || new Date().getFullYear() - 1;
-  const { fecAnnee } = await import('./_compta.js');
+  const { fecAnnee, fecTrouve } = await import('./_compta.js');
   const { FCI, CHELSY } = await import('./_config.js');
   const at = await jeton();
   // 05/12 (audit 10, M2) : sans connexion OneDrive, le FEC n'est pas lu (≠ absent)
   const entite = op === 'fci' ? 'FCI' : 'Chelsy';
+  const cfgSiren = /** @type {any} */ (op === 'fci' ? FCI : CHELSY).siren; // 06/12 (S3) : FEC au nom officiel SIRENFEC… trouvés aussi
   // 06/12 (DC4) : FEC N-1 lu en même temps, pour comparer chaque poste à l'an dernier (en panne : balance N-1 de la configuration)
-  const [fec, fecN1] = /** @type {any[]} */ (at ? await Promise.all([fecAnnee(at, an, { entite }), fecAnnee(at, an - 1, { entite }).catch((e) => ({ nonLu: true, erreur: e.message }))]) : [{ nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' }, null]);
+  const [fec, fecN1] = /** @type {any[]} */ (at ? await Promise.all([fecAnnee(at, an, { entite, siren: cfgSiren }), fecAnnee(at, an - 1, { entite, siren: cfgSiren }).catch((e) => ({ nonLu: true, erreur: e.message }))]) : [{ nonLu: true, erreur: 'pas de connexion OneDrive : Réglages > Reconnecter Outlook' }, null]);
   // 05/12 (A01, A03, A17) : année en cours : écritures de l'outil, depuis les relevés réels s'ils sont dans OneDrive
   const cfgOp = /** @type {any} */ (op === 'fci' ? FCI : CHELSY);
   // 06/12 (S3) : FEC des années d'origine des déficits cherchés en même temps que les relevés (celui de l'année déjà lu n'est pas relu)
   const S = await import('./_societes_suivi.js');
   const [releves, fecPresents] = await Promise.all([
     at && cfgOp.releves ? (await import('./_releves.js')).relevesComptes(at, cfgOp.releves, an) : null,
-    at ? S.fecDesDeficits(cfgOp, (a) => fecAnnee(at, a, { entite: op === 'fci' ? 'FCI' : 'Chelsy' }), { [String(an)]: fec }) : {}
+    // FEC N et N-1 déjà lus : pas relus ; les autres années : présence vérifiée par recherche, sans téléchargement
+    at ? S.fecDesDeficits(cfgOp, (a) => fecTrouve(at, a, { entite, siren: cfgSiren }), { [String(an)]: fec, [String(an - 1)]: fecN1 }) : {}
   ]);
   const tenue = await (await import('./_ecritures.js')).comptaTenue(op, an, { releves }); // null hors année en cours
   const cfg = op === 'fci' ? FCI : CHELSY;

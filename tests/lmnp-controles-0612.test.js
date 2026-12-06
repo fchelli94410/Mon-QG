@@ -88,10 +88,10 @@ test('L6 : cumul de l’an passé relu ; outil : année en cours ajoutée aux an
   const r1 = registreDe(etat39C(biens(1), { B: 0, C: 0, G: 0 }), 2026);
   const m = new Map([['registre39c:2026', r1]]);
   const lire = async (k) => m.get(k) ?? null;
-  assert.deepEqual(await cumulDuRegistre(2027, lire), { Arles: { cumul: 300000, complet: false, depuis: 2026 }, Courbevoie: { cumul: 100000, complet: false, depuis: 2026 } });
-  assert.deepEqual(await cumulDuRegistre(2026, async () => null), {});
+  assert.deepEqual(await cumulDuRegistre(2027, lire, null), { Arles: { cumul: 300000, complet: false, depuis: 2026 }, Courbevoie: { cumul: 100000, complet: false, depuis: 2026 } });
+  assert.deepEqual(await cumulDuRegistre(2026, async () => null, null), {}); // null : sans le cumul d'ouverture de la config
   const { cumulAvecAnnee } = await import('../api/_registre39c.js');
-  const c = await cumulAvecAnnee(2027, etat39C(biens(1), { B: 0, C: 0, G: 0 }), lire);
+  const c = await cumulAvecAnnee(2027, etat39C(biens(1), { B: 0, C: 0, G: 0 }), lire, null);
   assert.equal(c.depuis, 2026); assert.deepEqual(c.constats, []);
   assert.equal(c.parBien.Arles.cumul, 600000); assert.equal(c.parBien.Courbevoie.cumul, 200000);
 });

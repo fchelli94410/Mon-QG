@@ -67,10 +67,10 @@ test('G2 : ancien format (B, C, G, H seuls) = déduit inconnu, à reprendre ; pa
   assert.equal(c.parBien.Arles.parAn[2025], null); assert.equal(c.parBien.Arles.cumul, null); assert.equal(c.parBien.Arles.complet, false);
   assert.deepEqual(c.constats, []);
   const lire = async (k) => (k === 'registre39c:2025' ? vieux2025 : null);
-  const r = await cumulAvecAnnee(2026, etat39C(biens, { B: 50000, C: 0, G: 0 }), lire);
+  const r = await cumulAvecAnnee(2026, etat39C(biens, { B: 50000, C: 0, G: 0 }), lire, null);
   assert.deepEqual(r.constats, []);
   for (const x of Object.values(r.parBien)) { assert.equal(x.cumul, null); assert.equal(x.complet, false); assert.ok(Object.values(x.parAn).every((v) => v == null || v >= 0)); }
-  assert.deepEqual(await cumulDuRegistre(2026, lire), { Arles: { cumul: null, complet: false, depuis: null }, Courbevoie: { cumul: null, complet: false, depuis: null } });
+  assert.deepEqual(await cumulDuRegistre(2026, lire, null), { Arles: { cumul: null, complet: false, depuis: null }, Courbevoie: { cumul: null, complet: false, depuis: null } }); // null : sans le cumul d'ouverture de la config
 });
 test('G2 : la signature n’enregistre jamais un cumul incomplet comme complet', async () => {
   const m = new Map([['sauvegarde', { quand: new Date().toISOString() }], ['registre39c:2025', vieux2025]]);
