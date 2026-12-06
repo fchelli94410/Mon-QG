@@ -19,7 +19,7 @@ import * as Gm from '../api/_gestion.js';
 const require = createRequire(import.meta.url);
 const REFERENCE = require('./donnees/reference-avant-config.json');
 // Champs ajoutés exprès par la configuration (absents de l'instantané d'avant)
-const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite'];
+const NOUVEAUX_CHAMPS_BIEN = ['nomCourt', 'type', 'reconnaitre', 'entite', 'couleur', 'nomDansMail', 'motsBoite', 'residencePrincipale', 'nuitsMax', 'nuitsMaxConfirme', 'nuitsMaxNote']; // 06/12 (L13) : limite des nuits par bien, testée dans tests/lmnp-relecture-0612.test.js
 
 const ser = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
   if (x instanceof RegExp) return { re: x.source, f: x.flags };
@@ -49,6 +49,7 @@ function instantane() {
   delete out.etatPerso.aVerifier; delete out.etatPerso.a2025.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
   delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
+  for (const g of (out.SOCIETES.participations || {}).groupes || []) for (const d of g.docs || []) delete d.memeQue; // 06/12 : memeQue côté contrôle, testé dans tests/papiers-demandes.test.js
   delete out.bareme.source;
   delete out.bareme.verifieLe; delete out.bareme.annees; delete out.bareme.controle; // 05/12 (faille A10 ; controle = source relue)
   return out;

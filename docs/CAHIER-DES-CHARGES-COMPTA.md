@@ -62,11 +62,11 @@ liées : T9, SUI2, SUI3.
 | COL2 | Chaque fichier reconnu par son contenu (fiche d'identité `qg_pieces`), pas par son nom | M | F | 0 fichier lisible sans fiche, pour les 4 ; un papier mal nommé est reconnu | tests/pieces.test.js | fait | partiel (≈ 50 % LMNP ; FCI, Chelsy, perso pas lancés) | 2 |
 | COL3 | Un fichier qui bloque ne retient jamais les autres (8 règles du robot de lecture, annexe A) | M | F | un faux fichier bloquant finit en quarantaine ; arrêt et alerte après 3 passages vides | tests/pieces.test.js | fait | fait | 0 |
 | COL4 | Boîte d'arrivée : un fichier inconnu = une question « c'est quoi ? », réponse retenue | M | F | 0 fichier sans statut, contrôlé chaque nuit | tests/papiers-jamais-demandes.test.js (à trancher) | partiel (05/12 : tâche de nuit « à trancher » pour les 4) | à faire | 1,5 |
-| COL5 | La banque juge : chaque débit a son papier ou « sans facture » décidé, pour les 4 | M | Off. (justification des charges) | 0 débit sans papier ni décision ; statut par opération (justifiée, à justifier, sans pièce possible) | tests/pointage (robots/pointage.mjs), tests/banque-societe.test.js | partiel (mensuel, LMNP ; 05/12 : FCI et Chelsy) | à faire perso | 3 |
+| COL5 | La banque juge : chaque débit a son papier ou « sans facture » décidé, pour les 4 | M | Off. (justification des charges) | 0 débit sans papier ni décision ; statut par opération (justifiée, à justifier, sans pièce possible) | tests/pointage (robots/pointage.mjs), tests/banque-societe.test.js | partiel (mensuel, LMNP ; 05/12 : FCI et Chelsy ; 06/12 : perso BRED et Crédit Agricole repris du pointage LMNP) | à vérifier perso | 3 |
 | COL6 | Papiers sans paiement (acte, bail, IFU, attestations) : date limite, brouillon de demande prêt dans Outlook | S | F | papier en retard = brouillon prêt sans action de Franck | à écrire (étape 5) | partiel (relances) | à faire | 1 |
 | COL7 | Récupération seule : sites à mot de passe (robot du 8), sites à SMS (séance du 10), mails | M | F | chaque source a sa méthode et son dernier passage réussi affiché | à écrire (étape 5) | partiel | partiel | 2 |
 | COL8 | Veille : nouveau fournisseur en banque ou nouvel expéditeur avec pièce jointe → « nouveau papier à suivre ? » ; question de janvier | S | F | un fournisseur fictif déclenche la question | à écrire (étape 5) | à faire | à faire | 1,5 |
-| COL9 | Une facture pour plusieurs paiements, et l'inverse | S | Cad. | les deux cas rapprochés sans doublon ni trou | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| COL9 | Une facture pour plusieurs paiements, et l'inverse | S | Cad. | les deux cas rapprochés sans doublon ni trou | tests/banque-societe.test.js | partiel (06/12 : FCI et Chelsy ; LMNP à faire) | à vérifier | 0,5 |
 | COL10 | Factures électroniques : import depuis la plateforme agréée (Factur-X, UBL, CII), fichier d'origine gardé | S | Off. (réception obligatoire depuis le 1/09/2026) | une facture de la plateforme arrive dans la bonne case avec son fichier d'origine | à écrire (étape 5) | à faire | daté (plateforme choisie avant le 15/12) | 2 |
 | COL11 | Relance des gérants de SCI pour la 2072 en avril ; alerte si absente au 30 avril | S | Cad. | brouillon de relance prêt le 1/04 ; alerte le 30/04 | à écrire (étape 5) | à faire | daté (avril 2027) | 0,5 |
 | COL12 | La banque juge aussi les entrées d'argent (coupons, dividendes, loyers hors plateforme) : un mois « seulement si mouvement » passe seul à « sans objet » s'il n'y a rien sur le relevé, sinon le papier est exigé ; plus aucune case « à vérifier » laissée à deviner (trou vu le 05/12 : compte-titres FCI) | M | F | 0 case « à vérifier » quand le relevé du mois est rangé ; un coupon fictif sur le relevé rend son avis obligatoire | tests/banque-juge-entrees.test.js | partiel (05/12 : compte-titres FCI, coupons et espèces) | à faire | 2 |
@@ -117,11 +117,11 @@ liées : T9, SUI2, SUI3.
 | C3 | Parts des SCI depuis leurs comptes | M | Off. | 146 + 1 872 + 1 943 € = liasse | tests/participations.test.js | fait | daté (plaquettes été 2027) | 0 |
 | S1 | FEC conforme par société, accepté par Test Compta Demat chaque année | M | Off. (art. A47 A-1 LPF ; 5 000 € d'amende) | FEC 2026 de FCI et de Chelsy acceptés sans erreur | tests/ecritures.test.js (format) | partiel (format relu) | à faire (Test Compta Demat) | 1 |
 | S2 | Écritures validées non modifiables ; correction par écriture inverse ; exercice clos | M | Off. (BOI-BIC-DECLA-30-10-20-40) | une modification d'écriture validée est refusée | à écrire (étape 5) | à faire (structure Supabase : décision de Franck, étape 4) | à faire | 2 |
-| S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | S | Off. | FEC de chaque année d'origine retrouvé | à écrire (étape 5) | à faire | à vérifier | 0,5 |
-| S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | S | Off. | règle testée à 3 000 € et 3 001 € | tests/liasse-is.test.js | partiel (saisie) | à vérifier | 0,5 |
+| S3 | FEC des années d'origine des déficits de FCI gardés tant qu'ils servent | S | Off. | FEC de chaque année d'origine retrouvé | tests/societes-suivi.test.js | partiel (origine 2025 seule connue) | à vérifier | 0,5 |
+| S4 | Acomptes d'IS : calculés seulement si l'IS de référence dépasse 3 000 € | S | Off. | règle testée à 3 000 € et 3 001 € | tests/liasse-is.test.js | fait | à vérifier | 0,5 |
 | S5 | Comptes annuels et décision d'approbation et d'affectation du résultat, par société | M | Off. (Code de commerce, 30/06) | documents 2026 prêts au 15/06/2027 | tests/ecritures.test.js (affectation) | partiel (affectation calculée) | à faire | 1,5 |
-| S6 | Dossier de dépôt au greffe (option de confidentialité) | S | Off. | dossier 2026 prêt au 30/06/2027 | à écrire (étape 5) | à faire | à faire | 1 |
-| S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | S | Off. | montants de TVA FCI = balance | à écrire (étape 5) | à vérifier | à vérifier | 0,5 |
+| S6 | Dossier de dépôt au greffe (option de confidentialité) | S | Off. | dossier 2026 prêt au 30/06/2027 | tests/societes-suivi.test.js | partiel (liste et confidentialité ; choix à faire) | à faire | 1 |
+| S7 | TVA de FCI suivie ; Chelsy traitée non assujettie (à confirmer au SIE) | S | Off. | montants de TVA FCI = balance | tests/societes-suivi.test.js | partiel (TVA = balance) | à vérifier | 0,5 |
 
 ### 4.5 Feuille de contrôle et dépôt
 
@@ -169,8 +169,8 @@ liées : T9, SUI2, SUI3.
 | SEC1 | Interdits bloqués techniquement : aucun dépôt ni envoi automatique ; aucune écriture sur les vraies données sans sauvegarde | M | Cad. | la tentative est refusée par un hook ou une permission, pas seulement par un texte | à écrire (étape 5) | à faire | à faire | 1 |
 | SEC2 | Rien sur les locataires (pièces d'identité, avis d'impôt) n'est envoyé à une IA | M | Off. (RGPD) | un tel fichier n'est jamais lu par l'IA | à écrire (étape 5) | à faire | à faire | 0,5 |
 | SEC3 | Aucun mot de passe impots.gouv ou FranceConnect gardé ; aucune connexion à impots.gouv | M | Cad. | aucun tel secret dans le code, la config ou la base | tests/garde-fous.test.js | fait (aucun) | fait | 0 |
-| CON1 | Conservation 10 ans : empreinte et date de chaque pièce | S | Off. (L123-22 C. com.) | empreinte vérifiée chaque nuit sur un échantillon | à écrire (étape 5) | partiel (fiches) | à faire | 1 |
-| CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | S | Cad. | export relu sans aucun de ces services | à écrire (étape 5) | à faire | à faire | 1,5 |
+| CON1 | Conservation 10 ans : empreinte et date de chaque pièce | S | Off. (L123-22 C. com.) | empreinte vérifiée chaque nuit sur un échantillon | tests/conservation.test.js | partiel (empreintes + échantillon de nuit) | à faire | 1 |
+| CON2 | Export complet (CSV, PDF) indépendant de Vercel, Supabase et Notion | S | Cad. | export relu sans aucun de ces services | tests/conservation.test.js | partiel (CSV ; PDF à faire) | à faire | 1,5 |
 
 ### 4.9 Pas maintenant (W)
 

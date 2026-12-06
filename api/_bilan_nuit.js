@@ -5,6 +5,8 @@
 //  - SUI3 : toute demande faite à Franck est classée H1 (choisir), H2 (code SMS), H3 (papier introuvable ailleurs),
 //    H4 (signer, saisir, envoyer, payer) ou « défaut » (demande qu'il n'aurait pas dû avoir), avec sa cause.
 //  - SUI4 : les 3 feux en haut de « Mes comptes » : Ligne d'arrivée, 30 nuits, Franck seulement H1-H4.
+import { listeEtat, valeurEtat } from './_etat.js';
+
 export const NUITS_VISEES = 30;
 export const HISTORIQUE_NUITS = 60;
 const H = 3600e3, J = 24 * H;
@@ -106,7 +108,7 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
   // S2 (CP27) : exercice clos recalculé ; un centime de différence = alerte bloquante
   controles.push(...await (await import('./_cloture.js')).verifierClotures({ lire: lit }).catch((e) => [{ decl: 'clôtures', message: `vérification impossible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
-  const ancien = await lit('compteur-nuits').catch(() => null);
+  const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);
   await ecrit(`nuit:${date}`, { ...nuit, quand: new Date(maintenant).toISOString() });
   await ecrit('compteur-nuits', compteur);
@@ -119,7 +121,7 @@ export async function noterDefaut(d, { lire, ecrire } = {}) {
   const s = lire && ecrire ? null : await import('./_souvenirs.js');
   const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
   const limite = new Date(Date.parse(d.quand) - HISTORIQUE_NUITS * J).toISOString().slice(0, 10);
-  const liste = ((await lit('demandes-defaut').catch(() => null)) || []).filter((x) => String(x.quand) >= limite);
+  const liste = (await listeEtat('demandes-defaut', lit)).liste.filter((x) => String(x.quand) >= limite); // forme réelle d'etatLire (api/_etat.js)
   liste.push({ classe: 'défaut', quand: d.quand, cause: d.cause || 'hors H1 à H4', texte: d.texte || '' });
   await ecrit('demandes-defaut', liste);
   return liste.length;
@@ -130,9 +132,9 @@ export async function noterDefaut(d, { lire, ecrire } = {}) {
 export async function feuxEcran({ arrivee, vieuxManques = 0, an = null, lire, ecrire, maintenant = Date.now() }) {
   const s = lire && ecrire ? null : await import('./_souvenirs.js');
   const lit = /** @type {(k: string) => Promise<any>} */ (lire || s?.etatLire), ecrit = /** @type {(k: string, v: any) => Promise<any>} */ (ecrire || s?.etatEcrire);
-  const [compteur, demandes] = await Promise.all([lit('compteur-nuits').catch(() => null), lit('demandes-defaut').catch(() => null)]);
+  const [compteur, demandes] = await Promise.all([lit('compteur-nuits').then(valeurEtat).catch(() => null), listeEtat('demandes-defaut', lit)]);
   if (arrivee.length && arrivee.every((a) => a.pct !== null)) await ecrit('arrivee', { lignes: arrivee, vieuxManques, quand: new Date(maintenant).toISOString() }).catch(() => {});
   // T9 : signatures de l'année en cours (la Ligne d'arrivée n'est à 100 % que si la feuille est signée)
-  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).catch(() => null)]))) : {};
-  return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes || [], maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
+  const signatures = an ? Object.fromEntries(await Promise.all(['lmnp', 'perso', 'fci', 'chelsy'].map(async (d) => [d, await lit(`signature:${d}:${an}`).then(valeurEtat).catch(() => null)]))) : {};
+  return { feux: feux({ arrivee, vieuxManques, compteur, demandes: demandes.liste, maintenant }), nuits: (compteur && compteur.nuits) || [], signatures };
 }

@@ -17,7 +17,7 @@ const FICHIERS = {
   'fiscalite.json': () => req('../config/fiscalite.json'), 'pointage.json': () => req('../config/pointage.json'),
   'fermeture.json': () => req('../config/fermeture.json'), 'liasse_is.json': () => req('../config/liasse_is.json'),
   'calendrier.json': () => req('../config/calendrier.json'), 'efi.json': () => req('../config/efi.json'),
-  'planb.json': () => req('../config/planb.json')
+  'planb.json': () => req('../config/planb.json'), 'demandes.json': () => req('../config/demandes.json')
 };
 const lire = (f) => FICHIERS[f]();
 
@@ -131,3 +131,4 @@ export const EFI = chiffres('efi.json'); // 05/12 (FC2) : ordre de saisie des ca
 export const CALENDRIER = chiffres('calendrier.json'); // 05/12 (faille A12) : dates limites des déclarations
 /** @type {typeof import('../config/planb.json')} */
 export const PLAN_B = chiffres('planb.json'); // 06/12 (FC4) : mode d'emploi manuel de chaque déclaration (plan B)
+export const DEMANDES = chiffres('demandes.json'); // 06/12 (COL6, COL8, COL11) : demandes de papiers préparées seules (api/_papiers_demandes.js)

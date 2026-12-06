@@ -1,0 +1,412 @@
+// Demandes de papiers préparées seules (06/12/2026) : COL6 (papier sans paiement en retard = brouillon prêt), COL11 (2072 des
+// SCI : brouillon le 1er avril, alerte le 30 avril), COL8 (fournisseur ou expéditeur jamais vu → « nouveau papier à suivre ? »).
+// Aucun réseau : Outlook est remplacé par une fausse fonction ; jamais d'envoi.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  estSansPaiement, papiersEnRetard, brouillonDemande, etat2072, suivi2072, brouillon2072, creerBrouillons,
+  fournisseurDuLibelle, nouveauxFournisseurs, nouveauxExpediteurs, questionJanvier, questionVeille, adressesDe,
+  brouillonsDuPassage, demandesSeules, veilleMails, veilleBanque, questionRegime, alerte2072, historiqueAdresses
+} from '../api/_papiers_demandes.js';
+import { DEMANDES, GESTION } from '../api/_config.js';
+
+const AUJ = '2026-12-06';
+const etat = (groupes, societe = 'fci', nom = 'FCI') => ({ societe, nom, groupes });
+const doc = (o, cases) => ({ id: 'x', nom: 'Papier', collecte: 'comptable', ou: 'Fideliance', ...o, cases });
+
+test('papier sans paiement : acte, bail, IFU, attestations oui ; facture, abonnement non', () => {
+  for (const nom of ['Acte de vente', 'Bail commercial', 'IFU des banques', 'Attestation annuelle des cotisations Urssaf', 'Bilan et liasse'])
+    assert.ok(estSansPaiement({ nom }), nom);
+  for (const nom of ['Facture d’honoraires Fideliance', 'Abonnement Claude (Anthropic)', 'Avis de CFE', 'Navigo'])
+    assert.ok(!estSansPaiement({ nom }), nom);
+  assert.ok(estSansPaiement({ nom: 'Navigo', sansPaiement: true }), 'forcé par le catalogue');
+  assert.ok(!estSansPaiement({ nom: 'Bail', sansPaiement: false }), 'exclu par le catalogue');
+});
+
+test('COL6 : papier en retard jamais demandé → brouillon de demande prêt {a, objet, corps}', () => {
+  const etats = [etat([{ id: 'comptes', nom: 'Comptes', docs: [
+    doc({ id: 'bilan', nom: 'Bilan et liasse' }, [{ periode: '2025', libelle: 'exercice 2025', etat: 'manque', limite: '2026-05-31', aDemander: true }]),
+    doc({ id: 'cfe', nom: 'Avis de CFE', collecte: 'toi' }, [{ periode: '2025', etat: 'manque', limite: '2025-12-31', aDemander: true }]),
+    doc({ id: 'fec', nom: 'Fichier des écritures (FEC)' }, [{ periode: '2025', etat: 'manque', limite: '2026-06-30', aDemander: true }]),
+    doc({ id: 'appro', nom: 'Décisions de l’associé unique' }, [{ periode: '2026', etat: 'a_venir', limite: '2027-06-30' }])
+  ] }])];
+  const l = papiersEnRetard(etats, AUJ);
+  assert.deepEqual(l.map((p) => p.doc), ['Bilan et liasse'], 'CFE = paiement ; FEC pas « sans paiement » ; à venir = pas en retard');
+  const p = l[0];
+  assert.equal(p.type, 'demande');
+  assert.equal(p.retard, 189);
+  const b = brouillonDemande(p);
+  assert.deepEqual(Object.keys(b), ['a', 'objet', 'corps']);
+  const cfg = { ...DEMANDES, contacts: { comptable: { ...DEMANDES.contacts.comptable, mail: 'compta@fideliance.fr' } } };
+  assert.equal(brouillonDemande(papiersEnRetard(etats, AUJ, cfg)[0]).a, 'compta@fideliance.fr', 'FCI : le comptable déclaré (Fideliance)');
+  assert.match(b.objet, /^Demande : Bilan et liasse exercice 2025 – FCI$/);
+  assert.match(b.corps, /^Bonjour,\n\nPouvez-vous m'envoyer bilan et liasse \(exercice 2025\) de FCI \?/);
+  assert.match(b.corps, /au plus tard le 31\/05\/2026/);
+  assert.match(b.corps, /Sincères Salutations\.\nFranck$/);
+});
+
+test('COL6 : demandé il y a plus de 30 jours, pas reçu → relance à la même personne ; demandé récemment → rien', () => {
+  const vieux = { date: '2026-10-27', a: 'Vanessa Martin <vanessa@exemple.fr>', objet: 'compte courant' };
+  const etats = [etat([{ id: 'freeriders', nom: 'Freeriders (SCI)', docs: [
+    doc({ id: 'cc', nom: 'Solde du compte courant' }, [{ periode: '2025', libelle: 'exercice 2025', etat: 'manque', limite: '2026-07-31', demande: vieux }]),
+    doc({ id: 'appro', nom: 'PV d’AG (approbation des comptes)' }, [{ periode: '2025', etat: 'manque', limite: '2026-07-31', demande: { date: '2026-11-30', a: 'x@exemple.fr' } }])
+  ] }], 'participations', 'Sociétés (contrôle)')];
+  const l = papiersEnRetard(etats, AUJ);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].type, 'relance');
+  assert.equal(l[0].a, 'vanessa@exemple.fr');
+  const b = brouillonDemande(l[0]);
+  assert.equal(b.a, 'vanessa@exemple.fr');
+  assert.match(b.objet, /^Relance : Solde du compte courant exercice 2025 – Freeriders \(SCI\)$/);
+  assert.match(b.corps, /^Bonjour Vanessa,\n\nJe reviens à nouveau vers vous/);
+  assert.match(b.corps, /demandé le 27\/10\/2026/);
+});
+
+test('COL6 : à récupérer soi-même sans contact = pas de brouillon ; même papier suivi deux fois = une demande ; état illisible ignoré', () => {
+  const c = [{ periode: '2025', etat: 'manque', limite: '2026-03-31', aDemander: true }];
+  const etats = [
+    etat([{ id: 'banque', nom: 'Banque', docs: [doc({ id: 'ifu', nom: 'IFU', collecte: 'toi' }, c)] }]),
+    etat([{ id: 'sci', nom: 'SCI', docs: [doc({ id: 'les3m', nom: 'Les 3M : bilan', memeQue: 'les3m|bilan' }, c)] }], 'chelsy', 'Chelsy'),
+    etat([{ id: 'les3m', nom: 'Les 3M', docs: [doc({ id: 'bilan', nom: 'Bilan et liasse', memeQue: 'les3m|bilan' }, c)] }], 'participations', 'Sociétés'),
+    { erreur: 'illisible' }, null
+  ];
+  const l = papiersEnRetard(etats, AUJ);
+  assert.equal(l.length, 1, 'IFU « toi » sans contact : rien ; les3m une seule fois');
+  assert.match(l[0].cle, /^papier:les3m\|bilan\|2025\|demande$/);
+});
+
+test('COL11 : 2072 : rien avant avril, brouillons dès le 1er avril, alerte à partir du 30 avril, rien si reçue', () => {
+  const part = (etatTrident) => [etat([
+    { id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', cases: [{ periode: '2026', etat: etatTrident }] }] },
+    { id: 'freeriders', nom: 'Freeriders (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', cases: [{ periode: '2026', etat: 'ok' }] }] }
+  ], 'participations', 'Sociétés (contrôle)')];
+  const cfg = { ...DEMANDES, sci2072: [{ groupe: 'letrident', nom: 'Le Trident', gerant: 'Vanessa Soubrier', mail: 'gerant@exemple.fr', regime: 'IR' }, { groupe: 'freeriders', nom: 'Les Freeriders', regime: 'IR' }, { groupe: 'absente', nom: 'Pas lue', regime: 'IR' }] };
+  assert.equal(etat2072(part('manque'), '2027-03-31', cfg).phase, 'tot');
+  assert.deepEqual(suivi2072(part('manque'), '2027-03-31', cfg).brouillons, []);
+  const avril = suivi2072(part('manque'), '2027-04-01', cfg);
+  assert.equal(avril.an, 2026);
+  assert.equal(avril.alerte, null);
+  assert.deepEqual(avril.brouillons.map((b) => b.cle), ['2072:letrident:2026'], 'Freeriders reçue ; société non lue jamais « absente »');
+  assert.equal(avril.brouillons[0].a, 'gerant@exemple.fr');
+  assert.match(avril.brouillons[0].objet, /^Déclaration 2072 2026 – Le Trident$/);
+  assert.match(avril.brouillons[0].corps, /^Bonjour Vanessa,\n\nPouvez-vous m'envoyer la déclaration 2072 de Le Trident pour 2026/);
+  assert.equal(suivi2072(part('manque'), '2027-04-29', cfg).alerte, null);
+  const fin = suivi2072(part('manque'), '2027-04-30', cfg);
+  assert.match(fin.alerte.titre, /^2072 2026 pas reçue au 30 avril : Le Trident$/);
+  assert.match(fin.alerte.detail, /brouillon à préparer pour Le Trident/, 'aucun brouillon enregistré : jamais « prêts dans Outlook »');
+  assert.equal(fin.alerte.source_id, '2072:2026');
+  assert.equal(suivi2072(part('ok'), '2027-04-30', cfg).alerte, null, 'reçue : pas d’alerte');
+  assert.equal(etat2072([], '2027-04-30', cfg).phase, 'hors', 'participations non lues : rien');
+  assert.deepEqual(brouillon2072({ nom: 'Boost Invest' }, 2026).a, '');
+});
+
+test('brouillons créés dans Outlook : POST /me/messages seulement, jamais d’envoi, un seul par clé', async () => {
+  const appels = [];
+  const f = /** @type {any} */ (async (url, o) => { appels.push({ url, o }); return { ok: true, json: async () => ({ id: 'B' + appels.length, webLink: 'https://outlook/x' }) }; });
+  const r = await creerBrouillons('jeton', [
+    { cle: 'k1', a: 'gerant@exemple.fr', objet: 'Déclaration 2072', corps: 'Bonjour,\n\nTexte.\n\nSincères Salutations.\nFranck' },
+    { cle: 'k2', a: '', objet: 'Sans adresse', corps: 'Bonjour' },
+    { cle: 'k3', a: 'x@exemple.fr', objet: 'Déjà fait', corps: 'x' }
+  ], { deja: { k3: { le: '2026-12-01' } }, f });
+  assert.deepEqual(r.crees.map((c) => c.cle), ['k1', 'k2']);
+  assert.equal(r.reste, 0);
+  assert.ok(appels.every((x) => x.url === 'https://graph.microsoft.com/v1.0/me/messages' && x.o.method === 'POST'));
+  assert.ok(!appels.some((x) => /send/i.test(x.url)), 'jamais /send');
+  const b1 = JSON.parse(appels[0].o.body), b2 = JSON.parse(appels[1].o.body);
+  assert.deepEqual(b1.toRecipients, [{ emailAddress: { address: 'gerant@exemple.fr' } }]);
+  assert.deepEqual(b2.toRecipients, [], 'sans adresse : brouillon prêt, Franck ajoute le destinataire');
+  assert.match(b1.body.content, /Century Gothic/);
+  const ko = await creerBrouillons('jeton', [{ cle: 'k', a: '', objet: 'o', corps: 'c' }], { f: /** @type {any} */ (async () => ({ ok: false, status: 500 })) });
+  assert.deepEqual(ko.crees, []);
+  assert.deepEqual(ko.erreurs, ['o : Outlook 500']);
+});
+
+test('COL8 : fournisseur fictif jamais vu en banque → « nouveau papier à suivre ? » ; connu ou déjà vu → rien', () => {
+  assert.equal(fournisseurDuLibelle('PRLV SEPA OHM ENERGIE REF 12345'), 'ohm energie');
+  assert.equal(fournisseurDuLibelle('CARTE X1234 12/03 ZORGLUB SARL'), 'zorglub');
+  const ops = [
+    { date: '2026-11-04', libelle: 'PRLV SEPA ZORGLUB SARL', montant: 42 },
+    { date: '2026-11-05', libelle: 'PRLV SEPA ZORGLUB SARL', montant: 42 },
+    { date: '2026-11-06', libelle: 'CARTE X1234 OVH SAS', montant: 9.99 },
+    { date: '2026-11-07', libelle: 'VIR LOYER', montant: 500, compteProbable: '706' },
+    { date: '2026-11-08', libelle: 'PRLV SEPA ANCIEN FOURNISSEUR', montant: 10 },
+    { date: '2026-11-09', libelle: 'VIR RECU CLIENT', montant: 10, sens: 'credit' }
+  ];
+  const l = nouveauxFournisseurs(ops, { connus: [/\bovh\b/i, /./], deja: ['ancien fournisseur'] });
+  assert.deepEqual(l.map((x) => x.cle), ['veille:banque:zorglub']);
+  assert.match(l[0].texte, /Nouveau fournisseur en banque : « zorglub » .* Nouveau papier à suivre \?$/);
+  const q = questionVeille(l[0]);
+  assert.equal(q.cle, 'veille:banque:zorglub', 'clé unique : le guichet ne la repose jamais');
+  assert.equal(q.action.type, 'info');
+});
+
+test('COL8 : nouvel expéditeur avec pièce jointe → question ; sans pièce jointe, connu ou Franck → rien', () => {
+  const mail = (address, hasAttachments, subject = 'Facture') => ({ from: { emailAddress: { name: 'X', address } }, hasAttachments, subject });
+  const inbox = [mail('factures@nouveau.fr', true), mail('factures@nouveau.fr', true), mail('info@sanspj.fr', false), mail('Connu@Ancien.fr', true), mail('fchelli@altedis.com', true)];
+  const l = nouveauxExpediteurs(inbox, { connus: ['connu@ancien.fr'] });
+  assert.deepEqual(l.map((x) => x.cle), ['veille:mail:factures@nouveau.fr']);
+  assert.match(l[0].texte, /Nouveau papier à suivre \?$/);
+  assert.deepEqual(adressesDe(inbox), ['factures@nouveau.fr', 'info@sanspj.fr', 'connu@ancien.fr', 'fchelli@altedis.com']);
+});
+
+test('COL8 : question de janvier, une fois par an', () => {
+  assert.equal(questionJanvier('2026-12-06'), null);
+  const q = questionJanvier('2027-01-03');
+  assert.equal(q.cle, 'veille:janvier:2027');
+  assert.match(q.texte, /nouveau papier à suivre/);
+});
+
+// ---------- 06/12 : corrections de la relecture indépendante ----------
+
+// États « tout manque » bâtis sur la VRAIE config (config/gestion.json), comme etatGestion les rend (memeQue repris tel quel).
+const etatsVrais = (periode = '2025', limite = '2026-07-31', sauf = () => false) => Object.values(GESTION.societes).map((soc) => ({
+  societe: soc.id, nom: soc.nom,
+  groupes: soc.groupes.map((g) => ({ id: g.id, nom: g.nom, docs: g.docs.map((d) => ({
+    id: d.id, nom: d.nom, collecte: d.collecte, ou: d.ou || '', ...(d.memeQue ? { memeQue: d.memeQue } : {}),
+    cases: [{ periode, libelle: `exercice ${periode}`, etat: sauf(soc.id, g.id, d.id) ? 'ok' : 'manque', limite, aDemander: true }]
+  })) }))
+}));
+
+test('relecture 1 : même papier suivi deux fois (VRAIE config) → un seul brouillon, même avec la 2072 en août', () => {
+  const etats = etatsVrais();
+  const l = papiersEnRetard(etats, '2026-08-15');
+  const communs = l.map((p) => p.commun);
+  assert.equal(new Set(communs).size, communs.length, 'jamais deux entrées pour le même papier');
+  for (const sci of ['les3m', 'freeriders', 'letrident']) for (const quoi of ['bilan', 'cc'])
+    assert.equal(l.filter((p) => p.commun === `${sci}|${quoi}|2025`).length, 1, `${sci} ${quoi} : une seule demande`);
+  assert.ok(!l.some((p) => /^papier:participations\|(les3m|freeriders|letrident)\|(bilan|cc)\|/.test(p.cle)), 'plus de clé participations|… pour un papier suivi aussi côté Chelsy');
+  const b3m = l.find((p) => p.commun === 'les3m|bilan|2025');
+  assert.equal(b3m.vers, 'comptable', 'côté Chelsy (Fideliance) préféré au brouillon à transférer');
+  const { brouillons } = brouillonsDuPassage(etats, '2026-08-15', true);
+  const sur3m = brouillons.filter((b) => /Les 3M/.test(b.objet) && /bilan|2072/i.test(b.objet));
+  assert.equal(sur3m.length, 1, 'bilan Les 3M + 2072 Les 3M : un seul brouillon (avant : 3)');
+  assert.match(sur3m[0].corps, /avec la déclaration 2072 2025 et son annexe \(2072-A\)/);
+  assert.ok(!brouillons.some((b) => b.cle === '2072:les3m:2025'), 'la 2072 est dans le brouillon du bilan');
+  assert.equal(new Set(brouillons.map((b) => b.cle)).size, brouillons.length);
+});
+
+test('relecture 1 : memeQue comparé dans les deux sens (seul un côté le porte)', () => {
+  const c = [{ periode: '2025', etat: 'manque', limite: '2026-03-31', aDemander: true }];
+  const etats = [
+    etat([{ id: 'sci', nom: 'SCI', docs: [doc({ id: 'les3m', nom: 'Les 3M : bilan', memeQue: 'les3m|bilan' }, c)] }], 'chelsy', 'Chelsy'),
+    etat([{ id: 'les3m', nom: 'Les 3M', docs: [doc({ id: 'bilan', nom: 'Bilan et liasse', ou: 'expert-comptable de la société' }, c)] }], 'participations', 'Sociétés (contrôle)')
+  ];
+  const l = papiersEnRetard(etats, AUJ);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].cle, 'papier:les3m|bilan|2025|demande');
+});
+
+test('relecture 3 : papier « comptable » d’une société sans comptable déclaré → brouillon à Franck lui-même, pas à Fideliance', () => {
+  const cfg = { ...DEMANDES, contacts: { comptable: { ...DEMANDES.contacts.comptable, mail: 'compta@fideliance.fr' } } };
+  const l = papiersEnRetard(etatsVrais('2025', '2026-07-31'), '2026-08-15', cfg);
+  const othenys = l.find((p) => p.commun === 'participations|othenys|bilan|2025');
+  const b = brouillonDemande(othenys);
+  assert.equal(b.a, 'fchelli@altedis.com');
+  assert.match(b.objet, /^Demande : Bilan et liasse de l’exercice exercice 2025 – Othenys \(SAS\) \(à envoyer à l’expert-comptable de la société\)$/);
+  assert.match(b.corps, /^À envoyer à l’expert-comptable de la société \(Othenys \(SAS\)\)/);
+  const fci = l.find((p) => p.commun === 'fci|comptes|bilan|2025');
+  assert.equal(brouillonDemande(fci).a, 'compta@fideliance.fr');
+  const chelsy = l.find((p) => p.commun === 'chelsy|comptes|bilan|2025');
+  assert.equal(brouillonDemande(chelsy).a, 'compta@fideliance.fr');
+  assert.ok(!l.filter((p) => p.societe === 'Sociétés (contrôle)').some((p) => p.a === 'compta@fideliance.fr'), 'jamais Fideliance pour une société de « Sociétés (contrôle) »');
+});
+
+test('relecture 5 et 7 : bilan « à vérifier » = 2072 reçue ; SCI au régime inconnu = une question, pas de brouillon', () => {
+  const part = [etat(['les3m', 'freeriders', 'letrident', 'boostinvest', 'inconnue'].map((id) => ({ id, nom: id, docs: [{ id: 'bilan', nom: 'Bilan et liasse', cases: [{ periode: '2026', etat: id === 'les3m' ? 'a_verifier' : 'manque' }] }] })), 'participations', 'Sociétés (contrôle)')];
+  const cfg = { ...DEMANDES, sci2072: [...DEMANDES.sci2072, { groupe: 'inconnue', nom: 'SCI Inconnue', regime: null }] };
+  const e = etat2072(part, '2027-04-10', cfg);
+  assert.deepEqual(e.aVerifier.map((x) => x.groupe), ['les3m'], 'Les 3M : bilan trouvé, à vérifier');
+  assert.deepEqual(e.manquantes.map((x) => x.groupe), ['freeriders', 'letrident'], 'Les 3M reçue (à vérifier) ; Boost Invest plus suivie ; régime inconnu à part');
+  assert.deepEqual(e.regimeInconnu, [{ groupe: 'inconnue', nom: 'SCI Inconnue' }]);
+  assert.ok(!suivi2072(part, '2027-04-10', cfg).brouillons.some((b) => /Inconnue|Les 3M|Boost/.test(b.objet)));
+  const q = questionRegime(e.regimeInconnu[0]);
+  assert.equal(q.cle, 'regime-sci:inconnue');
+  assert.equal(q.texte, "SCI Inconnue est-elle à l'IR (2072) ou à l'IS ?");
+  assert.ok(DEMANDES.sci2072.some((s) => s.groupe === 'les3m' && s.regime === 'IR'), 'Les 3M reste dans la liste 2072');
+  assert.ok(suivi2072(part, '2027-04-10', cfg, { regimes: { inconnue: 'IR' } }).brouillons.some((b) => b.cle === '2072:inconnue:2026'), 'réponse « IR » de Franck : brouillon au gérant');
+  assert.ok(!suivi2072(part, '2027-04-10', cfg, { regimes: { inconnue: 'IS' } }).brouillons.some((b) => /Inconnue/.test(b.objet)), 'IS : pas de 2072');
+});
+
+test('Boost Invest plus suivie (journal du 04/12/2026) : aucune relance 2072, aucun brouillon, aucune question', async () => {
+  const boost = DEMANDES.sci2072.find((s) => s.groupe === 'boostinvest');
+  assert.equal(boost.suivi, false);
+  assert.match(boost.raison, /ne suit plus/);
+  const etats = etatsVrais('2025', '2026-03-31');
+  const e = etat2072(etats, '2026-08-15');
+  assert.ok(![...e.manquantes, ...e.aVerifier, ...e.regimeInconnu].some((x) => x.groupe === 'boostinvest'));
+  assert.ok(!papiersEnRetard(etats, '2026-08-15').some((p) => /boostinvest/.test(p.cle)), 'ni bilan, ni PV, ni compte courant');
+  const o = fauxOutlook(), poses = [], taches = [];
+  const deps = { ...fauxEtat(), jeton: async () => 'j', f: o.f, poser: async (q) => { poses.push(q); }, tache: async (t) => { taches.push(t); }, max: 1000 };
+  await demandesSeules(etats, '2026-08-15', true, deps);
+  assert.ok(o.posts.length > 0);
+  assert.ok(!o.posts.some((x) => /Boost/i.test(x)), 'aucun brouillon Boost Invest');
+  assert.ok(!poses.some((q) => /boost/i.test(`${q.cle} ${q.texte}`)), 'aucune question Boost Invest');
+  assert.ok(!taches.some((t) => /Boost/i.test(`${t.titre} ${t.detail}`)), 'aucune alerte Boost Invest');
+  const { papiersJamaisDemandes } = await import('../api/_garde.js');
+  assert.ok(!papiersJamaisDemandes(etats, '2026-08-15').some((x) => /Boost/i.test(x)), 'pas non plus dans la tâche « papiers jamais demandés »');
+});
+
+test('relecture 7 : réponse de Franck à « IR ou IS ? » gardée (qg_etat regime-sci:…)', async () => {
+  const { coeur } = await import('../api/_coeur/index.js');
+  const { baseMemoire } = await import('../api/_coeur/base.js');
+  const c = coeur({ base: baseMemoire() });
+  const r = await c.poserQuestion(questionRegime({ groupe: 'boostinvest', nom: 'Boost Invest' }));
+  await c.repondre(r.question.id, 'Non');
+  assert.equal((await c.base.etats('regime-sci:boostinvest'))[''].regime, 'IS');
+});
+
+test('relecture 6 : « brouillons prêts dans Outlook » seulement si la clé est enregistrée avec l’id du brouillon', () => {
+  const e = { an: 2026, manquantes: [{ groupe: 'letrident', nom: 'Le Trident' }, { groupe: 'freeriders', nom: 'Les Freeriders' }] };
+  assert.match(alerte2072(e, {}).detail, /\(brouillon à préparer pour Le Trident, Les Freeriders\)/);
+  assert.doesNotMatch(alerte2072(e, {}).detail, /prêt/);
+  const a = alerte2072(e, { '2072:letrident:2026': { le: '2027-04-01', id: 'B1' }, '2072:freeriders:2026': { etat: 'en_cours', depuis: '2027-04-01T01:00:00Z' } });
+  assert.match(a.detail, /brouillon prêt dans Outlook pour Le Trident ; brouillon à préparer pour Les Freeriders/);
+});
+
+// Faux Outlook : POST /me/messages crée un brouillon ; GET ?$filter=subject retrouve un brouillon par son objet.
+const fauxOutlook = (boite = []) => {
+  const posts = [];
+  const f = /** @type {any} */ (async (url, o = {}) => {
+    if (o.method === 'POST') { const b = JSON.parse(o.body); posts.push(b.subject); boite.push({ id: 'B' + boite.length, subject: b.subject }); return { ok: true, json: async () => ({ id: boite[boite.length - 1].id }) }; }
+    const sujet = decodeURIComponent(url).match(/subject eq '(.*)'&/)[1].replace(/''/g, "'");
+    return { ok: true, json: async () => ({ value: boite.filter((m) => m.subject === sujet) }) };
+  });
+  return { f, posts, boite };
+};
+const lot = (n) => Array.from({ length: n }, (_, i) => ({ cle: `k${i + 1}`, a: '', objet: `Objet ${i + 1}`, corps: 'x' }));
+
+test('relecture 2 : coupure au milieu (Vercel 60 s) → pas de doublon au passage suivant ; plafond 5 par passage', async () => {
+  const T0 = Date.parse('2026-12-06T02:00:00Z');
+  const o = fauxOutlook();
+  let memo = {};
+  const ecrire = (coupeSur) => async (cle, v) => { if (coupeSur && coupeSur(cle, v)) throw new Error('coupé'); memo = JSON.parse(JSON.stringify(deja1)); };
+  const deja1 = {};
+  // 1er passage : coupé juste après la création du brouillon k2 (avant d'écrire son id)
+  const r1 = await creerBrouillons('j', lot(3), { deja: deja1, f: o.f, maintenant: T0, noter: ecrire((cle, v) => cle === 'k2' && v && v.id) });
+  assert.deepEqual(r1.crees.map((c) => c.cle), ['k1', 'k2']);
+  assert.equal(memo.k1.id, 'B0');
+  assert.equal(memo.k2.etat, 'en_cours', 'k2 noté « en cours » AVANT le brouillon');
+  assert.equal(memo.k3, undefined);
+  // passage suivant (15 min plus tard), avec ce que la mémoire a vraiment gardé
+  const r2 = await creerBrouillons('j', lot(3), { deja: memo, f: o.f, maintenant: T0 + 15 * 60e3, noter: async () => {} });
+  assert.deepEqual(r2.retrouves, ['k2'], 'k2 retrouvé dans Outlook par son objet');
+  assert.deepEqual(r2.crees.map((c) => c.cle), ['k3']);
+  assert.deepEqual(o.posts, ['Objet 1', 'Objet 2', 'Objet 3'], 'chaque brouillon créé une seule fois');
+  // « en cours » récent (passage peut-être encore en cours) : on n'y touche pas
+  const r3 = await creerBrouillons('j', [{ cle: 'kx', a: '', objet: 'X', corps: '' }], { deja: { kx: { etat: 'en_cours', depuis: new Date(T0).toISOString() } }, f: o.f, maintenant: T0 + 60e3 });
+  assert.equal(r3.crees.length + o.posts.filter((x) => x === 'X').length, 0);
+  // coupé AVANT le brouillon (« en cours » écrit, rien dans Outlook) : refait une fois
+  const r4 = await creerBrouillons('j', [{ cle: 'ky', a: '', objet: 'Y', corps: '' }], { deja: { ky: { etat: 'en_cours', depuis: new Date(T0).toISOString() } }, f: o.f, maintenant: T0 + 15 * 60e3 });
+  assert.deepEqual(r4.crees.map((c) => c.cle), ['ky']);
+  // mémoire (Supabase) en panne : aucun brouillon sans trace
+  const o2 = fauxOutlook();
+  const r5 = await creerBrouillons('j', lot(3), { f: o2.f, noter: async () => { throw new Error('Supabase 503'); } });
+  assert.deepEqual(o2.posts, []);
+  assert.match(r5.erreurs[0], /mémoire des brouillons : Supabase 503/);
+  // plafond
+  const o3 = fauxOutlook();
+  const r6 = await creerBrouillons('j', lot(7), { f: o3.f, noter: async () => {} });
+  assert.equal(o3.posts.length, 5);
+  assert.equal(r6.reste, 2);
+});
+
+// Mémoire qg_etat en faux (Map), comme etatLire / etatEcrire de api/_souvenirs.js
+const fauxEtat = (panneApres = Infinity) => {
+  const kv = new Map(); let n = 0;
+  return {
+    kv,
+    etatLire: async (k) => (kv.has(k) ? JSON.parse(JSON.stringify(kv.get(k))) : {}),
+    etatEcrire: async (k, v) => { if (++n > panneApres) throw new Error('Supabase 503'); kv.set(k, JSON.parse(JSON.stringify(v))); }
+  };
+};
+
+test('relecture 8 : demandesSeules : mémoire des clés (2e passage = 0 brouillon), coupure Supabase sans doublon, alerte vraie', async () => {
+  const etats = etatsVrais('2025', '2026-03-31');
+  const o = fauxOutlook();
+  const st = fauxEtat();
+  const poses = [];
+  const deps = { ...st, jeton: async () => 'jeton', f: o.f, poser: async (q) => { poses.push(q.cle); }, tache: async () => {} };
+  const r1 = await demandesSeules(etats, '2026-12-06', true, deps);
+  assert.equal(r1.brouillons, 5, 'plafond de 5 brouillons par passage');
+  assert.ok(r1.reste > 0);
+  assert.ok(!poses.some((k) => /boostinvest/.test(k)), 'Boost Invest plus suivie : aucune question');
+  const faits = Object.keys(st.kv.get('brouillons-papiers'));
+  assert.equal(faits.length, 5);
+  // passages suivants : les 5 déjà faits ne sont jamais refaits, les autres viennent 5 par 5
+  let tours = 0;
+  while ((await demandesSeules(etats, '2026-12-06', true, deps)).brouillons && tours < 20) tours++;
+  assert.equal(new Set(o.posts).size, o.posts.length, 'aucun objet créé deux fois');
+  assert.equal((await demandesSeules(etats, '2026-12-07', true, deps)).brouillons, 0, 'tout est fait : plus rien');
+  // coupure : Supabase tombe au milieu du passage, puis revient
+  const o2 = fauxOutlook(), st2 = fauxEtat(3);
+  const deps2 = { ...st2, jeton: async () => 'jeton', f: o2.f, tache: async () => {} };
+  const ra = await demandesSeules(etats, '2026-12-06', true, deps2);
+  assert.ok(ra.erreurs.some((e) => /Supabase 503/.test(e)));
+  const rb = await demandesSeules(etats, '2026-12-06', true, { ...deps2, etatEcrire: async (k, v) => { st2.kv.set(k, JSON.parse(JSON.stringify(v))); } });
+  assert.ok(rb.brouillons >= 0);
+  assert.equal(new Set(o2.posts).size, o2.posts.length, 'pas de doublon après la coupure');
+  // alerte du 30 avril : « prêts dans Outlook » seulement si créés ; sans connexion Outlook → « à préparer »
+  const part = [etat([{ id: 'letrident', nom: 'Le Trident (SCI)', docs: [{ id: 'bilan', nom: 'Bilan et liasse', collecte: 'toi', cases: [{ periode: '2026', etat: 'manque' }] }] }], 'participations', 'Sociétés (contrôle)')];
+  const taches = [];
+  await demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => null, tache: async (t) => { taches.push(t); } });
+  assert.match(taches[0].detail, /brouillon à préparer pour Le Trident/);
+  const o3 = fauxOutlook();
+  await demandesSeules(part, '2027-05-02', true, { ...fauxEtat(), jeton: async () => 'j', f: o3.f, tache: async (t) => { taches.push(t); } });
+  assert.deepEqual(o3.posts, ['Déclaration 2072 2026 – Le Trident']);
+  assert.match(taches[1].detail, /brouillon prêt dans Outlook pour Le Trident/);
+});
+
+test('relecture 4 : noms de fournisseur banque normalisés (cb, carte, paiement, par, villes, dates)', () => {
+  assert.equal(fournisseurDuLibelle('CB SNCF CONNECT 06/11 PARIS'), 'sncf connect');
+  assert.equal(fournisseurDuLibelle('CARTE X1234 SNCF CONNECT'), 'sncf connect');
+  assert.equal(fournisseurDuLibelle('PAIEMENT PAR CARTE SNCF CONNECT PARIS'), 'sncf connect');
+  assert.equal(fournisseurDuLibelle('CARTE X1234 12/03 ZORGLUB SARL'), 'zorglub');
+  assert.equal(fournisseurDuLibelle('PRLV SEPA OHM ENERGIE REF 12345'), 'ohm energie');
+});
+
+test('relecture 4 : veille banque une fois par nuit, déjà demandés retirés avant le plafond, plafond 3 par jour', async () => {
+  const st = fauxEtat(), poses = [];
+  const deps = { ...st, poser: async (q) => { poses.push(q.cle); } };
+  const op = (l) => ({ date: '2026-12-01', libelle: l, montant: 10 });
+  const etats = (ops) => [{ societe: 'fci', banque: { aJustifier: ops } }];
+  const v0 = await veilleBanque(etats([op('PRLV SEPA ANCIEN UN'), op('PRLV SEPA ANCIEN DEUX')]), '2026-12-05', deps);
+  assert.deepEqual(v0, { premier: true, questions: 0 }, '1er passage : mémoire remplie, aucune question');
+  const ops = etats([op('PRLV SEPA ANCIEN UN'), op('PRLV SEPA ANCIEN DEUX'), op('CB SNCF CONNECT 06/11 PARIS'), op('CARTE X1 SNCF CONNECT'), op('PRLV ZORGLUB'), op('PRLV GLOUBI'), op('PRLV BOULGA')]);
+  const v1 = await veilleBanque(ops, '2026-12-06', deps);
+  assert.equal(v1.questions, 3);
+  assert.deepEqual(poses, ['veille:banque:sncf connect', 'veille:banque:zorglub', 'veille:banque:gloubi'], 'les anciens ne prennent pas la place des nouveaux ; SNCF une seule fois');
+  assert.deepEqual(await veilleBanque(ops, '2026-12-06', deps), { deja: true, questions: 0 }, 'une seule fois par nuit');
+  // le lendemain : le reste (boulga) ; le plafond du jour est partagé avec les mails
+  const v2 = await veilleBanque(ops, '2026-12-07', deps);
+  assert.equal(v2.questions, 1);
+  assert.equal(poses.at(-1), 'veille:banque:boulga');
+  assert.deepEqual(st.kv.get('veille-quota'), { jour: '2026-12-07', n: 1 });
+});
+
+test('relecture 4 et 8 : étape veille du tri : 1er passage, pubs ignorées, config et historique connus, 3 questions par jour', async () => {
+  const { ignorerVeille } = await import('../api/_tri.js');
+  const mail = (address, o = {}) => ({ id: address, from: { emailAddress: { name: 'X', address } }, hasAttachments: true, subject: 'Facture', ...o });
+  const st = fauxEtat(), poses = [];
+  const deps = (auj) => ({ ...st, auj, poser: async (q) => { poses.push(q.cle); }, ignorer: (m) => ignorerVeille(m, { newsletters: new Set(['lettre@info.fr']) }),
+    historique: async () => ['ancien@client.fr'], config: { contacts: { gerant: { mail: 'Gerant@SCI.fr' } } } });
+  const r0 = await veilleMails([mail('deja@boite.fr')], deps('2026-12-06'));
+  assert.deepEqual(r0, { premier: true, questions: 0, enAttente: 0 });
+  assert.ok(st.kv.get('veille-expediteurs').adresses.includes('ancien@client.fr'), 'historique gardé en mémoire');
+  const inbox = [mail('deja@boite.fr'), mail('ancien@client.fr'), mail('gerant@sci.fr'), mail('promo@temu.com'), mail('lettre@info.fr'),
+    mail('n1@a.fr'), mail('n2@a.fr'), mail('n3@a.fr'), mail('n4@a.fr'), mail('n5@a.fr')];
+  const r1 = await veilleMails(inbox, deps('2026-12-06'));
+  assert.equal(r1.questions, 3);
+  assert.deepEqual(poses, ['veille:mail:n1@a.fr', 'veille:mail:n2@a.fr', 'veille:mail:n3@a.fr'], 'pub (temu), newsletter, config et historique : jamais demandés');
+  assert.equal((await veilleMails(inbox, deps('2026-12-06'))).questions, 0, 'plafond de 3 PAR JOUR, pas par passage');
+  const r3 = await veilleMails(inbox, deps('2026-12-07'));
+  assert.equal(r3.questions, 2);
+  assert.deepEqual(poses.slice(3), ['veille:mail:n4@a.fr', 'veille:mail:n5@a.fr']);
+  assert.ok(ignorerVeille(mail('promo@temu.com')), 'pub connue (estPub)');
+  assert.ok(!ignorerVeille(mail('factures@nouveau.fr')));
+});
+
+test('veille : historique = expéditeurs reçus + destinataires des envois', async () => {
+  const lire = async (ch) => (/sentitems/.test(ch) ? { value: [{ toRecipients: [{ emailAddress: { address: 'Notaire@Etude.fr' } }], ccRecipients: [{ emailAddress: { address: 'x' } }] }] }
+    : { value: [{ from: { emailAddress: { address: 'ancien@client.fr' } } }, { from: {} }] });
+  assert.deepEqual(await historiqueAdresses(lire), ['ancien@client.fr', 'notaire@etude.fr']);
+});

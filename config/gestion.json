@@ -148,6 +148,7 @@
         "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|bilan",
        "ou": "expert-comptable de la société"
       },
       {
@@ -172,6 +173,7 @@
         "re": "^(?=.*(?:les ?3 ?m\\b|les trois m\\b))(?=.*(?:compte courant|\\bcca?\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "les3m|cc",
        "ou": "expert-comptable (grand livre ou attestation de solde)"
       }
      ]
@@ -195,6 +197,7 @@
         "re": "^(?=.*(?:free ?riders))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|bilan",
        "ou": "expert-comptable de la société"
       },
       {
@@ -219,6 +222,7 @@
         "re": "^(?=.*(?:free ?riders))(?=.*(?:compte courant|\\bcca?\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "freeriders|cc",
        "ou": "expert-comptable (grand livre ou attestation de solde)"
       }
      ]
@@ -336,6 +340,7 @@
         "re": "^(?=.*(?:trident))(?=.*(?:bilan|liasse|plaquette|\\b20(65|33|72)\\b|^(?!.*(?:approb|approuv|d[ée]p[ôo]t|certificat|d[ée]cision|\\bPV\\b|proc[èe]s|assembl|greffe)).*comptes annuels))"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|bilan",
        "ou": "expert-comptable de la société"
       },
       {
@@ -360,6 +365,7 @@
         "re": "^(?=.*(?:trident))(?=.*(?:compte courant|\\bcca?\\b))"
        },
        "collecte": "comptable",
+       "memeQue": "letrident|cc",
        "ou": "expert-comptable (grand livre ou attestation de solde)"
       }
      ]

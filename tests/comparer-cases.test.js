@@ -9,6 +9,8 @@ test('2024 → 2025 : 5GG n’est plus signalé par son nom (les cases de défic
   const aVoir = c.aVoir.map((x) => x.case);
   assert.ok(!aVoir.includes('5GG') && !c.disparues.some((x) => x.case === '5GG'), '5GG de 2024 = 5GF de 2025, pas une case disparue');
   assert.ok(c.aVoir.every((x) => /^5G[A-J]$/.test(x.case) && /Déficit LMNP de 20\d\d/.test(String(x.texte))), 'seuls des déficits, comparés par année d’origine');
+  // liste exacte (06/12) : seul le cas 5GE/5GF 2025 reste à voir (point « à vérifier » de config/perso.json)
+  assert.deepEqual(c.aVoir.map((x) => [x.case, x.avant, x.apres]), [['5GE', 14219, null], ['5GF', 7718, 7841]]);
   for (const k of ['7JW', '5RO', '5RP', '0VA']) assert.ok(c.disparues.some((x) => x.case === k && x.explication), k);
   assert.ok(!aVoir.includes('DSCA') && !aVoir.includes('DSEA'), 'cause écrite : réforme de la DRI');
   assert.ok(c.variations.some((x) => x.case === '4BA'));

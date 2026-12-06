@@ -70,7 +70,7 @@ test('gestionnaire de api/home.js réellement appelé : deficits, archives, sais
 
 test('routes avec OneDrive et mémoire simulés : déficits faux signalés, archives trouvées, saisie gardée et comparée', () => coupe(async () => {
   const memoire = new Map([['sauvegarde', { quand: new Date().toISOString() }]]);
-  const deps = { jeton: async () => 'at', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); },
+  const deps = { jeton: async () => 'at', aujourdhui: '2026-12-06', lire: async (k) => memoire.get(k) || {}, ecrire: async (k, v) => { memoire.set(k, v); },
     chiffres: async () => ({ fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 1421900 }, { an: 2020, montant: 771800 }] } } }) };
   const json = async (op, q = '', o = {}) => { const res = resDe(); await traiter(op, reqDe(`/api/home?op=${op}&an=2025${q}`, o), res, deps); return { code: res.statusCode, j: JSON.parse(res.corps) }; };
 
@@ -90,14 +90,60 @@ test('routes avec OneDrive et mémoire simulés : déficits faux signalés, arch
   assert.equal(a.j.ok, true);
 
   assert.equal((await json('saisie', '&decl=perso')).j.saisie, null, 'rien de relu : mémoire vide ({}) = pas de saisie');
-  const cases = { ...PERSO.annee2025.cases2042.cases, '1GB': 27565 };
+  // cases cochées (true) envoyées comme l'écran : 1 (champ texte)
+  const cases = { ...Object.fromEntries(Object.entries(PERSO.annee2025.cases2042.cases).map(([k, v]) => [k, v === true ? 1 : v])), '1GB': 27565 };
   const s = await json('saisie', '', { method: 'POST', body: { decl: 'perso', cases } });
   assert.equal(s.code, 200, JSON.stringify(s.j));
   assert.equal(s.j.comparaison.ok, false);
   assert.match(s.j.comparaison.ecarts.join(' '), /1GB/);
   assert.ok(memoire.get('saisie:perso:2025').quand, 'saisie gardée avec sa date');
+  // P7 avec les clés réelles de l'écran (public/apres-depot.js : « 2042 C PRO 5Gx », les 10 envoyées, vides = '0')
+  const ecran = Object.fromEntries([...'ABCDEFGHIJ'].map((l) => [`2042 C PRO 5G${l}`, '0']));
+  Object.assign(ecran, { '2042 C PRO 5GE': '14 219', '2042 C PRO 5GF': '7718' });
+  const s2 = await json('saisie', '', { method: 'POST', body: { decl: 'perso', cases: ecran } });
+  assert.equal(s2.code, 200, JSON.stringify(s2.j));
+  assert.ok(!s2.j.comparaison.enTrop.some((x) => /5G/.test(x.case)), 'déficits 5G : contrôlés par P7, pas « en trop »');
+  assert.ok(memoire.get('saisie:perso:2025').manuel, 'la nouvelle saisie remplace la saisie manuelle précédente');
   const d2 = await json('deficits');
   assert.equal(d2.j.source, 'relu sur impots.gouv');
+  assert.equal(d2.j.ok, true, `clés « 2042 C PRO 5GE/5GF » lues (pas de faux rouge) : ${d2.j.ecarts}`);
+  assert.deepEqual(d2.j.lignes.map((x) => [x.case, x.declare, x.monQG]), [['5GE', 14219, 14219], ['5GF', 7718, 7718]]);
+  // une seule case 5GF fausse : écart rouge sur cette case
+  const s3 = await json('saisie', '', { method: 'POST', body: { decl: 'perso', cases: { ...ecran, '2042 C PRO 5GF': '7841' } } });
+  assert.equal(s3.code, 200);
+  const d3 = await json('deficits');
+  assert.equal(d3.j.ok, false);
+  assert.match(d3.j.ecarts.join(' '), /Case 5GF \(déficit de 2020\) : impots.gouv dit 7\s841 €, Mon QG 7\s718 €/);
+}));
+
+test('année pas encore relue : « rien de relu », jamais « impots.gouv dit 0 € » ; années hors bornes refusées', () => coupe(async () => {
+  let registreLu = false;
+  const deps = { jeton: async () => 'at', lire: async () => ({}), ecrire: async () => {}, aujourdhui: '2026-12-06',
+    chiffres: async () => { registreLu = true; return { fiscal: { deficitsParAn: { debut: [{ an: 2019, montant: 100 }] } } }; } };
+  const json = async (op, q) => { const res = resDe(); await traiter(op, reqDe(`/api/home?op=${op}${q}`), res, deps); return { code: res.statusCode, j: JSON.parse(res.corps) }; };
+  const d = await json('deficits', '&an=2026');
+  assert.equal(d.code, 200);
+  assert.equal(d.j.rienRelu, true);
+  assert.equal(d.j.ok, null);
+  assert.deepEqual(d.j.ecarts, []);
+  assert.match(d.j.message, /pas encore relue/);
+  assert.equal(registreLu, false);
+  for (const op of ['deficits', 'archives', 'saisie', 'planb', 'feuille', 'suivi']) {
+    assert.equal((await json(op, '&an=2019&decl=perso')).code, 400, `${op} : année avant 2020 refusée`);
+    assert.equal((await json(op, '&an=2028&decl=perso')).code, 400, `${op} : année trop lointaine refusée`);
+  }
+}));
+
+test('op=saisie : corps trop gros (413) et formes interdites (400), rien n\'est écrit', () => coupe(async () => {
+  let ecrit = false;
+  const deps = { jeton: async () => 'at', lire: async (k) => (k === 'sauvegarde' ? { quand: new Date().toISOString() } : {}), ecrire: async () => { ecrit = true; } };
+  const post = async (body) => { const res = resDe(); await traiter('saisie', reqDe('/api/home?op=saisie&an=2025', { method: 'POST', body }), res, deps); return res.statusCode; };
+  const gros = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`C${i}`, 'x'.repeat(300)]));
+  assert.equal(await post({ decl: 'perso', cases: gros }), 413);
+  assert.equal(await post({ decl: 'perso', cases: [1, 2] }), 400);
+  assert.equal(await post({ decl: 'perso', cases: { '5GF': { a: 1 } } }), 400);
+  assert.equal(await post({ decl: 'perso', totaux: { Total: 'douze' } }), 400);
+  assert.equal(ecrit, false);
 }));
 
 test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso : déficits (P7) et archives (P9)', () => {
@@ -106,6 +152,8 @@ test('écran : sous chaque feuille, formulaire des montants relus (FC3) ; perso 
   acorn.parse(js, { ecmaVersion: 'latest', sourceType: 'script' });
   assert.match(js, /op=saisie/); assert.match(js, /op=deficits/); assert.match(js, /op=archives/);
   assert.match(js, /data-case=/); assert.match(js, /depuisPdf: true/);
-  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, an\)/);
+  assert.match(js, /2042 C PRO 5G\$\{l\}/, 'perso : cases 5GA à 5GJ dans le formulaire, avec la clé « 2042 C PRO 5Gx »');
+  assert.match(js, /rienRelu/, '« non relu » montré, jamais « aucun écart »');
+  assert.match(lireF('public/feuille.js'), /window\.apresDepot\(el, j\.feuille, decl, String\(j\.an\)\)/);
   for (const h of ['perso', 'lmnp', 'fci', 'chelsy']) assert.match(lireF(`public/${h}.html`), /<script src="\/apres-depot\.js\?v=\d+"><\/script>\s*<script src="\/feuille\.js/);
 });

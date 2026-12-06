@@ -116,6 +116,11 @@ const DOC_A_GARDER = /attestation fiscale|fiscal|imp[oô]ts?\b|\bIFU\b|d[ée]cla
 export const estConnexion = (m) => (AUTO.test(adr(m)) && SUJET_CONNEXION.test(m.subject || '')) || SUJET_AVIS.test(m.subject || '')
   || (SUJET_DOC_DISPO.test(m.subject || '') && !DOC_A_GARDER.test(m.subject || ''));
 
+// 06/12 (COL8, relecture) : mails jamais pris pour un « nouveau papier à suivre ? » : pubs connues, mails de connexion,
+// newsletters, envois en masse, expéditeurs que Franck a fait ranger.
+/** @param {any} m @param {{ newsletters?: Set<string>, masse?: Set<string>, reglesFranck?: Record<string, any> }} [o] */
+export const ignorerVeille = (m, { newsletters = new Set(), masse = new Set(), reglesFranck = {} } = {}) =>
+  estPub(m) || estConnexion(m) || newsletters.has(m.id) || masse.has(m.id) || enMasse(m) || reglesFranck[adr(m).toLowerCase()] === true;
 // ---------- Règles des mails : fichier unique OneDrive « passages/mails.md » (décision du 04/11) ----------
 // Les sections « (lu par le code) » remplacent les listes ci-dessus ; si le fichier ne se lit pas, on garde les listes du code.
 const FICHIER_REGLES = '/me/drive/root:/05 - Projets/56.Mon QG appli/passages/mails.md:/content';
@@ -513,6 +518,17 @@ export async function trierMails({ force = false, direct = false, nuit = false }
       } catch (e) { console.warn('adresse de rangement', e.message); lmnp.echecs.push('adresse de rangement : ' + e.message); }
     }
   } catch (e) { console.warn('lmnp mails', e.message); lmnp.echecs.push(e.message); } });
+
+  // 06/12 (COL8) : expéditeur jamais vu avec pièce jointe → « nouveau papier à suivre ? » (règles : P.veilleMails, api/_papiers_demandes.js)
+  if (!nuit && coeurActif()) await etape('veille expéditeurs', 8000, async () => { try {
+    const P = await import('./_papiers_demandes.js');
+    const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+    const { coeur } = await import('./_coeur/index.js'); const k = coeur({ qui: 'tri' });
+    const config = await import('./_config.js');
+    const r = await P.veilleMails(inbox, { etatLire, etatEcrire, poser: (q) => k.poserQuestion(q), config, auj: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()),
+      ignorer: (m) => ignorerVeille(m, { newsletters, masse, reglesFranck: /** @type {any} */ (reglesFranck) }), historique: () => P.historiqueAdresses((ch) => gget(j.at, ch)) });
+    if (r.questions || r.premier) console.log('veille expéditeurs :', JSON.stringify(r));
+  } catch (e) { console.warn('veille expéditeurs', e.message); } });
 
   // J'attends tout seul (avant de ranger : les réponses sont encore dans la boîte de réception)
   let att = { ajoutees: 0, recues: 0 };

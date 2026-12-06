@@ -24,15 +24,15 @@
 
   async function remplir(el) {
     el.dataset.fait = '1';
-    // 05/12 : année de la PROCHAINE déclaration (de juin à décembre : l'année en cours ; de janvier à mai : l'année passée)
-    const auj = new Date(), decl = el.dataset.decl, an = el.dataset.an || String(auj.getMonth() >= 5 ? auj.getFullYear() : auj.getFullYear() - 1);
+    // 06/12 : sans data-an, l'année est choisie par le serveur (règle unique api/_calendrier.js › anneeSuivie) et renvoyée
+    const decl = el.dataset.decl, demande = el.dataset.an ? `&an=${encodeURIComponent(el.dataset.an)}` : '';
     el.innerHTML = '<p class="charge">Feuille de contrôle…</p>';
     try {
-      const r = await fetch(`/api/home?op=feuille&decl=${encodeURIComponent(decl)}&an=${encodeURIComponent(an)}`, { credentials: 'same-origin' });
+      const r = await fetch(`/api/home?op=feuille&decl=${encodeURIComponent(decl)}${demande}`, { credentials: 'same-origin' });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.message || j.error || 'Erreur ' + r.status);
-      el.innerHTML = rendu(j.feuille, decl, an);
-      if (j.feuille && window.apresDepot) window.apresDepot(el, j.feuille, decl, an); // 06/12 (FC3, P7, P9) : public/apres-depot.js
+      el.innerHTML = rendu(j.feuille, decl, String(j.an));
+      if (j.feuille && window.apresDepot) window.apresDepot(el, j.feuille, decl, String(j.an)); // 06/12 (FC3, P7, P9) : public/apres-depot.js
     } catch (e) { el.innerHTML = `<section class="bloc"><p class="erreur">Feuille de contrôle illisible : ${esc(e.message)}</p></section>`; }
   }
 

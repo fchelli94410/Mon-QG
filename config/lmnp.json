@@ -410,6 +410,10 @@
   {
    "id": "saintmaurice",
    "nom": "Saint-Maurice",
+   "residencePrincipale": true,
+   "nuitsMax": 120,
+   "nuitsMaxConfirme": false,
+   "nuitsMaxNote": "Résidence principale louée : 120 nuits par an au plus ; la commune peut abaisser la limite à 90 (loi du 19/11/2024) : à vérifier en mairie, puis mettre nuitsMax et nuitsMaxConfirme à jour (L13, 06/12/2026).",
    "nomCourt": "Saint-Maurice",
    "type": "bien",
    "gestion": "Toi (courte durée)",

@@ -53,6 +53,10 @@ Garder l'export dans le dossier de l'année (à côté de la feuille signée).
    registre (déficit restant de chaque année). Préremplissage par l'administration : **à vérifier** sur la notice 2027.
    Une valeur dans les cases BIC « autres que locations meublées » (5RN à 5RW) = sans doute un déficit LMNP écrit deux fois
    (déclaration des revenus 2024).
+   **Non gérées par Mon QG** (2042 C PRO des revenus 2025) : location meublée au réel du déclarant 2 et des personnes à
+   charge (5OA, 5PA bénéfice ; 5OY, 5PY déficit) et micro-BIC (recettes 5NG, 5NH, 5NI, 5OG, 5OH, 5OI, 5PG, 5PH, 5PI).
+   Franck déclare seul, au réel : une valeur dans l'une de ces cases est à vérifier à la main (Mon QG la montre en point
+   « à vérifier » sous la feuille perso, sans la contrôler).
 5. Taper le reste dans l'ordre de l'export : 5NA ou 5NY, 4BA et la 2044, 7JW (Pinel), DRI (DSAE, DSEC, DSAA), 3916 et 8UU.
 6. Relire chaque case saisie contre l'export (cocher la colonne « relu »), puis signer.
 7. Télécharger le PDF de la déclaration et l'accusé, les ranger dans « 31 - Impôts » ; ranger l'avis d'impôt dès qu'il arrive.
@@ -79,3 +83,5 @@ Dans `config/calendrier.json` (règle et source de chaque date). Sans Mon QG : d
 - Garder l'export coché, l'accusé, le PDF de la déclaration ; plus tard l'avis d'impôt (exigence P9).
 - Quand Mon QG remarche : recopier les montants relus sur impots.gouv (route `op=saisie`, exigence FC3) ; Mon QG signale
   tout écart case par case, et compare les déficits 5GA à 5GJ au registre (route `op=deficits`, exigence P7).
+  Une saisie recopiée à la main passe toujours avant la lecture du PDF (les deux sont gardées). Rien de relu, ou PDF où
+  aucune case n'est trouvée : Mon QG dit « non relu », jamais « aucun écart ».
