@@ -773,7 +773,7 @@ export function projeter(ch, { tmi = 30, plus = {} } = {}) {
   };
 }
 
-async function lireOnglet(at, chemin, onglet) {
+export async function lireOnglet(at, chemin, onglet) { // 06/12 (V4) : exportée pour le contrôle quotidien
   const r = await g(at, cheminApi(chemin) + `:/workbook/worksheets('${encodeURIComponent(onglet)}')/usedRange(valuesOnly=true)?$select=values`);
   if (!r) return null;
   return enObjets(r.values);
