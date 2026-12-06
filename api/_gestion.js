@@ -397,7 +397,7 @@ export async function relevesPourBanque(at, soc, an, lus, lire = null) {
 const CONSIGNE_ENTREES = 'Chaque entrée de entrees.questions est une question obligatoire : demande à Franck ce que c’est (ou prouve-le sur un papier), puis decider_gestion avec cle = entrees.questions[].cle et la réponse.';
 /** 05/12 (COL5) : débits des relevés de FCI ou Chelsy jugés contre les fichiers de la société ; null = pas de relevés configurés
  * @param {any} at @param {any} soc @param {number} an @param {Map<string, any>} lus @param {Record<string, string>} decisions @param {any} [lire] */
-export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
+export async function debitsSociete(at, soc, an, lus, decisions, lire = null, deps = /** @type {{ paypal?: () => Promise<any>, aujourdhui?: string }} */ ({})) {
   // 06/12 (COL5 perso) : relevés perso déjà pointés par le robot LMNP ; on reprend son résultat (lire = contenu du pointage, tests)
   if (soc.id === 'perso') {
     if (!PERSO.releves) return { juge: null, erreurs: [] };
@@ -406,7 +406,13 @@ export async function debitsSociete(at, soc, an, lus, decisions, lire = null) {
     if (!p || !Array.isArray(p.lignes)) return { juge: null, erreurs: [`débits perso non jugés : pointage LMNP ${an} pas encore déposé (robot lmnp-pointage)`] };
     const { jugerDebitsPerso } = await import('./_banque_societe.js');
     const juge = jugerDebitsPerso(p, PERSO.releves);
-    return { juge: { ...juge, lignes: undefined, consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
+    // 06/12 (fin COL5 perso) : PayPal perso (relevé lu, à fournir ou non vérifié : api/_banque_perso.js) ; jamais vert sans relevé
+    const bp = await import('./_banque_perso.js');
+    const auj = deps.aujourdhui || aujourdhuiParis(), lirePaypal = () => bp.etatPaypal(an, { ...(lire ? { lister: async () => { throw new Error('lecture PayPal non fournie'); }, lire: async () => '' } : bp.paypalOneDrive(at, an)), aujourdhui: auj });
+    const p0 = await (deps.paypal || (() => (lire ? lirePaypal() : bp.paypalPartage(an, lirePaypal))))().catch((e) => { if (e.reconnect) throw e; return { etat: 'non vérifié', erreur: `relevé PayPal non vérifié : ${e.message}` }; });
+    // relevé de l'année N demandé à partir du 15/01/N+1 seulement : avant, jamais bloquant (Ligne d'arrivée, bilan de nuit)
+    const paypal = { ...p0, du: auj >= bp.paypalDemandeLe(Number(an)) };
+    return { juge: { ...juge, lignes: undefined, paypal, bloquantDebits: juge.bloquant, bloquant: juge.bloquant || (paypal.du && paypal.etat !== 'lu'), consigne: juge.voirLmnp.aJustifier ? `${juge.voirLmnp.aJustifier} débit(s) des comptes perso à justifier dans l'outil LMNP (etat_lmnp, banque) : decider_lmnp accepte « perso ».` : undefined }, erreurs: [] };
   }
   const { FCI, CHELSY } = await import('./_config.js');
   const rcfg = /** @type {any} */ ({ fci: FCI, chelsy: CHELSY })[soc.id]?.releves;

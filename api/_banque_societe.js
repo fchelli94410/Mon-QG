@@ -149,14 +149,19 @@ export function jugerDebitsPerso(pointage, rcfg, maintenant = Date.now()) {
   const comptes = (rcfg && rcfg.comptes) || [];
   const raisonPerso = rcfg && rcfg.perso ? (rcfg.perso instanceof RegExp ? rcfg.perso : new RegExp(rcfg.perso, 'i')) : /^$/;
   const duCompte = (l) => comptes.some((c) => String(l.compte || '') === c || String(l.compte || '').startsWith(c + ' '));
-  const lignes = [], voirLmnp = { total: 0, aJustifier: 0 };
+  const lignes = [], voirLmnp = { total: 0, aJustifier: 0, enRetard: 0 }, autres = [];
+  // 06/12 (fin COL5 perso) : comptes pointés mais pas repris ici (LCL, bunq) : listés avec leur raison et leurs débits, jamais tus
+  const nonRepris = ((rcfg && rcfg.nonRepris) || []).map((n) => ({ compte: n.compte, raison: n.raison, debits: 0 }));
   for (const l of ((pointage && pointage.lignes) || [])) {
-    if (!l || l.sens === 'credit' || !duCompte(l)) continue;
+    if (!l || l.sens === 'credit') continue;
+    if (!duCompte(l)) { const n = nonRepris.find((x) => String(l.compte || '') === x.compte || String(l.compte || '').startsWith(x.compte + ' ')); if (n) n.debits++; continue; }
     const perso = (l.statut === 'sans facture' && raisonPerso.test(String(l.raison || ''))) || (l.statut === 'décidé' && /^perso/i.test(String(l.raison || '')));
     if (perso || !STATUTS_BANQUE.has(l.statut)) { lignes.push(l); continue; }
     voirLmnp.total++;
-    if (l.statut === 'à justifier') voirLmnp.aJustifier++;
+    if (l.statut === 'à justifier') { voirLmnp.aJustifier++; autres.push(l); }
   }
+  // un « à justifier » de plus de 45 jours sur un compte perso bloque aussi le perso (il peut être perso tant qu'il n'est pas tranché)
+  voirLmnp.enRetard = jugerBanque(autres, maintenant).enRetard.length;
   const juge = jugerBanque(lignes, maintenant);
-  return { ...juge, aJustifier: [], voirLmnp, maj: (pointage && pointage.maj) || null, source: 'pointage LMNP', lignes };
+  return { ...juge, bloquant: juge.bloquant || voirLmnp.enRetard > 0, aJustifier: [], voirLmnp, nonRepris, maj: (pointage && pointage.maj) || null, source: 'pointage LMNP', lignes };
 }

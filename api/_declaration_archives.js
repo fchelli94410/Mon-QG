@@ -72,3 +72,36 @@ export async function archivesIR(at, revenus, { aujourdhui, calendrier } = /** @
   const lim = ((calendrier && calendrier.echeances) || []).find((x) => x.id === `revenus-${revenus}`);
   return archivesAnnee(await fichiersImpots(at), revenus, { aujourdhui, dateLimite: lim ? lim.date || null : null });
 }
+
+/**
+ * P9, bilan de nuit (06/12) : pièces attendues. Revenus de l'an dernier (N = année en cours − 1) : déclaration après fin juin
+ * N+1, avis après fin septembre N+1. Avis des revenus N−1 (année d'avant) : encore attendu tant qu'il n'est pas trouvé, même
+ * après le 1er janvier. `trouves` = pièces déjà trouvées une nuit précédente (état `archives-ir:trouves`) : plus cherchées.
+ * @param {string} aujourdhui AAAA-MM-JJ @param {{ revenus: number, nature: string }[]} [trouves]
+ */
+export function attendusArchivesNuit(aujourdhui, trouves = []) {
+  const n = Number(aujourdhui.slice(0, 4)) - 1;
+  return [
+    { revenus: n - 1, nature: 'avis', depuis: `${n}-09-30`, quoi: `l’avis d’impôt sur les revenus ${n - 1}`, quand: `fin septembre ${n}` },
+    { revenus: n, nature: 'declaration', depuis: `${n + 1}-06-30`, quoi: `la déclaration des revenus ${n}`, quand: `fin juin ${n + 1}` },
+    { revenus: n, nature: 'avis', depuis: `${n + 1}-09-30`, quoi: `l’avis d’impôt sur les revenus ${n}`, quand: `fin septembre ${n + 1}` }
+  ].filter((x) => aujourdhui > x.depuis && !trouves.some((t) => t.revenus === x.revenus && t.nature === x.nature));
+}
+/** Pièces attendues présentes dans les fichiers trouvés. @param {{ revenus: number, nature: string }[]} attendus @param {{ nom: string, dossier: string }[]} fichiers */
+export function presentsArchives(attendus, fichiers) {
+  return attendus.filter((x) => fichiers.some((f) => natureFichier(f.nom) === x.nature && anneeRevenus(f.nom, f.dossier.split('/').at(-1)) === x.revenus));
+}
+
+/**
+ * Signaux de la nuit : mineurs (papier en retard, spécifications § 7). Recherche OneDrive en échec = « non vérifié », jamais « présent ».
+ * @param {{ fichiers?: { nom: string, dossier: string }[] | null, erreur?: string | null, aujourdhui: string, trouves?: { revenus: number, nature: string }[] }} o
+ * @returns {{ decl: string, message: string, bloquant: boolean }[]}
+ */
+export function signauxArchivesNuit({ fichiers = null, erreur = null, aujourdhui, trouves = [] }) {
+  const attendus = attendusArchivesNuit(aujourdhui, trouves);
+  if (!attendus.length) return [];
+  if (erreur || !fichiers) return [{ decl: 'perso', message: `archives IR (${[...new Set(attendus.map((x) => x.revenus))].join(', ')}) non vérifiées : recherche OneDrive en échec (${erreur || 'pas de réponse'})`, bloquant: false }];
+  const presents = presentsArchives(attendus, fichiers);
+  return attendus.filter((x) => !presents.includes(x))
+    .map((x) => ({ decl: 'perso', message: `PDF de ${x.quoi} introuvable dans « ${RACINE_IMPOTS} » (attendu depuis ${x.quand}) : le télécharger sur impots.gouv et le ranger`, bloquant: false }));
+}
