@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { jugerEntreesLMNP, entreesDuPointage, deciderEntreeLMNP } from '../api/_lmnp_entrees.js';
 
 const j = JSON.parse(fs.readFileSync(new URL('./registre-2026.json', import.meta.url), 'utf8'));
@@ -26,14 +27,29 @@ test('loyer viré en direct reconnu dans le registre (même montant, même mois 
   assert.equal(r.questions[0].cle, 'banque|bunq Montevrain|2026-02-10|691.47|c');
 });
 
-test('recette « Compté : Non » : le registre dit ce que c’est : classée « hors recettes » (marqueur affiché), jamais à deviner', () => {
+test('recette « Compté : Non » : même montant à ±3 jours ne prouve pas que c’est elle : question obligatoire qui cite la ligne, jamais classée d’office', () => {
   const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 3700, 'VIR SEPA GERVAIS LOCATION')], recettes });
-  assert.equal(r.lignes[0].statut, 'classée');
-  assert.equal(r.lignes[0].sorte, 'hors recettes');
-  assert.equal(r.horsRecettes[0].cle, 'banque|BRED|2026-03-10|3700.00|c');
-  assert.match(r.horsRecettes[0].lib, /Gervais.*Compté : Non.*hors recettes/);
-  assert.equal(r.bloquant, false);
+  assert.equal(r.lignes[0].statut, 'question');
+  assert.equal(r.questions[0].cle, 'banque|BRED|2026-03-10|3700.00|c');
+  assert.equal(r.questions[0].nonComptee, true);
+  assert.match(r.questions[0].question, /Gervais.*Compté : Non.*hors recettes.*ou une recette à compter/);
+  assert.equal(r.bloquant, true);
+  assert.equal(r.horsRecettes, undefined);
   assert.equal(r.lignes.filter((l) => l.statut === 'à vérifier').length, 0);
+  // réponse de Franck : décidée
+  const d = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 3700, 'VIR SEPA GERVAIS LOCATION')], recettes, decisions: { 'banque|BRED|2026-03-10|3700.00|c': 'caution, hors recettes', 'libelle|banque|BRED|2026-03-10|3700.00|c': 'VIR SEPA GERVAIS LOCATION' } });
+  assert.equal(d.lignes[0].statut, 'décidée');
+  assert.equal(d.bloquant, false);
+});
+
+test('relecture du 06/12 : un loyer du même montant qu’une ligne « Compté : Non » n’est jamais passé hors recettes en silence', () => {
+  const ligneNon = { Date: '10/03/2026', Bien: 'Saint-Maurice', Source: 'Dupont', Objet: 'Caution', Montant: '800', 'Compté': 'Non' };
+  const r = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-12', 800, 'VIR DUPONT LOYER')], recettes: [ligneNon] });
+  assert.equal(r.lignes[0].statut, 'question');
+  assert.match(r.questions[0].question, /800,00 €.*Dupont, Caution.*Compté : Non/);
+  // la ligne ne sert qu'une fois : la 2e entrée de 800 € est une question « c'est quoi ? » ordinaire
+  const r2 = jugerEntreesLMNP({ entrees: [e('BRED', '2026-03-10', 800, 'VIR DUPONT'), e('BRED', '2026-03-11', 800, 'VIR DUPONT')], recettes: [ligneNon] });
+  assert.deepEqual(r2.questions.map((q) => !!q.nonComptee), [true, false]);
 });
 
 test('« 7 x 799 » au registre : 7 loyers de 799 € classés, le 8e (hors période) est une question', () => {
@@ -78,6 +94,45 @@ test('historique annuel des versements d’une plateforme rangé dans le bien du
   const r = jugerEntreesLMNP({ entrees, recettes, charges, versements: ['LMNP26/Saint-Maurice/2026 - Booking - Historique des versements - Saint-Maurice.pdf', 'LMNP26/Arles/2025 - Booking - Historique des versements - Arles.pdf'], auj: '2026-12-06' });
   assert.deepEqual(entrees.map((x) => ligne(r, x.date, x.montant).statut), ['classée', 'classée', 'question']);
   assert.match(ligne(r, '2026-08-06', 640.5).lib, /historique 2026 des versements rangé/);
+});
+
+test('relecture du 06/12 : relevé de versement du mois jamais pris pour l’historique de l’année ; compte sans bien attitré : l’historique ne couvre rien', () => {
+  // relevé de mars sans montant dans le nom : pas un historique, l'Airbnb de novembre n'est pas couvert
+  const mars = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB PAYMENTS')], recettes: [], versements: ['LMNP26/Arles/2026-03-15 - Airbnb - Relevé de versement.pdf', 'LMNP26/Arles/2026-03 - Airbnb - Historique.pdf', 'LMNP26/Arles/2026 - Airbnb - Relevé de versement annuel.pdf'], auj: '2026-12-06' });
+  assert.equal(mars.lignes[0].statut, 'pièce attendue');
+  // compte sans bien attitré (biensCompte) : l'historique d'Arles ne couvre pas ses entrées
+  const libre = jugerEntreesLMNP({ entrees: [e('Compte inconnu', '2026-11-06', 640.5, 'VIR BOOKING.COM BV')], recettes: [], versements: ['LMNP26/Arles/2026 - Booking - Historique des versements - Arles.pdf'], auj: '2026-12-06' });
+  assert.equal(libre.lignes[0].statut, 'pièce attendue');
+  // vrai historique annuel, compte attitré : couvert
+  const ok = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-11-20', 5000, 'VIR AIRBNB PAYMENTS')], recettes: [], versements: ['LMNP26/Arles/Airbnb - transactions 2026 - Arles.csv'], auj: '2026-12-06' });
+  assert.equal(ok.lignes[0].statut, 'classée');
+});
+
+test('relecture du 06/12 : versement de plateforme en retard : les règles du relevé passent d’abord (virement entre tes comptes), sinon question qui nomme la pièce', () => {
+  const r = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-03-06', 120, 'VIR AIRBNB PAYMENTS')], recettes: [], auj: '2026-06-01' });
+  assert.equal(r.lignes[0].statut, 'question');
+  assert.equal(r.questions[0].piece !== undefined, true);
+  assert.match(r.questions[0].question, /attendu depuis le 15\/05\/2026 : relevé de versement Airbnb/);
+  // libellé de plateforme mais virement de Franck vers lui-même (règle « entre tes comptes ») : classé, pas de question
+  const v = jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-03-06', 120, 'VIR SEPA FRANCK CHELLI REMB AIRBNB')], recettes: [], auj: '2026-06-01' });
+  assert.equal(v.lignes[0].statut, 'classée');
+  assert.equal(v.lignes[0].sorte, 'virement interne');
+  assert.equal(v.lignes[0].piece, undefined);
+  // dans le délai : pièce attendue (pas encore de règle appliquée)
+  assert.equal(jugerEntreesLMNP({ entrees: [e('Crédit Agricole', '2026-03-06', 120, 'VIR AIRBNB PAYMENTS')], recettes: [], auj: '2026-05-01' }).lignes[0].statut, 'pièce attendue');
+});
+
+test('relecture du 06/12 : ligne d’arrivée : pièces de plateforme attendues comptées à l’écran (pas seulement dans etat_lmnp)', async () => {
+  const AN = new Date().getFullYear();
+  const app = { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] };
+  const banque = { bloquant: false, bloquantDebits: false, entrees: { questions: [], piecesAttendues: [{ cle: 'a' }, { cle: 'b' }] } };
+  const rep = (u) => (u === `/api/gestion?s=fci&an=${AN}` ? { groupes: [{ docs: [{ cases: [{ etat: 'ok' }] }] }], banque } : { erreur: 'x' });
+  const ctx = { document: { getElementById: () => app }, window: { QG_lisible: (m) => m }, fetch: async (u) => ({ status: 200, ok: true, json: async () => rep(u) }), console, Date, URL, setTimeout };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL('../public/comptes.js', import.meta.url), 'utf8'), ctx);
+  await new Promise((r) => setTimeout(r, 100));
+  const i = app.innerHTML.indexOf('<span class="arr-nom">FCI</span>'), l = app.innerHTML.slice(i, app.innerHTML.indexOf('</a>', i));
+  assert.match(l, /banque : 2 pièces de plateforme attendues/);
+  assert.match(l, /99 %/);
 });
 
 test('limite de la pièce : 15 du mois M+2, passage d’année compris', async () => {

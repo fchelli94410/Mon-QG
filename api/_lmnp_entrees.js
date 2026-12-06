@@ -6,19 +6,22 @@
 //   jour), libellé gardé (clé libelle|…) : si le relevé dit autre chose, la question revient (même règle que les sociétés) ;
 // - classée : recette du registre (même montant, date à ±3 jours ; ligne datée du mois seulement = ce mois à ±3 jours ; ligne
 //   « (7 x 799) » = 7 entrées de 799 jusqu'à la fin de son mois), une ligne ne sert qu'une fois et seulement sur un compte qui paie
-//   ce bien (config/pointage.json › biensCompte) ; ligne « Compté : Non » : classée « hors recettes » (le registre de Franck dit
-//   déjà ce que c'est et que ça ne compte pas ; marqueur nonComptee affiché) ;
+//   ce bien (config/pointage.json › biensCompte) ; ligne « Compté : Non » (caution, dépôt…) : question obligatoire qui cite la
+//   ligne (même montant à ±3 jours ne prouve pas que c'est elle : un loyer du même montant serait passé « hors recettes » sans
+//   que personne ne le voie ; relecture du 06/12), marqueur nonComptee ; réponse decider_lmnp (« caution, hors recettes ») ;
 //   virement entre tes comptes (même règle que les débits) ; compte mixte (N26, Société Générale, Trade Republic) : entrée de
 //   300 € au plus sans piste LMNP = perso probable (au-delà : question) ;
 // - plateforme (Airbnb, Booking, Abritel, Cleerz : le registre note le brut et les commissions à part, relecture du 06/12) :
 //   rapprochée de ses versements seulement, jamais d'une recette directe : ligne de même montant ; versements du mois = brut du
 //   mois moins commissions du mois (onglet Charges, à ±1 €) ; versements de l'année = brut moins commissions notées, par bien et
 //   par plateforme (à ±1 €) ; relevé de versement rangé dans un bien payé par ce compte (nom : plateforme + montant + date) ;
-//   historique annuel des versements rangé (nom : plateforme + année + versements/transactions/historique, sans montant) :
-//   couvre les versements de cette plateforme de l'année sur les comptes de ce bien. Sinon (06/12, COL12 : plus aucune case
+//   historique annuel des versements rangé (nom : plateforme + année seule + historique/annuel/transactions, sans montant ni
+//   date de mois ou de jour, jamais un « relevé de versement ») : couvre les versements de cette plateforme de l'année, seulement
+//   sur un compte attitré à ce bien (biensCompte ; compte sans bien attitré : jamais) ; montants non relus dans le fichier. Sinon (06/12, COL12 : plus aucune case
 //   « à vérifier » à deviner) : « pièce attendue », la pièce exacte est nommée (relevé de versement du mois ou historique
 //   annuel) et la réponse possible aussi (decider_lmnp) ; non bloquante jusqu'au 15 du mois M+2 (le registre et le relevé
-//   de la plateforme arrivent après le mois), ensuite question obligatoire (bloquante) ;
+//   de la plateforme arrivent après le mois), comptée à l'écran (ligne d'arrivée : « pièces de plateforme attendues »),
+//   ensuite question obligatoire (bloquante), après les règles du relevé (virement entre tes comptes) ;
 // - question : sinon « c'est quoi ? », obligatoire (bloquante) ; une règle connue seulement en débit (prêt, frais, personnel)
 //   ne classe pas une entrée. Comptes de FCI et Chelsy : jugés par etat_gestion, pas ici. Pur (tests/banque-lmnp-entrees.test.js).
 import { jugerEntrees, cleLibelle } from './_banque_entrees.js';
@@ -85,10 +88,10 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   const credits = (entrees || []).filter((o) => o && o.sens === 'credit' && !E.societes.test(String(o.compte || '')));
   const base = jugerEntrees({ operations: credits, decisions: decisions || {} });
   const lignes = base.lignes;
-  const ouvertes = () => lignes.filter((l) => l.statut === 'question' && !l.libelleChange && !l.libelleNonGarde && !l.piece); // piece : question de pièce de plateforme déjà posée
+  const ouvertes = () => lignes.filter((l) => l.statut === 'question' && !l.libelleChange && !l.libelleNonGarde && !l.nonComptee); // nonComptee : question « Compté : Non » déjà posée
   const classer = (l, extra) => { lignes[lignes.indexOf(l)] = { ...l, statut: 'classée', question: undefined, ...extra }; };
   // 1) une entrée = une ligne du registre (même plateforme ou aucune des deux, bon bien, même montant, date à ±3 jours) ;
-  //    ligne « Compté : Non » : classée « hors recettes » (marqueur nonComptee) : le registre dit ce que c'est
+  //    ligne « Compté : Non » : question obligatoire qui cite la ligne (marqueur nonComptee), jamais classée d'office
   const ps = places(recettes), prises = new Set(), couples = [];
   for (const l of ouvertes()) for (const p of ps) {
     const t = jour(l.date);
@@ -97,7 +100,7 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   for (const c of couples.sort((a, b) => a.ecart - b.ecart || a.l.date.localeCompare(b.l.date))) {
     if (prises.has(c.p) || !ouvertes().includes(c.l)) continue;
     prises.add(c.p);
-    if (/^non$/i.test(c.p.compte.trim())) classer(c.l, { lib: `${c.p.lib}, notée « Compté : Non » : hors recettes de l'année`, sorte: 'hors recettes', nonComptee: true });
+    if (/^non$/i.test(c.p.compte.trim())) lignes[lignes.indexOf(c.l)] = { ...c.l, nonComptee: true, question: `Entrée de ${euros(cents(c.l.montant))} le ${fr(c.l.date)} sur le compte ${c.l.compte} (« ${c.l.libelle} ») : même montant que la ${c.p.lib}, notée « Compté : Non » : est-ce bien elle (hors recettes, ex. caution) ou une recette à compter ? Réponse : decider_lmnp.` };
     else classer(c.l, { lib: c.p.lib, sorte: c.p.plateforme ? 'versement' : 'recette' });
   }
   // Plateformes (Airbnb, Booking, Abritel, Cleerz) : le registre note le brut (nuitées, total encaissé) et les commissions à part
@@ -137,13 +140,17 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     if (doc) { servis.add(doc); classer(l, { lib: `versement ${pf} : relevé de versement rangé (${doc.v})`, sorte: 'versement' }); }
   }
   // 4 bis) historique annuel des versements de la plateforme rangé dans le dossier d'un bien payé par ce compte
-  const annuels = (versements || []).map((v) => { const nom = String(v).split('/').pop() || ''; const an = /(?:^|\D)(20\d\d)(?:\D|$)/.exec(nom); return { v, pf: plateformeDe(v), an: an && an[1], f: fichierBanque({ nom }) }; })
-    .filter((x) => x.pf && x.an && !x.f.montants.length && /versements?|transactions?|historique|payouts?|virements?/i.test(String(x.v).split('/').pop() || ''));
+  //    relecture du 06/12 : un relevé de versement du mois (nom daté du jour ou du mois) n'est jamais pris pour l'historique de
+  //    l'année ; compte sans bien attitré (biensCompte) : l'historique d'un bien ne couvre pas ses entrées
+  const annuels = (versements || []).map((v) => { const nom = String(v).split('/').pop() || ''; const an = /(?:^|\D)(20\d\d)(?:\D|$)/.exec(nom); return { v, nom, pf: plateformeDe(v), an: an && an[1], f: fichierBanque({ nom }) }; })
+    .filter((x) => x.pf && x.an && !x.f.montants.length && !x.f.date && /historique|annuel|transactions?/i.test(x.nom) && !/relev[ée]s? de versement/i.test(plat(x.nom)));
   for (const l of ouvertes()) {
-    const pf = pfDe(l), doc = pf && annuels.find((x) => x.pf === pf && x.an === l.date.slice(0, 4) && bienOk(l.compte, x.v));
+    const re = bienDuCompte(l.compte);
+    const pf = pfDe(l), doc = pf && re && annuels.find((x) => x.pf === pf && x.an === l.date.slice(0, 4) && re.test(x.v));
     if (doc) classer(l, { lib: `versement ${pf} : historique ${doc.an} des versements rangé (${doc.v})`, sorte: 'versement' });
   }
-  // 5) plateforme pas rapprochée : « pièce attendue » (pièce nommée), non bloquante jusqu'au 15 du mois M+2, puis question
+  // 5) plateforme pas rapprochée : « pièce attendue » (pièce nommée), non bloquante jusqu'au 15 du mois M+2 ; ensuite elle
+  //    passe par les règles du relevé (6) et, sinon, devient une question obligatoire qui nomme la pièce
   for (const l of ouvertes()) {
     const pf = pfDe(l);
     if (!pf) continue;
@@ -151,13 +158,14 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const piece = `relevé de versement ${pf} de ${mois.slice(5)}/${mois.slice(0, 4)} (nom : « ${l.date} - ${pf} - Relevé de versement - ${euros(cents(l.montant))} ») ou historique ${mois.slice(0, 4)} des versements ${pf}, rangé dans le dossier LMNP du bien payé par ${l.compte}`;
     const raison = `versement ${pf} pas rapproché : ni ligne ${pf} de ce montant, ni total du mois ou de l'année (brut moins commissions notées, à ±1 €), ni relevé de versement rangé`;
     if (String(auj) <= limite) lignes[lignes.indexOf(l)] = { ...l, statut: 'pièce attendue', question: undefined, raison, piece, limite };
-    else lignes[lignes.indexOf(l)] = { ...l, piece, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${raison} ; attendu depuis le ${fr(limite)} : ${piece}. Sinon : c'est quoi ?` };
+    else lignes[lignes.indexOf(l)] = { ...l, piece, enRetard: `${raison} ; attendu depuis le ${fr(limite)} : ${piece}. Sinon : c'est quoi ?` };
   }
   // 6) règles du relevé (virement entre tes comptes), puis compte mixte : petite entrée sans piste LMNP = perso probable ;
   //    au-delà du seuil, question. Le reste : question.
   for (const l of ouvertes()) {
     const lib = plat(l.libelle), regle = POINTAGE.sansFacture.find(([re]) => re.test(lib));
-    if (regle && /entre tes comptes/.test(regle[1])) { classer(l, { lib: regle[1], sorte: 'virement interne' }); continue; }
+    if (regle && /entre tes comptes/.test(regle[1])) { classer(l, { lib: regle[1], sorte: 'virement interne', piece: undefined, enRetard: undefined }); continue; }
+    if (l.enRetard) { lignes[lignes.indexOf(l)] = { ...l, question: `Entrée de ${euros(cents(l.montant))} le ${fr(l.date)} sur le compte ${l.compte} (« ${l.libelle} ») : ${l.enRetard}`, enRetard: undefined }; continue; }
     const mixte = !regle && POINTAGE.comptesMixtes.test(l.compte) && !E.pisteMixte.test(lib);
     if (mixte && cents(l.montant) <= E.seuilMixte * 100) { classer(l, { lib: 'perso probable (compte mixte)', sorte: 'perso' }); continue; }
     const pourquoi = mixte ? `compte mixte, plus de ${E.seuilMixte} € sans mot LMNP, et aucune recette de ce montant à ±${MARGE} jours dans l'onglet Recettes du registre LMNP`
@@ -170,10 +178,9 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     total: lignes.length,
     classees: lignes.filter((l) => l.statut === 'classée').length,
     decidees: lignes.filter((l) => l.statut === 'décidée').length,
-    questions: questions.map(({ cle, compte, date, montant, libelle, question, piece }) => ({ cle, compte, date, montant, libelle, question, ...(piece ? { piece } : {}) })),
+    questions: questions.map(({ cle, compte, date, montant, libelle, question, piece, nonComptee }) => ({ cle, compte, date, montant, libelle, question, ...(piece ? { piece } : {}), ...(nonComptee ? { nonComptee } : {}) })),
     // 06/12 (COL12) : plus de « à vérifier » : chaque entrée de plateforme pas encore rapprochée a sa pièce nommée et sa date limite
     piecesAttendues: lignes.filter((l) => l.statut === 'pièce attendue').map(({ cle, compte, date, montant, libelle, raison, piece, limite }) => ({ cle, compte, date, montant, libelle, raison, piece, limite })),
-    horsRecettes: lignes.filter((l) => l.nonComptee).map(({ cle, compte, date, montant, libelle, lib }) => ({ cle, compte, date, montant, libelle, lib })),
     lignes,
     bloquant: questions.length > 0
   };
