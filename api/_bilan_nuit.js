@@ -113,6 +113,8 @@ export async function bilanNuit({ lire, ecrire, robotsEnPanne, echeancesDuJour, 
     .then((al) => al.map((a) => ({ decl: 'agenda', message: a.quoi, bloquant: Boolean(a.bloquante) })), (e) => [{ decl: 'agenda', message: `calendrier illisible : ${e.message}`, bloquant: false }]));
   // COL15 (06/12) : boîte de facturation non lue depuis plus de 48 h, ou jamais connectée (cf@, Gmail) = alerte bloquante
   controles.push(...await (boites ? boites() : import('./_boites.js').then((b) => b.controlesBoitesNuit({ lire: lit, ecrire: ecrit, maintenant }))).catch((e) => [{ decl: 'boîtes mail', message: `contrôle impossible : ${e.message}`, bloquant: true }]));
+  // V8 : contrôle du contrôle du mois absent ou pas bon = ligne visible (la tâche du mois est créée par le robot de sauvegarde)
+  controles.push(...await Promise.all([lit('controle-du-controle'), import('./_controle_controle.js')]).then(([j, c]) => { const m = c.alerteDuMois(valeurEtat(j), date); return m ? [{ decl: 'contrôle du contrôle', message: m, bloquant: false }] : []; }, (e) => [{ decl: 'contrôle du contrôle', message: `trace illisible : ${e.message}`, bloquant: false }]));
   const nuit = jugerNuit({ sauvegarde, robotsEnPanne: robots, echeances: ech, arrivee, controles, maintenant });
   const ancien = await lit('compteur-nuits').then(valeurEtat).catch(() => null);
   const compteur = compteurSuivant(ancien, nuit, date);

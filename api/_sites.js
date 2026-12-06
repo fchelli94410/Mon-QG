@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { saisieInterdite } from '../pc/seance.mjs';
 import { lireZip } from './_zip.js';
 import { valeurEtat } from './_etat.js';
-import { identifiantHorsFormat } from './_controle_controle.js';
+import { identifiantHorsFormat } from './_formats.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -32,7 +32,7 @@ export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'compte clos'];
 export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
-export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions';
+export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
 // Valeur qui contient un secret écrit (2e contre-relecture du 06/12). Texte libre : un mot-clé (mot de passe, mdp, password,
@@ -204,6 +204,16 @@ export function noterPassage(liste, id, vu, le) {
     ? { ...s, ecart_le: le, historique: historique(s, le, `passage : écart sur ${ecarts.join(' et ')} (à revérifier)`) }
     : { ...s, verifie_le: le, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts };
+}
+
+/**
+ * V8 : relevé brut d'un passage du robot, gardé À PART de la fiche (qg_etat « sites:releves ») : ce que le robot a vu, daté.
+ * Second moyen du contrôle du contrôle (api/_controle_controle.js), jamais lu pour poser un statut.
+ * @param {Record<string, any>} releves @param {string} id @param {{ identifiant?: string, mode?: string }} vu @param {string} le
+ */
+export function noterReleve(releves, id, vu, le) {
+  const garde = Object.fromEntries(Object.entries(releves || {}).filter(([k]) => !k.startsWith('_'))); // « _maj » d'etatLire
+  return { ...garde, [id]: { le, identifiant: String((vu || {}).identifiant ?? '').slice(0, 120), mode: String((vu || {}).mode ?? '').slice(0, 80), source: 'robot' } };
 }
 
 /** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
@@ -510,6 +520,8 @@ export async function traiterSites(req, res, d) {
               : a === 'passage' ? noterPassage(liste, corps.id, corps.vu, le)
                 : { erreur: 'action inconnue' };
     if ('erreur' in r) return send(res, 400, r);
+    // V8 : ce que le robot a vu est gardé à part (second moyen du contrôle du contrôle), même s'il y a un écart
+    if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     // V6 point 27 : écriture refusée si la liste a changé depuis la page (version envoyée) ou pendant ce calcul (relue)
     const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });

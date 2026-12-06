@@ -24,7 +24,7 @@ export * from './_lmnp_calculs.js';
 import { liasseLMNP } from './_lmnp_liasse.js';
 import { voyant, bilanSuivant } from './_collecte_voyants.js'; // 06/12 : sortis d'ici (fichier au plafond)
 export { voyant, bilanSuivant };
-import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js';
+import { empreinteRegistre, ecartsCopieTest } from './_copie_test.js'; import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 export { liasseLMNP };
  import { fermerAnnee } from './_annee_close.js';
 
@@ -782,11 +782,13 @@ async function lireOnglet(at, chemin, onglet) {
 // 20/11 : Claude ajoute une dépense oubliée au registre (onglet Charges), à la ligne suivant la dernière remplie.
 // Jamais d'effacement ni de remplacement ; refus si la même ligne (date, bien, objet) existe déjà.
 export function ligneChargeValide(l) {
-  const n = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  const n = montantEnNombre;
   if (!ORDRE_BIENS.includes(String(l.bien || ''))) return { erreur: 'Bien inconnu : ' + ORDRE_BIENS.join(', ') };
   // 04/12 (audit LMNP-B8) : une vraie date (« 2026-13-45 » refusée)
   const dl = /^20\d\d-\d\d(-\d\d)?$/.test(String(l.date || '')) ? dateRegistre(String(l.date)) : null;
   if (!dl || dl.vide) return { erreur: 'Date AAAA-MM ou AAAA-MM-JJ.' };
+  const hf = refuserHorsFormat(l, { montant: 'montant', deductible: 'montant', ...(String(l.date).length === 10 ? { date: 'date' } : {}) }, { facultatifs: ['deductible'] }); // V8 : hors format = refusé
+  if ('erreur' in hf) return { erreur: hf.erreur };
   // 04/12 (audit LMNP-H6) : traitement dans la liste fermée (sinon la ligne serait écartée des calculs sans le dire)
   const traitement = l.traitement == null || l.traitement === '' ? 'Charge' : traitementDe(l.traitement);
   if (!traitement) return { erreur: 'Traitement : ' + Object.values(TRAITEMENTS).join(', ') + '.' };
@@ -819,7 +821,8 @@ export async function ajouterChargeLMNP(at, an, l) {
 // Seules les colonnes Montant et Remarque de la ligne trouvée par sa Nature sont écrites ; aucune ligne n'est créée ni effacée.
 export async function majReportLMNP(at, an, nature, montant, remarque) {
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
-  const m = typeof montant === 'number' ? montant : Number(String(montant ?? '').replace(/\s|€/g, '').replace(',', '.'));
+  const hf = refuserHorsFormat({ montant }, { montant: 'montant' }); if ('erreur' in hf) return { erreur: hf.erreur }; // V8
+  const m = montantEnNombre(montant);
   if (!isFinite(m) || m < 0) return { erreur: 'Montant illisible.' };
   if (!String(nature || '').trim() || !String(remarque || '').trim()) return { erreur: 'Nature et remarque (source du chiffre) obligatoires.' };
   const chemin = registreChemin(Number(an) || Number(aujourdhuiParis().slice(0, 4)));

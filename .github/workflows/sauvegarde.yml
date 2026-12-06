@@ -63,11 +63,15 @@ jobs:
           set -o pipefail
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
           curl -sS --fail --max-time 30 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=sauvegarde-faite" | jq -c '{ok, quand}'
-      - name: Contrôle du contrôle (V8) : tirage du mois tracé, une fois par mois
+      - name: Contrôle du contrôle (V8), tirage du mois tracé, alerte du mois si pas bon
         if: always()
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
-          curl -sS --max-time 60 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle-du-controle" | jq -c '{deja, mois, population, ecarts, ok, problemes}' || true
+          set -o pipefail
+          # échec de l'appel ou réponse illisible = robot rouge ; tirage pas « ok » = une tâche du mois pour Franck (côté serveur)
+          R=$(curl -sS --fail --max-time 60 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=controle-du-controle")
+          echo "$R" | jq -c '{deja, mois, population, ecarts, non_reverifiables, ok, problemes}'
+          echo "$R" | jq -e 'has("mois") and has("ok")' > /dev/null
       - name: Contrôle de bout en bout (écrans, calculs, ce qui manque)
         run: |
           JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
