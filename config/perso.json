@@ -182,6 +182,9 @@
    "tmi": 11
   },
   "pinel": 4340,
+  "aVerifier": [
+   "Déficits LMNP sur la déclaration des revenus 2025 déposée : le registre donne 2019 = 14 219 € et 2020 = 7 718 € ; la déclaration porte 5GF = 7 841 € et pas de 5GE. À faire vérifier par Fideliance. Sur la déclaration des revenus 2026 (avril 2027) : vérifier que 5GD (2019) et 5GE (2020) sont préremplis avec les montants du registre (contrôle P7, 06/12/2026)."
+  ],
   "points": [
    {
     "id": "pinel",

@@ -46,6 +46,7 @@ function instantane() {
   delete out.etatPerso.dri3916; delete out.etatPerso.a2025.dri; delete out.etatPerso.a2025.d3916; // 05/12 (faille A07) : testés dans tests/dri3916.test.js
   delete out.etatPerso.comparaisons; delete out.etatPerso.a2025.cases2042; // 05/12 (faille A08) : testé dans tests/comparer-cases.test.js
   delete out.etatPerso.a2025.rejoue; delete out.etatPerso.a2025.rejoueAvecPinel; // 05/12 (exigence P1) : testés dans tests/perso.mjs
+  delete out.etatPerso.aVerifier; delete out.etatPerso.a2025.aVerifier; // 06/12 (P7) : points « à vérifier », testés dans tests/avant-depot.test.js
   delete out.etatChelsy.a2025.sci2025; // 05/12 (exigence C3) : comptes des SCI, testés dans tests/participations.test.js
   for (const so of Object.values(out.SOCIETES)) for (const g of so.groupes || []) for (const d of g.docs || []) delete d.banque; // 05/12 (COL12) : testé dans tests/banque-juge-entrees.test.js
   delete out.bareme.source;

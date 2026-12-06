@@ -9,14 +9,16 @@
 import { guard, send, readBody } from './_lib.js';
 
 export const OPS = ['feux', 'feuille', 'signer', 'saisie', 'deficits', 'archives', 'planb'];
+// etatLire rend {} quand rien n'est gardé : une saisie relue a toujours sa date
+const relue = (x) => (x && x.quand ? x : null);
 const centimesEnEuros = (l) => (l || []).map((x) => ({ an: x.an ?? null, montant: Math.round((x.montant || 0) / 100) }));
 
 /** P7 : déficits LMNP du registre (début de l'année des revenus) contre les cases 5GA à 5GJ relues ou déclarées. */
-async function deficits(at, an, lire) {
+async function deficits(at, an, lire, chiffres) {
   const { PERSO } = await import('./_config.js');
-  const ch = await (await import('./_lmnp.js')).chiffresLMNP(at, { an });
+  const ch = await (chiffres || (await import('./_lmnp.js')).chiffresLMNP)(at, { an });
   if (ch.absent) return { erreur: `registre LMNP ${an} introuvable (${ch.registre})` };
-  const saisie = await lire(`saisie:perso:${an}`).catch(() => null);
+  const saisie = relue(await lire(`saisie:perso:${an}`).catch(() => null));
   const a = /** @type {any} */ (PERSO)[`annee${an}`];
   const declare = (saisie && saisie.cases) || (a && a.cases2042 && a.cases2042.cases) || {};
   const { verifierDeficitsPreremplis } = await import('./_declaration_controles.js');
@@ -34,10 +36,14 @@ async function casesDuPdf(at, an, codes) {
   return { pdf: trouve, ...(await import('./_declaration_controles.js')).casesDuTexte(texte, codes) };
 }
 
-export async function traiter(op, req, res) {
+/**
+ * @param {string} op @param {any} req @param {any} res
+ * @param {{ jeton?: () => Promise<string|null>, lire?: (k: string) => Promise<any>, ecrire?: (k: string, v: any) => Promise<any>, chiffres?: any }} [deps] (tests)
+ */
+export async function traiter(op, req, res, deps = {}) {
   if (!guard(req, res)) return;
   const q = new URL(req.url, 'http://x').searchParams;
-  const jeton = async () => (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access').catch(() => null);
+  const jeton = deps.jeton || (async () => (await import('./_tri.js')).jetonServeur('Files.Read.All offline_access').catch(() => null));
   const an = Number(q.get('an')) || new Date().getFullYear() - 1;
   try {
     if (op === 'feux') {
@@ -50,20 +56,21 @@ export async function traiter(op, req, res) {
       const b = await readBody(req);
       return send(res, 200, await s.signerDeclaration({ decl: String(b.decl || ''), an: Number(b.an), jeton }));
     }
-    const { etatLire, etatEcrire } = await import('./_souvenirs.js');
+    const sv = deps.lire && deps.ecrire ? null : await import('./_souvenirs.js');
+    const etatLire = deps.lire || /** @type {any} */ (sv).etatLire, etatEcrire = deps.ecrire || /** @type {any} */ (sv).etatEcrire;
     if (op === 'archives' || op === 'deficits') {
       const at = await jeton();
       if (!at) return send(res, 503, { error: 'onedrive' });
-      if (op === 'deficits') return send(res, 200, await deficits(at, an, etatLire));
+      if (op === 'deficits') return send(res, 200, await deficits(at, an, etatLire, deps.chiffres));
       const { CALENDRIER } = await import('./_config.js');
       return send(res, 200, await (await import('./_declaration_archives.js')).archivesIR(at, an, { calendrier: CALENDRIER }));
     }
     const corps = req.method === 'POST' ? await readBody(req) : {};
     const decl = String(corps.decl || q.get('decl') || '');
     if (!s.DECLARATIONS.includes(decl)) return send(res, 400, { error: 'déclaration inconnue' });
-    if (op === 'feuille') return send(res, 200, { feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an) });
+    if (op === 'feuille') return send(res, 200, { feuille: await s.avecSignature(await s.feuilleDe(decl, an, jeton), decl, an, deps.lire) });
     if (op === 'planb') {
-      const feuille = await s.feuilleDe(decl, an, jeton).then((f) => s.avecSignature(f, decl, an)).catch(() => null);
+      const feuille = await s.feuilleDe(decl, an, jeton).then((f) => s.avecSignature(f, decl, an, deps.lire)).catch(() => null);
       const texte = (await import('./_plan_b.js')).exporterPlanB(decl, feuille, { an });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -73,9 +80,9 @@ export async function traiter(op, req, res) {
     if (op === 'saisie') {
       const feuille = await s.feuilleDe(decl, an, jeton);
       if (!feuille) return send(res, 409, { error: 'feuille absente (chiffres illisibles)' });
-      let saisis = await etatLire(`saisie:${decl}:${an}`).catch(() => null);
+      let saisis = relue(await etatLire(`saisie:${decl}:${an}`).catch(() => null));
       if (req.method === 'POST') {
-        await (await import('./_porte.js')).porteEcriture({});
+        await (await import('./_porte.js')).porteEcriture(deps.lire ? { lire: () => etatLire('sauvegarde') } : {});
         let lu = null;
         if (corps.depuisPdf && decl === 'perso') {
           const at = await jeton();
