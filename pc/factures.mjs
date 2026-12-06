@@ -291,8 +291,7 @@ async function trouverPages(page, s, manque) {
 }
 
 async function apprendreLesSites() {
-  const rl = (await import('node:readline/promises')).createInterface({ input: process.stdin, output: process.stdout });
-  try {
+  {
     for (const s of LISTE) {
       const manque = ['documents', 'paiement', 'profil'].filter((k) => !s[k]);
       if (!manque.length) continue;
@@ -300,9 +299,10 @@ async function apprendreLesSites() {
       await page.goto(s.connexion, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
       const r = await connecterSeul(page, s, Date.now() + TEMPS_MAX_SITE).catch(() => ({ resultat: 'erreur' }));
       if (!['seul', 'deja'].includes(r.resultat)) {
-        log(`[${s.id}] ${s.nom} : le robot n'a pas pu se connecter seul (${r.mode || r.resultat}).`);
-        const r0 = (await rl.question(`${s.nom} : connecte-toi dans Chrome (code SMS si demande), puis Entree. s pour passer : `)).trim().toLowerCase();
-        if (r0 === 's') { for (const p of ctx.pages()) await p.close().catch(() => {}); continue; }
+        // jamais d'attente de Franck : site non connecté seul = passé, noté dans le journal
+        log(`[${s.id}] ${s.nom} : pas de connexion seul (${r.mode || r.resultat}), site passé.`);
+        for (const p of ctx.pages()) await p.close().catch(() => {});
+        continue;
       }
       await page.waitForTimeout(3000);
       const active = ctx.pages().filter((p) => !p.isClosed()).pop() || page;
@@ -314,7 +314,7 @@ async function apprendreLesSites() {
       fs.writeFileSync(APPRISES_F, JSON.stringify(APPRISES, null, 1));
       for (const p of ctx.pages()) await p.close().catch(() => {});
     }
-  } finally { rl.close(); }
+  }
   const d = dossierOneDrive(process.env, fs.existsSync);
   if (d) { fs.mkdirSync(path.join(d, 'Passages sites'), { recursive: true }); fs.copyFileSync(APPRISES_F, path.join(d, 'Passages sites', 'pages-apprises.json')); log('pages apprises copiées dans OneDrive : 00 - Claude/Passages sites/pages-apprises.json'); }
 }
