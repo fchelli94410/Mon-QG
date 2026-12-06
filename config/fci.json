@@ -1131,7 +1131,12 @@
   "forme": "SARL",
   "source": "Code de commerce : art. L223-26 (approbation dans les 6 mois), L223-31 (associé unique gérant : comptes signés déposés dans les 6 mois = comptes approuvés), L232-22 (dépôt dans le mois, 2 mois en ligne), L232-25 (confidentialité), L123-16 et D123-200 (seuils, décret 2024-152)",
   "approbationAvant": "06-30",
-  "depotAvant": "07-31",
+  "depotVautApprobation": true,
+  "depotVautApprobationNote": "Franck, associé unique personne physique, est le seul gérant : s'il dépose au greffe les comptes signés avant le 30/06, ce dépôt vaut approbation (art. L223-31). Sinon, approbation par décision avant le 30/06 puis dépôt dans le mois (2 mois en ligne).",
+  "delaiDepot": {
+   "mois": 1,
+   "moisEnLigne": 2
+  },
   "seuils": {
    "micro": {
     "bilan": 450000,

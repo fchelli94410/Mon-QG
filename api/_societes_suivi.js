@@ -89,16 +89,39 @@ export function categorieEntreprise(seuils, { bilan, ca, salaries }) {
   return 'autre';
 }
 
+// même jour n mois plus tard (fin de mois si le jour n'existe pas) : « 2027-06-30 » + 1 → « 2027-07-30 »
+const plusMois = (/** @type {string} */ d, /** @type {number} */ n) => {
+  const [y, m, j] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(j, fin)).padStart(2, '0')}`;
+};
+
 /**
- * Dossier greffe d'une société pour l'exercice an (clôture au 31/12) : pièces, dates, confidentialité possible et choisie.
+ * Catégorie retenue : elle ne change que si les seuils sont dépassés (ou cessent de l'être) deux exercices de suite
+ * (art. L123-16 du Code de commerce). Un seul exercice connu : catégorie provisoire, dite à confirmer.
+ * @param {any} seuils @param {any} chiffres exercice an @param {any} [avant] exercice an - 1
+ */
+export function categorieRetenue(seuils, chiffres, avant = null) {
+  const n = categorieEntreprise(seuils, chiffres), n1 = avant ? categorieEntreprise(seuils, avant) : null;
+  if (n && n1 && n === n1) return { categorie: n, confirmee: true, detail: 'même catégorie deux exercices de suite' };
+  if (n && n1) return { categorie: n1, confirmee: false, detail: `${n} cet exercice, ${n1} l’exercice précédent : la catégorie ne change qu’après deux exercices consécutifs ; ${n1} retenue, à revoir avec l’exercice suivant` };
+  if (n) return { categorie: n, confirmee: false, detail: 'un seul exercice connu : catégorie à confirmer avec l’exercice précédent (elle ne change qu’après deux exercices consécutifs)' };
+  return { categorie: null, confirmee: false, detail: 'bilan ou chiffre d’affaires inconnus : catégorie non calculée' };
+}
+
+/**
+ * Dossier greffe d'une société pour l'exercice an (clôture au 31/12) : pièces, échéances, confidentialité possible et choisie.
  * @param {any} cfg config de la société (bloc greffe) @param {number} an
  * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null }} [chiffres] en euros (liasse : 2033-A case 180, 2033-B 210 + 214 + 218)
+ * @param {{ bilan?: number|null, ca?: number|null, salaries?: number|null } | null} [chiffresAvant] exercice an - 1
  */
-export function dossierGreffe(cfg, an, chiffres = {}) {
+export function dossierGreffe(cfg, an, chiffres = {}, chiffresAvant = null) {
   const g = (cfg && cfg.greffe) || null;
   if (!g) return { ok: false, points: [{ titre: 'Greffe : règle absente de la configuration', detail: 'bloc « greffe » manquant' }] };
   if (!g.depotObligatoire) return { ok: true, an, obligatoire: false, pieces: [], raison: g.raison, points: [] };
-  const categorie = categorieEntreprise(g.seuils, { bilan: chiffres.bilan ?? null, ca: chiffres.ca ?? null, salaries: chiffres.salaries ?? g.salaries ?? null });
+  const v = (/** @type {any} */ x) => ({ bilan: x.bilan ?? null, ca: x.ca ?? null, salaries: x.salaries ?? g.salaries ?? null });
+  const cat = categorieRetenue(g.seuils, v(chiffres), chiffresAvant ? v(chiffresAvant) : null);
+  const categorie = cat.categorie;
   const c = g.confidentialite || {};
   let possible, detail;
   if (categorie === 'micro') {
@@ -107,22 +130,33 @@ export function dossierGreffe(cfg, an, chiffres = {}) {
     else { possible = 'à trancher'; detail = `micro-entreprise : confidentialité totale, sauf si l’activité est la gestion de titres de participations (alors compte de résultat seulement). ${c.note || ''}`.trim(); }
   } else if (categorie === 'petite') { possible = c.groupe === false ? 'compte de résultat' : 'à trancher'; detail = 'petite entreprise : seul le compte de résultat peut rester confidentiel (pas si la société appartient à un groupe)'; }
   else if (categorie === 'autre') { possible = 'non'; detail = 'au-delà des seuils des petites entreprises : comptes publics'; }
-  else { possible = 'à trancher'; detail = 'bilan ou chiffre d’affaires inconnus : catégorie non calculée'; }
+  else { possible = 'à trancher'; detail = cat.detail; }
   const choix = c.choix ?? null; // « demandee », « non » ou null (pas encore décidé par Franck)
   const pieces = (g.pieces || []).filter((/** @type {any} */ p) => !p.siConfidentialite || choix === 'demandee').map((/** @type {any} */ p) => ({ id: p.id, nom: p.nom }));
+  // deux cas d'échéance, toujours affichés tous les deux (jamais une date de dépôt fixe)
+  const approbation = `${an + 1}-${g.approbationAvant}`, delai = g.delaiDepot || {};
+  const echeances = [
+    ...(g.depotVautApprobation ? [{ cas: 'Dépôt des comptes signés valant approbation (associé unique seul gérant, art. L223-31)', depotAvant: approbation }] : []),
+    { cas: 'Approbation par décision, puis dépôt', approbationAvant: approbation, depot: `dans le mois qui suit l’approbation (${delai.moisEnLigne || 2} mois en ligne)`,
+      depotAuPlusTard: plusMois(approbation, delai.mois || 1), depotAuPlusTardEnLigne: plusMois(approbation, delai.moisEnLigne || 2) }
+  ];
   const points = [];
+  if (!cat.confirmee) points.push({ titre: 'Catégorie (micro, petite) à confirmer', detail: cat.detail });
   if (choix == null && possible !== 'non') points.push({ titre: 'Confidentialité des comptes au greffe : à décider', detail: `${detail.replace(/\.$/, '')}. Choix à noter dans la configuration (greffe › confidentialite › choix : « demandee » ou « non »).` });
   if (choix === 'demandee' && possible === 'non') points.push({ titre: 'Confidentialité demandée mais pas possible', detail });
-  return { ok: !points.length, an, obligatoire: true, categorie, confidentialite: { possible, detail, choix }, pieces,
-    approbationAvant: `${an + 1}-${g.approbationAvant}`, depotAvant: `${an + 1}-${g.depotAvant}`, source: g.source, points };
+  return { ok: !points.length, an, obligatoire: true, categorie, categorieConfirmee: cat.confirmee, confidentialite: { possible, detail, choix }, pieces,
+    echeances, source: g.source, points };
 }
 
 /**
  * Les trois suivis d'une société pour l'écran « Déclaration » (route declarationSociete de api/_liasse_is.js).
- * @param {any} cfg @param {number} an @param {{ comptes?: any, liasse?: any, fecPresents?: Record<string, any> | null }} o
+ * liasseAvant : liasse de l'exercice précédent (catégorie sur deux exercices).
+ * @param {any} cfg @param {number} an @param {{ comptes?: any, liasse?: any, liasseAvant?: any, fecPresents?: Record<string, any> | null }} o
  */
-export function suiviSociete(cfg, an, { comptes = null, liasse = null, fecPresents = {} } = {}) {
-  const a = liasse && liasse.a && liasse.a.cases, b = liasse && liasse.b && liasse.b.cases;
-  const chiffres = { bilan: a ? a['180'] ?? null : null, ca: b ? ['210', '214', '218'].reduce((s, k) => s + (b[k] || 0), 0) : null };
-  return { tva: tvaSociete(cfg, comptes), deficits: deficitsSuivi(cfg, fecPresents), greffe: dossierGreffe(cfg, an, chiffres) };
+export function suiviSociete(cfg, an, { comptes = null, liasse = null, liasseAvant = null, fecPresents = {} } = {}) {
+  const chiffresDe = (/** @type {any} */ l) => {
+    const a = l && l.a && l.a.cases, b = l && l.b && l.b.cases;
+    return { bilan: a ? a['180'] ?? null : null, ca: b ? ['210', '214', '218'].reduce((s, k) => s + (b[k] || 0), 0) : null };
+  };
+  return { tva: tvaSociete(cfg, comptes), deficits: deficitsSuivi(cfg, fecPresents), greffe: dossierGreffe(cfg, an, chiffresDe(liasse), liasseAvant && liasseAvant.a ? chiffresDe(liasseAvant) : null) };
 }

@@ -291,6 +291,8 @@ export async function declarationSociete(op, texteAn, jeton) {
   const annee = cfgOp.liasse && cfgOp.liasse.annees && cfgOp.liasse.annees[String(an)];
   const fecA = /** @type {any} */ (fec), tenueA = /** @type {any} */ (tenue);
   const comptes = r.source && r.source.type === 'fec' ? fecA.comptes : r.source && r.source.type === 'tenue' ? tenueA.fec.comptes : annee && annee.balance ? balanceVersComptes(annee.balance).comptes : null;
-  const suivi = S.suiviSociete(cfgOp, an, { comptes, liasse: r, fecPresents: at ? fecPresents : null });
+  // exercice précédent (catégorie micro / petite sur deux exercices) : depuis la balance de la configuration seulement (pas de lecture en plus)
+  const avant = cfgOp.liasse && cfgOp.liasse.annees && cfgOp.liasse.annees[String(an - 1)] ? liasseSociete(cfgOp, an - 1, null) : null;
+  const suivi = S.suiviSociete(cfgOp, an, { comptes, liasse: r, liasseAvant: avant, fecPresents: at ? fecPresents : null });
   return { ...r, feuille, suivi, horsLigne: !at };
 }

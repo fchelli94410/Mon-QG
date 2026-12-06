@@ -63,41 +63,69 @@ export function choisirEchantillon(fiches, registre, { n = ECHANTILLON, verifiee
   return { aPoser: sans.slice(0, n - nAvec), aVerifier: avec.slice(0, nAvec) };
 }
 
+export const TAILLE_MAX = 15e6; // comme le robot de lecture (api/_pieces.js) : au-delà, jamais téléchargée
+export const BUDGET_MS = 40000; // contrôle de nuit borné (la fonction du serveur est coupée à 60 s)
+
 /**
- * Recalcule les empreintes de l'échantillon. telecharger(f) → contenu (Buffer) ; une erreur { statut: 404 } = pièce disparue.
- * → { verifiees, posees, differences (alerte bloquante), disparues, erreurs, registre (mis à jour), ok }
+ * Recalcule les empreintes de l'échantillon, 6 pièces à la fois, tant qu'il reste du temps (budgetMs).
+ * telecharger(f) → { contenu, modifie } ; erreur { statut: 404 } = pièce disparue ; { tropGros: true } = trop grosse.
+ * Contenu changé :
+ * - avec une nouvelle date de modification OneDrive = « modifiée » (visible, information) ;
+ * - même date (ou date inconnue) = « altération » (alerte bloquante).
+ * Rouge (ok: false) : une altération, une pièce disparue, ou aucune pièce vérifiée alors qu'il y en avait à vérifier.
+ * apresLot({ verifiees, nouvelles }) : appelé après chaque lot (les vérifications sont gardées au fur et à mesure).
  * @param {{ aPoser: any[], aVerifier: any[] }} echantillon @param {Record<string, any>} registre
- * @param {{ telecharger: (f: any) => Promise<any>, maintenant?: () => string }} o
+ * @param {{ telecharger: (f: any) => Promise<{ contenu: any, modifie?: string|null }>, maintenant?: () => string, budgetMs?: number, horloge?: () => number, apresLot?: (l: { verifiees: string[], nouvelles: any[] }) => Promise<any> }} o
  */
-export async function verifierEchantillon(echantillon, registre, { telecharger, maintenant = () => new Date().toISOString() }) {
-  const differences = [], disparues = [], erreurs = [], nouvelles = [];
-  let verifiees = 0;
-  const un = async (/** @type {any} */ f, /** @type {boolean} */ connue) => {
-    let contenu;
-    try { contenu = await telecharger(f); } catch (e) {
+export async function verifierEchantillon(echantillon, registre, { telecharger, maintenant = () => new Date().toISOString(), budgetMs = BUDGET_MS, horloge = Date.now, apresLot = async () => {} }) {
+  const alterations = [], modifiees = [], disparues = [], tropGros = [], erreurs = [], toutes = [];
+  let verifiees = 0, posees = 0, restantes = 0;
+  const debut = horloge();
+  const un = async (/** @type {any} */ f, /** @type {boolean} */ connue, /** @type {any[]} */ nouvelles, /** @type {string[]} */ faites) => {
+    const avant = registre[f.id];
+    if (avant && Number(avant.taille) > TAILLE_MAX) { tropGros.push({ id: f.id, nom: f.nom || avant.nom || null, detail: 'non vérifiable : trop gros' }); return; }
+    let lu;
+    try { lu = await telecharger(f); } catch (e) {
       if (e && e.reconnect) throw e;
-      if (e && e.statut === 404) disparues.push({ id: f.id, nom: f.nom || (registre[f.id] && registre[f.id].nom) || null });
+      if (e && e.tropGros) tropGros.push({ id: f.id, nom: f.nom || null, detail: 'non vérifiable : trop gros' });
+      else if (e && e.statut === 404) disparues.push({ id: f.id, nom: f.nom || (avant && avant.nom) || null });
       else erreurs.push({ id: f.id, erreur: String((e && e.message) || e).slice(0, 120) });
       return;
     }
-    const e = empreintePiece(contenu, maintenant());
-    if (!connue) { nouvelles.push({ id: f.id, nom: f.nom, modifie: f.modifie, ...e }); return; }
-    verifiees++;
-    const avant = registre[f.id];
-    if (avant.sha256 !== e.sha256) {
-      differences.push({ id: f.id, nom: f.nom || avant.nom || null, attendu: avant.sha256, trouve: e.sha256, empreinteDu: avant.le, modifieAvant: avant.modifie || null, modifieMaintenant: f.modifie || null });
-      nouvelles.push({ id: f.id, nom: f.nom, modifie: f.modifie, ...e });
-    }
+    const modifie = lu.modifie || f.modifie || null;
+    const e = empreintePiece(lu.contenu, maintenant());
+    const n = { id: f.id, nom: f.nom, modifie, ...e };
+    if (!connue) { nouvelles.push(n); posees++; return; }
+    verifiees++; faites.push(f.id);
+    if (avant.sha256 === e.sha256) return;
+    const d = { id: f.id, nom: f.nom || avant.nom || null, attendu: avant.sha256, trouve: e.sha256, empreinteDu: avant.le, modifieAvant: avant.modifie || null, modifieMaintenant: modifie };
+    // date de modification OneDrive changée : modification visible (pas cachée) ; même date ou inconnue : altération
+    if (avant.modifie && modifie && Date.parse(modifie) !== Date.parse(avant.modifie)) modifiees.push(d); else alterations.push(d);
+    nouvelles.push(n);
   };
   const tous = [...echantillon.aVerifier.map((f) => [f, true]), ...echantillon.aPoser.map((f) => [f, false])];
-  for (let i = 0; i < tous.length; i += 6) await Promise.all(tous.slice(i, i + 6).map(([f, c]) => un(f, /** @type {boolean} */ (c))));
-  return { verifiees, posees: nouvelles.length - differences.length, differences, disparues, erreurs, registre: ajouterEmpreintes(registre, nouvelles), ok: !differences.length };
+  let reg = { ...registre };
+  for (let i = 0; i < tous.length; i += 6) {
+    if (horloge() - debut > budgetMs) { restantes = tous.length - i; break; }
+    const nouvelles = [], faites = [];
+    await Promise.all(tous.slice(i, i + 6).map(([f, c]) => un(f, /** @type {boolean} */ (c), nouvelles, faites)));
+    reg = ajouterEmpreintes(reg, nouvelles);
+    toutes.push(...nouvelles);
+    await apresLot({ verifiees: faites, nouvelles: nouvelles.map((x) => ({ ...reg[x.id], id: x.id })) });
+  }
+  const aucune = echantillon.aVerifier.length > 0 && verifiees === 0;
+  const raisons = [...(alterations.length ? [`${alterations.length} pièce(s) altérée(s) : contenu changé sans nouvelle date de modification`] : []),
+    ...(disparues.length ? [`${disparues.length} pièce(s) disparue(s) de OneDrive`] : []),
+    ...(aucune ? ['0 vérifiée : aucun téléchargement n’a abouti'] : [])];
+  return { verifiees, posees, alterations, modifiees, disparues, tropGros, erreurs, restantes, registre: reg, ok: !raisons.length, raisons };
 }
 
 // ---------- CON2 : export CSV ----------
+// texte qui commence par = + - @ (ou tabulation, retour) : préfixé d'une apostrophe, pour qu'un tableur n'en fasse jamais une
+// formule (injection de formule) ; les nombres de l'outil ne sont pas touchés. relu par montantCSV (apostrophe retirée).
 const cellule = (/** @type {any} */ v) => {
   if (v == null) return '';
-  const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+  const s = typeof v === 'number' ? String(v).replace('.', ',') : /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Tableau d'objets → CSV (UTF-8 avec BOM pour Excel, « ; », fins de ligne CRLF, nombres à virgule) @param {any[]} lignes @param {string[]} colonnes */
@@ -123,6 +151,22 @@ export function lireCSV(texte) {
   return { colonnes, lignes: corps.map((r) => Object.fromEntries(colonnes.map((k, j) => [k, r[j] ?? '']))) };
 }
 
+/** Montant (FEC ou CSV relu) → centimes : « 1.234,56 », « 1 234,56 », « 1234.56 », « -12,5 », « '-12,50 ». Illisible = null. @param {any} v */
+export function montantCSV(v) {
+  let t = String(v ?? '').trim().replace(/^'/, '').replace(/[\s\u00a0\u202f]/g, '');
+  if (t === '') return 0;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
+}
+/** Débit et crédit d'une ligne d'écriture : colonnes Debit/Credit, ou Montant + Sens (art. A47 A-1 du LPF : D/C ou +1/-1). @param {Record<string, any>} l */
+export function debitCredit(l) {
+  if ('Debit' in l || 'Credit' in l) return { debit: montantCSV(l.Debit), credit: montantCSV(l.Credit) };
+  const m = montantCSV(l.Montant), sens = String(l.Sens || '').trim().replace(/^'/, '').toUpperCase();
+  if (m === null || !['D', 'C', '+1', '-1', '1'].includes(sens)) return { debit: null, credit: null };
+  return ['D', '+1', '1'].includes(sens) ? { debit: m, credit: 0 } : { debit: 0, credit: m };
+}
+
 /**
  * FEC (texte, tabulation, « | » ou « ; ») → CSV des écritures, une ligne par ligne d'écriture, toutes les colonnes du FEC,
  * plus Societe et Annee. → { csv, lignes, debit, credit } (totaux en centimes, pour la relecture)
@@ -134,15 +178,16 @@ export function ecrituresCSV(texte, { societe, an }) {
   const sep = brut[0].includes('\t') ? '\t' : brut[0].includes('|') ? '|' : ';';
   const en = brut[0].split(sep).map((x) => x.trim());
   let debit = 0, credit = 0;
-  const cts = (/** @type {string} */ v) => Math.round(Number(String(v || '0').replace(/\s/g, '').replace(',', '.')) * 100) || 0;
-  const lignes = brut.slice(1).map((l) => {
+  const illisibles = [];
+  const lignes = brut.slice(1).map((l, i) => {
     const c = l.split(sep);
     const o = /** @type {Record<string, any>} */ ({ Societe: societe, Annee: an });
     en.forEach((k, j) => { o[k] = (c[j] ?? '').trim(); });
-    debit += cts(o.Debit); credit += cts(o.Credit);
+    const dc = debitCredit(o);
+    if (dc.debit === null || dc.credit === null) illisibles.push(i + 2); else { debit += dc.debit; credit += dc.credit; }
     return o;
   });
-  return { csv: enCSV(lignes, ['Societe', 'Annee', ...en]), lignes: lignes.length, debit, credit };
+  return { csv: enCSV(lignes, ['Societe', 'Annee', ...en]), lignes: lignes.length, debit, credit, illisibles };
 }
 
 export const COLONNES_PIECES = ['id', 'nom', 'dossier', 'modifie', 'bien', 'type_doc', 'periode', 'montant_euros', 'fournisseur', 'confiance', 'source', 'lu_le', 'erreur', 'sha256', 'taille', 'empreinte_le'];
@@ -172,7 +217,7 @@ export function exportComplet({ fec = [], fiches = [], registre = {}, decisions 
   for (const f of fec) {
     const r = ecrituresCSV(f.texte, f);
     const nom = `ecritures-${f.societe}-${f.an}.csv`;
-    fichiers[nom] = r.csv; attendu[nom] = { lignes: r.lignes, debit: r.debit, credit: r.credit };
+    fichiers[nom] = r.csv; attendu[nom] = { lignes: r.lignes, debit: r.debit, credit: r.credit, illisibles: r.illisibles };
   }
   const p = piecesCSV(fiches, registre);
   fichiers['pieces.csv'] = p.csv; attendu['pieces.csv'] = { lignes: p.lignes };
@@ -196,8 +241,9 @@ export function relireExport(fichiers, attendu) {
     const { lignes } = lireCSV(fichiers[nom]);
     if (lignes.length !== a.lignes) ecarts.push(`${nom} : ${lignes.length} lignes relues au lieu de ${a.lignes}`);
     if ('debit' in a) {
-      const cts = (/** @type {string} */ v) => Math.round(Number(String(v || '0').replace(/\s/g, '').replace(',', '.')) * 100) || 0;
-      const d = lignes.reduce((s, l) => s + cts(l.Debit), 0), c = lignes.reduce((s, l) => s + cts(l.Credit), 0);
+      if (a.illisibles && a.illisibles.length) ecarts.push(`${nom} : montant ou sens illisible (lignes ${a.illisibles.join(', ')} du FEC)`);
+      let d = 0, c = 0;
+      for (const l of lignes) { const x = debitCredit(l); d += x.debit || 0; c += x.credit || 0; }
       if (d !== a.debit || c !== a.credit) ecarts.push(`${nom} : totaux relus ${d / 100} / ${c / 100} au lieu de ${a.debit / 100} / ${a.credit / 100}`);
       if (d !== c) ecarts.push(`${nom} : débit ${d / 100} ≠ crédit ${c / 100}`);
     }

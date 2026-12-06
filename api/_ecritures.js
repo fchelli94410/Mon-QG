@@ -3,6 +3,7 @@
 // → FEC conforme (genererFEC) → relu par parseFEC → liasse (liasseIS). Tout en centimes entiers.
 // Jamais de valeur inventée : un compte illisible, un montant illisible ou une écriture déséquilibrée = erreur signalée.
 import { genererFEC, parseFEC } from './_fec.js';
+import { FISCALITE } from './_config.js';
 
 const cts = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) : null);
 const eur = (/** @type {number} */ c) => c / 100;
@@ -133,7 +134,8 @@ export function operationsEstimees(estimation, config, { an, banque }) {
 
 // 06/12 (S4, CP24) : acomptes d'IS dus seulement si l'impôt de référence (IS de l'exercice précédent) DÉPASSE 3 000 €
 // (art. 1668, 1 du CGI) : 3 000 € pile = pas d'acompte ; 3 001 € = acomptes dus. Impôt inconnu = null (rien n'est supposé).
-export const SEUIL_ACOMPTES_IS = 3000;
+// Seuil lu dans config/fiscalite.json › acomptesIS (règle sourcée et datée, T2), jamais écrit dans le code.
+export const SEUIL_ACOMPTES_IS = FISCALITE.acomptesIS.seuil;
 /** @param {any} impotReference IS de référence en euros @returns {boolean | null} */
 export function acomptesDus(impotReference) {
   if (typeof impotReference !== 'number' || !Number.isFinite(impotReference)) return null;

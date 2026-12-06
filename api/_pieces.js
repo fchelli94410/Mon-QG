@@ -313,12 +313,21 @@ export async function lireFichierParId(at, f) {
   return { ...(lu || {}), empreinte: empreintePiece(buf) }; // 06/12 (CON1) : empreinte SHA-256 du fichier tel que téléchargé
 }
 
-// 06/12 (CON1) : contenu brut d'une pièce (sans lecture du texte), pour recalculer son empreinte. 404 = pièce disparue.
+// 06/12 (CON1) : contenu brut d'une pièce (sans lecture du texte), pour recalculer son empreinte, avec sa date de modification
+// OneDrive. Taille lue d'abord : plus de TAILLE_MAX = { tropGros } sans téléchargement. 404 = pièce disparue.
 export async function telechargerParId(at, f, { fetch: fe = fetch } = {}) {
-  const r = await fe(`https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(f.id)}/content`, { headers: { Authorization: 'Bearer ' + at } });
-  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
-  if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
-  return Buffer.from(await r.arrayBuffer());
+  const base = `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(f.id)}`, h = { headers: { Authorization: 'Bearer ' + at } };
+  const verifier = (r) => {
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Accès OneDrive refusé'), { reconnect: true });
+    if (!r.ok) throw Object.assign(new Error('OneDrive a répondu ' + r.status), { statut: r.status });
+  };
+  const m = await fe(`${base}?$select=size,lastModifiedDateTime`, h);
+  verifier(m);
+  const meta = await m.json();
+  if (Number(meta.size) > TAILLE_MAX) throw Object.assign(new Error(`trop gros (${Math.round(Number(meta.size) / 1e6)} Mo)`), { tropGros: true });
+  const r = await fe(`${base}/content`, h);
+  verifier(r);
+  return { contenu: Buffer.from(await r.arrayBuffer()), modifie: meta.lastModifiedDateTime || null };
 }
 
 // Claude (secours de Gemini), réponse JSON stricte ; null si pas de clé ou échec (la fiche dit alors « ia indisponible »)
@@ -376,23 +385,25 @@ export async function noterEmpreintes(depot, cle, empreintes) {
 
 // 06/12 (CON1) : contrôle de nuit (op=empreintes, robot pieces.yml) : un échantillon de pièces retéléchargé, empreinte recalculée.
 // Contenu différent = alerte bloquante (ok: false) ; pièce sans empreinte = empreinte posée ; registre des vérifications gardé.
-/** @param {any} at @param {{ depot?: any, telecharger?: (f: any) => Promise<any>, n?: number }} [o] */
-export async function verifierEmpreintes(at, { depot = depotSupabase(), telecharger = (f) => telechargerParId(at, f), n } = {}) {
+/** @param {any} at @param {{ depot?: any, telecharger?: (f: any) => Promise<any>, n?: number, budgetMs?: number }} [o] */
+export async function verifierEmpreintes(at, { depot = depotSupabase(), telecharger = (f) => telechargerParId(at, f), n, budgetMs } = {}) {
   await porteEcriture(); // SEC1 : le registre des empreintes n'est écrit qu'avec une sauvegarde de moins de 26 h
   const C = await import('./_conservation.js');
   const fiches = (await depot.toutes()).filter((f) => f.id && LISIBLE.test(String(f.nom || '')));
   const registre = C.fusionRegistres(await depot.etatPrefixe(C.PREFIXE));
   const cleVerif = 'conservation:verifications', verifiees = (await depot.etatLire(cleVerif)) || {};
   const ech = C.choisirEchantillon(fiches, registre, { n, verifiees });
-  const r = await C.verifierEchantillon(ech, registre, { telecharger });
-  // empreintes posées ou changées (avec leur « avant ») : registre propre au contrôle, le plus récent l'emporte à la fusion
-  const nouvelles = Object.entries(r.registre).filter(([id, e]) => !registre[id] || registre[id].sha256 !== e.sha256);
   const cleControle = C.cleRegistre('controle', 0);
-  if (nouvelles.length) await depot.etatEcrire(cleControle, { ...((await depot.etatLire(cleControle)) || {}), ...Object.fromEntries(nouvelles) });
+  // gardé après chaque lot : un contrôle coupé (temps, plantage) ne perd ni les vérifications ni les empreintes posées
+  const apresLot = async ({ verifiees: faites, nouvelles }) => {
+    if (nouvelles.length) await depot.etatEcrire(cleControle, { ...((await depot.etatLire(cleControle)) || {}), ...Object.fromEntries(nouvelles.map(({ id, ...e }) => [id, e])) });
+    if (faites.length) { const quand = new Date().toISOString(); for (const id of faites) verifiees[id] = quand; await depot.etatEcrire(cleVerif, verifiees); }
+  };
+  const r = await C.verifierEchantillon(ech, registre, { telecharger, apresLot, ...(budgetMs ? { budgetMs } : {}) });
+  // une altération ou une disparition n'est jamais oubliée : gardée dans « conservation:alertes » (l'ancienne empreinte reste dans « avant »)
   const quand = new Date().toISOString();
-  for (const f of ech.aVerifier) verifiees[f.id] = quand;
-  await depot.etatEcrire(cleVerif, verifiees);
-  // une différence n'est jamais oubliée : gardée dans « conservation:alertes » (l'empreinte nouvelle est notée, l'ancienne reste dans « avant »)
-  if (r.differences.length) await depot.etatEcrire('conservation:alertes', [...((await depot.etatLire('conservation:alertes')) || []), ...r.differences.map((d) => ({ ...d, vu: quand }))]);
-  return { ok: r.ok, pieces: fiches.length, avecEmpreinte: Object.keys(registre).length, verifiees: r.verifiees, posees: r.posees, differences: r.differences, disparues: r.disparues, erreurs: r.erreurs };
+  const alertes = [...r.alterations.map((d) => ({ type: 'alteration', ...d, vu: quand })), ...r.disparues.map((d) => ({ type: 'disparue', ...d, vu: quand }))];
+  if (alertes.length) await depot.etatEcrire('conservation:alertes', [...((await depot.etatLire('conservation:alertes')) || []), ...alertes]);
+  const { registre: _r, ...res } = r;
+  return { ...res, pieces: fiches.length, avecEmpreinte: Object.keys(registre).length };
 }

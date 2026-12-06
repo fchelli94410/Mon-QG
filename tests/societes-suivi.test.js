@@ -74,13 +74,22 @@ test('S3 : FEC des années d’origine lus en même temps ; celui déjà lu n’
 
 test('S6 : dossier greffe de FCI (SARL) : pièces, dates, micro-entreprise, confidentialité à décider', () => {
   const l = liasseSociete(FCI, 2025, null);
-  const g = S.suiviSociete(FCI, 2026, { liasse: l }).greffe;
-  assert.deepEqual([g.obligatoire, g.categorie, g.approbationAvant, g.depotAvant], [true, 'micro', '2027-06-30', '2027-07-31']);
+  const g = S.suiviSociete(FCI, 2026, { liasse: l, liasseAvant: l }).greffe;
+  assert.deepEqual([g.obligatoire, g.categorie, g.categorieConfirmee], [true, 'micro', true]);
+  // deux cas d'échéance, jamais un « 31/07 » fixe : dépôt valant approbation (L223-31) avant le 30/06, ou approbation puis dépôt
+  assert.deepEqual(g.echeances, [
+    { cas: 'Dépôt des comptes signés valant approbation (associé unique seul gérant, art. L223-31)', depotAvant: '2027-06-30' },
+    { cas: 'Approbation par décision, puis dépôt', approbationAvant: '2027-06-30', depot: 'dans le mois qui suit l’approbation (2 mois en ligne)', depotAuPlusTard: '2027-07-30', depotAuPlusTardEnLigne: '2027-08-30' }]);
+  assert.ok(!('depotAvant' in g));
   assert.deepEqual(g.pieces.map((p) => p.id), ['comptes', 'approbation', 'affectation']);
   assert.equal(g.confidentialite.possible, 'à trancher', 'FCI détient des titres : confidentialité totale pas sûre');
-  assert.match(g.points[0].titre, /à décider/);
+  assert.deepEqual(g.points.map((p) => p.titre), ['Confidentialité des comptes au greffe : à décider']);
+  // un seul exercice connu (2025) : catégorie dite à confirmer
+  const seul = S.suiviSociete(FCI, 2025, { liasse: l }).greffe;
+  assert.deepEqual([seul.categorie, seul.categorieConfirmee], ['micro', false]);
+  assert.match(seul.points[0].detail, /un seul exercice connu/);
   // option choisie : la déclaration de confidentialité rejoint le dossier
-  const avec = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: false, choix: 'demandee' } } }, 2026, { bilan: 356139, ca: 42055 });
+  const avec = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: false, choix: 'demandee' } } }, 2026, { bilan: 356139, ca: 42055 }, { bilan: 356139, ca: 42055 });
   assert.deepEqual([avec.ok, avec.confidentialite.possible], [true, 'totale']);
   assert.deepEqual(avec.pieces.map((p) => p.id), ['comptes', 'approbation', 'affectation', 'confidentialite']);
   const titres = S.dossierGreffe({ greffe: { ...FCI.greffe, confidentialite: { activiteTitres: true, groupe: false, choix: 'non' } } }, 2026, { bilan: 356139, ca: 42055 });
@@ -98,14 +107,27 @@ test('S6 : catégorie : pas plus d’un seuil dépassé sur trois ; effectif inc
   assert.equal(S.categorieEntreprise(s, { bilan: null, ca: 1, salaries: 0 }), null);
 });
 
+test('S6 : la catégorie ne change qu’après deux exercices consécutifs', () => {
+  const s = FCI.greffe.seuils, micro = { bilan: 1, ca: 1, salaries: 0 }, petite = { bilan: s.micro.bilan + 1, ca: s.micro.ca + 1, salaries: 0 };
+  assert.deepEqual(S.categorieRetenue(s, petite, petite).categorie, 'petite');
+  const r = S.categorieRetenue(s, petite, micro);
+  assert.deepEqual([r.categorie, r.confirmee], ['micro', false], 'un seul exercice au-dessus : micro gardée');
+  assert.match(r.detail, /deux exercices consécutifs/);
+  assert.deepEqual([S.categorieRetenue(s, micro).categorie, S.categorieRetenue(s, micro).confirmee], ['micro', false]);
+});
+
 test('S6 : Chelsy (société civile) : pas de dépôt au greffe, raison dite', () => {
   const g = S.dossierGreffe(CHELSY, 2026);
   assert.deepEqual([g.ok, g.obligatoire, g.pieces.length], [true, false, 0]);
   assert.match(g.raison, /sociétés civiles ne déposent pas/);
 });
 
-test('S3, S6, S7 : la route « Déclaration » des sociétés rend le suivi', () => {
-  const s = readFileSync(new URL('../api/_liasse_is.js', import.meta.url), 'utf8');
-  assert.match(s, /S\.suiviSociete\(cfgOp, an, \{ comptes, liasse: r, fecPresents/);
-  assert.match(s, /S\.fecDesDeficits\(cfgOp/);
+test('S3, S6, S7 : la route « Déclaration » des sociétés rend le suivi (vrai appel, sans OneDrive)', async () => {
+  const { declarationSociete } = await import('../api/_liasse_is.js');
+  const fci = await declarationSociete('fci', '2025', async () => null);
+  assert.equal(fci.horsLigne, true);
+  assert.deepEqual([fci.suivi.tva.egalBalance, fci.suivi.greffe.categorie], [true, 'micro']);
+  assert.ok(fci.suivi.deficits.points.some((p) => /FEC 2025 non vérifié/.test(p.titre)), 'hors ligne : FEC des déficits « non vérifié », jamais « manquant »');
+  const chelsy = await declarationSociete('chelsy', '2025', async () => null);
+  assert.deepEqual([chelsy.suivi.tva.assujettie, chelsy.suivi.greffe.obligatoire], [false, false]);
 });
