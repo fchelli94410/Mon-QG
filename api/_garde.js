@@ -234,9 +234,7 @@ export async function papiers({ annee } = {}) {
   const seules = await demandesSeules(etats, quand, an === y - 1).catch((e) => ({ erreur: e.message }));
   // 06/12 (COL4) : fichier à classer depuis plus de 7 jours (FCI, Chelsy, perso) = question « c'est quoi ? » (api/_boite_question.js)
   const boite = await questionsBoiteNuit(etats, an).catch((e) => ({ erreur: e.message }));
-  // 06/12 (COL17) : abonnement FCI payé hors moyen FCI = tâche « RIB à changer » (une par marchand), fermée au 1er paiement FCI
-  const rib = await import('./_moyen_paiement.js').then((m) => m.ribNuit({ at, an: y })).catch((e) => ({ erreur: e.message }));
-  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite, rib };
+  return { ok: true, papiers: liste.length, liste, a_trancher: trancher.length, trancher, demandes: seules, boite };
 }
 async function questionsBoiteNuit(etats, an) {
   const { coeurActif } = await import('./_coeur/robots.js');

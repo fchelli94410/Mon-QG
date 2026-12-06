@@ -81,6 +81,11 @@ jobs:
           for A in $(( $(date +%Y) - 1 )) $(date +%Y); do
             curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=papiers&an=$A" | jq -c '{ok, papiers, erreur}' || true
           done
+      - name: Abonnements FCI payés hors moyen FCI → tâches « RIB à changer » (COL17)
+        if: always()
+        run: |
+          JWT=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mon-qg" | jq -r .value)
+          curl -sS --max-time 70 -H "Authorization: Bearer $JWT" "https://mon-qg.vercel.app/api/home?op=garde&quoi=rib" | jq -c '{ok, rib, creees, fermees, majs, ms, erreurs}' || true
       - name: Texte des fonctions de la base = docs/fonctions-memoire.sql
         if: always()
         run: |

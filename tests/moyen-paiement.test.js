@@ -29,12 +29,13 @@ test('critère COL17 : la ligne disparaît au premier débit sur un compte FCI',
   assert.deepEqual(ribAChanger(t), []);
 });
 
-test('une seule ligne par marchand, même payé par plusieurs moyens ; décision de Franck « perso » : plus de ligne', () => {
+test('une seule ligne par marchand, même payé par plusieurs moyens ; décision « perso » contre le catalogue FCI : à trancher, aucune ligne', () => {
   const l = [...CLAUDE_TR, d('N26', '2026-11-14', 108, 'CB ANTHROPIC* CLAUDE.AI')];
   assert.deepEqual(ribAChanger(moyensDePaiement({ lignes: l })).map((r) => r.moyen), ['carte N26']);
   const perso = [...l.slice(0, 3), { ...l[3], statut: 'décidé', raison: 'perso' }];
   const t = moyensDePaiement({ lignes: perso });
-  assert.equal(t[0].doit_payer, 'perso');
+  assert.equal(t[0].doit_payer, 'à trancher');
+  assert.match(t[0].pourquoi, /contradiction : décision « perso »/);
   assert.deepEqual(ribAChanger(t), []);
 });
 
@@ -50,13 +51,14 @@ test('société qui doit payer : décision du pointage, défaut Bolt/Uber, robot
   const t = moyensDePaiement({ lignes: [...bolt, ...gh, ...sfr, ...edf, ...netflix], depenses: [{ cle: gh[1].cle, societe: 'FCI', statut: 'justifié' }] });
   const par = Object.fromEntries(t.map((r) => [r.marchand, r]));
   assert.equal(par.Bolt.doit_payer, 'FCI');
+  assert.equal(par.Bolt.par_defaut, true, 'Bolt/Uber : FCI par défaut');
   assert.equal(par.Bolt.moyen, 'carte Société Générale');
   assert.equal(par.Github.doit_payer, 'FCI');
   assert.equal(par.Sfr.doit_payer, 'FCI');
   assert.equal(par.Sfr.moyen, 'prélèvement FCI');
   assert.equal(par.Edf.doit_payer, 'LMNP');
   assert.equal(par.Netflix.doit_payer, 'perso');
-  assert.deepEqual(ribAChanger(t).map((r) => r.marchand).sort(), ['Bolt', 'Github']);
+  assert.deepEqual(ribAChanger(t).map((r) => r.marchand), ['Github'], 'destination par défaut : pas de « RIB à changer » (note de frais, COL16)');
 });
 
 test('pas des abonnements : virements, retraits, prêts, frais, prélèvement PayPal ; un seul mois = pas récurrent (sauf annuel connu)', () => {
@@ -66,9 +68,29 @@ test('pas des abonnements : virements, retraits, prêts, frais, prélèvement Pa
   assert.equal(estPaiement(d('FCI', '2026-10-03', 35, 'Cotis Offre Compte à composer Pro')), false);
   assert.equal(marchandDe(d('FCI', '2026-10-05', 944, "Prlv URSSAF D'ile De France")).nom, 'Urssaf', 'URSSAF Île-de-France n’est pas le Navigo');
   assert.deepEqual(moyensDePaiement({ lignes: [d('N26', '2026-10-02', 40, 'CB ZORGLUB')] }), []);
-  const ovh = moyensDePaiement({ lignes: [d('BRED', '2026-12-01', 7.19, 'CB OVH SAS 01/12')] });
+  const ovh = moyensDePaiement({ lignes: [d('BRED', '2026-12-01', 7.19, 'CB OVH 01/12')] });
   assert.equal(ovh[0].frequence, 'annuel');
   assert.equal(ovh[0].doit_payer, 'FCI');
+});
+
+test('règle « personnel » du pointage (« ovh sas ») contre le catalogue FCI (« Nom de domaine OVH ») : à trancher, aucune tâche', () => {
+  const t = moyensDePaiement({ lignes: [d('BRED', '2026-12-01', 7.19, 'CB OVH SAS 01/12', { statut: 'sans facture', raison: 'personnel' })] });
+  assert.equal(t[0].marchand, 'Nom de domaine OVH');
+  assert.equal(t[0].doit_payer, 'à trancher');
+  assert.match(t[0].pourquoi, /règle du pointage « personnel » contre l'abonnement de FCI « Nom de domaine OVH »/);
+  assert.deepEqual(ribAChanger(t), []);
+  // la décision de Franck « fci: … » tranche
+  const f = moyensDePaiement({ lignes: [d('BRED', '2026-12-01', 7.19, 'CB OVH SAS 01/12', { statut: 'décidé', raison: 'fci: nom de domaine' })] });
+  assert.equal(f[0].doit_payer, 'FCI');
+  assert.equal(ribAChanger(f).length, 1);
+});
+
+test('dépenses PayPal classées FCI par le robot des dépenses : lues même sans export PayPal', () => {
+  const dep = [{ cle: 'PayPal|2026-10-28|23,00', compte: 'PayPal', date: '2026-10-28', montant: 23, libelle: 'GitHub, Inc.', societe: 'FCI', paye: 'perso', statut: 'à justifier', raison: 'décidé par toi', via: 'Crédit Agricole|2026-10-30|23,00' },
+    { cle: 'PayPal|2026-11-28|23,00', compte: 'PayPal', date: '2026-11-28', montant: 23, libelle: 'GitHub, Inc.', societe: 'FCI', paye: 'perso', statut: 'à justifier', raison: 'décidé par toi' }];
+  const t = moyensDePaiement({ depenses: dep });
+  assert.deepEqual([t[0].marchand, t[0].doit_payer, t[0].moyen], ['Github', 'FCI', 'PayPal']);
+  assert.equal(ribAChanger(t).length, 1);
 });
 
 test('PayPal : le moyen dit quel compte a payé PayPal ; PayPal prélevé sur un compte FCI = moyen FCI', () => {
@@ -81,12 +103,15 @@ test('liste de Franck : une tâche par marchand, fermée quand le marchand est p
   const rib = ribAChanger(moyensDePaiement({ lignes: CLAUDE_TR }));
   const t = tacheRib(rib[0]);
   assert.equal(t.source_id, 'rib:fci-claude:2026-10-14');
+  assert.equal(tacheRib({ ...rib[0], cle: 'a:b', texte: 'x'.repeat(200) }).source_id, 'rib:a%3Ab:2026-10-14', 'marchand encodé');
+  assert.equal(tacheRib({ ...rib[0], texte: 'x'.repeat(200) }).titre.length, 120, 'titre coupé à 120 comme le cœur');
   assert.equal(classerDemande({ texte: `${t.titre} ${t.detail}` }).classe, 'H4');
   let s = synchroRib(rib, []);
   assert.equal(s.creer.length, 1);
   const ouverte = { id: 7, statut: 'ouverte', source: 'garde', source_id: t.source_id, titre: t.titre };
   s = synchroRib(rib, [ouverte, { id: 8, statut: 'ouverte', source: 'garde', source_id: 'papiers:2026-12-06', titre: 'x' }]);
-  assert.deepEqual([s.creer.length, s.fermer.length], [0, 0], 'déjà dans la liste : pas de 2e ligne');
+  assert.deepEqual([s.creer.length, s.fermer.length, s.maj.length], [0, 0, 1], 'déjà dans la liste : pas de 2e ligne (détail remis à jour)');
+  assert.equal(synchroRib(rib, [{ ...ouverte, detail: t.detail }]).maj.length, 0);
   assert.deepEqual(synchroRib([], [ouverte]).fermer.map((x) => x.id), [7], 'payé par FCI : la ligne disparaît');
   assert.deepEqual(synchroRib([], [ouverte], { fermer: false }).fermer, [], 'source en panne : jamais de fausse disparition');
   const autre = ribAChanger(moyensDePaiement({ lignes: [...CLAUDE_TR, d('N26', '2026-11-14', 108, 'CB ANTHROPIC')] }));
@@ -94,35 +119,84 @@ test('liste de Franck : une tâche par marchand, fermée quand le marchand est p
   assert.deepEqual([s.fermer.map((x) => x.id), s.creer.map((x) => x.titre)], [[7], ['RIB à changer : Abonnement Claude (Anthropic) payé par carte N26']], 'autre moyen : la ligne est remplacée, jamais doublée');
 });
 
-test('robot de nuit : table gardée, tâche créée puis fermée au premier débit FCI', async () => {
-  const taches = [], ecrit = {};
+// faux cœur au comportement du vrai (api/_coeur/index.js › creerTache) : titre coupé à 120, même source_id = refusé (même faite)
+function faux() {
+  const taches = [];
   let id = 0;
-  const coeur = {
-    base: { lire: async () => taches.filter((x) => x.statut === 'ouverte') },
-    creerTache: async (x) => { const t = { ...x, id: ++id, statut: 'ouverte' }; taches.push(t); return { action: 'cree', tache: t }; },
+  return { taches, coeur: {
+    base: { lire: async () => taches.filter((x) => x.statut === 'ouverte'), modifier: async (_t, i, champs) => Object.assign(taches.find((x) => x.id === i), champs) },
+    creerTache: async (x) => {
+      const deja = taches.find((t) => t.source_id === x.source_id);
+      if (deja) return { action: 'maj', tache: deja, raison: 'meme_source' };
+      const t = { ...x, titre: String(x.titre).slice(0, 120), id: ++id, version: 1, statut: 'ouverte' }; taches.push(t); return { action: 'cree', tache: t };
+    },
     terminerTache: async (i) => { const t = taches.find((x) => x.id === i); t.statut = 'faite'; return { tache: t }; }
-  };
+  } };
+}
+
+test('robot de nuit (vrai comportement du cœur) : tâche créée, détail mis à jour, fermée au premier débit FCI, recréée si FCI ne paie plus', async () => {
+  const { taches, coeur } = faux(), ecrit = {};
   const ecrire = async (k, v) => { ecrit[k] = v; };
   const lirePaypal = async () => ({ lignes: [] });
   let lignes = CLAUDE_TR;
   const lirePointage = async (a) => (a === 2026 ? { lignes } : null);
   let r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
   assert.deepEqual([r.rib, r.creees, r.fermees], [1, 1, 0]);
+  assert.deepEqual(r.manques, ['pointage 2025 pas encore déposé (robot lmnp-pointage)']);
   assert.equal(ecrit['moyens-paiement'].table[0].moyen, 'carte Trade Republic');
   r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
-  assert.deepEqual([r.creees, r.fermees], [0, 0], 'nuit suivante : pas de doublon');
-  lignes = [...CLAUDE_TR, d('FCI', '2026-11-14', 108, 'Carte X4321 14/11 ANTHROPIC')];
+  assert.deepEqual([r.creees, r.fermees, r.majs], [0, 0, 0], 'nuit suivante : pas de doublon');
+  lignes = [...CLAUDE_TR, d('Trade Republic', '2026-11-14', 110, 'Anthropic')];
+  r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
+  assert.deepEqual([r.creees, r.fermees, r.majs], [0, 0, 1], 'nouveau paiement, même moyen : même ligne, détail à jour');
+  assert.match(taches[0].detail, /14\/11\/2026 : 110,00 €/);
+  lignes = [...lignes, d('FCI', '2026-12-14', 110, 'Carte X4321 14/12 ANTHROPIC')];
   r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
   assert.deepEqual([r.rib, r.creees, r.fermees], [0, 0, 1]);
   assert.equal(taches.filter((x) => x.statut === 'ouverte').length, 0);
-  // pointage illisible : aucune fermeture
-  taches.push({ id: 99, statut: 'ouverte', source: 'garde', source_id: 'rib:fci-claude:2026-10-14', titre: 'RIB à changer : Abonnement Claude (Anthropic) payé par carte Trade Republic' });
-  r = await ribNuit({ an: 2026, lirePointage: async () => { throw new Error('OneDrive 500'); }, lirePaypal, ecrire, coeur });
+  // la carte perso revient : nouvelle ligne (nouveau source_id, jamais refusée par le cœur)
+  lignes = [...lignes, d('N26', '2027-01-14', 110, 'CB ANTHROPIC')];
+  r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire, coeur });
+  assert.deepEqual([r.rib, r.creees], [1, 1]);
+  assert.equal(taches.filter((x) => x.statut === 'ouverte')[0].source_id, 'rib:fci-claude:2027-01-14');
+});
+
+test('robot de nuit : vraie panne = aucune fermeture ; export PayPal ou pointage « à venir » = fermetures permises', async () => {
+  const { taches, coeur } = faux();
+  taches.push({ id: 99, version: 1, statut: 'ouverte', source: 'garde', source_id: 'rib:fci-claude:2026-10-14', titre: 'RIB à changer : Abonnement Claude (Anthropic) payé par carte Trade Republic' });
+  const ecrire = async () => {};
+  let r = await ribNuit({ an: 2026, lirePointage: async () => { throw new Error('OneDrive 500'); }, lirePaypal: async () => ({ lignes: [] }), ecrire, coeur });
   assert.equal(r.fermees, 0);
   assert.match(r.erreurs.join(), /pointage 2026 non lu/);
-  // etat_gestion : la table gardée est rendue telle quelle
-  const e = await moyensPourEtat({ lire: async () => ({ ...ecrit['moyens-paiement'], _maj: 'x' }) });
-  assert.ok(Array.isArray(e.table) && Array.isArray(e.rib_a_changer) && !e.calcule && !('_maj' in e));
+  r = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [], erreur: 'relevé PayPal non vérifié : OneDrive 503' }), ecrire, coeur });
+  assert.equal(r.fermees, 0, 'PayPal en panne : rien fermé');
+  r = await ribNuit({ an: 2026, lirePointage: async (a) => (a === 2026 ? { lignes: [] } : null), lirePaypal: async () => ({ lignes: [], erreur: 'PayPal non jugé (à venir)' }), ecrire, coeur });
+  assert.deepEqual([r.erreurs, r.fermees], [[], 1], 'PayPal à venir : pas une panne');
+});
+
+test('robot de nuit : pointage passé à PayPal (pas relu), lectures en parallèle, durée sur les données de test', async () => {
+  const lus = [], vus = [];
+  const P = { 2025: { lignes: [] }, 2026: { lignes: CLAUDE_TR } };
+  const lirePointage = async (a) => { lus.push(a); await new Promise((ok) => setTimeout(ok, 50)); return P[a]; };
+  const lirePaypal = async (a, p) => { vus.push([a, p === P[a]]); await new Promise((ok) => setTimeout(ok, 50)); return { lignes: [] }; };
+  const t0 = Date.now();
+  const r = await ribNuit({ an: 2026, lirePointage, lirePaypal, ecrire: async () => {}, coeur: faux().coeur });
+  assert.ok(Date.now() - t0 < 180, `2 × 2 lectures de 50 ms en parallèle : ${Date.now() - t0} ms`);
+  assert.deepEqual(lus.sort(), [2025, 2026]);
+  assert.deepEqual(vus.sort(), [[2025, true], [2026, true]], 'PayPal jugé avec le pointage déjà lu');
+  assert.equal(typeof r.ms, 'number');
+});
+
+test('etat_gestion : moyens_paiement filtré par société', async () => {
+  const table = moyensDePaiement({ lignes: [...CLAUDE_TR, d('FCI', '2026-09-24', 40.9, 'Prlv SFR'), d('FCI', '2026-10-24', 40.9, 'Prlv SFR'),
+    d('N26', '2026-09-02', 13.49, 'NETFLIX.COM', { statut: 'sans facture', raison: 'perso probable (compte mixte)' }), d('N26', '2026-10-02', 13.49, 'NETFLIX.COM', { statut: 'sans facture', raison: 'perso probable (compte mixte)' })] });
+  const lire = async () => ({ table, rib_a_changer: ribAChanger(table), _maj: 'x' });
+  const fci = await moyensPourEtat({ lire, societe: 'fci' }), perso = await moyensPourEtat({ lire, societe: 'perso' }), ch = await moyensPourEtat({ lire, societe: 'chelsy' });
+  assert.deepEqual(fci.table.map((r) => r.marchand), ['Abonnement Claude (Anthropic)', 'Sfr']);
+  assert.equal(fci.rib_a_changer.length, 1);
+  assert.deepEqual([perso.table.map((r) => r.marchand), perso.rib_a_changer], [['Netflix'], []]);
+  assert.deepEqual(ch.table, []);
+  assert.ok(!('_maj' in fci) && !fci.calcule);
 });
 
 test('données réelles (tests/donnees : relevés FCI 2026 et PayPal perso) : liste « RIB à changer »', () => {
