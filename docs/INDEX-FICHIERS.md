@@ -175,6 +175,7 @@
 | `pc/connecter-sites.bat` | Double-clic : ouvre le vrai Chrome du robot sur tous les sites, pour un réglage ou une connexion à la main (codes) |
 | `pc/ranger-mot-de-passe.bat` | Double-clic : Franck choisit un site et range son identifiant et son mot de passe (tapé masqué) dans le coffre de Windows, et s'il veut le code secret de l'appli d'authentification |
 | `pc/importer-tableau.bat` | Double-clic : lit le tableau Word de Franck « sites et sources » sur le PC, lui affiche n°, site, identifiant et mot de passe, puis range dans le coffre de Windows (« MonQG:n<numéro> ») les lignes qu'il valide ; impôts jamais rangés ; rien ne quitte le PC |
+| `pc/ranger-maintenant.bat` | Double-clic : range tout de suite, sans rien afficher, les mots de passe du tableau de Franck dans le coffre de Windows (même travail que le robot de nuit `--importer-auto`, une seule fois) |
 | `config/sites-depart.json` | Liste de départ des sites et sources (tableau de Franck v7 du 06/12/2026, 46 lignes, sans mot de passe), chargée dans l'outil tant que sa liste est vide (api/_sites.js listeDeDepart) |
 | `pc/passage-sites.bat` | Double-clic : passage de relevé sur tous les sites (lecture seule) : résultat de connexion et texte masqué des pages paiement et profil, copié dans OneDrive « 00 - Claude/Passages sites » |
 | `pc/ocr.ps1` | Lecture d'un scan avec l'OCR intégré à Windows (local, gratuit) |
