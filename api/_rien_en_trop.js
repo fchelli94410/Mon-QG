@@ -11,22 +11,29 @@
 // - facture payée depuis un compte perso pour une société : elle doit être dans la note de frais de la société ; sinon
 //   question « je l'ajoute ? » (Oui = décision « fci: … » du pointage, deciderPointage : le robot la met dans la note).
 // - paiement cherché de JOURS_AVANT jours avant à JOURS_APRES jours après la date de la facture, même montant au centime
-//   (devise : taux et tolérance de config/factures.json) ; un débit ne paie qu'une facture.
+//   (devise : taux et tolérance de config/factures.json) ET tiers concordant (fournisseur de la facture retrouvé dans le libellé
+//   du débit ou le nom PayPal, V5) ; un débit ne paie qu'une facture ; un débit déjà décidé (COL16) n'est jamais pris ni réécrit.
+//   Même tiers, autre montant : rien d'affirmé, rien demandé (« tiers sans montant »).
 // - rien pour : une année close, une pièce qui n'est pas une facture (relevé, contrat, attestation…), une facture des
 //   45 derniers jours (ou que le dernier relevé pointé ne couvre pas encore : paiement pas encore passé), une facture sans
 //   montant lisible (comptée, jamais devinée), les papiers perso.
 // Pur sauf rienEnTropNuit et repondreRienEnTrop (réseau passé en paramètre dans les tests : tests/rien-en-trop.test.js).
 
 import { debitsPourFacture } from './_facture_controle.js';
-import { MAX_QUESTIONS, resteQuota } from './_papiers_demandes.js';
+import { MAX_QUESTIONS, resteQuota, fournisseurDuLibelle } from './_papiers_demandes.js';
+import { normFournisseur } from './_boite_arrivee.js';
+import { POINTAGE } from './_config.js';
 
 export const JOURS_RECENT = 45, JOURS_AVANT = 7, JOURS_APRES = 45;
 export const CLE_POSEES = 'rien-en-trop', CLE_DECISIONS = 'rien-en-trop:decisions', CLE_QUOTA = 'veille-quota';
 const COMPTE_SOC = /^(FCI|Chelsy)\b/i;
 const NON_FACTURE = /relev[eé]|contrat|attestation|\bbail\b|\bacte\b|statuts?\b|kbis|\bavis\b|tableau|convention|quittance|bilan|liasse|\bfec\b|\bpv\b|proc[eè]s|d[eé]claration|devis|\bavoir\b|rapport|export|mandat|offre de pr[eê]t|diagnostic|r[eè]glement de copro|[eé]ch[eé]ancier|\bifu\b|compte rendu/i;
 const MOT_FACTURE = /factur|invoice|ticket|re[çc]u\b|receipt|honoraires|appel de fonds/i;
+const DOSSIER_FACTURES = /21[34] - Factures|224 - Factures/i; // FCI « 214 - Factures fournisseurs et frais », Chelsy « 224 - Factures et frais »
 // cases LMNP qui sont des factures payées par débit (la commission Booking est retenue sur le versement : jamais débitée)
 const TYPES_LMNP = new Set(['eau', 'elec', 'box', 'facture', 'copro']);
+// mots qui ne disent rien du tiers (forme juridique, moyen de paiement, banque)
+const BRUIT_TIERS = /^(sas|sasu|sarl|eurl|sa|ltd|llc|inc|gmbh|bv|the|les|des|and|france|europe|international|services?|company|limited|paypal|prlv|sepa|carte|cb|vir|virement|facture|payment|payments|www|com|net|fr)$/;
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cents = (x) => Math.round(Number(x) * 100);
 const jour = (iso) => Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') / 864e5;
@@ -45,7 +52,7 @@ export function destinationDe(bien) {
   return 'LMNP';
 }
 
-/** Une fiche est-elle une facture rangée (et pas un relevé, un contrat, une attestation…) ? */
+/** Une fiche est-elle une facture rangée (et pas un relevé, un contrat, une attestation…) ? facture = détail XML (qg_etat facture:<id>). */
 export function estFactureRangee(f) {
   const dest = f && destinationDe(f.bien);
   if (!dest) return false;
@@ -53,7 +60,7 @@ export function estFactureRangee(f) {
   if (NON_FACTURE.test(nom) || (f.facture && f.facture.avoir)) return false;
   if (f.facture) return true;
   if (dest === 'LMNP') return TYPES_LMNP.has(String(f.type_doc || '')) || MOT_FACTURE.test(nom);
-  return /:frais$/i.test(String(f.bien)) || MOT_FACTURE.test(nom);
+  return /:frais$/i.test(String(f.bien)) || DOSSIER_FACTURES.test(String(f.dossier || '')) || MOT_FACTURE.test(nom);
 }
 
 /** Période de la facture { du, au } : date de la facture électronique, sinon date du nom, sinon mois de la fiche ; null sinon. */
@@ -75,38 +82,64 @@ function montantDe(f) {
 }
 
 const parts = (j) => String(j || '').split(' + ').map((x) => x.trim()).filter(Boolean);
-/** Le justificatif d'une ligne (chemin « dossier/nom », plusieurs joints par « + ») est-il ce fichier ? */
-export const sertDeJustif = (justif, nom) => !!nom && parts(justif).some((p) => p === nom || p.endsWith('/' + nom));
+/** Le justificatif d'une ligne (chemin « …/dossier/nom », plusieurs joints par « + ») est-il cette pièce ? Le pointage ne garde
+ *  que des chemins (pas l'id OneDrive) : le nom ET son dossier doivent concorder (deux fichiers du même nom ailleurs ≠ cette pièce). */
+export function sertDeJustif(justif, f) {
+  if (!f || !f.nom) return false;
+  const dossier = String(f.dossier || '').split('/').filter(Boolean).pop();
+  return parts(justif).some((p) => (dossier ? p.endsWith(`${dossier}/${f.nom}`) : p.endsWith('/' + f.nom)) || (p === f.nom && !/\//.test(p)));
+}
+
+const motsTiers = (s) => (normFournisseur(s) || '').split(' ').filter((w) => w.length >= 3 && !BRUIT_TIERS.test(w));
+/** Le tiers du débit (libellé bancaire ou nom PayPal) est-il le fournisseur de la facture (V5 : tiers concordant) ? */
+export function tiersConcorde(fournisseur, libelle) {
+  const a = motsTiers(fournisseur);
+  if (!a.length) return false;
+  const lib = ` ${normFournisseur(plat(libelle).replace(/\*/g, ' ')) || ''} `, d = fournisseurDuLibelle(libelle);
+  return a.some((w) => lib.includes(` ${w}`)) || (!!d && motsTiers(d).some((w) => a.some((x) => x.startsWith(w) || w.startsWith(x))));
+}
 
 /**
  * Verdict de chaque facture rangée. Pur.
- * @param {{ fiches: any[], pointage: any, paypal?: any[], decisions?: Record<string, any>, an: number, aujourdhui: string, closes?: Record<string, string> }} o
+ * decisionsPointage : « Pointage décisions.json » (un débit déjà décidé n'est jamais pris ni réécrit : COL16).
+ * factures : Map id → détail de la facture électronique (qg_etat facture:<id>, api/_pieces.js) : le XML n'est pas dans la fiche.
+ * @param {{ fiches: any[], factures?: Map<string, any>, pointage: any, paypal?: any[], decisions?: Record<string, any>, decisionsPointage?: Record<string, any>, an: number, aujourdhui: string, closes?: Record<string, string> }} o
  */
-export function rienEnTrop({ fiches, pointage, paypal = [], decisions = {}, an, aujourdhui, closes = {} }) {
+export function rienEnTrop({ fiches, factures = new Map(), pointage, paypal = [], decisions = {}, decisionsPointage = {}, an, aujourdhui, closes = {} }) {
   if (closes[String(an)]) return { close: closes[String(an)], verdicts: [], compte: {} };
   const debits = ((pointage && pointage.lignes) || []).filter((l) => l && l.sens !== 'credit' && l.date && typeof l.montant === 'number');
   const dep = ((pointage && pointage.depenses && pointage.depenses.lignes) || []).filter(Boolean);
   const pp = (paypal || []).filter((x) => x && x.cle && x.date && typeof x.montant === 'number');
-  // le dernier relevé pointé : une facture que lui ne couvre pas encore attend (comme une facture récente)
-  const dernier = debits.reduce((m, l) => (l.date > m ? l.date : m), '');
-  const repere = dernier && dernier < aujourdhui ? dernier : aujourdhui;
-  const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.justif && l.cle).map((l) => l.cle));
+  // dernier débit pointé PAR COMPTE : une facture que les relevés de ses comptes ne couvrent pas encore attend
+  const dernierPar = new Map();
+  for (const l of debits) if (l.date > (dernierPar.get(l.compte) || '')) dernierPar.set(l.compte, l.date);
+  const repereDe = (v) => {
+    let comptes = [...dernierPar.keys()].filter((c) => (v.dest === 'LMNP' ? !COMPTE_SOC.test(c) : c.toLowerCase().startsWith(v.dest.toLowerCase())));
+    if (v.dest === 'LMNP') { const lies = comptes.filter((c) => { const bc = (POINTAGE.biensCompte || []).find(([re]) => re.test(c)); return bc && bc[1].test(`${v.dossier || ''}/${v.nom} ${v.bien}`); }); if (lies.length) comptes = lies; }
+    const d = comptes.reduce((m, c) => (dernierPar.get(c) > m ? dernierPar.get(c) : m), '');
+    return d ? (d < aujourdhui ? d : aujourdhui) : null; // aucun débit pointé sur ses comptes : rien à juger
+  };
+  const attend = (v) => { const r = repereDe(v); return !r || v.au > ajoute(r, -JOURS_RECENT); };
+  const decide = (l) => l.statut === 'décidé' || !!decisionsPointage[l.cle];
+  const pris = new Set([...debits, ...dep, ...pp].filter((l) => l.cle && (l.justif || decide(l))).map((l) => l.cle));
   const verdicts = [], attente = [];
-  for (const f of fiches || []) {
+  for (const f0 of fiches || []) {
+    const f = f0 && factures.has(f0.id) ? { ...f0, facture: factures.get(f0.id) } : f0;
     if (!f || !f.id || f.erreur || !estFactureRangee(f)) continue;
     const dates = datesFacture(f);
     if (!dates || dates.du.slice(0, 4) !== String(an)) continue;
     const dest = destinationDe(f.bien), m = montantDe(f);
-    const v = { id: f.id, nom: f.nom, dossier: f.dossier || null, bien: f.bien, dest, fournisseur: f.fournisseur || null, du: dates.du, au: dates.au, montant: m && m.euros !== undefined ? m.euros : null, devise: m && m.devise ? m.devise : null };
+    const v = { id: f.id, nom: f.nom, dossier: f.dossier || null, bien: f.bien, dest, fournisseur: f.fournisseur || (f.facture && f.facture.fournisseur) || null, du: dates.du, au: dates.au, montant: m && m.euros !== undefined ? m.euros : null, devise: m && m.devise ? m.devise : null };
     // 1. déjà le justificatif d'une ligne du pointage ou des dépenses des sociétés
-    const ndf = dep.find((l) => l.paye === 'perso' && sertDeJustif(l.justif, f.nom) && l.societe === dest);
-    const ligne = ndf || dep.find((l) => sertDeJustif(l.justif, f.nom)) || debits.find((l) => sertDeJustif(l.justif, f.nom)) || pp.find((l) => sertDeJustif(l.justif, f.nom));
+    const ndf = dep.find((l) => l.paye === 'perso' && sertDeJustif(l.justif, f) && l.societe === dest);
+    const ligne = ndf || dep.find((l) => sertDeJustif(l.justif, f)) || debits.find((l) => sertDeJustif(l.justif, f)) || pp.find((l) => sertDeJustif(l.justif, f));
     if (ligne) { verdicts.push({ ...v, statut: ndf ? 'note de frais' : ligne.compte === 'PayPal' ? 'PayPal' : 'débit', preuve: preuve(ligne) }); continue; }
     attente.push(v);
   }
-  // 2. paiement du même montant dans la fenêtre (un débit ne paie qu'une facture ; la plus ancienne facture d'abord)
+  // 2. paiement du même montant ET du même tiers dans la fenêtre (un débit ne paie qu'une facture ; la plus ancienne facture d'abord)
   for (const v of attente.sort((a, b) => a.du.localeCompare(b.du))) {
-    const p = (v.montant !== null || v.devise) ? chercher(v, debits, pp, pris) : null;
+    const c = (v.montant !== null || v.devise) ? chercher(v, debits, pp, pris) : { p: null, tiers: false };
+    const p = c.p;
     if (p) {
       pris.add(p.cle);
       const perso = p.compte === 'PayPal' || !COMPTE_SOC.test(String(p.compte || ''));
@@ -116,29 +149,35 @@ export function rienEnTrop({ fiches, pointage, paypal = [], decisions = {}, an, 
       const via = !dansNdf && p.via && debits.find((l) => l.cle === p.via && COMPTE_SOC.test(String(l.compte || '')));
       if (dansNdf || via) { verdicts.push({ ...v, statut: dansNdf ? 'note de frais' : 'débit', preuve: preuve(dansNdf || via) }); continue; }
       const d = decisions[cleQuestion('ndf', v.id)];
-      verdicts.push({ ...v, preuve: preuve(p), ...(d ? { statut: 'décidé', decision: d.decision } : { statut: v.au > ajoute(repere, -JOURS_RECENT) ? 'récente' : 'hors note de frais' }) });
+      verdicts.push({ ...v, preuve: preuve(p), ...(d ? { statut: 'décidé', decision: d.decision } : { statut: attend(v) ? 'récente' : 'hors note de frais' }) });
       continue;
     }
     const d = decisions[cleQuestion('paiement', v.id)];
     if (d) { verdicts.push({ ...v, statut: 'décidé', decision: d.decision }); continue; }
     if (v.montant === null && !v.devise) { verdicts.push({ ...v, statut: 'sans montant' }); continue; }
-    verdicts.push({ ...v, statut: v.au > ajoute(repere, -JOURS_RECENT) ? 'récente' : 'sans paiement' });
+    // un débit du même tiers existe (autre montant : acompte, frais de change…) : rien d'affirmé, rien demandé
+    if (c.tiers) { verdicts.push({ ...v, statut: 'tiers sans montant', preuve: preuve(c.tiers) }); continue; }
+    verdicts.push({ ...v, statut: attend(v) ? 'récente' : 'sans paiement' });
   }
   const compte = {};
   for (const x of verdicts) compte[x.statut] = (compte[x.statut] || 0) + 1;
-  return { verdicts, compte, repere };
+  return { verdicts, compte };
 }
 const preuve = (l) => ({ cle: l.cle, compte: l.compte, date: l.date, montant: l.montant, libelle: court(l.libelle || l.nom || '', 60), ...(l.justif ? { justif: l.justif } : {}) });
 
-// Paiement d'une facture : son compte d'abord (société), puis perso (LMNP : tout compte hors sociétés), puis PayPal ; la date la plus proche.
+// Paiement d'une facture : même montant ET tiers concordant ; son compte d'abord (société), puis perso (LMNP : tout compte
+// hors sociétés), puis PayPal ; la date la plus proche. Débits décidés ou déjà justifiés : jamais candidats (pris).
+// → { p: le paiement ou null, tiers: un débit du même tiers à un autre montant (ou null) }
 function chercher(v, debits, pp, pris) {
   const du = jour(v.du) - JOURS_AVANT, au = jour(v.au) + JOURS_APRES;
   const dansFenetre = (l) => !pris.has(l.cle) && jour(l.date) >= du && jour(l.date) <= au;
   const compteOk = (l) => (v.dest === 'LMNP' ? !COMPTE_SOC.test(String(l.compte || '')) : !COMPTE_SOC.test(String(l.compte || '')) || String(l.compte).toLowerCase().startsWith(v.dest.toLowerCase()));
-  const cands = [...debits.filter(compteOk), ...pp.map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(dansFenetre);
-  const bons = v.devise ? debitsPourFacture(v.devise, cands) : cands.filter((l) => cents(l.montant) === cents(v.montant));
+  const cands = [...debits.filter(compteOk), ...pp.filter((x) => x.statut !== 'décidé').map((x) => ({ ...x, compte: 'PayPal', libelle: x.nom }))].filter(dansFenetre);
+  const concord = cands.filter((l) => tiersConcorde(v.fournisseur, l.libelle));
+  const bons = v.devise ? debitsPourFacture(v.devise, concord) : concord.filter((l) => cents(l.montant) === cents(v.montant));
   const rang = (l) => (COMPTE_SOC.test(String(l.compte || '')) ? 0 : l.compte === 'PayPal' ? 2 : 1);
-  return bons.sort((a, b) => rang(a) - rang(b) || Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du)))[0] || null;
+  const proche = (a, b) => rang(a) - rang(b) || Math.abs(jour(a.date) - jour(v.du)) - Math.abs(jour(b.date) - jour(v.du));
+  return { p: bons.sort(proche)[0] || null, tiers: concord.sort(proche)[0] || null };
 }
 
 export const cleQuestion = (genre, id) => `rien-en-trop:${genre}:${id}`;
@@ -202,60 +241,106 @@ export function decisionDe(genre, choix) {
 /**
  * Réponse de Franck (action « rien_en_trop », api/_coeur/index.js). Gardée dans qg_etat « rien-en-trop:decisions ».
  * ndf + Oui : décision « fci: … » (ou « chelsy: … ») du pointage sur le débit (deciderPointage) : le robot la met dans la note.
+ * Un débit qui a déjà une décision dans « Pointage décisions.json » n'est JAMAIS réécrit (COL16) : rien n'est écrit, c'est dit.
  * Réponse illisible ou écriture refusée = erreur : la question est rendue.
- * @param {any} action @param {string} choix @param {{ etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, jeton?: () => Promise<any>, deciderPointage?: (at: any, an: number, cle: string, d: string) => Promise<any>, aujourdhui?: string }} [deps]
+ * @param {any} action @param {string} choix @param {{ etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, jeton?: () => Promise<any>,
+ *   decisionsPointage?: (at: any, an: number) => Promise<any>, deciderPointage?: (at: any, an: number, cle: string, d: string) => Promise<any>, aujourdhui?: string }} [deps]
  */
 export async function repondreRienEnTrop(action, choix, deps = {}) {
-  const decision = decisionDe(action && action.genre, choix);
+  let decision = decisionDe(action && action.genre, choix);
   if (!decision) throw new Error(action && action.genre === 'ndf' ? 'réponse attendue : Oui (je l’ajoute) ou Non' : 'réponse attendue : ancienne société, doublon ou pas encore payée');
   const S = deps.etatLire && deps.etatEcrire ? null : await import('./_souvenirs.js');
   const lire = deps.etatLire || /** @type {any} */ (S).etatLire, ecrire = deps.etatEcrire || /** @type {any} */ (S).etatEcrire;
+  let deja = null;
   if (action.genre === 'ndf' && decision === 'note de frais') {
     const at = await (deps.jeton || (async () => (await import('./_tri.js')).jetonServeur('Files.ReadWrite offline_access')))();
     if (!at) throw new Error('OneDrive pas autorisé : la réponse sera reprise (Réglages > Reconnecter Outlook)');
-    const decider = deps.deciderPointage || (async (a, y, c, d) => (await import('./_lmnp.js')).deciderPointage(a, y, c, d));
-    const r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`);
-    if (r && r.erreur) throw new Error(r.erreur);
+    const lireDec = deps.decisionsPointage || (async (a, y) => { const L = await import('./_lmnp.js'); return L.lireJsonStrict(a, L.decisionsChemin(y)); });
+    const dp = (await lireDec(at, Number(action.an))) || {};
+    if (dp[action.debit]) { deja = String(dp[action.debit]); decision = `débit déjà décidé (${court(deja, 40)}) : rien réécrit`; }
+    else {
+      const decider = deps.deciderPointage || (async (a, y, c, d) => (await import('./_lmnp.js')).deciderPointage(a, y, c, d));
+      const r = await decider(at, Number(action.an), action.debit, `${String(action.dest).toLowerCase()}: ${action.objet || 'facture'}`);
+      if (r && r.erreur) throw new Error(r.erreur);
+    }
   }
   const { _maj, ...cur } = (await lire(CLE_DECISIONS)) || {};
   cur[cleQuestion(action.genre, action.piece)] = { decision, nom: action.nom || null, le: deps.aujourdhui || new Date().toISOString().slice(0, 10) };
   await ecrire(CLE_DECISIONS, cur);
-  return { decision };
+  return { decision, ...(deja ? { deja } : {}) };
 }
 
 /**
- * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). deps remplaçables (tests).
- * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, fiches?: () => Promise<any[]>, paypal?: () => Promise<{ lignes: any[], erreur?: string | null }>,
+ * Passage de la nuit (api/_garde.js, papiers, année en cours seulement). Lectures en parallèle ; le pointage lu UNE fois sert
+ * aussi au jugement PayPal. deps remplaçables (tests). Renvoie la durée de chaque étape (ms).
+ * @param {number} an @param {{ at?: any, aujourdhui?: string, pointage?: () => Promise<any>, decisionsPointage?: () => Promise<any>, fiches?: () => Promise<{ fiches: any[], factures?: Map<string, any> }>,
+ *   paypal?: (pointage: any, decisionsPointage: any, o: { at: any, an: number, auj: string }) => Promise<{ lignes: any[], erreur?: string | null }>,
  *   etatLire?: (k: string) => Promise<any>, etatEcrire?: (k: string, v: any) => Promise<any>, poser?: ((q: any) => Promise<any>) | null, closes?: Record<string, string> }} [deps]
  */
 export async function rienEnTropNuit(an, deps = {}) {
-  const at = deps.at, erreurs = [];
+  const t0 = Date.now(), at = deps.at, erreurs = [], ms = /** @type {Record<string, number>} */ ({});
   const auj = deps.aujourdhui || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const closes = deps.closes || (await import('./_config.js')).LMNP.anneesCloses || {};
   if (closes[String(an)]) return { close: closes[String(an)] };
-  const L = deps.pointage ? null : await import('./_lmnp.js');
-  const pointage = await (deps.pointage || (() => /** @type {any} */ (L).contenuJson(at, /** @type {any} */ (L).pointageChemin(an))))();
-  if (!pointage || !Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
-  const fiches = await (deps.fiches || (() => fichesDeLAnnee(an)))();
-  const pp = await (deps.paypal || (async () => (await import('./_gestion.js')).paypalJugees(at, an)))().catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
-  if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
+  const L = deps.pointage && deps.decisionsPointage ? null : await import('./_lmnp.js');
   const S = deps.etatLire && deps.etatEcrire ? null : await import('./_souvenirs.js');
   const etatLire = deps.etatLire || /** @type {any} */ (S).etatLire, etatEcrire = deps.etatEcrire || /** @type {any} */ (S).etatEcrire;
-  const { _maj, ...decisions } = (await etatLire(CLE_DECISIONS)) || {};
-  const r = rienEnTrop({ fiches, pointage, paypal: pp.lignes || [], decisions, an, aujourdhui: auj, closes });
+  const chrono = (k, p) => p.finally(() => { ms[k] = Date.now() - t0; });
+  const [pointage, dp, lus, dec] = await Promise.all([
+    chrono('pointage', Promise.resolve().then(deps.pointage || (() => /** @type {any} */ (L).contenuJson(at, /** @type {any} */ (L).pointageChemin(an))))),
+    chrono('decisions_pointage', Promise.resolve().then(deps.decisionsPointage || (() => /** @type {any} */ (L).lireJsonStrict(at, /** @type {any} */ (L).decisionsChemin(an))))),
+    chrono('fiches', Promise.resolve().then(deps.fiches || (() => fichesDeLAnnee(an)))), // { fiches, factures }
+    chrono('decisions', Promise.resolve().then(() => etatLire(CLE_DECISIONS)))
+  ]);
+  if (!pointage || !Array.isArray(pointage.lignes)) return { erreur: `pointage ${an} pas encore déposé (robot lmnp-pointage) : factures non vérifiées` };
+  const decisionsPointage = dp && typeof dp === 'object' && !Array.isArray(dp) ? dp : {};
+  const pp = await chrono('paypal', Promise.resolve().then(() => (deps.paypal || paypalJuge)(pointage, decisionsPointage, { at, an, auj }))).catch((e) => { if (e && e.reconnect) throw e; return { lignes: [], erreur: e.message }; });
+  if (pp.erreur) erreurs.push(`PayPal : ${pp.erreur} (factures payées par PayPal cherchées dans la banque seulement)`);
+  const { _maj, ...decisions } = dec || {};
+  const r = rienEnTrop({ fiches: lus.fiches, factures: lus.factures || new Map(), pointage, paypal: pp.lignes || [], decisions, decisionsPointage, an, aujourdhui: auj, closes });
   let poser = deps.poser;
   if (poser === undefined) {
     const { coeurActif } = await import('./_coeur/robots.js');
     if (coeurActif()) { const k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); poser = (q) => k.poserQuestion(q); } else poser = null;
   }
   const q = await poserRienEnTrop(r.verdicts, { an, auj, etatLire: async (k) => { const { _maj: _m, ...v } = (await etatLire(k)) || {}; return v; }, etatEcrire, poser });
-  return { compte: r.compte, questions: q, ...(erreurs.length ? { erreurs } : {}) };
+  ms.total = Date.now() - t0;
+  return { compte: r.compte, questions: q, ms, ...(erreurs.length ? { erreurs } : {}) };
 }
 
-// Fiches de qg_pieces des sociétés et des biens dont le nom ou le dossier porte l'année (puis lues en entier)
+// Dépenses PayPal perso jugées avec le pointage DÉJÀ lu (comme debitsSociete de api/_gestion.js, sans relire le pointage)
+async function paypalJuge(pointage, decisions, { at, an, auj }) {
+  const bp = await import('./_banque_perso.js');
+  const p0 = await bp.paypalPartage(an, () => bp.etatPaypal(an, { ...bp.paypalOneDrive(at, an), aujourdhui: auj }));
+  if (!Array.isArray(p0 && p0.depenses)) return { lignes: [], erreur: (p0 && p0.erreur) || `PayPal non jugé (${(p0 && p0.etat) || 'relevé absent'})` };
+  const { jugerPaypal } = await import('./_paypal.js');
+  return { lignes: jugerPaypal(p0.depenses, { pointage, decisions, annulees: p0.annulees || [], maintenant: Date.parse(auj + 'T12:00:00Z') }).lignes };
+}
+
+// Fiches de qg_pieces des sociétés et des biens LMNP de l'année (date de la fiche : période, date du nom, sinon nom ou dossier),
+// avec le détail des factures électroniques (qg_etat facture:<id> : le XML n'est pas dans la fiche).
 async function fichesDeLAnnee(an) {
-  const { depotSupabase } = await import('./_pieces.js');
-  const depot = depotSupabase();
-  const ids = (await depot.toutes()).filter((f) => destinationDe(f.bien) && `${f.nom || ''} ${f.dossier || ''}`.includes(String(an))).map((f) => f.id);
-  return [...(await depot.lire(ids)).values()];
+  const { depotSupabase, CLE_FACTURE } = await import('./_pieces.js');
+  const depot = depotSupabase(), y = String(an);
+  const ids = (await depot.toutes()).filter((f) => destinationDe(f.bien)).map((f) => f.id);
+  const fiches = [...(await depot.lire(ids)).values()].filter((f) => {
+    const d = datesFacture(f);
+    return d ? d.du.startsWith(y) : `${f.nom || ''} ${f.dossier || ''} ${f.periode || ''}`.includes(y);
+  });
+  return { fiches, factures: await facturesXml(fiches.map((f) => f.id), CLE_FACTURE) };
+}
+async function facturesXml(ids, prefixe) {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, ''), cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
+  if (!url || !cle) throw new Error('base pas branchée (SUPABASE_URL / SUPABASE_SERVICE_KEY)');
+  const lots = [], out = new Map();
+  for (let i = 0; i < ids.length; i += 60) lots.push(ids.slice(i, i + 60).map((x) => `"${prefixe}${String(x).replace(/["\\]/g, '')}"`).join(','));
+  for (let i = 0; i < lots.length; i += 6) {
+    const res = await Promise.all(lots.slice(i, i + 6).map(async (lot) => {
+      const r = await fetch(`${url}/rest/v1/qg_etat?select=cle,valeur&cle=in.(${encodeURIComponent(lot)})`, { headers: { apikey: cle, Authorization: 'Bearer ' + cle } });
+      if (!r.ok) throw new Error(`base ${r.status} (factures électroniques)`);
+      return r.json();
+    }));
+    for (const l of res) for (const x of l || []) out.set(String(x.cle).slice(prefixe.length), x.valeur);
+  }
+  return out;
 }
