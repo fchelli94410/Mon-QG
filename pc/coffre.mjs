@@ -73,35 +73,80 @@ Write-Host 'Range dans le coffre de Windows.'`;
   if (action === 'importer') return `${TYPE_CS}Add-Type -AssemblyName System.IO.Compression
 $d = $env:QG_IMPORT | ConvertFrom-Json
 $W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+# Tous les tableaux de Franck, du plus récent au plus ancien : pour chaque n°, l'identifiant et le mot de passe viennent du
+# plus récent qui en a un (MDP laissé vide dans la v11 = mot de passe d'une version plus ancienne gardé).
+$L = [ordered]@{}; $lus = @()
 foreach ($f in $d.chemins) {
   if (-not (Test-Path -LiteralPath $f)) { continue }
-  try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); $z = New-Object IO.Compression.ZipArchive($fs)
-    $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close(); $z.Dispose(); $fs.Dispose() }
-  catch { Write-Output ('illisible : ' + [IO.Path]::GetFileName($f)); continue }
-  $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
-  # seul un tableau de Franck avec sa colonne « MDP » sert (la copie v10 de Claude n'en a pas)
-  if (-not @($x.SelectNodes('//w:tc', $ns) | Where-Object { $_.InnerText.Trim() -eq 'MDP' }).Count) { continue }
-  $vus = @{}; $ranges = @(); $sans = @()
-  foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
-    $c = @(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() })
-    if ($c.Count -lt 5 -or $c[0] -notmatch '^\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
+  Write-Output ('Lu : ' + $f)
+  $lignes = @()
+  try { $fs = $null
+    # Word ouvert ou OneDrive en train d'envoyer le fichier : il est bloqué quelques secondes, on réessaie (2 minutes au plus)
+    for ($i = 0; $i -lt 24 -and -not $fs; $i++) { try { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite') } catch { if ($i -eq 23) { throw } ; Start-Sleep -Seconds 5 } }
+    $z = New-Object IO.Compression.ZipArchive($fs)
+    if ($f -like '*.xlsx') {
+      $S = @(); $e = $z.GetEntry('xl/sharedStrings.xml')
+      if ($e) { $r = New-Object IO.StreamReader($e.Open()); [xml]$sx = $r.ReadToEnd(); $r.Close(); $S = @($sx.sst.si | ForEach-Object { $_.InnerText }) }
+      $r = New-Object IO.StreamReader($z.GetEntry('xl/worksheets/sheet1.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close()
+      foreach ($row in $x.worksheet.sheetData.row) {
+        $c = @('') * 12
+        foreach ($k in @($row.c)) { $col = [int][char]($k.r -replace '\\d', '')[0] - 65; $v = [string]$k.v
+          if ($k.t -eq 's') { $v = $S[[int]$v] } elseif ($k.t -eq 'inlineStr') { $v = $k.is.InnerText }
+          if ($col -ge 0 -and $col -lt 12) { $c[$col] = ([string]$v).Trim() } }
+        $lignes += ,$c }
+    } else {
+      $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); [xml]$x = $r.ReadToEnd(); $r.Close()
+      $ns = New-Object Xml.XmlNamespaceManager($x.NameTable); $ns.AddNamespace('w', $W)
+      foreach ($tr in $x.SelectNodes('//w:tbl/w:tr', $ns)) {
+        $lignes += ,@(foreach ($tc in $tr.SelectNodes('w:tc', $ns)) { (@($tc.SelectNodes('.//w:t', $ns) | ForEach-Object { $_.InnerText }) -join '').Trim() }) }
+    }
+    $z.Dispose(); $fs.Dispose() }
+  catch { Write-Output ('  illisible : ' + $_.Exception.Message); continue }
+  Write-Output ('  lignes : ' + $lignes.Count)
+  $norme = { param($t) (([string]$t) -replace '\\s+', ' ').Trim().ToLower() }
+  $aTitre = $false; foreach ($c in $lignes) { foreach ($v in $c) { if (@('mdp','homonyme','note perso franck','description 2') -contains (& $norme $v)) { $aTitre = $true } } }
+  Write-Output ('  colonne MDP trouvee : ' + $aTitre)
+  if (-not $aTitre) { continue }
+  $lus += [IO.Path]::GetFileName($f); $vus = @{}; $iu = -1; $ip = -1
+  foreach ($c in $lignes) {
+    # chaque tableau a sa ligne de titres : les colonnes identifiant et mot de passe sont repérées par leur titre
+    if ((& $norme $c[0]) -eq 'n°') { $iu = -1; $ip = -1
+      $titres = @($c | ForEach-Object { & $norme $_ })
+      for ($j = 0; $j -lt $c.Count; $j++) { $t = $titres[$j]; if ($t -eq 'identifiant') { $iu = $j }; if (@('mdp','homonyme','note perso franck') -contains $t) { $ip = $j } }
+      # tableau Immobilier de la v7 : la colonne des codes s'appelle « Description » (la vraie description est « Description 2 »)
+      if ($ip -lt 0 -and $iu -ge 0 -and ($titres -contains 'description 2')) { $ip = [array]::IndexOf($titres, 'description') }
+      continue }
+    if ($c.Count -lt 3 -or $ip -lt 0 -or $c[0] -notmatch '^\\d{1,2}$' -or $vus.ContainsKey($c[0])) { continue }
     $n = [int]$c[0]; $vus[$c[0]] = 1
     if ($d.exclus -contains $n) { continue }
-    $u = ($c[3] -replace '\s*\(.*$', '').Trim(); $p = $c[4]
-    if (-not $u -or -not $p -or $p.Length -lt 4 -or $p -match '\s' -or $p -match '^(qrcode|github|-+|—)$') { $sans += $n; continue }
-    $ranges += ,@($n, ($c[1] -replace '\s+', ' '), $u, $p)
+    if (-not $L.Contains("$n")) { $L["$n"] = @{ site = ($c[1] -replace '\\s+', ' '); u = ''; p = '' } }
+    $u = ''; if ($iu -ge 0) { $u = ([string]$c[$iu] -replace '\\s*\\(.*$', '').Trim() }; if (-not $u -and $d.ids) { $u = [string]$d.ids."$n" }; $p = ([string]$c[$ip]).Trim()
+    if (-not $L["$n"].u -and $u) { $L["$n"].u = $u }
+    if (-not $L["$n"].p -and $p -and $p.Length -ge 4 -and $p -notmatch '\\s' -and $p -notmatch '^(qrcode|github|-+|—)$') { $L["$n"].p = $p }
   }
-  if (-not $ranges.Count) { continue }
-  Write-Host ('Tableau lu : ' + [IO.Path]::GetFileName($f)); Write-Host ''
+  $x = $null
+}
+Write-Output ('Lignes numerotees : ' + $L.Count + ' ; avec identifiant : ' + @($L.Values | Where-Object { $_.u }).Count + ' ; avec mot de passe : ' + @($L.Values | Where-Object { $_.p }).Count)
+$ranges = @(); $sans = @()
+foreach ($k in $L.Keys) { if ($L[$k].u -and $L[$k].p) { $ranges += ,@($k, $L[$k].site, $L[$k].u, $L[$k].p) } else { $sans += $k } }
+if ($ranges.Count -and $env:QG_AUTO -eq '1') {
+  # mode de nuit (demande de Franck 06/12) : tout est rangé sans rien afficher, seuls les numéros sont écrits
+  $ok = @(); foreach ($l in $ranges) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] }
+  $ranges = $null; $L = $null
+  Write-Output ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Output ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', ')); exit 0
+}
+if ($ranges.Count) {
+  Write-Host ('Tableaux lus : ' + ($lus -join ', ')); Write-Host ''
   foreach ($l in $ranges) { Write-Host ('{0,3}  {1,-32} {2,-32} {3}' -f $l[0], $l[1], $l[2], $l[3]) }
-  Write-Host ''; Write-Host ('Sans mot de passe dans le tableau : ' + ($sans -join ', '))
+  Write-Host ''; Write-Host ('Non ranges (identifiant ou mot de passe absent du Word) : ' + ($sans -join ', '))
   $non = Read-Host 'Numeros FAUX a ne pas ranger (ex. 5 12), ou Entree pour tout ranger, ou STOP'
-  if ($non -match '^\s*stop\s*$') { Write-Host 'Rien range.'; exit 1 }
+  if ($non -match '^\\s*stop\\s*$') { Write-Host 'Rien range.'; exit 1 }
   $faux = @($non -split '[^0-9]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
   $ok = @(); foreach ($l in $ranges) { if ($faux -notcontains $l[0]) { [CoffreQG]::Ecrire("MonQG:n$($l[0])", $l[2], $l[3]); $ok += $l[0] } }
-  $ranges = $null; $p = $null; $x = $null; Clear-Host
+  $ranges = $null; $L = $null; Clear-Host
   Write-Host ('Ranges dans le coffre : ' + ($ok -join ', ')); Write-Host ('Pas ranges (faux) : ' + ($faux -join ', ')); exit 0
 }
+Write-Output ('Chemins essayes : ' + $d.chemins.Count + ' ; OneDriveCommercial=' + $env:OneDriveCommercial)
 Write-Output 'aucun tableau lisible avec des mots de passe'; exit 1`;
   throw new Error(`action du coffre inconnue : ${action}`);
 }
@@ -165,24 +210,69 @@ async function ranger() {
 // --- Import du tableau de Franck (pc/importer-tableau.bat) : PowerShell lit son Word « sites et sources » sur le PC
 // (OneDrive synchronisé), range identifiant + mot de passe de chaque ligne dans « MonQG:n<numéro> », et n'affiche que
 // le tableau à l'écran du PC pour validation, puis range. Le mot de passe ne passe ni par Node, ni par Claude, ni par un fichier. Impôts (27, 28) jamais rangés (SEC3).
-export const EXCLUS_IMPORT = [4, 14, 27, 28];
+export const EXCLUS_IMPORT = [4, 14, 48, 49, 50, 51];
 export function cheminsTableau(env = process.env) {
-  const racines = [env.OneDriveCommercial, env.OneDrive].filter(Boolean);
+  const racines = [...new Set([env.QG_BUREAU && path.dirname(path.resolve(env.QG_BUREAU)), env.OneDriveCommercial, env.OneDrive, path.join(os.homedir(), 'Onedrive_FC', 'OneDrive - ALTEDIS')].filter(Boolean))];
   const v = Array.from({ length: 15 }, (_, i) => 15 - i);
-  return racines.flatMap((r) => v.map((n) => path.join(r, 'Bureau', `Collecte compta 2026 - sites et sources v${n}.docx`)));
+  const dossiers = ['Bureau', path.join('Bureau', 'Anciennes versions sites')];
+  const word = racines.flatMap((r) => dossiers.flatMap((dos) => v.map((n) => path.join(r, dos, `Collecte compta 2026 - sites et sources v${n}.docx`))))
+    .sort((a, b) => Number(b.match(/v(\d+)\.docx$/)[1]) - Number(a.match(/v(\d+)\.docx$/)[1]));
+  // le tableau Excel (sans numéro de version) passe en premier : c'est le tableau en cours de Franck
+  const connus = [...racines.map((r) => path.join(r, 'Bureau', 'Collecte compta 2026 - sites et sources.xlsx')), ...word];
+  // + toute autre version du tableau ailleurs sur le PC (OneDrive, Téléchargements, Documents, Bureau local),
+  // du plus récent au plus ancien : un mot de passe absent du dernier Word est pris dans une version plus ancienne
+  const vus = new Set(connus.map((c) => c.toLowerCase()));
+  const autres = rechercheTableaux([...racines, ...['Downloads', 'Documents', 'Desktop'].map((d) => path.join(os.homedir(), d))])
+    .filter((f) => !vus.has(f.chemin.toLowerCase()))
+    .sort((a, b) => b.version - a.version || b.date - a.date).map((f) => f.chemin);
+  return [...connus, ...autres];
 }
-function importer() {
+// Fichiers « Collecte compta 2026 … sites et sources … » (.docx, .xlsx) ; jamais notre propre tableau sans mot de passe.
+export function rechercheTableaux(racines, profondeur = 5) {
+  const trouves = []; const NOM = /sites et sources|sites.*mots? de passe/i; const SAUTE = /^(node_modules|\.git|AppData|\$Recycle\.Bin)$/i;
+  const visite = (dos, n) => {
+    let entrees = []; try { entrees = fs.readdirSync(dos, { withFileTypes: true }); } catch { return; }
+    for (const e of entrees) {
+      const f = path.join(dos, e.name);
+      if (e.isDirectory()) { if (n < profondeur && !SAUTE.test(e.name)) visite(f, n + 1); continue; }
+      if (!/\.(docx|xlsx)$/i.test(e.name) || !NOM.test(e.name) || /^~\$/.test(e.name) || /tableau des sites/i.test(e.name)) continue;
+      let date = 0; try { date = fs.statSync(f).mtimeMs; } catch { /* illisible */ }
+      trouves.push({ chemin: f, version: Number((e.name.match(/v(\d+)\.(docx|xlsx)$/i) || [])[1] || 0), date });
+    }
+  };
+  for (const r of [...new Set(racines.filter(Boolean))]) visite(r, 0);
+  return trouves;
+}
+// Identifiants (pas des secrets) de la liste de l'appli, pour les tableaux de Franck qui n'ont pas de colonne Identifiant.
+export function identifiantsConnus() {
+  try {
+    // sur le PC, seul le dossier pc est copié : la liste peut être à côté de ce fichier
+    const ici = path.dirname(fileURLToPath(import.meta.url));
+    const f = [path.join(ici, '..', 'config', 'sites-depart.json'), path.join(ici, 'sites-depart.json')].find((x) => fs.existsSync(x));
+    const ids = {};
+    for (const l of JSON.parse(fs.readFileSync(f, 'utf8')).sites || []) {
+      const u = String(l.fiche?.identifiant || '').replace(/\s*\(.*$/, '').trim();
+      if (l.n && u) ids[l.n] = u;
+    }
+    return ids;
+  } catch { return {}; }
+}
+function importer(auto = false) {
+  const marque = path.join(os.homedir(), 'IndexDocs', 'import-tableau-fait.txt');
+  if (auto && !process.argv.includes('--encore') && fs.existsSync(marque)) { console.log(`Deja fait le ${fs.readFileSync(marque, 'utf8')} : mots de passe deja ranges dans le coffre.`); return; }
   const cmd = commandeCoffre('importer', 'MonQG:import');
   // chemins des Word (pas un secret) par une variable d'environnement : la console reste libre pour la validation de Franck
-  const env = { ...process.env, QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT }) };
-  const r = spawnSync(cmd.exe, cmd.args, { env, stdio: 'inherit' });
+  const env = { ...process.env, QG_AUTO: auto ? '1' : '', QG_IMPORT: JSON.stringify({ chemins: cheminsTableau(), exclus: EXCLUS_IMPORT, ids: identifiantsConnus() }) };
+  const r = spawnSync(cmd.exe, auto ? cmd.args.filter((a) => a !== '-NonInteractive') : cmd.args, { env, stdio: auto ? ['ignore', 'inherit', 'inherit'] : 'inherit' });
+  if (auto && r.status === 0) fs.writeFileSync(marque, new Date().toISOString());
   for (const nom of ['demandes-franck.json', 'essais-connexion.json']) {
     const f = path.join(os.homedir(), 'IndexDocs', 'Factures sites', nom);
     if (fs.existsSync(f)) fs.writeFileSync(f, '{}');
   }
-  process.exit(r.status ?? 1);
+  if (!auto) process.exit(r.status ?? 1);
 }
 
 const lanceIci = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 if (lanceIci && process.argv.includes('--ranger')) await ranger();
 if (lanceIci && process.argv.includes('--importer')) importer();
+if (lanceIci && process.argv.includes('--importer-auto')) importer(true);
