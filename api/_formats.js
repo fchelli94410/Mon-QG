@@ -1,7 +1,7 @@
 // Formats contrôlés (V8 du cahier des charges, DC17 du 06/12/2026). Fonctions pures, sans dépendance.
 // SIRET (14 chiffres, clé de Luhn, ou somme des chiffres multiple de 5 pour La Poste, SIREN 356000000), IBAN (clé 97,
 // longueur du pays, espaces ou tirets admis), e-mail, date (vraie date du calendrier, AAAA-MM-JJ ou JJ/MM/AAAA), montant
-// (centimes au plus : « 1 840,00 € », « +12,30 », « −12,30 », 1234.5 en nombre). Une valeur hors format est REFUSÉE avec
+// (centimes au plus : « 1 840,00 € », « 12,5 », « +12,30 », « −12,30 », 1234.5 en nombre). Une valeur hors format est REFUSÉE avec
 // sa raison, jamais corrigée en silence. Branché aux points de saisie : identifiant des sites (api/_sites.js), registre
 // LMNP (api/_lmnp.js ligneChargeValide, majReportLMNP), chiffres notés (api/_gestion.js noterChiffre).
 // Tests : tests/controle-du-controle.test.js.
@@ -36,7 +36,8 @@ export const FORMATS = {
   /** @param {any} v */
   email(v) {
     const t = String(v ?? '').trim();
-    return t.length <= 254 && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/.test(t) ? null : 'adresse e-mail mal écrite (nom@domaine.fr)';
+    // lettres accentuées admises (prénom@orange.fr, domaines internationaux)
+    return t.length <= 254 && /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*@[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?)*\.\p{L}{2,}$/u.test(t) ? null : 'adresse e-mail mal écrite (nom@domaine.fr)';
   },
   /** AAAA-MM-JJ ou JJ/MM/AAAA, date qui existe. @param {any} v */
   date(v) {
@@ -46,14 +47,14 @@ export const FORMATS = {
     if (!p) return 'date à écrire AAAA-MM-JJ ou JJ/MM/AAAA';
     return dateReelle(Number(p[0]), Number(p[1]), Number(p[2])) ? null : 'cette date n’existe pas';
   },
-  /** Montant au centime : 1234.56, 1 234,56, 1840,00 €, +12,30, −12,30 (2 décimales, ou aucune). @param {any} v */
+  /** Montant au centime : 1234.56, 1 234,56, 1840,00 €, 12,5, +12,30, −12,30 (2 décimales au plus). @param {any} v */
   montant(v) {
     if (typeof v === 'number') {
       if (!Number.isFinite(v) || Math.abs(v) >= MONTANT_MAX) return 'montant illisible ou démesuré';
       return Math.abs(Math.round(v * 100) - v * 100) < 1e-6 ? null : 'montant au centime près (2 décimales au plus)';
     }
     const t = String(v ?? '').trim().replace(/[  ]/g, ' ');
-    if (!/^[+\-−]?(\d{1,3}( \d{3})+|\d+)([.,]\d{2})?( ?€)?$/.test(t)) return 'montant à écrire avec 2 décimales (ex. 1 234,56)';
+    if (!/^[+\-−]?(\d{1,3}( \d{3})+|\d+)([.,]\d{1,2})?( ?€)?$/.test(t)) return 'montant au centime près (ex. 1 234,56 ou 12,5)';
     return Math.abs(montantEnNombre(t)) >= MONTANT_MAX ? 'montant démesuré' : null;
   }
 };

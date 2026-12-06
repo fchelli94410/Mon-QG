@@ -207,13 +207,15 @@ export function noterPassage(liste, id, vu, le) {
 }
 
 /**
- * V8 : relevé brut d'un passage du robot, gardé À PART de la fiche (qg_etat « sites:releves ») : ce que le robot a vu, daté.
- * Second moyen du contrôle du contrôle (api/_controle_controle.js), jamais lu pour poser un statut.
+ * V8 : relevé brut d'un passage du robot, gardé À PART de la fiche (qg_etat « sites:releves ») : ce que le robot a vu, daté,
+ * les 5 derniers par site. Le contrôle du contrôle ne s'en sert que pour un passage POSTÉRIEUR à celui qui a posé
+ * « vérifié » (jamais le même passage) ; jamais lu pour poser un statut. Aucun mot de passe : seuls identifiant et mode.
  * @param {Record<string, any>} releves @param {string} id @param {{ identifiant?: string, mode?: string }} vu @param {string} le
  */
 export function noterReleve(releves, id, vu, le) {
   const garde = Object.fromEntries(Object.entries(releves || {}).filter(([k]) => !k.startsWith('_'))); // « _maj » d'etatLire
-  return { ...garde, [id]: { le, identifiant: String((vu || {}).identifiant ?? '').slice(0, 120), mode: String((vu || {}).mode ?? '').slice(0, 80), source: 'robot' } };
+  const avant = Array.isArray(garde[id]) ? garde[id] : garde[id] && garde[id].le ? [garde[id]] : [];
+  return { ...garde, [id]: [...avant, { le, identifiant: String((vu || {}).identifiant ?? '').slice(0, 120), mode: String((vu || {}).mode ?? '').slice(0, 80), source: 'robot' }].slice(-5) };
 }
 
 /** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
