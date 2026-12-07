@@ -3,9 +3,11 @@
 // banque LMNP, api/_banque_juge.js) :
 // - décidé : Franck (ou Claude avec preuve) a tranché, clé banque|<compte>|<date>|<montant> ;
 // - sans facture : la règle du relevé dit que le papier n'est pas une facture (prêt, virement interne, frais de banque…) ;
-// - justifié : papier annuel du contrat (r.annuel, 06/12) ; ou un fichier de la société porte ce montant au centime dans son nom, même tiers,
+// - justifié : papier annuel du contrat (r.annuel, 06/12 ; V5 fin : seulement si le montant du prélèvement est lu sur le papier, au
+//   centime : échéance de l'échéancier lu, montant du contrôle ou du nom ; sinon question) ; ou un fichier de la société porte ce montant au centime dans son nom, même tiers,
 //   daté dans la fenêtre de son type (V5, api/_rapprochement.js ; un fichier = un débit) ;
-//   ou, à défaut, porte le nom du fournisseur, daté à 31 jours au plus (approx) ;
+//   ou, à défaut, porte le nom du fournisseur, daté à 31 jours au plus, avec un contrôle lu dont le montant est celui du débit au
+//   centime (V5 fin, 07/12 : sans contrôle lu, question ; plus jamais « approx ») ;
 //   06/12 (COL9) : ou une facture pour 2 à 3 débits (montant du fichier = leur somme), ou 2 fichiers pour 1 débit (somme des 2
 //   = le débit) ; chaque fois daté à 45 jours au plus de chaque débit et avec un mot du fournisseur commun ; un fichier ne sert qu'une fois ;
 // - à justifier : rien de tout cela.
@@ -17,7 +19,7 @@
 import { jugerBanque, STATUTS_BANQUE, statutJuge, couvertureDesLignes, couverturePointage, A_CONFIRMER, A_VERIFIER_CONTROLE } from './_banque_juge.js';
 // V5 (06/12) : règles uniques du rapprochement relevé ↔ pièce : montant au centime, fenêtre écrite par type de pièce, tiers
 // concordant, somme exacte, une pièce pour une ligne au plus (api/_rapprochement.js)
-import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom } from './_rapprochement.js';
+import { dansFenetre, typePiece, tiersConcorde, tiersDuNom, sommeExacteCentimes, FENETRES, dateDuNom, question, echeanceExacte, registrePieces } from './_rapprochement.js';
 import { rapprocherDevise, tauxInfo, CONFIG as CONFIG_FACTURES } from './_facture_controle.js';
 
 const plat = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -53,8 +55,9 @@ export const memePapier = (a, b) => a === b || (!!a.date && !!b.date && (a.monta
 const serres = (ls, serre = 10) => { const j = ls.map((l) => jour(l.date)); return Math.max(...j) - Math.min(...j) <= serre; };
 // 06/12 (COL9) : rapprochements « une facture pour plusieurs débits » et « deux factures pour un débit », sur les débits restés à justifier.
 // Garde-fous (relecture du 06/12) : débits d'un groupe à 10 jours au plus les uns des autres ; un papier en double (.pdf et .msg) compte
-// une fois ; les papiers annuels ou de contrat ne servent pas ; justification « approx » (à confirmer), comme le rapprochement par nom.
-const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, ...b } = l; lignes[i] = { ...b, statut: 'justifié', approx: true, ...extra }; };
+// une fois ; les papiers annuels ou de contrat ne servent pas. V5 fin (07/12) : somme exacte au centime, même tiers, fenêtre : règle
+// exacte, plus « approx ».
+const justifierDans = (lignes) => (l, extra) => { const i = lignes.indexOf(l); const { compteProbable, lib, question: _q, candidat: _c, ...b } = l; lignes[i] = { ...b, statut: 'justifié', ...extra }; };
 // 1) une facture = somme de 2 ou 3 débits restés « à justifier » (lignes modifiées sur place). 06/12 (COL9 LMNP) : repris par le
 // pointage LMNP (robots/pointage_plusieurs.mjs) avec ses propres bornes : fenetre (jours papier-débit), serre (jours entre les
 // débits du groupe), accepte(f, l) (papier rangé dans un bien payé par ce compte). Par défaut : bornes des sociétés.
@@ -214,12 +217,15 @@ export function fichierBanque(f) {
 }
 
 /**
- * @param {{ operations: any[], fichiers: { nom: string, lien?: string, id?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: any[], controles?: any[]|null }} o
+ * @param {{ operations: any[], fichiers: { nom: string, lien?: string, id?: string }[], regles?: any[], decisions?: Record<string, string>, maintenant?: number, attendue?: boolean, an?: number|string|null, couverture?: { compte?: string, du?: string, au?: string }[]|null, comptes?: any[]|null, nonLus?: any[], controles?: any[]|null, echeanciers?: Record<string, any> }} o
  * operations : [{ compte, date, libelle, montant, sens }] lues sur les relevés ; regles : règles « releves » de la société (première qui répond gagne)
  * controles : contrôles gardés des factures de la société (COL21 ; fichiers disparus : api/_facture_controle.js › facturesDisparues) ;
  * undefined = société sans contrôles (pointage par le nom comme avant) ; null = contrôles non lus (aucun papier par le nom n'est sûr)
+ * echeanciers (V5 fin) : { [id ou nom du fichier]: { echeances, mensualite } } lus dans le texte des échéanciers et contrats
+ * (api/_rapprochement.js › lireEcheancier) ; un contrôle lu peut aussi porter son échéancier (c.echeancier)
  */
-export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null, comptes = null, nonLus = [], controles = undefined }) {
+export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null, comptes = null, nonLus = [], controles = undefined, echeanciers = {} }) {
+  echeanciers = echeanciers || {}; // relecture du 07/12 : null = aucun échéancier lu
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fs = (fichiers || []).map(fichierBanque);
   const pris = new Set(), servis = new Set(), lignes = [];
@@ -243,6 +249,27 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
   for (const f of horsNom) if (!JUSTIFIANTS.test(plat(f.nom))) aCote(f);
   for (const f of fs) if (JAMAIS.test(plat(f.nom))) pris.add(f);
   const viseDevise = new Set(enDevise.flatMap((x) => { const k = candidatsDevise(x, debits); return [...(k.precis || []), ...(k.imprecis || [])].map((y) => y.l); }));
+  // V5 fin : montant d'un prélèvement lu sur un papier annuel ou de contrat : son échéance (échéancier lu, une échéance = un débit),
+  // la mensualité du contrat lu dans sa période, le montant de son contrôle lu en euros ou un montant de son nom, au centime
+  const echeancesPrises = registrePieces();
+  // relecture du 07/12 (G2) : le vert est réservé au montant lu dans le TEXTE (échéance ou mensualité) ; un montant pris dans le
+  // nom du fichier ou dans le contrôle = question
+  // relecture du 07/12 (M-B) : échéance datée = registre `${f.nom}#n` d'echeanceExacte (un débit du 30/04 prend l'échéance du
+  // 01/05, pas un « double ») ; mensualité sans tableau = clé `${f.nom}#${mois}` (echeanceExacte aussi). Le doublon = un débit
+  // qui aurait pris une échéance si un autre débit ne l'avait pas déjà prise.
+  const montantLuSur = (f, o, du, au) => {
+    const c = f.id ? ctlDe.get(f.id) : null, e = (f.id && echeanciers[f.id]) || echeanciers[f.nom] || (c && c.echeancier) || null;
+    if (!e) return null;
+    const x = echeanceExacte({ ...e, du, au }, o, f.nom, echeancesPrises);
+    if (x) return { echeance: x.date };
+    return echeanceExacte({ ...e, du, au }, o, f.nom, registrePieces()) ? { doublon: true } : null;
+  };
+  const sansMontant = (f, quoi, o, lu) => {
+    const m = cents(o.montant), c = f.id ? ctlDe.get(f.id) : null;
+    if (lu && lu.doublon) return question(`${quoi} : l’échéance de ce prélèvement est déjà justifiée par un autre débit ; prélèvement en double ?`, f.nom);
+    if (f.montants.includes(m) || (c && c.devise === 'EUR' && cents(c.montant_devise) === m)) return question(`${quoi} : le montant n’est lu que dans le nom du fichier ou son contrôle, pas dans un échéancier ; est-ce bien ce papier ?`, f.nom);
+    return question(`${quoi} : le montant de ce prélèvement n’est pas lu sur le papier (échéancier ou mensualité) ; est-ce bien ce papier ?`, f.nom);
+  };
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {
     const cle = cleBanque(o), base = { cle, compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'debit' };
@@ -254,30 +281,32 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     if (r && r.annuel) {
       const re = r.annuel instanceof RegExp ? r.annuel : new RegExp(r.annuel, 'i'), an = String(o.date).slice(0, 4);
       const f = fs.find((x) => re.test(x.nom) && (x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
-      if (f) { servis.add(f); lignes.push({ ...base, statut: 'justifié', justif: f.nom, annuel: true }); continue; }
+      if (f) { servis.add(f); const x = montantLuSur(f, o, `${an}-01-01`, `${an}-12-31`); lignes.push(x && x.echeance ? { ...base, statut: 'justifié', justif: f.nom, annuel: true, ...x } : { ...base, ...sansMontant(f, 'papier annuel du contrat', o, x), annuel: true }); continue; }
     }
     // contrat permanent (convention de bureau signée une fois) : le contrat daté d'avant le débit le couvre, quelle que soit l'année
     if (r && r.contrat) {
       const re = r.contrat instanceof RegExp ? r.contrat : new RegExp(r.contrat, 'i');
       const f = fs.find((x) => re.test(x.nom) && (!x.date || x.date <= o.date));
-      if (f) { servis.add(f); lignes.push({ ...base, statut: 'justifié', justif: f.nom, contrat: true }); continue; }
+      if (f) { servis.add(f); const x = montantLuSur(f, o, f.date || '2000-01-01', '2999-12-31'); lignes.push(x && x.echeance ? { ...base, statut: 'justifié', justif: f.nom, contrat: true, ...x } : { ...base, ...sansMontant(f, 'contrat', o, x), contrat: true }); continue; }
     }
     const m = cents(o.montant);
     const ecart = (f) => (f.paye ? Math.abs(jour(f.paye) - jour(o.date)) : f.date ? Math.abs(jour(f.date) - jour(o.date)) : 46);
     // V5 : même montant au centime, date dans la fenêtre du type de papier (facture, loyer, prélèvement, « PAYEE »), même tiers ;
-    // chèque : le relevé ne dit pas le tiers, justifié « approx » (à confirmer), jamais sûr
+    // chèque : le relevé ne dit pas le tiers : V5 fin (07/12), question avec le papier du même montant en candidat, jamais justifié
     const cheque = /^ch[eè]que\b/i.test(String(o.libelle || '').trim());
     const parMontant = fs.filter((f) => !pris.has(f) && f.montants.length && grand(f) === m && f.date
       && dansFenetre(f.paye ? 'paye' : typePiece(f.nom, o.libelle), periodeDe(f), o.date) && (cheque || tiersOk(f, o)))
       .sort((a, b) => ecart(a) - ecart(b))[0];
-    if (parMontant) { prendre(parMontant); lignes.push({ ...base, statut: 'justifié', justif: parMontant.nom, ...(cheque ? { approx: true, raisonApprox: 'chèque : tiers absent du relevé' } : {}) }); continue; }
+    if (parMontant) { prendre(parMontant); lignes.push(cheque ? { ...base, ...question('chèque : le relevé ne dit pas à qui ; ce papier du même montant est-il le bon ?', parMontant.nom) } : { ...base, statut: 'justifié', justif: parMontant.nom }); continue; }
     const mots = motsDe(o.libelle);
     // 2e relecture : avec des contrôles (sociétés), le papier pris par le nom doit avoir un contrôle lu en euros dont le montant est
     // celui du débit au centime ; contrôle absent, devise ou montant non lus, contrôles non lus = « à vérifier (contrôle non lu) »
     const lu = (f) => { const c = f.id ? ctlDe.get(f.id) : null; return controles === undefined ? 'ok' : !c || c.devise !== 'EUR' || !(Number(c.montant_devise) > 0) ? 'non lu' : cents(c.montant_devise) === m ? 'ok' : 'autre montant'; };
     const parNom = mots.length && !viseDevise.has(o) && fs.find((f) => !pris.has(f) && !horsNom.has(f) && !f.montants.length && f.date && Math.abs(jour(f.date) - jour(o.date)) <= 31 && mots.some((w) => f.colle.includes(w)) && lu(f) !== 'autre montant');
     if (parNom && lu(parNom) === 'non lu') { prendre(parNom); lignes.push({ ...base, statut: A_VERIFIER_CONTROLE, justif: parNom.nom, raison: controles === null ? 'contrôles des factures non lus : montant du papier non vérifié' : 'papier sans contrôle lu (devise ou montant non lus) : montant non vérifié' }); continue; }
-    if (parNom) { prendre(parNom); lignes.push({ ...base, statut: 'justifié', justif: parNom.nom, approx: true, ...(controles !== undefined ? { montantLu: true } : {}) }); continue; }
+    // V5 fin : avec un contrôle lu, le montant lu est celui du débit au centime (règle exacte) ; sans contrôles (société sans contrôle
+    // des factures), le nom seul ne dit pas le montant : question avec le papier en candidat
+    if (parNom) { prendre(parNom); lignes.push(controles !== undefined ? { ...base, statut: 'justifié', justif: parNom.nom, montantLu: true } : { ...base, ...question('papier du fournisseur sans montant dans son nom : le montant de ce débit n’est pas vérifié ; est-ce bien ce papier ?', parNom.nom) }); continue; }
     lignes.push({ ...base, statut: 'à justifier', ...(r ? { compteProbable: r.compte, lib: r.lib } : {}) });
   }
   const douteuses = doutes.map((g) => ({ fichier: g[0].f.nom, ...(g[0].f.id ? { cle: `devise|${g[0].f.id}` } : {}), devise: g[0].c.devise, montant: Number(g[0].c.montant_devise), statut: 'question', raison: `pièces peut-être identiques (${g.map((x) => x.f.nom).join(', ')}) : même montant et même fournisseur, date absente sur l'une : une seule facture ?`, fichiers: g.map((x) => x.f.nom) }));
