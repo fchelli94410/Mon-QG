@@ -25,7 +25,8 @@ export function natureFichier(nom) {
   const n = sansAccent(nom);
   if (!PDF.test(n)) return null;
   if (/\bavis\b/.test(n) && !/situation|echeanc|acompte|taxe|fonciere|habitation|\bcfe\b|prelevement|opere/.test(n)) return 'avis';
-  if (/declaration|\b2042\b/.test(n) && !/\b(2031|2033|2065|2072)\b/.test(n)) return 'declaration';
+  // 07/12 soir (point 22, essai sur le vrai dossier) : un accusé de réception de télédéclaration n'est pas la déclaration
+  if (/declaration|\b2042\b/.test(n) && !/\b(2031|2033|2065|2072)\b/.test(n) && !/accuse|reception/.test(n)) return 'declaration';
   return null;
 }
 
