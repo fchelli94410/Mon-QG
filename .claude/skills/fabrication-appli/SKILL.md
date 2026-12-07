@@ -115,3 +115,15 @@ Une exigence sans ces 4 réponses n'est pas signable.
 À définir dès le cadrage, mesurable par l'outil (jamais « à l'œil »). Exemple Mon QG : objectif atteint à 100 %,
 30 nuits de suite sans alerte des robots, et Franck n'intervient plus que pour choisir, taper un code, fournir un
 papier introuvable, envoyer ou payer.
+
+## 9. Chasser les angles morts (après la mise en ligne)
+
+Ce qui est corrigé reste corrigé grâce aux tests. Les nouveaux trous viennent de ce qui change. Donc :
+- **À chaque nouveauté** (nouveau site, nouveau bien, nouvelle loi, plateforme qui change ou supprime un export) :
+  audit de cette nouveauté seulement, avec les 4 questions de la donnée d'entrée (d'où vient la donnée, qui la
+  fournit, que se passe-t-il si elle manque, quel test le prouve). Chaque trou trouvé devient une demande de
+  changement, puis une exigence.
+- **Une fois par an**, avant l'échéance la plus importante (ex. les déclarations) : audit complet de toutes les
+  exigences, par un agent qui n'a pas écrit le code.
+- Avant de dire à Franck « il manque X » : ouvrir soi-même la source et vérifier. Ne jamais répéter un écran
+  sans l'avoir contrôlé.
