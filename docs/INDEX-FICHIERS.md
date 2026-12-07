@@ -9,6 +9,8 @@
 |---|---|
 | `api/_annee_close.js` | Année close (ex. 2025) : plus rien n'est demandé à Franck, les cases manquantes passent en « introuvable » grisée |
 | `api/_autocontrole.js` | Autocontrôle LMNP : l'écran est-il cohérent avec lui-même (chaque « reçu » a sa preuve, zéro écart non expliqué) |
+| `api/_controle_controle.js` | Contrôle du contrôle (V8, 06/12) : un tirage par mois (graine aléatoire gardée) de 10 informations « vérifiées », revérifiées par une seconde lecture du robot faite au moins 20 h après la 1re vérification (relevé brut « sites:releves »), sinon « contrôle impossible » ; écarts gardés ouverts d'un mois sur l'autre ; sites aux règles non relues depuis 12 mois ; restauration de sauvegarde récente ; trace qg_etat « controle-du-controle », une tâche par mois si pas bon (op garde quoi=controle-du-controle, robot de sauvegarde) |
+| `api/_formats.js` | Formats contrôlés (V8, 06/12) : SIRET, IBAN, e-mail, date, montant au centime ; hors format = refusé avec sa raison ; branché au registre LMNP, à noter_chiffre et à l'identifiant des sites |
 | `api/_controles.js` | Contrôles comptables en centimes entiers, second regard indépendant du moteur, tolérance zéro ; même objet amorti deux fois (L9), même recette sur deux biens (L10), fonds de travaux en charge (L12) (06/12) |
 | `api/_echanges.js` | Garde-fou des brouillons : derniers échanges avec le destinataire avant de proposer un mail |
 | `api/_fec.js` | Lecteur de FEC (fichier des écritures comptables) avec contrôle de conformité ; à-nouveaux à part (05/12) |
@@ -32,6 +34,7 @@
 | `api/_avant_depot.js` | Contrôle avant dépôt : feu rouge, orange ou vert par déclaration du foyer, et changements depuis l'an dernier (faille A15) |
 | `api/_copie_test.js` | Empreinte du registre LMNP (lignes, montants par onglet) ; écarts entre le vrai registre et la copie de test (faille A13) |
 | `api/_calendrier.js` | Dates limites des déclarations (règle des liasses, jours fériés), échéances en retard ou proches à rappeler (faille A12) |
+| `api/_agenda_collecte.js` | Agenda 1 (COL13, DC6) : date de passage de chaque case de collecte de config/lmnp.json et config/gestion.json (hors « unique ») = sortie du papier + délai de sa source (banque : lendemain du relevé ; Cleerz : du 8 au 10 ; facture : lendemain ; échéance), périodes et limites lues dans le moteur des cases (casesGestion), passages groupés par jour, séances groupées des sources à code jamais après la limite d'une case couverte, relevé annuel d'un robot pris après la fin de l'année (limite en janvier N + 1), passage après la limite ou échéance impossible = alerte, rattrapage selon les bilans des robots, une séance à code par mois (marge propre par document), case sans date = alerte ; prochain passage par site (COL14) ; robots du jour avec passage mensuel (config/lmnp.json › robots.passageMensuel) ; calculé à la volée (heure de Paris), op `sites` vue `agenda` |
 | `api/_agenda_societes.js` | Agenda 2 (T12) : échéances de FCI et de Chelsy calculées depuis leur config (TVA selon la périodicité, alerte si inconnue ; acomptes d'IS seulement si l'IS de référence dépasse 3 000 €) |
 | `api/_veille.js` | Règles fiscales à revérifier : sans source, contrôle de plus d'un an, année de revenus non confirmée (faille A10) ; suivi de la loi de finances en discussion (faille A11) |
 | `api/_regime.js` | Réel simplifié ou non : le chiffre d'affaires reste-t-il sous le plafond (dépôt gratuit en ligne possible), s'en approche (80 %) ou le dépasse |
@@ -52,6 +55,7 @@
 | `api/_rapprochement.js` | Règles uniques du rapprochement relevé ↔ pièce (V5, 06/12) : euros au centime (centimes entiers, tolérance 0), devise à ±3 % (COL21), tiers concordant (tiersConcorde), fenêtres de date par type de pièce (facture, loyer, prélèvement, « PAYEE », travaux, groupe), sommes exactes, registre « une pièce = une ligne » ; utilisées par rien en trop, débits des sociétés, pointage LMNP, notes de frais et versements LMNP |
 | `api/_rien_en_trop.js` | « Rien en trop » (COL18, 06/12) : chaque facture rangée de l'année en cours (FCI, Chelsy, biens LMNP) a son paiement dans le pointage (débit, PayPal, note de frais : même montant ET même tiers, jamais un débit déjà décidé) ou une décision ; sinon question la nuit (« ancienne société, doublon, pas encore payée ? », ou « je l'ajoute à la note de frais ? » pour une facture société payée de ta poche) ; réponse (action `rien_en_trop`) gardée dans qg_etat |
 | `api/_bilan_nuit.js` | Bilan de nuit (SUI2-SUI4, 05/12) : alertes bloquantes de la nuit, compteur des 30 nuits, classe H1 à H4 ou « défaut » de chaque demande, 3 feux de « terminé » en haut de « Mes comptes » |
+| `api/_controle_quotidien.js` | Contrôle quotidien sans connexion aux sites (V4, 06/12) : registre LMNP ↔ pointage bancaire ↔ pièces rangées, un résumé par jour classé par gravité, jour sans rapport = alerte, témoin qui échoue si le contrôle ne tourne pas ; lancé par le bilan de nuit |
 | `api/_banque_juge.js` | La banque juge (COL5, 05/12) : chaque débit pointé a un statut (justifié, décidé, sans facture, à justifier) ; « à justifier » de plus de 45 jours ou statut inconnu = bloquant |
 | `api/_banque_societe.js` | La banque juge les débits de FCI et Chelsy (COL5, 05/12) : papier par montant ou fournisseur dans le nom, règle « sans facture » du relevé (piece: false), décision « banque » écrite ; sinon « à justifier » |
 | `api/_banque_perso.js` | Banque perso, fin de COL5 (06/12) : relevé PayPal perso de l'année lu, sinon « relevé PayPal à fournir » (panne = « non vérifié ») ; ligne « banque » de la feuille de contrôle perso (débits jugés, à justifier > 45 jours, PayPal, comptes non repris LCL et bunq) |
@@ -139,7 +143,7 @@
 | `public/suivi.html` | Page « Tableau d’avancement » (`/suivi`, SUI1, 06/12), ouverte depuis « Mes comptes » |
 | `public/suivi.js` | Écran du tableau d'avancement : montre les nombres calculés par le serveur (op suivi), choix de l'année |
 | `public/sites.html` | Page « Sites et sources » (`/sites`, COL14, V7, 06/12), ouverte depuis « Mes comptes » |
-| `public/sites.js` | Écran des sites : tableau, ajout / modification / retrait, Description de Franck, onglet « Ce qu'on va chercher », bouton « Extraire le Word » (op sites) |
+| `public/sites.js` | Écran des sites : tableau, ajout / modification / retrait, Description de Franck, onglet « Ce qu'on va chercher » (avec le prochain passage), onglet « Agenda » (COL13), bouton « Extraire le Word » (op sites) |
 | `public/feuille.js` | Feuille de contrôle à l’écran et bouton « Je signe » (FC1, 05/12) : remplit chaque <div class="feuille-ctrl"> des pages LMNP, perso, FCI, Chelsy |
 | `public/apres-depot.js` | Sous la feuille de contrôle (06/12) : formulaire des montants relus sur impots.gouv comparés case par case (FC3) ; perso : déficits LMNP préremplis (P7) et archives de la déclaration et de l'avis (P9) |
 | `public/etat.js` | Mémoire des changements « en vol » : une tâche cochée ne revient pas au rechargement |
@@ -154,6 +158,7 @@
 |---|---|
 | `robots/commun.mjs` | Outils communs : jeton GitHub → Mon QG, fichiers déjà rangés, dépôt d'une facture, traces |
 | `robots/ecran.mjs` | Robot d'écran en lecture seule : ouvre l'appli en ligne, rapporte erreurs et débordements |
+| `robots/agenda-du-jour.mjs` | Robots du jour d'après l'agenda de collecte (COL13) : sites et OHM à lancer aujourd'hui, lu par les workflows `robots-sites` et `robot-ohm` ; agenda en panne = repli sur le 8 du mois et panne dite (tâche « alerte »), jamais d'arrêt du script |
 | `robots/ohm.mjs` | Robot OHM Énergie : factures d'électricité des contrats |
 | `robots/package.json` | Dépendances des robots |
 | `robots/pointage-run.mjs` | Passage mensuel du pointage bancaire : relevés, extraction du texte, dépôt du résultat |

@@ -9,6 +9,7 @@ import { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus } from './_chif
 export { valeurConnue, avecNotes, noterChiffreDans, impotsNonLus };
 export { noteProuvee, noteAFaireVoir, chiffresDePerso, chiffresARelire, chiffresAFaireVoir }; // règles V1 des chiffres notés (api/_verite.js)
 export { enFile }; // file d'attente commune (api/_verite.js) // 06/12 (V1, V2) : règle de vérité commune
+import { refuserHorsFormat, montantEnNombre } from './_formats.js'; // V8
 import { notion, config, toItem, withRetry } from './_lib.js';
 import { openRelances } from './_relances.js';
 import { autocontroleGestion } from './_autocontrole.js';
@@ -576,8 +577,10 @@ export async function etatGestion(at, { societe, an, frais = false } = {}) {
 /** @param {Record<string, any>} notes */
 /** Outil noter_chiffre : enregistre un chiffre lu dans une déclaration ou un avis (année des revenus) */
 export async function noterChiffre(a, souvenirs = null) {
+  const hf = refuserHorsFormat(a || {}, { montant: 'montant', montant_relu: 'montant' }, { facultatifs: ['montant_relu'] }); // V8 : hors format = refusé
+  if ('erreur' in hf) return { erreur: hf.erreur };
   await porteEcriture(); // 05/12 (SEC1, ST2) : pas d'écriture compta sans sauvegarde de moins de 26 h
-  const an = anValide(a.an), montant = Number(String(a.montant ?? '').replace(/\s/g, '').replace(',', '.'));
+  const an = anValide(a.an), montant = a.montant == null || a.montant === '' ? NaN : montantEnNombre(a.montant);
   const libelle = String(a.libelle || '').trim().slice(0, 120), cle = String(a.cle || '').trim().slice(0, 60) || null;
   if (!an || !libelle || !Number.isFinite(montant)) return { erreur: 'il faut an (année des revenus), libelle et montant' };
   // 06/12 (V1, V2) : écriture sans source refusée ; aucun statut posé à la main
@@ -586,7 +589,7 @@ export async function noterChiffre(a, souvenirs = null) {
   const source = String(a.source || '').trim().slice(0, 200);
   if (!source) return { erreur: 'écriture sans source refusée (V1) : donne le nom du document lu (source) et son empreinte (rendue par lire_piece_jointe)' };
   if (cle && !/^[a-z0-9]+(\.[a-z0-9]+)*$/i.test(cle)) return { erreur: 'cle illisible (ex. avis.avance, revenus.1GB)' };
-  const relu = a.montant_relu == null || a.montant_relu === '' ? null : Number(String(a.montant_relu).replace(/\s/g, '').replace(',', '.'));
+  const relu = a.montant_relu == null || a.montant_relu === '' ? null : montantEnNombre(a.montant_relu);
   if (relu != null && relu !== montant) return { erreur: `les deux lectures diffèrent (${montant} puis ${a.montant_relu}) : rien n'est noté ; relis le document une troisième fois` };
   const m = souvenirs || await import('./_souvenirs.js');
   // 06/12 (V1, relectures) : seule une pièce gardée par le serveur à une lecture RÉUSSIE (lire_piece_jointe, clé « piece_lue:… »,

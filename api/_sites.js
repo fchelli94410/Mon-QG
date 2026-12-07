@@ -22,6 +22,8 @@ import { valeurEtat } from './_etat.js';
 import { refuserStatutSaisi, statutDeControle, alerteControleImpossible } from './_verite.js'; // V1, V2 : code de contrôle commun
 import { contientSecret } from './_secret.js';
 export { contientSecret };
+import { identifiantHorsFormat, normaliser, memeValeur } from './_formats.js';
+import { agendaCollecte, prochainsPassagesParSite, premiersPassagesDeLAnnee } from './_agenda_collecte.js';
 
 const req = createRequire(import.meta.url);
 const CONFIG = () => ({ gestion: req('../config/gestion.json'), lmnp: req('../config/lmnp.json') });
@@ -34,7 +36,7 @@ export const CHAMPS_OUTIL = ['site', 'connexion', 'identifiant', 'mode', 'module
 export const CINQ_CHAMPS = ['connexion', 'identifiant', 'mode', 'module', 'paiement']; // à remplir pour qu'un site soit complet
 export const STATUTS = ['non vérifié', 'vérifié', 'à revérifier', 'contrôle impossible', 'compte clos'];
 export const TITRE_WORD = 'Collecte compta 2026 - sites et sources';
-export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions';
+export const CLE_LISTE = 'sites:liste', CLE_DESCRIPTIONS = 'sites:descriptions', CLE_RELEVES = 'sites:releves';
 const MODULES_FIXES = ['fci', 'chelsy', 'perso', 'autre'];
 const LONGUEUR = { site: 80, connexion: 300, identifiant: 120, mode: 80, module: 40, paiement: 120 };
 // contientSecret : règle partagée avec les notes de mémoire (api/_secret.js, V3 du 06/12) ; ré-exportée ici pour l'écran des sites.
@@ -55,7 +57,7 @@ export function adresseAvecSecret(u) {
 }
 const SECRET_VALEUR = { test: contientSecret };
 
-const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = (s) => normaliser(s); // règle de comparaison unique (api/_formats.js)
 const plat = (s) => norm(s).replace(/[^a-z0-9]+/g, '');
 // date de Paris d'un instant ISO (12 mois comptés en jours de Paris, relecture du 06/12)
 export const dateParis = (iso) => (/T/.test(String(iso)) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso)) : String(iso).slice(0, 10));
@@ -82,7 +84,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     if (st) return { erreur: st };
     if (!CHAMPS_OUTIL.includes(k)) return { erreur: saisieInterdite({ name: k }) ? `champ « ${k} » refusé : aucun mot de passe ni code n’est gardé (SEC3)` : `champ « ${k} » inconnu` };
     if (v != null && typeof v !== 'string') return { erreur: `champ « ${k} » illisible` };
-    const t = String(v ?? '').trim();
+    const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
     if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
     valeurs[k] = t;
@@ -90,6 +92,9 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
   if ('site' in valeurs && !valeurs.site) return { erreur: 'le nom du site ne peut pas être vide' };
   if (!partiel && !valeurs.module) return { erreur: 'il manque le module concerné' };
+  // V8 : un identifiant écrit comme une adresse e-mail (un seul mot avec @) doit en être une vraie ; hors format = refusé
+  const fmt = valeurs.identifiant ? identifiantHorsFormat(valeurs.identifiant) : null;
+  if (fmt) return { erreur: `identifiant refusé : ${fmt}` };
   if (valeurs.module && !modules.includes(valeurs.module)) return { erreur: `module « ${valeurs.module} » inconnu (${modules.join(', ')})` };
   if (valeurs.connexion && !/^(https?:\/\/[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i.test(valeurs.connexion)) return { erreur: 'adresse de connexion illisible : l’adresse exacte de la page de connexion (https://…) ou mailto:' };
   const adr = valeurs.connexion ? adresseAvecSecret(valeurs.connexion) : null;
@@ -171,16 +176,25 @@ export function ajouterDocSite(liste, id, doc, le, o = {}) {
 
 /**
  * Passage du robot (code seulement, jamais l'écran) : identifiant et mode vus sur le site comparés à la fiche.
- * Identiques et remplis → « vérifié » à cette date ; différents ou vides → écart noté, jamais vert. @param {{ identifiant?: string, mode?: string }} vu
+ * Identiques et remplis → « vérifié » à cette date ; différents ou vides → écart noté, jamais vert.
+ * V8 (3e relecture) : verifie_le = date de la PREMIÈRE vérification de la valeur actuelle ; un passage qui confirme une valeur
+ * déjà vérifiée ne la change plus et note confirme_le (dernière confirmation). Une seconde lecture un autre jour (relevé
+ * postérieur à verifie_le) sert ainsi de second moyen au contrôle du contrôle. @param {{ identifiant?: string, mode?: string }} vu
  */
 export function noterPassage(liste, id, vu, le) {
   const s = liste.find((x) => x.id === id);
   if (!s || s.clos) return { erreur: s ? 'compte clos' : 'site inconnu' };
   // V2 (api/_verite.js) : chaque champ passe par le code de contrôle fixe. Relecture du 06/12 : jamais « vérifié » sur du vide
-  // (identifiant ET mode remplis sur la fiche ET vus au passage). Un écart réel (vu ≠ fiche) = « à revérifier » (rouge) ;
-  // sinon un champ non lu (vu absent, panne, champ vide ou absent) = « contrôle impossible » (gris, alerte au-delà de 7 jours) ;
-  // un champ vide sur la fiche n'est pas un écart : rien à comparer, le site n'est pas vérifié (fiche à compléter).
-  const statuts = ['identifiant', 'mode'].map((k) => [k, statutDeControle(vu == null || typeof vu !== 'object' ? { ok: false } : { valeur: vu[k] }, { attendu: s[k] })]);
+  // (identifiant ET mode remplis sur la fiche ET vus au passage). Un écart réel (vu ≠ fiche, règle unique memeValeur de
+  // api/_formats.js) = « à revérifier » (rouge) ; sinon un champ non lu (vu absent, panne, champ vide ou absent) = « contrôle
+  // impossible » (gris, alerte au-delà de 7 jours) ; un champ vide sur la fiche n'est pas un écart : rien à comparer, le site n'est
+  // pas vérifié (fiche à compléter). V8 : un passage qui confirme une valeur déjà vérifiée note confirme_le, verifie_le inchangé.
+  const lu = vu != null && typeof vu === 'object';
+  const statuts = ['identifiant', 'mode'].map((k) => {
+    const v = lu ? normaliser(vu[k]) : '', f = normaliser(s[k]);
+    const st = statutDeControle(lu ? { valeur: v } : { ok: false }, { attendu: f });
+    return [k, st === 'à revérifier' && memeValeur(v, f) ? 'vérifié' : st];
+  });
   const ecarts = statuts.filter(([, st]) => st !== 'vérifié').map(([k]) => k); // champs non vérifiés (quelle qu'en soit la raison)
   const ecartsReels = statuts.filter(([, st]) => st === 'à revérifier').map(([k]) => k);
   const impossible = !ecartsReels.length && statuts.some(([, st]) => st === 'contrôle impossible');
@@ -191,20 +205,39 @@ export function noterPassage(liste, id, vu, le) {
       ? { ...s, impossible_le: le, impossible_depuis: s.impossible_depuis || le, historique: historique(s, le, `passage : ${statuts.filter(([, st]) => st === 'contrôle impossible').map(([k]) => k).join(' et ')} non lu (contrôle impossible)`) }
       : ficheVide.length
         ? { ...s, impossible_depuis: null, historique: historique(s, le, `passage : ${ficheVide.join(' et ')} vide sur la fiche, rien à comparer (non vérifié)`) }
-        : { ...s, verifie_le: le, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
+        : dejaVerifie(s) ? { ...s, confirme_le: le, impossible_depuis: null, historique: historique(s, le, `passage : identifiant et mode de connexion confirmés (vérifiés depuis le ${dateParis(s.verifie_le)})`) }
+          : { ...s, verifie_le: le, confirme_le: null, impossible_depuis: null, historique: historique(s, le, 'passage : identifiant et mode de connexion vérifiés') };
   return { liste: liste.map((x) => (x.id === id ? site : x)), site, ecarts, ecartsReels, ...(impossible ? { impossible: true } : {}) };
 }
 
-const ecartOuvert = (s) => !!s.ecart_le && (!s.verifie_le || s.ecart_le >= s.verifie_le);
-/** Statut calculé (V2, DC18). @param {any} s @param {string} auj AAAA-MM-JJ */
+/**
+ * V8 : relevé brut d'un passage du robot, gardé À PART de la fiche (qg_etat « sites:releves ») : ce que le robot a vu, daté,
+ * les 5 derniers par site. Le contrôle du contrôle ne s'en sert que pour un passage POSTÉRIEUR à celui qui a posé
+ * « vérifié » (jamais le même passage) ; jamais lu pour poser un statut. Aucun mot de passe : seuls identifiant et mode.
+ * @param {Record<string, any>} releves @param {string} id @param {{ identifiant?: string, mode?: string }} vu @param {string} le
+ */
+export function noterReleve(releves, id, vu, le) {
+  const garde = Object.fromEntries(Object.entries(releves || {}).filter(([k]) => !k.startsWith('_'))); // « _maj » d'etatLire
+  const avant = Array.isArray(garde[id]) ? garde[id] : garde[id] && garde[id].le ? [garde[id]] : [];
+  return { ...garde, [id]: [...avant, { le, identifiant: String((vu || {}).identifiant ?? '').slice(0, 120), mode: String((vu || {}).mode ?? '').slice(0, 80), source: 'robot' }].slice(-5) };
+}
+
+/** Dernière lecture concordante du robot (première vérification ou confirmation suivante). @param {any} s */
+export const derniereConfirmation = (s) => [s.verifie_le, s.confirme_le].filter(Boolean).sort().pop() || null;
+/** La valeur actuelle est-elle déjà vérifiée (ni modifiée à la main, ni en écart depuis) ? @param {any} s */
+const dejaVerifie = (s) => Boolean(s.verifie_le) && !(s.modifie_le && s.modifie_le > s.verifie_le) && !(s.ecart_le && s.ecart_le >= derniereConfirmation(s));
+
+const ecartOuvert = (s) => { const d = derniereConfirmation(s); return !!s.ecart_le && (!d || s.ecart_le >= d); };
+/** Statut calculé (V2, DC18) ; 12 mois comptés depuis la dernière lecture concordante. @param {any} s @param {string} auj AAAA-MM-JJ */
 export function statutSite(s, auj) {
   if (s.clos) return 'compte clos';
+  const dernier = derniereConfirmation(s);
   // 06/12 (V2, 2e relecture) : un écart non résolu reste rouge même pendant une panne (les deux sont affichés à l'écran)
   if (ecartOuvert(s)) return 'à revérifier';
   if (s.impossible_depuis) return 'contrôle impossible'; // dernière lecture vide ou en panne (V2)
   if (!s.verifie_le) return 'non vérifié';
   if (s.modifie_le && s.modifie_le > s.verifie_le) return 'à revérifier';
-  if (auj > ajouterMois(s.verifie_le, 12)) return 'à revérifier';
+  if (auj > ajouterMois(dernier, 12)) return 'à revérifier';
   return 'vérifié';
 }
 
@@ -214,7 +247,7 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 export function tableauSites(liste, descriptions, auj) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({
     id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
-    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), verifie_le: s.verifie_le, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
+    statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
 
@@ -293,12 +326,12 @@ const etatLigne = (attendus, t) => {
  * trouvé, manquant ; en haut le total de l'année. Une case sans site est un manque (bloc « Sans site »).
  * @param {any[]} liste @param {any[]} cases (casesDeCollecte) @param {Record<string, { trouves: number, aVenir: number, manque?: number, nonVerifies?: number, introuvables?: number }>} trouves
  */
-export function ceQuOnVaChercher(liste, cases, trouves, an) {
+export function ceQuOnVaChercher(liste, cases, trouves, an, prochains = {}) {
   const parSite = new Map(liste.filter((s) => !s.clos).map((s) => [s.id, { id: s.id, site: s.site, module: s.module, champsManquants: manquants(s), docs: /** @type {any[]} */ ([]) }]));
   const sansSite = [];
   for (const c of cases) {
     const t = trouves[c.cle];
-    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t) };
+    const ligne = { cle: c.cle, type: c.nom, frequence: c.frequence, attendus: c.attendus, module: c.module, moduleNom: c.moduleNom, collecte: c.collecte, ou: c.ou, activite: c.activite, trouves: t ? t.trouves : null, aVenir: t ? t.aVenir : null, ...etatLigne(c.attendus, t), prochainPassage: prochains[c.cle] || null }; // COL13 : date du prochain passage
     const lien = siteDeCase(c, liste);
     if (lien) /** @type {any} */ (parSite.get(lien.site.id)).docs.push({ ...ligne, rattachement: lien.par });
     else sansSite.push({ ...ligne, etat: 'sans site', manque: 'aucun site ne porte cette case' });
@@ -453,7 +486,7 @@ async function etatsParDefaut(an, jetonServeur) {
 }
 
 /**
- * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | word ; POST { action, … } :
+ * Op `sites` de api/home.js. GET vue=tableau (défaut) | chercher (&an=) | agenda (COL13) | word ; POST { action, … } :
  * ajouter, modifier, retirer, rattacher, document, description (Franck), passage (robot GitHub seulement).
  * @param {any} req @param {any} res @param {{ guard: any, send: any, vientDeGithub?: any, jetonServeur?: any, lire?: any, ecrire?: any, etats?: any, aujourdhui?: () => string, maintenant?: () => string }} d
  */
@@ -473,14 +506,20 @@ export async function traiterSites(req, res, d) {
         const w = enDocx(extractionWord(liste, descriptions));
         return send(res, 200, { nom: w.nom, base64: w.contenu.toString('base64'), lignes: liste.length, omis: w.omis });
       }
+      if (vue === 'agenda') return send(res, 200, agendaCollecte({ auj })); // COL13 : passages de collecte groupés par jour, alertes
       if (vue === 'chercher') {
         const an = Number(q.get('an')) || Number(auj.slice(0, 4));
         if (an < 2020 || an > 2100) return send(res, 400, { erreur: 'année illisible' });
         const etats = await (d.etats ? d.etats(an) : etatsParDefaut(an, d.jetonServeur || (await import('./_tri.js')).jetonServeur));
-        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an);
-        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [] });
+        // colonne « Prochain passage » : année en cours = à partir d'aujourd'hui ; autre année = premier passage de ses papiers
+        const enCours = an === Number(auj.slice(0, 4)), passages = enCours ? agendaCollecte({ auj }).prochains : premiersPassagesDeLAnnee(an);
+        const o = ceQuOnVaChercher(liste, casesDeCollecte(an), trouvesDepuisEtats(etats), an, passages);
+        return send(res, 200, { an, total: o.total, parSite: o.sites, sansSite: o.sansSite, sitesOuverts: liste.filter((s) => !s.clos).map((s) => ({ id: s.id, site: s.site })), erreurs: etats.erreurs || [], passages: enCours ? { depuis: auj, titre: 'Prochain passage (à partir d’aujourd’hui)' } : { depuis: `${an}-01-01`, titre: `Passage des papiers de ${an}` } });
       }
-      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj), casesSansSite: casesDeCollecte(Number(auj.slice(0, 4))).filter((c) => !siteDeCase(c, liste)).length });
+      // COL13 › COL14 : prochain passage de chaque site (agenda de collecte) et nombre de cases sans date de passage (alertes)
+      const ag = agendaCollecte({ auj }), cs = casesDeCollecte(Number(auj.slice(0, 4)));
+      const prochains = prochainsPassagesParSite(liste, ag.prochains, cs, (c) => { const l = siteDeCase(c, liste); return l ? l.site : null; });
+      return send(res, 200, { version, versionDescriptions, aujourdhui: auj, colonnes: COLONNES.map(([k, t]) => ({ cle: k, titre: t })), modules: modulesPermis(), sites: tableauSites(liste, descriptions, auj).map((s) => ({ ...s, prochainPassage: prochains[s.id] ?? null })), casesSansSite: cs.filter((c) => !siteDeCase(c, liste)).length, casesSansDate: ag.total.casesSansDate });
     }
     const a = corps.action;
     if (a === 'description') {
@@ -506,6 +545,9 @@ export async function traiterSites(req, res, d) {
     const vFraiche = (await lireS(lire)).version;
     if (vFraiche !== version || (corps.version != null && Number(corps.version) !== vFraiche)) return send(res, 409, { erreur: 'la liste des sites a changé ailleurs : recharge la page, rien n’a été écrit' });
     await ecrire(CLE_LISTE, { sites: r.liste, version: vFraiche + 1 });
+    // V8 : ce que le robot a vu est gardé à part (second moyen du contrôle du contrôle), même s'il y a un écart ; seulement
+    // après le contrôle de version (un passage refusé en 409 ne laisse aucun relevé)
+    if (a === 'passage') await ecrire(CLE_RELEVES, noterReleve(valeurEtat(await lire(CLE_RELEVES)) || {}, corps.id, corps.vu, le));
     return send(res, 200, { ok: true, ...('site' in r && r.site ? { site: { id: r.site.id, statut: statutSite(r.site, auj) } } : {}), ...('ecarts' in r ? { ecarts: r.ecarts } : {}) });
   } catch (e) { return send(res, 500, { error: 'serveur', message: e && e.message }); }
 }
