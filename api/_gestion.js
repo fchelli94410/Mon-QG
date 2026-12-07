@@ -206,11 +206,12 @@ export function malAdresse(doc, d, comptable) {
   return null;
 }
 export function marquerConnuEtDemande(doc, c, an, envois, entite, perso = PERSO, comptable = null) {
+  // 9e relecture : un conflit « à revérifier » passe avant tout statut (case déposée ou décidée sans objet comprises) : compté partout
+  const vc = c.etat === 'a_venir' ? null : valeurConnue(doc, an, perso);
+  if (vc && vc.conflit) return { ...c, etat: 'a_reverifier', connu: vc, motif: `à revérifier : ${vc.conflit.motif}`, ...(c.etat !== 'manque' ? { etatAvant: c.etat } : {}) };
   if (c.etat === 'manque' || c.etat === 'introuvable' || c.etat === 'a_venir') {
     const v = valeurConnue(doc, an, perso);
     if (v && v.prouve) return { ...c, etat: 'ok', connu: v, fichiers: [{ nom: `${v.texte} (déjà connu)`, lien: null }] };
-    // 06/12 (V1) : preuve contraire (perso.json ou nouvelle lecture) : « à revérifier » (rouge), les deux valeurs dites
-    if (v && v.conflit && c.etat === 'manque') return { ...c, etat: 'a_reverifier', connu: v, motif: `à revérifier : ${v.conflit.motif}` };
     // 06/12 (V1) : scan sans texte : décision « illisible, à faire voir à Franck »
     if (v && v.aFaireVoir && c.etat === 'manque') return { ...c, etat: 'a_verifier', connu: v, motif: v.horsLibelle ? `à faire voir à Franck : ${v.texte} trouvé dans la pièce hors de son libellé (2 lectures)` : `illisible, à faire voir à Franck : ${v.texte} lu sur un scan sans texte` };
     // 06/12 (V1) : note libre (sans pièce à empreinte relue) : jamais verte ; connue, donc jamais « à demander »

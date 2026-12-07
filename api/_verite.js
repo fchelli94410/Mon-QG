@@ -135,6 +135,7 @@ function lireNombres(texte) {
     if (m[1]) { out.push({ c: Number(m[1].replace(/,/g, '')) * 100 + Number(m[2]), i, fin: finMatch, faible: false }); continue; }
     if (/^\d$/.test(m[0]) && /^ (?!HT\b)[A-Z]{2}\b/.test(apres)) continue; // « 1 GB » : code de case (5e relecture)
     if (/\bpages?\s*(\d{1,3}\s*\/\s*)?$/i.test(s.slice(Math.max(0, i - 20), i)) && /^\d{1,3}$/.test(m[0])) continue; // « Page 1/2 » : numéro de page (7e relecture)
+    if (/\bart(icle)?\.?\s*$/i.test(s.slice(Math.max(0, i - 10), i)) && /^\d{1,4}$/.test(m[0])) continue; // « art. 62 » : numéro d'article (9e relecture)
     const dec = m[4] ? Number(m[4].padEnd(2, '0')) : 0;
     let groupes = m[3].split(new RegExp(ESP)), debut = i, fin = finMatch;
     if (groupes.length > 1 && !m[4] && /^\s*%/.test(apres)) { // dernier groupe = pourcentage
@@ -185,9 +186,7 @@ export function contextesDuTexte(texte) {
     // 7e relecture : libellé coupé APRÈS le montant (« Revenu fiscal de   34 567\nréférence ») : début de la ligne suivante,
     // seulement si le montant est seul sur sa ligne et que rien d'autre qu'un séparateur ne le suit
     if (seul && finLigne < s.length && !/[A-Za-z0-9À-ÿ]/.test(s.slice(x.fin, finLigne).replace(/€|\beur(os?)?\b/gi, ''))) suite = net(finLigne + 1, Math.min(s.length, finLigne + 81)).split('\n')[0].trim();
-    // 8e relecture : une année juste après le libellé ne passe que si « : » ou « € » suit le montant (ferme)
-    const ferme = /(?:19|20)\d\d[\s:.€=]*$/.test(avant) && /^[ \t]*(€|eur\b|euros?\b|:)/i.test(s.slice(x.fin, x.fin + 12));
-    return { c: x.c, avant, ...(b > ligne && b > x.i - 200 ? { colle: true } : {}), ...(ferme ? { ferme: true } : {}), ...(dessus ? { dessus } : {}), ...(suite ? { suite } : {}), ...(x.faible ? { faible: x.faible } : {}) };
+    return { c: x.c, avant, ...(b > ligne && b > x.i - 200 ? { colle: true } : {}), ...(dessus ? { dessus } : {}), ...(suite ? { suite } : {}), ...(x.faible ? { faible: x.faible } : {}) };
   });
 }
 /** Montant noté → centimes sans signe. @param {any} montant */
@@ -241,6 +240,16 @@ const RE_CODE = /\b\d[a-z]{2}\b|\b\d (?!HT\b)[A-Z]{2}\b/gi;
 const estCode = (x) => /^\d[a-z]{2}$/i.test(x) || /^\d [A-Z]{2}$/.test(x);
 /** Codes de case d'un texte, dans l'ordre, sans espace et en majuscules (« 1 GB » → « 1GB »). @param {any} t */
 function codesDe(t) { return (String(t ?? '').match(RE_CODE) || []).filter(estCode).map((x) => x.replace(' ', '').toUpperCase()); }
+// 9e relecture : libellé officiel de la déclaration 2042 de chaque code de case : après le code, ses mots sont admis quelle que
+// soit leur longueur (« 1GB Revenus des gérants et associés (art. 62) 27 655 ») ; les autres mots restent limités à 3.
+export const LIBELLES_2042 = {
+  '1AJ': 'Salaires et assimilés (traitements, salaires)', '1BJ': 'Salaires et assimilés (traitements, salaires)', '1AK': 'Frais réels', '1BK': 'Frais réels',
+  '1GB': 'Revenus des gérants et associés (art. 62 du CGI)', '1HB': 'Revenus des gérants et associés (art. 62 du CGI)',
+  '1AS': 'Pensions, retraites, rentes', '1BS': 'Pensions, retraites, rentes', '1AP': 'Allocations chômage et préretraite', '1BP': 'Allocations chômage et préretraite',
+  '2TR': 'Intérêts et autres revenus assimilés', '2DC': 'Revenus des actions et parts', '2CK': 'Crédit d’impôt prélèvement déjà versé',
+  '4BA': 'Revenus fonciers imposables (régime réel)', '4BE': 'Micro-foncier : recettes brutes', '4BB': 'Déficit foncier imputable sur les revenus fonciers', '4BC': 'Déficit foncier imputable sur le revenu global',
+  '5GF': 'Déficits des années antérieures non encore déduits', '6DE': 'CSG déductible', '7UF': 'Dons aux œuvres d’intérêt général', '7UD': 'Dons aux organismes d’aide aux personnes en difficulté', '8HV': 'Prélèvement à la source : retenue sur salaires et pensions'
+};
 /** Libellés réels de l'avis d'impôt, par clé (le premier est celui affiché). */
 export const LIBELLES_AVIS = {
   'avis.rfr': ['Revenu fiscal de référence'],
@@ -287,15 +296,16 @@ function libellesDans(texte, extra = []) {
 function casesDe(q) {
   const codes = codesDe(`${(q && q.libelle) || ''} ${String((q && q.cle) || '').replace(/[._]/g, ' ')}`);
   if (codes.length) { // 8e relecture : libellés connus du libellé de la case (« Salaires (case 1AJ) » → salaires), seuls permis après son code
-    const ln = ` ${libNet(sansParentheses(q && q.libelle))} `, propres = dictionnaire().filter((e) => ln.includes(` ${e.phrase} `)).map((e) => e.id);
-    return { ids: codes.map((c) => `case:${c}`), extra: [], code: true, propres };
+    const officiels = codes.map((c) => (/** @type {any} */ (LIBELLES_2042))[c] || '').join(' ');
+    const ln = ` ${libNet(sansParentheses(q && q.libelle))} ${libNet(officiels)} `, propres = dictionnaire().filter((e) => ln.includes(` ${e.phrase} `)).map((e) => e.id);
+    return { ids: codes.map((c) => `case:${c}`), extra: [], code: true, propres, officiels: new Set(libNet(officiels).split(' ').filter(Boolean)) };
   }
   const ids = new Set(), ln = ` ${libNet(sansParentheses(q && q.libelle))} `;
   if (q && q.cle && (/** @type {any} */ (LIBELLES_AVIS))[q.cle]) ids.add(q.cle);
   for (const e of dictionnaire()) if (!e.id.startsWith('connu:') && ln.includes(` ${e.phrase} `)) ids.add(e.id);
   const id = [...ids][0] || 'case:notee';
   const propre = entree(id, sansParentheses(q && q.libelle));
-  return { ids: [...ids.add(id)], extra: propre ? [propre] : [], code: false, propres: [] };
+  return { ids: [...ids.add(id)], extra: propre ? [propre] : [], code: false, propres: [], officiels: new Set() };
 }
 /** Codes de case, mots distinctifs et phrase d'un libellé (repli des anciens cas). @param {{ cle?: any, libelle?: any }} q */
 export function reperesDe(q) {
@@ -306,27 +316,33 @@ export function reperesDe(q) {
 }
 // 7e relecture (règle d'adjacence) : entre la fin du libellé et le montant, seulement des séparateurs (espaces, « : », « . »,
 // « € », « = ») et ces mots de liaison (et une année) ; tout autre mot (« avant crédits d'impôt », « Revenu brut global »…) donne « autre ».
-// 8e relecture : UNE année permise, juste après le libellé, et seulement si un « : » la suit ou si « : » / « € » suit le montant
-// (« Avance de janvier 2026 : 2 604 » oui ; « Montant de votre avance   2025   2 604 » en tableau non).
+// 8e et 9e relectures : UNE année permise, juste après le libellé, et seulement si un « : » la suit directement
+// (« Avance de janvier 2026 : 2 604 » oui ; « Montant de votre avance 2025 1 000 € » ou en tableau non).
 const LIAISON = /(?<![a-z0-9])(du foyer|de l annee|en euros)(?![a-z0-9])/g;
 /** Que des séparateurs et mots de liaison. @param {any} t */
 const pur = (t) => !/[a-z0-9]/.test(normal(String(t ?? '')).replace(LIAISON, ' '));
-/** @param {any} t texte entre le libellé et le montant @param {{ ferme?: boolean } | null} [x] contexte du montant (année permise) */
-const adjacent = (t, x = null) => {
-  const a = x ? /^[\s:.€=]*(?:19|20)\d\d(?![0-9])([\s\S]*)$/.exec(String(t ?? '')) : null;
-  return a ? pur(a[1]) && (/:/.test(a[1]) || !!x && x.ferme === true) : pur(t);
+/** @param {any} t texte entre le libellé et le montant @param {any} [annee] année permise (libellé à gauche du montant) */
+const adjacent = (t, annee = null) => {
+  const a = annee ? /^[\s:.€=]*(?:19|20)\d\d(?![0-9])([\s\S]*)$/.exec(String(t ?? '')) : null;
+  return a ? pur(a[1]) && /^[ \t]*:/.test(a[1]) : pur(t);
 };
 /** Rien d'écrit (aucune lettre hors mots de liaison) : @param {string} t */
 const sansLettre = (t) => !/[a-z]/.test(normal(String(t ?? '')).replace(LIAISON, ' '));
-/** Après un code : au plus 3 mots, sans libellé connu (désignation de la case, « Case 1GB salaires 27 655 »). @param {string} t */
-const courteDesignation = (t) => adjacent(t) || (normal(t).trim().split(/\s+/).length <= 3 && !/\d/.test(t));
+// Mots qui disent un autre montant (« 1GB Total imposable 27 655 ») : jamais une désignation, sauf dans le libellé officiel.
+const MOTS_MONTANT = new Set(['total', 'imposable', 'imposables', 'net', 'nets', 'nette', 'brut', 'brute', 'montant', 'reste', 'solde', 'impot', 'frais', 'deduction', 'abattement', 'cumul', 'sous']);
+/** Après un code : les mots de son libellé officiel 2042 (toute longueur), sinon au plus 3 mots sans chiffre ni mot de montant. @param {string} t @param {Set<string>} officiels */
+const courteDesignation = (t, officiels) => {
+  const mots = normal(String(t ?? '')).replace(LIAISON, ' ').trim().split(/\s+/).filter(Boolean);
+  if (!mots.length || mots.every((m) => officiels.has(m))) return true;
+  return mots.length <= 3 && !/\d/.test(t) && !mots.some((m) => MOTS_MONTANT.has(m) && !officiels.has(m));
+};
 /**
  * Libellé d'un nombre (contexte gardé : avant = sa ligne à gauche, dessus = ligne du dessus si sa ligne n'a qu'un nombre) :
  * 'oui' si c'est le libellé de la case notée, 'autre' si c'est un autre libellé connu, null si aucun.
- * @param {{ avant?: any, dessus?: any, suite?: any, colle?: boolean, ferme?: boolean }} x @param {{ cle?: any, libelle?: any }} q
+ * @param {{ avant?: any, dessus?: any, suite?: any, colle?: boolean }} x @param {{ cle?: any, libelle?: any }} q
  */
 export function libelleDuNombre(x, q) {
-  const { ids, extra, code, propres } = casesDe(q);
+  const { ids, extra, code, propres, officiels } = casesDe(q);
   const avant = String(x.avant ?? ''), verdict = (id) => (ids.includes(id) ? 'oui' : 'autre');
   const tous = libellesDans(avant, extra).sort((a, b) => a.fin - b.fin || (a.fin - a.debut) - (b.fin - b.debut) || Number(ids.includes(a.id)) - Number(ids.includes(b.id)));
   // case à code : le code le plus proche décide (les mots autour d'un code ne le masquent pas : « Case 1GB salaires 27 655 ») ;
@@ -335,7 +351,7 @@ export function libelleDuNombre(x, q) {
   if (code && codes.length) {
     const d = codes[codes.length - 1], apres = avant.slice(d.fin);
     const autre = libellesDans(apres).some((y) => !y.id.startsWith('case:') && !propres.includes(y.id)); // « 1AJ Reste à payer 4 000 »
-    return verdict(d.id) === 'oui' && !autre && courteDesignation(apres) ? 'oui' : 'autre';
+    return verdict(d.id) === 'oui' && !autre && courteDesignation(apres, officiels) ? 'oui' : 'autre';
   }
   if (tous.length) { // 7e relecture : le libellé doit toucher le montant (séparateurs et mots de liaison seulement)
     const d = tous[tous.length - 1];

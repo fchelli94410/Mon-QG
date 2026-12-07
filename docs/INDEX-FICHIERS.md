@@ -252,6 +252,7 @@
 | Fichier | Rôle |
 |---|---|
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
+| `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
 | `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |
 | `tests/verite-7.test.js` | V1, 7e relecture (07/12) : règle d'adjacence libellé-montant, ligne du dessus sans texte à gauche, decision_franck relue (montant et case, Franck seul), délai Graph, liste à relire sans doublon, libellé coupé et numéro de page |
 | `tests/verite-6.test.js` | V1, 6e relecture (07/12) : libellé connu le plus proche (dictionnaire unique), avis réaliste 2025, liste à relire avec le vrai libellé, decision_franck relue (journal, Graph), nouvelle décision avec historique, rectificatif contraire en conflit |

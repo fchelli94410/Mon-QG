@@ -120,11 +120,11 @@ test('8e relecture 3 : aucun outil MCP (repondre_question, decider_gestion, note
   assert.equal(imp.length, 1);
 });
 
-test('8e relecture 5 : une seule année, juste après le libellé, et seulement avec « : » ou « € »', () => {
+test('8e relecture 5 : une seule année, juste après le libellé, et seulement suivie de « : »', () => {
   assert.equal(dans('Montant de votre avance   2025   2 604', 2604, AVANCE), 'hors contexte', 'tableau');
   assert.equal(dans('Montant de votre avance 2024 2025 : 2 604', 2604, AVANCE), 'hors contexte', 'deux années');
   assert.equal(dans('Montant de votre avance du foyer 2025 : 2 604', 2604, AVANCE), 'hors contexte', 'pas juste après le libellé');
   assert.equal(dans('Avance de janvier 2026 : 2 604', 2604, AVANCE), 'oui');
-  assert.equal(dans('Montant de votre avance 2025   2 604 €', 2604, AVANCE), 'oui', '« € » suit le montant');
+  assert.equal(dans('Montant de votre avance 2025   2 604 €', 2604, AVANCE), 'hors contexte', '9e relecture : « € » après le montant ne suffit plus');
   assert.equal(dans('Montant de votre avance   2 604', 2604, AVANCE), 'oui', 'sans année');
 });
