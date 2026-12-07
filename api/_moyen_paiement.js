@@ -15,7 +15,7 @@
 //   tâche par marchand dans la liste de Franck (H4, tâches du robot « garde »), fermée toute seule au premier débit par un
 //   moyen FCI. Destination « par défaut » (Bolt/Uber) : jamais de « RIB à changer » (la note de frais FCI suffit, COL16).
 //   Vraie panne d'une source : aucune tâche fermée ; source pas encore là (pointage ou export PayPal « à venir ») : rien bloqué.
-// - Étape de nuit séparée (op garde, quoi=rib, .github/workflows/sauvegarde.yml) : pointage des 2 années lu en parallèle,
+// - Étape de nuit séparée (op garde, quoi=rib, .github/workflows/controles-nuit.yml) : pointage des 2 années lu en parallèle,
 //   PayPal jugé avec ce pointage (pas relu). La table est gardée (qg_etat « moyens-paiement ») et rendue par etat_gestion,
 //   filtrée par société (futur tableau des sites, COL14).
 // Règles pures + robot à dépendances injectables (tests/moyen-paiement.test.js).

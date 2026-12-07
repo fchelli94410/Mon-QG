@@ -31,6 +31,7 @@
 | `api/_societes_annuel.js` | Exercice d'une société pour l'écran « Déclaration » (S1, S5, S7) : FEC contrôlé (échec bloquant), comptes annuels, décision, TVA, tâches de Franck ; tâches fixes créées la nuit par le robot « papiers » (06/12) |
 | `api/_releves.js` | Relevés du Crédit Agricole (comptes courants et comptes excédent de FCI et Chelsy) lus dans OneDrive, contrôlés au centime, enchaînés mois par mois et classés en écritures par règles (compte d'attente 471000 sinon) (05/12, failles A17, A18) |
 | `api/_mails_envoyes.js` | Mails envoyés de l'année lus une fois (pages de 1 000, 15 s par page), gardés 10 min et partagés par les 4 sociétés pour savoir quel papier a déjà été demandé (06/12, lenteur de nuit) |
+| `api/_lectures_dossiers.js` | 07/12 : dossiers OneDrive suivis rangés l'un dans l'autre lus une seule fois par le parent (lecturesDossiers), résultat de chacun sur 5 niveaux comme une lecture à part (restreindreLecture) ; utilisé par etatGestion (participations : 14 lectures → 7) |
 | `api/_foncier.js` | Déclaration des revenus fonciers 2044 : lignes par immeuble, résultat, répartition du déficit et cases 4BA à 4BD de la 2042 |
 | `api/_dri3916.js` | Déclaration des revenus des indépendants (DSAE, DSEC, DSAA) et comptes à l'étranger à déclarer (3916, case 8UU), avec contrôle sur ce qui a été déposé |
 | `api/_comparer_cases.js` | Cases de la déclaration d'une année sur l'autre : disparues (signalées sauf cause écrite), nouvelles, montants très différents ; déficits LMNP 5GA à 5GJ comparés par année d'origine (06/12) |
@@ -253,7 +254,8 @@
 | `.github/workflows/regroupement-mails.yml` | Regroupement des anciens dossiers mails, à la main |
 | `.github/workflows/robot-ohm.yml` | Factures OHM Énergie, le 8 du mois |
 | `.github/workflows/robots-sites.yml` | Robots des sites LMNP, le 8 du mois |
-| `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) |
+| `.github/workflows/controles-nuit.yml` | 07/12 : contrôles de nuit sortis de la sauvegarde (4 h 07) : contrôle du contrôle (V8), bout en bout en 7 parties (une par étape lourde, coupée à 50 s, « lente » signalée au-delà de 20 s), papiers jamais demandés, RIB (COL17), texte des fonctions ; tout échec, réponse coupée ou lecture incomplète = robot rouge, surveillé par surveillance.yml |
+| `.github/workflows/sauvegarde.yml` | Sauvegarde nocturne des tables du cœur, gardée 90 jours ; 07/12 : export complet lisible sans service (mémoire et discussions comprises, op `garde` quoi=export), artefact « export-complet-… » gardé 90 jours (CON2) ; 07/12 : ne fait plus que copie, restauration et artefacts (contrôles dans controles-nuit.yml) |
 | `.github/workflows/secours-gemini.yml` | Brief du matin de secours par Gemini si Claude n'a pas pu |
 | `.github/workflows/surveillance.yml` | Robot raté ou appli muette : tâche « le faire réparer par Claude » |
 | `.github/workflows/test-mail-claude.yml` | Test de réponse de mail avec un faux mail |

@@ -461,8 +461,11 @@ test('2e relecture 7 : coupure Supabase, clé « en cours » de plus de 10 min �
 
 test('2e relecture 2 : la sauvegarde (qui demande les papiers) ne tourne jamais deux fois en même temps', async () => {
   const fs = await import('node:fs');
-  const y = fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8');
-  assert.match(y, /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
+  // 07/12 : la demande des papiers est dans les contrôles de nuit (sortis de la sauvegarde) : jamais deux passages à la fois
+  const y = fs.readFileSync(new URL('../.github/workflows/controles-nuit.yml', import.meta.url), 'utf8');
+  assert.match(y, /\nconcurrency:\n {2}group: controles-nuit\n {2}cancel-in-progress: false\n/);
+  assert.match(y, /quoi=papiers/);
+  assert.match(fs.readFileSync(new URL('../.github/workflows/sauvegarde.yml', import.meta.url), 'utf8'), /\nconcurrency:\n {2}group: sauvegarde\n {2}cancel-in-progress: false\n/);
 });
 
 test('2e relecture 6 : 2072 déjà demandée en avril → pas remise dans le brouillon du bilan', () => {

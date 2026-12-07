@@ -303,7 +303,9 @@ export async function papiers({ annee } = {}) {
   // 06/12 (V6) : AVANT tout le reste (une lecture incomplète plus bas ne l'empêche plus) : versions « en attente », « à confirmer »
   // ou « divergentes » comparées aux fichiers de décisions et au registre réels, alertes « année validée » réessayées
   const versions = an === y ? await (await import('./_porte.js')).reconcilierNuit(at, y).catch((e) => ({ erreur: e.message })) : null;
-  for (const s of Object.keys(SOCIETES)) etats.push(await etatGestion(at, { societe: s, an }));
+  // 07/12 (papiers de l'année en cours coupés à 55 s deux nuits de suite, réponse « lent » prise pour un succès) : les 4
+  // sociétés lues en même temps (avant : l'une après l'autre) ; même ordre, même résultat
+  etats.push(...await Promise.all(Object.keys(SOCIETES).map((s) => etatGestion(at, { societe: s, an }))));
   const incomplet = lecturesIncompletes(etats);
   if (incomplet.length) return { ok: false, erreur: 'lecture incomplète : tâche non créée', incomplet, versions };
   const liste = papiersJamaisDemandes(etats, quand).map((x) => `${an} · ${x}`);
@@ -351,58 +353,76 @@ async function demandesSeules(etats, quand, anneePassee) {
 
 // Contrôle de bout en bout sur les vraies données (après chaque mise en ligne et chaque nuit) : chaque écran du cœur,
 // les calculs des 4 outils et « ce qui manque » (LMNP 2025 et 2026, sociétés) répondent sans erreur et en temps réel.
+// 07/12 (robot de sauvegarde rouge chaque nuit : « ce qui manque LMNP 2025 » et « participations » coupés à 20 s, partie 3
+// coupée à 60 s le 06/12) : une étape est coupée (ratée) seulement quand elle ne tiendrait plus dans les 60 s de Vercel
+// (maxDuration de api/home.js, LIMITE_ETAPE_MS = 50 s, 10 s de marge) ; au-delà de 20 s (TEMPS_REEL_MS) elle reste
+// signalée « lente » (champ lents, avertissement GitHub dans .github/workflows/controles-nuit.yml), jamais muette.
+// Chaque étape lourde a sa propre partie (son propre appel), donc vraiment ses 50 s : 1 = schéma, écrans, base commune,
+// calculs ; 2 et 3 = LMNP année passée et année en cours ; 4 et suivantes = une société chacune (PARTIES_CONTROLE en tout).
 export const TEMPS_REEL_MS = 20000;
+export const LIMITE_ETAPE_MS = 50000;
 export function bilanControle(controles) {
-  const rates = controles.filter((c) => !c.ok || c.ms > TEMPS_REEL_MS);
-  return { ok: !rates.length, rates: rates.map((c) => `${c.nom} : ${c.ok ? `trop lent (${Math.round(c.ms / 1000)} s)` : c.erreur}`), controles };
+  const rates = controles.filter((c) => !c.ok || c.ms > LIMITE_ETAPE_MS);
+  const lents = controles.filter((c) => c.ok && c.ms > TEMPS_REEL_MS && c.ms <= LIMITE_ETAPE_MS);
+  return {
+    ok: !rates.length,
+    rates: rates.map((c) => `${c.nom} : ${c.ok ? `trop lent (${Math.round(c.ms / 1000)} s)` : c.erreur}`),
+    lents: lents.map((c) => `${c.nom} : lent (${Math.round(c.ms / 1000)} s, plus de ${TEMPS_REEL_MS / 1000} s)`),
+    controles
+  };
 }
 // 04/12 : une étape lente (OneDrive) démarrée à 49 s faisait couper la fonction à 60 s (réponse illisible, robot rouge) :
-// chaque étape est bornée au temps qui reste avant finA (45 s), la réponse part toujours avant la coupure de Vercel.
+// chaque étape est bornée au temps qui reste avant finA, la réponse part toujours avant la coupure de Vercel.
 export const borne = (p, ms) => Promise.race([p, new Promise((_, ko) => { const t = setTimeout(() => ko(new Error(`trop lent (coupé à ${Math.round(ms / 1000)} s)`)), ms); t.unref?.(); })]);
-// 05/12 soir : en 3 parties (1 : écrans, calculs, LMNP ; 2 et 3 : sociétés), chacune dans ses 60 s Vercel ; sans partie = tout
-export async function controle({ finA = Date.now() + 45000, partie = 0 } = {}) {
+/** Nombre de parties du contrôle de nuit (1 + 2 années LMNP + une par société). */
+export const partiesControle = (nbSocietes) => 3 + nbSocietes;
+// sans partie (0, robot de surveillance après mise en ligne) = tout, dans 45 s ; avec partie = une partie, dans 52 s
+export async function controle({ partie = 0, finA = Date.now() + (partie ? LIMITE_ETAPE_MS + 2000 : 45000) } = {}) {
   const controles = [];
   const essai = async (nom, fn) => {
     if (Date.now() > finA - 1000) return controles.push({ nom, ok: false, ms: 0, erreur: 'pas eu le temps (sauté)' });
     const a = Date.now();
-    try { const r = await borne(Promise.resolve().then(fn), Math.min(TEMPS_REEL_MS, finA - a)); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
+    try { const r = await borne(Promise.resolve().then(fn), Math.min(LIMITE_ETAPE_MS, finA - a)); controles.push({ nom, ok: !(r && (r.erreur || r.error)), ms: Date.now() - a, ...(r && (r.erreur || r.error) ? { erreur: String(r.erreur || r.message || r.error).slice(0, 120) } : {}) }); }
     catch (e) { controles.push({ nom, ok: false, ms: Date.now() - a, erreur: String(e.message).slice(0, 120) }); }
   };
+  const { etatGestion, SOCIETES, CHRONO } = await import('./_gestion.js');
+  const socs = Object.keys(SOCIETES);
+  if (partie < 0 || partie > partiesControle(socs.length)) return bilanControle([{ nom: `partie ${partie}`, ok: false, ms: 0, erreur: `partie inconnue (1 à ${partiesControle(socs.length)})` }]);
+  const veut = (p) => partie === 0 || partie === p;
+  const an = new Date().getFullYear();
   // 04/12 : la liste des fichiers OneDrive (recherche partout) se charge pendant les autres contrôles (sinon 60 s dépassées)
-  import('./_souvenirs.js').then((m) => { const y = new Date().getFullYear(); for (const a of [y - 1, y, y + 1]) m.fichiersDesAnnees([a]).catch(() => {}); }).catch(() => {});
-  if (partie < 2) await essai('schéma de la base', async () => {
+  if (partie === 0 || partie >= 2) import('./_souvenirs.js').then((m) => { for (const a of [an - 1, an, an + 1]) m.fichiersDesAnnees([a]).catch(() => {}); }).catch(() => {});
+  if (veut(1)) await essai('schéma de la base', async () => {
     const { ecartsSchema, colonnesPlusTard } = await import('./_schema.js');
     const vu = await schemaEnLigne();
     await suivreColonnes(colonnesPlusTard(vu)).catch((x) => console.warn('colonnes plus tard', x.message)); // 07/12 (COL19) : tâche, pas un rouge
     const e = ecartsSchema(vu); return e.length ? { erreur: e.join(' ; ') } : {};
   });
-  const { lireVue } = await import('./_coeur/api.js');
-  if (partie < 2) for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {}));
+  if (veut(1)) { const { lireVue } = await import('./_coeur/api.js'); for (const vue of ['jour', 'programme', 'projets', 'idees', 'metriques']) await essai(`écran ${vue}`, () => lireVue(vue, {})); }
   const { jetonServeur } = await import('./_tri.js');
   const at = await jetonServeur('Files.Read.All offline_access').catch(() => null);
   if (!at) controles.push({ nom: 'OneDrive', ok: false, ms: 0, erreur: 'connexion OneDrive indisponible' });
-  const { BASE, lireCommun } = await import('./_commun.js');
-  let base = BASE;
-  if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
-  if (partie < 2) await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
-  if (partie < 2) await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
-  if (partie < 2) await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+  if (veut(1)) {
+    const { BASE, lireCommun } = await import('./_commun.js');
+    let base = BASE;
+    if (at) await essai('base commune', async () => { const r = await lireCommun(at); base = r.base; return r.incomplet ? { erreur: 'corrections non lues' } : r; });
+    await essai('calculs perso', async () => (await import('./_perso.js')).etatPerso(base));
+    await essai('calculs FCI', async () => (await import('./_fci.js')).etatFci(base));
+    await essai('calculs Chelsy', async () => (await import('./_chelsy.js')).etatChelsy(base));
+  }
   if (at) {
     const { etatLMNP, resumeEtatLMNP, registreLMNP } = await import('./_lmnp.js');
     const { correspond } = await import('./_reglees.js');
-    const an = new Date().getFullYear();
     // 04/12 (Cleerz redemandé pendant 1 mois) : sur les vraies données, un point réglé ne doit jamais ressortir dans ce que Claude lit
-    if (partie < 2) for (const a of [an - 1, an]) await essai(`ce qui manque LMNP ${a}`, async () => {
+    for (const [p, a] of [[2, an - 1], [3, an]]) if (veut(p)) await essai(`ce qui manque LMNP ${a}`, async () => {
       const r = resumeEtatLMNP(await etatLMNP(at, { an: a }));
       const ressort = r.manquants.filter((m) => registreLMNP().some((e) => correspond(m, e)));
       if (ressort.length) return { erreur: 'point réglé redemandé : ' + ressort.map((m) => m.document).join(', ') };
       // 04/12 : la vérification « partout dans OneDrive » lisait 0 fichier sans le dire (cases rouges pour des documents rangés ailleurs)
       return r.verification_partout && !r.verification_partout.fichiers ? { erreur: 'vérification partout : 0 fichier lu ' + (r.verification_partout.erreur || '') } : r;
     });
-    const { etatGestion, SOCIETES } = await import('./_gestion.js');
-    const { CHRONO } = await import('./_gestion.js');
-    const socs = Object.keys(SOCIETES); // 05/12 soir : partie 2 = 2 premières sociétés, partie 3 = les autres (chacune jusqu'à 20 s)
-    if (partie !== 1) for (const s of partie === 2 ? socs.slice(0, 2) : partie === 3 ? socs.slice(2) : socs) {
+    for (const [i, s] of socs.entries()) {
+      if (!veut(4 + i)) continue;
       await essai(`ce qui manque ${s}`, () => etatGestion(at, { societe: s, an: an - 1 }));
       const c = controles[controles.length - 1]; // 05/12 soir : chronomètre de l'écran (où passe le temps), même s'il a été coupé
       if (c && CHRONO[s]) c.erreur = `${c.erreur || ''} [chrono ${Object.entries(CHRONO[s]).map(([k, v]) => `${k} ${v} ms`).join(', ')}]`.trim();

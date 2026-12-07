@@ -58,7 +58,9 @@ const finMois = (an, m) => `${an}-${p2(m)}-${p2(new Date(Date.UTC(an, m, 0)).get
 export { g, cheminApi, lireJsonStrict };
 
 // Liste tous les fichiers d'un dossier et de ses sous-dossiers (jusqu'à 5 niveaux), 6 dossiers lus à la fois.
-export async function fichiersDe(at, dossier) {
+// 07/12 : niveaux réglable (api/_gestion.js lit un dossier parent une seule fois pour lui et ses sous-dossiers suivis).
+/** @param {any} at @param {string} dossier @param {{ niveaux?: number }} [o] */
+export async function fichiersDe(at, dossier, { niveaux = 5 } = {}) {
   const racine = await g(at, cheminApi(dossier) + '?$select=id,name,folder');
   if (!racine || !racine.folder) return { fichiers: [], dossiers: [], absent: true };
   const fichiers = [], dossiers = []; // V4 : dossiers vraiment lus, même vides (un dossier lu vide décide seul : la pièce est absente)
@@ -79,7 +81,7 @@ export async function fichiersDe(at, dossier) {
     for (const { d, out } of res) {
       dossiers.push(d.chemin); // lu en entier (Archive et plus de 5 niveaux : jamais listés, donc jamais « lus »)
       for (const it of out) {
-        if (it.folder) { if (d.niveau < 5 && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
+        if (it.folder) { if (d.niveau < niveaux && !/archive/i.test(it.name)) file.push({ id: it.id, niveau: d.niveau + 1, chemin: d.chemin + '/' + it.name }); }
         else if (it.file) fichiers.push({ id: it.id, nom: it.name, lien: it.webUrl, dossier: d.chemin, modifie: it.lastModifiedDateTime, taille: it.size, ...(it.file.hashes && it.file.hashes.quickXorHash ? { empreinte: it.file.hashes.quickXorHash } : {}) }); // COL19 : empreinte OneDrive (doublon de même contenu)
       }
     }
