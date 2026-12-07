@@ -1,6 +1,8 @@
 // T12 (Agenda 2, 06/12/2026) : chaque obligation de FCI et de Chelsy a une échéance datée, ou une ligne « sans objet » /
 // « à confirmer » motivée ; périodicité de TVA inconnue = alerte (bloquante dès le 01/01) ; acomptes d'IS seulement si l'IS
 // de référence dépasse 3 000 € (15/03 : IS N-2 ; 15/06 à 15/12 : IS N-1) ; une ligne « à confirmer » n'est jamais ferme ; chaque échéance a sa source et dit si elle est confirmée.
+import { TEMOIN } from '../api/_controle_quotidien.js';
+const sourcesTemoin = async () => JSON.parse(JSON.stringify(TEMOIN)); // V4 : contrôle quotidien sur le jeu témoin (aucun réseau)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { echeances } from '../api/_calendrier.js';
@@ -116,7 +118,7 @@ test('T12 : jugerNuit ne bloque pas sur une ligne « à confirmer » ; bilanNuit
   const q = jugerNuit({ sauvegarde: { quand: '2027-01-16T02:00:00Z' }, echeances: [{ quoi: 'Liasse 2033', jours: 5, etat: 'à confirmer' }], arrivee: [{ nom: 'FCI', pct: 80 }], maintenant: Date.parse('2027-01-16T05:00:00Z') });
   assert.deepEqual(q.bloquantes, []);
   const m = new Map([['sauvegarde', { quand: '2027-01-16T02:00:00Z' }]]);
-  const base = { lire: async (k) => m.get(k) ?? null, ecrire: async (k, v) => { m.set(k, v); return v; }, robotsEnPanne: async () => [], echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: Date.parse('2027-01-16T05:00:00Z') };
+  const base = { lire: async (k) => m.get(k) ?? null, ecrire: async (k, v) => { m.set(k, v); return v; }, robotsEnPanne: async () => [], sourcesControle: sourcesTemoin, echeancesDuJour: async () => [], archivesImpots: async () => [], maintenant: Date.parse('2027-01-16T05:00:00Z') };
   const r = await bilanNuit({ ...base, alertesAgenda: async () => [{ quoi: 'Périodicité de TVA de FCI à recopier', bloquante: true }] });
   assert.ok(r.bloquantes.some((b) => /agenda : Périodicité de TVA/.test(b)), r.bloquantes.join(' | '));
   const panne = await bilanNuit({ ...base, alertesAgenda: async () => { throw new Error('config illisible'); } });

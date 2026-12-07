@@ -117,8 +117,10 @@ async function telecharger(page, site, fiche, noms) {
 
 const navigateur = await chromium.launch();
 const SEUL = (process.env.SITE || '').trim(); // bouton « Tester » de l'appli : un seul site
+// COL13 : passage planifié = seulement les sites du jour d'après l'agenda de collecte (robots/agenda-du-jour.mjs) ; vide = tous
+const DU_JOUR = (process.env.SITES || '').split(',').map((x) => x.trim()).filter((x) => x && x !== 'tous'); // « tous » : repli quand l'agenda est en panne
 for (const [site, fiche] of Object.entries(FICHES)) {
-  if (SEUL && site !== SEUL) continue;
+  if (SEUL ? site !== SEUL : DU_JOUR.length && !DU_JOUR.includes(site)) continue;
   let comptes = [];
   try { comptes = await comptesDuCoffre(site); } catch (e) { log(`[${site}] accès illisibles : ${e.message}`); continue; }
   if (!comptes.length) { log(`[${site}] pas d'accès enregistré : sauté`); await envoyerBilan(site, { sansAcces: true }); continue; }
