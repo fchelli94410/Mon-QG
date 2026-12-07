@@ -256,3 +256,27 @@ test('tâches de Franck : Test Compta Demat du FEC N seulement après la clôtur
   for (const x of t) assert.equal(x.faite, false);
   for (const x of t.filter((y) => /Test Compta Demat/.test(y.titre))) assert.ok(x.date >= '2027-01-01', 'datée après la clôture');
 });
+
+// 08/12 (S1, n° FEC de Franck) : FEC 2026 tenu sur les VRAIS relevés de FCI (compte courant janvier-octobre, excédent
+// janvier-avril) et sur l'estimation de Chelsy : tous les contrôles locaux verts. PieceRef = nom du relevé lu (pièce de
+// banque), « Bilan N-1 » pour l'extourne, « Estimation N » pour les lignes encore estimées ; CompteLib jamais vide.
+test('S1 : FEC 2026 réel de FCI et de Chelsy conforme (PieceRef et CompteLib remplis depuis leur source)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const D = new URL('./donnees/releves-fci-2026/', import.meta.url);
+  const f = readdirSync(D);
+  const lit = (n) => ({ nom: `${n.replace('.txt', '')} - Releve CA - FCI.pdf`, texte: readFileSync(new URL(n, D), 'utf8') });
+  const releves = { '512001': f.filter((n) => /^2026-/.test(n)).map(lit), '512200': f.filter((n) => /^excedent-/.test(n)).map(lit) };
+  for (const [op, cfg, rel] of [['fci', FCI, releves], ['chelsy', CHELSY, null]]) {
+    const t = await comptaTenue(op, 2026, rel ? { releves: rel } : {});
+    assert.deepEqual(t.erreurs, [], op);
+    const r = controleConformiteFEC(t.texte, { an: 2026, siren: cfg.identite.siren, societe: op, op });
+    for (const c of r.controles) assert.ok(c.ok, `${op} ${c.id} : ${c.detail}`);
+    const lignes = t.texte.trim().split('\n').slice(1).map((l) => l.split('\t'));
+    assert.ok(lignes.every((c) => c[8] && c[8] !== 'relevé'), `${op} : chaque ligne porte sa pièce`);
+    if (op === 'fci') {
+      assert.ok(lignes.some((c) => c[0] === 'BQ' && c[8] === '2026-10 - Releve CA - FCI'), 'pièce = relevé d’octobre');
+      assert.ok(lignes.some((c) => c[0] === 'OD' && c[8] === 'Bilan 2025'), 'extourne : bilan 2025');
+    }
+    assert.ok(lignes.filter((c) => c[0] === 'EST').every((c) => c[8] === 'Estimation 2026'), `${op} : lignes estimées dites estimées`);
+  }
+});
