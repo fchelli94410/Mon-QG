@@ -35,6 +35,7 @@ décisions → `DECISIONS.md` ; règles → `REGLES.md` ; failles → `AUDIT-FAI
 | `docs/LMNP-GUIDE-EXPLOITATION.md` | Guide d'exploitation de l'outil LMNP (tests, commandes) | en partie périmé ; remplacé à l'étape 10 |
 | `docs/PROMPT-CADRAGE-COMPTA.md` | Consigne de la méthode compta en 10 étapes | en vigueur |
 | `docs/ETUDE-NUITEES.md` | Étude des meilleures méthodes pour compter les nuits de courte durée (Booking, Airbnb, Abritel, Smoobu, Cleerz, DAC7), avec sources | en vigueur |
+| `docs/AUDIT-COLLECTE-2026-12-07.md` | Audit de collecte (V9) : pour chaque exigence, qui récupère chaque donnée, avec la preuve dans le code, et les trous classés par gravité | en vigueur |
 | `docs/PROMPT-REFONTE-AGENDA.md` | Prompt de départ de la refonte de l'organisation (agenda, tâches, relances) dans une discussion à part | en vigueur |
 | `docs/AUDIT-PROMPT-COLLECTE-2026-12-06.md` | Analyse du prompt de collecte contre le cahier (06/12) : couverture, 5 questions, demandes de changement DC5 à DC15 | en vigueur |
 | `docs/AUDIT-CONNEXION-SITES-2026-12-06.md` | Connexion automatique aux sites : méthodes existantes (facture par mail, vrai Chrome piloté, coffre Windows, TOTP, woob, invoice-collector) et méthode proposée (DC20) | en vigueur |
