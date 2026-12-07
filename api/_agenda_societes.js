@@ -49,13 +49,22 @@ export function developper(e, { aujourdhui, societes = SOCIETES, dateLiasse, jou
   if (e.regle === 'tva') {
     if (cfg.tva && cfg.tva.assujettie === false) return { lignes: [{ ...commun, applicabilite: 'sans objet', raison: `${e.societe} non assujettie à la TVA (config/${String(e.societe).toLowerCase()}.json › tva.assujettie)` }], alertes: [] };
     // points 27 et 29 (07/12) : périodicité de l'ANNÉE de l'échéance (tva › periodicite, sinon tva › periodiciteLue › année, avec sa source)
-    const periodicite = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee)).valeur : null;
-    const lignes = lignesTVA(e, periodicite, { dateLiasse, jourOuvre });
-    if (lignes) return { lignes, alertes: [] };
+    const per = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee)) : { valeur: null, source: null };
+    const lignes = lignesTVA(e, per.valeur, { dateLiasse, jourOuvre });
+    if (lignes) return { lignes: lignes.map((l) => ({ ...l, sourcePeriodicite: per.source })), alertes: [] };
     const limite = `${e.annee}-01-01`; // la 1re CA3 de l'année peut tomber dès le 15/01 : il faut la périodicité avant
+    const alerte = { id: `${e.id}-periodicite`, quoi: `Périodicité de TVA ${e.annee} de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null };
+    // relecture du 08/12 (points 27 et 29) : périodicité de l'année d'avant connue (lue, avec sa source) : dates montrées « à confirmer »,
+    // jamais fermes ; le régime de l'année se décide sur l'année d'avant (seuils), il n'est donc pas repris tel quel.
+    const avant = cfg.tva ? periodiciteTVA(cfg.tva, Number(e.annee) - 1) : { valeur: null, source: null };
+    const parAvant = avant.valeur ? lignesTVA(e, avant.valeur, { dateLiasse, jourOuvre }) : null;
+    if (parAvant) {
+      const raison = `périodicité ${e.annee} non écrite ; en ${Number(e.annee) - 1} : ${avant.valeur} (${avant.source}) : à confirmer pour ${e.annee}`;
+      return { lignes: parAvant.map((l) => ({ ...l, applicabilite: 'à confirmer', raison, sourcePeriodicite: null })), alertes: [{ ...alerte, quoi: `${alerte.quoi} ; ${Number(e.annee) - 1} : ${avant.valeur}` }] };
+    }
     return {
-      lignes: [{ ...commun, applicabilite: 'à confirmer', raison: `périodicité de TVA de ${e.societe} inconnue (config/${String(e.societe).toLowerCase()}.json › tva.periodicite) : aucune date inventée` }],
-      alertes: [{ id: `${e.id}-periodicite`, quoi: `Périodicité de TVA de ${e.societe} à recopier depuis l'espace professionnel (mensuelle, trimestrielle ou annuelle)`, qui: e.qui, bloquante: aujourdhui >= limite, source: e.source || null }]
+      lignes: [{ ...commun, applicabilite: 'à confirmer', raison: `périodicité de TVA de ${e.societe} inconnue (config/${String(e.societe).toLowerCase()}.json › tva.periodicite ou tva.periodiciteLue) : aucune date inventée` }],
+      alertes: [alerte]
     };
   }
   // acomptesIS : 15/03 sur l'IS de « exerciceBase » (N-2) ; 15/06, 15/09, 15/12 sur l'IS de N-1 (config/<société>.json › anneeAAAA.fiscal.impot)

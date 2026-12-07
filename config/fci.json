@@ -1097,8 +1097,7 @@
   "periodiciteLue": {
    "_note": "année → { valeur, source } lue dans un document déposé ; jamais déduite d'une autre année",
    "2024": { "valeur": "trimestrielle", "source": "CA3 3310CA3 du 01/01/2024 au 31/03/2024 (référence TVA1-042024-3310CA3, 5 557 €) : « Compte rendu de la génération du fichier EDI-TVA 03 2024.PDF », mail de Vanessa Soubrier du 16/04/2024, empreinte c7e3aecd388e4fa1eb58711a5efd55d90b271c2e932ff81ad7b69faa0a6e9458" },
-   "2026": { "valeur": "trimestrielle", "source": "Franck, message du 07/12/2026 à 21 h 51 (Paris) dans le projet Mon QG, en réponse à « FCI déclare-t-elle la TVA chaque mois ou chaque trimestre ? » : « TVA au trimestre » (points 27 et 29 de docs/LISTE-100.md) ; concorde avec le prélèvement « TVA1-042026-3310CA3 » du 22/04/2026 (indice 2026 ci-dessous)" },
-   "2027": { "valeur": "trimestrielle", "source": "Franck, message du 07/12/2026 à 21 h 51 (Paris) : « TVA au trimestre » (régime en cours dit par Franck, repris pour l'agenda 2027 ; à changer ici si le régime change)" }
+   "2026": { "valeur": "trimestrielle", "source": "Franck, message du 07/12/2026 à 21 h 51 (Paris) dans le projet Mon QG, en réponse à « FCI déclare-t-elle la TVA chaque mois ou chaque trimestre ? » : « TVA au trimestre » (points 27 et 29 de docs/LISTE-100.md) ; concorde avec le prélèvement « TVA1-042026-3310CA3 » du 22/04/2026 (indice 2026 ci-dessous)" }
   },
   "indices": {
    "_note": "07/12 (relecture G2) : indice de l'année (formulaire vu ailleurs que dans une déclaration lue) ; ne prouve pas la périodicité, mais une périodicité qui le contredit devient inconnue (api/_tva_declarations.js › periodiciteTVA)",
