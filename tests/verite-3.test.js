@@ -95,7 +95,7 @@ test('3e relecture 3 : deux valeurs prouvées différentes pour la même case = 
   const n = (montant, source, empreinte) => noterChiffre({ an: 2025, cle: 'avis.avance', libelle: 'Avance de janvier', montant, montant_relu: montant, source, empreinte }, d.m);
   assert.equal((await n(2604, AVIS, SHA)).prouve, true);
   const r = await n(2700, RECTIF, AUTRE);
-  assert.equal(r.prouve, false); assert.equal(r.a_reverifier, true); assert.match(r.consigne, /2604 € et 2700 €/);
+  assert.equal(r.prouve, false); assert.equal(r.a_reverifier, true); assert.match(r.consigne, /2604 € \/ 2700 €/);
   const gardee = d.chiffres().annee2025[0];
   assert.equal(gardee.montant, 2604, 'rien n’est écrasé'); assert.equal(gardee.conflit.montant, 2700); assert.equal(gardee.conflit.prouve, true);
   const c = marquerConnuEtDemande(avance(), manque(), 2026, [], /perso/, avecNotes({}, d.chiffres()));

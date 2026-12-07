@@ -3,7 +3,7 @@
 // d'impôt à (re)lire. Règles V1 (api/_verite.js) : rien n'est vert sans preuve (pièce à vrai texte, relue, montant trouvé).
 // Fonctions pures, ré-exportées par api/_gestion.js.
 import { PERSO } from './_config.js';
-import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote } from './_verite.js';
+import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote, memeChiffre } from './_verite.js';
 
 // doc.connu : « 1GB » (mot cherché dans les revenus de l'année) ou { cle: "avis.avance", mot, libelle, decalage }
 //   (decalage -1 : l'avance de janvier AAAA figure sur l'avis des revenus AAAA-1). Cherché dans config/perso.json,
@@ -18,7 +18,7 @@ import { noteProuvee, noteAFaireVoir, chiffresDePerso, traiteParNote } from './_
 //  - Scan sans texte : note gardée « à faire voir à Franck » (décision proposée), plus relancée à la relecture.
 const avecTexte = (v) => ({ ...v, prouve: v.prouve === true, texte: `${v.libelle} : ${v.montant} €` });
 const fr = (m) => `${m} €`;
-const motifDeux = (n) => `deux pièces prouvées disent ${fr(n.montant)} (${n.source}) et ${fr(n.conflit.montant)} (${n.conflit.source})`;
+const motifDeux = (n) => `${(n.conflit.autres || []).length ? `${2 + n.conflit.autres.length} pièces prouvées disent` : 'deux pièces prouvées disent'} ${[n, n.conflit, ...(n.conflit.autres || [])].map((x) => `${fr(x.montant)} (${x.source})`).join(' et ')} : décision écrite de Franck attendue`;
 export function valeurConnue(doc, an, perso = PERSO) {
   const k = doc && doc.connu;
   if (!k) return null;
@@ -33,21 +33,22 @@ export function valeurConnue(doc, an, perso = PERSO) {
   const src = (a.sources || [])[0] || 'config/perso.json';
   const re = !spec.cle && spec.mot ? new RegExp(spec.mot, 'i') : null;
   const notesDe = (Array.isArray(a.notes) ? a.notes : []).filter((x) => x && Number.isFinite(x.montant) && ((spec.cle && x.cle === spec.cle) || (re && re.test(String(x.libelle || '')))));
-  const prouvees = notesDe.filter(noteProuvee);
   // valeur de perso.json : prouvée par une note du même montant, contredite par une note prouvée d'un autre montant
   // 3e relecture : montants comparés sans le signe ; deux pièces prouvées en désaccord = conflit (point 3) ; scan sans texte =
   // « illisible, à faire voir à Franck » (point 8)
-  const dePerso = (libelle, montant) => {
+  const dePerso = (libelle, montant, cleP) => {
+    const prouvees = (Array.isArray(a.notes) ? a.notes : []).filter((x) => x && Number.isFinite(x.montant) && memeChiffre(x, { cle: cleP, libelle }) && noteProuvee(x));
     const deux = prouvees.find((x) => x.conflit && x.conflit.prouve);
     if (deux) return avecTexte({ libelle, montant: deux.montant, source: deux.source, prouve: false, conflit: { motif: motifDeux(deux) } });
     if (prouvees.some((x) => Math.abs(x.montant) === Math.abs(montant))) return avecTexte({ libelle, montant, source: src, prouve: true });
     const contraire = prouvees[0];
     if (contraire) return avecTexte({ libelle, montant: contraire.montant, source: contraire.source, prouve: false, conflit: { perso: montant, piece: contraire.montant, motif: `perso.json dit ${fr(montant)}, la pièce dit ${fr(contraire.montant)} (${contraire.source})` } });
-    return avecTexte({ libelle, montant, source: src, prouve: false, ...(notesDe.some(noteAFaireVoir) ? { aFaireVoir: true } : {}) });
+    const voir = (Array.isArray(a.notes) ? a.notes : []).find((x) => x && memeChiffre(x, { cle: cleP, libelle }) && noteAFaireVoir(x));
+    return avecTexte({ libelle, montant, source: src, prouve: false, ...(voir ? { aFaireVoir: true, ...(voir.hors_libelle ? { horsLibelle: true } : {}) } : {}) });
   };
   if (spec.cle) {
     const v = String(spec.cle).split('.').reduce((o, x) => (o && typeof o === 'object' ? o[x] : undefined), a);
-    if (Number.isFinite(v)) return dePerso(spec.libelle || spec.cle, v);
+    if (Number.isFinite(v)) return dePerso(spec.libelle || spec.cle, v, spec.cle);
   }
   const l = re && (Array.isArray(a.revenus) ? a.revenus : []).find((x) => x && re.test(String(x.libelle || '')) && Number.isFinite(x.montant));
   if (l) return dePerso(l.libelle, l.montant);
@@ -55,7 +56,7 @@ export function valeurConnue(doc, an, perso = PERSO) {
   if (!n) return null;
   // note prouvée qu'une lecture non prouvée a contredite (noterChiffreDans) : valeur prouvée montrée, à revérifier
   const conflit = noteProuvee(n) && n.conflit ? { motif: n.conflit.prouve ? motifDeux(n) : `valeur prouvée ${fr(n.montant)} (${n.source}), nouvelle lecture ${fr(n.conflit.montant)} sans preuve` } : null;
-  return avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude', prouve: noteProuvee(n) && !conflit, ...(conflit ? { conflit } : {}), ...(noteAFaireVoir(n) ? { aFaireVoir: true } : {}) });
+  return avecTexte({ libelle: n.libelle, montant: n.montant, source: n.source || 'noté par Claude', prouve: noteProuvee(n) && !conflit, ...(conflit ? { conflit } : {}), ...(noteAFaireVoir(n) ? { aFaireVoir: true, ...(n.hors_libelle ? { horsLibelle: true } : {}) } : {}) });
 }
 // Chiffres notés par Claude (qg_etat « chiffres_connus » : { annee2025: [{ cle, libelle, montant, source, date }] }) ajoutés à perso.json
 // 05/12 (audit 9) : notes non lues (Supabase en panne) → erreur gardée dans _notesNonLues : rien n'est « à demander » à tort
@@ -66,25 +67,43 @@ export function avecNotes(perso, notes, erreur = null) {
 }
 // Ajoute ou remplace un chiffre (même clé, sinon même libellé) ; renvoie la nouvelle valeur à enregistrer.
 // 06/12 (V1, relectures) : une écriture non prouvée ne remplace JAMAIS une valeur prouvée : même montant → la preuve (relecture,
-// date) est gardée ; autre montant → la valeur prouvée est gardée et le conflit noté (à revérifier). Une écriture prouvée remplace.
-export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode, a_faire_voir }, date) {
+// date) est gardée ; autre montant → la valeur prouvée est gardée et le conflit noté (à revérifier).
+// 3e relecture : deux valeurs prouvées différentes = conflit (rouge), jamais un écrasement ; ni une relecture ni une 3e valeur
+// prouvée (gardée dans conflit.autres, 4e relecture) ne l'effacent. 4e relecture : seule une décision écrite de Franck
+// (decision = { source }), qui choisit l'une des valeurs prouvées, lève le conflit ; la valeur choisie garde sa propre preuve.
+/** @param {any} notes @param {any} entree @param {string} date */
+export function noterChiffreDans(notes, { an, cle, libelle, montant, source, relu, preuve, methode, a_faire_voir, hors_libelle, decision }, date) {
   const k = `annee${an}`;
   const meme = (x) => (cle ? x.cle === cle : String(x.libelle).toLowerCase() === String(libelle).toLowerCase());
   const tous = Array.isArray((notes || {})[k]) ? notes[k] : [];
-  const nouvelle = { ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}), ...(a_faire_voir ? { a_faire_voir: true } : {}) };
+  const nouvelle = { ...(cle ? { cle } : {}), libelle, montant, source: source || 'noté par Claude', date, relu: relu === true, ...(preuve ? { preuve } : {}), ...(methode ? { methode } : {}), ...(a_faire_voir ? { a_faire_voir: true } : {}), ...(hors_libelle ? { hors_libelle: true } : {}) };
   const avant = tous.find((x) => x && meme(x) && noteProuvee(x));
   const l = tous.filter((x) => !meme(x));
-  // 3e relecture (point 3) : deux valeurs prouvées différentes = conflit (rouge), jamais un écrasement silencieux ; un conflit
-  // entre deux pièces prouvées n'est effacé ni par une relecture ni par une troisième lecture
   const deux = avant && avant.conflit && avant.conflit.prouve ? avant.conflit : null;
-  const egal = avant && Math.abs(avant.montant) === Math.abs(montant);
-  if (avant && !noteProuvee(nouvelle)) {
+  const egal = (x) => Math.abs(x) === Math.abs(montant);
+  const choix = deux && decision && String(decision.source || '').trim() ? valeurChoisie(avant, montant) : null;
+  if (choix) {
+    const ecarte = valeursEnConflit(avant).filter((m) => !egal(m));
+    l.push({ ...choix, ...(cle ? { cle } : {}), libelle, decision: { par: 'Franck', source: String(decision.source).trim().slice(0, 200), date, ecarte } });
+  } else if (avant && !noteProuvee(nouvelle)) {
     const { conflit: _c, ...garde } = avant;
-    l.push(egal ? { ...garde, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
-  } else if (avant && !egal) l.push({ ...avant, conflit: deux || { montant, source: nouvelle.source, date, prouve: true } });
-  else l.push({ ...nouvelle, ...(deux ? { conflit: deux } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
+    l.push(egal(avant.montant) ? { ...garde, libelle, ...(cle ? { cle } : {}), ...(deux ? { conflit: deux } : {}) } : { ...avant, conflit: deux || { montant, source: nouvelle.source, date } });
+  } else if (avant && !egal(avant.montant)) {
+    const autre = { montant, source: nouvelle.source, date, prouve: true, preuve, methode, relu: nouvelle.relu };
+    const conflit = !deux ? autre : valeursEnConflit(avant).some(egal) ? deux : { ...deux, autres: [...(deux.autres || []), autre] };
+    l.push({ ...avant, conflit });
+  } else l.push({ ...nouvelle, ...(deux ? { conflit: deux } : {}) }); // 05/12 (A09) ; 06/12 (V1) preuve, méthode
   const { _maj, ...reste } = notes || {};
   return { ...reste, [k]: l };
+}
+/** Montants d'une note en conflit : la valeur gardée, l'autre valeur prouvée, et les suivantes. @param {any} n */
+export const valeursEnConflit = (n) => (n ? [n.montant, ...(n.conflit ? [n.conflit.montant, ...(n.conflit.autres || []).map((x) => x.montant)] : [])] : []);
+/** Note rebâtie pour la valeur choisie par Franck parmi celles d'un conflit (avec sa propre preuve), ou null. @param {any} n */
+function valeurChoisie(n, montant) {
+  const egal = (x) => Math.abs(x) === Math.abs(montant);
+  if (egal(n.montant)) { const { conflit: _c, ...garde } = n; return garde; }
+  const x = [n.conflit, ...(n.conflit.autres || [])].find((c) => c && egal(c.montant));
+  return x ? { montant: x.montant, source: x.source, date: x.date, relu: x.relu !== false, ...(x.preuve ? { preuve: x.preuve } : {}), ...(x.methode ? { methode: x.methode } : {}) } : null;
 }
 // 04/12 (avance de janvier 2025 loupée : l'avis 2025 était rangé depuis octobre, jamais lu) : tout avis d'impôt ou toute
 // déclaration de revenus rangé dans « 31 - Impôts » dont l'année n'a aucun chiffre connu devient « à lire par Claude »,
