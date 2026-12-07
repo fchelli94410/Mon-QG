@@ -208,3 +208,34 @@ test('L6 relecture2 7 : dotations négatives refusées, plafond de montant, ouve
   const ok = suivi({ an: 2026, registres: [reg(2026, {})], ouverture: ouv({ deduit: 20000, source: { ...srcOk, deduitLiasse: 20000 } }) }).parBien.Arles;
   assert.match(ok.plusValue.raison, /vérifié par la seule liasse de 2025/);
 });
+
+// --- 3e relecture du 07/12 : un test par scénario ---
+test('L6 relecture3 1 : registre ou liasse avant le début d\'amortissement = constat non masquable, bien incomplet sans minoration', () => {
+  const s = suivi({ an: 2024, registres: [reg(2023, { dotations: 100000 }), reg(2024, { dotations: 100000 })], debuts: { Arles: '2024-01-01' }, preuves: { 2024: preuve({ Arles: 1000 }, 2024) } });
+  assert.equal(s.parBien.Arles.statut, 'incomplet'); assert.equal(s.parBien.Arles.plusValue.minoration, null);
+  assert.ok(s.constats.some((c) => c.code === 'avant_debut' && c.periode === '2023')); assert.ok(NON_MASQUABLES.has('avant_debut'));
+  const l = suivi({ an: 2024, registres: [reg(2024, { dotations: 100000 })], debuts: { Arles: '2024-01-01' }, preuves: { 2023: preuve({ Arles: 1000 }, 2023), 2024: preuve({ Arles: 1000 }, 2024) } });
+  assert.equal(l.parBien.Arles.statut, 'incomplet'); assert.match(l.parBien.Arles.plusValue.raison, /avant le début d'amortissement.*2023/);
+});
+
+test('L6 relecture3 2 : liasse qui cite le même bien sous deux noms (nom complet et nomCourt) = doublon, sans vérification', () => {
+  const biens = [{ nom: 'Montévrain (studio)', nomCourt: 'Montévrain' }];
+  const s = suivi({ an: 2026, biens, registres: [{ an: 2026, biens: [{ ...ligne({}), nom: 'Montévrain' }] }], debuts: { Montévrain: '2026-01-01' }, preuves: { 2026: preuve({ Montévrain: 3000, 'Montévrain (studio)': 3000 }) } });
+  assert.equal(s.parBien.Montévrain.parAn[2026].statut, 'non_verifie'); assert.notEqual(s.parBien.Montévrain.statut, 'verifie');
+  assert.ok(s.constats.some((c) => c.code === 'liasse_doublon')); assert.ok(NON_MASQUABLES.has('liasse_doublon'));
+});
+
+test('L6 relecture3 3 : deux lignes du même bien, ou deux registres pour la même année = doublon, bien incomplet', () => {
+  const p = { 2026: preuve({ Arles: 3000 }) }, d = { Arles: '2026-01-01' };
+  const meme = suivi({ an: 2026, registres: [{ an: 2026, biens: [ligne({}), ligne({})] }], preuves: p, debuts: d });
+  assert.equal(meme.parBien.Arles.statut, 'incomplet'); assert.equal(meme.parBien.Arles.parAn[2026].statut, 'doublon'); assert.ok(meme.constats.some((c) => c.code === 'registre_doublon'));
+  const deux = suivi({ an: 2026, registres: [reg(2026, {}), reg(2026, {})], preuves: p, debuts: d });
+  assert.equal(deux.parBien.Arles.statut, 'incomplet'); assert.equal(deux.parBien.Arles.plusValue.minoration, null);
+  assert.ok(deux.constats.some((c) => c.code === 'registre_doublon' && c.bien === '')); assert.ok(NON_MASQUABLES.has('registre_doublon'));
+});
+
+test('L6 relecture3 4 : montant de liasse rattaché à aucun bien = constat léger (masquable)', () => {
+  const s = suivi({ an: 2026, registres: [reg(2026, {})], debuts: { Arles: '2026-01-01' }, preuves: { 2026: preuve({ Arles: 3000, Arlès: 50 }) } });
+  const c = s.constats.find((x) => x.code === 'liasse_bien_inconnu'); assert.ok(c); assert.equal(c.bien, 'Arlès'); assert.equal(NON_MASQUABLES.has('liasse_bien_inconnu'), false);
+  assert.equal(s.parBien.Arles.statut, 'verifie');
+});

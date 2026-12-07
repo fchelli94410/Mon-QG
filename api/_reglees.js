@@ -4,7 +4,7 @@
 // Si le montant ou la période change, l'empreinte change : le constat réapparaît, avec la raison (« ce qui a changé »).
 // Jamais masquables : les erreurs d'intégrité de l'outil (totaux faux, centimes non entiers, état inconnu...).
 
-export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode', 'deduit_liasse_ecart', 'deduit_hors_bornes', 'calcul_impossible', 'bien_ambigu']); // 07/12 (L6) : liasse ≠ calcul, déduit hors bornes, calcul impossible, deux biens sous un nom
+export const NON_MASQUABLES = new Set(['total_faux', 'compteur_bien_faux', 'etat_inconnu', 'ecart_somme', 'centimes_non_entiers', 'lecture_incomplete', 'ligne_registre_illisible', 'case_sans_periode', 'deduit_liasse_ecart', 'deduit_hors_bornes', 'calcul_impossible', 'bien_ambigu', 'avant_debut', 'liasse_doublon', 'registre_doublon']); // 07/12 (L6) : liasse ≠ calcul, déduit hors bornes, calcul impossible, deux biens sous un nom
 export const STATUTS = ['regle', 'clos'];
 
 const norm = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

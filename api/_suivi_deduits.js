@@ -81,9 +81,13 @@ export function anneeDe(b, preuve, nom, an, { cle = rapprocheur().cle, auj } = {
   const ok = [b.dotations, b.C ?? 0, b.G ?? 0, b.H].every(positif);
   const calcul = ok ? b.dotations - (b.C || 0) + (b.G || 0) : null;
   const ligne = { calcule: ok ? b.dotations : null, ardNe: ok ? b.C || 0 : null, ardImpute: ok ? b.G || 0 : null, ardStock: ok ? b.H : null, B: positif(b.B) ? b.B : null };
-  const k = preuve && preuve.parBien ? Object.keys(preuve.parBien).find((x) => cle(x) === cle(nom)) : undefined;
-  const brut = k === undefined ? undefined : preuve.parBien[k], lu = montantEuros(brut);
+  const ks = preuve && preuve.parBien ? Object.keys(preuve.parBien).filter((x) => cle(x) === cle(nom)) : [];
   /** @type {any[]} */ const constats = [];
+  if (ks.length > 1) { // nom complet et nomCourt du même bien dans la liasse : doublon, pas de vérification
+    constats.push(constatDe('liasse_doublon', nom, an, `${nom} ${an} : la liasse cite ce bien ${ks.length} fois (${ks.join(', ')}) : montant non retenu`));
+    return { ligne: { ...ligne, deduit: calcul, statut: calcul == null ? 'inconnu' : 'non_verifie', source: null, preuveRefusee: 'bien cité deux fois dans la liasse' }, constats };
+  }
+  const brut = ks.length ? preuve.parBien[ks[0]] : undefined, lu = montantEuros(brut);
   if (brut !== undefined && lu == null) constats.push(constatDe('montant_liasse_illisible', nom, an, `${nom} ${an} : montant de liasse refusé (${brut}) : négatif, illisible, trop grand ou à plus de 2 décimales`));
   const motif = preuve ? motifRefus(preuve, an, auj) : null;
   if (motif) constats.push(constatDe('preuve_refusee', nom, an, `${nom} ${an} : preuve de dépôt refusée : ${motif}`));
@@ -144,10 +148,18 @@ export function suiviDeduits({ an, registres, ouverture = null, preuves = {}, de
   const regs = [...(registres || [])].filter((r) => r && entier(r.an) && Array.isArray(r.biens)).sort((a, b) => a.an - b.an);
   const noms = [...new Set([...Object.keys(ouvBiens), ...regs.flatMap((r) => r.biens.map((/** @type {any} */ b) => b.nom))].map(cle))];
   const parNom = (/** @type {Record<string, any>} */ o, /** @type {string} */ nom) => { const k = Object.keys(o || {}).find((x) => cle(x) === nom); return k === undefined ? undefined : o[k]; };
+  regs.forEach((r, i) => { if (i > 0 && regs[i - 1].an === r.an && (i < 2 || regs[i - 2].an !== r.an)) constats.push(constatDe('registre_doublon', '', r.an, `plusieurs registres 39 C pour ${r.an} : biens cités dans plusieurs registres = incomplets`)); });
+  for (const [y, p] of Object.entries(preuves || {})) { // montant de liasse rattaché à aucun bien suivi : constat léger
+    for (const k of Object.keys((p && p.parBien) || {})) if (!noms.includes(cle(k))) constats.push(constatDe('liasse_bien_inconnu', k, Number(y), `liasse ${y} : montant pour « ${k} », rattaché à aucun bien suivi`));
+  }
   const parBien = Object.fromEntries(noms.map((nom) => {
-    const o = parNom(ouvBiens, nom), duBien = (/** @type {any} */ r) => r.biens.find((/** @type {any} */ x) => cle(x.nom) === nom);
-    const enReg = regs.map(duBien).find((b) => b && b.miseEnLocation); // date gardée au registre 39 C (L5)
+    const o = parNom(ouvBiens, nom), lignesDe = (/** @type {number} */ y) => regs.filter((r) => r.an === y).flatMap((r) => r.biens.filter((/** @type {any} */ x) => cle(x.nom) === nom));
+    const enReg = regs.flatMap((r) => r.biens).find((b) => cle(b.nom) === nom && b.miseEnLocation); // date gardée au registre 39 C (L5)
     const debut = anDe(parNom(debuts, nom) || (o && o.debutAmortissement) || (enReg && enReg.miseEnLocation));
+    // Registre ou liasse d'une année avant le début d'amortissement : donnée incohérente, le bien reste incomplet (constat non masquable)
+    const avant = debut == null ? [] : [...new Set([...regs.filter((r) => r.an < debut && lignesDe(r.an).length).map((r) => r.an),
+      ...Object.entries(preuves || {}).filter(([y, p]) => Number(y) < debut && Object.keys((p && p.parBien) || {}).some((k) => cle(k) === nom)).map(([y]) => Number(y))])].sort();
+    if (avant.length) constats.push(constatDe('avant_debut', nom, avant[0], `${nom} : registre ou liasse pour ${avant.join(', ')}, avant le début d'amortissement (${debut}) : à vérifier`));
     const avantOuv = ouvAn != null && (debut == null ? !!o : debut <= ouvAn);
     if (o && !avantOuv) constats.push(constatDe('ouverture_ignoree', nom, /** @type {number} */ (ouvAn), `${nom} : cumul d'ouverture au 31/12/${ouvAn} ignoré (amortissement commencé en ${debut}, après)`));
     const ouv = avantOuv ? ouvertureDe(o, /** @type {number} */ (ouvAn), nom, constats, auj) : null;
@@ -155,7 +167,8 @@ export function suiviDeduits({ an, registres, ouverture = null, preuves = {}, de
     /** @type {Record<string, any>} */ const parAn = {}; const manquantes = [], sansControle = [];
     let precH = avantOuv ? null : 0; // B de la première année d'un bien nouveau = 0 ; après l'ouverture, ARD par bien inconnu
     for (let y = premier ?? an + 1; y <= an; y++) {
-      const r = regs.find((x) => x.an === y), b = r && duBien(r);
+      const ls = lignesDe(y), b = ls[0];
+      if (ls.length > 1) { constats.push(constatDe('registre_doublon', nom, y, `${nom} ${y} : ${ls.length} lignes au registre 39 C (même registre ou registres en double) : année non retenue`)); parAn[y] = { statut: 'doublon' }; precH = null; continue; }
       if (!b) { parAn[y] = { statut: 'manquant' }; manquantes.push(y); precH = null; continue; }
       const { ligne, constats: cs } = anneeDe(b, preuves[String(y)], nom, y, { cle, auj });
       constats.push(...cs);
@@ -165,14 +178,15 @@ export function suiviDeduits({ an, registres, ouverture = null, preuves = {}, de
     }
     const lignes = [...(ouv ? [ouv] : []), ...Object.values(parAn)];
     const pasCommence = premier != null && premier > an, ambigu = ambigus.has(nom);
-    const connu = premier != null && !pasCommence && lignes.length > 0 && lignes.every((l) => CONNUS.includes(l.statut));
+    const connu = premier != null && !pasCommence && !avant.length && lignes.length > 0 && lignes.every((l) => CONNUS.includes(l.statut));
     const cumul = connu ? lignes.reduce((s, l) => s + l.deduit, 0) : null;
     const cumulCalcule = connu && lignes.every((l) => entier(l.calcule)) ? lignes.reduce((s, l) => s + l.calcule, 0) : null; // amorti en comptabilité (≠ déduit)
     const statut = ambigu ? 'ambigu' : premier == null ? 'debut_inconnu' : pasCommence ? 'pas_commence' : !connu ? 'incomplet' : lignes.some((l) => l.statut === 'verifie_ecart') ? 'ecart'
       : lignes.every((l) => l.statut === 'verifie') ? 'verifie' : 'non_verifie';
     const vals = Object.values(parAn), der = vals[vals.length - 1]; // une année manquante après la dernière connue = ARD restant inconnu
     const ans = (/** @type {(l: any) => boolean} */ f) => Object.entries(parAn).filter(([, l]) => f(l)).map(([y, l]) => (l.preuveRefusee ? `${y} (${l.preuveRefusee})` : y));
-    const raisons = [ambigu ? `nom « ${nom} » partagé par plusieurs biens : jamais vérifié tant qu'il n'est pas distinct` : '', premier == null ? 'date de début d\'amortissement inconnue' : '',
+    const raisons = [ambigu ? `nom « ${nom} » partagé par plusieurs biens : jamais vérifié tant qu'il n'est pas distinct` : '',
+      avant.length ? `registre ou liasse avant le début d'amortissement (${debut}) : ${avant.join(', ')}` : '', ans((l) => l.statut === 'doublon').length ? `lignes en double au registre : ${ans((l) => l.statut === 'doublon').join(', ')}` : '', premier == null ? 'date de début d\'amortissement inconnue' : '',
       pasCommence ? `amortissement commencé en ${premier}, après ${an} : rien à suivre pour ${an}` : '', ouv && ouv.statut === 'inconnu' ? `cumul au 31/12/${ouvAn} inconnu pour ce bien` : '',
       ouv && ouv.statut === 'non_verifie' ? (ouv.preuveRefusee ? `cumul au 31/12/${ouvAn} non vérifié : preuve refusée (${ouv.preuveRefusee})` : `cumul au 31/12/${ouvAn} non vérifié (pas de liasse déposée citée)`) : '',
       ouv && ouv.statut === 'verifie' ? `cumul au 31/12/${ouvAn} vérifié par la seule liasse de ${ouvAn} (années d'avant non relues une à une)` : '',
