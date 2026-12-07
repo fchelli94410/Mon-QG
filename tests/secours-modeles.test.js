@@ -52,13 +52,23 @@ test('accélération : chaque outil part d’un modèle gratuit différent (quot
   const premier = async (decalage) => {
     const vus = [];
     await gemini('x', 10, [], async (url) => {
-      if (url.includes('/models?')) return { ok: true, json: async () => ({ models: ['gemma-a', 'gemma-b', 'gemini-c-flash'].map((n) => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) };
+      if (url.includes('/models?')) return { ok: true, json: async () => ({ models: ['gemma-a', 'gemma-b', 'gemma-c', 'gemma-d', 'gemini-e-flash', 'gemini-f-flash'].map((n) => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }) };
       vus.push(url.split('/models/')[1].split(':')[0]); return { ok: false, status: 429 };
     }, decalage);
+    oublierModeles();
     return vus.filter((m) => !/3\.8|3\.5/.test(m))[0];
   };
   assert.equal(await premier(0), 'gemma-a');
-  assert.equal(await premier(1), 'gemma-b');
-  assert.equal(await premier(2), 'gemini-c-flash');
+  assert.equal(await premier(1), 'gemma-c');
+  assert.equal(await premier(2), 'gemini-e-flash');
+  delete process.env.GEMINI_API_KEY; oublierModeles();
+});
+
+test('modèle à quota vide (429) : plus réessayé pendant 10 min', async () => {
+  process.env.GEMINI_API_KEY = 'cle-test'; oublierModeles();
+  const vus = [];
+  const fe = async (url) => { if (url.includes('/models?')) return { ok: true, json: async () => ({ models: [] }) }; vus.push(url); return { ok: false, status: 429 }; };
+  await gemini('x', 10, [], fe); await gemini('x', 10, [], fe);
+  assert.equal(vus.filter((u) => u.includes('gemini-3.8-flash')).length, 1);
   delete process.env.GEMINI_API_KEY; oublierModeles();
 });
