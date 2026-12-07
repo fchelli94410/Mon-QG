@@ -1,0 +1,649 @@
+{
+ "note": "Cas connus de valeurs de l'utilisateur écrites dans le code (exigence T13, 07/12/2026), à corriger par les points 2 à 5. Ne s'allonge jamais : `node tests/_valeurs_en_dur.mjs --maj` ne fait que baisser les nombres.",
+ "cas": {
+  "api/_agenda_collecte.js": {
+   "fournisseur:cleerz": 3
+  },
+  "api/_banque_perso.js": {
+   "personne:franck": 1
+  },
+  "api/_banque_societe.js": {
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:fci": 1
+  },
+  "api/_bilan_nuit.js": {
+   "personne:franck": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_boite.js": {
+   "contact:fchelli+ranger@altedis.com": 1,
+   "fournisseur:ag2r": 1,
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:altedis": 2,
+   "societe:chelsy": 8,
+   "societe:fci": 6
+  },
+  "api/_boite_question.js": {
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_boites.js": {
+   "personne:franck": 1
+  },
+  "api/_calendrier.js": {
+   "personne:franck": 1
+  },
+  "api/_cascade.js": {
+   "personne:franck": 1
+  },
+  "api/_chelsy.js": {
+   "annee:nom:ANNEE_2025": 16,
+   "annee:nom:a2025": 1,
+   "annee:nom:a2026": 1,
+   "annee:nom:a2026SansNovDec": 1,
+   "annee:nom:annee2025": 2,
+   "annee:nom:estimation2026": 1,
+   "annee:nom:estimer2026": 3,
+   "annee:nom:quotesParts2025": 2,
+   "annee:nom:sci2025": 1,
+   "lieu:maurice": 1,
+   "societe:chelsy": 4,
+   "societe:freeriders": 1,
+   "societe:les 3m": 1,
+   "societe:trident": 1
+  },
+  "api/_chercher.js": {
+   "personne:franck": 2,
+   "societe:fci": 1
+  },
+  "api/_chiffres_connus.js": {
+   "personne:franck": 3
+  },
+  "api/_cloture.js": {
+   "societe:chelsy": 1,
+   "societe:fci": 3
+  },
+  "api/_coeur/brief.js": {
+   "personne:franck": 1
+  },
+  "api/_coeur/guichet.js": {
+   "personne:franck": 2,
+   "societe:chelsy": 1
+  },
+  "api/_coeur/index.js": {
+   "personne:franck": 2
+  },
+  "api/_coeur/juge.js": {
+   "lieu:arles": 2,
+   "personne:franck": 2
+  },
+  "api/_coeur/lecteur.js": {
+   "personne:franck": 5
+  },
+  "api/_coeur/oral.js": {
+   "personne:franck": 4
+  },
+  "api/_coeur/regles.js": {
+   "societe:altedis": 1
+  },
+  "api/_coeur/relanceBrouillon.js": {
+   "personne:chelli": 2,
+   "personne:franck": 13
+  },
+  "api/_coeur/revue.js": {
+   "annee:2027": 1,
+   "fournisseur:cleerz": 1,
+   "fournisseur:suffren": 1,
+   "personne:franck": 1
+  },
+  "api/_coeur/sites.js": {
+   "fournisseur:ag2r": 3
+  },
+  "api/_coeur/texte.js": {
+   "personne:franck": 1
+  },
+  "api/_collecte_voyants.js": {
+   "fournisseur:ohm": 2
+  },
+  "api/_comparaison_word.js": {
+   "personne:franck": 1
+  },
+  "api/_compta.js": {
+   "lieu:maurice": 2,
+   "personne:franck": 2,
+   "societe:chelsy": 1
+  },
+  "api/_comptes_annuels.js": {
+   "personne:franck": 3
+  },
+  "api/_config.js": {
+   "societe:chelsy": 4,
+   "societe:fci": 4
+  },
+  "api/_conservation.js": {
+   "personne:franck": 1
+  },
+  "api/_controle_quotidien.js": {
+   "annee:2026": 15,
+   "lieu:arles": 12
+  },
+  "api/_controles.js": {
+   "cabinet:fideliance": 1
+  },
+  "api/_controles_compta.js": {
+   "annee:2024": 1,
+   "lieu:maurice": 2,
+   "societe:fci": 5
+  },
+  "api/_dicte.js": {
+   "personne:chelli": 1,
+   "personne:franck": 5
+  },
+  "api/_dossiers.js": {
+   "lieu:arles": 1,
+   "lieu:courbevoie": 1,
+   "lieu:havre": 1,
+   "lieu:maurice": 1,
+   "lieu:montevrain": 1,
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_dri3916.js": {
+   "annee:2025": 1,
+   "annee:nom:annee2026": 2,
+   "societe:chelsy": 4,
+   "societe:fci": 8
+  },
+  "api/_echanges.js": {
+   "personne:franck": 2
+  },
+  "api/_ecritures.js": {
+   "annee:nom:annee2025": 3,
+   "annee:nom:estimation2026": 4,
+   "annee:nom:estimer2026": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 3
+  },
+  "api/_export_mensuel.js": {
+   "societe:chelsy": 2,
+   "societe:fci": 2
+  },
+  "api/_export_tables.js": {
+   "personne:franck": 2
+  },
+  "api/_facture_controle.js": {
+   "societe:fci": 1
+  },
+  "api/_fci.js": {
+   "annee:nom:ANNEE_2025": 4,
+   "annee:nom:a2025": 1,
+   "annee:nom:a2026": 1,
+   "annee:nom:a2026LoyerContinue": 1,
+   "annee:nom:annee2025": 1,
+   "annee:nom:estimation2026": 1,
+   "annee:nom:estimer2026": 3,
+   "fournisseur:ag2r": 1,
+   "lieu:maurice": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 4
+  },
+  "api/_fiche_passage.js": {
+   "personne:franck": 18
+  },
+  "api/_garde.js": {
+   "cabinet:fideliance": 1,
+   "societe:chelsy": 2,
+   "societe:fci": 2
+  },
+  "api/_gestion.js": {
+   "personne:chelli": 1,
+   "personne:franck": 14,
+   "societe:altedis": 1,
+   "societe:chelsy": 2,
+   "societe:fci": 2
+  },
+  "api/_historique_versements.js": {
+   "fournisseur:cleerz": 1
+  },
+  "api/_home_ops.js": {
+   "societe:fci": 1
+  },
+  "api/_liasse_is.js": {
+   "societe:chelsy": 2,
+   "societe:fci": 5
+  },
+  "api/_liens.js": {
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:altedis": 2,
+   "societe:fci": 1
+  },
+  "api/_lmnp.js": {
+   "annee:2026": 1,
+   "cabinet:fideliance": 2,
+   "fournisseur:cleerz": 1,
+   "fournisseur:ohm": 5,
+   "personne:franck": 1,
+   "societe:fci": 4
+  },
+  "api/_lmnp_coffre.js": {
+   "fournisseur:cleerz": 1,
+   "fournisseur:etc gestion": 1,
+   "fournisseur:ohm": 1,
+   "lieu:maurice": 1
+  },
+  "api/_lmnp_decisions.js": {
+   "societe:chelsy": 3,
+   "societe:fci": 3
+  },
+  "api/_lmnp_entrees.js": {
+   "fournisseur:cleerz": 2,
+   "personne:franck": 3
+  },
+  "api/_lmnp_liasse.js": {
+   "annee:2025": 1,
+   "annee:2026": 1,
+   "cabinet:fideliance": 4
+  },
+  "api/_lmnp_mails.js": {
+   "annee:2026": 1,
+   "cabinet:fideliance": 3,
+   "fournisseur:ag2r": 1,
+   "personne:chelli": 1,
+   "societe:chelsy": 3,
+   "societe:fci": 10
+  },
+  "api/_lmnp_recoupements.js": {
+   "annee:2026": 2,
+   "cabinet:fideliance": 1
+  },
+  "api/_lmnp_sources.js": {
+   "cabinet:fideliance": 1
+  },
+  "api/_moyen_paiement.js": {
+   "personne:franck": 1,
+   "societe:chelsy": 9,
+   "societe:fci": 19
+  },
+  "api/_ms.js": {
+   "personne:franck": 2
+  },
+  "api/_outils_aides.js": {
+   "personne:chelli": 1,
+   "societe:altedis": 1
+  },
+  "api/_outils_dossiers.js": {
+   "annee:2025": 1,
+   "annee:2026": 1,
+   "fournisseur:accm": 2,
+   "fournisseur:ag2r": 1,
+   "fournisseur:cleerz": 1,
+   "fournisseur:saur": 1,
+   "fournisseur:suffren": 1,
+   "lieu:maurice": 1,
+   "personne:franck": 17,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_outils_journee.js": {
+   "annee:2026": 1,
+   "fournisseur:suffren": 1,
+   "lieu:arles": 1,
+   "personne:anais": 1,
+   "personne:franck": 28,
+   "personne:frederic": 1
+  },
+  "api/_outils_notes.js": {
+   "annee:2025": 9,
+   "annee:2026": 4,
+   "cabinet:fideliance": 2,
+   "fournisseur:cleerz": 2,
+   "fournisseur:saur": 1,
+   "lieu:arles": 2,
+   "lieu:courbevoie": 1,
+   "lieu:havre": 2,
+   "lieu:maurice": 1,
+   "lieu:montevrain": 1,
+   "personne:franck": 73,
+   "personne:sylvain": 1,
+   "societe:chelsy": 8,
+   "societe:fci": 11
+  },
+  "api/_outlookpc.js": {
+   "personne:franck": 1
+  },
+  "api/_papiers_demandes.js": {
+   "lieu:courbevoie": 1,
+   "lieu:maurice": 1,
+   "lieu:montevrain": 1,
+   "personne:franck": 3
+  },
+  "api/_paypal.js": {
+   "personne:franck": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_perso.js": {
+   "annee:nom:ANNEE_2025": 9,
+   "annee:nom:ANNEE_2026": 3,
+   "annee:nom:a2025": 1,
+   "annee:nom:a2026": 1,
+   "annee:nom:annee2025": 1,
+   "annee:nom:annee2026": 4,
+   "annee:nom:estimer2026": 3,
+   "annee:nom:loiFinances2027": 1,
+   "annee:nom:loyersBrutsMontevrain2025": 1,
+   "annee:nom:loyersMontevrain2025": 1,
+   "annee:nom:revenuGerantDeclare2025": 2,
+   "fournisseur:ag2r": 1,
+   "lieu:montevrain": 4,
+   "societe:fci": 6
+  },
+  "api/_pieces.js": {
+   "personne:franck": 3,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_pieces_taux.js": {
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_pj.js": {
+   "cabinet:fideliance": 2,
+   "fournisseur:ag2r": 2,
+   "fournisseur:saur": 1
+  },
+  "api/_porte.js": {
+   "personne:franck": 2,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_proposer.js": {
+   "personne:chelli": 1,
+   "personne:franck": 6,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_ranger.js": {
+   "personne:franck": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_rapprochement.js": {
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:fci": 1
+  },
+  "api/_reglees.js": {
+   "annee:2025": 5,
+   "annee:2026": 8,
+   "cabinet:fideliance": 3,
+   "fournisseur:cleerz": 4,
+   "lieu:courbevoie": 5,
+   "lieu:havre": 2,
+   "lieu:maurice": 4,
+   "personne:franck": 5
+  },
+  "api/_regles.js": {
+   "personne:franck": 5
+  },
+  "api/_relances.js": {
+   "personne:franck": 1
+  },
+  "api/_resume.js": {
+   "cabinet:fideliance": 1,
+   "personne:chelli": 1,
+   "personne:franck": 6,
+   "personne:vanessa": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_rien_en_trop.js": {
+   "societe:chelsy": 5,
+   "societe:fci": 5
+  },
+  "api/_saisie_relue.js": {
+   "personne:franck": 1
+  },
+  "api/_secours.js": {
+   "personne:chelli": 2,
+   "personne:franck": 8
+  },
+  "api/_signature.js": {
+   "personne:franck": 1,
+   "societe:chelsy": 2,
+   "societe:fci": 2
+  },
+  "api/_sites.js": {
+   "annee:2026": 2,
+   "personne:franck": 3,
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_sites_depart.js": {
+   "annee:2026": 1
+  },
+  "api/_sites_preuves.js": {
+   "annee:2026": 1,
+   "fournisseur:saur": 1,
+   "lieu:arles": 2,
+   "lieu:courbevoie": 2,
+   "lieu:havre": 1,
+   "lieu:maurice": 2,
+   "lieu:montevrain": 1,
+   "personne:franck": 1,
+   "societe:altedis": 1,
+   "societe:chelsy": 3,
+   "societe:fci": 5
+  },
+  "api/_societes_annuel.js": {
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  },
+  "api/_societes_suivi.js": {
+   "personne:franck": 1
+  },
+  "api/_souvenirs.js": {
+   "personne:franck": 1
+  },
+  "api/_suivi_deduits.js": {
+   "cabinet:fideliance": 1,
+   "personne:franck": 3
+  },
+  "api/_titres.js": {
+   "personne:franck": 1
+  },
+  "api/_trancher.js": {
+   "personne:franck": 2
+  },
+  "api/_tri.js": {
+   "cabinet:fideliance": 1,
+   "contact:alain.boutry414@orange.fr": 1,
+   "contact:b-alexandre@hotmail.fr": 1,
+   "contact:betty.maquigneau@gmail.com": 1,
+   "contact:compagniefenetre@gmail.com": 1,
+   "contact:contactstefygamby@gmail.com": 1,
+   "contact:fc@saintam.fr": 1,
+   "contact:medecins.gabrielle@gmail.com": 1,
+   "contact:michel.affentranger@wanadoo.fr": 1,
+   "contact:saintamour13@yahoo.fr": 1,
+   "contact:stefy.gamby@icloud.com": 1,
+   "fournisseur:accm": 1,
+   "fournisseur:cleerz": 1,
+   "fournisseur:etc gestion": 1,
+   "fournisseur:etcgestion": 1,
+   "fournisseur:kolimmo": 1,
+   "fournisseur:neos-immo": 1,
+   "fournisseur:ohm": 1,
+   "fournisseur:raspail": 1,
+   "fournisseur:satisfeco": 1,
+   "fournisseur:tryba": 1,
+   "lieu:havre": 1,
+   "lieu:maurice": 1,
+   "personne:chelli": 2,
+   "personne:franck": 16,
+   "societe:altedis": 3,
+   "societe:chelsy": 1,
+   "societe:fci": 3
+  },
+  "api/_tri_boite.js": {
+   "annee:2026": 1,
+   "cabinet:fideliance": 1,
+   "fournisseur:nogent": 1,
+   "fournisseur:othenys": 1,
+   "fournisseur:raspail": 1,
+   "fournisseur:suffren": 1,
+   "lieu:arles": 1,
+   "lieu:courbevoie": 1,
+   "lieu:havre": 1,
+   "lieu:maurice": 1,
+   "societe:altedis": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 1,
+   "societe:les 3m": 1,
+   "societe:les3m": 1
+  },
+  "api/_tri_envois.js": {
+   "lieu:maurice": 1,
+   "personne:chelli": 3,
+   "personne:franck": 4
+  },
+  "api/_tva_declarations.js": {
+   "cabinet:fideliance": 2,
+   "personne:franck": 4,
+   "societe:chelsy": 3,
+   "societe:fci": 6
+  },
+  "api/_verite.js": {
+   "personne:franck": 5
+  },
+  "api/home.js": {
+   "annee:nom:annee2026": 3,
+   "annee:nom:estimer2026": 3,
+   "societe:chelsy": 5,
+   "societe:fci": 6
+  },
+  "api/journal.js": {
+   "fournisseur:raspail": 1,
+   "personne:franck": 6
+  },
+  "api/mcp.js": {
+   "personne:franck": 5
+  },
+  "api/relance.js": {
+   "personne:chelli": 1,
+   "personne:franck": 4
+  },
+  "public/chelsy.html": {
+   "societe:chelsy": 3
+  },
+  "public/chelsy.js": {
+   "annee:nom:a2025": 2,
+   "annee:nom:a2026": 1,
+   "annee:nom:a2026SansNovDec": 1,
+   "annee:nom:quotesParts2025": 1,
+   "annee:nom:vue2025": 2,
+   "annee:nom:vue2026": 2,
+   "cabinet:fideliance": 1,
+   "societe:chelsy": 18,
+   "societe:freeriders": 1,
+   "societe:les 3m": 2,
+   "societe:trident": 1
+  },
+  "public/comptes.js": {
+   "annee:2026": 1,
+   "annee:nom:a2025": 6,
+   "annee:nom:a2026": 4,
+   "cabinet:fideliance": 2,
+   "societe:chelsy": 7,
+   "societe:fci": 10
+  },
+  "public/depenses.js": {
+   "personne:chelli": 1,
+   "personne:franck": 1,
+   "societe:altedis": 1,
+   "societe:chelsy": 3,
+   "societe:fci": 5
+  },
+  "public/fci.html": {
+   "societe:fci": 3
+  },
+  "public/fci.js": {
+   "annee:nom:a2025": 1,
+   "annee:nom:a2026": 1,
+   "annee:nom:a2026LoyerContinue": 1,
+   "annee:nom:vue2025": 2,
+   "annee:nom:vue2026": 2,
+   "cabinet:fideliance": 1,
+   "fournisseur:othenys": 1,
+   "personne:franck": 1,
+   "societe:fci": 18,
+   "societe:freeriders": 1
+  },
+  "public/gestion.js": {
+   "annee:2025": 1,
+   "societe:chelsy": 2,
+   "societe:fci": 3
+  },
+  "public/jour.js": {
+   "personne:vanessa": 1
+  },
+  "public/lmnp-etat39c.js": {
+   "annee:2025": 1
+  },
+  "public/lmnp-historique.js": {
+   "cabinet:fideliance": 1,
+   "personne:franck": 2
+  },
+  "public/lmnp-suivi-deduits.js": {
+   "annee:2025": 1
+  },
+  "public/lmnp.js": {
+   "annee:2025": 5,
+   "annee:2026": 1,
+   "annee:2027": 1,
+   "cabinet:fideliance": 8,
+   "fournisseur:cleerz": 1,
+   "fournisseur:etc gestion": 1,
+   "fournisseur:ohm": 3,
+   "personne:franck": 1,
+   "societe:fci": 1
+  },
+  "public/ou-trouver.js": {
+   "fournisseur:ag2r": 1
+  },
+  "public/perso.js": {
+   "annee:2026": 2,
+   "annee:2027": 1,
+   "annee:nom:a2025": 1,
+   "annee:nom:a2026": 3,
+   "annee:nom:vue2025": 2,
+   "annee:nom:vue2026": 2,
+   "cabinet:fideliance": 1,
+   "fournisseur:ag2r": 1,
+   "personne:franck": 1,
+   "societe:chelsy": 1,
+   "societe:fci": 3
+  },
+  "public/siri.html": {
+   "personne:vanessa": 1
+  },
+  "public/sites.html": {
+   "personne:franck": 1
+  },
+  "public/sites.js": {
+   "annee:2026": 1,
+   "fournisseur:cleerz": 1,
+   "personne:franck": 8
+  },
+  "scripts/plan-b.mjs": {
+   "societe:chelsy": 1,
+   "societe:fci": 1
+  }
+ }
+}

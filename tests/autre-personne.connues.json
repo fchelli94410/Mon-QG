@@ -1,0 +1,117 @@
+{
+ "note": "Fuites connues (07/12/2026, exigence T13) : valeurs de Franck encore fournies par le code quand les réglages sont ceux d'une autre personne. À corriger par les points 2 à 5 ; la liste ne fait que baisser.",
+ "fuites": {
+  "_boite.js|ADRESSE": [
+   "altedis"
+  ],
+  "_boite.js|ADRESSE_RE": [
+   "altedis"
+  ],
+  "_controle_quotidien.js|TEMOIN": [
+   "arles"
+  ],
+  "_dri3916.js|SOURCES_DRI": [
+   "chelsy",
+   "fci"
+  ],
+  "_echanges.js|CONSIGNE_ECHANGES": [
+   "franck"
+  ],
+  "_export_tables.js|TABLES": [
+   "franck"
+  ],
+  "_fiche_passage.js|LIBELLE_VALIDATION": [
+   "franck"
+  ],
+  "_fiche_passage.js|MODE_FRANCK": [
+   "franck"
+  ],
+  "_fiche_passage.js|REGLES": [
+   "franck"
+  ],
+  "_gestion.js|SOCIETES": [
+   "trident"
+  ],
+  "_liens.js|A_MOI": [
+   "altedis"
+  ],
+  "_lmnp.js|BIENS": [
+   "montevrain"
+  ],
+  "_lmnp_coffre.js|SITES": [
+   "maurice"
+  ],
+  "_lmnp_entrees.js|CONSIGNE_ENTREES_LMNP": [
+   "franck"
+  ],
+  "_lmnp_entrees.js|CONSIGNE_HISTORIQUES_LMNP": [
+   "franck"
+  ],
+  "_lmnp_mails.js|FACTURES": [
+   "chelli",
+   "chelsy",
+   "fci",
+   "fideliance"
+  ],
+  "_lmnp_mails.js|FRAIS": [
+   "fci"
+  ],
+  "_moyen_paiement.js|CATALOGUE": [
+   "fci"
+  ],
+  "_outils_aides.js|MOI_MAIL": [
+   "altedis"
+  ],
+  "_outils_aides.js|RAPPEL": [
+   "franck"
+  ],
+  "_outils_aides.js|REGLES": [
+   "franck"
+  ],
+  "_outils_dossiers.js|OUTILS": [
+   "chelsy",
+   "fci",
+   "franck",
+   "maurice"
+  ],
+  "_outils_journee.js|OUTILS": [
+   "anais",
+   "arles",
+   "franck",
+   "frederic"
+  ],
+  "_outils_notes.js|OUTILS": [
+   "arles",
+   "chelsy",
+   "courbevoie",
+   "fci",
+   "fideliance",
+   "franck",
+   "havre",
+   "maurice",
+   "montevrain",
+   "sylvain"
+  ],
+  "_perso.js|ANNEE_2026": [
+   "fci",
+   "montevrain"
+  ],
+  "_reglees.js|REGLES_INITIALES": [
+   "courbevoie",
+   "fideliance",
+   "franck",
+   "havre",
+   "maurice"
+  ],
+  "_regles.js|RAPPEL": [
+   "franck"
+  ],
+  "_tri.js|MOI": [
+   "altedis",
+   "chelli"
+  ],
+  "_tri.js|MOI_MAIL": [
+   "altedis"
+  ]
+ }
+}

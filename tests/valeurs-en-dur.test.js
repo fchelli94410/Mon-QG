@@ -1,0 +1,60 @@
+// T13 (07/12/2026, demande de Franck : « l'appli doit marcher pour 2027 et pour une autre personne ») : aucune valeur de
+// l'utilisateur écrite dans le code. Les cas déjà là sont listés « à corriger » (tests/valeurs-en-dur.connues.json, points
+// 2 à 5) sans bloquer ; tout NOUVEAU cas fait échouer ce test, avec le fichier et la ligne.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { releve, comptes, lireConnus, ecarts, total, motsDesReglages, MOTS_FIXES } from './_valeurs_en_dur.mjs';
+
+// Nombre de cas relevés le 07/12/2026 à la création de la liste. La liste ne peut que baisser : la remonter demande de
+// changer ce nombre ici, dans le même changement, et la relecture le refuse.
+const PLAFOND = 1074;
+
+const liste = releve();
+const actuel = comptes(liste);
+const connus = lireConnus();
+
+test('T13 : aucune nouvelle valeur de l\'utilisateur écrite dans le code (année, bien, société, cabinet, fournisseur, contact, prénom)', (t) => {
+  const { nouveaux, corriges } = ecarts(actuel, connus);
+  const restants = total(actuel);
+  t.diagnostic(`à corriger (points 2 à 5) : ${restants} cas dans ${Object.keys(actuel).length} fichiers`);
+  if (corriges.length) t.diagnostic(`${corriges.length} cas corrigés : lance \`node tests/_valeurs_en_dur.mjs --maj\` pour les retirer de la liste`);
+  const ou = (x) => liste.filter((y) => y.fichier === x.fichier && `${y.cat}:${y.mot}` === x.cle).map((y) => `${y.fichier}:${y.ligne} « ${y.texte.replace(/\s+/g, ' ').slice(0, 70)} »`);
+  assert.equal(nouveaux.length, 0, 'Valeur écrite dans le code au lieu des réglages (config/*.json) :\n' + nouveaux.map((x) => `- ${x.cle} (${x.avant} → ${x.maintenant}) :\n    ${ou(x).join('\n    ')}`).join('\n'));
+});
+
+test('T13 : la liste des cas connus ne grandit jamais', () => {
+  assert.ok(total(connus.cas) <= PLAFOND, `liste des cas connus : ${total(connus.cas)} > ${PLAFOND}`);
+});
+
+test('T13 : le relevé ne lit pas les commentaires, voit textes, expressions, nombres et noms', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const m = await import('./_valeurs_en_dur.mjs');
+  // le relevé lit RACINE/api, public, scripts : on vérifie sur un faux dépôt construit à côté, avec les vrais réglages
+  const d = mkdtempSync(path.join(tmpdir(), 'vd-'));
+  try {
+    for (const x of m.DOSSIERS) mkdirSync(path.join(d, x));
+    writeFileSync(path.join(d, 'api', 'a.js'), [
+      '// Franck, Saint-Maurice, 2026, Fideliance : commentaire, ignoré',
+      '/* FCI 2025 */',
+      "export const a = 'Bonjour Franck';",
+      'export const b = /saint-maurice/i;',
+      'export const c = 2026;',
+      'export const annee2025 = 1;',
+      "export const e = `liasse ${a} Fideliance`;",
+      "export const f = 'formulaire 2033 et 2031';",
+      "export const g = 'Europe/Paris';",
+      "export const h = 'x@exemple.fr y@orange.fr';"
+    ].join('\n'));
+    const vu = releve(d).map((x) => `${x.ligne}:${x.cat}:${x.mot}`).sort();
+    assert.deepEqual(vu, ['10:contact:y@orange.fr', '3:personne:franck', '4:lieu:maurice', '5:annee:2026', '6:annee:nom:annee2025', '7:cabinet:fideliance'].sort());
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  assert.ok(liste.every((x) => x.ligne > 0 && x.cat !== 'illisible'), 'fichier illisible par l\'analyseur');
+});
+
+test('T13 : les mots cherchés viennent des réglages (une autre personne aura les siens)', () => {
+  const r = motsDesReglages();
+  assert.ok(r.lieu.size >= 1 && r.societe.size >= 1, 'biens et sociétés lus dans config/');
+  assert.ok(MOTS_FIXES.personne.length && MOTS_FIXES.cabinet.length);
+});
