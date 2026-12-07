@@ -242,3 +242,6 @@ export function pointer(ops, justifs, decisions = {}) {
 }
 
 export { euros };
+
+// V3 : période d'un relevé et jugement d'un relevé lu (lu, 0 opération accepté, non lu) : robots/releves_lecture.mjs
+export { periodeDuReleve } from './releves_lecture.mjs';
