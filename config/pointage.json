@@ -337,6 +337,14 @@
  "pisteLmnp": {
   "re": "amazon|amzn|ikea|leroy|brico|castorama|boulanger|darty|gedimat|point p|conforama|maisons du monde|but |alloVoisins|yoojo|cleerz|conciergerie|airbnb|abritel|smoobu|edf|ohm|orange|sfr|free|accm|axa|matera|citya|sdc |syndic|cabinet poulet|baltard|fideliance|impots|dgfip|taxe|vir(ement)? (emis|instantane|sepa|web|inst)|virement (vers|emis)|^vir |plomb|serrur|electric|menage|linge|pressing"
  },
+ "notePoint3": "07/12 (point 3) : achatsEnLigne = achats en ligne d'un compte mixte ou d'un compte de comptesAchatsPerso qui, sans facture rangée, sont à rattacher par marchand (décision de la personne, écran des marchands) ; avant, « perso probable » était écrit dans le code. Chaque règle de sansFacture est validée une fois par la personne sur cet écran.",
+ "achatsEnLigne": {
+  "re": "amazon|amzn"
+ },
+ "comptesAchatsPerso": {
+  "re": "^Cr[ée]dit Agricole",
+  "f": ""
+ },
  "villes": [
   [
    {

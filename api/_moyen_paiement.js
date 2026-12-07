@@ -111,7 +111,7 @@ function doitPayer(paiements, cat, depParCle) {
   if (dep) return { societe: dep.societe, pourquoi: `dépense ${dep.societe} (robot des dépenses, ${dep.statut || '?'})`, ...(dep.parDefaut ? { parDefaut: true } : {}) };
   for (const x of SOCIETES_TENUES) if (paiements.every((p) => societeDuCompte(p.compte) === x)) return { societe: x.court, pourquoi: `toujours payé par le compte de ${x.nom}` };
   if (paiements.some((p) => statutJuge(p) === 'justifié' && p.compte !== 'PayPal' && !RE_DEBUT_SOCIETE.test(String(p.compte)))) return { societe: 'LMNP', pourquoi: 'justifié par une facture des biens LMNP' };
-  if (paiements.some((p) => /personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
+  if (paiements.some((p) => /^perso\b|personnel|perso probable/i.test(String(p.raison || '')))) return { societe: 'perso', pourquoi: 'dépense personnelle (règle du pointage)' };
   return { societe: 'à trancher', pourquoi: 'aucune décision ni règle : à trancher (decider_lmnp ou decider_gestion)' };
 }
 

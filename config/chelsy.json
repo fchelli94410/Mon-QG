@@ -413,7 +413,8 @@
     "re": "Franck Chelli Gs",
     "compte": "613000",
     "sens": "debit",
-    "lib": "Loyer du siège"
+    "lib": "Loyer du siège",
+    "contrat": "^(?!.*(?:projet|brouillon|mod[eè]le)).*(?:\\bbail\\b|convention.{0,30}bureau)"
    },
    {
     "re": "Fideliance",

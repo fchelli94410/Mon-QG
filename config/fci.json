@@ -895,19 +895,22 @@
     "re": "La Mondiale Retraite",
     "compte": "646220",
     "lib": "Retraite supplémentaire La Mondiale",
-    "annuel": "mondiale"
+    "annuel": "mondiale",
+    "attenduApres": 4
    },
    {
     "re": "La Mondiale",
     "compte": "646210",
     "lib": "Prévoyance La Mondiale",
-    "annuel": "mondiale"
+    "annuel": "mondiale",
+    "attenduApres": 4
    },
    {
     "re": "AXA",
     "compte": "646200",
     "lib": "Mutuelle et prévoyance AXA",
-    "annuel": "\\baxa\\b"
+    "annuel": "\\baxa\\b",
+    "attenduApres": 4
    },
    {
     "re": "URSSAF",
@@ -920,7 +923,8 @@
     "re": "Virement Web chelli Sg.*Lyr",
     "compte": "613200",
     "lib": "Loyer du bureau de Saint-Maurice",
-    "sansQuestion": true
+    "sansQuestion": true,
+    "contrat": "^(?!.*(?:projet|brouillon|mod[eè]le)).*(?:\\bbail\\b|convention.{0,30}bureau)"
    },
    {
     "re": "Vir Inst vers chelli Sg",

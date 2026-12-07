@@ -101,6 +101,8 @@
 | `api/_verite.js` | Règle de vérité (V1, V2, 06-07/12) : enregistrement valeur + source + date + méthode (note libre jamais preuve), refus de tout statut saisi à la main, code de contrôle fixe statutDeControle (7 statuts, seul « vérifié » vert, source en panne = « contrôle impossible »), alerte au-delà de 7 jours ; pièces lues gardées une clé par pièce (noms, vrai texte, montants du texte et libellé qui précède chacun : preuve seulement à côté du code de la case ou du libellé) ; règles des chiffres notés (prouvé, à faire voir, à relire) ; file d'attente commune enFile |
 | `api/_chiffres_connus.js` | Chiffres connus du pointage (sortis de api/_gestion.js le 07/12) : valeur connue d'une case (perso.json et noter_chiffre), conflit perso.json / pièce, écriture d'un chiffre noté sans écraser une valeur prouvée, avis d'impôt à relire |
 | `api/_trancher.js` | V1, 8e relecture (07/12) : seul le clic de Franck dans l'appli lève un conflit entre pièces prouvées (route /api/home?op=trancher : GET liste, POST choix avec la session connectée) ; historique qui, quand, valeur ; hors de portée des outils MCP |
+| `api/_marchands.js` | Point 3 (07/12) : clé du marchand d'un libellé de relevé, ligne mal lue, clés de décision (marchand, règle « sans facture » + empreinte), reprise des décisions de l'an passé, liste de ce qui reste à décider dans le pointage |
+| `api/_marchands_op.js` | Point 3 (07/12) : route /api/home?op=lmnp-marchands : GET ce qui reste à décider, POST « perso » par marchand ou « je valide » une règle, avec la session connectée seulement ; écrit « Pointage décisions.json » par la porte d'écriture |
 | `api/_feuille.js` | Feuille de contrôle (FC1, FC2, 05/12) : une ligne par case dans l’ordre de config/efi.json, pièce source, contrôles, empreinte, signature refusée ou annulée |
 | `api/_pieces.js` | Fiche d’identité de chaque fichier suivi (table `qg_pieces`) : lue dans le contenu (texte du PDF / OCR puis Gemini), une fois par fichier ; le moteur des cases la prend si elle est sûre, sinon le nom ; base en panne = orange (05/12, plan collecte sans trou) |
 | `api/_pieces_taux.js` | Taux de fichiers lisibles avec fiche d’identité, pour les 4 outils (COL2, 06/12) : mesuré chaque nuit (op `pieces-taux`), gardé dans `qg_etat`, montré par etat_lmnp et etat_gestion ; sous 100 % = alerte avec la liste ; scans illisibles comptés à part avec leur raison, quarantaine = sans fiche ; jusqu’au 30/06, l’année précédente aussi |
@@ -174,6 +176,7 @@
 | `public/manifest.webmanifest` | Déclaration de l'appli installable (PWA) |
 | `public/ou-trouver.js` | Onglet « Collecte » commun à Perso et Chelsy : où trouver chaque document |
 | `public/trancher.js` | Page Gestion, « Deux valeurs prouvées » (8e relecture V1) : valeurs, pièces et un bouton par valeur ; POST /api/home?op=trancher avec la session de Franck |
+| `public/marchands.js` | Page LMNP, point 3 (07/12) : lignes du relevé mal lues, règles « sans facture » à valider, dépenses sans papier par marchand (case « perso », rien coché d'avance) |
 
 ## robots/ — GitHub Actions
 | Fichier | Rôle |
