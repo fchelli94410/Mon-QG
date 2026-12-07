@@ -107,8 +107,10 @@ const CASES_ACTIVITE = ['1AJ', '1BJ', '1GB', '1HB', '5KC', '5KO', '5KP', '5HQ', 
 // 07/12 (L13, DC24 ; relecture M8) : revenus de gérant de FCI CALCULÉS sur le FEC FCI de l'année (perso.fecFCI = { comptes, clos },
 // posé par chiffresLMNP), seulement s'il est CLOS (exercice arrêté) : compte 644 seul (rémunération ; les cotisations 646 sont
 // déductibles), sauf source fiscale écrite (perso.comptesRevenusGerant = { comptes: ['644', '646'], source }) ; les lignes saisies
-// « gérant FCI » sont alors écartées (même revenu), toutes les autres restent. FEC pas clos : la saisie est gardée, « à confirmer ».
-const GERANT_FCI = /g[ée]rant[^\n]*\bFCI\b|\bFCI\b[^\n]*g[ée]rant/i;
+// « gérant » sont alors écartées (même revenu : « Revenus de gérant (case 1GB) », 2e relecture), sauf celles qui nomment une AUTRE
+// société (« gérant SARL Dupont ») ; toutes les autres restent. FEC pas clos : la saisie est gardée, « à confirmer ».
+const AUTRE_SOCIETE = /\b(?:soci[ée]t[ée]|SAS|SASU|SARL|EURL|SCI|SA)\s+(?!FCI\b)[A-Z0-9][\w&.'-]*/;
+const GERANT_FCI = { test: (/** @type {string} */ l) => /g[ée]rant/i.test(l) && !AUTRE_SOCIETE.test(l) };
 /** Comptes du revenu de gérant : 644 seul, sauf source fiscale écrite. @param {any} perso */
 const comptesGerant = (perso) => { const c = perso && perso.comptesRevenusGerant; return c && Array.isArray(c.comptes) && c.comptes.length && String(c.source || '').trim() ? c.comptes.map(String) : ['644']; };
 /** Origine des autres revenus d'activité : « fec » (FEC FCI clos), « saisie », « à confirmer » (FEC pas clos : saisie gardée). @param {any} perso */

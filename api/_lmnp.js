@@ -601,9 +601,9 @@ async function fecFCIDe(at, an, sourcesNonLues) {
     const f = /** @type {any} */ (await fecAnnee(at, an, { entite: 'FCI', siren: /** @type {any} */ (FCI).siren }));
     if (f && f.nonLu) sourcesNonLues.push(`FEC ${an} FCI non lu (${f.erreur || 'erreur'}) : revenus de gérant (644, 646) non recalculés`);
     if (!(f && f.comptes && !f.rejete && !f.nonLu)) return null;
-    // 07/12 (M8) : clos = exercice clôturé dans l'outil (qg_etat cloture:fci:<an>) ou FEC officiel du cabinet (SIRENFECAAAA1231) d'une année passée
-    let clos = new RegExp(`^\\d{9}FEC${an}1231`, 'i').test(String(f.nom || '')) && Number(an) < new Date().getFullYear();
-    if (!clos) try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:fci:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
+    // 07/12 (M8 ; 2e relecture F4) : clos seulement si l'outil a enregistré la clôture (qg_etat cloture:fci:<an>)
+    let clos = false;
+    try { const { etatLire } = await import('./_souvenirs.js'); const { valeurEtat } = await import('./_etat.js'); clos = !!valeurEtat(await etatLire(`cloture:fci:${an}`)); } catch (e) { if (e && /** @type {any} */ (e).reconnect) throw e; }
     return { comptes: f.comptes, nom: f.nom, clos };
   } catch (e) {
     if (e && /** @type {any} */ (e).reconnect) throw e;

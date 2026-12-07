@@ -102,10 +102,10 @@ const eur = (/** @type {number} */ c) => `${(c / 100).toLocaleString('fr-FR', { 
 /**
  * Données de l'agenda tirées du texte d'un FEC (tabulation, « | » ou « ; »), en centimes.
  * @param {string} texte @param {{ complet?: boolean }} [o] complet : exercice clos (toute l'année est dans le FEC)
- * @returns {{ das2: Record<string, number>, das2SansNom: number, dividendes: number, interets: number, remuneration: number, premierVersement: string|null, complet: boolean, erreurs: string[] }}
+ * @returns {{ das2: Record<string, number>, das2Noms: Record<string, string>, das2SansNom: number, dividendes: number, interets: number, remuneration: number, premierVersement: string|null, complet: boolean, erreurs: string[] }}
  */
 export function donneesAgendaFEC(texte, { complet = false } = {}) {
-  const out = { das2: /** @type {Record<string, number>} */ ({}), das2SansNom: 0, dividendes: 0, interets: 0, remuneration: 0, premierVersement: /** @type {string|null} */ (null), complet: !!complet, erreurs: /** @type {string[]} */ ([]) };
+  const out = { das2: /** @type {Record<string, number>} */ ({}), das2Noms: /** @type {Record<string, string>} */ ({}), das2SansNom: 0, dividendes: 0, interets: 0, remuneration: 0, premierVersement: /** @type {string|null} */ (null), complet: !!complet, erreurs: /** @type {string[]} */ ([]) };
   const lignes = String(texte || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
   if (!lignes.length) { out.erreurs.push('FEC vide'); out.complet = false; return out; }
   const sep = lignes[0].includes('\t') ? '\t' : lignes[0].includes('|') ? '|' : ';';
@@ -118,20 +118,31 @@ export function donneesAgendaFEC(texte, { complet = false } = {}) {
     if (d === null || k === null) { out.erreurs.push(`ligne ${i + 2} : montant illisible`); return; }
     const cle = `${c[ix.JournalCode] ?? ''}|${c[ix.EcritureNum]}`;
     if (!ecr.has(cle)) ecr.set(cle, []);
-    /** @type {any[]} */ (ecr.get(cle)).push({ compte: String(c[ix.CompteNum] || '').trim(), aux: String(c[ix.CompAuxLib] ?? '').trim(), date: String(c[ix.EcritureDate] ?? '').trim(), d, k });
+    /** @type {any[]} */ (ecr.get(cle)).push({ compte: String(c[ix.CompteNum] || '').trim(), aux: String(c[ix.CompAuxLib] ?? '').trim(), num: String(c[ix.CompAuxNum] ?? '').trim(), piece: String(c[ix.PieceRef] ?? '').trim(), date: String(c[ix.EcritureDate] ?? '').trim(), d, k });
   });
   const vers = (/** @type {string} */ date) => { const iso = /^\d{8}$/.test(date) ? `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}` : date; if (/^\d{4}-\d\d-\d\d$/.test(iso) && (!out.premierVersement || iso < out.premierVersement)) out.premierVersement = iso; };
   for (const ls of ecr.values()) {
     // 07/12 (M7) : DAS2 = commissions, courtages, honoraires et autres rémunérations d'intermédiaires (6221, 6222, 6226, 6228),
     // réparties par ligne 401 (un bénéficiaire par ligne, montant TTC) ; une facture qui mêle d'autres charges n'en compte que la part
-    // de ces comptes (au prorata des charges de l'écriture, arrondi au centime)
-    const hono = ls.filter((x) => /^622[1268]/.test(x.compte));
-    if (hono.length) {
-      const tiers = ls.filter((x) => x.compte.startsWith('401'));
-      const partHono = hono.reduce((t, x) => t + x.d - x.k, 0), charges = ls.filter((x) => x.compte.startsWith('6')).reduce((t, x) => t + x.d - x.k, 0);
-      const ajoute = (/** @type {string} */ nom, /** @type {number} */ m) => { if (nom) out.das2[nom] = (out.das2[nom] || 0) + m; else out.das2SansNom += m; };
-      if (tiers.length && charges) for (const t of tiers) ajoute(t.aux, Math.round(((t.k - t.d) * partHono) / charges));
-      else ajoute((hono.find((x) => x.aux) || {}).aux || '', partHono);
+    // de ces comptes (au prorata des charges de l'écriture, arrondi au centime).
+    // 07/12 (F5, 2e relecture) : le bénéficiaire est identifié par son numéro de compte auxiliaire (CompAuxNum, à défaut son libellé) ;
+    // chaque honoraire est relié à SA ligne 401 par la pièce (PieceRef) : une écriture à plusieurs factures ne mélange pas les fournisseurs
+    /** @type {Map<string, any[]>} */ const parPiece = new Map();
+    for (const x of ls) { const p = x.piece || ''; if (!parPiece.has(p)) parPiece.set(p, []); /** @type {any[]} */ (parPiece.get(p)).push(x); }
+    const groupes = parPiece.size > 1 && !parPiece.has('') ? [...parPiece.values()] : [ls];
+    for (const g of groupes) {
+      const hono = g.filter((x) => /^622[1268]/.test(x.compte));
+      if (!hono.length) continue;
+      const tiers = g.filter((x) => x.compte.startsWith('401'));
+      const partHono = hono.reduce((t, x) => t + x.d - x.k, 0), charges = g.filter((x) => x.compte.startsWith('6')).reduce((t, x) => t + x.d - x.k, 0);
+      const ajoute = (/** @type {any} */ l, /** @type {number} */ m) => {
+        const cle = (l && (l.num || l.aux)) || '';
+        if (!cle) { out.das2SansNom += m; return; }
+        out.das2[cle] = (out.das2[cle] || 0) + m;
+        if (l.aux && !out.das2Noms[cle]) out.das2Noms[cle] = l.aux;
+      };
+      if (tiers.length && charges) for (const t of tiers) ajoute(t, Math.round(((t.k - t.d) * partHono) / charges));
+      else ajoute(hono.find((x) => x.num || x.aux), partHono);
     }
     for (const x of ls) {
       if (x.compte.startsWith('457') && x.d > 0) { out.dividendes += x.d; vers(x.date); }
@@ -176,7 +187,7 @@ export function applicabiliteRecalculee(e, donnees = {}, jourOuvre = (x) => x) {
     const s = `FEC ${an} de ${soc}${fec.complet ? ' (exercice clos)' : ' (année pas close)'}`;
     if (e.obligation === 'das2') {
       const dessus = Object.entries(fec.das2).filter(([, m]) => m > SEUIL_DAS2), s6 = `${s}, comptes 6221, 6222, 6226, 6228`;
-      if (dessus.length) return sapplique(`honoraires ${an} au-dessus de 2 400 € : ${dessus.map(([n, m]) => `${n} ${eur(m)}`).join(', ')}`, s6);
+      if (dessus.length) return sapplique(`honoraires ${an} au-dessus de 2 400 € : ${dessus.map(([n, m]) => { const nom = (fec.das2Noms || {})[n]; return `${nom && nom !== n ? `${nom} (${n})` : n} ${eur(m)}`; }).join(', ')}`, s6);
       if (fec.das2SansNom) return aConfirmer(`${eur(fec.das2SansNom)} d'honoraires ou commissions (622x) sans fournisseur lisible dans le FEC ${an} : bénéficiaire à trouver`, s6);
       const max = Math.max(0, ...Object.values(fec.das2));
       if (fec.complet) return sansObjet(`FEC ${an} clos : aucun bénéficiaire d'honoraires au-dessus de 2 400 € (le plus haut : ${eur(max)})`, s6);
