@@ -237,6 +237,8 @@
 | `config/planb.json` | Plan B (FC4, 06/12) : par déclaration, où déposer sur impots.gouv, étapes à la main, dossier des pièces, points à vérifier |
 | `config/pointage.json` | Règles du pointage bancaire propres aux comptes et fournisseurs |
 | `config/taux-bce.json` | Moyennes annuelles officielles de la BCE (série EXR A.<devise>.EUR.SP00.A, 2023 à 2025, relevées le 07/12/2026 avec leur source) : 1 € = x devise, taux vers l'euro = 1/x sans arrondi ; une année n'y entre qu'une fois finie (COL21) |
+| `config/organisation.json` | Réglages propres à l'utilisateur de l'organisation (IND1, DC01, 07/12, provisoire) : prénom, nom, sociétés, lieux, fournisseurs, domaines et identifiants mail, fuseau (à trancher), police ; contacts présents seulement dans le code rangés en empreintes SHA-256, jamais en clair ; lu par `tests/independance.test.js` |
+| `config/organisation.exemple.json` | Exemple vide de `config/organisation.json` (mêmes clés) qu'une autre personne remplit avec ses valeurs (IND1, IND2) |
 | `config/factures.json` | Contrôles des factures de société (COL21) : noms attendus de FCI et Chelsy, anciens noms à refaire (Altedis), étiquettes du client, taux ESTIMÉS des devises (année en cours ou moyenne BCE pas encore publiée), tolérance de 3 %, services des marques à plusieurs services (servicesParMarque : AWS, achats Amazon, Workspace, Ads…), formes de société, pays de l'UE et hors UE, pays des fournisseurs connus |
 
 ## .github/workflows/ — robots planifiés
@@ -262,6 +264,8 @@
 ## tests/ — jeux permanents
 | Fichier | Rôle |
 |---|---|
+| `tests/independance.test.js` | IND1 (lot 1a, 07/12) : aucune valeur de l'utilisateur (lue dans `config/organisation.json` et les réglages, jamais écrite dans le test) dans le code de l'organisation, hors commentaires ; familles 1 prénom et noms, 2 sociétés, lieux, fournisseurs, 3 années (année du jour − 10 à + 3), 4 adresses ; exception figée qui ne fait que rétrécir, plafond par famille |
+| `tests/donnees/independance-exception.json` | Exception IND1 figée le 07/12/2026 : empreintes SHA-256 courtes des lignes fautives par fichier et famille (ni texte ni numéro de ligne), comptes 239 / 125 / 17 / 11 sur 66 des 130 fichiers scannés ; empreinte du périmètre (jamais réécrite par IND1_FIGER) et liste des fichiers scannés (ne peut que grandir) ; refaite seulement à la baisse (commande en tête du test) |
 | `tests/verite-3.test.js` | V1/V2, 3e relecture (07/12) : « à revérifier » compté partout (bout en bout par etatGestion), preuve à côté du libellé, deux preuves en désaccord = conflit, conflit avec perso.json à faire voir à Franck, lecteur de montants, notes non lues, scan sur une case de perso.json |
 | `tests/verite-9.test.js` | V1, 9e relecture (07/12) : libellé officiel 2042 admis après le code, année suivie de « : » seulement, clé gardée après un choix de Franck, conflit avant case déposée ou sans objet (compté par l'autocontrôle et les boîtes) |
 | `tests/verite-8.test.js` | V1, 8e relecture (07/12) : autre libellé connu après un code refusé, decision_franck = simple proposition, clic de Franck (session connectée, hors MCP, graphe des imports), historique, une seule année entre libellé et montant |
