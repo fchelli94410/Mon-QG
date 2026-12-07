@@ -167,8 +167,8 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
   }
   // 4 bis) historique annuel des versements de la plateforme rangé dans le dossier d'un bien payé par ce compte, RELU (07/12, COL12) :
   //    versements lus dans le fichier (api/_historique_versements.js) ; une entrée = un versement de l'historique (même montant au
-  //    centime, date à ±5 jours, à cheval sur l'année compris) par appariement complet (le plus de paires, puis le plus petit écart ;
-  //    une entrée qu'un autre appariement optimal placerait ailleurs = question) ; entrée sans versement dans un historique lu =
+  //    centime, date à ±5 jours, à cheval sur l'année compris) sans départage (3e relecture : sûre seulement si un seul
+  //    versement possible et ce versement une seule entrée possible ; sinon tout le groupe en question) ; entrée sans versement dans un historique lu =
   //    question obligatoire ; compte qui paie plusieurs biens : l'entrée doit être rattachée au bien de l'historique (libellé),
   //    sinon question « quel bien ? » ; total de l'historique ≠ entrées du bien reçues pour l'année = écart signalé, bloquant ;
   //    fichier illisible = « non lu », bloquant, il ne classe rien. Relecture du 06/12 : un relevé de versement du mois n'est
@@ -217,7 +217,12 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
     const p = /** @type {any} */ (pairesDe.get(x));
     const recues = lignes.filter((l) => vaAvec(l, x) && (p.sures.has(l.cle) || (l.date.slice(0, 4) === x.an && !servieAilleurs(l, x))));
     const totalHistorique = somme(x.versements, (v) => v.centimes), recu = somme(recues, (l) => cents(l.montant)), comptes = [...new Set(recues.map((l) => l.compte))];
-    return { chemin: x.v, plateforme: x.pf, an: x.an, bien: x.bien.nom, lu: true, versements: x.versements.length, totalHistorique, recu, ecart: recu - totalHistorique, comptes, ...(recu !== totalHistorique ? { message: `historique ${x.an} des versements ${x.pf} (${x.v}) : ${euros(totalHistorique)} versés selon le fichier, ${euros(recu)} reçus pour ${x.bien.nom} sur ${comptes.length ? comptes.join(', ') : 'ses comptes'} : écart de ${euros(Math.abs(recu - totalHistorique))} (${recu > totalHistorique ? 'reçu en trop' : 'versements pas reçus'})` } : {}) };
+    const sur = comptes.length ? comptes.join(', ') : 'ses comptes';
+    const sens = recu > totalHistorique ? 'reçu en trop' : 'versements pas reçus';
+    const message = `historique ${x.an} des versements ${x.pf} (${x.v}) : ${euros(totalHistorique)} versés selon le fichier, `
+      + `${euros(recu)} reçus pour ${x.bien.nom} sur ${sur} : écart de ${euros(Math.abs(recu - totalHistorique))} (${sens})`;
+    return { chemin: x.v, plateforme: x.pf, an: x.an, bien: x.bien.nom, lu: true, versements: x.versements.length, totalHistorique, recu,
+      ecart: recu - totalHistorique, comptes, ...(recu !== totalHistorique ? { message } : {}) };
   });
   // 5) plateforme pas rapprochée : « pièce attendue » (pièce nommée), non bloquante jusqu'au 15 du mois M+2 ; ensuite elle
   //    passe par les règles du relevé (6) et, sinon, devient une question obligatoire qui nomme la pièce
@@ -265,7 +270,9 @@ export function jugerEntreesLMNP({ entrees, recettes = [], charges = [], verseme
 
 export const CONSIGNE_ENTREES_LMNP = "Chaque entrée « c'est quoi ? » : cherche-la (onglet Recettes du registre, relevé de la plateforme, mails) ; sinon demande à Franck. Réponse : decider_lmnp avec cle = banque.entrees.questions[].cle, decision = ce que c'est en clair (ex. « caution du locataire, à rendre »), libelle = banque.entrees.questions[].libelle.";
 export const CONSIGNE_PIECES_LMNP = "Chaque entrée de banque.entrees.piecesAttendues : télécharge la pièce nommée (piece) sur le site de la plateforme et range-la dans le dossier LMNP du bien, nom comme indiqué ; ou, si tu sais ce que c'est, decider_lmnp (cle, decision, libelle). Après la date limite, elle devient une question obligatoire.";
-export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : range une version lisible (export CSV ou PDF avec une date et un montant par versement).";
+export const CONSIGNE_HISTORIQUES_LMNP = "banque.entrees.ecarts : total d'un historique annuel de plateforme différent des entrées reçues : "
+  + "cherche le versement manquant ou en trop (autre compte, relevé pas encore pointé) et dis-le à Franck. "
+  + "banque.entrees.historiquesNonLus : fichier illisible, il ne classe rien : range une version lisible (export CSV ou PDF avec une date et un montant par versement).";
 /**
  * Entrées du pointage déposé, jugées avec le registre et les décisions du moment (résumé pour l'écran et etat_lmnp).
  * Onglets Recettes et Charges lus une seule fois par calcul (lire.registre). Entrées au-delà de la coupure du dépôt : alerte.
@@ -288,7 +295,10 @@ export async function entreesDuPointage(p, lire, { close = false } = {}) {
   const coupees = Number(p.entreesCoupees) || 0;
   // relecture 2 : année close : écarts et historiques non lus gardés pour mémoire, sans bloquer ni s'afficher
   if (close && (r.ecarts.length || r.historiquesNonLus.length)) Object.assign(r, { anneeClose: { ecarts: r.ecarts, historiquesNonLus: r.historiquesNonLus }, ecarts: [], historiquesNonLus: [], bloquant: r.questions.length > 0 });
-  return { ...r, lignes: undefined, ...(coupees ? { alerte: `entrées non jugées : ${coupees} (au-delà de la coupure du dépôt)`, bloquant: true } : {}), ...(r.questions.length || r.piecesAttendues.length || r.ecarts.length || r.historiquesNonLus.length ? { consigne: [r.questions.length ? CONSIGNE_ENTREES_LMNP : '', r.piecesAttendues.length ? CONSIGNE_PIECES_LMNP : '', r.ecarts.length || r.historiquesNonLus.length ? CONSIGNE_HISTORIQUES_LMNP : ''].filter(Boolean).join(' ') } : {}) };
+  const histo = r.ecarts.length || r.historiquesNonLus.length;
+  const consigne = [r.questions.length ? CONSIGNE_ENTREES_LMNP : '', r.piecesAttendues.length ? CONSIGNE_PIECES_LMNP : '', histo ? CONSIGNE_HISTORIQUES_LMNP : ''].filter(Boolean).join(' ');
+  return { ...r, lignes: undefined, ...(coupees ? { alerte: `entrées non jugées : ${coupees} (au-delà de la coupure du dépôt)`, bloquant: true } : {}),
+    ...(consigne ? { consigne } : {}) };
 }
 
 // 07/12 (relecture) : texte d'un historique rangé, lu avec sa date de modification (mémoire de texteDe invalidée s'il change)

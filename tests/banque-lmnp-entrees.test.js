@@ -92,7 +92,7 @@ test('plateformes : rapprochées de leurs versements (ligne du registre, total d
 test('historique annuel des versements d’une plateforme rangé dans le bien du compte et relu : couvre ses versements de l’année ; autre année ou autre bien : non', () => {
   const entrees = [e('BRED', '2026-03-06', 1100, 'VIR BOOKING.COM BV'), e('BRED', '2026-08-06', 640.5, 'VIR BOOKING.COM BV'), e('BRED', '2025-12-06', 300, 'VIR BOOKING.COM BV')];
   const sm = 'LMNP26/Saint-Maurice/2026 - Booking - Historique des versements - Saint-Maurice.pdf', ar = 'LMNP26/Arles/2025 - Booking - Historique des versements - Arles.pdf';
-  const historiques = { [sm]: 'Historique des versements 2026, édité le 31/12/2026\nVersement du 05/03/2026 1 100,00 €\nVersement du 06/08/2026 640,50 €', [ar]: 'Historique des versements 2025, édité le 31/12/2025\nVersement du 06/12/2025 300,00 €' };
+  const historiques = { [sm]: 'Historique des versements, édité le 31/12/2026\nVersement du 05/03/2026 1 100,00 €\nVersement du 06/08/2026 640,50 €', [ar]: 'Historique des versements, édité le 31/12/2025\nVersement du 06/12/2025 300,00 €' };
   const r = jugerEntreesLMNP({ entrees, recettes, charges, versements: [sm, ar], historiques, auj: '2026-12-06' });
   assert.deepEqual(entrees.map((x) => ligne(r, x.date, x.montant).statut), ['classée', 'classée', 'question']);
   assert.match(ligne(r, '2026-08-06', 640.5).lib, /versement Booking du 06\/08\/2026 \(640,50 €\) lu dans l'historique 2026 rangé/);
