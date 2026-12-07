@@ -43,7 +43,9 @@ test('robots de garde présents : sauvegarde chaque nuit, surveillance des robot
     const y = readFileSync(new URL(f, dir), 'utf8');
     if (!/^\s*schedule:/m.test(y)) continue;
     const nom = y.match(/^name: (.*)$/m)[1].trim();
-    assert.ok(noms.includes(nom), `robot planifié « ${nom} » (${f}) non surveillé`);
+    // 07/12 : ou bien il prévient lui-même (étape « if: failure() » qui envoie l'alerte, et « if: success() » qui la ferme)
+    const seul = /if: failure\(\)[\s\S]*quoi=alerte/.test(y) && /if: success\(\)[\s\S]*quoi=retabli/.test(y);
+    assert.ok(noms.includes(nom) || seul, `robot planifié « ${nom} » (${f}) non surveillé`);
   }
 });
 
