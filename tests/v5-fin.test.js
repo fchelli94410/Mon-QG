@@ -72,6 +72,49 @@ test('attestation d’artisan : plusieurs virements seulement si leur somme est 
   // attestation sans montant dans son nom : question, jamais justifiée
   r = pointer([v('2026-02-10', 100), v('2026-03-01', 70)], ['LMNP26/Arles/2026-02-01 - Attestation Bidjad Bendjeddou - Arles.pdf'], {});
   assert.ok(r.every((x) => x.statut === 'à justifier' && /sans montant/.test(x.question)), JSON.stringify(r));
+  // relecture du 07/12 (M1) : plusieurs groupes tombent juste (100 + 70 ou 70 + 100 sur 3 virements) : question, on ne choisit pas
+  r = pointer([v('2026-02-10', 100), v('2026-03-01', 70), v('2026-03-15', 100)], att('170,00 €'), {});
+  assert.deepEqual(r.map((x) => x.statut), ['à justifier', 'à justifier', 'à justifier']);
+  assert.match(r[0].question, /plusieurs groupes/);
+  // chaque virement va au papier de l'artisan dont la date est la plus proche, pas au premier trouvé
+  const deux = ['LMNP26/Arles/2026-01-05 - Attestation Bidjad Bendjeddou - 100,00 € - Arles.pdf', 'LMNP26/Arles/2026-06-01 - Attestation Bidjad Bendjeddou - 250,00 € - Arles.pdf'];
+  r = pointer([v('2026-05-20', 150), v('2026-06-03', 100)], deux, {});
+  assert.deepEqual(r.map((x) => x.statut), ['justifié', 'justifié'], JSON.stringify(r));
+  assert.ok(r.every((x) => x.justif === deux[1]));
+});
+
+test('relecture du 07/12 (M2) : lecture d’échéancier : montant collé au mot-clé, jamais sur une ligne de total, de contrat, de TVA ; dates retirées', () => {
+  let e = lireEcheancier('Nombre de mensualités : 10, soit un total de 540,00 €');
+  assert.equal(e.mensualite, null, 'le total n’est pas une mensualité');
+  assert.equal(e.nombre, 10);
+  assert.deepEqual(e.echeances, []);
+  e = lireEcheancier('Contrat n° 1234.56 du 01.03.2026');
+  assert.deepEqual([e.echeances, e.mensualite], [[], null], 'un numéro de contrat n’est pas un montant');
+  e = lireEcheancier('du 01.03.2026 au 31.03.2026 45,00 €');
+  assert.deepEqual(e.echeances, [{ date: '2026-03-01', mois: '2026-03', centimes: 4500 }], 'les dates retirées, le montant est 45,00 €');
+  e = lireEcheancier('Mensualité 20,00 %\n05/03/2026 TVA 20,00 %\n05/04/2026 20,00 %');
+  assert.deepEqual([e.echeances, e.mensualite], [[], null], 'un pourcentage n’est jamais un montant');
+  assert.equal(lireEcheancier('Mensualité de 54,00 €').mensualite, 5400);
+  assert.equal(lireEcheancier('Mensualité : 54,00 €').mensualite, 5400);
+  assert.equal(lireEcheancier('Mensualité (voir conditions page 3) 54,00 €').mensualite, null, 'montant pas collé au mot-clé');
+  assert.equal(lireEcheancier('Montant annuel 648,00 € soit mensualité 54,00 €').mensualite, null, 'ligne d’un montant annuel');
+  assert.equal(lireEcheancier('Facture payable en 3 fois sans frais').nombre, 3);
+});
+
+test('relecture du 07/12 (M3) : échéanciers lus 3 à la fois au plus, budget min(15 s, reste des 60 s de la requête)', async () => {
+  const { budgetLecture } = await import('../api/_echeanciers.js');
+  assert.equal(budgetLecture(1000, 1000), 15000);
+  assert.equal(budgetLecture(0, 50000), 5000, '60 s - 5 s de marge - 50 s écoulées');
+  assert.equal(budgetLecture(0, 58000), 0);
+  const fichiers = Array.from({ length: 7 }, (_, i) => ({ nom: `2026-0${i + 1}-05 - EDF echeancier - Arles.pdf`, dossier: 'LMNP/LMNP26/Arles' }));
+  let enCours = 0, pic = 0;
+  const lire = async () => { enCours++; pic = Math.max(pic, enCours); await new Promise((r) => setTimeout(r, 5)); enCours--; return { texte: '05/01/2026 190,00 €' }; };
+  const r = await echeanciersLus(fichiers, (f) => f.nom, lire, { an: 2026 });
+  assert.equal(r.lus, 7);
+  assert.equal(pic, 3);
+  // requête commencée il y a 56 s : plus de budget, rien n'est lu ni inventé
+  const tard = await echeanciersLus(fichiers, (f) => f.nom, () => new Promise(() => {}), { an: 2026, debut: Date.now() - 56000 });
+  assert.deepEqual(tard.echeanciers, {});
 });
 
 test('plus aucun « approx » dans les résultats du pointage, des sociétés et des notes de frais', () => {

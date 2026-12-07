@@ -18,7 +18,8 @@ const rs = await fetch(`${QG}?op=lmnp-pointage-sources&an=${an}`, { headers: H }
 if (!rs.ok) throw new Error('Mon QG (sources) ' + rs.status + ' ' + await rs.text());
 // V5 fin (07/12) : échéanciers et contrats LMNP lus par le serveur (échéances au centime, api/_rapprochement.js › lireEcheancier) ;
 // absent (serveur ancien) = aucun : les mensualités restent des questions
-const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers = {} } = await rs.json();
+const { releves, justifs, decisions, justifsSocietes = { FCI: [], Chelsy: [] }, paypal = { lignes: [], erreur: 'serveur ancien' }, echeanciers: echeanciersLus } = await rs.json();
+const echeanciers = echeanciersLus || {}; // relecture du 07/12 : null = aucun échéancier lu
 console.log(`${releves.length} relevés, ${justifs.length} justificatifs, ${Object.keys(decisions).length} décisions`);
 
 fs.mkdirSync('rel', { recursive: true });
@@ -62,6 +63,8 @@ for (const l of lignes.filter((x) => statutJuge(x) === 'à justifier')) console.
 // décembre réglée en janvier n'est pas ajoutée en décembre si son débit y est déjà FCI
 const socs = { FCI: { comptes: /^FCI/, justifs: justifsSocietes.FCI || [] }, Chelsy: { comptes: /^Chelsy/, justifs: justifsSocietes.Chelsy || [] } };
 const janvier = tousOps.filter((o) => o.date.startsWith(`${an + 1}-01`));
+// relecture du 07/12 : ce 2e pointer() a son PROPRE registre des échéances prises (registrePieces dans pointer) ; il ne sert qu’à
+// ventiler les débits FCI et Chelsy de janvier N+1, jamais à justifier une ligne LMNP de l’année : pas de double emploi
 const suivants = ventiler(janvier, pointer(janvier, justifs, decisions, { echeanciers }), socs, decisions).filter((l) => l.societe === 'FCI' || l.societe === 'Chelsy');
 const depLignes = ajouterPaypal(ventiler(ops, lignes, socs, decisions), (paypal.lignes || []).filter((l) => String(l.date).startsWith(String(an))), justifsSocietes, { suivants });
 if (paypal.erreur) console.log('PayPal :', paypal.erreur);

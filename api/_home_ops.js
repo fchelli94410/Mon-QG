@@ -15,6 +15,7 @@ export const OPS_ROBOTS = ['pieces', 'empreintes', 'pieces-taux', 'pieces-contro
  * @param {{ send?: any, vientDeGithub?: (req: any) => Promise<boolean>, jetonServeur?: (portee: string) => Promise<any>, pieces?: any, lmnp?: any }} [d]
  */
 export async function opRobot(op, req, res, d = {}) {
+  const debutRequete = Date.now(); // M3 (07/12) : début de la requête, budget de lecture des échéanciers
   const send = d.send || sendLib;
   const vientDeGithub = d.vientDeGithub || (await import('./_direct.js')).vientDeGithub;
   if (!(await vientDeGithub(req))) return send(res, 401, { error: 'refusé' });
@@ -36,7 +37,7 @@ export async function opRobot(op, req, res, d = {}) {
     if (pointage) {
       const L = d.lmnp || (await import('./_lmnp.js'));
       const an = Number(q.get('an')) || new Date().getFullYear();
-      if (op === 'lmnp-pointage-sources') return send(res, 200, await L.sourcesPointage(at, an));
+      if (op === 'lmnp-pointage-sources') return send(res, 200, await L.sourcesPointage(at, an, { debut: debutRequete })); // M3 (07/12) : budget des échéanciers
       return send(res, 200, await L.deposerPointage(at, an, (req.body && typeof req.body === 'object') ? req.body : {}));
     }
     return send(res, 404, { error: 'op inconnue' });

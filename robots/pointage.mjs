@@ -117,6 +117,13 @@ function sousSomme(ms, cible, k) {
   const go = (i, reste, pris) => { if (reste === 0 && pris.length) return sommeExacteCentimes(pris.map((x) => v[x]), c) ? pris : null; if (pris.length === k || i >= v.length || reste < 0) return null; return go(i + 1, reste - v[i], [...pris, i]) || go(i + 1, reste, pris); };
   return go(0, c, []);
 }
+// relecture du 07/12 (M1) : toutes les sous-sommes exactes (au plus max) : plusieurs groupes qui tombent juste = question
+function sousSommes(ms, cible, k, max = 2) {
+  const c = Math.round(cible * 100), v = ms.map((x) => Math.round(x * 100)).slice(0, 40), out = [];
+  const go = (i, reste, pris) => { if (out.length >= max) return; if (reste === 0 && pris.length) { if (sommeExacteCentimes(pris.map((x) => v[x]), c)) out.push(pris); return; } if (pris.length === k || i >= v.length || reste < 0) return; go(i + 1, reste - v[i], [...pris, i]); go(i + 1, reste, pris); };
+  go(0, c, []);
+  return out;
+}
 const jour = (iso) => new Date(iso + 'T12:00:00Z').getTime() / 86400000;
 // date du papier : lecteur unique api/_rapprochement.js › dateDuNom (même date que les notes de frais et les sociétés)
 const dateNom = (nom) => dateDuNom(nom).date;
@@ -130,6 +137,7 @@ const autreFournisseur = (j, lib) => { const nj = norm(j); return FOURNISSEURS.s
 // echeanciers (V5 fin) : { [chemin du papier]: { echeances: [{ date, mois, centimes }], mensualite } } lus dans le TEXTE des
 // échéanciers et contrats (api/_rapprochement.js › lireEcheancier) ; absent = aucun échéancier lu
 export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {}) {
+  echeanciers = echeanciers || {}; // relecture du 07/12 : null = aucun échéancier lu
   const parMontant = new Map();
   // un avoir (« -12,00 », « moins 26,98 », « avoir ») n'est jamais le justificatif d'un paiement
   for (const j of justifs) if (!/\bavoir\b/i.test(j)) for (const x of j.matchAll(/(?<![-\d]|moins )(\d{1,3}(?:[ .]\d{3})*[,.]\d{2}|\d{4,6}[,.]\d{2})\s*(€|EUR|eur)/g)) {
@@ -212,7 +220,9 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     // seulement si leur somme vaut EXACTEMENT ce montant (décidé après tous les débits, plus bas) ; sinon question
     const pour = /pour: ?([a-z][a-z' -]{3,40}?)(?: \/|$)/.exec(lib);
     const noms = pour ? pour[1].split(/[ -]+/).filter((w) => w.length > 3 && !/^(chelli|franck)$/.test(w)) : [];
-    const parNom = noms.length && justifs.find((j) => !pris.has(j) && noms.some((w) => norm(j).includes(w)) && bienRe.test(j) && !PAS_JUSTIF.test(j) && (!dateNom(j) || Math.abs(jour(dateNom(j)) - jour(o.date)) <= 150));
+    // relecture du 07/12 (M1) : le papier de l'artisan dont la date est la plus proche du virement (papier sans date en dernier)
+    const ecartNom = (j) => (dateNom(j) ? Math.abs(jour(dateNom(j)) - jour(o.date)) : 151);
+    const parNom = noms.length && justifs.filter((j) => !pris.has(j) && noms.some((w) => norm(j).includes(w)) && bienRe.test(j) && !PAS_JUSTIF.test(j) && ecartNom(j) <= 151).sort((a, b) => ecartNom(a) - ecartNom(b))[0];
     if (parNom) { const l = { ...o, cle, statut: 'à justifier', candidat: parNom }; resultat.push(l); parAttestation.set(parNom, [...(parAttestation.get(parNom) || []), l]); continue; }
     const ref = /\bR\d{9}\b/.exec(o.libelle);
     const parRef = ref && justifs.find((j) => !pris.has(j) && j.includes(ref[0]) && !reserveAutre(j, cle)); // V5 : une pièce pour une ligne au plus
@@ -221,7 +231,7 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
     const f = FOURNISSEURS.find(([re]) => re.test(lib));
     // V5 fin : échéancier ou contrat LU (texte de la pièce) du même fournisseur et du même bien : le débit est justifié par SON
     // échéance, au centime, dans la fenêtre « prélèvement » de sa date ; une échéance ne sert qu'à un débit
-    let ech = null;
+    let ech = null, dejaPris = null;
     for (const j of justifs) {
       const e = echeanciers[j];
       if (!e || reserveAutre(j, cle) || !bienRe.test(j) || PAS_JUSTIF.test(j) || !(f ? f[1].test(j) : tiersConcorde(tiersDuNom(j), o.libelle))) continue;
@@ -229,7 +239,10 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
       const au = du ? new Date(Date.parse(`${du}T12:00:00Z`) + 365 * 864e5).toISOString().slice(0, 10) : null;
       const x = echeanceExacte({ ...e, du, au }, o, j, echeancesPrises);
       if (x) { ech = { j, x }; break; }
+      if (!dejaPris && echeanceExacte({ ...e, du, au }, o, j, registrePieces())) dejaPris = j; // l'échéance existe mais un autre débit l'a prise
     }
+    // relecture du 07/12 : 2e débit sur une échéance déjà prise : prélèvement en double ?
+    if (!ech && dejaPris) { resultat.push({ ...o, cle, ...question(`l’échéance de ${euros(o.montant)} € de l’échéancier est déjà justifiée par un autre prélèvement : prélèvement en double ?`, dejaPris) }); continue; }
     if (ech) { resultat.push({ ...o, cle, statut: 'justifié', justif: ech.j, echeance: ech.x.date, raison: `échéance ${ech.x.date} lue sur l'échéancier (${euros(ech.x.centimes / 100)} €)` }); continue; }
     // même fournisseur, même bien, date proche, et pas un autre montant écrit dans le nom (sinon c'est une autre facture)
     // appel de copro numéroté (« Appel 2 ») : le justificatif doit être celui du même trimestre (« T2 »)
@@ -267,18 +280,20 @@ export function pointer(ops, justifs, decisions = {}, { echeanciers = {} } = {})
   // le papier (2 à 6 virements) ; sinon question (montant absent du nom, ou somme différente, montants dits)
   for (const [j, ls] of parAttestation) {
     const m = montantNom(j);
-    const idx = m != null ? sousSomme(ls.map((l) => l.montant), m, 6) : null;
+    // relecture du 07/12 (M1) : plusieurs groupes de virements qui tombent juste : on ne choisit pas, question
+    const groupes = m != null ? sousSommes(ls.map((l) => l.montant), m, 6) : [];
+    const idx = groupes.length === 1 ? groupes[0] : null;
     const dans = new Set(idx ? idx.map((i) => ls[i]) : []);
     if (idx) pris.add(j);
     const cles = ls.filter((l) => dans.has(l)).map((l) => l.cle), total = ls.reduce((t, l) => t + Math.round(l.montant * 100), 0);
     for (const l of ls) {
       const { candidat: _c, ...b } = l;
       resultat[resultat.indexOf(l)] = dans.has(l) ? { ...b, statut: 'justifié', justif: j, ...(cles.length > 1 ? { plusieursDebits: cles } : {}) }
-        : { ...b, ...question(m == null ? 'attestation ou facture sans montant dans son nom : combien couvre-t-elle ?' : `papier de ${euros(m)} € : ${ls.length > 1 ? `ces ${ls.length} virements font ${euros(total / 100)} €` : `ce virement fait ${euros(l.montant)} €`}, pas la somme exacte`, j) };
+        : { ...b, ...question(m == null ? 'attestation ou facture sans montant dans son nom : combien couvre-t-elle ?' : groupes.length > 1 ? `papier de ${euros(m)} € : plusieurs groupes de ces virements font exactement ce montant ; lesquels le paient ?` : `papier de ${euros(m)} € : ${ls.length > 1 ? `ces ${ls.length} virements font ${euros(total / 100)} €` : `ce virement fait ${euros(l.montant)} €`}, pas la somme exacte`, j) };
     }
   }
   // 06/12 (COL9) : facture payée en plusieurs fois, appel de fonds en 2 prélèvements : jamais plus que le montant du papier
-  return unPapierPlusieursDebits(resultat, justifs, { accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
+  return unPapierPlusieursDebits(resultat, justifs, { echeanciers, accepte: (j, o) => bienDe(o).test(j) && villeOk(norm(o.libelle), norm(j)), exclu: (j) => /\bavoir\b|hors lmnp/i.test(j) || PAS_JUSTIF.test(j) });
 }
 
 export { euros };

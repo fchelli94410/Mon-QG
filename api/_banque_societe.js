@@ -225,6 +225,7 @@ export function fichierBanque(f) {
  * (api/_rapprochement.js › lireEcheancier) ; un contrôle lu peut aussi porter son échéancier (c.echeancier)
  */
 export function jugerDebitsSociete({ operations, fichiers, regles = [], decisions = {}, maintenant = Date.now(), attendue = false, an = null, couverture = null, comptes = null, nonLus = [], controles = undefined, echeanciers = {} }) {
+  echeanciers = echeanciers || {}; // relecture du 07/12 : null = aucun échéancier lu
   const debits = (operations || []).filter((o) => o && o.sens === 'debit').sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const fs = (fichiers || []).map(fichierBanque);
   const pris = new Set(), servis = new Set(), lignes = [];
@@ -251,15 +252,24 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
   // V5 fin : montant d'un prélèvement lu sur un papier annuel ou de contrat : son échéance (échéancier lu, une échéance = un débit),
   // la mensualité du contrat lu dans sa période, le montant de son contrôle lu en euros ou un montant de son nom, au centime
   const echeancesPrises = registrePieces();
+  // relecture du 07/12 (G2) : le vert est réservé au montant lu dans le TEXTE (échéance ou mensualité), une fois par mois au plus
+  // (clé `${f.nom}#${mois}` dans echeancesPrises) ; un montant pris dans le nom du fichier ou dans le contrôle = question
   const montantLuSur = (f, o, du, au) => {
     const c = f.id ? ctlDe.get(f.id) : null, e = (f.id && echeanciers[f.id]) || echeanciers[f.nom] || (c && c.echeancier) || null;
-    const x = e && echeanceExacte({ ...e, du, au }, o, f.nom, echeancesPrises);
-    if (x) return { echeance: x.date };
-    const m = cents(o.montant);
-    if (f.montants.includes(m) || (c && c.devise === 'EUR' && cents(c.montant_devise) === m)) return { montantLu: true };
-    return null;
+    const mois = String(o.date).slice(0, 7), cleMois = `${f.nom}#${mois}`;
+    if (!e) return null;
+    if (echeancesPrises.pris(cleMois)) return { doublon: true };
+    const x = echeanceExacte({ ...e, du, au }, o, f.nom, echeancesPrises);
+    if (!x) return null;
+    echeancesPrises.prendre(cleMois);
+    return { echeance: x.date };
   };
-  const sansMontant = (f, quoi) => question(`${quoi} : le montant de ce prélèvement n’est pas lu sur le papier (échéancier ou montant) ; est-ce bien ce papier ?`, f.nom);
+  const sansMontant = (f, quoi, o, lu) => {
+    const m = cents(o.montant), c = f.id ? ctlDe.get(f.id) : null;
+    if (lu && lu.doublon) return question(`${quoi} : un prélèvement de ce mois est déjà justifié par ce papier ; prélèvement en double ?`, f.nom);
+    if (f.montants.includes(m) || (c && c.devise === 'EUR' && cents(c.montant_devise) === m)) return question(`${quoi} : le montant n’est lu que dans le nom du fichier ou son contrôle, pas dans un échéancier ; est-ce bien ce papier ?`, f.nom);
+    return question(`${quoi} : le montant de ce prélèvement n’est pas lu sur le papier (échéancier ou mensualité) ; est-ce bien ce papier ?`, f.nom);
+  };
   const regleDe = (o) => regles.find((r) => r && r.re && (!r.comptes || r.comptes.includes(o.compte)) && (!r.sens || r.sens === 'debit') && (r.re instanceof RegExp ? r.re : new RegExp(r.re, 'i')).test(o.libelle));
   for (const o of debits) {
     const cle = cleBanque(o), base = { cle, compte: o.compte, date: o.date, montant: o.montant, libelle: o.libelle, sens: 'debit' };
@@ -271,13 +281,13 @@ export function jugerDebitsSociete({ operations, fichiers, regles = [], decision
     if (r && r.annuel) {
       const re = r.annuel instanceof RegExp ? r.annuel : new RegExp(r.annuel, 'i'), an = String(o.date).slice(0, 4);
       const f = fs.find((x) => re.test(x.nom) && (x.date ? x.date.slice(0, 4) === an : String(x.nom).includes(an)));
-      if (f) { servis.add(f); const x = montantLuSur(f, o, `${an}-01-01`, `${an}-12-31`); lignes.push(x ? { ...base, statut: 'justifié', justif: f.nom, annuel: true, ...x } : { ...base, ...sansMontant(f, 'papier annuel du contrat'), annuel: true }); continue; }
+      if (f) { servis.add(f); const x = montantLuSur(f, o, `${an}-01-01`, `${an}-12-31`); lignes.push(x && x.echeance ? { ...base, statut: 'justifié', justif: f.nom, annuel: true, ...x } : { ...base, ...sansMontant(f, 'papier annuel du contrat', o, x), annuel: true }); continue; }
     }
     // contrat permanent (convention de bureau signée une fois) : le contrat daté d'avant le débit le couvre, quelle que soit l'année
     if (r && r.contrat) {
       const re = r.contrat instanceof RegExp ? r.contrat : new RegExp(r.contrat, 'i');
       const f = fs.find((x) => re.test(x.nom) && (!x.date || x.date <= o.date));
-      if (f) { servis.add(f); const x = montantLuSur(f, o, f.date || '2000-01-01', '2999-12-31'); lignes.push(x ? { ...base, statut: 'justifié', justif: f.nom, contrat: true, ...x } : { ...base, ...sansMontant(f, 'contrat'), contrat: true }); continue; }
+      if (f) { servis.add(f); const x = montantLuSur(f, o, f.date || '2000-01-01', '2999-12-31'); lignes.push(x && x.echeance ? { ...base, statut: 'justifié', justif: f.nom, contrat: true, ...x } : { ...base, ...sansMontant(f, 'contrat', o, x), contrat: true }); continue; }
     }
     const m = cents(o.montant);
     const ecart = (f) => (f.paye ? Math.abs(jour(f.paye) - jour(o.date)) : f.date ? Math.abs(jour(f.date) - jour(o.date)) : 46);

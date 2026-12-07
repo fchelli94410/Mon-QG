@@ -383,6 +383,9 @@ test('V4 4e relecture 3 : un échéancier EDF qui couvre plusieurs prélèvement
   assert.ok(banque.filter((l) => l.montant === 60).every((l) => l.statut === 'à justifier' && l.candidat === ech), JSON.stringify(banque));
   sansEcart(r);
   assert.equal(r.nonVerifiables.length, 3, 'échéancier non lu : question, jamais vérifié ni un écart');
+  // relecture du 07/12 : papier candidat absent de son dossier (dossier lu cette nuit, sans lui) : écart grave, pas « non vérifiable »
+  const absent = cas({ ops, justifs: [ech], outil, fichiers: listeDe([Jv('2026-01-02 - Autre papier - Arles.pdf')]) });
+  assert.ok(absent.r.ecarts.length >= 1 && absent.r.ecarts.every((e) => e.gravite === 'grave' && /Echéancier/.test(e.raison)), JSON.stringify(absent.r.ecarts));
   // échéancier lu : chaque prélèvement justifié par SON échéance au centime ; pièce commune aux 3 lignes : toujours non vérifiable
   const lu = cas({ ops, justifs: [ech], outil, echeanciers: { [ech]: lireEcheancier('15/03/2026 60,00 €\n15/04/2026 60,00 €\n15/05/2026 60,00 €') } });
   assert.ok(lu.banque.filter((l) => l.montant === 60).every((l) => l.statut === 'justifié' && l.echeance), JSON.stringify(lu.banque));

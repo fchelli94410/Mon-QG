@@ -152,6 +152,13 @@ test('contrat permanent : la convention du bureau signée en 2013 couvre le loye
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: conv }], regles }).lignes[0].statut, 'à justifier');
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: conv }], regles, echeanciers: { [conv]: lireEcheancier('Loyer : mensualité de 799,00 euros payable le 5') } }).lignes[0].statut, 'justifié');
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: conv }], regles, echeanciers: { [conv]: lireEcheancier('mensualité de 800,00 euros') } }).lignes[0].statut, 'à justifier');
+  // relecture du 07/12 (G2) : deux virements en janvier 2026 sur la convention de 2013 : le 2e est une question, jamais vert ;
+  // un montant dans le nom de la convention ne justifie pas non plus
+  const deux = jugerDebitsSociete({ operations: [op, { ...op, date: '2026-01-20' }], fichiers: [{ nom: conv }], regles, echeanciers: { [conv]: lireEcheancier('Loyer : mensualité de 799,00 euros payable le 5') } }).lignes;
+  assert.deepEqual(deux.map((l) => l.statut), ['justifié', 'à justifier']);
+  assert.equal(deux[1].candidat, conv);
+  const convNom = '2013-03-01 - Convention de prêt à usage du bureau - 799,00 € - FCI.doc';
+  assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: convNom }], regles }).lignes[0].statut, 'à justifier');
   assert.equal(jugerDebitsSociete({ operations: [op], fichiers: [{ nom: '2027-01-01 - Contrat bureau et parking - FCI.docx' }], regles }).lignes[0].statut, 'à justifier');
 });
 
@@ -224,8 +231,17 @@ test('groupes : facture PAYEE à 10 jours au plus ; HT et TTC : seul le plus gra
   assert.deepEqual(r.lignes.map((l) => l.statut), ['à justifier', 'à justifier', 'à justifier']);
   assert.equal(r.lignes[0].annuel, true);
   assert.equal(r.lignes.filter((l) => l.justif).length, 0);
-  // montant du nom = prélèvement au centime : justifié
-  assert.equal(jugerDebitsSociete({ operations: [opx('2026-05-02', 100, 'Prlv Mutuelle Alan')], fichiers: [{ nom: '2026-05-01 - Attestation Alan 2026 - 100,00 €.pdf' }], regles, maintenant: MAINTENANT }).lignes[0].statut, 'justifié');
+  // relecture du 07/12 (G2) : montant du nom = prélèvement au centime : question avec le papier en candidat (le nom n'est pas le
+  // texte : il ne limite ni le nombre de prélèvements ni leur mois)
+  const alan = '2026-05-01 - Attestation Alan 2026 - 100,00 €.pdf';
+  const q = jugerDebitsSociete({ operations: [opx('2026-05-02', 100, 'Prlv Mutuelle Alan'), opx('2026-05-03', 100, 'Prlv Mutuelle Alan')], fichiers: [{ nom: alan }], regles, maintenant: MAINTENANT }).lignes;
+  assert.deepEqual(q.map((l) => l.statut), ['à justifier', 'à justifier'], 'prélèvement en double : jamais vert');
+  assert.equal(q[0].candidat, alan);
+  assert.match(q[0].question, /nom du fichier/);
+  // mensualité lue dans le TEXTE : vert, une fois par mois au plus ; le 2e prélèvement du mois = question (double ?)
+  const lu = jugerDebitsSociete({ operations: [opx('2026-05-02', 100, 'Prlv Mutuelle Alan'), opx('2026-05-03', 100, 'Prlv Mutuelle Alan'), opx('2026-06-02', 100, 'Prlv Mutuelle Alan')], fichiers: [{ nom: alan }], regles, maintenant: MAINTENANT, echeanciers: { [alan]: lireEcheancier('Cotisation mensuelle : 100,00 €') } }).lignes;
+  assert.deepEqual(lu.map((l) => l.statut), ['justifié', 'à justifier', 'justifié']);
+  assert.match(lu[1].question, /double/);
 });
 
 test('deux factures pour un débit (somme) ; un papier et son double (.pdf et .msg) ne s’additionnent pas', () => {
