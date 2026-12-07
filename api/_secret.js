@@ -208,3 +208,109 @@ export function avecSecretsMasques(run, o = {}) {
 
 /** Numéros de téléphone masqués (« envoyé par SMS au 06 12 34 56 78 » → « au •••• ») : écran des sites, champ mode. @param {string} t */
 export const masquerTelephones = (t) => String(t ?? '').replace(/(?<![\d+])(?:\+33[ .-]?[1-9]|0[1-9])(?:[ .-]?\d\d){4}(?!\d)/g, MASQUE);
+
+
+// ---------- Formes de jetons et objets : sauvegarde et export complet (07/12, CON2) ----------
+// Les règles de V3 ci-dessus restent telles quelles ; ce bloc s'y ajoute : formes de jetons et de clés (JWT, AIza, Bearer, champ
+// secret en JSON, cryptogramme de carte…), prioritaires sur les passages de V3 quand ils se chevauchent.
+const NOMS_JSON = '[A-Za-z_]*(?:token|password|passwd|pwd|secret|apikey|api_key|mdp|mot_de_passe|authorization|cookie|cvv)[A-Za-z_]*';
+const LOGIN = /(?:login\.microsoftonline\.com|login\.live\.com|accounts\.google\.com|\/oauth2?\/|\/authorize|\/callback|\/auth\b)/i;
+/** Formes d'un jeton ou d'une clé : [nom, motif, groupe de la valeur (absent = tout)] @type {[string, RegExp, number?][]} */
+export const FORMES = [
+  ['jeton JWT', /eyJ[\w-]{6,}(?:\r?\n[\w-]+)*\.[\w-]{6,}(?:\r?\n[\w-]+)*(?:\.[\w-]+(?:\r?\n[\w-]+)*)?/g],
+  ['clé d’API', /(?<![\w-])(?:sk|rk)-[A-Za-z0-9_-]{16,}/g],
+  ['clé Google', /(?<![\w-])AIza[0-9A-Za-z_-]{30,}/g],
+  ['clé de la base', /(?<![\w-])sb_secret_[A-Za-z0-9_-]{10,}/g],
+  ['jeton GitHub', /(?<![\w-])gh[pousr]_[A-Za-z0-9]{20,}/g],
+  ['jeton Slack', /(?<![\w-])xox[abprs]-[A-Za-z0-9-]{10,}/g],
+  ['clé AWS', /(?<![\w-])AKIA[0-9A-Z]{16}(?![\w-])/g],
+  ['jeton Microsoft', /(?<![\w.-])0\.A[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g],
+  ['jeton Microsoft', /(?<![\w.-])M\.C\d{1,4}_[A-Za-z0-9_.!*$-]{20,}/g],
+  ['clé privée', /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g],
+  ['jeton Bearer', /\bBearer\s+([A-Za-z0-9._~+/=-]{16,})/gi, 1],
+  ['champ secret en JSON', new RegExp(`\\\\?"${NOMS_JSON}\\\\?"\\s*:\\s*\\\\?"((?:[^"\\\\]|\\\\(?!"))+)\\\\?"`, 'gi'), 1],
+  ['paramètre secret d’une adresse', /[?&](?:access_token|refresh_token|id_token|token|apikey|api_key|key|sig|signature|client_secret|password|pwd)=([^&\s"'<>]+)/gi, 1],
+  ['cryptogramme de carte', /(?<![a-z])(?:cvv2?|cvc|cryptogrammes?(?:\s+visuel)?)\s*[:=]?\s*(\d{3,4})(?!\d)/gi, 1],
+  ['code d’OAuth', /[?&]code=([^&\s"'<>]+)/gi, 1]
+];
+/** ?code= : code d'OAuth seulement (adresse de connexion avant, ou valeur de 20 signes et plus). @param {string} s @param {RegExpMatchArray} m */
+const codeOAuth = (s, m) => m[1].length >= 20 || LOGIN.test((s.slice(Math.max(0, Number(m.index) - 300), Number(m.index)).split(/[\s"'<>]/).pop() || ''));
+/** Passages des formes de jeton dans le texte (positions d'origine) ; une valeur déjà masquée est laissée. @param {string} s */
+export function passagesFormes(s) {
+  const out = [];
+  for (const [nom, re, groupe] of FORMES) for (const m of s.matchAll(re)) {
+    if (nom === 'code d’OAuth' && !codeOAuth(s, m)) continue;
+    const v = groupe ? m[groupe] : m[0];
+    if (!v || v.startsWith(MASQUE) || v === '[retiré]') continue;
+    const d = Number(m.index) + (groupe ? m[0].lastIndexOf(v) : 0);
+    out.push({ debut: d, fin: d + v.length, ressemble: true, nom });
+  }
+  return out;
+}
+/** Passages des formes de jeton et des règles de V3, réunis quand ils se chevauchent (rien n'est perdu). @param {any} t */
+export function passagesTout(t) {
+  const s = String(t ?? '');
+  /** @type {{ debut: number, fin: number, nom?: string }[]} */
+  const out = [];
+  for (const x of [...passagesFormes(s), ...passagesSecrets(s)].sort((a, b) => a.debut - b.debut || b.fin - a.fin)) {
+    const d = out[out.length - 1];
+    if (d && x.debut < d.fin) { if (x.fin > d.fin) d.fin = x.fin; } else out.push({ ...x });
+  }
+  return out;
+}
+/** Comme masquerSecrets (V3), formes de jetons comprises → { texte, n }. @param {any} t */
+export function masquerTexte(t) {
+  const s = String(t ?? '');
+  let out = '', i = 0, n = 0;
+  for (const x of passagesTout(s)) { if (x.debut < i) { i = Math.max(i, x.fin); continue; } out += s.slice(i, x.debut) + MASQUE; i = x.fin; n++; }
+  return { texte: out + s.slice(i), n };
+}
+
+export const RETIRE = '[retiré]';
+// Champ secret par son NOM entier : mots séparés par _ - . : espace ou majuscule (« refreshToken » → refresh, token)
+const MOTS_CHAMP = new Set(['token', 'tokens', 'jeton', 'jetons', 'secret', 'secrets', 'password', 'passwords', 'passwd', 'pwd', 'mdp', 'motdepasse', 'authorization', 'cookie', 'cookies', 'apikey', 'cvv', 'cvc', 'otp', 'digicode', 'passphrase']);
+/** Vrai si le nom d'un champ (ou une clé d'état « graph:jeton ») désigne un secret : « accessible », « refresh_le » non. @param {any} k */
+export function nomSecret(k) {
+  const mots = String(k ?? '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  return mots.some((w) => MOTS_CHAMP.has(w)) || mots.join('').includes('motdepasse')
+    || ((mots.includes('api') || mots.includes('client')) && mots.some((w) => w === 'key' || w === 'cle' || w === 'secret'));
+}
+/** Retire toute valeur dont le nom de champ est un secret. @param {any} v @param {number} [profondeur] @returns {any} */
+export function sansSecrets(v, profondeur = 0) {
+  if (profondeur > 8 || v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => sansSecrets(x, profondeur + 1));
+  /** @type {Record<string, any>} */
+  const o = {};
+  for (const [k, x] of Object.entries(v)) o[k] = nomSecret(k) ? RETIRE : sansSecrets(x, profondeur + 1);
+  return o;
+}
+/** sansSecrets + masquerTexte sur chaque texte (noms de champs compris). @param {any} v @param {number} [profondeur] @returns {any} */
+export function masquerObjet(v, profondeur = 0) {
+  if (typeof v === 'string') return masquerTexte(v).texte;
+  if (profondeur > 12 || v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map((x) => masquerObjet(x, profondeur + 1));
+  /** @type {Record<string, any>} */
+  const o = {};
+  for (const [k, x] of Object.entries(v)) o[masquerTexte(k).texte] = nomSecret(k) ? RETIRE : masquerObjet(x, profondeur + 1);
+  return o;
+}
+// Recherche large (signale sans bloquer) : chaîne sans espace de 24 signes et plus, lettres ET chiffres mêlés ; hors chemins,
+// noms de fichiers, clés « a:b », adresses, e-mails, empreintes hexadécimales et identifiants UUID.
+const LARGE = /[A-Za-z0-9_\-+/=.:@\\]{24,}/g;
+/** @param {string} c */
+export function ressembleSecret(c) {
+  if (!/[A-Za-z]/.test(c) || !/\d/.test(c) || /[/\\@:]/.test(c) || /\.[A-Za-z][A-Za-z0-9]{1,4}$/.test(c) || /^https?:/i.test(c)) return false;
+  return !/^[0-9a-f]{32,}$/i.test(c) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c);
+}
+/**
+ * Relecture d'un texte exporté → { bloquants, signalements }. bloquants : passages que les règles de ce fichier masqueraient
+ * encore (un seul = export refusé) ; signalements : longues chaînes qui pourraient être un secret inconnu (dites, sans bloquer).
+ * formes : seulement les formes de jeton (PDF, où les mots sont codés autrement). @param {string} texte @param {{ formes?: boolean }} [o]
+ */
+export function secretsRestants(texte, { formes = false } = {}) {
+  const s = String(texte ?? '');
+  const p = formes ? passagesFormes(s) : passagesTout(s);
+  const bloquants = [...new Set(p.filter((x) => s.slice(x.debut, x.fin).replace(/[•\s"'»”)}\]]/g, '') !== '').map((x) => /** @type {any} */ (x).nom || 'mot de passe ou code écrit'))];
+  const signalements = [...s.matchAll(LARGE)].map((m) => m[0]).filter(ressembleSecret);
+  return { bloquants, signalements };
+}

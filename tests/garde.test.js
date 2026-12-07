@@ -16,9 +16,10 @@ test('sauvegarde : jamais de jeton ni de mot de passe dans le fichier', async ()
 
 test('sauvegarde : pages de 1 000 lignes jusqu’à la fin ; table inconnue refusée', async () => {
   const vus = [];
-  const r = await pageSauvegarde('qg_taches', 2, async (t, debut, n) => { vus.push([t, debut, n]); return Array.from({ length: n }, (_, i) => ({ id: i })); });
-  assert.deepEqual(vus[0], ['qg_taches', 2 * PAGE, PAGE]);
-  assert.equal(r.fin, false);
+  // 07/12 (2e relecture CON2) : lecture par clé croissante (« > dernier lu »), plus par position
+  const r = await pageSauvegarde('qg_taches', 'id-41', async (t, debut, n, select, apres) => { vus.push([t, n, apres]); return Array.from({ length: n }, (_, i) => ({ id: 'id-' + (42 + i) })); });
+  assert.deepEqual(vus[0], ['qg_taches', PAGE, 'id-41']);
+  assert.deepEqual([r.fin, r.dernier], [false, 'id-' + (41 + PAGE)]);
   await assert.rejects(pageSauvegarde('qg_memoire', 0, async () => []), /table inconnue/);
   for (const t of ['qg_taches', 'qg_relances', 'qg_questions', 'qg_historique']) assert.ok(TABLES_SAUVEGARDE.includes(t));
 });

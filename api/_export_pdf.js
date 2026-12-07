@@ -12,10 +12,12 @@ const LARGEUR = 100, LIGNES_PAGE = 72, TAILLE = 8, INTERLIGNE = 10, MARGE = 40, 
 const WINANSI = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
   '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
 
+const EMOJI = / ?(?:(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[\u200d\ufe0e\ufe0f\u20e3])+/gu;
 // Texte → une ligne d'opérateur PDF : caractères WinAnsi (hors ASCII en octal), ( ) \ échappés, le reste « ? »
 function chaine(s) {
   let o = '';
-  for (const c of String(s).normalize('NFC').replace(/[  \t]/g, ' ')) {
+  // 07/12 (relecture) : émoji (et ses liants, variantes, teintes, avec l'espace qui le précède) retiré proprement, pas « ? »
+  for (const c of String(s).normalize('NFC').replace(EMOJI, '').replace(/[  \t]/g, ' ')) {
     const n = c.codePointAt(0) || 0;
     const b = n >= 0x20 && n < 0x7f ? n : WINANSI[c] || (n >= 0xa0 && n <= 0xff ? n : 0x3f);
     o += b === 0x28 || b === 0x29 || b === 0x5c ? '\\' + String.fromCharCode(b) : b < 0x7f ? String.fromCharCode(b) : '\\' + b.toString(8).padStart(3, '0');
@@ -33,7 +35,7 @@ function couper(l) {
   out.push(reste);
   return out;
 }
-const euros = (c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${String(Math.abs(c) % 100).padStart(2, '0')}`;
+export const euros = (/** @type {number} */ c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')},${String(Math.abs(c) % 100).padStart(2, '0')}`;
 const col = (v, n, droite = false) => { const s = String(v ?? '').slice(0, n); return droite ? s.padStart(n) : s.padEnd(n); };
 
 /**
@@ -49,8 +51,8 @@ export function lignesExport({ fec = [], fiches = [], registre = {}, decisions =
   for (const f of fec) {
     const r = ecrituresCSV(f.texte, f), lignes = lireCSV(r.csv).lignes;
     nEcr += lignes.length;
-    l.push(`${f.societe} ${f.an} : ${lignes.length} lignes`, `${col('Date', 8)} ${col('Jnl', 4)} ${col('Compte', 9)} ${col('Pièce', 10)} ${col('Libellé', 40)} ${col('Débit', 12, true)} ${col('Crédit', 12, true)}`);
-    for (const e of lignes) l.push(`${col(e.EcritureDate, 8)} ${col(e.JournalCode, 4)} ${col(e.CompteNum, 9)} ${col(e.PieceRef, 10)} ${col(e.EcritureLib, 40)} ${col(e.Debit ?? e.Montant, 12, true)} ${col(e.Credit ?? e.Sens, 12, true)}`);
+    l.push(`${f.societe} ${f.an} : ${lignes.length} lignes`, `${col('Date', 10)} ${col('Jnl', 4)} ${col('Compte', 9)} ${col('Pièce', 10)} ${col('Libellé', 40)} ${col('Débit', 12, true)} ${col('Crédit', 12, true)}`);
+    for (const e of lignes) l.push(`${col(e.EcritureDate, 10)} ${col(e.JournalCode, 4)} ${col(e.CompteNum, 9)} ${col(e.PieceRef, 10)} ${col(e.EcritureLib, 40)} ${col(e.Debit ?? e.Montant, 12, true)} ${col(e.Credit ?? e.Sens, 12, true)}`);
     l.push(`Total ${f.societe} ${f.an} : débit ${euros(r.debit)} €, crédit ${euros(r.credit)} €${r.debit === r.credit ? ' (équilibré)' : ' (DÉSÉQUILIBRÉ)'}`, ...(r.illisibles && r.illisibles.length ? [`  lignes illisibles du FEC : ${r.illisibles.join(', ')}`] : []), '');
   }
   let avecEmp = 0;
@@ -72,7 +74,13 @@ export function lignesExport({ fec = [], fiches = [], registre = {}, decisions =
 /** Export PDF (pur) → { pdf: Buffer, resume }. @param {Parameters<typeof lignesExport>[0]} d */
 export function exportPDF(d) {
   const { lignes, resume } = lignesExport(d);
-  const pages = [];
+  return { pdf: pdfDepuisLignes(lignes), resume };
+}
+
+/** Lignes de texte → PDF (Courier, WinAnsi, 72 lignes par page, numéro de page) ; lignes trop longues coupées. 07/12 : sorti
+ * d'exportPDF pour les récapitulatifs par année et par société (api/_export_tables.js). @param {string[]} brutes @returns {Buffer} */
+export function pdfDepuisLignes(brutes) {
+  const lignes = brutes.flatMap(couper), pages = [];
   for (let i = 0; i < lignes.length; i += LIGNES_PAGE) pages.push(lignes.slice(i, i + LIGNES_PAGE));
   const n = pages.length, objets = [];
   // 1 catalogue, 2 pages, 3 police ; puis pour chaque page : la page et son contenu
@@ -90,7 +98,7 @@ export function exportPDF(d) {
   const xref = s.length;
   s += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${pos.map((p) => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}`;
   s += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return { pdf: Buffer.from(s, 'latin1'), resume };
+  return Buffer.from(s, 'latin1');
 }
 
 /** Relecture de la structure d'un PDF (en-tête, table des objets, nombre de pages) → { ok, ecarts } @param {Buffer} buf */

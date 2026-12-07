@@ -1,41 +1,96 @@
 // Garde de l'appli (04/12, bonnes pratiques 6.5 et 6.3) : sauvegarde de la base et alerte quand un robot échoue.
 // Appelé seulement par les robots GitHub (jeton signé, vérifié dans home.js par vientDeGithub), op=garde.
-//  - quoi=sauvegarde : une page (1 000 lignes) d'une table du cœur ; le robot `sauvegarde` les met bout à bout
-//    et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons et mots de passe retirés).
+//  - quoi=sauvegarde : une page (1 000 lignes, par clé croissante) d'une table du cœur ; le robot `sauvegarde` les met bout à
+//    bout et garde le fichier 90 jours dans GitHub (gratuit). Aucun secret n'en sort (jetons retirés, textes masqués).
+//  - quoi=compte : total recompté ; quoi=signaler : tâche unique mise à jour (secret trouvé, longues chaînes à vérifier).
 //  - quoi=alerte : un robot a échoué (ou l'appli ne répond plus après une mise en ligne) → une tâche du jour pour
 //    Franck, une seule par robot et par jour, avec le lien du passage raté, + une ligne de journal.
 import { DEMANDES } from './_config.js';
 export const TABLES_SAUVEGARDE = ['qg_taches', 'qg_relances', 'qg_questions', 'qg_dossiers', 'qg_historique', 'qg_mails_suivis', 'qg_etat', 'qg_pieces']; // 05/12 : + fiches des pièces (choix de Franck dedans)
 export const PAGE = 1000;
-const SECRET = /token|jeton|secret|password|mot_?de_?passe|refresh|access|cle_?api|apikey|authorization|cookie/i;
-
-// Retire de la sauvegarde toute valeur qui ressemble à un secret (clé ou nom de champ).
-export function sansSecrets(v, profondeur = 0) {
-  if (profondeur > 8 || v === null || typeof v !== 'object') return v;
-  if (Array.isArray(v)) return v.map((x) => sansSecrets(x, profondeur + 1));
-  const o = {};
-  for (const [k, x] of Object.entries(v)) o[k] = SECRET.test(k) ? '[retiré]' : sansSecrets(x, profondeur + 1);
-  return o;
-}
+// 07/12 (CON2) : règles des secrets dans api/_secret.js (partagées avec l'export complet, scripts/export-compta.mjs)
+import { nomSecret, sansSecrets, masquerObjet } from './_secret.js'; // sansSecrets : gardé pour les appelants
+export { sansSecrets };
 // qg_etat : une ligne dont la clé parle d'un jeton est retirée entière.
-export const ligneGardee = (table, l) => !(table === 'qg_etat' && SECRET.test(String(l.cle || '')));
+export const ligneGardee = (table, l) => !(table === 'qg_etat' && nomSecret(String(l.cle || '')));
 
-export async function pageSauvegarde(table, page = 0, lire = lireSupabase) {
+// 07/12 (2e relecture CON2) : la sauvegarde lit par CLÉ croissante (cle pour qg_etat, id sinon ; « > dernier lu »), comme
+// l'export : une ligne ajoutée ou retirée pendant la lecture ne décale rien. Chaque page dit combien de lignes la base a
+// rendues (lues, avant le retrait des lignes de jeton) et, à la 1re page, le total compté par la base (Prefer: count=exact).
+// Décision de Franck (2e relecture) : masquerObjet aussi ici (un mot de passe n'a pas sa place dans la base ; le texte masqué
+// est perdu à la restauration, c'est accepté) ; « masquees » = cases de texte masquées dans la page (le robot les compte par
+// table, les écrit dans restauration.txt et fait une tâche « secret trouvé dans <table>, à retirer »).
+export const cleDe = (/** @type {string} */ table) => (table === 'qg_etat' ? 'cle' : 'id');
+/** Nombre de textes changés par le masquage (avant → après), noms de champs secrets non comptés. @param {any} a @param {any} b @returns {number} */
+export function casesMasquees(a, b, profondeur = 0) {
+  if (typeof a === 'string') return a !== b ? 1 : 0;
+  if (!a || typeof a !== 'object' || !b || typeof b !== 'object' || profondeur > 12) return 0;
+  if (Array.isArray(a)) return a.reduce((s, x, i) => s + casesMasquees(x, b[i], profondeur + 1), 0);
+  return Object.entries(a).reduce((s, [k, x]) => s + (nomSecret(k) ? 0 : k in b ? casesMasquees(x, b[k], profondeur + 1) : 1), 0);
+}
+export async function pageSauvegarde(table, apres = '', lire = lireSupabase) {
   if (!TABLES_SAUVEGARDE.includes(table)) throw new Error('table inconnue : ' + table);
-  const n = Math.max(0, Math.floor(Number(page) || 0));
-  const lignes = await lire(table, n * PAGE, PAGE);
-  return { table, page: n, lignes: lignes.filter((l) => ligneGardee(table, l)).map((l) => sansSecrets(l)), fin: lignes.length < PAGE };
+  const lignes = await lire(table, 0, PAGE, '*', String(apres || ''));
+  let masquees = 0;
+  const gardees = lignes.filter((/** @type {any} */ l) => ligneGardee(table, l)).map((/** @type {any} */ l) => { const m = masquerObjet(l); masquees += casesMasquees(l, m); return m; });
+  return { table, apres: apres || null, lignes: gardees, lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1][cleDe(table)] : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, masquees, fin: lignes.length < PAGE };
+}
+/** Total recompté (fin de lecture : lignes lues < total du début mais ≥ total de la fin = accepté, raison écrite). @param {string} table */
+export async function compteTable(table, lire = lireSupabase) {
+  if (!TABLES_SAUVEGARDE.includes(table) && !TABLES_EXPORT[table]) throw new Error('table inconnue : ' + table);
+  const l = await lire(table, 0, 1, cleDe(table), '');
+  return { table, total: /** @type {any} */ (l).total ?? null };
 }
 
-async function lireSupabase(table, debut, nombre) {
+// 07/12 (2e relecture CON2) : tâche unique, mise à jour à chaque nuit (titre, détail, date ; rouverte si elle était faite)
+const SIGNAUX = /** @type {Record<string, (d: string) => { titre: string, detail: string }>} */ ({
+  'secret-sauvegarde': (d) => ({ titre: `Secret trouvé dans ${d.replace(/[\s;]+$/, '').split(/\s*;\s*/).join(', ') || 'la base'}, à retirer`.slice(0, 120), detail: `Sauvegarde de nuit : ${d}. Le texte a été masqué dans la sauvegarde ; retire-le de la base (un mot de passe va dans un gestionnaire de mots de passe).` }),
+  'longues-chaines': (d) => ({ titre: 'Export complet : longues chaînes à vérifier (secret possible)', detail: `Export de nuit : ${d}. Rien n'est bloqué ; regarde si ce sont des secrets (LISEZ-MOI de l'export).` })
+});
+/** @param {{ sujet?: string | null, detail?: string | null }} o @param {{ k?: any, quand?: string }} [deps] */
+export async function signaler({ sujet, detail }, deps = {}) {
+  const f = SIGNAUX[String(sujet)];
+  if (!f) throw new Error('sujet inconnu : ' + sujet);
+  const quand = deps.quand || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const t = f(masquerObjet(String(detail || '').slice(0, 160)));
+  let k = deps.k;
+  if (!k) { const { coeurActif } = await import('./_coeur/robots.js'); if (!coeurActif()) return { ok: false, erreur: 'cœur inactif' }; k = (await import('./_coeur/index.js')).coeur({ qui: 'garde' }); }
+  const r = await k.creerTache({ titre: t.titre, detail: t.detail.slice(0, 200), date: quand, source: 'garde', source_id: `signal:${sujet}`, forcer: true });
+  if (r && r.action === 'maj' && r.tache) await k.base.modifier('qg_taches', r.tache.id, { titre: t.titre, detail: t.detail.slice(0, 200), date: quand, statut: 'ouverte' }, r.tache.version);
+  return { ok: true, action: r && r.action, ...t };
+}
+
+// 07/12 (CON2) : tables lues seulement pour l'export complet (pas restaurées par scripts/restaurer-sauvegarde.sh) ;
+// petites pages (textes longs : réponse sous la limite de Vercel), colonne de recherche tsv laissée de côté,
+// et tout ce qui ressemble à un secret masqué jusque dans les textes (masquerObjet). Lu par CLÉ croissante (id > dernier lu),
+// pas par position : une ligne ajoutée ou retirée pendant la lecture ne décale rien ; total compté à la 1re page.
+export const TABLES_EXPORT = /** @type {Record<string, { select: string, page: number }>} */ ({
+  qg_memoire: { select: 'id,source,titre,personnes,texte,quand,lien,meta,refs,fiche_id,lien_score,maj', page: 50 },
+  qg_discussions: { select: '*', page: 25 }
+});
+export async function pageExport(table, apres = '', lire = lireSupabase) {
+  const t = TABLES_EXPORT[table];
+  if (!t) throw new Error('table inconnue : ' + table);
+  const lignes = await lire(table, 0, t.page, t.select, String(apres || ''));
+  return { table, apres: apres || null, lignes: lignes.map((/** @type {any} */ l) => masquerObjet(l)), lues: lignes.length, dernier: lignes.length ? lignes[lignes.length - 1].id : null, total: apres ? null : /** @type {any} */ (lignes).total ?? null, fin: lignes.length < t.page };
+}
+
+// apres (texte, '' = depuis le début) : lecture par clé (id > apres, ordre des id) ; absent : par position (Range).
+// total : compté par la base (count=exact).
+/** @param {string} table @param {number} debut @param {number} nombre @param {string} [select] @param {string} [apres] */
+async function lireSupabase(table, debut, nombre, select = '*', apres = undefined) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const cle = (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   if (!url || !cle) throw new Error('base pas branchée');
-  const r = await fetch(`${url}/rest/v1/${table}?select=*&order=${table === 'qg_etat' ? 'cle' : 'id'}.asc`, {
-    headers: { apikey: cle, Authorization: 'Bearer ' + cle, Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }
+  const ordre = table === 'qg_etat' ? 'cle' : 'id';
+  const parCle = apres !== undefined;
+  const r = await fetch(`${url}/rest/v1/${table}?select=${select}&order=${ordre}.asc${parCle ? `${apres ? `&${ordre}=gt.${encodeURIComponent(String(apres))}` : ''}&limit=${nombre}` : ''}`, {
+    headers: { apikey: cle, Authorization: 'Bearer ' + cle, Prefer: 'count=exact', ...(parCle ? {} : { Range: `${debut}-${debut + nombre - 1}`, 'Range-Unit': 'items' }) }
   });
   if (!r.ok && r.status !== 206 && r.status !== 416) throw new Error(`base ${r.status}`);
-  return r.status === 416 ? [] : r.json();
+  const m = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || '');
+  const lignes = r.status === 416 ? [] : await r.json();
+  return Object.assign(Array.isArray(lignes) ? lignes : [], { total: m ? Number(m[1]) : null });
 }
 
 // Vrai schéma de la base (tables qg_*, colonnes, fonctions rpc et paramètres), lu dans la description OpenAPI publiée par la base.

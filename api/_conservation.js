@@ -123,9 +123,25 @@ export async function verifierEchantillon(echantillon, registre, { telecharger, 
 // ---------- CON2 : export CSV ----------
 // texte qui commence par = + - @ (ou tabulation, retour) : préfixé d'une apostrophe, pour qu'un tableur n'en fasse jamais une
 // formule (injection de formule) ; les nombres de l'outil ne sont pas touchés. relu par montantCSV (apostrophe retirée).
+// 07/12 : dates lisibles par Excel en France (JJ/MM/AAAA ; avec l'heure de Paris si la valeur en a une) ; montant négatif
+// écrit « -12,50 » (un nombre, pas une formule) laissé tel quel.
+const PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** Date ISO (AAAA-MM-JJ ou AAAA-MM-JJTHH:MM…) ou FEC (AAAAMMJJ, fec: true) → « JJ/MM/AAAA [HH:MM:SS] » ; autre valeur rendue telle quelle. @param {any} v @param {{ fec?: boolean }} [o] */
+export function dateFR(v, { fec = false } = {}) {
+  const s = String(v ?? '');
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) || (fec ? /^(\d{4})(\d{2})(\d{2})$/.exec(s) : null);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  m = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/.exec(s);
+  if (!m) return v;
+  const d = new Date(m[3] ? s.replace(' ', 'T') : s.replace(' ', 'T') + 'Z'); // sans fuseau : temps universel (comme la base)
+  return Number.isNaN(d.getTime()) ? v : PARIS.format(d).replace(',', '');
+}
 const cellule = (/** @type {any} */ v) => {
   if (v == null) return '';
-  const s = typeof v === 'number' ? String(v).replace('.', ',') : /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
+  // 07/12 (relecture) : plus de conversion de date ici (seulement pour les champs de date, par l'appelant) ; un texte qui commence
+  // déjà par « '= » reçoit aussi son apostrophe (relu à l'identique : une seule apostrophe retirée)
+  const t = v;
+  const s = typeof t === 'number' ? String(t).replace('.', ',') : /^-\d[\d ]*(,\d+)?$/.test(String(t)) ? String(t) : /^'*[=+\-@\t\r]/.test(String(t)) ? `'${t}` : String(t);
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Tableau d'objets → CSV (UTF-8 avec BOM pour Excel, « ; », fins de ligne CRLF, nombres à virgule) @param {any[]} lignes @param {string[]} colonnes */
@@ -159,6 +175,8 @@ export function montantCSV(v) {
   const n = Number(t);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
+/** Centimes → « 1234,56 » (toujours 2 chiffres après la virgule, relu par montantCSV) @param {number} c */
+export const eurosCSV = (c) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')}`;
 /** Débit et crédit d'une ligne d'écriture : colonnes Debit/Credit, ou Montant + Sens (art. A47 A-1 du LPF : D/C ou +1/-1). @param {Record<string, any>} l */
 export function debitCredit(l) {
   if ('Debit' in l || 'Credit' in l) return { debit: montantCSV(l.Debit), credit: montantCSV(l.Credit) };
@@ -182,7 +200,7 @@ export function ecrituresCSV(texte, { societe, an }) {
   const lignes = brut.slice(1).map((l, i) => {
     const c = l.split(sep);
     const o = /** @type {Record<string, any>} */ ({ Societe: societe, Annee: an });
-    en.forEach((k, j) => { o[k] = (c[j] ?? '').trim(); });
+    en.forEach((k, j) => { o[k] = (c[j] ?? '').trim(); if (/Date|Let$/.test(k)) o[k] = dateFR(o[k], { fec: true }); }); // 07/12 : AAAAMMJJ → JJ/MM/AAAA
     const dc = debitCredit(o);
     if (dc.debit === null || dc.credit === null) illisibles.push(i + 2); else { debit += dc.debit; credit += dc.credit; }
     return o;
@@ -195,7 +213,7 @@ export const COLONNES_PIECES = ['id', 'nom', 'dossier', 'modifie', 'bien', 'type
 export function piecesCSV(fiches, registre = {}) {
   const lignes = (fiches || []).map((f) => {
     const e = registre[f.id] || {};
-    return { ...f, montant_euros: f.montant_centimes == null ? null : f.montant_centimes / 100, sha256: e.sha256 || null, taille: e.taille ?? null, empreinte_le: e.le || null };
+    return { ...f, modifie: dateFR(f.modifie), lu_le: dateFR(f.lu_le), montant_euros: f.montant_centimes == null ? null : eurosCSV(f.montant_centimes), sha256: e.sha256 || null, taille: e.taille ?? null, empreinte_le: e.le ? dateFR(e.le) : null };
   });
   return { csv: enCSV(lignes, COLONNES_PIECES), lignes: lignes.length, avecEmpreinte: lignes.filter((l) => l.sha256).length };
 }
