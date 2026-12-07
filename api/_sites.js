@@ -92,7 +92,7 @@ export function controlerSaisie(entree, { partiel = false, modules = modulesPerm
     const t = String(v ?? '').normalize('NFC').trim(); // V8 : même écriture des accents partout (contrôle et comparaison)
     if (t.length > LONGUEUR[k]) return { erreur: `champ « ${k} » trop long (${LONGUEUR[k]} caractères au plus)` };
     if (k !== 'connexion' && SECRET_VALEUR.test(t)) return { erreur: `champ « ${k} » refusé : il contient un mot de passe ou un code (SEC3), à garder dans un gestionnaire de mots de passe` };
-    valeurs[k] = k === 'mode' ? masquerTelephones(t) : t; // 6e relecture : n° de téléphone d'un mode (« code envoyé par SMS au 06… ») masqué
+    valeurs[k] = k === 'mode' ? masquerTelephones(t) : k === 'paiement' ? masquerLibelle(t) : t; // 3e relecture du 07/12 : IBAN ou n° de carte d'un paiement masqué dès la saisie // 6e relecture : n° de téléphone d'un mode (« code envoyé par SMS au 06… ») masqué
   }
   if (!partiel && !valeurs.site) return { erreur: 'il manque le nom du site' };
   if ('site' in valeurs && !valeurs.site) return { erreur: 'le nom du site ne peut pas être vide' };
@@ -253,10 +253,10 @@ const manquants = (s) => CINQ_CHAMPS.filter((k) => !String(s[k] || '').trim());
 /** Tableau de l'écran : une ligne par site (ouverts d'abord), 6 champs de l'outil + statut ; la Description est jointe telle quelle pour l'affichage. */
 export function tableauSites(liste, descriptions, auj, paiements = null) {
   return [...liste].sort((a, b) => Number(!!a.clos) - Number(!!b.clos) || a.site.localeCompare(b.site, 'fr')).map((s) => ({ s, paye: paiements ? payeParReleve(s, paiements) : null })).map(({ s, paye }) => ({
-    sources: s.sources || {}, payeParReleve: paye, surete: casesSures(s, paye),
+    sources: masquerSources(s.sources), payeParReleve: paye, surete: casesSures(s, paye),
     // « Mail qui reçoit » : prouvé par un mail reçu (avec la boîte lue ou non par l'outil), sinon vide avec la raison
     mail: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? { ...s.mail, boite: boiteLue(s.mail.valeur) } : null, mailVide: s.mail && 'enregistrement' in controlerMail(s.mail, s) ? null : String(s.mail_vide || 'aucun mail trouvé'),
-    id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
+    id: s.id, ...Object.fromEntries(CHAMPS_OUTIL.map((k) => [k, k === 'paiement' ? masquerLibelle(s[k] || '') : s[k] || ''])), description: Object.prototype.hasOwnProperty.call(descriptions || {}, s.id) ? descriptions[s.id] : '',
     statut: statutSite(s, auj), alerte: !!s.impossible_depuis && alerteControleImpossible(s.impossible_depuis, auj), controleImpossibleDepuis: s.impossible_depuis || null, ecartEtPanne: ecartOuvert(s) && !!s.impossible_depuis, champsManquants: manquants(s), robot: (({ acces, libelle, validation, raisons }) => ({ acces, libelle, validation, raisons }))(accesRobot(s, (s.cases || []).map((cle) => ({ cle })))), verifie_le: s.verifie_le, confirme_le: s.confirme_le || null, clos: s.clos, cases: s.cases || [], docs: s.docs || [], historique: (s.historique || []).slice(-10)
   }));
 }
@@ -389,11 +389,18 @@ export function listeAttendueAnnees({ liste, annees, auj, etatsParAn = {}, proch
 
 // ---------- Extraction Word « Collecte compta 2026 - sites et sources » ----------
 /** Contenu du Word : une ligne par site (comptes clos compris, pour l'historique), les 7 colonnes ; Description recopiée telle quelle. */
+/** Sources de départ envoyées à l'écran : la valeur du paiement est masquée (IBAN, carte). @param {any} src */
+function masquerSources(src) {
+  const o = { ...(src || {}) };
+  if (o.paiement && typeof o.paiement === 'object') o.paiement = { ...o.paiement, valeur: masquerLibelle(o.paiement.valeur) };
+  return o;
+}
+
 export function extractionWord(liste, descriptions) {
   const d = descriptions || {};
   return {
     titre: TITRE_WORD, colonnes: COLONNES.map(([, t]) => t),
-    lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : String(s[k] || ''))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
+    lignes: [...liste].sort((a, b) => a.site.localeCompare(b.site, 'fr')).map((s) => [...CHAMPS_OUTIL.map((k) => (k === 'site' && s.clos ? `${s.site} (compte clos le ${String(s.clos.le).slice(0, 10)})` : (k === 'paiement' ? masquerLibelle(s[k] || '') : String(s[k] || '')))), Object.prototype.hasOwnProperty.call(d, s.id) ? d[s.id] : ''])
   };
 }
 

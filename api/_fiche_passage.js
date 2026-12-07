@@ -22,7 +22,7 @@ import { secretDeSaisie } from './_secret.js';
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const IMPOTS = /impot|dgfip|franceconnect/;
 // Banques, néobanques, paiement, crypto et courtage reconnus par leur nom (relecture du 07/12 : « shine » seul mot, jamais « Sunshine »)
-export const BANQUE = /banque|\bbank\b|boursobank|credit agricole|\blcl\b|\bbred\b|societe generale|\bsg\b|\bbunq\b|\bn26\b|trade ?republic|boursorama|fortuneo|\bqonto\b|revolut|caisse d.epargne|credit mutuel|\bbnp\b|\bcic\b|hello ?bank|\bshine\b|\bing\b|monabanq|\betoro\b|\bwise\b|\bnickel\b|\bledger\b|bitstack|\blydia\b|sumeria|binance|paypal|coinbase|kraken|bitpanda|crypto|degiro|bourse direct|saxo|interactive brokers|courtage/;
+export const BANQUE = /banque|\bbank\b|boursobank|credit agricole|\blcl\b|\bbred\b|societe generale|\bsg\b|\bbunq\b|\bn26\b|trade ?republic|boursorama|fortuneo|\bqonto\b|revolut|caisse d.epargne|credit mutuel|\bbnp\b|\bcic\b|hello ?bank|\bshine\b|\bing\b|monabanq|\betoro\b|\bwise\b|\bnickel\b|\bledger\b|bitstack|\blydia\b|sumeria|binance|paypal|coinbase|kraken|bitpanda|crypto|degiro|bourse direct|saxo|interactive brokers|courtage|bforbank|\bbourso\b|\bamex\b|american express|younited|cetelem|cofidis|\bfloa\b|\boney\b|klarna|\balma\b|\bstripe\b|sumup|skrill|bitvavo|bybit|\bokx\b|coinhouse|\bmeria\b|bitget|kucoin|\bxtb\b|trading ?212|\bibkr\b|scalable|linxea|yomoni|ramify|\bswan\b|\bblank\b/;
 // Connexion par un autre compte (relecture du 07/12) : cherchée dans le mode collé (sans espaces, tirets ni ponctuation, « + »
 // gardé) pour les noms longs, et mot par mot pour les noms courts (« Live », « Meta », « FC+ », « SSO ») ; en plus de TIERS
 // (pc/sites.mjs, règle du robot des factures).
@@ -59,7 +59,8 @@ export function modeConnexion(mode) {
 
 // Noms des fiches « banque » du robot des factures (pc/sites-factures.json, type « banque ») : une fiche de l'outil qui porte ce
 // nom est une banque même si BANQUE ne la reconnaît pas.
-const BANQUES_FACTURES = (createRequire(import.meta.url)('../pc/sites-factures.json').sites || []).filter((/** @type {any} */ x) => x.type === 'banque').map((/** @type {any} */ x) => sansAccents(x.nom).replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
+const req = createRequire(import.meta.url); // pc/sites-factures.json est aussi dans includeFiles (vercel.json)
+const BANQUES_FACTURES = (req('../pc/sites-factures.json').sites || []).filter((/** @type {any} */ x) => x.type === 'banque').map((/** @type {any} */ x) => sansAccents(x.nom).replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
 const motsSeuls = (t) => ` ${sansAccents(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
 // Banque, plateforme crypto ou de courtage : nom du site (BANQUE), fiche « banque » de pc/sites-factures.json, module
 // « …:banques » (lmnp:banques) ou case de collecte « banque » rattachée au site (docs ou cases de la fiche).
@@ -67,7 +68,9 @@ export const estBanque = (s, docs = []) => BANQUE.test(sansAccents(s.site)) || B
   || /(^|:)banques?$/.test(sansAccents(s.module))
   || [...docs.map((d) => d && d.cle), ...(s.cases || [])].some((c) => /^banques?$/.test(String(c || '').split('|')[1] || ''));
 // Mode qui demande un code (SMS, mail, validation par téléphone ou dans l'appli, double authentification)
-export const MODE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp|double auth|authentification forte|cle digitale|securipass/;
+export const MODE_CODE = /sms|valid|\btel\b|telephone|phone|appli|\bcode|2fa|otp|double auth|authentification forte|cle digitale|securipass|deux etapes|2 etapes|\ba2f\b|\bmfa\b|verification par e-?mail|one-?time|cle de securite|passkey|notification/;
+// Mode qui réserve le site à Franck (jamais, appli seule, pas de site, courrier papier, vide) : « à faire par Franck », même banque
+export const MODE_FRANCK = /jamais|franck seul|seul(ement)? (par )?franck|appli(cation)? seule(ment)?|seulement (par |sur )?l?.?appli|uniquement (par |sur )?l?.?appli|pas de site|sans site|courrier|papier/;
 export const BANQUE_CODE = MODE_CODE; // ancien nom (07/12)
 export const LIBELLE_VALIDATION = 'robot + validation de Franck';
 const HOTES_TIERS =/(^|\.)(google\.[a-z.]+|apple\.com|icloud\.com|facebook\.com|microsoft(online)?\.com|live\.com|outlook\.com|office\.com|franceconnect\.gouv\.fr)$/;
@@ -86,7 +89,10 @@ export function accesRobot(s, docs = []) {
   if (impots) raisons.push('impôts : le robot ne s’y connecte jamais');
   const m = modeConnexion(s.mode), banque = estBanque(s, docs);
   // une banque passe toujours par la validation de Franck : un mode non reconnu (sans autre compte) ne la bloque pas
-  if (m.raison && (m.tiers || !banque)) raisons.push(m.raison);
+  const dejaRefuse = Boolean(m.raison && (m.tiers || !banque));
+  if (dejaRefuse) raisons.push(String(m.raison));
+  const modeVide = !String(s.mode || '').replace(/[\s—–\-.]/g, '');
+  if (!dejaRefuse && (modeVide || MODE_FRANCK.test(sansAccents(s.mode)))) raisons.push(`mode « ${String(s.mode || '').trim() || 'vide'} » : à faire par Franck (le robot n’y va pas, même pour une banque)`);
   if (HOTES_TIERS.test(hote)) raisons.push(`adresse d’un autre compte (${hote}) : jamais par le robot`);
   if (!/^https:\/\/[^\s]+$/i.test(adr) || !hote) raisons.push(adr ? 'adresse de connexion pas en https : jamais par le robot' : 'pas d’adresse de connexion https sur la fiche');
   // décision de Franck du 07/12 : jamais « robot » tout court sur une banque, ni sur un site qui demande un code

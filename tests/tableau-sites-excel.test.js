@@ -104,3 +104,51 @@ test('Excel : mêmes cases sûres et même compteur que l’écran ; Payeur masq
   const comptees = ['Site', 'Adresse de connexion', 'Identifiant', 'Mode de connexion', 'Module', PAYEUR, 'Mail qui reçoit'];
   for (const [n, v] of Object.entries(r.verts)) for (const titre of v) assert.ok(comptees.includes(titre), `n° ${n} : ${titre}`);
 });
+
+test('Excel (3e relecture, M3, M5) : chaque case verte est celle de l’écran, site par site ; payeurs masqués par la règle de l’écran', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  const r = lire(f);
+  const dep = JSON.parse(readFileSync(new URL('../config/sites-depart.json', import.meta.url), 'utf8')).sites;
+  const lignes = tableauSites(listeDeDepart().liste, {}, '2026-12-07');
+  const TITRE = { site: 'Site', connexion: 'Adresse de connexion', identifiant: 'Identifiant', mode: 'Mode de connexion', module: 'Module', paiement: 'Payeur (compte, carte, PayPal, IBAN)', mail: 'Mail qui reçoit' };
+  for (const x of dep) {
+    const l = lignes.find((y) => y.site === x.fiche.site.normalize('NFC').trim());
+    assert.ok(l, `n° ${x.n}`);
+    const attendu = CASES_COMPTEES.filter((k) => l.surete[k].sure && (k === 'mail' || k === 'paiement' ? true : String(r.cel[String(x.n)][TITRE[k]] ?? '') === String(l[k]))).map((k) => TITRE[k]).sort();
+    assert.deepEqual([...r.verts[String(x.n)]].sort(), attendu, `n° ${x.n} : mêmes cases vertes qu’à l’écran`);
+  }
+  // le module de l'écran masque les payeurs (aucune copie Python de la règle)
+  const p = spawnSync('node', [new URL('../scripts/preuves-sites.mjs', import.meta.url).pathname], { input: JSON.stringify({ payeurs: { 1: 'NL12BUNQ2061234567', 2: 'IBAN FR7630006000011234567890189', 3: 'FR76 3000 ….. 7890 189' } }), encoding: 'utf8' });
+  assert.equal(p.status, 0, p.stderr);
+  assert.deepEqual(JSON.parse(p.stdout).payeurs, { 1: 'NL•• •••• 4567', 2: 'IBAN FR•• •••• 0189', 3: '…0189' });
+  const src = readFileSync(SCRIPT, 'utf8');
+  assert.doesNotMatch(src, /def (enregistrement_ok|mail_ok|masquer|source_ok)\b/, 'plus de copie des règles en Python');
+});
+
+test('Excel (3e relecture, M7) : N° en double, colonne ou onglet inconnu = rien écrit ; commentaire, lien et hauteur de ligne gardés', { skip: !OK && 'python3 + openpyxl absents' }, () => {
+  for (const [nom, code, motif] of [
+    ['N° en double', `s.append([5] + [None] * (len(t) - 1))`, /N° en double : 5/],
+    ['colonne inconnue', `s.cell(row=3, column=len(t) + 1).value = 'Ma colonne'`, /colonne inconnue : Ma colonne/],
+    ['onglet inconnu', `w.create_sheet('Notes perso')`, /onglet inconnu : Notes perso/]]) {
+    const d = dossier(), f = join(d, 'tableau.xlsx');
+    assert.equal(lancer(f, '--premier').status, 0);
+    ecrire(f, code);
+    const avant = statSync(f).mtimeMs, taille = statSync(f).size;
+    const res = lancer(f);
+    assert.notEqual(res.status, 0, nom); assert.match(res.stdout, motif, nom); assert.match(res.stdout, /rien n’est écrit/, nom);
+    assert.equal(statSync(f).mtimeMs, avant, nom); assert.equal(statSync(f).size, taille, nom);
+  }
+  const d = dossier(), f = join(d, 'tableau.xlsx');
+  assert.equal(lancer(f, '--premier').status, 0);
+  ecrire(f, `from openpyxl.comments import Comment
+c = ligne(8)[t.index('Description')]; c.value = 'voir le contrat'; c.comment = Comment('note cachée de Franck', 'Franck'); c.hyperlink = 'https://exemple.invalid/contrat'
+s.row_dimensions[ligne(8)[0].row].height = 63`);
+  assert.equal(lancer(f).status, 0);
+  const r = JSON.parse(py(`import sys, json
+from openpyxl import load_workbook
+s = load_workbook(sys.argv[1])['Sites']; t = [c.value for c in s[3]]; i = t.index('Description')
+l = next(l for l in s.iter_rows(min_row=4) if l[0].value == 8)
+print(json.dumps({'v': l[i].value, 'com': l[i].comment.text if l[i].comment else None, 'lien': l[i].hyperlink.target if l[i].hyperlink else None, 'h': s.row_dimensions[l[0].row].height}))`, f));
+  assert.deepEqual(r, { v: 'voir le contrat', com: 'note cachée de Franck', lien: 'https://exemple.invalid/contrat', h: 63 });
+});

@@ -28,11 +28,12 @@ const ALIAS_CATALOGUE = /** @type {Record<string, string>} */ ({ claude: 'anthro
  * FREE NOW (VTC) n'est pas Free ; jus d'orange ou Orange Bank ne sont pas l'opérateur ; MAKE UP FOR EVER n'est pas Make ;
  * Xbox n'est pas Microsoft 365 ; Uber Eats n'est pas une course Uber ; Prime Video n'est pas un achat Amazon ; un hôtel payé sur
  * Booking.com (par carte, ou « hôtel » dans le libellé) n'est pas l'extranet Booking des locations ; AWS (Amazon Web Services)
- * n'est pas un achat Amazon ; Bolt Food n'est pas une course Bolt.
+ * n'est pas un achat Amazon ; Bolt Food n'est pas une course Bolt ; EDF n'est pas Saur. Reprises pour l'expéditeur d'un mail (controlerMail).
  */
 export const EXCLUS_RELEVE = Object.freeze([
   ['free', /\bfree ?now\b/], ['orange', /\bjus\b|orange ?bank/], ['make', /make ?up|\bfor ?ever\b/], ['microsoft', /xbox|game ?pass|minecraft|\bstore\b/],
-  ['uber', /\beats\b/], ['amazon', /prime ?video|\baws\b|web ?services/], ['booking', /hotel|\bcarte\b|\bcb\b/], ['bolt', /bolt ?food|\bfood\b/]
+  ['uber', /\beats\b|uber ?eats/], ['amazon', /prime ?video|\baws\b|web ?services/], ['booking', /hotel|\bcarte\b|\bcb\b/], ['bolt', /bolt ?food|\bfood\b/],
+  ['saur', /\bedf\b/]
 ]);
 /** Premier mot du marchand d'une ligne de la table (clé du catalogue d'abord). @param {any} r */
 function premierMotMarchand(r) {
@@ -40,16 +41,29 @@ function premierMotMarchand(r) {
   if (/^fci-/.test(cle)) { const id = cle.slice(4); return { mot: ALIAS_CATALOGUE[id] || id, catalogue: true }; }
   return { mot: norm(cle || r.marchand).split(/[^a-z0-9+]+/).filter(Boolean)[0] || '', catalogue: false };
 }
+// IBAN (règle générale, 3e relecture du 07/12) : 2 lettres, 2 chiffres, puis 11 à 30 caractères (lettres et chiffres, avec
+// espaces, points, tirets ou caractères de masque « … • * ») ; les mots sans chiffre qui suivent (« LOYER ») ne sont pas pris.
+const IBAN = /\b([a-z]{2})(\d{2})([a-z0-9 .\-…•*]{11,90})/gi;
+function masquerIban(m, pays, _cle, corps) {
+  const morceaux = corps.split(/(\s+)/);
+  let reste = '';
+  while (morceaux.length && (/^\s*$/.test(morceaux[morceaux.length - 1]) || !/\d/.test(morceaux[morceaux.length - 1]))) reste = morceaux.pop() + reste;
+  const garde = morceaux.join(''), car = garde.replace(/[^a-z0-9]/gi, '');
+  if (car.length < 11 || car.length > 30 || (car.match(/\d/g) || []).length < 4) return m;
+  const fin = car.slice(-4).toUpperCase();
+  return `${/[…•*]/.test(garde) ? `…${fin}` : `${pays.toUpperCase()}•• •••• ${fin}`}${reste}`;
+}
 /**
- * Masque d'un libellé de relevé ou d'un payeur avant l'envoi à l'écran (relecture du 07/12) : IBAN abrégé (« FR76 2763 …4242 »)
- * réduit à « …4242 » ; IBAN entier réduit à « FR•• •••• » + 4 derniers caractères ; toute suite de 12 chiffres ou plus (carte,
- * compte, RIB, référence), avec espaces, points, tirets ou * entre les chiffres (carte déjà en partie masquée comprise), réduite à
- * « •••• » + ses 4 derniers chiffres. Même règle dans scripts/tableau-sites-excel.py (masquer). @param {string} t
+ * Masque d'un libellé de relevé ou d'un payeur avant l'envoi à l'écran (relecture du 07/12) : tout IBAN, entier (« FR•• •••• »
+ * + 4 derniers caractères) ou abrégé (« …4242 ») ; toute suite de 12 chiffres ou plus (carte, compte, RIB, référence), avec
+ * espaces, points, tirets ou * entre les chiffres (carte déjà en partie masquée comprise), réduite à « •••• » + ses 4 derniers
+ * chiffres. L'Excel (scripts/tableau-sites-excel.py) passe par cette fonction (scripts/preuves-sites.mjs). @param {string} t
  */
 export function masquerLibelle(t) {
   return String(t ?? '')
+    .replace(IBAN, masquerIban)
+    // IBAN abrégé plus court (« FR76 2763 …4242 ») : seulement « …4242 »
     .replace(/\b[a-z]{2}\d{2}(?:[ .-]?[a-z0-9]{1,4})*[ .-]*[…•*]+[ .-]*([a-z0-9]{4})\b/gi, (_m, fin) => `…${fin.toUpperCase()}`)
-    .replace(/\b([a-z]{2})\d{2}(?:[ .-]?(?=[a-z]{0,3}\d)[a-z0-9]{1,4}){3,8}\b/gi, (m, pays) => { const c = m.replace(/[\s.-]/g, ''); return c.length >= 14 && c.length <= 34 && /\d{6}/.test(c) ? `${pays.toUpperCase()}•• •••• ${c.slice(-4).toUpperCase()}` : m; })
     .replace(/[\d*](?:[ .\-]?[\d*]){10,}[ .\-]?\d/g, (m) => `•••• ${m.replace(/\D/g, '').slice(-4)}`);
 }
 // Qui doit payer d'après le module du site (même vocabulaire que doit_payer de api/_moyen_paiement.js)
@@ -92,30 +106,50 @@ export function payeParReleve(s, table) {
 // en-tête recopié) et, quand le site est connu, si l'expéditeur est du même service (domaine qui porte un mot du nom du site ou
 // de son adresse de connexion). Publicités (mk., marketing., news.…) et mails d'un autre service : refusés.
 export const NATURES_MAIL = Object.freeze(['facture', 'reçu', 'relevé', 'avis d’échéance', 'avis de versement', 'alerte de connexion', 'document disponible']);
-const TRANSFERT = /^\s*(tr|fw|fwd|transf[eé]r[eé]?)\s*:|transf[eé]r|en-t[eê]te .*recopi|mail d.origine/i;
-const PUB = /(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|mailing|campaigns?)\./i;
-const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client']);
-/** L'expéditeur est-il du service du site ? @param {string} de @param {any} site fiche (site, connexion) */
+// 3e relecture du 07/12 : l'objet du mail doit dire la nature déclarée (texte sans accents)
+const OBJET_NATURE = /** @type {Record<string, RegExp>} */ ({
+  facture: /factur|invoice|\bbill/, reçu: /\brecu\b|receipt|accuse de reception|justificatif|commande|paiement|payment/, relevé: /releve|statement|extrait de compte/,
+  'avis d’échéance': /echeanc/, 'avis de versement': /versement|payout|virement/, 'alerte de connexion': /connexion|sign-?in|log ?in|new device|nouvel appareil|securite|security/,
+  'document disponible': /document|nouveau message|disponible/
+});
+const TRANSFERT = /(^|[^a-z])(re|tr|fw|fwd)\s*:|transf[eé]r|en-t[eê]te .*recopi|mail d.origine/i;
+// expéditeurs d'envoi en masse ou publicitaires (sous-domaines infos., e., email., mk.… ; mk-abritel.fr)
+const PUB = /(^|\.)(mk|marketing|news|newsletter|promo|promotions?|offres?|mailing|campaigns?|infos?|e|email|emails)\.|(^|\.)mk-[a-z0-9-]+\./i;
+// domaines de Franck : un mail venu de chez lui ne prouve rien sur le service
+const DOMAINES_FRANCK = /(^|\.)(saintam\.fr|altedis\.com|fci-consulting\.fr)$/i;
+// alerte de connexion reçue depuis les essais du robot (06 et 07/12) : peut venir de nos propres connexions, jamais une preuve
+const ESSAIS_ROBOT_DEPUIS = '2026-12-06';
+// mots qui ne désignent pas un service : villes, « saint », mots vides
+const MOTS_VIDES = new Set(['the', 'les', 'des', 'and', 'par', 'pro', 'perso', 'mail', 'site', 'www', 'compte', 'energie', 'gestion', 'login', 'auth', 'app', 'espace', 'client',
+  'saint', 'sainte', 'maurice', 'arles', 'courbevoie', 'montevrain', 'havre', 'lehavre', 'paris', 'lyon', 'france', 'idf']);
+const sansAcc = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** L'expéditeur est-il du service du site ? (jamais par une ville ni « saint » ; exclusions EXCLUS_RELEVE) @param {string} de @param {any} site fiche (site, connexion) */
 export function expediteurDuSite(de, site) {
   const dom = norm(String(de || '').split('@')[1] || ''), labels = dom.split('.').slice(0, -1).filter(Boolean);
   let hote = ''; try { hote = new URL(String(site.connexion || '')).hostname; } catch { hote = ''; }
   const racines = [...norm(site.site).split(/[^a-z0-9]+/), norm(hote).split('.').slice(-2)[0] || ''].filter((w) => w.length >= 3 && !MOTS_VIDES.has(w));
+  const texte = sansAcc(de).replace(/[@._-]/g, ' ');
+  if (EXCLUS_RELEVE.some(([m, re]) => racines.some((r) => r === m || r.startsWith(String(m))) && /** @type {RegExp} */ (re).test(texte))) return false;
   return labels.some((l) => racines.some((r) => l.includes(r) || (l.length >= 4 && r.includes(l))));
 }
 /**
- * Contrôle d'un « mail qui reçoit » (V1) : enregistrement complet, source = mail reçu du compte (nature connue), jamais un
- * transfert ni une publicité, expéditeur du service du site (si le site est donné), valeur = son destinataire.
+ * Contrôle d'un « mail qui reçoit » (V1) : enregistrement complet, source = mail reçu du compte (nature dite par l'objet), jamais
+ * une réponse ni un transfert, jamais une publicité ni un envoi en masse, jamais un domaine de Franck, jamais une alerte de
+ * connexion des jours d'essais du robot, expéditeur du service du site (si le site est donné), valeur = son destinataire.
  * @param {any} e @param {any} [site] fiche du site (site, connexion)
  * @returns {{ erreur: string } | { enregistrement: { valeur: any, source: any, date: string, methode: string } }}
  */
 export function controlerMail(e, site = null) {
   const c = controlerEnregistrement(e);
   if ('erreur' in c) return c;
-  const src = e.source || {};
+  const src = e.source || {}, objet = sansAcc(src.objet), dom = String(src.de).split('@')[1] || '';
   if (src.type !== 'mail') return { erreur: 'le mail qui reçoit vient d’un mail réellement reçu (source « mail »), jamais de l’identifiant ni d’une autre source' };
-  if (src.transfert || TRANSFERT.test(String(src.objet || '')) || TRANSFERT.test(String(e.methode || ''))) return { erreur: 'mail transféré ou en-tête recopié : `de` doit être l’expéditeur réel du mail qui porte l’id' };
+  if (src.transfert || TRANSFERT.test(String(src.objet || '')) || TRANSFERT.test(String(e.methode || ''))) return { erreur: 'réponse, mail transféré ou en-tête recopié : `de` doit être l’expéditeur réel du mail qui porte l’id' };
   if (!NATURES_MAIL.includes(String(src.nature || ''))) return { erreur: `mail non lié au compte (nature « ${String(src.nature || 'inconnue').slice(0, 40)} ») : il faut une facture, un reçu, un relevé, un avis, une alerte de connexion ou un document disponible` };
-  if (PUB.test(String(src.de).split('@')[1] || '')) return { erreur: 'publicité (adresse d’envoi marketing) : pas un mail du compte' };
+  if (!OBJET_NATURE[src.nature].test(objet)) return { erreur: `l’objet du mail (« ${String(src.objet || '').slice(0, 60)} ») ne dit pas « ${src.nature} »` };
+  if (PUB.test(dom)) return { erreur: 'publicité ou envoi en masse (adresse d’envoi marketing) : pas un mail du compte' };
+  if (DOMAINES_FRANCK.test(dom)) return { erreur: 'mail venu d’un domaine de Franck : ne prouve rien sur le service' };
+  if (src.nature === 'alerte de connexion' && String(src.recu_le) >= ESSAIS_ROBOT_DEPUIS) return { erreur: 'alerte de connexion des jours d’essais du robot (depuis le 06/12) : peut venir de nos propres connexions' };
   if (site && !expediteurDuSite(src.de, site)) return { erreur: `expéditeur ${src.de} d’un autre service que le site « ${String(site.site || '').slice(0, 40)} »` };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.valeur)) || norm(e.valeur) !== norm(src.a)) return { erreur: 'la valeur doit être l’adresse destinataire du mail reçu' };
   return c;

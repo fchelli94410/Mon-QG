@@ -434,7 +434,7 @@ test('07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeu
       assert.equal(x.sources.connexion.date, '2026-12-07');
     } else assert.ok(x.sources && x.sources.connexion_vide && x.sources.connexion_vide.raison && x.sources.connexion_vide.source, `${nom} : vide sans raison`);
   }
-  assert.deepEqual(dep.sites.filter((s) => s.sources && s.sources.connexion && s.sources.connexion.aVerifier).map((s) => s.n), [17, 50]);
+  assert.deepEqual(dep.sites.filter((s) => s.sources && s.sources.connexion && s.sources.connexion.aVerifier).map((s) => s.n), [17, 35, 50]); // n° 35 : claude.ai/login pas écrite sur la page d'aide lue (3e relecture)
   // aucune méthode gardée comme preuve ne dit « supposé », « à vérifier » ou une valeur retouchée
   const { DOUTE } = await import('../api/_verite.js');
   for (const x of dep.sites) for (const e of Object.values(x.sources || {})) if (e && e.methode && !e.aVerifier) assert.doesNotMatch(e.methode.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), DOUTE, `n° ${x.n}`);
@@ -453,7 +453,7 @@ test('07/12 V1 : chaque adresse de connexion remplie le 07/12 a sa source (valeu
 
 test('07/12 V1 : une source dont la valeur n’est pas celle de la fiche, ou sans date, n’est pas gardée ; une modification à la main retire la source', async () => {
   const { listeDeDepart } = await import('../api/_sites.js');
-  const src = { type: 'site', site: 'https://faux.invalid/aide', lu_le: '2026-12-07' };
+  const src = { type: 'site', site: 'https://banque-fausse.invalid/aide', lu_le: '2026-12-07' }; // 3e relecture : page lue du même site que l'adresse
   const r = listeDeDepart({ sites: [
     { fiche: { ...FICHE, site: 'Bonne' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
     { fiche: { ...FICHE, site: 'Autre valeur' }, sources: { connexion: { valeur: 'https://autre.invalid/', source: src, date: '2026-12-07', methode: 'lu' } } },
@@ -470,7 +470,7 @@ test('07/12 V1 : une source dont la valeur n’est pas celle de la fiche, ou san
 
 test('07/12 : liste déjà en base : changer config/sites-depart.json ne la change pas ; l’action « completer » remplit les seuls champs vides, avec leur source', async () => {
   const { completerDepuisDepart, listeDeDepart } = await import('../api/_sites.js');
-  const src = { type: 'site', site: 'https://faux.invalid/aide', lu_le: '2026-12-07' };
+  const src = { type: 'site', site: 'https://banque-fausse.invalid/aide', lu_le: '2026-12-07' }; // 3e relecture : page lue du même site que l'adresse
   const depart = listeDeDepart({ sites: [
     { fiche: { ...FICHE, site: 'Vide en base' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
     { fiche: { ...FICHE, site: 'Rempli en base' }, sources: { connexion: { valeur: FICHE.connexion, source: src, date: '2026-12-07', methode: 'lu' } } },
@@ -484,7 +484,7 @@ test('07/12 : liste déjà en base : changer config/sites-depart.json ne la chan
   const r = completerDepuisDepart(base, depart, '2026-12-07T08:00:00.000Z');
   assert.deepEqual(r.completes.map((c) => [c.site, c.champs]), [['Vide en base', ['connexion']]]);
   assert.equal(r.liste[0].connexion, FICHE.connexion);
-  assert.equal(r.liste[0].sources.connexion.source.site, 'https://faux.invalid/aide');
+  assert.equal(r.liste[0].sources.connexion.source.site, 'https://banque-fausse.invalid/aide');
   assert.equal(statutSite(r.liste[0], '2026-12-07'), 'à revérifier', 'un site vérifié complété repasse à revérifier');
   assert.equal(r.liste[1].connexion, 'https://choix-de-franck.invalid/', 'jamais une valeur écrasée');
   assert.equal(r.liste[2].connexion, '', 'champ de départ sans source : pas recopié');

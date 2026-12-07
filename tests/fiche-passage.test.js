@@ -260,7 +260,7 @@ test('décision du 07/12 : une banque, une crypto ou un courtage n’est jamais 
   const VAL = /validation de Franck sur son téléphone \(SMS ou appli\), en lecture seule/;
   const banque = (site, mode, connexion = 'https://banque.invalid/connexion', module = 'perso', docs = []) => accesRobot({ site, connexion, mode, module }, docs);
   for (const [site, mode] of [['LCL', 'Validation tel'], ['Crédit Agricole Perso', 'Validation tel'], ['BRED', 'Code SMS'], ['bunq', 'Validation tél'], ['Binance', 'Mot de passe + 2FA'],
-    ['N26', 'code reçu'], ['Trade Republic', 'Mot de passe'], ['Banque Fausse', 'Mot de passe seul'], ['PayPal', 'Reçu par mail'], ['BoursoBank', ''], ['ING', 'mot de passe'],
+    ['N26', 'code reçu'], ['Trade Republic', 'Mot de passe'], ['Banque Fausse', 'Mot de passe seul'], ['PayPal', 'Reçu par mail'], ['BoursoBank', 'mdp'], ['ING', 'mot de passe'],
     ['Monabanq', 'mdp'], ['eToro', 'mdp'], ['Wise', 'mdp'], ['Compte Nickel', 'mdp'], ['Ledger', 'mdp'], ['Bitstack', 'mdp'], ['Shine', 'mdp']]) {
     const a = banque(site, mode);
     assert.equal(a.acces, 'validation', `${site} (${mode})`);
@@ -309,4 +309,37 @@ test('décision du 07/12 : une banque, une crypto ou un courtage n’est jamais 
   assert.equal(accesRobot(liste.find((s) => s.site === 'Trade Republic')).acces, 'validation');
   // et aucune fiche dont le mode demande un code n'est « robot »
   for (const s of liste.filter((s) => /sms|code|valid/i.test(s.mode))) assert.notEqual(accesRobot(s).acces, 'robot', s.site);
+});
+
+test('3e relecture du 07/12 (M6, F1, F2, M8) : mode réservé à Franck = « à faire par Franck » même pour une banque ; banques et formes de code ajoutées ; pc/sites-factures.json embarqué', () => {
+  const a = (site, mode, connexion = 'https://compte.invalid/connexion') => accesRobot({ site, connexion, mode, module: 'perso' });
+  // M6 : jamais, Franck seulement, appli seulement, pas de site web, courrier papier, vide (même une banque)
+  for (const mode of ['jamais', 'Franck seulement', 'Appli seulement', 'appli seule', 'pas de site web', 'Courrier papier', '', '—']) {
+    for (const site of ['LCL', 'Binance', 'Booking']) {
+      const x = a(site, mode);
+      assert.equal(x.acces, 'franck', `${site} (${mode})`);
+      assert.equal(x.libelle, 'à faire par Franck', `${site} (${mode})`);
+      assert.ok(x.raisons.some((r) => /à faire par Franck|non reconnu/.test(r)), `${site} (${mode})`);
+      assert.equal(x.raisons.length, new Set(x.raisons).size, `raison en double : ${site} (${mode})`);
+    }
+  }
+  // F1 : nouvelles banques, crypto et courtage reconnues (validation de Franck, jamais robot tout court)
+  for (const site of ['BforBank', 'Bourso', 'Amex', 'American Express', 'Younited', 'Cetelem', 'Cofidis', 'Floa', 'Oney', 'Klarna', 'Alma', 'Stripe', 'SumUp', 'Skrill',
+    'Bitvavo', 'Bybit', 'OKX', 'Coinhouse', 'Meria', 'Bitget', 'Kucoin', 'XTB', 'Trading 212', 'IBKR', 'Scalable Capital', 'Linxea', 'Yomoni', 'Ramify', 'Swan', 'Blank']) {
+    const x = a(site, 'Mot de passe');
+    assert.equal(x.banque, true, site); assert.equal(x.acces, 'validation', site);
+  }
+  assert.equal(a('Almanach Fictif', 'Mot de passe').banque, false); // « alma » seulement en mot entier
+  // F2 : formes de code (site ordinaire) : validation de Franck, il ne tape jamais le code
+  for (const mode of ['deux étapes', 'A2F', 'MFA', 'vérification par e-mail', 'one-time password', 'clé de sécurité', 'passkey', 'notification sur le téléphone'].map((c) => `Mot de passe + ${c}`)) {
+    const x = a('Site Ordinaire', mode);
+    assert.equal(x.acces, 'validation', mode); assert.match(String(x.validation), /il ne tape jamais le code/, mode);
+  }
+  // M8 : la liste des banques du robot des factures est lue par req(...) et embarquée par Vercel
+  const src = readFileSync(new URL('../api/_fiche_passage.js', import.meta.url), 'utf8');
+  assert.match(src, /const req = createRequire\(import\.meta\.url\)/);
+  assert.match(src, /req\('\.\.\/pc\/sites-factures\.json'\)/);
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.match(v.functions['api/home.js'].includeFiles, /pc\/sites-factures\.json/);
+  assert.match(v.functions['api/home.js'].includeFiles, /config\/sites-depart\.json/);
 });
